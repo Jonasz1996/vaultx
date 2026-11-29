@@ -19,6 +19,7 @@ from app.models.membership import Membership, MembershipSource, OrgRole, TeamRol
 from app.models.notes import VaultNote, VaultNoteFile, VaultNoteVersion
 from app.models.organization import Organization, Team
 from app.models.session import UserSession
+from app.models.sso_migration import SsoMethod, SsoMigration, SsoStatus
 from app.models.user import User
 from app.models.vault import (
     KdfType,
@@ -54,6 +55,9 @@ __all__ = [
     "NpmConnection",
     "OrgRole",
     "Organization",
+    "SsoMethod",
+    "SsoMigration",
+    "SsoStatus",
     "Team",
     "TeamRole",
     "User",

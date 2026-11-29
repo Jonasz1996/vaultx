@@ -14,6 +14,7 @@ import { NpmConnectionsPage } from "./pages/NpmConnections";
 import { NpmManagePage } from "./pages/NpmManage";
 import { OrganizationDetailPage } from "./pages/OrganizationDetail";
 import { OrganizationsPage } from "./pages/Organizations";
+import { SsoMigrationPage } from "./pages/SsoMigration";
 import { TeamDetailPage } from "./pages/TeamDetail";
 import { TeamsPage } from "./pages/Teams";
 import { UserDetailPage } from "./pages/UserDetail";
@@ -80,6 +81,7 @@ export const router = createBrowserRouter([
           { path: "teams", element: <TeamsPage /> },
           { path: "catalog", element: <CatalogPage /> },
           { path: "catalog/:orgId/:appId", element: <ApplicationDetailPage /> },
+          { path: "sso", element: <SsoMigrationPage /> },
           { path: "npm", element: <NpmConnectionsPage /> },
           { path: "npm/:orgId/:connId", element: <NpmConnectionDetailPage /> },
           { path: "npm/:orgId/:connId/beheer", element: <NpmManagePage /> },

@@ -12,6 +12,13 @@ gewoon account, naast Authentik), **fase 9** (wat de Bitwarden-apps nog
 misten tegenover Bitwarden en Vaultwarden) en **fase 10** (links bewaren zoals
 in Linkwarden).
 
+**SSO-migratie (homelab naar Authentik)**
+
+- "SSO-migratie" in het menu: per app uit de catalogus hoe ze nu aanmeldt (lokaal, OIDC, LDAP, forward-auth), de aanbevolen methode en de status (lokaal, SSO actief, lokaal uitgezet)
+- Per app één break-glass account: de browser maakt het wachtwoord en bewaart het versleuteld in je kluis; de server ziet het nooit
+- Omzetten met dry-run vooraf: OIDC-provider en applicatie in Authentik, of forward-auth via NPM; nooit zonder getest break-glass account, OPNsense altijd als laatste
+- Zie [docs/sso-migratie.md](docs/sso-migratie.md)
+
 **NPM volledig beheren**
 
 - Scherm "NPM beheren" per koppeling: proxy hosts, redirects, 404-hosts, streams, access lists en certificaten (Let's Encrypt aanvragen of eigen certificaat opladen) aanmaken, bewerken, aan/uit zetten en verwijderen
