@@ -451,6 +451,7 @@ class LdapOutpostService:
             outpost_name=state["outpost_name"],
             service_connection=req.service_connection or None,
             bind_user_pk=state["user_pk"],
+            bind_role_pk=state.get("role_pk"),
             bind_username=state["username"],
             bind_secret_ciphertext=b"",
             created_by_user_id=user_id,
@@ -535,9 +536,14 @@ class LdapOutpostService:
         )
         if not state["password"]:
             raise AuthentikError("Authentik gaf geen app-wachtwoord terug voor het bind-account")
-        await client.assign_user_permission(
-            state["user_pk"], SEARCH_PERMISSION, LDAP_MODEL, str(state["provider_pk"])
+        # Enkel zoeken in deze ene provider: een eigen rol met dat objectrecht, en enkel het
+        # bind-account in die rol.
+        role = await client.create_role(state["username"])
+        state["role_pk"] = str(role["pk"])
+        await client.assign_role_permission(
+            state["role_pk"], SEARCH_PERMISSION, LDAP_MODEL, str(state["provider_pk"])
         )
+        await client.add_user_to_role(state["role_pk"], state["user_pk"])
         order = 0
         for order, group in enumerate(plan.groups):
             await client.create_binding(str(app["pk"]), str(group["pk"]), order)
@@ -576,6 +582,7 @@ class LdapOutpostService:
         await attempt("outpost_pk", lambda: client.delete_outpost(state["outpost_pk"]))
         await attempt("slug", lambda: client.delete_application(state["slug"]))
         await attempt("provider_pk", lambda: client.delete_ldap_provider(state["provider_pk"]))
+        await attempt("role_pk", lambda: client.delete_role(state["role_pk"]))
         await attempt("user_pk", lambda: client.delete_user(state["user_pk"]))
         return errors
 
@@ -724,6 +731,7 @@ class LdapOutpostService:
             "outpost_pk": setup.outpost_pk,
             "slug": setup.application_slug,
             "provider_pk": setup.provider_pk,
+            "role_pk": setup.bind_role_pk,
             "user_pk": setup.bind_user_pk,
         }
         try:
@@ -741,6 +749,7 @@ class LdapOutpostService:
             setup.application_slug = state["slug"]
             setup.provider_pk = state["provider_pk"]
             setup.bind_user_pk = state["user_pk"]
+            setup.bind_role_pk = state["role_pk"]
             setup.cleanup_error = "; ".join(errors)[:2000]
             await self.audit.record(
                 "ldap.remove",

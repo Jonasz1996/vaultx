@@ -34,6 +34,7 @@ def upgrade() -> None:
     sa.Column('outpost_name', sa.String(length=255), nullable=True),
     sa.Column('service_connection', sa.String(length=64), nullable=True),
     sa.Column('bind_user_pk', sa.Integer(), nullable=True),
+    sa.Column('bind_role_pk', sa.String(length=64), nullable=True),
     sa.Column('bind_username', sa.String(length=255), nullable=True),
     sa.Column('bind_secret_ciphertext', sa.LargeBinary(), nullable=False),
     sa.Column('last_test_at', sa.DateTime(timezone=True), nullable=True),
