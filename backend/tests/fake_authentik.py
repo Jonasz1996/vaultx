@@ -64,6 +64,7 @@ class FakeAuthentik:
         self.users: dict[int, dict[str, Any]] = {}
         self.tokens: dict[str, str] = {}
         self.object_permissions: list[dict[str, Any]] = []
+        self.roles: dict[str, dict[str, Any]] = {}
         self.service_connections: list[dict[str, Any]] = []
         self.transport = httpx.MockTransport(self._handle)
 
@@ -239,10 +240,28 @@ class FakeAuthentik:
             if key is None:
                 return httpx.Response(404, json={"detail": "No Token matches the given query."})
             return httpx.Response(200, json={"key": key})
-        if mp := re.fullmatch(r"/rbac/permissions/assigned_by_users/(\d+)/assign/", path):
-            if int(mp.group(1)) not in self.users:
-                return httpx.Response(404, json={"detail": "No User matches the given query."})
-            self.object_permissions.append({"user": int(mp.group(1)), **self._json(request)})
+        if path == "/rbac/roles/" and m == "POST":
+            body = self._json(request)
+            if any(r["name"] == body["name"] for r in self.roles.values()):
+                return httpx.Response(400, json={"name": ["role with this name already exists."]})
+            pk = f"role-{len(self.roles) + 1:04d}"
+            self.roles[pk] = {"pk": pk, "name": body["name"], "users": []}
+            return httpx.Response(201, json={"pk": pk, "name": body["name"]})
+        if mr := re.fullmatch(r"/rbac/roles/([^/]+)/", path):
+            if m != "DELETE" or self.roles.pop(mr.group(1), None) is None:
+                return httpx.Response(404, json={"detail": "No Role matches the given query."})
+            self.object_permissions = [p for p in self.object_permissions if p["role"] != mr.group(1)]
+            return httpx.Response(204)
+        if mr := re.fullmatch(r"/rbac/roles/([^/]+)/add_user/", path):
+            role = self.roles.get(mr.group(1))
+            if role is None or int(self._json(request)["pk"]) not in self.users:
+                return httpx.Response(404, json={"detail": "Not found."})
+            role["users"].append(int(self._json(request)["pk"]))
+            return httpx.Response(204)
+        if mp := re.fullmatch(r"/rbac/permissions/assigned_by_roles/([^/]+)/assign/", path):
+            if mp.group(1) not in self.roles:
+                return httpx.Response(404, json={"detail": "No Role matches the given query."})
+            self.object_permissions.append({"role": mp.group(1), **self._json(request)})
             return httpx.Response(200, json=[])
         if path == "/admin/version/" and m == "GET":
             return httpx.Response(200, json={"version_current": "2026.8.3"})

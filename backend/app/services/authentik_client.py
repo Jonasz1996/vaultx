@@ -241,9 +241,19 @@ class AuthentikClient:
     async def delete_user(self, pk: int) -> None:
         await self._request("DELETE", f"/core/users/{int(pk)}/")
 
-    async def assign_user_permission(self, user_pk: int, permission: str, model: str, object_pk: str) -> None:
+    # Rechten lopen in Authentik via rollen (niet meer rechtstreeks aan een gebruiker).
+    async def create_role(self, name: str) -> dict[str, Any]:
+        return await self._request("POST", "/rbac/roles/", json={"name": name})
+
+    async def delete_role(self, pk: str) -> None:
+        await self._request("DELETE", f"/rbac/roles/{pk}/")
+
+    async def assign_role_permission(self, role_pk: str, permission: str, model: str, object_pk: str) -> None:
         body = {"permissions": [permission], "model": model, "object_pk": object_pk}
-        await self._request("POST", f"/rbac/permissions/assigned_by_users/{int(user_pk)}/assign/", json=body)
+        await self._request("POST", f"/rbac/permissions/assigned_by_roles/{role_pk}/assign/", json=body)
+
+    async def add_user_to_role(self, role_pk: str, user_pk: int) -> None:
+        await self._request("POST", f"/rbac/roles/{role_pk}/add_user/", json={"pk": int(user_pk)})
 
     async def version(self) -> str | None:
         try:
