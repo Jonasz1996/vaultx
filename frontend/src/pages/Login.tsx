@@ -20,6 +20,8 @@ interface Methods {
   password: boolean;
   /** FR-606: met je Authentik-account via de LDAP-outpost (naam, wachtwoord, eventueel code). */
   ldap?: boolean;
+  /** Van buitenaf (domeinnaam via NPM): wachtwoord en LDAP enkel op het thuisnetwerk. */
+  lan_only?: boolean;
   /** Eerst stil bij Authentik proberen (prompt=none): wie daar aangemeld is, zit meteen binnen. */
   silent?: boolean;
   /** Zonder Authentik-sessie meteen naar het aanmelden bij Authentik, zonder knop. */
