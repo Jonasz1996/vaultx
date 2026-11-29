@@ -1,4 +1,4 @@
-"""Een LDAP-bind en -zoekopdracht tegen de LDAP-outpost van Authentik (testknop, en later login).
+"""Een LDAP-bind en -zoekopdracht tegen de LDAP-outpost van Authentik (testknop en login).
 
 Blokkerend (ldap3); de service roept het aan via asyncio.to_thread. Tests geven een eigen
 connection factory mee (ldap3 MOCK_SYNC), zodat er geen echte LDAP-server nodig is.
@@ -134,17 +134,27 @@ def bind_test(
     return res
 
 
-def user_bind(
+@dataclass(slots=True)
+class BindOutcome:
+    status: str  # ok | refused | down
+    message: str
+    entry: dict[str, Any] | None = None
+
+
+def login_bind(
     factory: ConnectionFactory, url: str, verify_tls: bool, base_dn: str, username: str, password: str
-) -> tuple[bool, str, dict[str, Any] | None]:
-    """Bind als een gewone gebruiker en lees zijn eigen gegevens (mail, naam, groepen, uid)."""
+) -> BindOutcome:
+    """Bind als een gewone gebruiker en lees zijn eigen gegevens (mail, naam, groepen, uid).
+
+    Een gebruiker zonder zoekrechten ziet in de Authentik-outpost enkel zichzelf; dat volstaat.
+    """
     if not password:
-        return False, "Geen wachtwoord opgegeven.", None
+        return BindOutcome("refused", "Geen wachtwoord opgegeven.")
     dn = user_dn(username, base_dn)
     try:
         conn = factory(url, verify_tls, dn, password)
         if not conn.bind():
-            return False, f"Aanmelden als {username} geweigerd.", None
+            return BindOutcome("refused", f"Aanmelden als {username} geweigerd.")
         try:
             flt = f"(&(objectClass=user)(cn={escape_filter_chars(username)}))"
             conn.search(f"ou=users,{base_dn}", flt, SUBTREE, attributes=ALL_ATTRIBUTES, size_limit=2)
@@ -152,6 +162,43 @@ def user_bind(
         finally:
             conn.unbind()
     except (LDAPException, OSError) as exc:
-        return False, f"LDAP-outpost niet bereikbaar: {exc}"[:300], None
+        return BindOutcome("down", f"LDAP-outpost niet bereikbaar: {exc}"[:300])
     entry = dict(entries[0]["attributes"]) if entries else {}
-    return True, f"{username} kan zich aanmelden via LDAP.", entry
+    return BindOutcome("ok", f"{username} kan zich aanmelden via LDAP.", entry)
+
+
+def find_username(
+    factory: ConnectionFactory,
+    url: str,
+    verify_tls: bool,
+    base_dn: str,
+    bind_dn: str,
+    password: str,
+    mail: str,
+) -> str | None:
+    """Gebruikersnaam (cn) bij een e-mailadres, met het bind-account. None als er niet precies één is."""
+    try:
+        conn = factory(url, verify_tls, bind_dn, password)
+        if not conn.bind():
+            return None
+        try:
+            flt = f"(&(objectClass=user)(mail={escape_filter_chars(mail)}))"
+            conn.search(f"ou=users,{base_dn}", flt, SUBTREE, attributes=["cn"], size_limit=2)
+            found = [
+                _first(e["attributes"].get("cn"))
+                for e in conn.response or []
+                if e.get("type") == "searchResEntry"
+            ]
+        finally:
+            conn.unbind()
+    except (LDAPException, OSError):
+        return None
+    return found[0] if len(found) == 1 else None
+
+
+def user_bind(
+    factory: ConnectionFactory, url: str, verify_tls: bool, base_dn: str, username: str, password: str
+) -> tuple[bool, str, dict[str, Any] | None]:
+    """Testknop: kan deze gebruiker binden?"""
+    res = login_bind(factory, url, verify_tls, base_dn, username, password)
+    return res.status == "ok", res.message, res.entry

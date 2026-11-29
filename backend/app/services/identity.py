@@ -55,7 +55,9 @@ class IdentityService:
         self.memberships = MembershipRepository(db)
         self.audit = AuditService(db)
 
-    async def login_from_claims(self, claims: dict[str, Any], meta: RequestMeta) -> LoginResult:
+    async def login_from_claims(
+        self, claims: dict[str, Any], meta: RequestMeta, *, method: str = "oidc"
+    ) -> LoginResult:
         """Upsert van de gebruiker + groepsynchronisatie. Commit niet."""
         issuer, subject = claims["iss"], str(claims["sub"])
         user = await self.users.by_identity(issuer, subject)
@@ -114,7 +116,8 @@ class IdentityService:
             actor,
             target_type="user",
             target_id=user.id,
-            details={"groups": groups, "is_admin": user.is_admin},
+            details={"groups": groups, "is_admin": user.is_admin}
+            | ({"method": method} if method != "oidc" else {}),
         )
         return LoginResult(user=user, created=created)
 

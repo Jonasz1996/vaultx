@@ -107,3 +107,26 @@ het break-glass account blijft.
 `e2e/ldap_outpost_e2e.py` (CI-job *autologin-e2e*): serviceaccount met exact de rechten hierboven,
 opzetten, de outpost-container starten met het fragment uit VaultX, binden met het bind-account,
 alice (lid) wel en eve (geen lid) niet, en weghalen.
+
+## Inloggen in VaultX via LDAP (FR-606)
+
+Naast *Inloggen met Authentik* (OIDC) kan je op de loginpagina kiezen voor **Authentik (LDAP)**:
+gebruikersnaam en wachtwoord van je Authentik-account, en de code uit je authenticator-app als je
+MFA gebruikt (VaultX bindt dan met `wachtwoord;code`). Handig als de webflow van Authentik niet
+werkt maar de outpost wel (die cachet gebruikers), en op het LAN zonder doorsturen.
+
+- **Welke outpost:** `VAULTX_LDAP_URL` en `VAULTX_LDAP_BASE_DN` (en `VAULTX_LDAP_VERIFY_TLS`) als je
+  die zet; anders de eerste LDAP-outpost van de SSO-migratiepagina die getest is. Zonder outpost
+  toont de loginpagina de keuze niet. Uitzetten: `VAULTX_LDAP_LOGIN_ENABLED=false`.
+- **Hetzelfde account als via OIDC:** de `uid` die de outpost geeft, is de `sub` die Authentik
+  standaard in OIDC meegeeft (*hashed user ID*). Gebruikt je provider gebruikersnaam of e-mail als
+  sub, dan vindt VaultX het account ook. Er komt dus geen tweede account bij.
+- **Groepensync:** `memberOf` geeft dezelfde groepen als OIDC: `vaultx:<org>`, rollen en teams, en
+  `VAULTX_OIDC_ADMIN_GROUPS` voor beheerders, bij elke login bijgewerkt.
+- **E-mail als login:** VaultX zoekt het e-mailadres op met het bind-account van de outpost (enkel
+  bij een outpost van de SSO-migratiepagina).
+- **Raden:** na 5 foute pogingen per gebruikersnaam (20 per IP) een kwartier geen pogingen meer
+  (`VAULTX_LDAP_LOGIN_MAX_FAILED`, `VAULTX_LDAP_LOGIN_LOCKOUT_MINUTES`); alles in de auditlog met
+  `method: ldap`.
+- Een LDAP-login opent de kluis niet via Authentik (*Kluis openen met Authentik* vraagt een
+  OIDC-login met MFA); je master password werkt zoals altijd.

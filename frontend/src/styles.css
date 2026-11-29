@@ -479,6 +479,8 @@ details.callout summary { color: inherit; }
 .login-form { width: 100%; text-align: left; }
 .login-divider { width: 100%; display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; }
 .login-divider::before, .login-divider::after { content: ""; flex: 1; border-top: 1px solid var(--border); }
+.segmented { display: flex; gap: 4px; padding: 3px; border: 1px solid var(--border); border-radius: 8px; }
+.segmented .btn { flex: 1; justify-content: center; }
 .input-row { display: flex; gap: 6px; }
 .input-row input { flex: 1; min-width: 0; }
 .actions-inline { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; flex-basis: 100%; word-break: normal; }

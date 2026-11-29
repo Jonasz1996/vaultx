@@ -29,6 +29,8 @@ from app.repositories import UserRepository
 from app.services import account_reset
 from app.services.audit import AuditService
 from app.services.identity import IdentityService
+from app.services.ldap_login import LdapLoginService, ldap_source
+from app.services.ldap_probe import default_connection
 from app.services.oidc import OIDCError
 from app.services.password_login import (
     MAX_PASSWORD_LENGTH,
@@ -303,12 +305,14 @@ def _session_cookie(resp: Response, request: Request, settings: Settings, token:
 
 
 @router.get("/methods", summary="Welke loginmethodes de loginpagina toont")
-async def methods(request: Request, settings: SettingsDep) -> dict:
+async def methods(request: Request, db: DbSession, settings: SettingsDep) -> dict:
     # Geen verbinding met Authentik nodig: de loginpagina laadt ook als Authentik of NPM plat ligt.
     authentik = _authentik_origin(request, settings) is not None
     return {
         "authentik": authentik,
         "password": settings.local_login_enabled,
+        # FR-606: met je Authentik-account via de LDAP-outpost (gebruikersnaam, wachtwoord, code).
+        "ldap": await ldap_source(db, settings) is not None,
         # De loginpagina stuurt meteen door: eerst stil (prompt=none), en/of naar het aanmelden.
         # Met /login?lokaal=1 doet ze dat nooit (noodtoegang als Authentik plat ligt).
         "silent": authentik and settings.oidc_silent_login,
@@ -438,6 +442,38 @@ async def password_second_step(
     return await _password_session(request, db, settings, meta, user, data.next)
 
 
+class LdapLogin(BaseModel):
+    login: str = Field(min_length=1, max_length=320, description="Gebruikersnaam (of e-mail) in Authentik")
+    password: str = Field(min_length=1, max_length=MAX_PASSWORD_LENGTH)
+    code: str | None = Field(
+        default=None, max_length=16, description="MFA-code uit Authentik, als je die gebruikt"
+    )
+    next: str | None = None
+
+
+@router.post(
+    "/ldap",
+    summary="Inloggen met je Authentik-account via een LDAP-bind op de LDAP-outpost (FR-606)",
+    responses={
+        401: {"description": "Onjuiste gegevens"},
+        429: {"description": "Tijdelijk vergrendeld"},
+        502: {"description": "LDAP-outpost niet bereikbaar"},
+    },
+)
+async def ldap_login(
+    data: LdapLogin, request: Request, db: DbSession, settings: SettingsDep, meta: MetaDep
+) -> Response:
+    if request.headers.get(CSRF_HEADER) != "1":
+        raise PermissionDeniedError("CSRF-header ontbreekt")
+    factory = getattr(request.app.state, "ldap_connection_factory", None) or default_connection
+    user = await LdapLoginService(db, settings, factory).login(data.login, data.password, data.code, meta)
+    token, _ = await SessionService(db, settings).create(user, meta=meta, auth_method="ldap")
+    await db.commit()
+    resp = JSONResponse({"redirect_url": safe_next(data.next)})
+    _session_cookie(resp, request, settings, token)
+    return resp
+
+
 @router.post("/logout", summary="Uitloggen (VaultX en Authentik)")
 async def logout(
     request: Request, db: DbSession, settings: SettingsDep, oidc: OIDCDep, meta: MetaDep
@@ -451,7 +487,7 @@ async def logout(
     resolved = await sessions.resolve(token) if token else None
     if resolved:
         id_token = resolved.session.id_token
-        password_session = resolved.session.auth_method == "password"
+        password_session = resolved.session.auth_method in ("password", "ldap")
         await sessions.revoke(resolved.session, "logout")
         await AuditService(db).record(
             "auth.logout", Actor.for_user(resolved.user, meta), target_type="user", target_id=resolved.user.id
