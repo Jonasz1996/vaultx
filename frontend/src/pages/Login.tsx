@@ -9,10 +9,8 @@ const errors: Record<string, string> = {
   idp_error: "Authentik heeft de login geweigerd.",
   idp_unreachable: "Authentik is momenteel niet bereikbaar.",
   token_invalid: "Het antwoord van Authentik kon niet geverifieerd worden.",
-  account_disabled:
-    "Je account is gedeactiveerd in VaultX. Contacteer een beheerder.",
-  authentik_not_here:
-    "Inloggen met Authentik kan niet op dit adres. Log in met je VaultX-wachtwoord.",
+  account_disabled: "Je account is gedeactiveerd in VaultX. Contacteer een beheerder.",
+  authentik_not_here: "Inloggen met Authentik kan niet op dit adres. Log in met je VaultX-wachtwoord.",
 };
 
 interface Methods {
@@ -35,9 +33,9 @@ const AUTO_MAX = 2;
 function autoAllowed(): boolean {
   try {
     const now = Date.now();
-    const recent = (
-      JSON.parse(sessionStorage.getItem(AUTO_KEY) ?? "[]") as number[]
-    ).filter((t) => typeof t === "number" && now - t < AUTO_WINDOW_MS);
+    const recent = (JSON.parse(sessionStorage.getItem(AUTO_KEY) ?? "[]") as number[]).filter(
+      (t) => typeof t === "number" && now - t < AUTO_WINDOW_MS,
+    );
     if (recent.length >= AUTO_MAX) return false;
     sessionStorage.setItem(AUTO_KEY, JSON.stringify([...recent, now]));
   } catch {
@@ -84,9 +82,7 @@ function CopyButton({ text, label }: { text: string; label: string }) {
     <button
       type="button"
       className="btn btn-wide"
-      onClick={() =>
-        void navigator.clipboard?.writeText(text).then(() => setCopied(true))
-      }
+      onClick={() => void navigator.clipboard?.writeText(text).then(() => setCopied(true))}
     >
       {copied ? "Gekopieerd" : label}
     </button>
@@ -97,13 +93,7 @@ function CopyButton({ text, label }: { text: string; label: string }) {
  * "Kan je niet inloggen?": de server geeft een herstelcode voor een openstaand verzoek. Hij zoekt
  * het account daarbij niet op, dus het antwoord is voor elke invoer hetzelfde.
  */
-function CannotLogIn({
-  initial,
-  onBack,
-}: {
-  initial: string;
-  onBack: () => void;
-}) {
+function CannotLogIn({ initial, onBack }: { initial: string; onBack: () => void }) {
   const [login, setLogin] = useState(initial);
   const [result, setResult] = useState<ResetCode | null>(null);
   const [pending, setPending] = useState(false);
@@ -113,9 +103,7 @@ function CannotLogIn({
     setPending(true);
     setError(null);
     try {
-      setResult(
-        await api.post<ResetCode>("/auth/password/reset-request", { login }),
-      );
+      setResult(await api.post<ResetCode>("/auth/password/reset-request", { login }));
     } catch (err) {
       setError(err);
     } finally {
@@ -125,9 +113,7 @@ function CannotLogIn({
   if (!result) {
     return (
       <form className="form login-form" onSubmit={submit}>
-        <p className="muted">
-          Wachtwoord vergeten, of je beveiligingssleutel kwijt?
-        </p>
+        <p className="muted">Wachtwoord vergeten, of je beveiligingssleutel kwijt?</p>
         <label className="field">
           <span>Je gebruikersnaam of e-mailadres</span>
           <input
@@ -143,11 +129,7 @@ function CannotLogIn({
         <button className="btn btn-primary btn-wide" disabled={pending}>
           {pending ? "Bezig…" : "Herstelcode aanvragen"}
         </button>
-        <button
-          type="button"
-          className="btn btn-ghost btn-wide"
-          onClick={onBack}
-        >
+        <button type="button" className="btn btn-ghost btn-wide" onClick={onBack}>
           Terug naar inloggen
         </button>
       </form>
@@ -157,8 +139,8 @@ function CannotLogIn({
   return (
     <div className="login-form recovery">
       <div className="info-box small">
-        Je aanvraag is genoteerd. Als er een account bij deze gegevens hoort,
-        kan je systeembeheerder het met onderstaande code herstellen.
+        Je aanvraag is genoteerd. Als er een account bij deze gegevens hoort, kan je systeembeheerder het met
+        onderstaande code herstellen.
       </div>
       <p>Geef deze herstelcode aan je systeembeheerder:</p>
       <pre className="recovery-command recovery-code" data-testid="reset-code">
@@ -166,8 +148,8 @@ function CannotLogIn({
       </pre>
       <CopyButton text={result.code} label="Code kopiëren" />
       <p className="small">
-        De beheerder voert hiermee op de VaultX-server (als root) dit commando
-        uit. De code werkt één keer en is geldig tot{" "}
+        De beheerder voert hiermee op de VaultX-server (als root) dit commando uit. De code werkt één keer en is geldig
+        tot{" "}
         {new Date(result.expires_at).toLocaleString("nl-BE", {
           dateStyle: "short",
           timeStyle: "short",
@@ -179,22 +161,15 @@ function CannotLogIn({
       </pre>
       <CopyButton text={command} label="Commando kopiëren" />
       <p>
-        Je krijgt dan een <strong>tijdelijk wachtwoord</strong> waarmee je de
-        toegang tot je account kan herstellen. Het werkt één uur. Bij de eerste
-        aanmelding kies je meteen een nieuw wachtwoord; daarna stel je je
-        tweestapsverificatie (beveiligingssleutel, authenticator-app) opnieuw
-        in.
+        Je krijgt dan een <strong>tijdelijk wachtwoord</strong> waarmee je de toegang tot je account kan herstellen. Het
+        werkt één uur. Bij de eerste aanmelding kies je meteen een nieuw wachtwoord; daarna stel je je
+        tweestapsverificatie (beveiligingssleutel, authenticator-app) opnieuw in.
       </p>
       <p className="muted small">
-        Je kluis blijft versleuteld met je master password; dat kan niemand voor
-        je resetten. Log je in via Authentik? Dan regelt Authentik je wachtwoord
-        en MFA.
+        Je kluis blijft versleuteld met je master password; dat kan niemand voor je resetten. Log je in via Authentik?
+        Dan regelt Authentik je wachtwoord en MFA.
       </p>
-      <button
-        type="button"
-        className="btn btn-primary btn-wide"
-        onClick={onBack}
-      >
+      <button type="button" className="btn btn-primary btn-wide" onClick={onBack}>
         Terug naar inloggen
       </button>
     </div>
@@ -227,12 +202,7 @@ export function LoginPage() {
     api
       .get<Methods>("/auth/methods")
       .then((m) => {
-        const quiet =
-          local ||
-          error ||
-          params.get("logged_out") ||
-          params.get("stil") ||
-          params.has("herstel");
+        const quiet = local || error || params.get("logged_out") || params.get("stil") || params.has("herstel");
         if (!quiet && (m.silent || m.auto_redirect) && autoAllowed()) {
           setRedirecting(true);
           const query = new URLSearchParams({ next });
@@ -255,10 +225,7 @@ export function LoginPage() {
             {redirecting ? "Aanmelden via Authentik…" : "Laden…"}
           </p>
           {redirecting && (
-            <a
-              className="btn btn-ghost btn-wide"
-              href={`/login?lokaal=1&next=${encodeURIComponent(next)}`}
-            >
+            <a className="btn btn-ghost btn-wide" href={`/login?lokaal=1&next=${encodeURIComponent(next)}`}>
               Toch zelf inloggen
             </a>
           )}
@@ -292,9 +259,7 @@ export function LoginPage() {
       return;
     }
     try {
-      const res = await api.post<
-        { redirect_url: string } | SecondStep | PasswordChange
-      >("/auth/password", {
+      const res = await api.post<{ redirect_url: string } | SecondStep | PasswordChange>("/auth/password", {
         login,
         password,
         next,
@@ -324,14 +289,11 @@ export function LoginPage() {
     setPending(true);
     setLoginError(null);
     try {
-      const res = await api.post<{ redirect_url: string }>(
-        "/auth/password/second-step",
-        {
-          ticket: s.ticket,
-          next,
-          ...answer,
-        },
-      );
+      const res = await api.post<{ redirect_url: string }>("/auth/password/second-step", {
+        ticket: s.ticket,
+        next,
+        ...answer,
+      });
       window.location.assign(res.redirect_url);
     } catch (err) {
       setLoginError(err);
@@ -351,13 +313,10 @@ export function LoginPage() {
     setPending(true);
     setLoginError(null);
     try {
-      const res = await api.post<{ redirect_url: string }>(
-        "/auth/password/change-temporary",
-        {
-          ticket: change.ticket,
-          new_password: newPassword,
-        },
-      );
+      const res = await api.post<{ redirect_url: string }>("/auth/password/change-temporary", {
+        ticket: change.ticket,
+        new_password: newPassword,
+      });
       window.location.assign(res.redirect_url);
     } catch (err) {
       setLoginError(err);
@@ -393,28 +352,16 @@ export function LoginPage() {
                 ? "Log in met je Authentik-account."
                 : "Beheeromgeving. Je logt in met je Authentik-account."}
         </p>
-        {params.get("logged_out") && (
-          <div className="info-box">Je bent uitgelogd.</div>
+        {params.get("logged_out") && <div className="info-box">Je bent uitgelogd.</div>}
+        {local && methods.authentik && (methods.silent || methods.auto_redirect) && (
+          <div className="info-box small">Noodtoegang: VaultX stuurt je hier niet automatisch naar Authentik.</div>
         )}
-        {local &&
-          methods.authentik &&
-          (methods.silent || methods.auto_redirect) && (
-            <div className="info-box small">
-              Noodtoegang: VaultX stuurt je hier niet automatisch naar
-              Authentik.
-            </div>
-          )}
-        {error && (
-          <div className="error-box">
-            {errors[error] ?? `Login mislukt (${error}).`}
-          </div>
-        )}
+        {error && <div className="error-box">{errors[error] ?? `Login mislukt (${error}).`}</div>}
         {help && <CannotLogIn initial={login} onBack={() => setHelp(false)} />}
         {change && !help && (
           <form className="form login-form" onSubmit={submitChange}>
             <div className="info-box small">
-              Je logt in met een tijdelijk wachtwoord. Kies nu je eigen, nieuwe
-              wachtwoord.
+              Je logt in met een tijdelijk wachtwoord. Kies nu je eigen, nieuwe wachtwoord.
             </div>
             <label className="field">
               <span>Nieuw wachtwoord</span>
@@ -448,23 +395,20 @@ export function LoginPage() {
             className="form login-form"
             onSubmit={(e) => {
               e.preventDefault();
-              if (recovery !== null)
-                void finish(step, { recovery_code: recovery });
+              if (recovery !== null) void finish(step, { recovery_code: recovery });
               else void withKey(step);
             }}
           >
             {recovery === null ? (
               <div className="info-box">
-                Steek je beveiligingssleutel in en raak hem aan, of gebruik je
-                passkey. Je browser vraagt erom.
+                Steek je beveiligingssleutel in en raak hem aan, of gebruik je passkey. Je browser vraagt erom.
               </div>
             ) : (
               <>
                 {!step.security_key_options && (
                   <div className="info-box small">
-                    Je beveiligingssleutel werkt enkel op de domeinnaam van
-                    VaultX, niet op dit adres. Log daar in, of gebruik je
-                    herstelcode (die zet de sleutels voor je login uit).
+                    Je beveiligingssleutel werkt enkel op de domeinnaam van VaultX, niet op dit adres. Log daar in, of
+                    gebruik je herstelcode (die zet de sleutels voor je login uit).
                   </div>
                 )}
                 <label className="field">
@@ -480,15 +424,8 @@ export function LoginPage() {
               </>
             )}
             <ErrorBox error={loginError} />
-            <button
-              className="btn btn-primary btn-wide"
-              disabled={pending || recovery === ""}
-            >
-              {pending
-                ? "Bezig…"
-                : recovery === null
-                  ? "Beveiligingssleutel gebruiken"
-                  : "Inloggen met herstelcode"}
+            <button className="btn btn-primary btn-wide" disabled={pending || recovery === ""}>
+              {pending ? "Bezig…" : recovery === null ? "Beveiligingssleutel gebruiken" : "Inloggen met herstelcode"}
             </button>
             <div className="form-actions">
               {step.security_key_options && webAuthnSupported() && (
@@ -497,16 +434,10 @@ export function LoginPage() {
                   className="btn btn-ghost"
                   onClick={() => setRecovery(recovery === null ? "" : null)}
                 >
-                  {recovery === null
-                    ? "Herstelcode gebruiken"
-                    : "Toch met mijn sleutel"}
+                  {recovery === null ? "Herstelcode gebruiken" : "Toch met mijn sleutel"}
                 </button>
               )}
-              <button
-                type="button"
-                className="btn btn-ghost"
-                onClick={() => (setStep(null), setLoginError(null))}
-              >
+              <button type="button" className="btn btn-ghost" onClick={() => (setStep(null), setLoginError(null))}>
                 Terug
               </button>
             </div>
@@ -516,11 +447,7 @@ export function LoginPage() {
           <>
             <form className="form login-form" onSubmit={submit}>
               {methods.password && methods.ldap && (
-                <div
-                  className="segmented"
-                  role="tablist"
-                  aria-label="Waarmee inloggen"
-                >
+                <div className="segmented" role="tablist" aria-label="Waarmee inloggen">
                   <button
                     type="button"
                     role="tab"
@@ -542,11 +469,7 @@ export function LoginPage() {
                 </div>
               )}
               <label className="field">
-                <span>
-                  {ldapMode
-                    ? "Gebruikersnaam in Authentik"
-                    : "Gebruikersnaam of e-mail"}
-                </span>
+                <span>{ldapMode ? "Gebruikersnaam in Authentik" : "Gebruikersnaam of e-mail"}</span>
                 <input
                   required
                   autoComplete="username"
