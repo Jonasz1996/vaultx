@@ -358,6 +358,16 @@ export function LoginPage() {
         {local && methods.authentik && (methods.silent || methods.auto_redirect) && (
           <div className="info-box small">Noodtoegang: VaultX stuurt je hier niet automatisch naar Authentik.</div>
         )}
+        {methods.lan_only && !methods.password && (
+          <div className="info-box small">
+            Van buitenaf log je in via Authentik. Met je VaultX-wachtwoord inloggen kan enkel op je thuisnetwerk.
+          </div>
+        )}
+        {!showForm && !methods.authentik && (
+          <div className="warn-box small">
+            Op dit adres kan je niet inloggen. Gebruik het gewone adres van VaultX, of thuis het LAN-adres.
+          </div>
+        )}
         {error && <div className="error-box">{errors[error] ?? `Login mislukt (${error}).`}</div>}
         {help && <CannotLogIn initial={login} onBack={() => setHelp(false)} />}
         {change && !help && (

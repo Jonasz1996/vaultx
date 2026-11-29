@@ -5,9 +5,8 @@ je enkel via Authentik inloggen; een wachtwoord of LDAP-login kan alleen op het 
 
 Een request geldt als thuisnetwerk als:
 
-1. het adres een privé-IP of loopback is (bv. https://192.168.115.160), een naam zonder punt
-   of op .lan/.local/.home.arpa/.internal, of in VAULTX_EXTRA_ORIGINS staat: die zijn van
-   buitenaf niet bereikbaar;
+1. het adres een privé-IP of loopback is (bv. https://192.168.115.160), of een naam zonder punt
+   of op .lan/.local/.home.arpa/.internal: die zijn van buitenaf niet bereikbaar;
 2. of, op een domeinnaam, het echte IP van de client (X-Forwarded-For, enkel achter
    VAULTX_TRUSTED_PROXIES) in VAULTX_LAN_NETWORKS ligt.
 
@@ -78,8 +77,6 @@ def from_outside(request: Request, settings: Settings) -> bool:
         return False
     if lan_host(request.url.hostname):
         return False
-    origin = f"{request.url.scheme}://{request.url.netloc}".lower()
-    if origin in settings.extra_origins:
-        return False
+    # Bewust niet VAULTX_EXTRA_ORIGINS: daar kan ook een publiek adres in staan.
     ip = real_client_ip(request, settings)
     return ip is None or not _in(ip, settings.lan_networks)

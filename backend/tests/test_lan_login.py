@@ -102,3 +102,13 @@ async def test_can_be_switched_off(admin, make_client, monkeypatch):
     c = await make_client(OUTSIDE)
     assert (await c.get("/auth/methods")).json()["password"]
     assert (await pw_login(c, "carol")).status_code == 200
+
+
+async def test_extra_origin_domain_is_not_lan(admin, make_client, monkeypatch):
+    # Een domeinnaam in VAULTX_EXTRA_ORIGINS kan publiek zijn: geen uitzondering daarvoor.
+    await create(admin)
+    monkeypatch.setattr(get_settings(), "extra_origins", ["https://vaultx2.jbogaert.be"])
+    c = await make_client("https://vaultx2.jbogaert.be")
+    m = (await c.get("/auth/methods")).json()
+    assert m["authentik"] and not m["password"] and m["lan_only"]
+    assert (await pw_login(c, "carol")).status_code == 403

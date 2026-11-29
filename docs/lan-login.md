@@ -19,8 +19,7 @@ Sinds deze stap geldt standaard (`VAULTX_PASSWORD_LOGIN_LAN_ONLY=true`):
 
 1. Het adres in de browser is een privé-IP of loopback (`192.168.x.x`, `10.x`, `127.0.0.1`), een
    naam zonder punt, of eindigt op `.lan`, `.local`, `.home.arpa` of `.internal`.
-2. Het adres staat in `VAULTX_EXTRA_ORIGINS` (zet daar dus geen publiek adres in).
-3. Op een domeinnaam: enkel als `VAULTX_TRUSTED_PROXIES` gezet is (het IP van NPM, kommagescheiden)
+2. Op elke andere domeinnaam (ook uit `VAULTX_EXTRA_ORIGINS`): enkel als `VAULTX_TRUSTED_PROXIES` gezet is (het IP van NPM, kommagescheiden)
    en het echte IP van de client uit `X-Forwarded-For` in `VAULTX_LAN_NETWORKS` ligt (standaard
    de privé-netwerken). Zonder `VAULTX_TRUSTED_PROXIES` is een domeinnaam altijd "van buitenaf":
    achter NPM ziet VaultX anders het IP van NPM, en dat staat zelf op het LAN.
