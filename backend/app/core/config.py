@@ -111,6 +111,8 @@ class Settings(BaseSettings):
     # Certificaat waarmee Authentik de ID-tokens van door VaultX aangemaakte OIDC-providers tekent.
     # Bestaat het niet, dan tekent Authentik met het client secret (HS256).
     authentik_signing_key: str = "authentik Self-signed Certificate"
+    # SSO stap 2: flow waarmee de LDAP-outpost binds controleert (gebruikersnaam + wachtwoord).
+    authentik_ldap_bind_flow: str = "default-authentication-flow"
 
     # Kluis voor Bitwarden-clients (fase 2)
     vault_enabled: bool = True

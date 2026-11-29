@@ -18,6 +18,7 @@ import pytest_asyncio
 
 from tests.fake_authentik import TOKEN as AUTHENTIK_TOKEN
 from tests.fake_authentik import FakeAuthentik
+from tests.fake_ldap import FakeLdap
 from tests.fake_npm import FakeNPM
 from tests.fake_oidc import FakeOIDCProvider
 
@@ -58,7 +59,7 @@ from app.services.npm_client import NPMClient  # noqa: E402
 from app.services.oidc import OIDCProvider  # noqa: E402
 
 TABLES = (
-    "sso_migrations, app_logins, authentik_protections, npm_changes, "
+    "ldap_setups, sso_migrations, app_logins, authentik_protections, npm_changes, "
     "vault_ciphers, vault_folders, vault_devices, vault_accounts, "
     "npm_hosts, npm_connections, applications, "
     "user_sessions, memberships, teams, organizations, users, audit_logs"
@@ -102,8 +103,13 @@ def fake_authentik() -> FakeAuthentik:
     return FakeAuthentik()
 
 
+@pytest.fixture
+def fake_ldap() -> FakeLdap:
+    return FakeLdap()
+
+
 @pytest_asyncio.fixture
-async def app(fake_npm: FakeNPM, fake_authentik: FakeAuthentik):
+async def app(fake_npm: FakeNPM, fake_authentik: FakeAuthentik, fake_ldap: FakeLdap):
     application = create_app()
     application.state.oidc = OIDCProvider(get_settings())
     application.state.npm_client_factory = lambda conn: NPMClient(
@@ -115,6 +121,7 @@ async def app(fake_npm: FakeNPM, fake_authentik: FakeAuthentik):
     application.state.authentik_client_factory = lambda: AuthentikClient(
         "http://authentik.test", AUTHENTIK_TOKEN, transport=fake_authentik.transport
     )
+    application.state.ldap_connection_factory = fake_ldap.factory
     yield application
     await application.state.oidc.aclose()
 

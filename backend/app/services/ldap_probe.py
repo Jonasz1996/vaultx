@@ -1,0 +1,157 @@
+"""Een LDAP-bind en -zoekopdracht tegen de LDAP-outpost van Authentik (testknop, en later login).
+
+Blokkerend (ldap3); de service roept het aan via asyncio.to_thread. Tests geven een eigen
+connection factory mee (ldap3 MOCK_SYNC), zodat er geen echte LDAP-server nodig is.
+"""
+
+from __future__ import annotations
+
+import ssl
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from typing import Any
+from urllib.parse import urlsplit
+
+from ldap3 import ALL_ATTRIBUTES, NONE, SUBTREE, Connection, Server, Tls
+from ldap3.core.exceptions import LDAPException
+from ldap3.utils.conv import escape_filter_chars
+
+TIMEOUT = 8
+
+# (url, verify_tls, bind_dn, password) -> een verbonden, nog niet gebonden Connection.
+ConnectionFactory = Callable[[str, bool, str, str], Connection]
+
+
+def default_connection(url: str, verify_tls: bool, bind_dn: str, password: str) -> Connection:
+    parts = urlsplit(url)
+    use_ssl = parts.scheme == "ldaps"
+    tls = Tls(validate=ssl.CERT_REQUIRED if verify_tls else ssl.CERT_NONE) if use_ssl else None
+    server = Server(
+        parts.hostname or "",
+        port=parts.port or (636 if use_ssl else 389),
+        use_ssl=use_ssl,
+        tls=tls,
+        get_info=NONE,
+        connect_timeout=TIMEOUT,
+    )
+    return Connection(
+        server, user=bind_dn, password=password, receive_timeout=TIMEOUT, raise_exceptions=False
+    )
+
+
+def valid_ldap_url(url: str) -> bool:
+    try:
+        parts = urlsplit(url)
+        parts.port  # noqa: B018
+    except ValueError:
+        return False
+    return parts.scheme in ("ldap", "ldaps") and bool(parts.hostname) and parts.path in ("", "/")
+
+
+@dataclass(slots=True)
+class LdapResult:
+    ok: bool
+    message: str
+    users: int = 0
+    groups: int = 0
+    sample_users: list[str] = field(default_factory=list)
+    sample_groups: list[str] = field(default_factory=list)
+    user_ok: bool | None = None
+    user_message: str | None = None
+    entry: dict[str, Any] | None = None
+
+
+def _first(values: Any) -> str | None:
+    if isinstance(values, list):
+        return str(values[0]) if values else None
+    return str(values) if values not in (None, "") else None
+
+
+def user_dn(username: str, base_dn: str) -> str:
+    from ldap3.utils.dn import escape_rdn
+
+    return f"cn={escape_rdn(username)},ou=users,{base_dn}"
+
+
+def bind_test(
+    factory: ConnectionFactory,
+    url: str,
+    verify_tls: bool,
+    bind_dn: str,
+    password: str,
+    base_dn: str,
+    username: str | None = None,
+    user_password: str | None = None,
+) -> LdapResult:
+    """Bind als het bind-account, tel gebruikers en groepen, en test optioneel een gebruiker."""
+    try:
+        conn = factory(url, verify_tls, bind_dn, password)
+        if not conn.bind():
+            desc = (conn.result or {}).get("description") or "bind geweigerd"
+            return LdapResult(False, f"Bind als {bind_dn} geweigerd ({desc}).")
+        try:
+            conn.search(
+                f"ou=users,{base_dn}", "(objectClass=user)", SUBTREE, attributes=["cn"], size_limit=500
+            )
+            users = [
+                _first(e["attributes"].get("cn")) or e["dn"]
+                for e in conn.response or []
+                if e.get("type") == "searchResEntry"
+            ]
+            conn.search(
+                f"ou=groups,{base_dn}", "(objectClass=group)", SUBTREE, attributes=["cn"], size_limit=500
+            )
+            groups = [
+                _first(e["attributes"].get("cn")) or e["dn"]
+                for e in conn.response or []
+                if e.get("type") == "searchResEntry"
+            ]
+        finally:
+            conn.unbind()
+    except LDAPException as exc:
+        return LdapResult(
+            False, f"LDAP-outpost niet bereikbaar op {url}: {exc.__class__.__name__}: {exc}"[:500]
+        )
+    except OSError as exc:
+        return LdapResult(False, f"LDAP-outpost niet bereikbaar op {url}: {exc}"[:500])
+    res = LdapResult(
+        True,
+        f"Bind gelukt; {len(users)} gebruikers en {len(groups)} groepen zichtbaar.",
+        users=len(users),
+        groups=len(groups),
+        sample_users=sorted(u for u in users if u)[:10],
+        sample_groups=sorted(g for g in groups if g)[:10],
+    )
+    if not users:
+        res.ok = False
+        res.message = (
+            "Bind gelukt, maar het bind-account ziet geen gebruikers. Heeft het de zoekrechten op de "
+            "LDAP-provider?"
+        )
+    if username:
+        ok, msg, entry = user_bind(factory, url, verify_tls, base_dn, username, user_password or "")
+        res.user_ok, res.user_message, res.entry = ok, msg, entry
+    return res
+
+
+def user_bind(
+    factory: ConnectionFactory, url: str, verify_tls: bool, base_dn: str, username: str, password: str
+) -> tuple[bool, str, dict[str, Any] | None]:
+    """Bind als een gewone gebruiker en lees zijn eigen gegevens (mail, naam, groepen, uid)."""
+    if not password:
+        return False, "Geen wachtwoord opgegeven.", None
+    dn = user_dn(username, base_dn)
+    try:
+        conn = factory(url, verify_tls, dn, password)
+        if not conn.bind():
+            return False, f"Aanmelden als {username} geweigerd.", None
+        try:
+            flt = f"(&(objectClass=user)(cn={escape_filter_chars(username)}))"
+            conn.search(f"ou=users,{base_dn}", flt, SUBTREE, attributes=ALL_ATTRIBUTES, size_limit=2)
+            entries = [e for e in conn.response or [] if e.get("type") == "searchResEntry"]
+        finally:
+            conn.unbind()
+    except (LDAPException, OSError) as exc:
+        return False, f"LDAP-outpost niet bereikbaar: {exc}"[:300], None
+    entry = dict(entries[0]["attributes"]) if entries else {}
+    return True, f"{username} kan zich aanmelden via LDAP.", entry

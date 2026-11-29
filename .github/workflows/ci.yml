@@ -230,6 +230,13 @@ jobs:
           VAULTX_DATABASE_URL: postgresql+psycopg://vaultx:vaultx@localhost:5432/vaultx_e2e
         run: |
           python ../e2e/autologin_e2e.py --authentik http://localhost:9000 --authentik-token $AK_TOKEN --browser
+      - name: LDAP-outpost opzetten vanuit VaultX, outpost-container starten, binden en weghalen
+        working-directory: backend
+        env:
+          VAULTX_DATABASE_URL: postgresql+psycopg://vaultx:vaultx@localhost:5432/vaultx_e2e
+        run: |
+          python ../e2e/ldap_outpost_e2e.py --authentik http://localhost:9000 --authentik-token $AK_TOKEN \
+            --docker-network ak --authentik-internal http://ak-server:9000
       - name: Logs bij een fout
         if: failure()
         run: |

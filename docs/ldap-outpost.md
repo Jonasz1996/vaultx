@@ -1,0 +1,109 @@
+# LDAP-outpost van Authentik (SSO stap 2)
+
+Apps die geen OpenID Connect kennen (OPNsense, TrueNAS) melden aan via LDAP. Er komt geen aparte
+OpenLDAP: de **LDAP-outpost van Authentik** beantwoordt de LDAP-vragen met de gebruikers en groepen
+uit Authentik. Je LDAP-account en je SSO-account zijn dus hetzelfde, met hetzelfde wachtwoord.
+
+VaultX zet dat per organisatie op, vanaf de pagina **SSO-migratie** (kaart *LDAP-outpost*, zichtbaar
+zodra een app van die organisatie LDAP als doel heeft).
+
+## Wat VaultX in Authentik aanmaakt
+
+Eerst toont *Dry-run* alles wat zou gebeuren en wat het tegenhoudt; er verandert niets. Daarna
+maakt *LDAP-outpost opzetten* in één keer (en draait alles terug als een stap mislukt):
+
+1. Een **LDAP-provider** "VaultX LDAP" (met een nummer erbij als die naam al bestaat) met de gekozen base DN, binden en zoeken
+   *cached* en MFA-ondersteuning aan (`wachtwoord;123456` als je TOTP gebruikt).
+2. Een **applicatie** `vaultx-ldap-<organisatie>` met bindingen voor de groep `vaultx:<organisatie>`
+   (of de gekozen groepen). Enkel die gebruikers kunnen binden.
+3. Een **bind-account** `vaultx-ldap-bind-<organisatie>`: een serviceaccount zonder groepen, met een
+   app-wachtwoord als bindwachtwoord en exact één recht: *zoeken in de hele directory* op deze ene
+   provider (objectrecht `search_full_directory`). Geen beheerrechten, geen andere providers.
+4. Een **outpost** "VaultX LDAP-outpost" van het type LDAP met die provider.
+
+VaultX bewaart het bindwachtwoord versleuteld; opvragen staat in de auditlog.
+
+## De outpost laten draaien
+
+- **Met een service connection** (Docker of Kubernetes, ingesteld in Authentik): kies die bij het
+  opzetten. Authentik start de container zelf.
+- **Zonder** (aanbevolen in het homelab): *Uitrol tonen* geeft een `docker compose`-fragment met het
+  outpost-token, voor de host naast Authentik:
+
+  ```yaml
+  services:
+    authentik-ldap:
+      image: ghcr.io/goauthentik/ldap:<versie van je Authentik>
+      restart: unless-stopped
+      ports:
+        - "389:3389"
+        - "636:6636"
+      environment:
+        AUTHENTIK_HOST: https://authentik.jbogaert.be
+        AUTHENTIK_INSECURE: "false"
+        AUTHENTIK_TOKEN: <outpost-token>
+  ```
+
+  `docker compose up -d`, en *Uitrol tonen* toont daarna wanneer de outpost zich het laatst meldde.
+  Voor LDAPS (636) kies je in Authentik bij de provider een certificaat; zonder certificaat werkt
+  enkel `ldap://` op 389 (VaultX waarschuwt daarvoor).
+
+## Testen
+
+Vul onder *Adres van de outpost* in hoe VaultX en de apps de outpost bereiken
+(bv. `ldaps://192.168.115.162:636`). *Bind testen* bindt met het bind-account en telt de gebruikers
+en groepen die het ziet. Met een gebruikersnaam en wachtwoord bindt het ook als die gebruiker, zoals
+OPNsense dat doet. Pas na een geslaagde test kan een app op de SSO-migratiepagina naar LDAP.
+
+## Instellingen voor de apps
+
+*LDAP-instellingen tonen* geeft alles om over te nemen, met kopieerknop en *In mijn kluis bewaren*
+(kluisitem "LDAP-bindaccount (Authentik)", niet automatisch ingevuld):
+
+| | OPNsense (System > Access > Servers) | TrueNAS (Credentials > Directory Services > LDAP) |
+|---|---|---|
+| Server | host en poort van de outpost, *SSL - Encrypted* voor 636 | hostname van de outpost, SSL *ON* |
+| Base DN | de base DN | de base DN |
+| Bind | bind DN en bindwachtwoord | bind DN en bindwachtwoord |
+| Gebruikers | *User naming attribute* `cn`, *Authentication containers* `ou=users,<base DN>` | |
+| Groepen | *Read properties*, *Synchronize groups* aan | groepsprivileges op `vaultx:<organisatie>` |
+
+OPNsense blijft als laatste: zet het pas om als alle andere apps werken en het break-glass account
+getest is.
+
+## Rechten van het VaultX-serviceaccount in Authentik
+
+Bovenop de rechten uit [npm.md](npm.md) en [autologin.md](autologin.md):
+
+```
+authentik_providers_ldap.view_ldapprovider
+authentik_providers_ldap.add_ldapprovider
+authentik_providers_ldap.delete_ldapprovider
+authentik_providers_ldap.search_full_directory
+authentik_outposts.add_outpost
+authentik_outposts.delete_outpost
+authentik_outposts.view_outpostserviceconnection
+authentik_core.view_user
+authentik_core.add_user
+authentik_core.delete_user
+authentik_core.assign_user_permissions
+authentik_core.add_token
+authentik_core.view_token
+authentik_core.view_token_key
+```
+
+`search_full_directory` heeft VaultX zelf nodig om het enkel aan het bind-account door te geven;
+Authentik laat enkel rechten doorgeven die je zelf hebt. Gebruik je een token van een
+beheerder, dan heb je deze lijst niet nodig.
+
+## Weghalen
+
+*Weghalen* verwijdert outpost, bind-account, applicatie en provider in Authentik. Draaide de
+outpost met de hand, stop dan ook de container. Apps die via LDAP aanmelden, werken daarna niet meer;
+het break-glass account blijft.
+
+## Test tegen echte Authentik
+
+`e2e/ldap_outpost_e2e.py` (CI-job *autologin-e2e*): serviceaccount met exact de rechten hierboven,
+opzetten, de outpost-container starten met het fragment uit VaultX, binden met het bind-account,
+alice (lid) wel en eve (geen lid) niet, en weghalen.
