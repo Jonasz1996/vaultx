@@ -130,3 +130,16 @@ async def test_ldap_from_settings_without_outpost_page(make_client, fake_ldap, m
     # Zonder bind-account kan VaultX een e-mailadres niet opzoeken.
     r = await _ldap(c, "jonas@example.com", "pw")
     assert r.status_code == 401 and "gebruikersnaam" in r.json()["detail"]
+
+
+async def test_no_takeover_via_email_or_username(admin, make_client, fake_authentik, fake_ldap):
+    # Een e-mailadres of gebruikersnaam kan een gebruiker in Authentik soms zelf wijzigen: daarop
+    # koppelt VaultX nooit, enkel op de uid.
+    await _ready(admin, fake_authentik, fake_ldap)
+    victim = await make_client()
+    await victim.login("slachtoffer@example.com", email="slachtoffer@example.com")
+    victim_id = (await victim.get("/api/v1/me")).json()["id"]
+    fake_ldap.add_user("aanvaller", "pw", mail="slachtoffer@example.com", uid="uid-aanvaller")
+    c = await make_client()
+    assert (await _ldap(c, "aanvaller", "pw")).status_code == 200
+    assert (await c.get("/api/v1/me")).json()["id"] != victim_id

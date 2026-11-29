@@ -16,10 +16,7 @@ bind-account van de outpost.
 from __future__ import annotations
 
 import asyncio
-import time
-from collections import deque
 from dataclasses import dataclass
-from threading import Lock
 from typing import Any
 
 from ldap3.utils.dn import parse_dn
@@ -34,6 +31,7 @@ from app.models import LdapSetup, User
 from app.services.audit import AuditService
 from app.services.identity import IdentityService
 from app.services.ldap_probe import ConnectionFactory, find_username, login_bind, valid_ldap_url
+from app.services.login_attempts import Attempts
 from app.services.principal import Actor
 
 WRONG = "Gebruikersnaam of wachtwoord is onjuist"
@@ -49,44 +47,7 @@ class LdapSource:
     origin: str = "instellingen"
 
 
-class _Attempts:
-    """Foute pogingen per sleutel (gebruikersnaam of IP), in het geheugen van deze node.
-
-    Authentik telt zelf ook mee; dit houdt enkel het raden via VaultX af.
-    """
-
-    def __init__(self) -> None:
-        self._lock = Lock()
-        self._fails: dict[str, deque[float]] = {}
-
-    def blocked(self, keys: list[str], limit: int, window: float) -> bool:
-        now = time.monotonic()
-        with self._lock:
-            for k in keys:
-                q = self._fails.get(k)
-                while q and now - q[0] > window:
-                    q.popleft()
-                if q and len(q) >= limit:
-                    return True
-        return False
-
-    def fail(self, keys: list[str]) -> None:
-        now = time.monotonic()
-        with self._lock:
-            for k in keys:
-                self._fails.setdefault(k, deque(maxlen=100)).append(now)
-
-    def clear(self, keys: list[str]) -> None:
-        with self._lock:
-            for k in keys:
-                self._fails.pop(k, None)
-
-    def reset(self) -> None:
-        with self._lock:
-            self._fails.clear()
-
-
-ATTEMPTS = _Attempts()
+ATTEMPTS = Attempts()
 
 
 def _first(values: Any) -> str | None:
@@ -194,28 +155,25 @@ class LdapLoginService:
         await self.db.commit()
 
     async def _link_existing(self, claims: dict[str, Any]) -> None:
-        """Zelfde VaultX-account als via OIDC: zoek het bestaande account bij deze Authentik-gebruiker.
+        """Zelfde VaultX-account als via OIDC: het account met deze uid als sub.
 
-        Standaard is de OIDC-sub de uid; met een ander sub-type in de provider is het de
-        gebruikersnaam of het e-mailadres. De issuer nemen we over van dat account (een slash meer
-        of minder maakt dan geen tweede account).
+        Enkel de uid: die kan een gebruiker in Authentik niet zelf wijzigen (e-mail en soms de
+        gebruikersnaam wel). De issuer nemen we over van dat account, zodat een slash meer of
+        minder geen tweede account geeft. Gebruikt de OIDC-provider een ander sub-type dan
+        "hashed user ID", dan komt er een apart account (zie docs/ldap-outpost.md).
         """
-        for candidate in (claims["sub"], claims.get("preferred_username"), claims.get("email")):
-            if not candidate:
-                continue
-            rows = (
-                (
-                    await self.db.execute(
-                        select(User).where(User.oidc_subject == candidate, User.oidc_issuer.is_not(None))
-                    )
+        rows = (
+            (
+                await self.db.execute(
+                    select(User).where(User.oidc_subject == claims["sub"], User.oidc_issuer.is_not(None))
                 )
-                .scalars()
-                .all()
             )
-            same = [u for u in rows if (u.oidc_issuer or "").rstrip("/") == claims["iss"].rstrip("/")]
-            if len(same) == 1:
-                claims["iss"], claims["sub"] = same[0].oidc_issuer, candidate
-                return
+            .scalars()
+            .all()
+        )
+        same = [u for u in rows if (u.oidc_issuer or "").rstrip("/") == claims["iss"].rstrip("/")]
+        if len(same) == 1:
+            claims["iss"] = same[0].oidc_issuer
 
     async def login(self, login: str, password: str, code: str | None, meta: RequestMeta) -> User:
         source = await ldap_source(self.db, self.settings)
