@@ -28,7 +28,7 @@ VaultX bewaart het bindwachtwoord versleuteld; opvragen staat in de auditlog.
 
 - **Met een service connection** (Docker of Kubernetes, ingesteld in Authentik): kies die bij het
   opzetten. Authentik start de container zelf.
-- **Zonder** (aanbevolen in het homelab): *Uitrol tonen* geeft een `docker compose`-fragment met het
+- **Zonder** (aanbevolen in het homelab): *Uitrollen en status* geeft een `docker compose`-fragment met het
   outpost-token, voor de host naast Authentik:
 
   ```yaml
@@ -45,7 +45,7 @@ VaultX bewaart het bindwachtwoord versleuteld; opvragen staat in de auditlog.
         AUTHENTIK_TOKEN: <outpost-token>
   ```
 
-  `docker compose up -d`, en *Uitrol tonen* toont daarna wanneer de outpost zich het laatst meldde.
+  `docker compose up -d`, en *Uitrollen en status* toont daarna wanneer de outpost zich het laatst meldde.
   Voor LDAPS (636) kies je in Authentik bij de provider een certificaat; zonder certificaat werkt
   enkel `ldap://` op 389 (VaultX waarschuwt daarvoor).
 

@@ -16,6 +16,7 @@ import httpx
 import pytest
 import pytest_asyncio
 
+from app.services.login_attempts import LDAP_TEST
 from tests.fake_authentik import TOKEN as AUTHENTIK_TOKEN
 from tests.fake_authentik import FakeAuthentik
 from tests.fake_ldap import FakeLdap
@@ -122,6 +123,7 @@ async def app(fake_npm: FakeNPM, fake_authentik: FakeAuthentik, fake_ldap: FakeL
         "http://authentik.test", AUTHENTIK_TOKEN, transport=fake_authentik.transport
     )
     application.state.ldap_connection_factory = fake_ldap.factory
+    LDAP_TEST.reset()
     yield application
     await application.state.oidc.aclose()
 
