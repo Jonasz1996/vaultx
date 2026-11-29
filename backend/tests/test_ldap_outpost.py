@@ -70,9 +70,11 @@ async def test_dry_run_then_setup_creates_everything_with_minimal_rights(admin, 
     [user] = fake_authentik.users.values()
     assert any(b.get("user") == user["pk"] for b in fake_authentik.bindings)
     # Enkel zoeken in deze provider, geen andere rechten.
+    [role] = fake_authentik.roles.values()
+    assert role["name"] == "vaultx-ldap-bind-thuis" and role["users"] == [user["pk"]]
     assert fake_authentik.object_permissions == [
         {
-            "user": user["pk"],
+            "role": role["pk"],
             "permissions": ["authentik_providers_ldap.search_full_directory"],
             "model": "authentik_providers_ldap.ldapprovider",
             "object_pk": str(provider["pk"]),
@@ -146,7 +148,7 @@ async def test_failure_rolls_back_authentik(admin, fake_authentik):
     assert "draaide terug" in r.json()["detail"]
     assert not [p for p in fake_authentik.providers.values() if p["type"] == "ldap"]
     assert "vaultx-ldap-thuis" not in fake_authentik.applications
-    assert not fake_authentik.users
+    assert not fake_authentik.users and not fake_authentik.roles
     assert (await admin.get(base)).json()["setup"] is None
 
 
@@ -157,6 +159,7 @@ async def test_remove_cleans_up_authentik(admin, fake_authentik, fake_ldap):
     assert setup["outpost_pk"] not in fake_authentik.outposts
     assert not [p for p in fake_authentik.providers.values() if p["type"] == "ldap"]
     assert not fake_authentik.users and "vaultx-ldap-thuis" not in fake_authentik.applications
+    assert not fake_authentik.roles and not fake_authentik.object_permissions
 
 
 async def test_ldap_app_migrates_once_outpost_is_tested(admin, fake_authentik, fake_ldap):

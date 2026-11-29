@@ -37,6 +37,8 @@ class LdapSetup(TimestampMixin, Base):
     # Leeg = handmatig uitrollen (docker compose); anders de service connection in Authentik.
     service_connection: Mapped[str | None] = mapped_column(String(64))
     bind_user_pk: Mapped[int | None] = mapped_column(Integer)
+    # Rol in Authentik met enkel "zoeken in de hele directory" op deze provider.
+    bind_role_pk: Mapped[str | None] = mapped_column(String(64))
     bind_username: Mapped[str | None] = mapped_column(String(255))
     bind_secret_ciphertext: Mapped[bytes] = mapped_column(LargeBinary, default=b"")
     last_test_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

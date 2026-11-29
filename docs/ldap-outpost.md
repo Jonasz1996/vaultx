@@ -18,7 +18,8 @@ maakt *LDAP-outpost opzetten* in één keer (en draait alles terug als een stap 
    (of de gekozen groepen). Enkel die gebruikers kunnen binden.
 3. Een **bind-account** `vaultx-ldap-bind-<organisatie>`: een serviceaccount zonder groepen, met een
    app-wachtwoord als bindwachtwoord en exact één recht: *zoeken in de hele directory* op deze ene
-   provider (objectrecht `search_full_directory`). Geen beheerrechten, geen andere providers.
+   provider (objectrecht `search_full_directory`, via een eigen rol `vaultx-ldap-bind-<organisatie>`).
+   Geen beheerrechten, geen andere providers.
 4. Een **outpost** "VaultX LDAP-outpost" van het type LDAP met die provider.
 
 VaultX bewaart het bindwachtwoord versleuteld; opvragen staat in de auditlog.
@@ -79,22 +80,26 @@ Bovenop de rechten uit [npm.md](npm.md) en [autologin.md](autologin.md):
 authentik_providers_ldap.view_ldapprovider
 authentik_providers_ldap.add_ldapprovider
 authentik_providers_ldap.delete_ldapprovider
-authentik_providers_ldap.search_full_directory
 authentik_outposts.add_outpost
 authentik_outposts.delete_outpost
 authentik_outposts.view_outpostserviceconnection
 authentik_core.view_user
 authentik_core.add_user
 authentik_core.delete_user
-authentik_core.assign_user_permissions
+authentik_rbac.view_role
+authentik_rbac.add_role
+authentik_rbac.change_role
+authentik_rbac.delete_role
+authentik_rbac.assign_role_permissions
 authentik_core.add_token
 authentik_core.view_token
 authentik_core.view_token_key
 ```
 
-`search_full_directory` heeft VaultX zelf nodig om het enkel aan het bind-account door te geven;
-Authentik laat enkel rechten doorgeven die je zelf hebt. Gebruik je een token van een
-beheerder, dan heb je deze lijst niet nodig.
+Rechten lopen in Authentik via rollen: VaultX maakt per organisatie een rol
+`vaultx-ldap-bind-<organisatie>` met enkel `search_full_directory` op deze ene provider en zet
+alleen het bind-account in die rol. Gebruik je een token van een beheerder, dan heb je deze lijst
+niet nodig.
 
 ## Weghalen
 
