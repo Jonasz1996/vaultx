@@ -32,7 +32,13 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
-from app.core.errors import ConflictError, InvalidOperationError, NotFoundError, UpstreamError
+from app.core.errors import (
+    ConflictError,
+    InvalidOperationError,
+    NotFoundError,
+    TooManyAttemptsError,
+    UpstreamError,
+)
 from app.core.security import open_secret, seal_secret
 from app.models import LdapSetup
 from app.repositories import OrganizationRepository, TeamRepository
@@ -46,6 +52,7 @@ from app.services.ldap_probe import (
     default_connection,
     valid_ldap_url,
 )
+from app.services.login_attempts import LDAP_TEST, LDAP_TEST_LIMIT, LDAP_TEST_WINDOW
 from app.services.npm_protect import Check
 from app.services.principal import Principal
 
@@ -681,6 +688,12 @@ class LdapOutpostService:
         setup = await self._get(p, org_id, "test")
         if not setup.ldap_url:
             raise InvalidOperationError("Vul eerst in waar de outpost bereikbaar is (ldap:// of ldaps://).")
+        user = (username or "").strip() or None
+        key = [f"{org_id}:{user.lower()}"] if user else []
+        if key and LDAP_TEST.blocked(key, LDAP_TEST_LIMIT, LDAP_TEST_WINDOW):
+            raise TooManyAttemptsError(
+                f"Te veel foute wachtwoorden voor {user}. Probeer het over een kwartier opnieuw."
+            )
         secret = self.bind_password(setup)
         await self.db.commit()  # geen open transactie tijdens het netwerkverkeer
         result: LdapResult = await asyncio.to_thread(
@@ -691,9 +704,13 @@ class LdapOutpostService:
             setup.bind_dn or "",
             secret,
             setup.base_dn,
-            (username or "").strip() or None,
+            user,
             password,
         )
+        if key and result.user_ok is False:
+            LDAP_TEST.fail(key)
+        elif key and result.user_ok:
+            LDAP_TEST.clear(key)
         setup = await self._get(p, org_id, "test")
         setup.last_test_at = datetime.now(UTC)
         setup.last_test_ok = result.ok

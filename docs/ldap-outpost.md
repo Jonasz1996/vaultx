@@ -28,7 +28,7 @@ VaultX bewaart het bindwachtwoord versleuteld; opvragen staat in de auditlog.
 
 - **Met een service connection** (Docker of Kubernetes, ingesteld in Authentik): kies die bij het
   opzetten. Authentik start de container zelf.
-- **Zonder** (aanbevolen in het homelab): *Uitrol tonen* geeft een `docker compose`-fragment met het
+- **Zonder** (aanbevolen in het homelab): *Uitrollen en status* geeft een `docker compose`-fragment met het
   outpost-token, voor de host naast Authentik:
 
   ```yaml
@@ -45,7 +45,7 @@ VaultX bewaart het bindwachtwoord versleuteld; opvragen staat in de auditlog.
         AUTHENTIK_TOKEN: <outpost-token>
   ```
 
-  `docker compose up -d`, en *Uitrol tonen* toont daarna wanneer de outpost zich het laatst meldde.
+  `docker compose up -d`, en *Uitrollen en status* toont daarna wanneer de outpost zich het laatst meldde.
   Voor LDAPS (636) kies je in Authentik bij de provider een certificaat; zonder certificaat werkt
   enkel `ldap://` op 389 (VaultX waarschuwt daarvoor).
 
@@ -124,8 +124,10 @@ werkt maar de outpost wel (die cachet gebruikers), en op het LAN zonder doorstur
   die zet; anders de eerste LDAP-outpost van de SSO-migratiepagina die getest is. Zonder outpost
   toont de loginpagina de keuze niet. Uitzetten: `VAULTX_LDAP_LOGIN_ENABLED=false`.
 - **Hetzelfde account als via OIDC:** de `uid` die de outpost geeft, is de `sub` die Authentik
-  standaard in OIDC meegeeft (*hashed user ID*). Gebruikt je provider gebruikersnaam of e-mail als
-  sub, dan vindt VaultX het account ook. Er komt dus geen tweede account bij.
+  standaard in OIDC meegeeft (*hashed user ID*), dus er komt geen tweede account bij. VaultX koppelt
+  bewust enkel op die uid, niet op e-mail of gebruikersnaam (die kan een gebruiker soms zelf
+  wijzigen). Staat de OIDC-provider van VaultX op een ander *Subject mode*, zet hem dan op
+  *Based on the User's hashed ID*.
 - **Groepensync:** `memberOf` geeft dezelfde groepen als OIDC: `vaultx:<org>`, rollen en teams, en
   `VAULTX_OIDC_ADMIN_GROUPS` voor beheerders, bij elke login bijgewerkt.
 - **E-mail als login:** VaultX zoekt het e-mailadres op met het bind-account van de outpost (enkel
