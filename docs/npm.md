@@ -10,10 +10,10 @@ Zet je schrijven aan op de koppeling, dan kan een beheerder per host
 wat het wijzigt, controleert de host achteraf en zet bij een fout de vorige
 config terug.
 
-Sinds fase 4 kan VaultX daarbij ook de **Authentik-kant** zelf aanmaken
+Daarnaast kan VaultX daarbij ook de **Authentik-kant** zelf aanmaken
 (provider, applicatie, toegang, outpost; sectie 6), zodat beschermen één stap is.
 
-Sinds fase 6 kan VaultX ook een **nieuwe app publiceren**: de proxy host zelf
+VaultX kan ook ook een **nieuwe app publiceren**: de proxy host zelf
 aanmaken, beschermen met Authentik en in de catalogus zetten, en ze weer
 depubliceren. Zie [publish.md](publish.md).
 
@@ -336,18 +336,21 @@ Grenzen:
 | GET | `/api/v1/organizations/{org}/npm-connections/{id}/changes?host_id=` | Journaal |
 | GET | `/api/v1/organizations/{org}/authentik/outposts` | Proxy-outposts in Authentik, om op een koppeling te kiezen |
 
-Fase 4: de koppeling heeft `authentik_outpost_pk` (leeg = niets aanmaken in
+Authentik-kant: de koppeling heeft `authentik_outpost_pk` (leeg = niets aanmaken in
 Authentik). Het voorbeeld en het uitvoeren nemen `access`: `organization`
 (standaard), `team:<slug>` of `all`; het voorbeeld geeft in `authentik` wat
 VaultX in Authentik doet, het journaal in `authentik` wat het deed.
 
-Fase 6 (app publiceren en depubliceren): zie de API-tabel in
+App publiceren en depubliceren: zie de API-tabel in
 [publish.md](publish.md).
 
 Volledige schema's op `/api/docs`.
 
 ## Nog niet
 
-- Access lists genereren, meerdere hosts tegelijk beschermen.
+- Meerdere hosts tegelijk beschermen.
 - De toegang van een al beschermde host wijzigen (nu: weghalen en opnieuw
-  beschermen), en OIDC-providers in plaats van forward auth aanmaken.
+  beschermen).
+
+Access lists maak je in [npm-beheer.md](npm-beheer.md); een OIDC-provider in plaats van forward
+auth via [autologin.md](autologin.md) of de [SSO-migratie](sso-migratie.md).

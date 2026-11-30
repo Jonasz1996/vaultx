@@ -1,0 +1,51 @@
+# Documentatie van VaultX
+
+Nieuw? Begin met [aan-de-slag.md](aan-de-slag.md). Wat elke versie bracht: [../CHANGELOG.md](../CHANGELOG.md).
+
+## Voor gebruikers
+
+| Handleiding | Waarover |
+|-------------|----------|
+| [aan-de-slag.md](aan-de-slag.md) | Kluis activeren, een app koppelen, tweestapsverificatie, noodtoegang |
+| [bitwarden.md](bitwarden.md) | De kluis: Bitwarden-apps, webkluis, gedeelde kluizen, Sends, noodtoegang, import, beperkingen |
+| [invuller.md](invuller.md) | VaultX Invuller: de eigen browserextensie die overal invult |
+| [notes.md](notes.md) | Versleutelde notities, zoals Obsidian |
+| [links.md](links.md) | Links bewaren en archiveren, zoals Linkwarden |
+| [toegang.md](toegang.md) | Mijn apps en de toegangsmatrix: wie kan waar in |
+| [dashboard-api.md](dashboard-api.md) | Lees-API met een persoonlijke sleutel, voor je dashboard |
+
+## Inloggen en accounts
+
+| Handleiding | Waarover |
+|-------------|----------|
+| [authentik.md](authentik.md) | Authentik koppelen (OIDC) en de kluis openen met Authentik |
+| [accounts.md](accounts.md) | Gewone accounts met een VaultX-wachtwoord, accountherstel |
+| [lan-login.md](lan-login.md) | Van buitenaf enkel Authentik, wachtwoord- en LDAP-login op het LAN |
+| [header-login.md](header-login.md) | Inloggen via een header achter Authentik |
+| [runbook-ldap-login.md](runbook-ldap-login.md) | Runbook: LDAP-login lukt niet meer |
+| [runbook-authentik-plat.md](runbook-authentik-plat.md) | Runbook: Authentik ligt plat |
+
+## Homelab: NPM en Authentik
+
+| Handleiding | Waarover |
+|-------------|----------|
+| [npm.md](npm.md) | NPM koppelen, catalogus, Authentik-bescherming zetten |
+| [npm-beheer.md](npm-beheer.md) | NPM volledig beheren: hosts, certificaten, access lists, streams |
+| [publish.md](publish.md) | Een app publiceren in één stap |
+| [autologin.md](autologin.md) | Automatische login via een OIDC-provider in Authentik |
+| [sso-migratie.md](sso-migratie.md) | Het homelab app per app naar Authentik, met break-glass account |
+| [ldap-outpost.md](ldap-outpost.md) | LDAP-outpost van Authentik voor apps zonder OIDC |
+| [teams-authentik.md](teams-authentik.md) | Teams als groepen in Authentik |
+| [netwerkwissel.md](netwerkwissel.md) | NPM-forwards in één keer naar een nieuw subnet |
+| [bewaking.md](bewaking.md) | Bereikbaarheid, certificaten, `doctor`, health en metrics |
+
+## Installeren en beheren
+
+| Handleiding | Waarover |
+|-------------|----------|
+| [clusterforge.md](clusterforge.md) | VaultX op het cluster via ClusterForge: updaten, nginx, problemen |
+| [debian-ct.md](debian-ct.md) | Eén Debian-container zonder Docker |
+| [backup.md](backup.md) | Back-up, terugzetten en `verify-backup` |
+| [config-export.md](config-export.md) | Nachtelijke export van de NPM- en Authentik-config |
+| [audit.md](audit.md) | Auditlog: zoeken, exporteren, bewaartermijn, CSP-overtredingen |
+| [contract/](contract/) | JSON-schema's van `doctor --json`, `verify-backup --json` en de health-endpoints |

@@ -45,7 +45,7 @@ Daarmee raak je niet alles kwijt als de server ooit weg is.
 ## Daarna
 
 - Bestaande wachtwoorden importeren: in de Bitwarden-webkluis of -CLI (`bw import`), of een
-  Vaultwarden-export; zie [bitwarden.md](bitwarden.md#importeren-fase-9).
+  Vaultwarden-export; zie [bitwarden.md](bitwarden.md#importeren).
 - *Items* > **Gezondheid** toont zwakke, dubbele en gelekte wachtwoorden.
 - **Sends** om een wachtwoord of bestand met iemand zonder VaultX te delen.
 - Op een server die VaultX Invuller gebruikt: [invuller.md](invuller.md).

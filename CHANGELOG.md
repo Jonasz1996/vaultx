@@ -22,6 +22,7 @@ Migraties volgen elkaar op: 0019 → 0039. Een PR zonder migratie vraagt na de u
 
 | PR | Wat | Migratie | Bij de update |
 |----|-----|----------|---------------|
+| #124 | Docs nagelopen: index [docs/README.md](docs/README.md), README zonder fase-lijst, verouderde "nog niet" weg, en een test die elke relatieve link en kop in de docs controleert | | |
 | #123 | *Aan de slag*: checklist bovenaan Mijn kluis (app koppelen, tweestapsverificatie, noodtoegang) en [docs/aan-de-slag.md](docs/aan-de-slag.md) | | |
 | #122 | Bulkacties in de webkluis: meerdere items samen naar een map, de prullenbak of een gedeelde kluis, en samen terugzetten of definitief verwijderen ([docs/bitwarden.md](docs/bitwarden.md#webkluis-in-vaultx)) | | |
 | #121 | Beveiligingsmeldingen bovenaan *Mijn kluis*: nieuw apparaat, mislukte aanmeldingen en noodtoegang, tot je op *Gezien* klikt ([docs/bitwarden.md](docs/bitwarden.md#beveiligingsmeldingen)) | 0039 | |

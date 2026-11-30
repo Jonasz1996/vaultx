@@ -1,4 +1,4 @@
-# App publiceren (fase 6)
+# App publiceren
 
 Met **App publiceren** zet een beheerder van een organisatie een nieuwe app in
 één stap online. VaultX:
@@ -230,7 +230,7 @@ Op de koppeling: `theme_css_template` (leeg = geen thema).
 
 ## Nog niet
 
-- Let's Encrypt-certificaten aanvragen vanuit VaultX.
-- Meerdere domeinen per app, access lists, eigen custom locations.
-- Een gepubliceerde app wijzigen (upstream, thema): nu depubliceren en opnieuw
-  publiceren, of in NPM zelf.
+- Meerdere domeinen per app in de publicatiestap zelf.
+- Een gepubliceerde app wijzigen (upstream, thema) vanuit *App publiceren*: nu depubliceren en
+  opnieuw publiceren, of de host aanpassen in [NPM beheren](npm-beheer.md) (daar ook Let's
+  Encrypt-certificaten, access lists en custom locations).

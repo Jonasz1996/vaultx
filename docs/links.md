@@ -1,4 +1,4 @@
-# Links (fase 10)
+# Links (zoals Linkwarden)
 
 "Links" in het menu is een bladwijzerbeheerder zoals [Linkwarden](https://linkwarden.app):
 je bewaart links met een titel, beschrijving en tags in collecties, en VaultX houdt
