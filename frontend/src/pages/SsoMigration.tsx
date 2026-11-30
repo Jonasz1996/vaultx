@@ -36,6 +36,7 @@ import { formatDate } from "../format";
 import { GENERATOR_DEFAULTS, generatePassword } from "../vault/generate";
 import { emptyItem, encryptCipher, type RawCipher } from "../vault/items";
 import { useWebVault } from "../vault/webSession";
+import { QuickNpmSetup } from "../components/quickNpm";
 
 const METHOD_LABEL: Record<SsoMethod, string> = {
   oidc: "OIDC",
@@ -716,11 +717,14 @@ export function SsoMigrationPage() {
         {data.isLoading ? (
           <Loading />
         ) : !items.length ? (
+          <>
           <Empty>
             {me?.is_admin
-              ? "Nog geen apps in de catalogus. Koppel NPM of voeg een app toe in de catalogus."
+              ? "Nog geen apps in de catalogus. Koppel NPM hieronder of voeg een app toe in de catalogus."
               : "Geen apps in organisaties die je beheert."}
           </Empty>
+          <QuickNpmSetup />
+          </>
         ) : (
           <div className="table-wrap">
             <table>

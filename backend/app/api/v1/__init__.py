@@ -21,6 +21,7 @@ from app.api.v1 import (
     npm,
     npm_manage,
     organizations,
+    setup,
     sso_migration,
     stats,
     users,
@@ -53,3 +54,4 @@ api_router.include_router(authentik_events.router)
 api_router.include_router(header_login.router)
 api_router.include_router(audit.router)
 api_router.include_router(stats.router)
+api_router.include_router(setup.router)
