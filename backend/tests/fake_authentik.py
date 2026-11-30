@@ -53,6 +53,7 @@ class FakeAuthentik:
         self.keypairs = [{"pk": str(uuid.uuid4()), "name": "authentik Self-signed Certificate"}]
         self.providers: dict[int, dict[str, Any]] = {}
         self.applications: dict[str, dict[str, Any]] = {}
+        self.events: list[dict[str, Any]] = []  # N5: /events/events/
         self.bindings: list[dict[str, Any]] = []
         self._next_pk = 1
         self.requests: list[httpx.Request] = []
@@ -425,6 +426,10 @@ class FakeAuthentik:
                 self.providers[app["provider"]]["assigned_application_slug"] = None
                 self.providers[app["provider"]]["assigned_application_name"] = None
             return httpx.Response(204)
+        if path == "/events/events/" and m == "GET":
+            found = [e for e in self.events if e["action"] == q.get("action")]
+            found.sort(key=lambda e: e["created"], reverse=True)
+            return httpx.Response(200, json=_page(found[: int(q.get("page_size") or 100)]))
         if path == "/core/applications/" and m == "GET":
             return httpx.Response(200, json=_page(list(self.applications.values())))
         if path == "/policies/bindings/" and m == "GET":

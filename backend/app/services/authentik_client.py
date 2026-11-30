@@ -131,6 +131,15 @@ class AuthentikClient:
         """Een volledige lijst lezen, bv. voor de config-export."""
         return await self._list(path, params)
 
+    async def recent_events(self, action: str, limit: int) -> list[dict[str, Any]]:
+        """De laatste `limit` events van één soort, nieuwste eerst (één pagina, geen paginering)."""
+        data = await self._request(
+            "GET", "/events/events/", params={"action": action, "ordering": "-created", "page_size": limit}
+        )
+        if not isinstance(data, dict) or not isinstance(data.get("results"), list):
+            raise AuthentikError("Onverwacht antwoord van Authentik op /events/events/")
+        return [r for r in data["results"] if isinstance(r, dict)]
+
     # ------------------------------------------------------------ outposts
 
     async def outposts(self) -> list[dict[str, Any]]:

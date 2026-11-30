@@ -57,6 +57,30 @@ foutmelding. Een eigen certificaat vervang je met **Nieuw bestand**.
 Na het vernieuwen verdwijnt de waarschuwing bij de volgende sync (of meteen met
 **Nu synchroniseren** op de koppeling).
 
+## Authentik: mislukte logins en geweigerde toegang
+
+Beheerders zien op het dashboard de kaart **Authentik: mislukte logins en
+geweigerde toegang**, voor de laatste 24 uur of 7 dagen. VaultX leest daarvoor
+live de events-API van Authentik (`/api/v3/events/events/`) en bewaart niets:
+
+- **Mislukte logins per gebruiker** (`login_failed`), met de IP-adressen. Bij een
+  onbekende gebruiker staat de ingetikte naam er.
+- **Geweigerde toegang per app** (`policy_execution` met `passing: false`), met de
+  gebruikers. Authentik schrijft dat enkel voor een policy met **Execution
+  logging** aan (Customization → Policies → bewerken). Een binding op een groep
+  of gebruiker zonder policy logt Authentik niet: wie daardoor geweigerd wordt,
+  zie je hier niet.
+- **Geopend per app** (`authorize_application`), ter vergelijking.
+- De laatste 30 mislukte logins, weigeringen en verdachte verzoeken
+  (`suspicious_request`).
+
+Per soort telt VaultX de laatste 200 gebeurtenissen; zijn het er meer in de
+gekozen periode, dan zegt de kaart dat. Het Authentik-token heeft daarvoor
+`view_event` nodig. Ligt Authentik plat, dan zegt de kaart dat en blijft de rest
+van het dashboard werken.
+
+API: `GET /api/v1/authentik-events?hours=24` (1 tot 168, enkel beheerders).
+
 ## Zie ook
 
 - LDAP-outpost: [ldap-outpost.md](ldap-outpost.md#bewaking)
