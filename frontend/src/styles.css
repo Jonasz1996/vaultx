@@ -261,6 +261,21 @@ fieldset.form-group legend { font-weight: 600; padding: 0 4px; }
 .notes-empty { max-width: 560px; margin: 12vh auto 0; display: flex; flex-direction: column; gap: 10px; text-align: center; align-items: center; }
 .notes-empty p { margin: 0; }
 .graph-page { display: flex; flex-direction: column; gap: 10px; min-height: 0; flex: 1; }
+/* Taken (zoals Obsidian Tasks) */
+.tasks-page { display: flex; flex-direction: column; gap: 10px; overflow: auto; }
+.tasks-add { display: flex; flex-wrap: wrap; gap: 6px; }
+.tasks-add input:not([type]) { flex: 1 1 240px; }
+.tasks-filter { max-width: 360px; }
+.tasks-bucket h3 { margin: 8px 0 4px; font-size: 1rem; }
+.tasks-overdue h3 { color: var(--bad-fg); }
+.task-list { list-style: none; padding-left: 0; margin: 0; }
+.task-item { padding: 3px 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; }
+.task-done .task-desc { text-decoration: line-through; opacity: 0.6; }
+.task-meta { font-size: 0.85em; opacity: 0.8; }
+.task-source { font-size: 0.85em; margin-left: auto; cursor: pointer; }
+.task-query { border: 1px solid var(--border); border-radius: 8px; padding: 6px 12px; margin: 0.6em 0; }
+.task-group { font-weight: 600; margin-top: 6px; }
+.task-error { color: var(--bad-fg); }
 .trash { overflow: auto; display: flex; flex-direction: column; gap: 12px; }
 .menu-wrap { position: relative; }
 .menu { position: absolute; z-index: 20; top: 100%; left: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 8px 24px rgba(16, 24, 40, 0.18); padding: 4px; display: flex; flex-direction: column; min-width: 250px; }

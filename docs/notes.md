@@ -46,7 +46,7 @@ sleutel van je kluis.
 | Tags | `#tag`, geneste tags `#infra/proxmox`, of `tags: [a, b]` in de eigenschappen. Klik op een tag om te zoeken. |
 | Eigenschappen | YAML-frontmatter tussen `---`-regels; `aliases` telt mee voor links |
 | Opmaak | GitHub-Markdown (tabellen, ~~doorhalen~~, taken), `==markeren==`, `%%commentaar%%`, callouts `> [!note]`, `> [!warning]-` (dichtgeklapt), voetnoten `[^1]`, wiskunde `$E=mc^2$` en `$$…$$` (KaTeX, als MathML), Mermaid-diagrammen in een ` ```mermaid `-blok, code-kleuren met een kopieerknop |
-| Taken | `- [ ] taak`; afvinken kan in de leesweergave |
+| Taken | `- [ ] taak`; afvinken kan in de leesweergave. Datums, prioriteit en herhaling zoals de Obsidian-plugin Tasks, zie [Taken](#taken). |
 | Geheim | `\|\|pincode\|\|` blijft wazig tot je erop klikt (handig bij schermdelen) |
 | Zoeken | Links boven: woorden, `"exacte zin"`, `#tag`, `map:Runbooks`, `-uitsluiten` |
 | Snelkiezer | Ctrl+O of Ctrl+K: notitie openen of aanmaken |
@@ -77,6 +77,55 @@ verhoog je de limiet, pas dan ook `client_max_body_size` daar aan. Werk je een
 bestaande installatie bij, gebruik dan `deploy/debian/update.sh` (zie
 [debian-ct.md](debian-ct.md#updaten)): dat kopieert ook de nieuwe nginx-configuratie,
 anders krijgen grote notities en bijlagen een 413.
+
+## Taken
+
+Zoals de Obsidian-plugin **Tasks**: taken blijven gewone Markdown-regels in je notities
+(dus ook in een export of in Obsidian zelf leesbaar), met de tekens van Tasks:
+
+```markdown
+- [ ] Back-up testen ⏫ 🔁 every month 🛫 2026-12-01 ⏳ 2026-12-03 📅 2026-12-05 #homelab
+- [x] Certificaat vernieuwen ✅ 2026-11-30
+```
+
+| Teken | Betekenis |
+| --- | --- |
+| `📅` | deadline |
+| `⏳` | gepland |
+| `🛫` | start (tot dan staat de taak onder "Later") |
+| `✅` | gedaan op (zet VaultX bij het afvinken) |
+| `🔺 ⏫ 🔼 🔽 ⏬` | prioriteit hoogste, hoog, gemiddeld, laag, laagste |
+| `🔁` | herhalen: `every day`, `every 2 weeks`, `every month`, `every year`, `every weekday`, met `when done` om vanaf de afvinkdatum te rekenen. Nederlands mag ook: `elke week`, `elke 3 dagen`, `elke maand na afronden`. |
+
+- **Overzicht:** de knop *Taken* links toont alle open taken uit alle notities: te laat, vandaag,
+  komende 7 dagen, later, zonder datum en wat je de laatste week afvinkte. Filteren op tekst,
+  `#tag` of notitie. *Toevoegen* zet een taak onderaan de notitie `Taken` (die wordt gemaakt als
+  ze niet bestaat).
+- **Afvinken** (in het overzicht, in de leesweergave of in een zoekblok) schrijft in de notitie
+  zelf: `[x]` en `✅` met de datum. Een herhalende taak krijgt erboven een nieuwe regel met de
+  volgende datums, net als in Tasks.
+- **Zoekblok:** een ` ```tasks `-blok in een notitie toont taken uit alle notities. Elke regel
+  is een filter (allemaal moeten ze kloppen):
+
+  ```tasks
+  not done
+  due before next week
+  tag includes #homelab
+  sort by priority
+  group by folder
+  limit 20
+  ```
+
+  Filters: `not done`, `done`, `due|scheduled|starts|happens|done|created [before|after|on|on or before|on or after] <datum>`
+  (datum: `today`, `tomorrow`, `yesterday`, `next week`, `in 3 days`, `2026-12-05`, ook in het
+  Nederlands), `has/no due date`, `is recurring`, `priority is [above|below|not] high`,
+  `tag|path|folder|filename|description includes|does not include <tekst>`. Verder
+  `sort by due|scheduled|start|done|priority|path|description|status|happens [reverse]`,
+  `group by due|scheduled|start|happens|priority|path|folder|filename|tags` en `limit N`.
+  `hide …`/`show …` worden genegeerd; een onbekende regel staat in rood boven het resultaat. Geen
+  `AND`/`OR`-combinaties.
+
+Alles gebeurt in de browser: de server ziet ook de taken enkel versleuteld.
 
 ## Nog niet (latere fases)
 
