@@ -496,6 +496,10 @@ function MfaBox({ base, onDone }: { base: string; onDone: () => void }) {
           <button className="btn" disabled={relax.isPending} onClick={() => relax.mutate()}>
             {relax.isPending ? "Bezig…" : "Vorige flow terugzetten"}
           </button>
+        ) : m.leftover ? (
+          <button className="btn" disabled={relax.isPending} onClick={() => relax.mutate()}>
+            {relax.isPending ? "Bezig…" : "Flow van VaultX opruimen"}
+          </button>
         ) : confirm ? (
           <>
             <button className="btn" onClick={() => setConfirm(false)}>

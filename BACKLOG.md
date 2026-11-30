@@ -50,7 +50,7 @@ collecties, sleutels per lid) en wordt een eigen reeks PR's na de kleine punten 
 12. [x] (#86) **ClusterForge-integratie**: `python -m app.cli doctor --json` en een
     `GET /api/v1/health/details` met dezelfde controles, zodat ClusterForge na een update per
     node kan beslissen of hij verder mag (zonder SSH-uitvoer te lezen).
-13. [ ] **Runbook "LDAP-login lukt niet meer"**: MFA-flow terugzetten zonder VaultX (in Authentik
+13. [x] (#87) **Runbook "LDAP-login lukt niet meer"**: MFA-flow terugzetten zonder VaultX (in Authentik
     zelf), break-glass per app, en de outpost-logs lezen.
 14. [ ] **Uitloggen overal via Authentik**: back-channel logout met verplichte `exp` en
     `jti` tegen hergebruik, en een knop "overal afmelden" die ook de Bitwarden-apparaten
