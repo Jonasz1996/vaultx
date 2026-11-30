@@ -1,7 +1,9 @@
 import json
+from datetime import datetime
 from uuid import UUID
 
 from fastapi import APIRouter, Response, status
+from pydantic import BaseModel, Field
 
 from app.api.deps import CurrentPrincipal, DbSession, SettingsDep
 from app.core.errors import NotFoundError
@@ -235,3 +237,28 @@ async def reset(body: VaultReset, p: CurrentPrincipal, db: DbSession, settings: 
 )
 async def revoke_device(device_id: UUID, p: CurrentPrincipal, db: DbSession) -> VaultDeviceOut:
     return _device_out(await VaultService(db).revoke_device(p, device_id))
+
+
+class ApiKeyIn(BaseModel):
+    master_password_hash: str = Field(max_length=128)
+    rotate: bool = False
+
+
+class ApiKeyOut(BaseModel):
+    client_id: str
+    client_secret: str
+    created_at: datetime
+
+
+@router.post(
+    "/api-key",
+    response_model=ApiKeyOut,
+    summary="API-sleutel voor `bw login --apikey` bekijken of vernieuwen (na controle master password)",
+)
+async def vault_api_key(
+    body: ApiKeyIn, p: CurrentPrincipal, db: DbSession, settings: SettingsDep
+) -> ApiKeyOut:
+    client_id, secret, created = await VaultService(db).api_key(
+        p, body.master_password_hash, settings, rotate=body.rotate
+    )
+    return ApiKeyOut(client_id=client_id, client_secret=secret, created_at=created)

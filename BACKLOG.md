@@ -27,7 +27,7 @@ Volgorde: klein en meteen bruikbaar eerst, daarna de grotere Bitwarden-functies.
 21. [x] (#98) **Metrics voor bewaking** (`/metrics`, Prometheus-formaat): verzoeken, syncduur, sessies,
     staat van LDAP-outpost en NPM-sync. Enkel met token of van vertrouwde adressen, zodat
     ClusterForge of Uptime Kuma kan meekijken.
-22. [ ] **`bw login --apikey`**: persoonlijke API-sleutel voor de Bitwarden-CLI (client_credentials),
+22. [x] (#99) **`bw login --apikey`**: persoonlijke API-sleutel voor de Bitwarden-CLI (client_credentials),
     voor scripts op servers zonder master password in de shellgeschiedenis.
 23. [ ] **Send**: tekst tijdelijk delen via een link, met vervaldatum, maximum aantal keer openen en
     optioneel wachtwoord; werkt ook vanuit de Bitwarden-apps. Bestanden later.

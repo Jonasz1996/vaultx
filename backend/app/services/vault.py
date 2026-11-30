@@ -55,6 +55,7 @@ from app.services.lockout import count_failure
 from app.services.principal import Principal
 from app.services.vault_auth import (
     VaultCaller,
+    api_key_context,
     clear_two_factor,
     clear_vault_two_factor,
     device_type_name,
@@ -63,6 +64,9 @@ from app.services.vault_auth import (
 )
 from app.services.vault_push import PushType, publish
 from app.services.webauthn import SCOPE_VAULT, WebAuthnError, WebAuthnService
+
+# Zoals Bitwarden: 30 tekens, letters en cijfers (≈178 bits).
+API_KEY_ALPHABET = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 
 # Kluis verwijderen zonder master password (vergeten) mag enkel kort na een nieuwe login.
 RESET_FRESH_LOGIN_MINUTES = 10
@@ -435,6 +439,27 @@ class VaultService:
             )
         account.failed_logins = 0
         return via
+
+    async def api_key(
+        self, p: Principal | VaultCaller, master_password_hash: str, settings: Settings, *, rotate: bool
+    ) -> tuple[str, str, datetime]:
+        """API-sleutel voor `bw login --apikey` tonen (aangemaakt als er nog geen is) of vernieuwen.
+        Geeft (client_id, client_secret, aangemaakt op)."""
+        action = "vault.api_key.rotate" if rotate else "vault.api_key.view"
+        account = await self._verify_master(p, master_password_hash, settings, action)
+        master = settings.secret_key.get_secret_value()
+        context = api_key_context(account.user_id)
+        if rotate or account.api_key is None:
+            secret = "".join(secrets.choice(API_KEY_ALPHABET) for _ in range(30))
+            account.api_key = seal_secret(master, secret, context)
+            account.api_key_created_at = datetime.now(UTC)
+            action = "vault.api_key.rotate" if rotate else "vault.api_key.create"
+        else:
+            secret = open_secret(master, account.api_key, context)
+        await self.audit.record(action, p.actor, target_type="vault", target_id=account.user_id)
+        await self.db.commit()
+        assert account.api_key_created_at is not None
+        return f"user.{account.user_id}", secret, account.api_key_created_at
 
     async def setup_two_factor(
         self, p: Principal, master_password_hash: str, settings: Settings

@@ -331,6 +331,27 @@ def main() -> None:
             page.get_by_role("link", name="Apps, apparaten en beveiliging").click()
             expect(page.get_by_text("VaultX-webkluis (Chrome)")).to_be_visible()
 
+            step("API-sleutel voor bw login --apikey tonen en ermee inloggen")
+            card = page.locator(".card", has=page.get_by_role("heading", name="API-sleutel voor de Bitwarden-CLI"))
+            card.get_by_label("Master password voor de API-sleutel").fill(PASSWORD)
+            card.get_by_role("button", name="Sleutel tonen").click()
+            expect(card.get_by_text(re.compile(r"^user\."))).to_be_visible(timeout=30_000)
+            client_id = card.get_by_text(re.compile(r"^user\.")).inner_text()
+            client_secret = card.locator("dd code").nth(1).inner_text()
+            r = httpx.post(
+                f"{api}/identity/connect/token",
+                data={
+                    "grant_type": "client_credentials",
+                    "client_id": client_id,
+                    "client_secret": client_secret,
+                    "scope": "api",
+                    "deviceType": "8",
+                    "deviceIdentifier": "e2e-apikey",
+                    "deviceName": "server",
+                },
+            )
+            assert r.status_code == 200, r.text
+
             step("VaultX Invuller: wat ze invulde, mislukte logins en items die ze niet kan invullen")
             router = client.create_plain_login("Router", "http://192.168.10.1")
             client.create_plain_login("Zonder adres", None)
