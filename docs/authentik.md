@@ -22,6 +22,19 @@ die is getest tegen Authentik 2026.8.3.
 | Logout method | **Back-channel** |
 | Include claims in id_token | aan |
 
+**E-mailadres als geverifieerd melden.** De standaard `email`-mapping van Authentik
+stuurt altijd `email_verified: false`. VaultX laat een kluis enkel activeren op een
+geverifieerd adres (of voor beheerders en accounts van `create-user`). Kunnen je
+gebruikers hun e-mailadres in Authentik niet zelf wijzigen, maak dan onder
+*Customization > Property Mappings* een **Scope Mapping** met scope name `email`:
+
+```python
+return {"email": request.user.email, "email_verified": True}
+```
+
+en kies die in de provider in plaats van de standaard `email`-mapping. Anders laat
+je de standaard staan, of zet je `VAULTX_VAULT_REQUIRE_VERIFIED_EMAIL=false`.
+
 Open je VaultX ook op een ander adres (bv. `https://vaultx.lan` of
 `http://192.168.0.50`)? Inloggen met een VaultX-wachtwoord werkt daar zonder meer.
 Voor Authentik op dat adres zet je het in `VAULTX_EXTRA_ORIGINS` (kommagescheiden) en
