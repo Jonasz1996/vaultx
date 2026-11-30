@@ -8,6 +8,7 @@
     python -m app.cli item-history jonas@example.com      # vorige versies van kluisitems
     python -m app.cli item-restore jonas@example.com 42   # versie 42 terugzetten als extra item
     python -m app.cli import-linkwarden --dsn postgresql://linkwarden@db/linkwarden --to jonas
+    python -m app.cli verify-backup /var/backups/vaultx/vaultx-20261201-031500.dump --upgrade
 
 Het wachtwoord wordt gevraagd (twee keer, zonder echo) of met --password-stdin van stdin gelezen.
 Op de Debian-CT, als root (zie docs/accounts.md):
@@ -488,6 +489,35 @@ async def doctor(as_json: bool) -> int:
     return exit_code(findings)
 
 
+def verify_backup(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    from app.services.backup_verify import BackupVerifier, VerifyError
+    from app.services.doctor import FAIL, Finding, exit_code, render, report
+
+    secret = os.environ.get("VAULTX_SECRET_KEY")
+    database_url = os.environ.get("VAULTX_DATABASE_URL")
+    if not database_url:
+        print("Fout: VAULTX_DATABASE_URL niet gezet (lees eerst /etc/vaultx/vaultx.env in)", file=sys.stderr)
+        return 1
+    verifier = BackupVerifier(database_url, secret, admin_url=args.admin_url)
+    try:
+        findings = verifier.run(
+            Path(args.dump),
+            into=args.into,
+            keep=args.keep,
+            upgrade=args.upgrade,
+            max_age_hours=args.max_age_hours,
+        )
+    except VerifyError as exc:
+        findings = [*verifier.findings, Finding("back-up", FAIL, str(exc))]
+    if args.json:
+        print(json.dumps(report(findings), ensure_ascii=False, indent=2))
+    else:
+        print(render(findings))
+    return exit_code(findings)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli", description="VaultX-accounts beheren")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -566,10 +596,28 @@ def main(argv: list[str] | None = None) -> int:
         "doctor", help="Controleren of database, migraties, Authentik en NPM in orde zijn (wijzigt niets)"
     )
     dr.add_argument("--json", action="store_true", help="Uitvoer als JSON")
+    vb = sub.add_parser(
+        "verify-backup",
+        help="Dump terugzetten in een tijdelijke database en controleren (live database blijft onaangeroerd)",
+    )
+    vb.add_argument("dump", help="pg_dump-bestand (-Fc), bv. /var/backups/vaultx/vaultx-<tijd>.dump")
+    vb.add_argument("--upgrade", action="store_true", help="Ook de migraties van deze code erop uitvoeren")
+    vb.add_argument(
+        "--into", help="Bestaande lege database (naam begint met vaultx_verify) i.p.v. een nieuwe"
+    )
+    vb.add_argument(
+        "--keep", action="store_true", help="De tijdelijke database laten staan om zelf te bekijken"
+    )
+    vb.add_argument("--admin-url", help="Andere databasegebruiker om de tijdelijke database te maken")
+    vb.add_argument("--max-age-hours", type=int, default=48, help="Waarschuwen als de dump ouder is")
+    vb.add_argument("--json", action="store_true", help="Uitvoer als JSON")
     args = parser.parse_args(argv)
 
     if args.command == "doctor":
         return asyncio.run(doctor(args.json))
+
+    if args.command == "verify-backup":
+        return verify_backup(args)
 
     if args.command == "export-config":
 

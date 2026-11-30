@@ -56,6 +56,48 @@ VaultX bij het starten verder. Een back-up van nieuwere code op oudere code
 terugzetten werkt niet: zet dan eerst de code terug (`git checkout` van de
 commit die `update.sh` toonde).
 
+### Controleren of een back-up terug te zetten is
+
+Een dump die niet terug te zetten is, is geen back-up. `verify-backup` zet hem terug in een
+**aparte** database op dezelfde PostgreSQL-server en controleert hem. De live database blijft
+onaangeroerd; terugzetten in een database waarvan de naam niet met `vaultx_verify` begint, weigert hij.
+
+Eenmalig, als root op de node met PostgreSQL (een lege controledatabase, zodat de VaultX-gebruiker
+geen extra rechten nodig heeft):
+
+```bash
+runuser -u postgres -- createdb -O vaultx vaultx_verify
+```
+
+Daarna, zo vaak je wil (bv. na de nachtelijke back-up):
+
+```bash
+set -a; . /etc/vaultx/vaultx.env; set +a; cd /opt/vaultx/backend
+/opt/vaultx/venv/bin/python -m app.cli verify-backup --into vaultx_verify --upgrade \
+  "$(ls -1 /var/backups/vaultx/vaultx-*.dump | tail -n 1)"
+```
+
+Voorbeelduitvoer:
+
+```text
+OK      dump             vaultx-20261201-031500.dump: 4.2 MiB, database vaultx, gemaakt 01/12/2026 02:15 UTC
+OK      terugzetten      Teruggezet in database vaultx_verify
+OK      schema           Op de nieuwste migratie van deze code (0034)
+OK      inhoud           3 gebruikers, 2 kluizen, 412 kluisitems, 9 bijlagen, 1 Sends, 57 notities, 830 links
+OK      versleuteling    Alle kluisitems en sleutels zijn versleuteld (EncString)
+OK      geheime sleutel  De huidige VAULTX_SECRET_KEY opent de geheimen in de dump
+OK      migraties        Migraties van deze code lopen zonder fout op de teruggezette data
+```
+
+- **FOUT** (exitcode 1): de dump is onleesbaar, niet terug te zetten, bevat iets onversleuteld,
+  of de huidige `VAULTX_SECRET_KEY` past niet (zet dan de `.env` van dezelfde nacht terug).
+- **LET OP**: de dump is ouder dan 48 uur (`--max-age-hours`), of nieuwer dan deze code.
+- `--upgrade` voert ook de migraties van deze code uit op de kopie: zo weet je vóór een update dat
+  ze op je echte data werken. `--json` geeft hetzelfde als object, voor een ClusterForge-taak.
+- Zonder `--into` maakt hij zelf een tijdelijke database `vaultx_verify_<tijd>` en verwijdert die
+  daarna; dat vraagt `CREATEDB` voor de VaultX-databasegebruiker. `--keep` laat ze staan.
+- De `pg_restore` op de node moet minstens de versie van de server hebben (Debian 13: 17).
+
 ## Docker Compose
 
 ```bash
