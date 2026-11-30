@@ -12,8 +12,23 @@ Sinds deze stap geldt standaard (`VAULTX_PASSWORD_LOGIN_LAN_ONLY=true`):
 - Een sessie van een wachtwoord- of LDAP-login werkt van buitenaf niet: daar log je opnieuw in
   via Authentik. Authentik-sessies werken overal.
 - **Niet geraakt:** de Bitwarden-clients (extensie, app) met je master password, de kluis zelf
-  en de dashboard-API met een API-sleutel. VaultX stuurt nooit vanzelf naar
-  `vaultx.jbogaert.be`.
+  en de dashboard-API met een API-sleutel. VaultX stuurt enkel vanzelf naar
+  `vaultx.jbogaert.be` als je de webapp over plain http op een IP-adres opent (hieronder).
+
+## Plain http op het IP: naar https
+
+Open je de webapp over **plain http op een IP-adres** (bv. `http://192.168.115.160`), dan gaat de
+browser meteen naar hetzelfde pad op de https-domeinnaam van `VAULTX_PUBLIC_URL`
+(`https://vaultx.jbogaert.be/...`). Zo typ je je wachtwoord nooit over een onversleutelde
+verbinding.
+
+- Enkel de webapp. De API, `/health`, de Bitwarden-apps en de dashboard-API over http blijven
+  werken zoals ze waren; NPM (dat de nodes over http aanspreekt met de domeinnaam als Host) ook.
+- Geen doorsturen bij https op het IP (`https://192.168.115.160/login?lokaal=1`), bij een
+  http-naam uit `VAULTX_EXTRA_ORIGINS`, of als `VAULTX_PUBLIC_URL` zelf geen https is.
+- **Noodtoegang:** `http://<IP>/login?lokaal=1` stuurt niet door, ook als de domeinnaam of NPM
+  plat ligt.
+- Uitzetten: `VAULTX_HTTP_REDIRECT=false`.
 
 ## Wat telt als thuisnetwerk
 
