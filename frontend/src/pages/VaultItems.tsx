@@ -33,6 +33,8 @@ import {
 } from "../vault/items";
 import { download, kitSheet, makeKit } from "../vault/exportKit";
 import { analyze, checkPwned } from "../vault/health";
+import { ROTATE_KINDS, guessKind, rotateBody, withNewPassword, type RotateKind, type RotateOut } from "../vault/rotate";
+import { api } from "../api/client";
 import { TwoFactorRequired, useWebVault, type TwoFactorAnswer } from "../vault/webSession";
 import { getAssertion, webAuthnSupported } from "../webauthn";
 
@@ -534,6 +536,120 @@ function KitDialog({ items, folders, onClose }: { items: ItemView[]; folders: Fo
   );
 }
 
+// Wachtwoord roteren in de app zelf (NPM, Proxmox, OPNsense) via VaultX.
+function RotateDialog({ item, userKey, onClose }: { item: ItemView; userKey: UserKey; onClose: () => void }) {
+  const { request } = useWebVault();
+  const qc = useQueryClient();
+  const urls = item.login.uris.map((u) => u.uri.trim()).filter(Boolean);
+  const [kind, setKind] = useState<RotateKind>(guessKind(item) ?? "npm");
+  const [url, setUrl] = useState(urls[0] ?? "");
+  const [log, setLog] = useState<string[]>([]);
+  const [result, setResult] = useState<RotateOut | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false);
+  const save = async (view: ItemView) => {
+    const body = await encryptCipher(view, userKey);
+    const res = await request<RawCipher>("PUT", `/api/ciphers/${item.id}`, body);
+    await qc.invalidateQueries({ queryKey: SYNC_KEY });
+    return res;
+  };
+  const run = async () => {
+    setBusy(true);
+    setError(null);
+    setResult(null);
+    const lines: string[] = [];
+    const say = (l: string) => {
+      lines.push(l);
+      setLog([...lines]);
+    };
+    try {
+      const check = await api.post<RotateOut>("/api/v1/rotation/check", rotateBody(item, kind, url));
+      if (!check.ok) throw new Error(check.message);
+      check.steps.forEach(say);
+      const next = generatePassword({ ...GENERATOR_DEFAULTS, length: 24 });
+      const updated = withPasswordHistory(withNewPassword(item, next, kind), item);
+      const saved = await save(updated);
+      say("Nieuw wachtwoord bewaard in de kluis (het oude staat in de geschiedenis).");
+      const out = await api.post<RotateOut>("/api/v1/rotation/apply", rotateBody(item, kind, url, next));
+      out.steps.forEach(say);
+      if (!out.ok && !out.changed) {
+        // De app heeft nog het oude wachtwoord: het kluisitem terugzetten.
+        await save({ ...item, raw: saved });
+        say("Kluisitem teruggezet naar het oude wachtwoord.");
+      }
+      setResult(out);
+    } catch (err) {
+      setError(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal title={`Wachtwoord roteren: ${item.name}`} open onClose={onClose}>
+      <div className="form">
+        <p className="small muted">
+          VaultX maakt een nieuw wachtwoord van 24 tekens, bewaart het eerst in dit item en zet het dan via de API in de
+          app. Het oude en het nieuwe wachtwoord gaan daarvoor één keer langs de VaultX-server (niet bewaard, niet
+          gelogd). Enkel voor beheerders.
+        </p>
+        <label>
+          App
+          <select value={kind} onChange={(e) => setKind(e.target.value as RotateKind)} disabled={busy || !!result}>
+            {(Object.keys(ROTATE_KINDS) as RotateKind[]).map((k) => (
+              <option key={k} value={k}>
+                {ROTATE_KINDS[k]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Adres van de app
+          <input list="rotate-urls" value={url} onChange={(e) => setUrl(e.target.value)} disabled={busy || !!result} placeholder="https://pve.thuis:8006" />
+          <datalist id="rotate-urls">
+            {urls.map((u) => (
+              <option key={u} value={u} />
+            ))}
+          </datalist>
+        </label>
+        <p className="small muted">
+          Gebruiker: <code>{item.login.username || "(leeg)"}</code>.
+          {kind === "proxmox" && " Enkel realm pve of pbs; root@pam blijft het break-glass account."}
+          {kind === "opnsense" &&
+            " Nodig: velden vx:opnsense-key en vx:opnsense-secret in dit item. root wordt niet geroteerd."}
+          {" "}Zelfondertekend certificaat? Zet veld <code>vx:tls</code> op <code>skip</code>.
+        </p>
+        {log.length > 0 && (
+          <ol className="steps">
+            {log.map((l, i) => (
+              <li key={i}>{l}</li>
+            ))}
+          </ol>
+        )}
+        {result && (
+          <div className={result.ok ? "good-box" : "error-box"}>
+            {result.ok
+              ? result.verified
+                ? "Klaar: het nieuwe wachtwoord werkt."
+                : "Klaar. Meld je één keer aan in de app ter controle."
+              : result.message}
+          </div>
+        )}
+        <ErrorBox error={error} />
+        <div className="form-actions row">
+          <button className="btn" onClick={onClose}>
+            {result ? "Sluiten" : "Annuleren"}
+          </button>
+          {!result && (
+            <button className="btn btn-primary" disabled={busy || !url} onClick={() => void run()}>
+              {busy ? "Bezig…" : "Nu roteren"}
+            </button>
+          )}
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
 function NewItemMenu({ onPick }: { onPick: (t: CipherType) => void }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -719,6 +835,7 @@ function ItemDetail({
   const qc = useQueryClient();
   const { copied, copy } = useCopy();
   const [unlocked, setUnlocked] = useState(!item.reprompt);
+  const [rotating, setRotating] = useState(false);
   const refresh = () => qc.invalidateQueries({ queryKey: SYNC_KEY });
   const act = useMutation({
     mutationFn: async (action: "trash" | "restore" | "delete" | "favorite") => {
@@ -780,6 +897,11 @@ function ItemDetail({
               <button className="btn" onClick={onEdit} disabled={!unlocked || item.broken}>
                 Bewerken
               </button>
+              {item.type === 1 && item.login.password && (
+                <button className="btn btn-ghost" onClick={() => setRotating(true)} disabled={!unlocked || item.broken}>
+                  Roteren…
+                </button>
+              )}
               <button className="btn btn-ghost btn-danger-text" disabled={act.isPending} onClick={() => act.mutate("trash")}>
                 Naar prullenbak
               </button>
@@ -788,6 +910,7 @@ function ItemDetail({
         </div>
       </div>
       <ErrorBox error={act.error} />
+      {rotating && <RotateDialog item={item} userKey={userKey} onClose={() => setRotating(false)} />}
 
       {!unlocked ? (
         <Reprompt verify={verifyMasterPassword} onOk={() => setUnlocked(true)} />

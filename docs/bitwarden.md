@@ -90,6 +90,30 @@ Terugzetten kan in VaultX (Bitwarden-extensie of -desktopapp: *Importeren*, of
 Vaultwarden. De e2e-test importeert zo'n bestand met de echte Bitwarden-CLI. VaultX zelf ziet
 de export niet: alles gebeurt in de browser.
 
+## Wachtwoorden roteren (NPM, Proxmox, OPNsense)
+
+Bij een login-item staat *Roteren…* (enkel voor beheerders). VaultX:
+
+1. meldt zich aan in de app met het huidige wachtwoord (lukt dat niet, dan stopt het hier);
+2. maakt in de browser een nieuw wachtwoord van 24 tekens en bewaart het in het item; het oude
+   gaat naar de wachtwoordgeschiedenis;
+3. zet het nieuwe wachtwoord via de API in de app en meldt zich ermee aan ter controle;
+4. weigert de app, dan gaat het kluisitem terug naar het oude wachtwoord. Bij NPM zet VaultX ook
+   de app terug als aanmelden met het nieuwe niet lukt.
+
+| App | Hoe | Voorwaarden |
+|---|---|---|
+| NPM | `POST /api/tokens`, `PUT /api/users/<id>/auth` | het eigen account van het item |
+| Proxmox VE/PBS | ticket, `PUT /access/password` | realm `pve` of `pbs`; `root@pam` (break-glass) nooit |
+| OPNsense | `GET /api/auth/user/search`, `POST /api/auth/user/set/<uuid>` | velden `vx:opnsense-key` en `vx:opnsense-secret` (API-sleutel van een beheerder); `root` nooit; aanmelden test je zelf |
+
+Velden in het item: `vx:rotate` (npm, proxmox of opnsense; VaultX zet het na de eerste keer),
+`vx:tls = skip` voor een zelfondertekend certificaat. Het adres komt uit de websites van het item.
+
+De browser mag de apps niet rechtstreeks aanspreken (CSP, en ze staan op het LAN), dus het oude
+en nieuwe wachtwoord gaan één keer door het geheugen van de VaultX-server. Ze worden niet bewaard
+en niet gelogd; de audit (`vault.rotate`) bevat enkel app, gebruiker en resultaat.
+
 ## Een app verbinden
 
 HTTPS is verplicht: de Bitwarden-clients weigeren een `http://`-server. Achter
