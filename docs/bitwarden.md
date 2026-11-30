@@ -23,6 +23,13 @@ Een kluis hoort altijd bij een VaultX-gebruiker, en dus bij een Authentik-
 identiteit. Een kluis aanmaken vanuit de Bitwarden-apps ("Account aanmaken")
 kan niet; de server verwijst dan naar VaultX.
 
+De kluis hangt aan je e-mailadres. Daarom moet Authentik dat adres als
+geverifieerd melden (`email_verified` in het ID-token), of moet je account door
+een beheerder aangemaakt zijn (`create-user`), of ben je instantiebeheerder.
+Anders zou wie in Authentik zijn eigen adres mag wijzigen, het adres van een
+ander kunnen bezetten. Bestaande kluizen merken hier niets van. Uitzetten:
+`VAULTX_VAULT_REQUIRE_VERIFIED_EMAIL=false`.
+
 ### Authentik blijft de baas
 
 Bij elk access token en elke verversing controleert VaultX of de gebruiker nog

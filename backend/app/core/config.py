@@ -163,6 +163,9 @@ class Settings(BaseSettings):
     vault_device_idle_days: int = Field(30, ge=1)
     # Na zoveel foute master passwords na elkaar wordt het account tijdelijk vergrendeld.
     vault_max_failed_logins: int = Field(10, ge=1)
+    # Controle 2, punt 10: een kluis enkel op een adres dat Authentik als geverifieerd meldt (of een
+    # account dat een beheerder aanmaakte).
+    vault_require_verified_email: bool = True
     vault_lockout_minutes: int = Field(15, ge=1)
     # Websitepictogrammen voor de Bitwarden-apps (fase 9): VaultX haalt ze zelf op bij de site.
     # false = de apps tonen een standaardicoon en VaultX maakt geen uitgaande verbindingen.
