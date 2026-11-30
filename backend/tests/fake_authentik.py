@@ -369,6 +369,10 @@ class FakeAuthentik:
                 self.providers[app["provider"]]["assigned_application_slug"] = None
                 self.providers[app["provider"]]["assigned_application_name"] = None
             return httpx.Response(204)
+        if path == "/core/applications/" and m == "GET":
+            return httpx.Response(200, json=_page(list(self.applications.values())))
+        if path == "/policies/bindings/" and m == "GET":
+            return httpx.Response(200, json=_page(self.bindings))
         if path == "/policies/bindings/" and m == "POST":
             body = self._json(request)
             b = {"pk": str(uuid.uuid4()), **body}

@@ -15,6 +15,9 @@ Kluis en notities zijn end-to-end versleuteld met het master password van elke
 gebruiker. Een back-up bevat dus nooit klare tekst, en zonder dat master
 password kan niemand ze openen, ook jij niet.
 
+Daarnaast exporteert VaultX elke nacht de config van NPM en Authentik naar JSON
+(zonder geheimen), in dezelfde database: zie [config-export.md](config-export.md).
+
 Bewaar back-ups en de env-file op een andere machine dan de container
 (bv. Proxmox Backup Server of een NAS) en test af en toe of terugzetten lukt.
 

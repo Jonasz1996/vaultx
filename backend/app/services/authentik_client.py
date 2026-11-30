@@ -127,6 +127,10 @@ class AuthentikClient:
             page += 1
         return out
 
+    async def list_all(self, path: str, params: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+        """Een volledige lijst lezen, bv. voor de config-export."""
+        return await self._list(path, params)
+
     # ------------------------------------------------------------ outposts
 
     async def outposts(self) -> list[dict[str, Any]]:

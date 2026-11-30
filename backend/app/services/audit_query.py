@@ -9,7 +9,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import NotFoundError
-from app.models import AuditLog, LdapSetup, Organization, UserSession
+from app.models import AuditLog, ConfigExport, LdapSetup, Organization, UserSession
 from app.repositories import AuditRepository, OrganizationRepository, TeamRepository, UserRepository
 from app.schemas.audit import DashboardOut, DashboardWarning
 from app.services.audit import AuditService, VerifyResult
@@ -129,7 +129,7 @@ class AuditQueryService:
         )
         if org_ids is not None:
             q = q.where(LdapSetup.organization_id.in_(org_ids))
-        return [
+        out = [
             DashboardWarning(
                 kind="ldap_outpost",
                 organization_id=s.organization_id,
@@ -140,3 +140,21 @@ class AuditQueryService:
             )
             for s, name in (await self.db.execute(q)).all()
         ]
+        if org_ids is None:  # enkel instantiebeheerders
+            last = await self.db.scalar(
+                select(ConfigExport)
+                .where(ConfigExport.trigger == "nightly", ConfigExport.status != "running")
+                .order_by(ConfigExport.created_at.desc())
+                .limit(1)
+            )
+            if last is not None and last.status != "ok":
+                first = (last.errors or ["onbekende fout"])[0]
+                out.append(
+                    DashboardWarning(
+                        kind="config_export",
+                        message=f"De nachtelijke export van NPM en Authentik lukte niet helemaal: {first}",
+                        since=last.created_at,
+                        link="/config-exports",
+                    )
+                )
+        return out

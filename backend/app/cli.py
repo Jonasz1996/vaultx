@@ -20,6 +20,8 @@ from __future__ import annotations
 import argparse
 import asyncio
 import getpass
+import json
+import os
 import sys
 from dataclasses import dataclass
 from datetime import datetime
@@ -428,6 +430,25 @@ def _print_account_reset(res: AccountReset) -> None:
     print("tweestapsverificatie van de kluis in. Alles staat in de auditlog (user.account_reset).")
 
 
+async def export_config(out: str | None) -> int:
+    from app.services.config_export import ConfigExportService
+
+    async with get_sessionmaker()() as db:
+        row = await ConfigExportService(db, get_settings()).create("manual")
+        summary = row.summary or {}
+        print(f"Export {row.id}: {row.status}")
+        print(f"  NPM-koppelingen: {summary.get('npm_connections', 0)}, objecten: {summary.get('npm', {})}")
+        print(f"  Authentik: {summary.get('authentik', {}) or 'niet ingesteld'}")
+        for err in row.errors or []:
+            print(f"  fout: {err}")
+        if out:
+            fd = os.open(out, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                json.dump(row.data, fh, indent=2, ensure_ascii=False, default=str)
+            print(f"  geschreven naar {out}")
+        return 0 if row.status != "failed" else 1
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli", description="VaultX-accounts beheren")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -495,7 +516,21 @@ def main(argv: list[str] | None = None) -> int:
     li.add_argument("--files", help="Map met de Linkwarden-bestanden (STORAGE_FOLDER, standaard data)")
     li.add_argument("--list-users", action="store_true", help="Enkel de Linkwarden-gebruikers tonen")
     li.add_argument("--dry-run", action="store_true", help="Enkel lezen en tellen, niets importeren")
+    ce = sub.add_parser(
+        "export-config", help="Config van NPM en Authentik nu exporteren naar JSON (zonder geheimen)"
+    )
+    ce.add_argument("--out", help="Ook naar dit bestand schrijven (anders enkel in de database)")
     args = parser.parse_args(argv)
+
+    if args.command == "export-config":
+
+        async def run_export() -> int:
+            try:
+                return await export_config(args.out)
+            finally:
+                await dispose_engine()
+
+        return asyncio.run(run_export())
 
     if args.command == "import-linkwarden":
 

@@ -140,7 +140,7 @@ curl http://localhost:8080/health
 ```
 
 Zet Nginx Proxy Manager voor poort 8080. De Authentik-kant staat in
-[docs/authentik.md](docs/authentik.md), de NPM-koppeling in [docs/npm.md](docs/npm.md). Zonder Docker: [docs/debian-ct.md](docs/debian-ct.md). Back-up en terugzetten: [docs/backup.md](docs/backup.md).
+[docs/authentik.md](docs/authentik.md), de NPM-koppeling in [docs/npm.md](docs/npm.md). Zonder Docker: [docs/debian-ct.md](docs/debian-ct.md). Back-up en terugzetten: [docs/backup.md](docs/backup.md), config van NPM en Authentik: [docs/config-export.md](docs/config-export.md).
 
 ## Structuur
 

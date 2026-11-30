@@ -17,6 +17,7 @@ const nav = [
   { to: "/sso", label: "SSO-migratie" },
   { to: "/npm", label: "NPM" },
   { to: "/audit", label: "Audit" },
+  { to: "/config-exports", label: "Config-back-up", adminOnly: true },
 ];
 
 export function Layout() {

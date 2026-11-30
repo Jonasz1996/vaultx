@@ -111,6 +111,11 @@ class Settings(BaseSettings):
     npm_sync_interval_minutes: int = Field(15, ge=0)
     # Elke N minuten binden op elke LDAP-outpost; 0 = uit.
     ldap_check_interval_minutes: int = Field(10, ge=0)
+    # Elke nacht de config van NPM en Authentik naar JSON (in de database); False = uit.
+    config_export_enabled: bool = True
+    # Vanaf dit uur (lokale tijd van de server) loopt de export van die dag.
+    config_export_hour: int = Field(3, ge=0, le=23)
+    config_export_keep: int = Field(30, ge=1)
     npm_http_timeout_seconds: float = 15.0
 
     # Authentik-API (fase 4): VaultX maakt bij "Beschermen met Authentik" zelf de proxy provider,
