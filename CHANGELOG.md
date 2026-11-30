@@ -1,0 +1,93 @@
+# Wijzigingen
+
+Per pull request: wat er nieuw is, welke databasemigratie meekomt en wat je bij een update moet
+doen. Nieuwste bovenaan. Elke PR met een nieuwe migratie voegt hier een regel toe (een test in CI
+controleert dat de nieuwste migratie hier vermeld staat).
+
+## Updaten (ClusterForge)
+
+1. ClusterForge > cluster *vaultx* > **Wijzigen** > *Versie van VaultX* = de merge-commit (niet
+   `main`: ClusterForge bouwt enkel opnieuw als de waarde verandert) > toepassen.
+2. ClusterForge bouwt elke node opnieuw, zet de nginx-config en draait de migraties onder een lock.
+3. Controleer op één node (als root):
+   `set -a; . /etc/vaultx/vaultx.env; set +a; cd /opt/vaultx/backend && /opt/vaultx/venv/bin/python -m app.cli doctor`
+   (vanaf #67), of `curl -fsS http://192.168.115.157/health/ready` (vanaf #79).
+
+Een migratie downgraden kan (`alembic downgrade <vorige>`), maar maak eerst een dump:
+de nachtelijke `pg_dump` in `/var/backups/vaultx` op 157 is dan van vóór de update.
+
+## Nog niet op main (gestapelde PR's, mergen in deze volgorde)
+
+Migraties volgen elkaar op: 0019 → 0033. Een PR zonder migratie vraagt na de update niets extra.
+
+| PR | Wat | Migratie | Bij de update |
+|----|-----|----------|---------------|
+| #101 | Deze wijzigingenlijst | | |
+| #100 | **Send**: tekst delen via een link, met wachtwoord, vervaldatum en maximum; publieke pagina `/send` ([docs/bitwarden.md](docs/bitwarden.md#send-tekst-delen-via-een-link)) | 0033 | Staat Authentik forward auth vóór VaultX: `/send`, `/identity/connect/token` en `/api/sends/access` doorlaten |
+| #99 | `bw login --apikey`: persoonlijke API-sleutel voor de Bitwarden-CLI | 0032 | |
+| #98 | `/api/v1/metrics` in Prometheus-formaat (API-sleutel van een beheerder) ([docs/bewaking.md](docs/bewaking.md#metrics-voor-prometheus-apiv1metrics)) | | |
+| #97 | Sync bij grote gedeelde kluizen: leden laden enkel hun eigen items | | |
+| #96 | Rooktest van alle pagina's in Chromium (enkel CI) | | |
+| #95 | Gedeelde kluizen: activiteit leesbaar voor beheerders | | |
+| #94 | Bijlagen bij items van een gedeelde kluis, ook bij delen | 0031 | |
+| #93 | Gedeelde kluizen: wachtende leden in één klik bevestigen | | |
+| #92 | Wachtzin-generator (EFF-woordenlijst) en `BACKLOG.md` | | |
+| #91 | Gedeelde kluizen deel 3: beheren en gebruiken in de webkluis | | |
+| #90 | Gedeelde kluizen deel 2: items vanuit de Bitwarden-apps | 0030 | |
+| #89 | Gedeelde kluizen deel 1: organisaties, sleutel per lid, collecties per team | 0029 | |
+| #88 | Overal afmelden; logout-tokens maar één keer bruikbaar | 0028 | |
+| #87 | Runbook "LDAP-login lukt niet meer" ([docs/runbook-ldap-login.md](docs/runbook-ldap-login.md)) | | |
+| #86 | `doctor --json` en `/api/v1/health/details` voor ClusterForge | | |
+| #85 | Webapp laadt pagina's pas als je ze opent | | Eén keer herladen in een tabblad dat open stond |
+| #84 | `X-Forwarded-Proto` enkel van een vertrouwde proxy | | nginx-config (ClusterForge zet ze) |
+| #83 | Frontendtests en lint in CI | | |
+| #82 | Kluis activeren enkel met een geverifieerd e-mailadres | | |
+| #81 | Automatische login: "iedereen" en vreemde redirect-URI's enkel voor instantiebeheerders | | |
+| #80 | Uitsluitingstellers atomair | | |
+| #79 | `/health/ready` meldt of het schema bij is | | |
+| #78 | Wachtwoorden roteren via de API van NPM, Proxmox en OPNsense | | |
+| #77 | Noodkit: versleutelde export voor USB en een blad om af te drukken | | |
+| #76 | Wachtwoordgezondheid: zwak, dubbel, gelekt (HIBP) | | |
+| #75 | MFA verplicht op de LDAP-outpost | 0027 | |
+| #74 | VaultX Invuller 0.2.0: Authentik-login invullen op LDAP-apps (ESSO) | | Extensie bijwerken |
+| #73 | Taken zoals Obsidian Tasks in de notities ([docs/notes.md](docs/notes.md)) | | |
+| #72 | SSO-inventaris voor alle apps | | |
+| #71 | Lege catalogus in één stap vullen vanuit NPM | | |
+| #70 | API-sleutels: vervaldatum verplicht, ongebruikte sleutels gemarkeerd | | Oude sleutels zonder vervaldatum nakijken |
+| #69 | Plain http op het IP doorsturen naar de https-domeinnaam | | `?lokaal=1` blijft noodtoegang |
+| #68 | Loginpagina op het IP: knop naar Authentik, authenticator-app als tweede stap | 0026 | |
+| #67 | `python -m app.cli doctor` | | |
+| #66 | Toegang aanvragen en tijdelijke toegang | 0025 | |
+| #65 | Mijn apps: startpagina per gebruiker | | |
+| #64 | Inloggen via een header op hosts achter Authentik ([docs/header-login.md](docs/header-login.md)) | | |
+| #63 | Authentik-gebeurtenissen op het dashboard | | |
+| #62 | Let's Encrypt bij App publiceren, waarschuwing voor certificaten die verlopen | 0024 | |
+| #61 | Teams en organisaties naar Authentik-groepen ([docs/teams-authentik.md](docs/teams-authentik.md)) | | |
+| #60 | Netwerkwissel-assistent voor NPM ([docs/netwerkwissel.md](docs/netwerkwissel.md)) | | |
+| #59 | Bewaking van de apps achter NPM: bereikbaarheid en drift | 0023 | |
+| #58 | Toegangsoverzicht "wie kan waar in" | | |
+| #57 | Nachtelijke config-back-up van NPM en Authentik ([docs/config-export.md](docs/config-export.md)) | 0022 | |
+| #56 | Bewaking van de LDAP-outpost | 0021 | |
+| #55 | SSO per app terugdraaien, runbook "Authentik plat" | | |
+| #54 | Van buitenaf enkel Authentik, wachtwoord alleen op het LAN ([docs/lan-login.md](docs/lan-login.md)) | | IP van NPM in `set_real_ip_from` |
+| #53 | Inloggen in VaultX via LDAP, met groepensync | | OIDC-provider op *hashed ID* als subject |
+| #52 | LDAP-outpost van Authentik opzetten vanuit VaultX ([docs/ldap-outpost.md](docs/ldap-outpost.md)) | 0020 | |
+| #51 | SSO-migratiepagina met break-glass account in de kluis ([docs/sso-migratie.md](docs/sso-migratie.md)) | 0019 | |
+
+Test per PR: zie de mergelijst in de projectbestanden (`vaultx/sso-migratie/mergelijst.md`).
+
+## Op main
+
+| PR | Datum | Wat | Migratie |
+|----|-------|-----|----------|
+| #50 | 29/11 | Dependabot-bundel: nieuwe versies van acties en pakketten | |
+| #48 | 29/11 | Invuller M4: inzicht, statistieken, `docs/invuller.md` | 0018 |
+| #45 | 24/11 | Invuller M3: kluis openen via Authentik op een vertrouwd apparaat | 0017 |
+| #46 | 24/11 | Accountherstel met tijdelijk wachtwoord via de CLI | 0016_herstel |
+| #47 | 24/11 | Vorige versies van items, strikte controle op verouderde wijzigingen | 0016_itemversies |
+| #44 | 22/11 | NPM volledig beheren vanuit VaultX ([docs/npm-beheer.md](docs/npm-beheer.md)) | 0015 |
+| #42 | 22/11 | Invuller M2: extensie "VaultX Invuller" | |
+| #41 | 17/11 | Invuller M1: automatisch doorsturen naar Authentik | |
+| #39 | 16/11 | Lees-API voor het dashboard ([docs/dashboard-api.md](docs/dashboard-api.md)) | |
+| #24-#33 | oktober | Fase 8-10: wachtwoordlogin, Bitwarden-pariteit, webkluis, Linkwarden, https, YubiKey | |
+| #1-#9 | 17/10 | Fase 1-7: NPM, Bitwarden-compatibiliteit, Authentik, automatische login, notities | |
