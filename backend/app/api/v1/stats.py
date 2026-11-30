@@ -7,13 +7,19 @@ from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request, Response, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from app.api.deps import CurrentPrincipal, DbSession, MetaDep, OIDCDep, SettingsDep, current_principal
 from app.models import ApiKey
 from app.repositories import MembershipRepository
 from app.schemas.common import ORMModel
-from app.services.api_keys import ApiKeyService, looks_like_api_key
+from app.services.api_keys import (
+    DEFAULT_EXPIRES_DAYS,
+    MAX_EXPIRES_DAYS,
+    ApiKeyService,
+    key_warnings,
+    looks_like_api_key,
+)
 from app.services.principal import Principal
 from app.services.stats import StatsService
 
@@ -22,8 +28,8 @@ router = APIRouter(tags=["stats"])
 
 class ApiKeyIn(BaseModel):
     name: str = Field(min_length=1, max_length=100)
-    # Leeg = verloopt nooit.
-    expires_in_days: int | None = Field(None, ge=1, le=3650)
+    # Verplicht sinds punt 6 (30/11): elke nieuwe sleutel verloopt.
+    expires_in_days: int = Field(DEFAULT_EXPIRES_DAYS, ge=1, le=MAX_EXPIRES_DAYS)
 
 
 class ApiKeyOut(ORMModel):
@@ -34,6 +40,16 @@ class ApiKeyOut(ORMModel):
     expires_at: datetime | None
     last_used_at: datetime | None
     last_used_ip: str | None
+    # Bv. "geen vervaldatum", "nooit gebruikt": de webinterface en `doctor` tonen dit.
+    warnings: list[str] = []
+
+    @model_validator(mode="wrap")
+    @classmethod
+    def _with_warnings(cls, data: Any, handler: Any) -> ApiKeyOut:
+        out = handler(data)
+        if isinstance(data, ApiKey):
+            out.warnings = key_warnings(data)
+        return out
 
 
 class ApiKeyCreated(BaseModel):

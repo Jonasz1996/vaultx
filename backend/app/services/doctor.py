@@ -6,7 +6,8 @@ Controleert, zonder iets te wijzigen:
 - instellingen die enkel bij testen horen (dezelfde als de waarschuwing bij het starten);
 - de Authentik-API (als VAULTX_AUTHENTIK_API_TOKEN gezet is): token geldig, outposts leesbaar;
 - elke actieve NPM-koppeling: wachtwoord te ontsleutelen (VAULTX_SECRET_KEY klopt), aanmelden,
-  versie lezen.
+  versie lezen;
+- API-sleutels zonder vervaldatum, verlopen of (lang) niet gebruikt: "let op", nooit een fout.
 
 Een "fout" geeft exitcode 1, zodat een script of ClusterForge-stap erop kan stoppen. Geheimen komen
 nooit in de uitvoer.
@@ -25,7 +26,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.security import open_secret
-from app.models import NpmConnection
+from app.models import NpmConnection, User
+from app.services.api_keys import ApiKeyService
 from app.services.authentik_client import AuthentikClient
 from app.services.npm import ClientFactory, default_client_factory
 
@@ -143,6 +145,25 @@ async def _npm(db: AsyncSession, settings: Settings, factory: ClientFactory | No
     return out
 
 
+async def _api_keys(db: AsyncSession) -> list[Finding]:
+    flagged = await ApiKeyService(db).flagged()
+    if not flagged:
+        return [Finding("api-sleutels", OK, "Alle sleutels verlopen en worden gebruikt")]
+    out = []
+    for key, warnings in flagged:
+        owner = await db.get(User, key.user_id)
+        who = (owner.email or owner.username or "?") if owner else "?"
+        out.append(
+            Finding(
+                "api-sleutels",
+                WARN,
+                f"{key.name} ({key.prefix}…, van {who}): {', '.join(warnings)}. Trek hem in op je "
+                "gebruikerspagina als je hem niet meer nodig hebt.",
+            )
+        )
+    return out
+
+
 async def run_checks(
     db: AsyncSession,
     settings: Settings,
@@ -157,6 +178,7 @@ async def run_checks(
     findings += _settings(settings)
     findings += await _authentik(settings, authentik_factory)
     findings += await _npm(db, settings, npm_factory)
+    findings += await _api_keys(db)
     return findings
 
 

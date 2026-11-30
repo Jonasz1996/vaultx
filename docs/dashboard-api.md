@@ -13,11 +13,17 @@ je bovendien niets wijzigen en niets anders opvragen dan `/api/v1/stats`.
 
 1. Open in VaultX je eigen account (klik rechtsboven op je naam).
 2. Bij **API-sleutels voor je dashboard**: **Sleutel aanmaken**, geef een naam (bv. "Dashboard")
-   en kies hoe lang hij geldig is.
+   en kies hoe lang hij geldig is: 7, 30 of 90 dagen (standaard) of een jaar. Een sleutel die
+   nooit verloopt, kan niet meer; via de API is `expires_in_days` 1 tot 365 (standaard 90).
 3. Kopieer de sleutel (`vxk_...`). Je ziet hem maar één keer; VaultX bewaart enkel een hash.
 
 In de lijst zie je per sleutel wanneer en vanaf welk IP hij laatst gebruikt werd. **Intrekken**
 maakt hem meteen ongeldig. Aanmaken en intrekken staan in de auditlog.
+
+VaultX markeert een sleutel met **geen vervaldatum** (van vóór deze regel), **verlopen**,
+**nooit gebruikt** (een week na het aanmaken) of **… dagen niet gebruikt** (na 90 dagen). Zo'n
+sleutel blijft werken tot hij verloopt of je hem intrekt; dat doe je zelf. `python -m app.cli
+doctor` toont dezelfde opmerkingen als *LET OP*.
 
 Ben je instantiebeheerder, dan krijg je de cijfers van heel VaultX (`"scope": "instance"`,
 met een blok `users`). Een gewone gebruiker krijgt enkel zijn eigen cijfers (`"scope": "user"`).

@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "../api/client";
 import { formatDate, relative } from "../format";
-import { Card, ErrorBox } from "./ui";
+import { Badge, Card, ErrorBox } from "./ui";
 
 const BASE = "/api/v1/me/api-keys";
 
@@ -17,6 +17,7 @@ interface ApiKey {
   expires_at: string | null;
   last_used_at: string | null;
   last_used_ip: string | null;
+  warnings: string[];
 }
 
 export function ApiKeys({ isAdmin }: { isAdmin: boolean }) {
@@ -24,14 +25,14 @@ export function ApiKeys({ isAdmin }: { isAdmin: boolean }) {
   const q = useQuery({ queryKey: ["me", "api-keys"], queryFn: () => api.get<ApiKey[]>(BASE) });
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState("Dashboard");
-  const [days, setDays] = useState("");
+  const [days, setDays] = useState("90");
   const [token, setToken] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
   const refresh = () => void qc.invalidateQueries({ queryKey: ["me", "api-keys"] });
   const add = useMutation({
     mutationFn: () =>
-      api.post<{ token: string }>(BASE, { name, expires_in_days: days ? Number(days) : null }),
+      api.post<{ token: string }>(BASE, { name, expires_in_days: Number(days) }),
     onSuccess: (data) => {
       setToken(data.token);
       setCopied(false);
@@ -94,12 +95,13 @@ export function ApiKeys({ isAdmin }: { isAdmin: boolean }) {
           <label className="field">
             <span>Geldig</span>
             <select value={days} onChange={(e) => setDays(e.target.value)}>
-              <option value="">Altijd (tot je hem intrekt)</option>
+              <option value="7">7 dagen</option>
               <option value="30">30 dagen</option>
               <option value="90">90 dagen</option>
               <option value="365">1 jaar</option>
             </select>
           </label>
+          <p className="muted small">Elke sleutel verloopt. Maak tijdig een nieuwe en trek de oude dan in.</p>
           <div className="row">
             <button className="btn btn-primary" disabled={add.isPending}>
               Aanmaken
@@ -109,6 +111,11 @@ export function ApiKeys({ isAdmin }: { isAdmin: boolean }) {
             </button>
           </div>
         </form>
+      )}
+      {keys.some((k) => k.warnings.length) && (
+        <p className="error-box small">
+          Sommige sleutels verlopen nooit of worden niet gebruikt. Trek ze in als je ze niet meer nodig hebt.
+        </p>
       )}
       {keys.length > 0 && (
         <div className="table-wrap">
@@ -126,7 +133,14 @@ export function ApiKeys({ isAdmin }: { isAdmin: boolean }) {
             <tbody>
               {keys.map((k) => (
                 <tr key={k.id}>
-                  <td>{k.name}</td>
+                  <td>
+                    {k.name}{" "}
+                    {k.warnings.map((w) => (
+                      <Badge key={w} tone="warn">
+                        {w}
+                      </Badge>
+                    ))}
+                  </td>
                   <td className="mono">{k.prefix}…</td>
                   <td>{formatDate(k.created_at)}</td>
                   <td>{k.expires_at ? formatDate(k.expires_at) : "nooit"}</td>
