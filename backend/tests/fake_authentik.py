@@ -59,6 +59,13 @@ class FakeAuthentik:
         # "METHODE /pad-prefix" -> (status, body): die request faalt.
         self.fail: dict[str, tuple[int, Any]] = {}
         self.down = False
+        # SSO stap 2: LDAP-outposts, gebruikers, tokens en objectrechten.
+        self.flows["default-authentication-flow"] = "0f4f8d0a-6c1b-4a4b-9d3c-5d4b1b1f0a01"
+        self.users: dict[int, dict[str, Any]] = {}
+        self.tokens: dict[str, str] = {}
+        self.object_permissions: list[dict[str, Any]] = []
+        self.roles: dict[str, dict[str, Any]] = {}
+        self.service_connections: list[dict[str, Any]] = []
         self.transport = httpx.MockTransport(self._handle)
 
     # ------------------------------------------------------------ hulp voor tests
@@ -138,7 +145,7 @@ class FakeAuthentik:
     def bindings_for(self, slug: str) -> list[str]:
         app = self.applications[slug]
         names = {g["pk"]: g["name"] for g in self.groups}
-        return [names[b["group"]] for b in self.bindings if b["target"] == app["pk"]]
+        return [names[b["group"]] for b in self.bindings if b["target"] == app["pk"] and b.get("group")]
 
     # ------------------------------------------------------------ API
 
@@ -159,6 +166,105 @@ class FakeAuthentik:
         q = request.url.params
         m = request.method
 
+        if path == "/outposts/instances/default_settings/" and m == "GET":
+            return httpx.Response(200, json={"config": {"log_level": "info", "authentik_host": ""}})
+        if path == "/outposts/instances/" and m == "POST":
+            body = self._json(request)
+            if any(o["name"] == body["name"] for o in self.outposts.values()):
+                return httpx.Response(400, json={"name": ["outpost with this name already exists."]})
+            if any(pk not in self.providers for pk in body.get("providers", [])):
+                return httpx.Response(400, json={"providers": ["Invalid pk - object does not exist."]})
+            pk = str(uuid.uuid4())
+            o = {"pk": pk, "managed": None, "service_connection": None, **body}
+            self.outposts[pk] = o
+            self.tokens[f"ak-outpost-{pk}-api"] = "outpost-token-" + uuid.uuid4().hex
+            return httpx.Response(201, json=o)
+        if mh := re.fullmatch(r"/outposts/instances/([^/]+)/health/", path):
+            if mh.group(1) not in self.outposts:
+                return httpx.Response(404, json={"detail": "No Outpost matches the given query."})
+            return httpx.Response(200, json=[])
+        if (md := re.fullmatch(r"/outposts/instances/([^/]+)/", path)) and m == "DELETE":
+            if self.outposts.pop(md.group(1), None) is None:
+                return httpx.Response(404, json={"detail": "No Outpost matches the given query."})
+            self.tokens.pop(f"ak-outpost-{md.group(1)}-api", None)
+            return httpx.Response(204)
+        if path == "/outposts/service_connections/all/" and m == "GET":
+            return httpx.Response(200, json=_page(self.service_connections))
+        if path == "/providers/ldap/" and m == "GET":
+            search = q.get("search")
+            found = [
+                p
+                for p in self.providers.values()
+                if p["type"] == "ldap" and (not search or search in p["name"])
+            ]
+            return httpx.Response(200, json=_page(found))
+        if path == "/providers/ldap/" and m == "POST":
+            body = self._json(request)
+            if any(p["name"] == body["name"] for p in self.providers.values()):
+                return httpx.Response(400, json={"name": ["provider with this name already exists."]})
+            if body.get("authorization_flow") not in self.flows.values():
+                return httpx.Response(400, json={"authorization_flow": ["This field is required."]})
+            pk = self._next_pk
+            self._next_pk += 1
+            p = {**body, "pk": pk, "type": "ldap", "assigned_application_slug": None}
+            self.providers[pk] = p
+            return httpx.Response(201, json=p)
+        if ml := re.fullmatch(r"/providers/ldap/(\d+)/", path):
+            pk = int(ml.group(1))
+            if pk not in self.providers or self.providers[pk]["type"] != "ldap" or m != "DELETE":
+                return httpx.Response(404, json={"detail": "No LDAPProvider matches the given query."})
+            del self.providers[pk]
+            for o in self.outposts.values():
+                o["providers"] = [x for x in o["providers"] if x != pk]
+            return httpx.Response(204)
+        if path == "/core/users/" and m == "GET":
+            name = q.get("username")
+            return httpx.Response(200, json=_page([u for u in self.users.values() if u["username"] == name]))
+        if path == "/core/users/service_account/" and m == "POST":
+            body = self._json(request)
+            if any(u["username"] == body["name"] for u in self.users.values()):
+                return httpx.Response(400, json={"name": ["This field must be unique."]})
+            pk = 1000 + len(self.users) + 1
+            token = "app-password-" + uuid.uuid4().hex
+            self.users[pk] = {"pk": pk, "username": body["name"], "type": "service_account", "token": token}
+            return httpx.Response(
+                200,
+                json={"username": body["name"], "token": token, "user_uid": uuid.uuid4().hex, "user_pk": pk},
+            )
+        if mu := re.fullmatch(r"/core/users/(\d+)/", path):
+            if m != "DELETE" or self.users.pop(int(mu.group(1)), None) is None:
+                return httpx.Response(404, json={"detail": "No User matches the given query."})
+            return httpx.Response(204)
+        if mt := re.fullmatch(r"/core/tokens/([^/]+)/view_key/", path):
+            key = self.tokens.get(mt.group(1))
+            if key is None:
+                return httpx.Response(404, json={"detail": "No Token matches the given query."})
+            return httpx.Response(200, json={"key": key})
+        if path == "/rbac/roles/" and m == "POST":
+            body = self._json(request)
+            if any(r["name"] == body["name"] for r in self.roles.values()):
+                return httpx.Response(400, json={"name": ["role with this name already exists."]})
+            pk = f"role-{len(self.roles) + 1:04d}"
+            self.roles[pk] = {"pk": pk, "name": body["name"], "users": []}
+            return httpx.Response(201, json={"pk": pk, "name": body["name"]})
+        if mr := re.fullmatch(r"/rbac/roles/([^/]+)/", path):
+            if m != "DELETE" or self.roles.pop(mr.group(1), None) is None:
+                return httpx.Response(404, json={"detail": "No Role matches the given query."})
+            self.object_permissions = [p for p in self.object_permissions if p["role"] != mr.group(1)]
+            return httpx.Response(204)
+        if mr := re.fullmatch(r"/rbac/roles/([^/]+)/add_user/", path):
+            role = self.roles.get(mr.group(1))
+            if role is None or int(self._json(request)["pk"]) not in self.users:
+                return httpx.Response(404, json={"detail": "Not found."})
+            role["users"].append(int(self._json(request)["pk"]))
+            return httpx.Response(204)
+        if mp := re.fullmatch(r"/rbac/permissions/assigned_by_roles/([^/]+)/assign/", path):
+            if mp.group(1) not in self.roles:
+                return httpx.Response(404, json={"detail": "No Role matches the given query."})
+            self.object_permissions.append({"role": mp.group(1), **self._json(request)})
+            return httpx.Response(200, json=[])
+        if path == "/admin/version/" and m == "GET":
+            return httpx.Response(200, json={"version_current": "2026.8.3"})
         if path == "/outposts/instances/" and m == "GET":
             return httpx.Response(
                 200, json=_page([o for o in self.outposts.values() if o["type"] == q.get("type", o["type"])])

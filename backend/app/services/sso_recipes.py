@@ -172,7 +172,7 @@ RECIPES: dict[str, Recipe] = {
         ),
         app_steps=(
             "System > Access > Servers > Add, type LDAP: host en poort van de LDAP-outpost, bind-gegevens "
-            "en base DN zoals VaultX ze in de volgende stap toont.",
+            "en base DN uit 'LDAP-instellingen tonen' bovenaan de SSO-migratiepagina.",
             "Synchronize groups aan, zodat de Authentik-groep een OPNsense-groep met rechten wordt.",
             "System > Settings > Administration > Authentication: kies de LDAP-server én 'Local Database' "
             "(zo blijft breakglass werken).",
@@ -194,7 +194,7 @@ RECIPES: dict[str, Recipe] = {
         ),
         app_steps=(
             "Credentials > Directory Services > LDAP: host van de LDAP-outpost, base DN en bind-gegevens "
-            "zoals VaultX ze in de volgende stap toont.",
+            "uit 'LDAP-instellingen tonen' bovenaan de SSO-migratiepagina.",
             "Credentials > Groups > Privileges: koppel de Authentik-groep aan een rol, zodat die gebruikers "
             "in de web-UI mogen.",
             "Test in een privévenster met je Authentik-gebruikersnaam en -wachtwoord.",

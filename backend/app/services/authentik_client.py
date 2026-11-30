@@ -179,13 +179,85 @@ class AuthentikClient:
     async def delete_application(self, slug: str) -> None:
         await self._request("DELETE", f"/core/applications/{slug}/")
 
-    async def create_binding(self, target: str, group: str, order: int) -> dict[str, Any]:
-        body = {
+    async def create_binding(
+        self, target: str, group: str | None, order: int, *, user: int | None = None
+    ) -> dict[str, Any]:
+        body: dict[str, Any] = {
             "target": target,
-            "group": group,
             "order": order,
             "enabled": True,
             "negate": False,
             "timeout": 30,
         }
+        if user is not None:
+            body["user"] = user
+        else:
+            body["group"] = group
         return await self._request("POST", "/policies/bindings/", json=body)
+
+    # ------------------------------------------------------------ LDAP (SSO stap 2)
+
+    async def ldap_providers(self, search: str | None = None) -> list[dict[str, Any]]:
+        return await self._list("/providers/ldap/", {"search": search} if search else None)
+
+    async def create_ldap_provider(self, body: dict[str, Any]) -> dict[str, Any]:
+        return await self._request("POST", "/providers/ldap/", json=body)
+
+    async def delete_ldap_provider(self, pk: int) -> None:
+        await self._request("DELETE", f"/providers/ldap/{int(pk)}/")
+
+    async def ldap_outposts(self) -> list[dict[str, Any]]:
+        return await self._list("/outposts/instances/", {"type": "ldap"})
+
+    async def outpost_default_config(self) -> dict[str, Any]:
+        data = await self._request("GET", "/outposts/instances/default_settings/")
+        return dict((data or {}).get("config") or {})
+
+    async def create_outpost(self, body: dict[str, Any]) -> dict[str, Any]:
+        return await self._request("POST", "/outposts/instances/", json=body)
+
+    async def delete_outpost(self, pk: str) -> None:
+        await self._request("DELETE", f"/outposts/instances/{pk}/")
+
+    async def outpost_health(self, pk: str) -> list[dict[str, Any]]:
+        data = await self._request("GET", f"/outposts/instances/{pk}/health/")
+        return [h for h in data or [] if isinstance(h, dict)]
+
+    async def service_connections(self) -> list[dict[str, Any]]:
+        return await self._list("/outposts/service_connections/all/")
+
+    async def token_key(self, identifier: str) -> str:
+        data = await self._request("GET", f"/core/tokens/{identifier}/view_key/")
+        return str((data or {}).get("key") or "")
+
+    async def users(self, username: str) -> list[dict[str, Any]]:
+        return await self._list("/core/users/", {"username": username})
+
+    async def create_service_account(self, name: str) -> dict[str, Any]:
+        """Serviceaccount met een app-wachtwoord (token) dat ook als LDAP-bindwachtwoord werkt."""
+        body = {"name": name, "create_group": False, "expiring": False}
+        return await self._request("POST", "/core/users/service_account/", json=body)
+
+    async def delete_user(self, pk: int) -> None:
+        await self._request("DELETE", f"/core/users/{int(pk)}/")
+
+    # Rechten lopen in Authentik via rollen (niet meer rechtstreeks aan een gebruiker).
+    async def create_role(self, name: str) -> dict[str, Any]:
+        return await self._request("POST", "/rbac/roles/", json={"name": name})
+
+    async def delete_role(self, pk: str) -> None:
+        await self._request("DELETE", f"/rbac/roles/{pk}/")
+
+    async def assign_role_permission(self, role_pk: str, permission: str, model: str, object_pk: str) -> None:
+        body = {"permissions": [permission], "model": model, "object_pk": object_pk}
+        await self._request("POST", f"/rbac/permissions/assigned_by_roles/{role_pk}/assign/", json=body)
+
+    async def add_user_to_role(self, role_pk: str, user_pk: int) -> None:
+        await self._request("POST", f"/rbac/roles/{role_pk}/add_user/", json={"pk": int(user_pk)})
+
+    async def version(self) -> str | None:
+        try:
+            data = await self._request("GET", "/admin/version/")
+        except AuthentikError:
+            return None
+        return (data or {}).get("version_current") or None

@@ -15,6 +15,7 @@ from app.models.catalog import (
 )
 from app.models.device_unlock import VaultDeviceUnlock
 from app.models.fill_event import VaultFillEvent
+from app.models.ldap_setup import LdapSetup
 from app.models.links import Link, LinkArchive, LinkCollection, LinkTag, link_tag_map
 from app.models.membership import Membership, MembershipSource, OrgRole, TeamRole
 from app.models.notes import VaultNote, VaultNoteFile, VaultNoteVersion
@@ -45,6 +46,7 @@ __all__ = [
     "Base",
     "DiscoveredHost",
     "KdfType",
+    "LdapSetup",
     "Link",
     "LinkArchive",
     "LinkCollection",

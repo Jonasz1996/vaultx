@@ -710,3 +710,81 @@ export interface SsoApplyResult {
   message: string | null;
   migration: SsoMigration;
 }
+
+// SSO stap 2: LDAP-outpost van Authentik.
+export interface LdapSetup {
+  id: string;
+  base_dn: string;
+  ldap_url: string | null;
+  verify_tls: boolean;
+  access: string;
+  groups: string[];
+  provider_name: string | null;
+  application_slug: string | null;
+  outpost_pk: string | null;
+  outpost_name: string | null;
+  service_connection: string | null;
+  bind_username: string | null;
+  bind_dn: string | null;
+  last_test_at: string | null;
+  last_test_ok: boolean | null;
+  last_test_message: string | null;
+  cleanup_error: string | null;
+  created_at: string;
+}
+
+export interface LdapState {
+  configured: boolean;
+  authentik_url: string;
+  suggested_base_dn: string;
+  setup: LdapSetup | null;
+  service_connections: { pk: string; name: string; component: string | null }[];
+  error: string | null;
+}
+
+export interface LdapInput {
+  base_dn: string;
+  access: string;
+  ldap_url: string | null;
+  verify_tls: boolean;
+  service_connection: string | null;
+}
+
+export interface LdapPlan {
+  base_dn: string;
+  access: string;
+  can_apply: boolean;
+  checks: ProtectionCheck[];
+  steps: string[];
+  groups: string[];
+  provider_name: string;
+  outpost_name: string;
+  bind_username: string;
+}
+
+export interface LdapTestResult {
+  ok: boolean;
+  message: string;
+  users: number;
+  groups: number;
+  sample_users: string[];
+  sample_groups: string[];
+  user_ok: boolean | null;
+  user_message: string | null;
+}
+
+export interface LdapDeployment {
+  service_connection: string | null;
+  health: { hostname: string | null; version: string | null; last_seen: string | null }[];
+  compose: string | null;
+}
+
+export interface LdapConfig {
+  ldap_url: string | null;
+  base_dn: string;
+  bind_dn: string | null;
+  bind_password: string;
+  users_dn: string;
+  groups_dn: string;
+  text: string;
+}

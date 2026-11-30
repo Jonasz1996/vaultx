@@ -1,7 +1,7 @@
 # SSO-migratie: het homelab naar Authentik
 
 Doel: zo weinig mogelijk lokale accounts. Authentik blijft de enige gebruikersdirectory; apps
-melden aan via OpenID Connect, via LDAP (de LDAP-outpost van Authentik, volgende stap) of via
+melden aan via OpenID Connect, via LDAP (de LDAP-outpost van Authentik, zie [ldap-outpost.md](ldap-outpost.md)) of via
 forward-auth in NPM. Per app blijft er één lokaal **break-glass account** over, voor als
 Authentik niet werkt.
 
@@ -43,7 +43,9 @@ Aanbevolen methodes:
      *Instellingen tonen* geeft issuer, client ID en secret om in de app in te vullen.
    - forward-auth: Authentik voor de proxy host in NPM, met controle en automatisch terugzetten
      (zoals *Beschermen met Authentik*).
-   - LDAP: komt met de LDAP-outpost in de volgende stap.
+   - LDAP: kan pas als de LDAP-outpost van de organisatie opgezet en getest is (kaart bovenaan
+     de pagina, zie [ldap-outpost.md](ldap-outpost.md)). Omzetten markeert de app dan als
+     *SSO actief*; de instellingen voor de app staan onder *LDAP-instellingen tonen*.
 3. **In de app zelf.** De pagina toont per app de stappen (bv. de realm in Proxmox).
 4. **Lokaal uitzetten.** Zet in de app de gewone lokale accounts uit en markeer *Lokaal
    uitgezet*. Het break-glass account blijft.

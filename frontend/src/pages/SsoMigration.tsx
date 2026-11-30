@@ -21,8 +21,17 @@ import type {
   SsoStatus,
 } from "../api/types";
 import { ConfigDialog } from "../components/autoLogin";
+import { LdapOutpostCard } from "../components/ldapOutpost";
 import { AccessPicker } from "../components/npmProtection";
-import { Badge, Card, Empty, ErrorBox, Loading, Modal, PageHeader } from "../components/ui";
+import {
+  Badge,
+  Card,
+  Empty,
+  ErrorBox,
+  Loading,
+  Modal,
+  PageHeader,
+} from "../components/ui";
 import { formatDate } from "../format";
 import { GENERATOR_DEFAULTS, generatePassword } from "../vault/generate";
 import { emptyItem, encryptCipher, type RawCipher } from "../vault/items";
@@ -35,7 +44,10 @@ const METHOD_LABEL: Record<SsoMethod, string> = {
   keep_local: "lokaal laten",
 };
 
-const STATUS_INFO: Record<SsoStatus, { label: string; tone: "neutral" | "good" | "info" }> = {
+const STATUS_INFO: Record<
+  SsoStatus,
+  { label: string; tone: "neutral" | "good" | "info" }
+> = {
   local: { label: "lokaal", tone: "neutral" },
   sso_active: { label: "SSO actief", tone: "info" },
   local_disabled: { label: "lokaal uitgezet", tone: "good" },
@@ -65,7 +77,11 @@ function Checks({ checks }: { checks: ProtectionCheck[] }) {
   return (
     <ul className="checks">
       {checks.map((c, i) => (
-        <li key={`${c.code}-${i}`} className={`check-${c.level}`} title={c.code}>
+        <li
+          key={`${c.code}-${i}`}
+          className={`check-${c.level}`}
+          title={c.code}
+        >
           {c.message}
         </li>
       ))}
@@ -79,7 +95,13 @@ function base(row: SsoMigration) {
 
 // ---------------------------------------------------------------- break-glass
 
-function BreakglassStep({ row, onChange }: { row: SsoMigration; onChange: (r: SsoMigration) => void }) {
+function BreakglassStep({
+  row,
+  onChange,
+}: {
+  row: SsoMigration;
+  onChange: (r: SsoMigration) => void;
+}) {
   const { key, request } = useWebVault();
   const qc = useQueryClient();
   const b = row.breakglass;
@@ -100,8 +122,14 @@ function BreakglassStep({ row, onChange }: { row: SsoMigration; onChange: (r: Ss
         `Lokaal noodaccount voor ${row.name}, aangemaakt door de SSO-migratie van VaultX op ` +
         `${new Date().toLocaleString("nl-BE")}. Enkel gebruiken als aanmelden via Authentik niet werkt.`;
       // Niet automatisch invullen: normaal meld je je via Authentik aan (VaultX Invuller).
-      item.fields = [{ name: "vx:invullen", value: "nee", type: 0, linkedId: null }];
-      const raw = await request<RawCipher>("POST", "/api/ciphers", await encryptCipher(item, key));
+      item.fields = [
+        { name: "vx:invullen", value: "nee", type: 0, linkedId: null },
+      ];
+      const raw = await request<RawCipher>(
+        "POST",
+        "/api/ciphers",
+        await encryptCipher(item, key),
+      );
       const updated = await api.post<SsoMigration>(`${base(row)}/breakglass`, {
         username: username.trim(),
         cipher_id: raw.id,
@@ -136,25 +164,39 @@ function BreakglassStep({ row, onChange }: { row: SsoMigration; onChange: (r: Ss
             In je kluis: <Link to="/vault">Break-glass: {row.name}</Link>
           </dd>
           <dt>Getest</dt>
-          <dd>{b.tested_at ? formatDate(b.tested_at) : <Badge tone="warn">nog niet</Badge>}</dd>
+          <dd>
+            {b.tested_at ? (
+              formatDate(b.tested_at)
+            ) : (
+              <Badge tone="warn">nog niet</Badge>
+            )}
+          </dd>
         </dl>
       ) : (
         <>
           {b.cipher_id && !b.present && (
-            <div className="error-box">Het kluisitem van het vorige break-glass account staat niet meer in de kluis.</div>
+            <div className="error-box">
+              Het kluisitem van het vorige break-glass account staat niet meer
+              in de kluis.
+            </div>
           )}
           <p className="small muted">
-            Een lokaal account in {row.name} zelf, voor als Authentik niet werkt. VaultX maakt een sterk wachtwoord en
-            bewaart het versleuteld in je kluis; de server ziet het nooit.
+            Een lokaal account in {row.name} zelf, voor als Authentik niet
+            werkt. VaultX maakt een sterk wachtwoord en bewaart het versleuteld
+            in je kluis; de server ziet het nooit.
           </p>
           <label className="field">
             <span>Gebruikersnaam in de app</span>
-            <input value={username} onChange={(e) => setUsername(e.target.value)} />
+            <input
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+            />
           </label>
           {!key ? (
             <div className="warn-box small">
-              Je kluis is vergrendeld in dit tabblad. <Link to="/vault">Ontgrendel ze op Mijn kluis</Link> en kom
-              daarna terug.
+              Je kluis is vergrendeld in dit tabblad.{" "}
+              <Link to="/vault">Ontgrendel ze op Mijn kluis</Link> en kom daarna
+              terug.
             </div>
           ) : (
             <div className="row">
@@ -163,7 +205,9 @@ function BreakglassStep({ row, onChange }: { row: SsoMigration; onChange: (r: Ss
                 disabled={!username.trim() || create.isPending}
                 onClick={() => create.mutate()}
               >
-                {create.isPending ? "Bezig…" : "Wachtwoord maken en in de kluis bewaren"}
+                {create.isPending
+                  ? "Bezig…"
+                  : "Wachtwoord maken en in de kluis bewaren"}
               </button>
               {replacing && (
                 <button className="btn" onClick={() => setReplacing(false)}>
@@ -178,11 +222,15 @@ function BreakglassStep({ row, onChange }: { row: SsoMigration; onChange: (r: Ss
       {password && (
         <div className="info-box">
           <p className="small">
-            Zet dit wachtwoord nu in {row.name} voor <code>{username}</code>. Je vindt het later terug in je kluis.
+            Zet dit wachtwoord nu in {row.name} voor <code>{username}</code>. Je
+            vindt het later terug in je kluis.
           </p>
           <div className="row">
             <code className="mono breakglass-password">{password}</code>
-            <button className="btn btn-ghost small" onClick={() => void navigator.clipboard?.writeText(password)}>
+            <button
+              className="btn btn-ghost small"
+              onClick={() => void navigator.clipboard?.writeText(password)}
+            >
               Kopiëren
             </button>
           </div>
@@ -192,7 +240,11 @@ function BreakglassStep({ row, onChange }: { row: SsoMigration; onChange: (r: Ss
       {ok && !replacing && (
         <div className="row wrap">
           {!b.tested_at && (
-            <button className="btn btn-primary" disabled={tested.isPending} onClick={() => tested.mutate()}>
+            <button
+              className="btn btn-primary"
+              disabled={tested.isPending}
+              onClick={() => tested.mutate()}
+            >
               Ik ben met dit account binnen in {row.name}
             </button>
           )}
@@ -207,10 +259,19 @@ function BreakglassStep({ row, onChange }: { row: SsoMigration; onChange: (r: Ss
 
 // ---------------------------------------------------------------- doelmethode
 
-function TargetStep({ row, onChange }: { row: SsoMigration; onChange: (r: SsoMigration) => void }) {
+function TargetStep({
+  row,
+  onChange,
+}: {
+  row: SsoMigration;
+  onChange: (r: SsoMigration) => void;
+}) {
   const save = useMutation({
     mutationFn: (target: SsoMethod | null) =>
-      api.put<SsoMigration>(base(row), { target_method: target, notes: row.notes }),
+      api.put<SsoMigration>(base(row), {
+        target_method: target,
+        notes: row.notes,
+      }),
     onSuccess: onChange,
   });
   return (
@@ -220,9 +281,13 @@ function TargetStep({ row, onChange }: { row: SsoMigration; onChange: (r: SsoMig
         <select
           value={row.target_overridden ? row.target_method : ""}
           disabled={save.isPending}
-          onChange={(e) => save.mutate((e.target.value || null) as SsoMethod | null)}
+          onChange={(e) =>
+            save.mutate((e.target.value || null) as SsoMethod | null)
+          }
         >
-          <option value="">Aanbevolen: {METHOD_LABEL[row.recommended_method]}</option>
+          <option value="">
+            Aanbevolen: {METHOD_LABEL[row.recommended_method]}
+          </option>
           {(Object.keys(METHOD_LABEL) as SsoMethod[]).map((m) => (
             <option key={m} value={m}>
               {METHOD_LABEL[m]}
@@ -238,8 +303,16 @@ function TargetStep({ row, onChange }: { row: SsoMigration; onChange: (r: SsoMig
 
 // ---------------------------------------------------------------- dry-run en omzetten
 
-function MigrateStep({ row, onChange }: { row: SsoMigration; onChange: (r: SsoMigration) => void }) {
-  const [redirects, setRedirects] = useState(row.suggested_redirect_uris.join("\n"));
+function MigrateStep({
+  row,
+  onChange,
+}: {
+  row: SsoMigration;
+  onChange: (r: SsoMigration) => void;
+}) {
+  const [redirects, setRedirects] = useState(
+    row.suggested_redirect_uris.join("\n"),
+  );
   const [access, setAccess] = useState("organization");
   const [showConfig, setShowConfig] = useState(false);
   const input = (plan?: SsoPlan): SsoRequest => ({
@@ -251,9 +324,12 @@ function MigrateStep({ row, onChange }: { row: SsoMigration; onChange: (r: SsoMi
     app_url: null,
     expected_modified_on: plan?.modified_on ?? null,
   });
-  const preview = useMutation({ mutationFn: () => api.post<SsoPlan>(`${base(row)}/preview`, input()) });
+  const preview = useMutation({
+    mutationFn: () => api.post<SsoPlan>(`${base(row)}/preview`, input()),
+  });
   const apply = useMutation({
-    mutationFn: () => api.post<SsoApplyResult>(`${base(row)}/apply`, input(preview.data)),
+    mutationFn: () =>
+      api.post<SsoApplyResult>(`${base(row)}/apply`, input(preview.data)),
     onSuccess: (r) => {
       onChange(r.migration);
       if (r.method === "oidc") setShowConfig(true);
@@ -272,21 +348,22 @@ function MigrateStep({ row, onChange }: { row: SsoMigration; onChange: (r: SsoMi
       <h3>2. Omzetten</h3>
       {row.status !== "local" ? (
         <p className="small">
-          Omgezet{row.applied_method ? ` naar ${METHOD_LABEL[row.applied_method as SsoMethod] ?? row.applied_method}` : ""}
+          Omgezet
+          {row.applied_method
+            ? ` naar ${METHOD_LABEL[row.applied_method as SsoMethod] ?? row.applied_method}`
+            : ""}
           {row.applied_at ? ` op ${formatDate(row.applied_at)}` : ""}.{" "}
           {row.auto_login && (
-            <button className="btn btn-ghost small" onClick={() => setShowConfig(true)}>
+            <button
+              className="btn btn-ghost small"
+              onClick={() => setShowConfig(true)}
+            >
               Instellingen tonen
             </button>
           )}
         </p>
       ) : method === "keep_local" ? (
         <p className="small muted">Deze app blijft bewust lokaal.</p>
-      ) : method === "ldap" ? (
-        <div className="info-box small">
-          LDAP gaat via de LDAP-outpost van Authentik, die VaultX in de volgende stap opzet. Zet het break-glass account
-          nu al klaar; de stappen in de app staan hieronder.
-        </div>
       ) : (
         <>
           {method === "oidc" && (
@@ -300,24 +377,38 @@ function MigrateStep({ row, onChange }: { row: SsoMigration; onChange: (r: SsoMi
                   reset();
                 }}
               />
-              <small className="muted">Authentik aanvaardt enkel exact deze URI's.</small>
+              <small className="muted">
+                Authentik aanvaardt enkel exact deze URI's.
+              </small>
             </label>
           )}
           {method === "forward_auth" && (
             <p className="small">
-              VaultX zet Authentik voor {row.hosts[0] ? <code>{row.hosts[0]}</code> : "de proxy host"} in NPM, met
-              controle en automatisch terugzetten als de host daarna niet werkt.
+              VaultX zet Authentik voor{" "}
+              {row.hosts[0] ? <code>{row.hosts[0]}</code> : "de proxy host"} in
+              NPM, met controle en automatisch terugzetten als de host daarna
+              niet werkt.
             </p>
           )}
-          <AccessPicker
-            orgId={row.organization_id}
-            value={access}
-            onChange={(v) => {
-              setAccess(v);
-              reset();
-            }}
-            label="Wie mag zich via Authentik aanmelden?"
-          />
+          {method === "ldap" && (
+            <p className="small">
+              LDAP loopt via de LDAP-outpost van deze organisatie (bovenaan de
+              pagina). VaultX controleert dat die opgezet en getest is; daarna
+              stel je de app in met de stappen hieronder en markeert VaultX ze
+              als omgezet.
+            </p>
+          )}
+          {method !== "ldap" && (
+            <AccessPicker
+              orgId={row.organization_id}
+              value={access}
+              onChange={(v) => {
+                setAccess(v);
+                reset();
+              }}
+              label="Wie mag zich via Authentik aanmelden?"
+            />
+          )}
           {plan && (
             <>
               <Checks checks={plan.checks} />
@@ -337,7 +428,11 @@ function MigrateStep({ row, onChange }: { row: SsoMigration; onChange: (r: SsoMi
           {done?.message && <p className="small muted">{done.message}</p>}
           <div className="row">
             {!plan ? (
-              <button className="btn btn-primary" disabled={preview.isPending} onClick={() => preview.mutate()}>
+              <button
+                className="btn btn-primary"
+                disabled={preview.isPending}
+                onClick={() => preview.mutate()}
+              >
                 {preview.isPending ? "Bezig…" : "Dry-run"}
               </button>
             ) : (
@@ -369,9 +464,16 @@ function MigrateStep({ row, onChange }: { row: SsoMigration; onChange: (r: SsoMi
 
 // ---------------------------------------------------------------- status
 
-function StatusStep({ row, onChange }: { row: SsoMigration; onChange: (r: SsoMigration) => void }) {
+function StatusStep({
+  row,
+  onChange,
+}: {
+  row: SsoMigration;
+  onChange: (r: SsoMigration) => void;
+}) {
   const set = useMutation({
-    mutationFn: (status: SsoStatus) => api.post<SsoMigration>(`${base(row)}/status`, { status }),
+    mutationFn: (status: SsoStatus) =>
+      api.post<SsoMigration>(`${base(row)}/status`, { status }),
     onSuccess: onChange,
   });
   return (
@@ -380,30 +482,46 @@ function StatusStep({ row, onChange }: { row: SsoMigration; onChange: (r: SsoMig
       <p className="small">{row.disable_local}</p>
       <div className="row wrap">
         {row.status === "sso_active" && (
-          <button className="btn btn-primary" disabled={set.isPending} onClick={() => set.mutate("local_disabled")}>
+          <button
+            className="btn btn-primary"
+            disabled={set.isPending}
+            onClick={() => set.mutate("local_disabled")}
+          >
             Lokaal uitgezet markeren
           </button>
         )}
         {row.status === "local_disabled" && (
-          <button className="btn" disabled={set.isPending} onClick={() => set.mutate("sso_active")}>
+          <button
+            className="btn"
+            disabled={set.isPending}
+            onClick={() => set.mutate("sso_active")}
+          >
             Lokale login staat weer aan
           </button>
         )}
         {row.status === "local" && row.current_method !== "local" && (
-          <button className="btn" disabled={set.isPending} onClick={() => set.mutate("sso_active")}>
+          <button
+            className="btn"
+            disabled={set.isPending}
+            onClick={() => set.mutate("sso_active")}
+          >
             SSO werkt al (buiten VaultX ingericht)
           </button>
         )}
         {row.status !== "local" && (
-          <button className="btn btn-ghost" disabled={set.isPending} onClick={() => set.mutate("local")}>
+          <button
+            className="btn btn-ghost"
+            disabled={set.isPending}
+            onClick={() => set.mutate("local")}
+          >
             Terug naar lokaal
           </button>
         )}
       </div>
       {row.status !== "local" && (
         <small className="muted">
-          "Terug naar lokaal" zet enkel de status terug. De Authentik-kant haal je weg op de pagina van de app in de
-          catalogus.
+          "Terug naar lokaal" zet enkel de status terug. De Authentik-kant haal
+          je weg op de pagina van de app in de catalogus.
         </small>
       )}
       <ErrorBox error={set.error} />
@@ -411,7 +529,13 @@ function StatusStep({ row, onChange }: { row: SsoMigration; onChange: (r: SsoMig
   );
 }
 
-function DetailDialog({ initial, onClose }: { initial: SsoMigration; onClose: () => void }) {
+function DetailDialog({
+  initial,
+  onClose,
+}: {
+  initial: SsoMigration;
+  onClose: () => void;
+}) {
   const qc = useQueryClient();
   const [row, setRow] = useState(initial);
   const onChange = (r: SsoMigration) => {
@@ -424,7 +548,8 @@ function DetailDialog({ initial, onClose }: { initial: SsoMigration; onClose: ()
         <dl className="kv">
           <dt>Nu</dt>
           <dd>
-            <Badge>{row.current_label}</Badge> <span className="small muted">{row.current_detail}</span>
+            <Badge>{row.current_label}</Badge>{" "}
+            <span className="small muted">{row.current_detail}</span>
           </dd>
           <dt>Status</dt>
           <dd>
@@ -445,7 +570,11 @@ function DetailDialog({ initial, onClose }: { initial: SsoMigration; onClose: ()
         {row.status === "local" && <Checks checks={row.blockers} />}
         <TargetStep row={row} onChange={onChange} />
         <BreakglassStep row={row} onChange={onChange} />
-        <MigrateStep key={`${row.target_method}-${row.breakglass.tested_at ?? ""}-${row.breakglass.cipher_id ?? ""}`} row={row} onChange={onChange} />
+        <MigrateStep
+          key={`${row.target_method}-${row.breakglass.tested_at ?? ""}-${row.breakglass.cipher_id ?? ""}`}
+          row={row}
+          onChange={onChange}
+        />
         {row.app_steps.length > 0 && (
           <section>
             <strong>In {row.name} zelf</strong>
@@ -469,13 +598,23 @@ export function SsoMigrationPage() {
   const [open, setOpen] = useState<SsoMigration | null>(null);
   const orgs = useQuery({
     queryKey: ["orgs"],
-    queryFn: () => api.get<Page<Organization>>("/api/v1/organizations", { limit: 200 }),
+    queryFn: () =>
+      api.get<Page<Organization>>("/api/v1/organizations", { limit: 200 }),
   });
   const data = useQuery({
     queryKey: [...KEY, orgFilter],
-    queryFn: () => api.get<SsoOverview>("/api/v1/sso-migration", { organization_id: orgFilter }),
+    queryFn: () =>
+      api.get<SsoOverview>("/api/v1/sso-migration", {
+        organization_id: orgFilter,
+      }),
   });
   const items = data.data?.items ?? [];
+  // De LDAP-outpost hoort bij één organisatie: de gekozen, anders die van de eerste app.
+  const ldapOrgId = orgFilter || items[0]?.organization_id || "";
+  const ldapOrg = orgs.data?.items.find((o) => o.id === ldapOrgId);
+  const needsLdap = items.some(
+    (r) => r.organization_id === ldapOrgId && r.target_method === "ldap",
+  );
 
   return (
     <>
@@ -499,9 +638,13 @@ export function SsoMigrationPage() {
       )}
       {data.data && !data.data.authentik_configured && (
         <div className="warn-box">
-          De Authentik-API is niet ingesteld op de VaultX-server (VAULTX_AUTHENTIK_API_TOKEN). Je kunt break-glass
-          accounts al klaarzetten; omzetten kan pas met het token.
+          De Authentik-API is niet ingesteld op de VaultX-server
+          (VAULTX_AUTHENTIK_API_TOKEN). Je kunt break-glass accounts al
+          klaarzetten; omzetten kan pas met het token.
         </div>
+      )}
+      {ldapOrgId && needsLdap && (
+        <LdapOutpostCard orgId={ldapOrgId} orgName={ldapOrg?.name ?? ""} />
       )}
       <Card
         actions={
@@ -551,7 +694,9 @@ export function SsoMigrationPage() {
                 {items.map((r) => (
                   <tr key={r.application_id}>
                     <td>
-                      <Link to={`/catalog/${r.organization_id}/${r.application_id}`}>
+                      <Link
+                        to={`/catalog/${r.organization_id}/${r.application_id}`}
+                      >
                         <strong>{r.name}</strong>
                       </Link>
                       {r.last && (
@@ -566,9 +711,19 @@ export function SsoMigrationPage() {
                     </td>
                     <td title={r.recommended_reason}>
                       {METHOD_LABEL[r.target_method]}
-                      {r.target_overridden && <div className="muted small">aanbevolen: {METHOD_LABEL[r.recommended_method]}</div>}
+                      {r.target_overridden && (
+                        <div className="muted small">
+                          aanbevolen: {METHOD_LABEL[r.recommended_method]}
+                        </div>
+                      )}
                     </td>
-                    <td>{r.target_method === "keep_local" ? <span className="muted">—</span> : <BreakglassBadge row={r} />}</td>
+                    <td>
+                      {r.target_method === "keep_local" ? (
+                        <span className="muted">—</span>
+                      ) : (
+                        <BreakglassBadge row={r} />
+                      )}
+                    </td>
                     <td>
                       <StatusBadge status={r.status} />
                       {r.can_migrate && (
@@ -578,7 +733,10 @@ export function SsoMigrationPage() {
                       )}
                     </td>
                     <td>
-                      <button className="btn btn-ghost" onClick={() => setOpen(r)}>
+                      <button
+                        className="btn btn-ghost"
+                        onClick={() => setOpen(r)}
+                      >
                         Openen
                       </button>
                     </td>

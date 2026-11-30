@@ -33,6 +33,7 @@ from app.core.errors import InvalidOperationError, NotFoundError
 from app.models import (
     Application,
     AppLogin,
+    LdapSetup,
     NpmChangeStatus,
     NpmConnection,
     SsoMethod,
@@ -55,7 +56,7 @@ from app.services.sso_recipes import (
     suggested_redirects,
 )
 
-APPLY_METHODS = {SsoMethod.oidc.value, SsoMethod.forward_auth.value}
+APPLY_METHODS = {SsoMethod.oidc.value, SsoMethod.forward_auth.value, SsoMethod.ldap.value}
 
 
 @dataclass(slots=True)
@@ -492,11 +493,31 @@ class SsoMigrationService:
             )
             return plan
         if row.target == SsoMethod.ldap.value:
-            plan.block(
-                "ldap_not_ready",
-                "LDAP via de Authentik-outpost komt in de volgende stap. Tot dan maakt VaultX voor deze app "
-                "nog niets aan; het break-glass account kun je al klaarzetten.",
+            setup = await self.db.scalar(
+                select(LdapSetup).where(LdapSetup.organization_id == app.organization_id)
             )
+            if setup is None:
+                plan.block(
+                    "ldap_not_ready",
+                    "Zet eerst de LDAP-outpost op (bovenaan deze pagina). Het break-glass account kun je al "
+                    "klaarzetten.",
+                )
+            elif not setup.last_test_ok:
+                plan.block(
+                    "ldap_untested",
+                    "De LDAP-outpost is opgezet, maar de laatste bindtest lukte niet (of liep nog niet). "
+                    "Test eerst met 'Bind testen'.",
+                )
+            else:
+                plan.steps.append(
+                    f"Niets nieuws in Authentik: {app.name} bindt op de gedeelde LDAP-outpost "
+                    f"({setup.ldap_url}, base DN {setup.base_dn}) met het bind-account {setup.bind_username}."
+                )
+                plan.steps.append(
+                    "VaultX markeert de app als 'SSO actief'. Vul de LDAP-instellingen in de app in ('LDAP-"
+                    "instellingen tonen') en test met je Authentik-account."
+                )
+            await self.db.commit()
             return plan
         if not self.settings.authentik_api_enabled:
             plan.block(
@@ -573,7 +594,9 @@ class SsoMigrationService:
         app = await self._app(p, org_id, app_id, "apply")
         actor = p.actor
         result: dict[str, Any] = {"method": plan.method}
-        if plan.method == SsoMethod.oidc.value:
+        if plan.method == SsoMethod.ldap.value:
+            result["message"] = "De app bindt op de LDAP-outpost van Authentik."
+        elif plan.method == SsoMethod.oidc.value:
             login = await self._logins().apply(
                 p, org_id, app_id, LoginRequest(req.redirect_uris, req.access, req.app_url)
             )
