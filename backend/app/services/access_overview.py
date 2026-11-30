@@ -31,7 +31,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.errors import NotFoundError
-from app.models import Application, AuthentikProtection, DiscoveredHost, LdapSetup, SsoMigration
+from app.models import (
+    Application,
+    AuthentikProtection,
+    DiscoveredHost,
+    LdapSetup,
+    Organization,
+    SsoMigration,
+)
 from app.repositories import OrganizationRepository
 from app.services.audit import AuditService
 from app.services.authentik_client import AuthentikClient, AuthentikError
@@ -97,6 +104,7 @@ class _Directory:
             if u.get("is_active", True) and u.get("type") not in SERVICE_TYPES and u.get("username")
         }
         self.proxy = proxy
+        self.users = users
         self._members: dict[str, set[str]] = {}
 
     def group_members(self, pk: str) -> set[str]:
@@ -214,6 +222,18 @@ class AccessOverviewService:
                 target_type="organization",
                 target_id=org_id,
             )
+        await self.db.commit()  # geen open transactie tijdens het netwerkverkeer
+        directory, error = await self._directory()
+        out = await self._org_rows(org_id, directory)
+        return {
+            "authentik": directory is not None,
+            "error": error,
+            "users": sorted(directory.humans.values()) if directory else [],
+            "apps": out,
+        }
+
+    async def _org_rows(self, org_id: UUID, directory: _Directory | None) -> list[AppAccess]:
+        """De apps van één organisatie met hun deuren (zonder rechtencontrole)."""
         apps = (
             await self.db.scalars(
                 select(Application).where(Application.organization_id == org_id).order_by(Application.name)
@@ -247,8 +267,6 @@ class AccessOverviewService:
             ).all()
         }
         ldap = await self.db.scalar(select(LdapSetup).where(LdapSetup.organization_id == org_id))
-        await self.db.commit()  # geen open transactie tijdens het netwerkverkeer
-        directory, error = await self._directory()
 
         by_app: dict[UUID, list[DiscoveredHost]] = {}
         for h in hosts:
@@ -311,13 +329,7 @@ class AccessOverviewService:
                 row.doors.append(door)
             self._summarize(row)
             out.append(row)
-
-        return {
-            "authentik": directory is not None,
-            "error": error,
-            "users": sorted(directory.humans.values()) if directory else [],
-            "apps": out,
-        }
+        return out
 
     @staticmethod
     def _summarize(row: AppAccess) -> None:
@@ -336,3 +348,84 @@ class AccessOverviewService:
             members |= set(d.members)
         row.members = sorted(members)
         row.uncertain = any(d.uncertain for d in ak)
+
+
+# ---------------------------------------------------------------- F3: mijn apps
+
+
+@dataclass(slots=True)
+class MyApp:
+    application_id: UUID
+    organization_id: UUID
+    organization_name: str
+    name: str
+    url: str | None
+    domain: str | None
+    login: str  # authentik | ldap | own | unknown
+    note: str
+
+
+def authentik_username(directory: _Directory, user: Any, issuer: str) -> str | None:
+    """De Authentik-gebruikersnaam van een VaultX-gebruiker, via de OIDC-subject (nooit via e-mail)."""
+    if not user.oidc_subject or (user.oidc_issuer or "").rstrip("/") != issuer.rstrip("/"):
+        return None
+    for key in ("uid", "pk", "uuid", "username"):
+        found = [u for u in directory.users if str(u.get(key) or "") == user.oidc_subject]
+        if len(found) == 1:
+            return found[0].get("username")
+    return None
+
+
+def my_view(row: AppAccess, me: str | None, authentik_known: bool) -> tuple[str, str] | None:
+    """(login, uitleg) als de gebruiker de app op de startpagina hoort te zien, anders None."""
+    ak = [d for d in row.doors if d.kind in ("forward_auth", "oidc", "ldap")]
+    mine = [d for d in ak if d.everyone or (me is not None and me in d.members)]
+    if mine:
+        if any(d.kind in ("forward_auth", "oidc") for d in mine):
+            return "authentik", "Je komt binnen via Authentik."
+        return "ldap", "Log in met je Authentik-gebruikersnaam en -wachtwoord (LDAP)."
+    if any(d.uncertain for d in ak) or (ak and not authentik_known):
+        return "unknown", "Authentik beslist; VaultX kan niet zeker zeggen of je binnenkomt."
+    if ak and not any(d.kind in ("open", "access_list") for d in row.doors):
+        return None  # Authentik laat je niet binnen
+    return "own", "De app heeft een eigen login: je wachtwoord staat misschien in je kluis."
+
+
+class MyAppsService(AccessOverviewService):
+    async def my_apps(self, p: Principal) -> dict[str, Any]:
+        org_ids = list(p.org_roles)
+        orgs = (
+            {
+                o.id: o
+                for o in (
+                    await self.db.scalars(
+                        select(Organization).where(Organization.id.in_(org_ids)).order_by(Organization.name)
+                    )
+                ).all()
+            }
+            if org_ids
+            else {}
+        )
+        user = p.user
+        await self.db.commit()  # geen open transactie tijdens het netwerkverkeer
+        directory, error = await self._directory() if orgs else (None, None)
+        me = authentik_username(directory, user, self.settings.oidc_issuer) if directory else None
+        out: list[MyApp] = []
+        for org_id, org in orgs.items():
+            for row in await self._org_rows(org_id, directory):
+                view = my_view(row, me, directory is not None)
+                if view is None:
+                    continue
+                domain = next(
+                    (d.label for d in row.doors if d.kind in ("forward_auth", "open", "access_list")), None
+                )
+                domain = domain or (_hostname(row.url) or None)
+                url = row.url or (f"https://{domain}" if domain else None)
+                out.append(MyApp(row.application_id, org_id, org.name, row.name, url, domain, *view))
+        out.sort(key=lambda a: (a.login == "own", a.name.lower()))
+        return {
+            "authentik": directory is not None,
+            "error": error,
+            "linked": me is not None,
+            "apps": out,
+        }

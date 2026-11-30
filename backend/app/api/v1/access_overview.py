@@ -6,8 +6,8 @@ from uuid import UUID
 from fastapi import APIRouter, Request
 
 from app.api.deps import CurrentPrincipal, DbSession, SettingsDep
-from app.schemas.access_overview import AccessOverviewOut
-from app.services.access_overview import AccessOverviewService
+from app.schemas.access_overview import AccessOverviewOut, MyAppsOut
+from app.services.access_overview import AccessOverviewService, MyAppsService
 
 router = APIRouter(prefix="/organizations/{org_id}/access-overview", tags=["access"])
 
@@ -22,5 +22,22 @@ async def access_overview(
         authentik=out["authentik"],
         error=out["error"],
         users=out["users"],
+        apps=[asdict(a) for a in out["apps"]],
+    )
+
+
+my_router = APIRouter(prefix="/me/apps", tags=["access"])
+
+
+@my_router.get(
+    "", response_model=MyAppsOut, summary="Mijn apps: waar Authentik mij binnenlaat, en apps met eigen login"
+)
+async def my_apps(request: Request, p: CurrentPrincipal, db: DbSession, settings: SettingsDep) -> MyAppsOut:
+    svc = MyAppsService(db, settings, getattr(request.app.state, "authentik_client_factory", None))
+    out = await svc.my_apps(p)
+    return MyAppsOut(
+        authentik=out["authentik"],
+        error=out["error"],
+        linked=out["linked"],
         apps=[asdict(a) for a in out["apps"]],
     )
