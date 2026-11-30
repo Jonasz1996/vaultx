@@ -1,0 +1,169 @@
+"""`python -m app.cli doctor`: na een update in één keer zien of VaultX gezond draait.
+
+Controleert, zonder iets te wijzigen:
+
+- de database: bereikbaar, en staat het schema op de nieuwste migratie;
+- instellingen die enkel bij testen horen (dezelfde als de waarschuwing bij het starten);
+- de Authentik-API (als VAULTX_AUTHENTIK_API_TOKEN gezet is): token geldig, outposts leesbaar;
+- elke actieve NPM-koppeling: wachtwoord te ontsleutelen (VAULTX_SECRET_KEY klopt), aanmelden,
+  versie lezen.
+
+Een "fout" geeft exitcode 1, zodat een script of ClusterForge-stap erop kan stoppen. Geheimen komen
+nooit in de uitvoer.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import asdict, dataclass
+from pathlib import Path
+
+from alembic.config import Config
+from alembic.script import ScriptDirectory
+from sqlalchemy import select, text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.config import Settings
+from app.core.security import open_secret
+from app.models import NpmConnection
+from app.services.authentik_client import AuthentikClient
+from app.services.npm import ClientFactory, default_client_factory
+
+BACKEND_DIR = Path(__file__).resolve().parents[2]
+OK, WARN, FAIL, INFO = "ok", "warn", "fail", "info"
+LABELS = {OK: "OK", WARN: "LET OP", FAIL: "FOUT", INFO: "INFO"}
+
+
+@dataclass(slots=True)
+class Finding:
+    check: str
+    level: str
+    message: str
+
+    def as_dict(self) -> dict[str, str]:
+        return asdict(self)
+
+
+def migration_heads() -> set[str]:
+    cfg = Config(str(BACKEND_DIR / "alembic.ini"))
+    cfg.set_main_option("script_location", str(BACKEND_DIR / "alembic"))
+    return set(ScriptDirectory.from_config(cfg).get_heads())
+
+
+async def _database(db: AsyncSession, heads: set[str]) -> list[Finding]:
+    try:
+        await db.execute(text("SELECT 1"))
+    except Exception as exc:  # noqa: BLE001 - elke fout is hier "niet bereikbaar"
+        return [Finding("database", FAIL, f"Niet bereikbaar: {type(exc).__name__}")]
+    out = [Finding("database", OK, "Bereikbaar")]
+    try:
+        current = {r[0] for r in (await db.execute(text("SELECT version_num FROM alembic_version"))).all()}
+    except Exception:  # noqa: BLE001
+        await db.rollback()
+        current = set()
+    if current == heads:
+        out.append(Finding("migraties", OK, f"Schema op de nieuwste migratie ({', '.join(sorted(heads))})"))
+    else:
+        out.append(
+            Finding(
+                "migraties",
+                FAIL,
+                f"Schema staat op {', '.join(sorted(current)) or 'niets'}, de code verwacht "
+                f"{', '.join(sorted(heads))}. Voer `alembic upgrade head` uit (ClusterForge doet dat bij "
+                "een update).",
+            )
+        )
+    return out
+
+
+def _settings(settings: Settings) -> list[Finding]:
+    problems = settings.insecure_settings()
+    if not problems:
+        return [Finding("instellingen", OK, "Geen testinstellingen actief")]
+    return [Finding("instellingen", WARN, p) for p in problems]
+
+
+async def _authentik(settings: Settings, factory: Callable[[], AuthentikClient] | None) -> list[Finding]:
+    if not settings.authentik_api_enabled:
+        return [Finding("authentik", INFO, "Geen API-token ingesteld: de Authentik-automatisering staat uit")]
+    if factory is None:
+        token = settings.authentik_api_token
+
+        def factory() -> AuthentikClient:
+            return AuthentikClient(
+                settings.authentik_base_url,
+                token.get_secret_value() if token else "",
+                verify_tls=settings.authentik_verify_tls,
+                timeout=settings.authentik_http_timeout_seconds,
+            )
+
+    try:
+        async with factory() as client:
+            outposts = await client.outposts()
+    except Exception as exc:  # noqa: BLE001
+        msg = getattr(exc, "message", None) or type(exc).__name__
+        return [Finding("authentik", FAIL, f"API van {settings.authentik_base_url} faalt: {msg}")]
+    return [Finding("authentik", OK, f"API bereikbaar, token geldig, {len(outposts)} outpost(s)")]
+
+
+async def _npm(db: AsyncSession, settings: Settings, factory: ClientFactory | None) -> list[Finding]:
+    conns = (await db.execute(select(NpmConnection).order_by(NpmConnection.name))).scalars().all()
+    if not conns:
+        return [Finding("npm", INFO, "Geen NPM-koppelingen")]
+    factory = factory or default_client_factory(settings)
+    out = []
+    for conn in conns:
+        name = f"npm {conn.name}"
+        if not conn.enabled:
+            out.append(Finding(name, INFO, "Uitgeschakeld"))
+            continue
+        try:
+            secret = open_secret(
+                settings.secret_key.get_secret_value(), conn.secret_ciphertext, f"npm:{conn.id}"
+            )
+        except Exception:  # noqa: BLE001 - InvalidTag: andere VAULTX_SECRET_KEY
+            out.append(
+                Finding(
+                    name,
+                    FAIL,
+                    "Wachtwoord niet te ontsleutelen: VAULTX_SECRET_KEY is anders dan toen de koppeling "
+                    "werd gemaakt. Zet dezelfde sleutel op elke node.",
+                )
+            )
+            continue
+        try:
+            async with factory(conn) as client:
+                await client.login(conn.identity, secret)
+                version = await client.version()
+        except Exception as exc:  # noqa: BLE001
+            msg = getattr(exc, "message", None) or type(exc).__name__
+            out.append(Finding(name, FAIL, f"{conn.base_url}: {msg}"))
+            continue
+        out.append(Finding(name, OK, f"{conn.base_url} aangemeld (NPM {version or 'onbekende versie'})"))
+    return out
+
+
+async def run_checks(
+    db: AsyncSession,
+    settings: Settings,
+    *,
+    authentik_factory: Callable[[], AuthentikClient] | None = None,
+    npm_factory: ClientFactory | None = None,
+    heads: set[str] | None = None,
+) -> list[Finding]:
+    findings = await _database(db, heads if heads is not None else migration_heads())
+    if findings[0].level == FAIL:
+        return findings + _settings(settings)
+    findings += _settings(settings)
+    findings += await _authentik(settings, authentik_factory)
+    findings += await _npm(db, settings, npm_factory)
+    return findings
+
+
+def render(findings: list[Finding]) -> str:
+    width = max(len(f.check) for f in findings)
+    return "\n".join(f"{LABELS[f.level]:<7} {f.check:<{width}}  {f.message}" for f in findings)
+
+
+def exit_code(findings: list[Finding]) -> int:
+    return 1 if any(f.level == FAIL for f in findings) else 0

@@ -13,6 +13,10 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# Crasht een e2e-script met een segmentation fault, dan toont Python waar (traceback per thread).
+env:
+  PYTHONFAULTHANDLER: "1"
+
 jobs:
   backend:
     runs-on: ubuntu-latest
