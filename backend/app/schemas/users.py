@@ -126,6 +126,8 @@ class LoginKeyStatus(BaseModel):
     rp_id: str | None = None
     has_password: bool
     keys: list[SecurityKeyOut] = []
+    # Authenticator-app (TOTP): werkt ook op het LAN-IP, waar sleutels niet kunnen.
+    totp: bool = False
 
 
 class LoginKeyStart(BaseModel):
@@ -135,4 +137,24 @@ class LoginKeyStart(BaseModel):
 class LoginKeyRemove(BaseModel):
     password: str = Field(min_length=1, max_length=1024)
     security_key: dict[str, Any] | None = None
+    recovery_code: str | None = Field(default=None, max_length=64)
+    code: str | None = Field(default=None, max_length=16, description="Code uit de authenticator-app")
+
+
+class LoginTotpStarted(BaseModel):
+    secret: str
+    uri: str
+
+
+class LoginTotpConfirm(BaseModel):
+    code: str = Field(min_length=6, max_length=16)
+
+
+class LoginTotpConfirmed(BaseModel):
+    recovery_code: str | None = None
+
+
+class LoginTotpRemove(BaseModel):
+    password: str = Field(min_length=1, max_length=1024)
+    code: str | None = Field(default=None, max_length=16)
     recovery_code: str | None = Field(default=None, max_length=64)

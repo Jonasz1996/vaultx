@@ -24,6 +24,8 @@ interface Methods {
   silent?: boolean;
   /** Zonder Authentik-sessie meteen naar het aanmelden bij Authentik, zonder knop. */
   auto_redirect?: boolean;
+  /** Authentik kan niet op dit adres (bv. het LAN-IP): de loginpagina op de publieke naam. */
+  authentik_url?: string | null;
 }
 
 // Hoogstens twee automatische pogingen per minuut, ook als er onderweg iets misloopt (bv. een
@@ -51,6 +53,8 @@ interface SecondStep {
   second_step: "security_key";
   ticket: string;
   security_key_options: Record<string, unknown> | null;
+  /** Een code uit de authenticator-app kan ook (werkt op elk adres, ook het LAN-IP). */
+  totp?: boolean;
 }
 
 /** Tijdelijk wachtwoord (accountherstel): eerst een eigen wachtwoord kiezen. */
@@ -192,6 +196,7 @@ export function LoginPage() {
   const [loginError, setLoginError] = useState<unknown>(null);
   const [step, setStep] = useState<SecondStep | null>(null);
   const [recovery, setRecovery] = useState<string | null>(null);
+  const [otp, setOtp] = useState<string | null>(null);
   const [redirecting, setRedirecting] = useState(false);
   const [change, setChange] = useState<PasswordChange | null>(null);
   const [newPassword, setNewPassword] = useState("");
@@ -278,7 +283,10 @@ export function LoginPage() {
       }
       setStep(res);
       setPending(false);
+      setOtp(null);
+      setRecovery(null);
       if (res.security_key_options && webAuthnSupported()) void withKey(res);
+      else if (res.totp) setOtp("");
       else setRecovery("");
     } catch (err) {
       setLoginError(err);
@@ -407,20 +415,34 @@ export function LoginPage() {
             className="form login-form"
             onSubmit={(e) => {
               e.preventDefault();
-              if (recovery !== null) void finish(step, { recovery_code: recovery });
+              if (otp !== null) void finish(step, { code: otp });
+              else if (recovery !== null) void finish(step, { recovery_code: recovery });
               else void withKey(step);
             }}
           >
-            {recovery === null ? (
+            {otp !== null ? (
+              <label className="field">
+                <span>Code uit je authenticator-app</span>
+                <input
+                  required
+                  autoFocus
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  value={otp}
+                  onChange={(e) => setOtp(e.target.value)}
+                />
+              </label>
+            ) : recovery === null ? (
               <div className="info-box">
                 Steek je beveiligingssleutel in en raak hem aan, of gebruik je passkey. Je browser vraagt erom.
               </div>
             ) : (
               <>
-                {!step.security_key_options && (
+                {!step.security_key_options && !step.totp && (
                   <div className="info-box small">
                     Je beveiligingssleutel werkt enkel op de domeinnaam van VaultX, niet op dit adres. Log daar in, of
-                    gebruik je herstelcode (die zet de sleutels voor je login uit).
+                    gebruik je herstelcode (die zet de tweede stap voor je login uit). Koppel ook een authenticator-app
+                    op je accountpagina: die werkt op elk adres.
                   </div>
                 )}
                 <label className="field">
@@ -436,17 +458,41 @@ export function LoginPage() {
               </>
             )}
             <ErrorBox error={loginError} />
-            <button className="btn btn-primary btn-wide" disabled={pending || recovery === ""}>
-              {pending ? "Bezig…" : recovery === null ? "Beveiligingssleutel gebruiken" : "Inloggen met herstelcode"}
+            <button className="btn btn-primary btn-wide" disabled={pending || recovery === "" || otp === ""}>
+              {pending
+                ? "Bezig…"
+                : otp !== null
+                  ? "Inloggen"
+                  : recovery === null
+                    ? "Beveiligingssleutel gebruiken"
+                    : "Inloggen met herstelcode"}
             </button>
             <div className="form-actions">
-              {step.security_key_options && webAuthnSupported() && (
+              {step.security_key_options && webAuthnSupported() && (otp !== null || recovery !== null) && (
                 <button
                   type="button"
                   className="btn btn-ghost"
-                  onClick={() => setRecovery(recovery === null ? "" : null)}
+                  onClick={() => (setOtp(null), setRecovery(null), setLoginError(null))}
                 >
-                  {recovery === null ? "Herstelcode gebruiken" : "Toch met mijn sleutel"}
+                  Met mijn sleutel
+                </button>
+              )}
+              {step.totp && otp === null && (
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  onClick={() => (setOtp(""), setRecovery(null), setLoginError(null))}
+                >
+                  Code uit de app
+                </button>
+              )}
+              {recovery === null && (
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  onClick={() => (setRecovery(""), setOtp(null), setLoginError(null))}
+                >
+                  Herstelcode gebruiken
                 </button>
               )}
               <button type="button" className="btn btn-ghost" onClick={() => (setStep(null), setLoginError(null))}>
@@ -544,6 +590,21 @@ export function LoginPage() {
           >
             Inloggen met Authentik
           </a>
+        )}
+        {!methods.authentik && methods.authentik_url && !step && !change && !help && (
+          <>
+            {showForm && (
+              <div className="login-divider">
+                <span>of</span>
+              </div>
+            )}
+            <a className="btn btn-wide" href={methods.authentik_url}>
+              Inloggen via Authentik (op {new URL(methods.authentik_url).host})
+            </a>
+            <p className="muted small">
+              Authentik kan niet op dit adres. De knop opent de loginpagina op de publieke naam van VaultX.
+            </p>
+          </>
         )}
       </div>
     </div>

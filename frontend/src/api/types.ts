@@ -548,6 +548,8 @@ export interface LoginKeyStatus {
   rp_id: string | null;
   has_password: boolean;
   keys: SecurityKey[];
+  /** Authenticator-app (TOTP) gekoppeld als tweede stap; werkt ook op het LAN-IP. */
+  totp?: boolean;
 }
 
 /** Opties voor navigator.credentials.create/get, met base64url-velden. */

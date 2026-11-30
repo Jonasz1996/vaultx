@@ -51,15 +51,33 @@ aanraken. Bij de eerste sleutel krijg je eenmalig een **herstelcode**; bewaar di
   dezelfde vergrendeling als een fout wachtwoord.
 - Werkt enkel op de domeinnaam van VaultX (de host van `VAULTX_PUBLIC_URL`, of
   `VAULTX_WEBAUTHN_RP_ID`). Op het IP-adres van de CT kan de browser de sleutel niet gebruiken;
-  daar log je in met de herstelcode (die zet de sleutels voor je login uit) of je gaat naar de
-  domeinnaam.
-- Weghalen: wachtwoord plus een gekoppelde sleutel of de herstelcode.
+  koppel daarvoor ook een authenticator-app (hieronder). Zonder app log je daar in met de
+  herstelcode (die zet de tweede stap uit) of je gaat naar de domeinnaam.
+- Weghalen: wachtwoord plus een gekoppelde sleutel, een code uit je app of de herstelcode.
 - Sleutel én herstelcode kwijt: op de CT als root
   `/opt/vaultx/venv/bin/python -m app.cli reset-login-2fa <gebruikersnaam>` (zie hieronder voor de
   omgeving). Het wachtwoord blijft nodig.
 - Via Authentik inloggen vraagt deze stap niet: stel daarvoor in Authentik zelf een WebAuthn-
   stage in (dan vraagt Authentik je YubiKey). De sleutels van je kluis stel je apart in op Mijn
   kluis.
+
+## Authenticator-app na het wachtwoord
+
+Voor inloggen op het IP-adres (bv. `https://192.168.115.160/login?lokaal=1`), waar een sleutel
+niet werkt. Op je eigen gebruikerspagina: *Authenticator-app voor het wachtwoordlogin* →
+*Authenticator-app koppelen*, wachtwoord invullen, de QR-code scannen (Authenticator, Aegis, 2FAS, …) en een code
+ter bevestiging invullen. Was dit je eerste tweede stap, dan krijg je ook een herstelcode.
+
+- Inloggen: na het wachtwoord vul je de zescijferige code in. Een code werkt maar één keer.
+- Heb je ook een sleutel, dan kies je op de loginpagina zelf: *Met mijn sleutel* of *Code uit de
+  app*.
+- Weghalen: wachtwoord plus een code (of de herstelcode). De herstelcode en
+  `reset-login-2fa` zetten ook de app uit.
+- Dit staat los van de authenticator van je kluis (Mijn kluis), die de Bitwarden-apps vragen.
+
+Op het IP toont de loginpagina geen gewone Authentik-knop, want Authentik stuurt je na het
+inloggen altijd terug naar de domeinnaam. Is `VAULTX_PUBLIC_URL` een https-domeinnaam, dan zie je
+wel *Inloggen via Authentik (op vaultx.jbogaert.be)*: die knop gaat expliciet naar de domeinnaam.
 
 Wachtwoordlogin helemaal uitzetten: `VAULTX_LOCAL_LOGIN_ENABLED=false`. De loginpagina toont dan
 enkel Authentik en bestaande wachtwoorden werken niet meer (ze blijven wel bewaard).
