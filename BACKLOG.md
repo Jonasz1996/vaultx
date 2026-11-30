@@ -33,7 +33,7 @@ collecties, sleutels per lid) en wordt een eigen reeks PR's na de kleine punten 
 
 5. [x] **`/health/ready` kent de migratiestand** (#79): 503 zolang de database niet op de
    verwachte Alembic-revisie staat. ClusterForge kan zo per node wachten tot de update klaar is.
-6. [ ] **Uitsluitingstellers atomair** in SQL (`failed_logins = failed_logins + 1`) voor
+6. [x] **Uitsluitingstellers atomair** (#80) in SQL (`failed_logins = failed_logins + 1`) voor
    wachtwoordlogin, wachtwoord wijzigen en de Bitwarden-login.
 7. [ ] **Automatische login "iedereen"** enkel voor instantiebeheerders, en redirect-URI's
    enkel naar domeinen van de eigen NPM-hosts (tenzij een instantiebeheerder het toestaat).
