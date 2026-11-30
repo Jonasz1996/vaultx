@@ -71,7 +71,20 @@ def vaultx_provider(ak: Authentik, redirect_uri: str) -> tuple[str, str, str]:
             missing = sorted(set(wanted) - set(managed))
             raise SystemExit(f"Authentik: scope-mappings ontbreken na 5 minuten: {missing}")
         time.sleep(3)
-    mappings = [managed[w] for w in wanted]
+    # Authentik meldt standaard email_verified=False; VaultX wil een geverifieerd adres om een kluis te
+    # activeren. Zoals in docs/authentik.md: een eigen e-mailmapping die het adres als geverifieerd meldt.
+    name = "VaultX e2e: e-mail (geverifieerd)"
+    for m in ak.get("/propertymappings/provider/scope/", name=name):
+        ak.c.delete(f"/propertymappings/provider/scope/{m['pk']}/")
+    email_map = ak.c.post(
+        "/propertymappings/provider/scope/",
+        json={
+            "name": name,
+            "scope_name": "email",
+            "expression": 'return {"email": request.user.email, "email_verified": True}',
+        },
+    ).raise_for_status()
+    mappings = [managed[w] for w in wanted if not w.endswith("scope-email")] + [email_map.json()["pk"]]
     key = next(
         k for k in ak.get("/crypto/certificatekeypairs/") if k["name"] == "authentik Self-signed Certificate"
     )
