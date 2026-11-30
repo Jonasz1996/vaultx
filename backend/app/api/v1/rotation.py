@@ -1,9 +1,14 @@
 from typing import Literal
 
+from cryptography.exceptions import InvalidTag
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
+from sqlalchemy import select
 
-from app.api.deps import CurrentPrincipal, DbSession
+from app.api.deps import CurrentPrincipal, DbSession, SettingsDep
+from app.core.errors import InvalidOperationError
+from app.core.security import open_secret, seal_secret
+from app.models.catalog import NpmConnection
 from app.services.audit import AuditService
 from app.services.rotation import RotationRequest, base_url, rotate
 
@@ -29,11 +34,33 @@ class RotationOut(BaseModel):
     message: str
 
 
-async def _run(data: RotationIn, p, db, *, apply: bool) -> RotationOut:
+async def _update_npm_connections(db, settings, data: RotationIn) -> list[str]:
+    """Gebruikt een NPM-koppeling van VaultX hetzelfde account, dan krijgt ze het nieuwe wachtwoord."""
+    key = settings.secret_key.get_secret_value()
+    target = base_url(data.url).lower()
+    done: list[str] = []
+    for conn in (await db.execute(select(NpmConnection))).scalars():
+        if conn.identity.lower() != data.username.lower():
+            continue
+        try:
+            if base_url(conn.base_url).lower() != target:
+                continue
+            if open_secret(key, conn.secret_ciphertext, f"npm:{conn.id}") != data.current:
+                continue
+        except (ValueError, InvalidOperationError, InvalidTag):  # kapotte koppeling: overslaan
+            continue
+        conn.secret_ciphertext = seal_secret(key, data.new or "", f"npm:{conn.id}")
+        done.append(f"NPM-koppeling '{conn.name}' in VaultX kreeg het nieuwe wachtwoord.")
+    return done
+
+
+async def _run(data: RotationIn, p, db, *, apply: bool, settings=None) -> RotationOut:
     if not p.is_admin:
         raise await AuditService(db).deny("vault.rotate", p.actor, target_type="app")
     req = RotationRequest(**data.model_dump())
     res = await rotate(req, apply=apply)
+    if apply and res.changed and data.kind == "npm":
+        res.steps.extend(await _update_npm_connections(db, settings, data))
     if apply:
         # Zonder wachtwoorden: enkel welke app, welk account en hoe het afliep.
         await AuditService(db).record(
@@ -63,5 +90,5 @@ async def check(data: RotationIn, p: CurrentPrincipal, db: DbSession):
 
 
 @router.post("/apply", response_model=RotationOut, summary="Nieuw wachtwoord in de app zetten en testen")
-async def apply(data: RotationIn, p: CurrentPrincipal, db: DbSession):
-    return await _run(data, p, db, apply=True)
+async def apply(data: RotationIn, p: CurrentPrincipal, db: DbSession, settings: SettingsDep):
+    return await _run(data, p, db, apply=True, settings=settings)

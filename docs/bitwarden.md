@@ -107,6 +107,9 @@ Bij een login-item staat *Roteren…* (enkel voor beheerders). VaultX:
 | Proxmox VE/PBS | ticket, `PUT /access/password` | realm `pve` of `pbs`; `root@pam` (break-glass) nooit |
 | OPNsense | `GET /api/auth/user/search`, `POST /api/auth/user/set/<uuid>` | velden `vx:opnsense-key` en `vx:opnsense-secret` (API-sleutel van een beheerder); `root` nooit; aanmelden test je zelf |
 
+Gebruikt een NPM-koppeling van VaultX hetzelfde NPM-account (zelfde adres en gebruiker), dan krijgt
+ze het nieuwe wachtwoord mee.
+
 Velden in het item: `vx:rotate` (npm, proxmox of opnsense; VaultX zet het na de eerste keer),
 `vx:tls = skip` voor een zelfondertekend certificaat. Het adres komt uit de websites van het item.
 

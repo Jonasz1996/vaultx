@@ -94,6 +94,28 @@ async def test_npm_check_apply_and_verify(admin, apps):
     assert "nieuw-npm" not in audit and "oud-npm" not in audit
 
 
+async def test_npm_rotation_updates_matching_vaultx_connection(admin, apps, fake_npm):
+    org = (await admin.post_json("/api/v1/organizations", {"slug": "thuis", "name": "Thuis"})).json()
+    conn = {"name": "NPM", "base_url": "https://npm.thuis", "identity": "admin@thuis", "secret": "oud-npm"}
+    r = await admin.post_json(f"/api/v1/organizations/{org['id']}/npm-connections", conn)
+    assert r.status_code == 201, r.text
+    r = await admin.post_json(
+        "/api/v1/rotation/apply", body("npm", "https://npm.thuis", "admin@thuis", "oud-npm", "nieuw-npm")
+    )
+    assert any("NPM-koppeling 'NPM'" in s for s in r.json()["steps"]), r.text
+    from sqlalchemy import select
+
+    from app.core.config import get_settings
+    from app.core.db import get_sessionmaker
+    from app.core.security import open_secret
+    from app.models.catalog import NpmConnection
+
+    async with get_sessionmaker()() as db:
+        c = (await db.execute(select(NpmConnection))).scalar_one()
+        key = get_settings().secret_key.get_secret_value()
+        assert open_secret(key, c.secret_ciphertext, f"npm:{c.id}") == "nieuw-npm"
+
+
 async def test_npm_rolls_back_when_new_login_fails(admin, apps):
     apps.npm_refuse_new_login = True
     r = await admin.post_json(
