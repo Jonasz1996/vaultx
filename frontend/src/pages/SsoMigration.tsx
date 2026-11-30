@@ -476,6 +476,18 @@ function StatusStep({
       api.post<SsoMigration>(`${base(row)}/status`, { status }),
     onSuccess: onChange,
   });
+  const [rollbackPlan, setRollbackPlan] = useState<SsoPlan | null>(null);
+  const preview = useMutation({
+    mutationFn: () => api.post<SsoPlan>(`${base(row)}/rollback/preview`, {}),
+    onSuccess: setRollbackPlan,
+  });
+  const rollback = useMutation({
+    mutationFn: () => api.post<SsoApplyResult>(`${base(row)}/rollback`, {}),
+    onSuccess: (r) => {
+      setRollbackPlan(null);
+      onChange(r.migration);
+    },
+  });
   return (
     <section className="form">
       <h3>3. Lokaal uitzetten</h3>
@@ -508,22 +520,54 @@ function StatusStep({
             SSO werkt al (buiten VaultX ingericht)
           </button>
         )}
-        {row.status !== "local" && (
+        {row.status !== "local" && !rollbackPlan && (
           <button
             className="btn btn-ghost"
-            disabled={set.isPending}
-            onClick={() => set.mutate("local")}
+            disabled={preview.isPending}
+            onClick={() => preview.mutate()}
           >
-            Terug naar lokaal
+            {preview.isPending ? "Bezig…" : "SSO terugdraaien…"}
           </button>
         )}
       </div>
-      {row.status !== "local" && (
+      {row.status !== "local" && !rollbackPlan && (
         <small className="muted">
-          "Terug naar lokaal" zet enkel de status terug. De Authentik-kant haal
-          je weg op de pagina van de app in de catalogus.
+          Terugdraaien toont eerst wat VaultX weghaalt (de provider in Authentik
+          of de forward-auth in NPM) en zet daarna de status op lokaal. Het
+          break-glass account blijft.
         </small>
       )}
+      {rollbackPlan && (
+        <div className="card">
+          <strong>
+            Terugdraaien naar lokaal ({METHOD_LABEL[rollbackPlan.method]})
+          </strong>
+          <Checks checks={rollbackPlan.checks} />
+          <ol className="small">
+            {rollbackPlan.steps.map((s) => (
+              <li key={s}>{s}</li>
+            ))}
+          </ol>
+          {rollbackPlan.app_steps.map((s) => (
+            <p className="small" key={s}>
+              {s}
+            </p>
+          ))}
+          <div className="row wrap">
+            <button className="btn" onClick={() => setRollbackPlan(null)}>
+              Annuleren
+            </button>
+            <button
+              className="btn btn-danger"
+              disabled={!rollbackPlan.can_apply || rollback.isPending}
+              onClick={() => rollback.mutate()}
+            >
+              {rollback.isPending ? "Bezig, even geduld…" : "Terugdraaien"}
+            </button>
+          </div>
+        </div>
+      )}
+      <ErrorBox error={set.error ?? preview.error ?? rollback.error} />
       <ErrorBox error={set.error} />
     </section>
   );

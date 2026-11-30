@@ -242,7 +242,7 @@ NPM wijzigt:
 Daarna zet VaultX de config in NPM en controleert het met de echte outpost: een
 bezoeker zonder sessie moet naar Authentik gaan. Een outpost laadt een nieuwe
 provider pas na enkele seconden (tegen Authentik 2026.8.3 gemeten: 7 tot 11
-seconden); VaultX probeert daarom tot 30 seconden. Faalt de controle, of een
+seconden); VaultX probeert daarom tot een minuut. Faalt de controle, of een
 stap in Authentik, dan draait VaultX beide kanten terug: de vorige config in
 NPM en wat het in Authentik aanmaakte. **Bescherming weghalen** ruimt na de
 wijziging in NPM op wat VaultX in Authentik aanmaakte; wat er al stond, blijft.
