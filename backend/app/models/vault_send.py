@@ -1,4 +1,4 @@
-"""Sends: tekst die je via een link deelt, versleuteld door de Bitwarden-client.
+"""Sends: tekst of een bestand dat je via een link deelt, versleuteld door de Bitwarden-client.
 
 De sleutel van een Send zit enkel in het #-deel van de link (nooit op de server). VaultX bewaart
 de versleutelde naam, notitie en tekst, de Send-sleutel versleuteld met de user key van de eigenaar,
@@ -8,9 +8,9 @@ en een HMAC van het wachtwoordbewijs (`password_hash_b64` van de client), nooit 
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, LargeBinary, SmallInteger, Text
+from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Integer, LargeBinary, SmallInteger, Text
 from sqlalchemy.dialects.postgresql import UUID
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, deferred, mapped_column
 
 from app.models.base import Base, new_uuid, utcnow
 
@@ -22,7 +22,7 @@ class VaultSend(Base):
     user_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("vault_accounts.user_id", ondelete="CASCADE"), index=True
     )
-    # 0 tekst (1 bestand en 2 item ondersteunt VaultX nog niet).
+    # 0 tekst, 1 bestand.
     type: Mapped[int] = mapped_column(SmallInteger, default=0)
     name: Mapped[str] = mapped_column(Text)
     notes: Mapped[str | None] = mapped_column(Text)
@@ -39,6 +39,13 @@ class VaultSend(Base):
     # Te veel foute wachtwoorden: de Send weigert een tijd elke poging.
     failed_password_count: Mapped[int] = mapped_column(Integer, default=0)
     locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Bestand-Send: versleutelde naam en inhoud (EncArrayBuffer), in PostgreSQL zoals bijlagen.
+    # Eerst aangekondigd (naam, grootte), daarna geüpload; tot dan kan niemand hem openen.
+    file_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    file_name: Mapped[str | None] = mapped_column(Text)
+    file_size: Mapped[int | None] = mapped_column(BigInteger)
+    file_data: Mapped[bytes | None] = deferred(mapped_column(LargeBinary))
+    file_uploaded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     revision_date: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 

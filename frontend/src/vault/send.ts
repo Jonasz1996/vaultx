@@ -5,7 +5,16 @@
  * - Send-sleutel: HKDF-SHA256 van de 16 bytes uit de link, salt "bitwarden-send", info "send", 64 bytes.
  * - Wachtwoordbewijs: PBKDF2-SHA256(wachtwoord, 16 bytes uit de link, 100 000 rondes), base64.
  */
-import { decryptText, decryptToBytes, encryptFromBytes, encryptText, importSymmetricKey, type UserKey } from "./crypto";
+import {
+  decryptBytes,
+  decryptText,
+  decryptToBytes,
+  encryptBytes,
+  encryptFromBytes,
+  encryptText,
+  importSymmetricKey,
+  type UserKey,
+} from "./crypto";
 
 export const SEND_KDF_ITERATIONS = 100_000;
 
@@ -69,11 +78,19 @@ export async function sendPasswordProof(password: string, seed: Uint8Array<Array
   return toB64(new Uint8Array(bits));
 }
 
+export interface SendFileInfo {
+  id: string;
+  fileName: string;
+  size: string;
+  sizeName: string;
+}
+
 export interface SendAccess {
   id: string;
   type: number;
   name: string;
   text: { text: string | null; hidden: boolean } | null;
+  file: SendFileInfo | null;
   expirationDate: string | null;
   creatorIdentifier: string | null;
 }
@@ -84,6 +101,9 @@ export interface OpenedSend {
   hidden: boolean;
   expirationDate: string | null;
   creator: string | null;
+  /** Bestand-Send: naam en grootte; de inhoud haal je pas op met downloadSendFile (telt als openen). */
+  file: { id: string; name: string; sizeName: string } | null;
+  token: string;
 }
 
 /** Fout bij het openen: `password` als er (opnieuw) een wachtwoord nodig is. */
@@ -129,18 +149,52 @@ export async function openSend(link: SendLink, password: string | null): Promise
   if (r.status === 404) throw new SendError("Deze Send bestaat niet meer.", "gone");
   if (!r.ok) throw new SendError("De Send kon niet geopend worden.", "other");
   const send = (await r.json()) as SendAccess;
-  if (send.type !== 0 || !send.text?.text) throw new SendError("Enkel tekst-Sends kan VaultX tonen.", "other");
+  const isFile = send.type === 1 && !!send.file;
+  if (!isFile && (send.type !== 0 || !send.text?.text))
+    throw new SendError("Dit soort Send kan VaultX niet tonen.", "other");
   try {
     const key = await sendKey(link.seed);
     return {
       name: await decryptText(send.name, key),
-      text: await decryptText(send.text.text, key),
-      hidden: send.text.hidden,
+      text: !isFile && send.text?.text ? await decryptText(send.text.text, key) : "",
+      hidden: !isFile && !!send.text?.hidden,
       expirationDate: send.expirationDate,
       creator: send.creatorIdentifier,
+      file: isFile
+        ? { id: send.file!.id, name: await decryptText(send.file!.fileName, key), sizeName: send.file!.sizeName }
+        : null,
+      token,
     };
   } catch {
     throw new SendError("De sleutel in de link klopt niet. Kopieer de volledige link opnieuw.", "other");
+  }
+}
+
+/** Enkel pad en query: de server geeft een absolute URL op zijn publieke adres, de pagina kan op het LAN-IP draaien. */
+export function sameOriginPath(url: string): string {
+  const u = new URL(url, "http://x");
+  return u.pathname + u.search;
+}
+
+/** Bestand van een geopende Send ophalen en ontsleutelen. Telt als een keer openen. */
+export async function downloadSendFile(link: SendLink, opened: OpenedSend): Promise<{ name: string; data: Uint8Array<ArrayBuffer> }> {
+  if (!opened.file) throw new SendError("Deze Send bevat geen bestand.", "other");
+  const r = await fetch(`/api/sends/access/file/${opened.file.id}`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${opened.token}` },
+  });
+  if (r.status === 404 || r.status === 401)
+    throw new SendError("Deze Send bestaat niet meer, of de pagina stond te lang open. Herlaad de pagina.", "gone");
+  if (!r.ok) throw new SendError("Het bestand kon niet opgehaald worden.", "other");
+  const { url } = (await r.json()) as { url: string };
+  const blob = await fetch(sameOriginPath(url));
+  if (!blob.ok) throw new SendError("Het bestand kon niet opgehaald worden.", "other");
+  const enc = new Uint8Array(await blob.arrayBuffer());
+  try {
+    const key = await sendKey(link.seed);
+    return { name: opened.file.name, data: await decryptBytes(enc, key) };
+  } catch {
+    throw new SendError("Het bestand kon niet ontsleuteld worden.", "other");
   }
 }
 
@@ -154,6 +208,7 @@ export interface RawSend {
   name: string;
   notes: string | null;
   text: { text: string | null; hidden: boolean } | null;
+  file?: SendFileInfo | null;
   key: string;
   maxAccessCount: number | null;
   accessCount: number;
@@ -169,6 +224,8 @@ export interface SendView {
   id: string;
   name: string;
   text: string;
+  /** Bestand-Send: naam en grootte. */
+  file: { name: string; sizeName: string } | null;
   hidden: boolean;
   link: string;
   accessCount: number;
@@ -183,6 +240,8 @@ export interface SendView {
 export interface NewSend {
   name: string;
   text: string;
+  /** Bestand in plaats van tekst. */
+  file?: { name: string; data: Uint8Array<ArrayBuffer> } | null;
   hidden: boolean;
   password: string;
   maxAccessCount: number | null;
@@ -207,6 +266,7 @@ export async function decryptSend(raw: RawSend, userKey: UserKey, origin: string
       id: raw.id,
       name: await decryptText(raw.name, key),
       text: raw.text?.text ? await decryptText(raw.text.text, key) : "",
+      file: raw.type === 1 && raw.file ? { name: await decryptText(raw.file.fileName, key), sizeName: raw.file.sizeName } : null,
       hidden: !!raw.text?.hidden,
       link: sendLink(origin, raw.accessId, seed),
       accessCount: raw.accessCount,
@@ -228,12 +288,14 @@ export async function encryptNewSend(input: NewSend, userKey: UserKey, now = new
   try {
     const key = await sendKey(seed.slice());
     const deletion = new Date(now.getTime() + input.deleteInDays * 86_400_000);
+    const file = input.file ?? null;
     return {
-      type: 0,
+      type: file ? 1 : 0,
       name: await encryptText(input.name, key),
       notes: null,
       key: await encryptFromBytes(seed.slice(), userKey),
-      text: { text: await encryptText(input.text, key), hidden: input.hidden },
+      text: file ? null : { text: await encryptText(input.text, key), hidden: input.hidden },
+      ...(file ? { file: { fileName: await encryptText(file.name, key) } } : {}),
       maxAccessCount: input.maxAccessCount,
       expirationDate: null,
       deletionDate: deletion.toISOString(),
@@ -243,6 +305,16 @@ export async function encryptNewSend(input: NewSend, userKey: UserKey, now = new
       hideEmail: input.hideEmail,
       authType: input.password ? 1 : 2,
     };
+  } finally {
+    seed.fill(0);
+  }
+}
+
+/** Inhoud van een bestand-Send versleutelen met de sleutel uit de body van encryptNewSend. */
+export async function encryptSendFile(body: Record<string, unknown>, userKey: UserKey, data: Uint8Array<ArrayBuffer>) {
+  const seed = await decryptToBytes(body.key as string, userKey);
+  try {
+    return await encryptBytes(data, await sendKey(seed.slice()));
   } finally {
     seed.fill(0);
   }

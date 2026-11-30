@@ -130,6 +130,7 @@ Bitwarden-apps synchroniseren daarna gewoon (items die je na de dump maakte, zij
 | `doctor`: **npm ... niet te ontsleutelen** | andere `VAULTX_SECRET_KEY` op deze node | overal dezelfde sleutel zetten |
 | `verify-backup`: **geheime sleutel FOUT** | de dump hoort bij een andere `VAULTX_SECRET_KEY` | bewaar de `.env` van dezelfde nacht bij de dump |
 | `verify-backup`: **dump LET OP, ouder dan 48 uur** | de nachtelijke back-up liep niet | `systemctl status vaultx-backup.timer` op node 157 |
+| *413* bij een bijlage of bestand-Send | de nginx-config van de node laat zo'n grote upload niet toe | in het nginx-template dezelfde `client_max_body_size 110m` voor `/api/ciphers/.../attachment` en `/api/sends/<id>/file/` als in `deploy/debian/nginx-vaultx.conf` |
 | Apps vragen opnieuw in te loggen na terugzetten | sessies van na de dump bestaan niet meer | gewoon opnieuw inloggen |
 
 ## Zie ook

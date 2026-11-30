@@ -18,10 +18,11 @@ de nachtelijke `pg_dump` in `/var/backups/vaultx` op 157 is dan van vóór de up
 
 ## Nog niet op main (gestapelde PR's, mergen in deze volgorde)
 
-Migraties volgen elkaar op: 0019 → 0035. Een PR zonder migratie vraagt na de update niets extra.
+Migraties volgen elkaar op: 0019 → 0036. Een PR zonder migratie vraagt na de update niets extra.
 
 | PR | Wat | Migratie | Bij de update |
 |----|-----|----------|---------------|
+| #113 | Bestanden via Send: in de webkluis, de apps en de CLI, met dezelfde grenzen als bijlagen ([docs/bitwarden.md](docs/bitwarden.md#send-tekst-of-bestand-delen-via-een-link)) | 0036 | nginx-template in ClusterForge: uploadgrootte ook voor `/api/sends/<id>/file/` |
 | #112 | Handleiding VaultX met ClusterForge (updaten, terugdraaien, back-up controleren en terugzetten) en een nachtelijke controle van de back-up ([docs/clusterforge.md](docs/clusterforge.md)) | | |
 | #111 | Elke maandag de nieuwste Bitwarden-CLI tegen VaultX testen, met de ontbrekende endpoints in de samenvatting ([docs/bitwarden.md](docs/bitwarden.md#compatibiliteit-bijhouden)) | | |
 | #110 | Webkluis: sneltoetsen (`/`, `n`, `j`/`k`, `e`, `u`/`p`, `Esc`) en gebruikersnaam of wachtwoord kopiëren vanuit de lijst ([docs/bitwarden.md](docs/bitwarden.md#sneltoetsen-en-kopiëren-vanuit-de-lijst)) | | |
@@ -34,7 +35,7 @@ Migraties volgen elkaar op: 0019 → 0035. Een PR zonder migratie vraagt na de u
 | #103 | Gzip op sync en itemlijsten voor de Bitwarden-apps; backlog ronde 3 | | |
 | #102 | **Noodtoegang**: een vertrouwd persoon kan na een wachttijd je kluis bekijken (enkel lezen) ([docs/bitwarden.md](docs/bitwarden.md#noodtoegang)) | 0034 | |
 | #101 | Deze wijzigingenlijst | | |
-| #100 | **Send**: tekst delen via een link, met wachtwoord, vervaldatum en maximum; publieke pagina `/send` ([docs/bitwarden.md](docs/bitwarden.md#send-tekst-delen-via-een-link)) | 0033 | Staat Authentik forward auth vóór VaultX: `/send`, `/identity/connect/token` en `/api/sends/access` doorlaten |
+| #100 | **Send**: tekst delen via een link, met wachtwoord, vervaldatum en maximum; publieke pagina `/send` ([docs/bitwarden.md](docs/bitwarden.md#send-tekst-of-bestand-delen-via-een-link)) | 0033 | Staat Authentik forward auth vóór VaultX: `/send`, `/identity/connect/token` en `/api/sends/access` doorlaten |
 | #99 | `bw login --apikey`: persoonlijke API-sleutel voor de Bitwarden-CLI | 0032 | |
 | #98 | `/api/v1/metrics` in Prometheus-formaat (API-sleutel van een beheerder) ([docs/bewaking.md](docs/bewaking.md#metrics-voor-prometheus-apiv1metrics)) | | |
 | #97 | Sync bij grote gedeelde kluizen: leden laden enkel hun eigen items | | |

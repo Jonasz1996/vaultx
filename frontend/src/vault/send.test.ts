@@ -70,4 +70,42 @@ describe("Sends maken in de webkluis", () => {
     expect(link.id).toBe("AbCdEfGhIjKlMnOpQrStUv");
     expect(await sendPasswordProof("pw", link.seed)).toBe(body.password);
   });
+
+  it("versleutelt een bestand zodat de ontvanger het met de link kan openen", async () => {
+    const { decryptSend, encryptNewSend, encryptSendFile } = await import("./send");
+    const { decryptBytes } = await import("./crypto");
+    const userKey = await importSymmetricKey(globalThis.crypto.getRandomValues(new Uint8Array(64)));
+    const data = new TextEncoder().encode("inhoud van het bestand");
+    const body = await encryptNewSend(
+      { name: "Rapport", text: "", file: { name: "rapport.pdf", data }, hidden: false, password: "", maxAccessCount: null, deleteInDays: 1, hideEmail: false },
+      userKey,
+    );
+    expect(body.type).toBe(1);
+    expect(body.text).toBeNull();
+    const enc = await encryptSendFile(body, userKey, data);
+    expect(new TextDecoder().decode(enc)).not.toContain("inhoud");
+    const raw = {
+      id: "s2",
+      accessId: "AbCdEfGhIjKlMnOpQrStUv",
+      type: 1,
+      name: body.name as string,
+      notes: null,
+      text: null,
+      file: { id: "f1", fileName: (body.file as { fileName: string }).fileName, size: String(enc.length), sizeName: "1 KB" },
+      key: body.key as string,
+      maxAccessCount: null,
+      accessCount: 0,
+      password: null,
+      disabled: false,
+      hideEmail: false,
+      revisionDate: "",
+      expirationDate: null,
+      deletionDate: body.deletionDate as string,
+    };
+    const view = await decryptSend(raw, userKey, "https://vaultx.example");
+    expect(view.file).toEqual({ name: "rapport.pdf", sizeName: "1 KB" });
+    const link = parseSendHash(new URL(view.link).hash)!;
+    const plain = await decryptBytes(enc, await sendKey(link.seed));
+    expect(new TextDecoder().decode(plain)).toBe("inhoud van het bestand");
+  });
 });

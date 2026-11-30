@@ -159,7 +159,7 @@ async def test_send_validation(make_client):
         (_body(deletionDate=far), "31 dagen"),
         (_body(deletionDate=soon, expirationDate=later), "vervaldatum"),
         (_body(emails="a@b.c"), "e-mailverificatie"),
-        (_body(type=1, file={"fileName": ENC}), "Bestanden"),
+        (_body(type=1, file={"fileName": ENC}), "file/v2"),
         (_body(maxAccessCount=0), "minstens 1"),
     ):
         r = await jonas.post("/api/sends", json=body, headers=bw)

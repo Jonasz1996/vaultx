@@ -27,6 +27,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 import httpx
+import psycopg
 
 ROOT = Path(__file__).resolve().parents[1]
 BACKEND = ROOT / "backend"
@@ -772,6 +773,25 @@ def main() -> None:
         assert guest.run("send", "receive", url, check=False).returncode != 0, "Send na maximum geopend"
         bw.run("send", "delete", mine["id"])
         assert bw.json("send", "list") == []
+
+        step("Send: een bestand delen met bw send -f, ophalen met bw send receive --output")
+        send_src = Path(appdata) / "wireguard-gast.conf"
+        send_src.write_bytes(b"[Interface]\nPrivateKey = gast\n" + os.urandom(4096))
+        created = bw.json("send", "-n", "VPN gast", "-a", "1", "-f", str(send_src))
+        url = created["accessUrl"]
+        out = Path(appdata) / "ontvangen.conf"
+        guest.run("send", "receive", url, "--output", str(out))
+        assert out.read_bytes() == send_src.read_bytes(), "bestand via Send verschilt"
+        assert guest.run("send", "receive", url, "--output", str(out), check=False).returncode != 0, (
+            "bestand-Send na maximum opgehaald"
+        )
+        with psycopg.connect(DB.replace("postgresql+psycopg://", "postgresql://")) as conn:
+            stored = conn.execute("SELECT file_data FROM vault_sends WHERE type = 1").fetchone()[0]
+        assert b"PrivateKey" not in bytes(stored), "bestand onversleuteld opgeslagen"
+        bw.run("sync")
+        [mine] = bw.json("send", "list")
+        assert mine["type"] == 1 and mine["accessCount"] == 1, mine
+        bw.run("send", "delete", mine["id"])
 
         step("Fase 9: bijlage toevoegen, downloaden en verwijderen met bw")
         attach_src = Path(appdata) / "router-backup.cfg"
