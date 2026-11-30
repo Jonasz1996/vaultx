@@ -40,6 +40,8 @@ def app_out(a: Application) -> ApplicationOut:
             ApplicationHostOut(
                 id=h.id,
                 connection_id=h.connection_id,
+                npm_id=h.npm_id,
+                vaultx_managed=h.vaultx_managed,
                 connection_name=h.connection.name,
                 domain_names=h.domain_names,
                 forward=f"{h.forward_scheme}://{h.forward_host}:{h.forward_port}",

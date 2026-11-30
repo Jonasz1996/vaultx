@@ -141,6 +141,8 @@ PROTECTED_DIRECTIVES: tuple[tuple[str, str, re.Pattern[str]], ...] = (
     ("sub_filter", "het CSS-thema (sub_filter)", re.compile(r"^\s*sub_filter\s", re.M)),
     ("add_header", "security headers (add_header)", re.compile(r"^\s*(add_header|more_set_headers)\s", re.M)),
 )
+# VaultX-blokken die je ook via NPM beheren mag aanpassen of weghalen (geen bescherming).
+EDITABLE_BLOCKS = {"header-login"}
 MANAGED_BLOCK_RE = re.compile(
     r"^[ \t]*# >>> vaultx:([\w.-]+)[^\n]*\n.*?^[ \t]*# <<< vaultx:\1[ \t]*$", re.M | re.S
 )
@@ -852,6 +854,8 @@ def guard_config(plan: ManagePlan, before: str, after: str, where: str, confirm:
     for block in lost_blocks:
         name = MANAGED_BLOCK_RE.match(block)
         label = name.group(1) if name else "?"
+        if label in EDITABLE_BLOCKS:
+            continue
         plan.block(
             "managed_block_changed",
             f"Het VaultX-blok 'vaultx:{label}' in {where} werd gewijzigd of weggehaald. Dat blok beheert "

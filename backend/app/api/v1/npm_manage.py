@@ -82,6 +82,10 @@ async def preview(
         data=data,
         confirm_removals=req.confirm_removals,
     )
+    return plan_out(view)
+
+
+def plan_out(view) -> ManagePlanOut:  # type: ignore[no-untyped-def]
     plan = view.plan
     return ManagePlanOut(
         kind=plan.kind,  # type: ignore[arg-type]

@@ -46,6 +46,10 @@ CREATED_MARK = "# vaultx:created-location"
 BLOCK_RE = re.compile(
     r"^[ \t]*# >>> vaultx:authentik[^\n]*\n.*?^[ \t]*# <<< vaultx:authentik[ \t]*\n?", re.M | re.S
 )
+# Doorgifte van de gebruiker als header (header_login.py): hoort bij het Authentik-blok en gaat mee weg.
+HEADER_LOGIN_RE = re.compile(
+    r"^[ \t]*# >>> vaultx:header-login[^\n]*\n.*?^[ \t]*# <<< vaultx:header-login[ \t]*\n?", re.M | re.S
+)
 OUTPOST_LOCATION_RE = re.compile(r"^[^#\n]*\blocation\s+[=~^ ]*/outpost\.goauthentik\.io\b", re.M)
 # Velden die NPM 2.16 accepteert in een location (schema proxy-host-object.json).
 LOCATION_FIELDS = (
@@ -388,6 +392,11 @@ def plan_unprotect(host: dict[str, Any]) -> Plan:
     for loc in _locations(host):
         loc = sanitize_location(loc)
         cfg = loc.get("advanced_config") or ""
+        if has_block(cfg) and HEADER_LOGIN_RE.search(cfg):
+            # Zonder Authentik bestaat $authentik_* niet meer: nginx zou de config weigeren.
+            cfg = HEADER_LOGIN_RE.sub("", cfg)
+            loc["advanced_config"] = cfg
+            plan.steps.append(f"Custom location '{loc.get('path')}': header-login van VaultX weghalen.")
         if CREATED_MARK in cfg and not strip_block(cfg).strip():
             plan.steps.append(f"Custom location '{loc.get('path')}' die VaultX aanmaakte, weghalen.")
             continue

@@ -11,6 +11,7 @@ from app.api.v1 import (
     config_exports,
     device_unlock,
     fill_insights,
+    header_login,
     ldap,
     links,
     me,
@@ -46,5 +47,6 @@ api_router.include_router(ldap.router)
 api_router.include_router(config_exports.router)
 api_router.include_router(access_overview.router)
 api_router.include_router(authentik_events.router)
+api_router.include_router(header_login.router)
 api_router.include_router(audit.router)
 api_router.include_router(stats.router)
