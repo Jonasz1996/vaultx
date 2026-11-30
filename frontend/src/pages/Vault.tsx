@@ -8,6 +8,7 @@ import { Badge, Card, Empty, ErrorBox, Loading, PageHeader, Stat } from "../comp
 import { DeviceUnlockCard } from "../components/deviceUnlock";
 import { FillInsightCard } from "../components/fillInsights";
 import { LogoutEverywhereCard } from "../components/logoutEverywhere";
+import { VaultNotices } from "../components/vaultNotices";
 import { formatDate, relative } from "../format";
 import { WebVault } from "./VaultItems";
 import {
@@ -47,6 +48,7 @@ export function VaultPage({ tab = "items" }: { tab?: "items" | "settings" }) {
             </NavLink>
             <NavLink to="/vault/settings">Apps, apparaten en beveiliging</NavLink>
           </nav>
+          <VaultNotices />
           {tab === "items" ? <WebVault status={s} /> : <Enrolled s={s} onChange={refresh} />}
         </>
       )}

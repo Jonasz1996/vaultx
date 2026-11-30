@@ -25,7 +25,7 @@ dan de grote Bitwarden-functies.
 43. [x] (#120) **Contract voor ClusterForge vastleggen**: JSON-schema's van `doctor --json`,
     `verify-backup --json` en `/api/v1/health/details` in de repo, met een test, zodat een
     ClusterForge-taak niet stil breekt.
-44. [ ] **Beveiligingsmeldingen in de kluis**: nieuw apparaat aangemeld, reeks mislukte pogingen,
+44. [x] (#121) **Beveiligingsmeldingen in de kluis**: nieuw apparaat aangemeld, reeks mislukte pogingen,
     noodtoegang aangevraagd of overgenomen: bovenaan *Mijn kluis*, zonder e-mail.
 45. [ ] **Bulkacties in de webkluis**: meerdere items tegelijk naar een map, de prullenbak of een
     gedeelde kluis.

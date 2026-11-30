@@ -89,6 +89,20 @@ EFF-lijst (7776 woorden, zoals Bitwarden), met scheidingsteken, hoofdletter en e
 woorden geven ongeveer 69 bits, zes ongeveer 82. Alles gebeurt in de browser; je laatste keuze
 blijft bewaard in die browser (enkel de instellingen, nooit een wachtwoord).
 
+## Beveiligingsmeldingen
+
+Bovenaan *Mijn kluis* toont VaultX wat je moet weten, in plaats van een e-mail zoals Bitwarden:
+
+- **Nieuw apparaat aangemeld**: een app, extensie, CLI of browser die voor het eerst inlogt (met
+  type, naam en IP). Het allereerste apparaat van je kluis telt niet.
+- **Mislukte aanmeldingen**: vanaf 3 mislukte pogingen met je master password, met de IP-adressen.
+- **Noodtoegang**: je vertrouwde persoon vroeg toegang aan, bekeek je kluis of nam hem over.
+
+Meldingen van de laatste 30 dagen blijven staan tot je op **Gezien** klikt; daarna verschijnt enkel
+wat nieuw is. Alles komt uit de auditlog en de lijst met apparaten, er wordt niets extra bewaard
+behalve het moment van *Gezien*. API: `GET /api/v1/me/vault/notices`,
+`POST /api/v1/me/vault/notices/dismiss`.
+
 ## Wachtwoordgezondheid
 
 In de webkluis staat links onder **Gezondheid**:

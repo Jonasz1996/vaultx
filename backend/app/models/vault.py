@@ -98,6 +98,8 @@ class VaultAccount(TimestampMixin, Base):
     # zoals bij Bitwarden. Leeg = geen sleutel.
     api_key: Mapped[bytes | None] = mapped_column(LargeBinary)
     api_key_created_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Beveiligingsmeldingen bovenaan Mijn kluis: alles tot dit moment is gezien (backlog 44).
+    notices_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     user = relationship("User")
 

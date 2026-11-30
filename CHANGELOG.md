@@ -18,10 +18,11 @@ de nachtelijke `pg_dump` in `/var/backups/vaultx` op 157 is dan van vóór de up
 
 ## Nog niet op main (gestapelde PR's, mergen in deze volgorde)
 
-Migraties volgen elkaar op: 0019 → 0038. Een PR zonder migratie vraagt na de update niets extra.
+Migraties volgen elkaar op: 0019 → 0039. Een PR zonder migratie vraagt na de update niets extra.
 
 | PR | Wat | Migratie | Bij de update |
 |----|-----|----------|---------------|
+| #121 | Beveiligingsmeldingen bovenaan *Mijn kluis*: nieuw apparaat, mislukte aanmeldingen en noodtoegang, tot je op *Gezien* klikt ([docs/bitwarden.md](docs/bitwarden.md#beveiligingsmeldingen)) | 0039 | |
 | #120 | Contract voor ClusterForge: JSON-schema's van `doctor --json`, `verify-backup --json`, `/api/v1/health/details` en `/health/ready` in `docs/contract/`, met een test ([docs/bewaking.md](docs/bewaking.md#contract-json-schemas)) | | |
 | #119 | CSP-overtredingen: de browser meldt geblokkeerde scripts en stijlen aan VaultX, beperkt in de audit als `security.csp_violation` ([docs/audit.md](docs/audit.md#csp-overtredingen)) | | nginx-template in ClusterForge: `report-uri` in de CSP en `Reporting-Endpoints` |
 | #118 | Index op elke foreign key (o.a. mappen in de kluis en lidmaatschappen van gedeelde kluizen bij de sync), met een test die nieuwe FK's zonder index weigert | 0038 | |
