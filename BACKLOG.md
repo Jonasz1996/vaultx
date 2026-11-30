@@ -10,7 +10,8 @@ Status: `[ ]` open, `[~]` bezig, `[x]` klaar (PR).
 
 ### Ideeën van Jonas (eerst)
 
-Werkvolgorde: 2 en 4 eerst (klein, meteen bruikbaar), dan 3, dan 1 (groot: Bitwarden-organisaties).
+Werkvolgorde: 2, 4 en 3 eerst (klein, meteen bruikbaar). Punt 1 raakt de hele Bitwarden-API (organisaties,
+collecties, sleutels per lid) en wordt een eigen reeks PR's na de kleine punten 5 tot 14.
 
 1. [ ] **Gedeelde kluizen** met rechten per persoon of groep (later ook voor klanten).
    Bitwarden-organisaties en collecties, zodat de Bitwarden-apps en de extensie ze tonen.
@@ -30,7 +31,7 @@ Werkvolgorde: 2 en 4 eerst (klein, meteen bruikbaar), dan 3, dan 1 (groot: Bitwa
 
 ### Resterende verbeterlijst (controle 2 en 3)
 
-5. [ ] **`/health/ready` kent de migratiestand**: 503 zolang de database niet op de
+5. [x] **`/health/ready` kent de migratiestand** (#79): 503 zolang de database niet op de
    verwachte Alembic-revisie staat. ClusterForge kan zo per node wachten tot de update klaar is.
 6. [ ] **Uitsluitingstellers atomair** in SQL (`failed_logins = failed_logins + 1`) voor
    wachtwoordlogin, wachtwoord wijzigen en de Bitwarden-login.

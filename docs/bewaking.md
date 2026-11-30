@@ -114,3 +114,17 @@ JSON. Geheimen (wachtwoorden, tokens) komen nooit in de uitvoer.
 - LDAP-outpost: [ldap-outpost.md](ldap-outpost.md#bewaking)
 - Nachtelijke config-export: [config-export.md](config-export.md)
 - Als Authentik plat ligt: [runbook-authentik-plat.md](runbook-authentik-plat.md)
+
+## `/health/ready` voor ClusterForge en load balancers
+
+`GET /health/ready` (zonder login) antwoordt:
+
+| Antwoord | Betekenis |
+|---|---|
+| `200`, `"migrations": "ok"` | database bereikbaar en op de migratie van deze code |
+| `200`, `"migrations": "ahead"` | de database is al nieuwer (een andere node is al bijgewerkt); deze node draait nog de oude code, normaal tijdens een rollende update |
+| `503`, `"migrations": "behind"` | de code verwacht een nieuwere migratie; `expected` en `schema` tonen welke |
+| `503`, `"database": "down"` | database niet bereikbaar |
+
+Na een update in ClusterForge mag een node pas terug in de VIP als hij `200` geeft. `update.sh`
+wacht hier al op.
