@@ -455,13 +455,26 @@ async def export_config(out: str | None) -> int:
 async def doctor(as_json: bool) -> int:
     from pydantic import ValidationError
 
-    from app.services.doctor import exit_code, render, run_checks
+    from app.services.doctor import exit_code, render, report, run_checks
 
     try:
         settings = get_settings()
     except ValidationError as exc:
         missing = ", ".join("VAULTX_" + str(e["loc"][0]).upper() for e in exc.errors() if e.get("loc"))
-        print(f"FOUT    instellingen  Ongeldig of ontbrekend in de omgeving: {missing}")
+        msg = f"Ongeldig of ontbrekend in de omgeving: {missing}"
+        if as_json:
+            print(
+                json.dumps(
+                    {
+                        "status": "fail",
+                        "ready": False,
+                        "findings": [{"check": "instellingen", "level": "fail", "message": msg}],
+                    },
+                    ensure_ascii=False,
+                )
+            )
+        else:
+            print(f"FOUT    instellingen  {msg}")
         return 1
     try:
         async with get_sessionmaker()() as db:
@@ -469,7 +482,7 @@ async def doctor(as_json: bool) -> int:
     finally:
         await dispose_engine()
     if as_json:
-        print(json.dumps([f.as_dict() for f in findings], ensure_ascii=False, indent=2))
+        print(json.dumps(report(findings), ensure_ascii=False, indent=2))
     else:
         print(render(findings))
     return exit_code(findings)

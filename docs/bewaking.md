@@ -99,6 +99,8 @@ OK      authentik     API bereikbaar, token geldig, 2 outpost(s)
 OK      npm NPM       http://192.168.10.x:81 aangemeld (NPM 2.16.0)
 ```
 
+- **migraties LET OP**: de database is al nieuwer dan de code van deze node. Normaal tijdens een
+  rollende update (een andere node is al bijgewerkt); werk deze node ook bij.
 - **migraties FOUT**: de code is nieuwer dan het schema. ClusterForge voert de migraties uit bij een
   update; staat het er toch, dan liep die stap niet (zie het ClusterForge-log).
 - **npm ... Wachtwoord niet te ontsleutelen**: deze node heeft een andere `VAULTX_SECRET_KEY` dan
@@ -106,8 +108,41 @@ OK      npm NPM       http://192.168.10.x:81 aangemeld (NPM 2.16.0)
 - **authentik FOUT**: token verlopen of ingetrokken, of Authentik onbereikbaar
   (zie [runbook-authentik-plat.md](runbook-authentik-plat.md)).
 
-Elke `FOUT` geeft exitcode 1, dus een script kan erop stoppen. `--json` geeft dezelfde lijst als
-JSON. Geheimen (wachtwoorden, tokens) komen nooit in de uitvoer.
+Elke `FOUT` geeft exitcode 1, dus een script kan erop stoppen. Geheimen (wachtwoorden, tokens)
+komen nooit in de uitvoer.
+
+### Voor ClusterForge: `--json` en `/api/v1/health/details`
+
+`doctor --json` en `GET /api/v1/health/details` geven hetzelfde object:
+
+```json
+{
+  "status": "warn",
+  "ready": true,
+  "version": "0.7.0",
+  "node": "vaultx2",
+  "migrations": {"expected": ["0027"]},
+  "counts": {"ok": 4, "warn": 1, "fail": 0, "info": 0},
+  "findings": [
+    {"check": "database", "level": "ok", "message": "Bereikbaar"},
+    {"check": "instellingen", "level": "warn", "message": "..."}
+  ]
+}
+```
+
+- `status`: `ok`, `warn` of `fail` (het ergste niveau). `ready`: geen enkele `fail`; enkel daarop
+  beslissen, waarschuwingen (bv. een ongebruikte API-sleutel) houden een update niet tegen.
+- Het endpoint vraagt een API-sleutel van een **instantiebeheerder** (`Authorization: Bearer
+  vxk_...`, aan te maken op je gebruikerspagina) of de gewone login, en antwoordt `200` als `ready`
+  waar is, anders `503`. Vraag het per node op het eigen IP, niet via de VIP:
+
+```bash
+curl -fsS -H "Authorization: Bearer $VAULTX_DOCTOR_KEY" http://192.168.115.157/api/v1/health/details
+```
+
+`curl -f` stopt dan met een fout zodra een node niet in orde is. Elke oproep praat met Authentik en
+elke NPM-koppeling; vraag het dus na een update op, niet elke paar seconden (daarvoor is
+`/health/ready`).
 
 ## Zie ook
 

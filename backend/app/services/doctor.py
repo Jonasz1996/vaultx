@@ -10,21 +10,25 @@ Controleert, zonder iets te wijzigen:
 - API-sleutels zonder vervaldatum, verlopen of (lang) niet gebruikt: "let op", nooit een fout.
 
 Een "fout" geeft exitcode 1, zodat een script of ClusterForge-stap erop kan stoppen. Geheimen komen
-nooit in de uitvoer.
+nooit in de uitvoer. ``--json`` en ``GET /api/v1/health/details`` geven hetzelfde als object
+(:func:`report`), zodat ClusterForge per node kan beslissen zonder tekst te lezen.
 """
 
 from __future__ import annotations
 
 import functools
+import socket
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from pathlib import Path
+from typing import Any
 
 from alembic.config import Config
 from alembic.script import ScriptDirectory
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app import __version__
 from app.core.config import Settings
 from app.core.security import open_secret
 from app.models import NpmConnection, User
@@ -88,8 +92,20 @@ async def _database(db: AsyncSession, heads: set[str]) -> list[Finding]:
     except Exception:  # noqa: BLE001
         await db.rollback()
         current = set()
+    _, known = known_migrations()
     if current == heads:
         out.append(Finding("migraties", OK, f"Schema op de nieuwste migratie ({', '.join(sorted(heads))})"))
+    elif current and not current <= (known | heads):
+        # Rollende update: een andere node heeft de database al bijgewerkt. Deze node draait nog
+        # de oude code en wordt zo ook bijgewerkt; geen fout.
+        out.append(
+            Finding(
+                "migraties",
+                WARN,
+                f"Database staat al op {', '.join(sorted(current))}, nieuwer dan deze code "
+                f"({', '.join(sorted(heads))}). Werk deze node bij.",
+            )
+        )
     else:
         out.append(
             Finding(
@@ -210,6 +226,26 @@ async def run_checks(
 def render(findings: list[Finding]) -> str:
     width = max(len(f.check) for f in findings)
     return "\n".join(f"{LABELS[f.level]:<7} {f.check:<{width}}  {f.message}" for f in findings)
+
+
+def status(findings: list[Finding]) -> str:
+    levels = {f.level for f in findings}
+    return FAIL if FAIL in levels else WARN if WARN in levels else OK
+
+
+def report(findings: list[Finding]) -> dict[str, Any]:
+    """Machineleesbaar (doctor --json en GET /api/v1/health/details): ``status`` is ok, warn of
+    fail; ``ready`` zegt of deze node verkeer mag krijgen (geen enkele fout)."""
+    counts = {lvl: sum(1 for f in findings if f.level == lvl) for lvl in (OK, WARN, FAIL, INFO)}
+    return {
+        "status": status(findings),
+        "ready": counts[FAIL] == 0,
+        "version": __version__,
+        "node": socket.gethostname(),
+        "migrations": {"expected": sorted(known_migrations()[0])},
+        "counts": counts,
+        "findings": [f.as_dict() for f in findings],
+    }
 
 
 def exit_code(findings: list[Finding]) -> int:
