@@ -7,6 +7,7 @@ import { ErrorBox, Loading } from "./components/ui";
 import { ApplicationDetailPage } from "./pages/ApplicationDetail";
 import { AuditPageView } from "./pages/Audit";
 import { CatalogPage } from "./pages/Catalog";
+import { ConfigExportsPage } from "./pages/ConfigExports";
 import { DashboardPage } from "./pages/Dashboard";
 import { LoginPage } from "./pages/Login";
 import { NpmConnectionDetailPage } from "./pages/NpmConnectionDetail";
@@ -86,6 +87,7 @@ export const router = createBrowserRouter([
           { path: "npm/:orgId/:connId", element: <NpmConnectionDetailPage /> },
           { path: "npm/:orgId/:connId/beheer", element: <NpmManagePage /> },
           { path: "audit", element: <AuditPageView /> },
+          { path: "config-exports", element: <ConfigExportsPage /> },
         ],
       },
     ],

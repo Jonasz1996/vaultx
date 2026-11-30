@@ -144,6 +144,23 @@ export interface Dashboard {
   warnings: DashboardWarning[];
 }
 
+export interface ConfigExport {
+  id: string;
+  trigger: "nightly" | "manual";
+  status: "running" | "ok" | "partial" | "failed";
+  created_at: string;
+  finished_at: string | null;
+  summary: Record<string, unknown>;
+  errors: string[];
+}
+
+export interface ConfigExportList {
+  items: ConfigExport[];
+  enabled: boolean;
+  hour: number;
+  keep: number;
+}
+
 export interface DashboardWarning {
   kind: string;
   organization_id: string | null;

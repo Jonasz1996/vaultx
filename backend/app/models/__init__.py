@@ -13,6 +13,7 @@ from app.models.catalog import (
     NpmChangeStatus,
     NpmConnection,
 )
+from app.models.config_export import ConfigExport
 from app.models.device_unlock import VaultDeviceUnlock
 from app.models.fill_event import VaultFillEvent
 from app.models.ldap_setup import LdapSetup
@@ -47,6 +48,7 @@ __all__ = [
     "DiscoveredHost",
     "KdfType",
     "LdapSetup",
+    "ConfigExport",
     "Link",
     "LinkArchive",
     "LinkCollection",

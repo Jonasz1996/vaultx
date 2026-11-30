@@ -15,6 +15,7 @@ from app.core.cors import DashboardCORSMiddleware
 from app.core.db import dispose_engine
 from app.core.errors import install_error_handlers
 from app.core.logging import configure_logging
+from app.services.config_export import start_exporter, stop_exporter
 from app.services.ldap_monitor import start_monitor, stop_monitor
 from app.services.npm_scheduler import start_scheduler, stop_scheduler
 from app.services.oidc import OIDCProvider
@@ -32,6 +33,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     if not hasattr(app.state, "oidc"):
         app.state.oidc = OIDCProvider(settings)
     scheduler = start_scheduler(settings)
+    exporter = start_exporter(settings)
     ldap_monitor = start_monitor(settings, getattr(app.state, "ldap_connection_factory", None))
     if settings.vault_enabled and not hasattr(app.state, "vault_hub"):
         app.state.vault_hub = NotificationHub(settings.database_url)
@@ -43,6 +45,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             await app.state.vault_hub.stop()
         await stop_scheduler(scheduler)
         await stop_monitor(ldap_monitor)
+        await stop_exporter(exporter)
         await app.state.oidc.aclose()
         await dispose_engine()
 
