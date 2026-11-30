@@ -20,8 +20,10 @@ Volgorde: klein en meteen bruikbaar eerst, daarna de grotere Bitwarden-functies.
     en wie bevestigde welk lid (zonder inhoud), zichtbaar in het auditlog van de organisatie.
 19. [x] (#96) **Rooktest van alle pagina's** in Chromium: elke pagina laadt zonder fouten in de console
     (vangt fouten in het lazy laden en in de Content-Security-Policy).
-20. [ ] **Sync sneller bij gedeelde kluizen**: toegang en collecties met een handvol queries in plaats
-    van per organisatie; test met 2000 items en 50 collecties.
+20. [x] (#97) **Sync sneller bij gedeelde kluizen**: toegang en collecties met een handvol queries in plaats
+    van per organisatie; test met 2000 items en 50 collecties. Gemeten: de sync deed al een vast
+    aantal queries (2000 items in ~0,1 s); een lid haalt nu enkel de items van zijn collecties op
+    (filter in SQL), en de test bewaakt het aantal queries.
 21. [ ] **Metrics voor bewaking** (`/metrics`, Prometheus-formaat): verzoeken, syncduur, sessies,
     staat van LDAP-outpost en NPM-sync. Enkel met token of van vertrouwde adressen, zodat
     ClusterForge of Uptime Kuma kan meekijken.

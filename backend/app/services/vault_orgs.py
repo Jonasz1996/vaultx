@@ -151,8 +151,21 @@ async def visible_org_ciphers(
     """Items van gedeelde kluizen die deze gebruiker ziet, met hun collecties."""
     if not access.orgs:
         return [], {}
+    # Beheerders zien alles van hun organisatie; een lid enkel items in een collectie waar het bij
+    # mag. Dat filter gebeurt in SQL, zodat een lid met één kleine collectie niet alle items van
+    # een grote gedeelde kluis laat ophalen.
+    managed = [oid for oid, v in access.orgs.items() if v.manager]
+    visible = list(access.collections.keys())
+    cond = VaultCipher.organization_id.in_(managed) if managed else None
+    if visible:
+        in_visible = VaultCipher.id.in_(
+            select(VaultCipherCollection.cipher_id).where(VaultCipherCollection.collection_id.in_(visible))
+        )
+        cond = in_visible if cond is None else (cond | in_visible)
+    if cond is None:
+        return [], {}
     ciphers = (
-        await db.scalars(select(VaultCipher).where(VaultCipher.organization_id.in_(access.orgs.keys())))
+        await db.scalars(select(VaultCipher).where(VaultCipher.organization_id.in_(access.orgs.keys()), cond))
     ).all()
     links = (
         await db.execute(
