@@ -18,10 +18,11 @@ de nachtelijke `pg_dump` in `/var/backups/vaultx` op 157 is dan van vóór de up
 
 ## Nog niet op main (gestapelde PR's, mergen in deze volgorde)
 
-Migraties volgen elkaar op: 0019 → 0037. Een PR zonder migratie vraagt na de update niets extra.
+Migraties volgen elkaar op: 0019 → 0038. Een PR zonder migratie vraagt na de update niets extra.
 
 | PR | Wat | Migratie | Bij de update |
 |----|-----|----------|---------------|
+| #118 | Index op elke foreign key (o.a. mappen in de kluis en lidmaatschappen van gedeelde kluizen bij de sync), met een test die nieuwe FK's zonder index weigert | 0038 | |
 | #117 | Toegankelijkheid: axe-core in de e2e-tests (alle pagina's, loginpagina, webkluis, Sends, noodtoegang); labels, contrast, links en landmarks opgelost | | |
 | #116 | Notities laden sneller: wiskunde en code-kleuren pas na de notitie zelf (pagina 526 → 167 kB); CI bewaakt de grootte van de eerste download (`npm run budget`) | | |
 | #115 | Prullenbak van de kluis automatisch legen (`VAULTX_VAULT_TRASH_DAYS`, standaard uit) en `purge-trash`, met een bewaarde versie per item ([docs/bitwarden.md](docs/bitwarden.md#prullenbak-automatisch-legen)) | | Optioneel `VAULTX_VAULT_TRASH_DAYS=30` |

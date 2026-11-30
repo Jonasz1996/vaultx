@@ -42,8 +42,12 @@ class VaultOrgKey(Base):
     organization_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("vault_orgs.organization_id", ondelete="CASCADE"), primary_key=True
     )
+    # index: "in welke gedeelde kluizen zit ik" bij elke sync (de primaire sleutel begint met de organisatie).
     user_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("vault_accounts.user_id", ondelete="CASCADE"), primary_key=True
+        UUID(as_uuid=True),
+        ForeignKey("vault_accounts.user_id", ondelete="CASCADE"),
+        primary_key=True,
+        index=True,
     )
     # Organisatiesleutel, versleuteld met de publieke sleutel van dit lid (EncString type 4).
     key: Mapped[str] = mapped_column(Text)

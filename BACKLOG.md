@@ -18,7 +18,7 @@ dan de grote Bitwarden-functies.
     pagina ze nodig heeft; de waarschuwing over de bundelgrootte bij `npm run build` weg.
 40. [x] (#117) **Toegankelijkheid**: axe-core in de rooktest van alle pagina's; ernstige fouten (labels,
     contrast, knoppen zonder naam) oplossen.
-41. [ ] **Index op elke foreign key**: een test die ontbrekende indexen vindt en een migratie voor wat
+41. [x] (#118) **Index op elke foreign key**: een test die ontbrekende indexen vindt en een migratie voor wat
     ontbreekt (verwijderen van gebruikers en organisaties blijft zo snel).
 42. [ ] **CSP-overtredingen melden**: de browser rapporteert ze aan VaultX (`report-to`), ze komen
     beperkt in de audit; zo valt een kapotte of aangevallen pagina op.
