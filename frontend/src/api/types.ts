@@ -144,6 +144,37 @@ export interface Dashboard {
   warnings: DashboardWarning[];
 }
 
+export interface AccessDoor {
+  kind: "forward_auth" | "oidc" | "ldap" | "access_list" | "open";
+  label: string;
+  authentik_slug: string | null;
+  everyone: boolean;
+  groups: string[];
+  users: string[];
+  policies: string[];
+  mode: string;
+  members: string[];
+  uncertain: boolean;
+  note: string | null;
+}
+
+export interface AppAccess {
+  application_id: string;
+  name: string;
+  url: string | null;
+  doors: AccessDoor[];
+  access: "authentik" | "mixed" | "open" | "none";
+  members: string[];
+  uncertain: boolean;
+}
+
+export interface AccessOverview {
+  authentik: boolean;
+  error: string | null;
+  users: string[];
+  apps: AppAccess[];
+}
+
 export interface ConfigExport {
   id: string;
   trigger: "nightly" | "manual";

@@ -15,6 +15,7 @@ const nav = [
   { to: "/teams", label: "Teams" },
   { to: "/catalog", label: "Catalogus" },
   { to: "/sso", label: "SSO-migratie" },
+  { to: "/toegang", label: "Toegang" },
   { to: "/npm", label: "NPM" },
   { to: "/audit", label: "Audit" },
   { to: "/config-exports", label: "Config-back-up", adminOnly: true },

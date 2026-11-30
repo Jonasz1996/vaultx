@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 
 from app.api.v1 import (
+    access_overview,
     app_login,
     audit,
     authentik,
@@ -38,5 +39,6 @@ api_router.include_router(app_login.router)
 api_router.include_router(sso_migration.router)
 api_router.include_router(ldap.router)
 api_router.include_router(config_exports.router)
+api_router.include_router(access_overview.router)
 api_router.include_router(audit.router)
 api_router.include_router(stats.router)
