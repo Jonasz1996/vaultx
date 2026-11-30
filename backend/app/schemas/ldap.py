@@ -25,6 +25,10 @@ class LdapSetupOut(BaseModel):
     last_test_at: datetime | None
     last_test_ok: bool | None
     last_test_message: str | None
+    last_check_at: datetime | None = None
+    last_check_ok: bool | None = None
+    last_check_message: str | None = None
+    failing_since: datetime | None = None
     cleanup_error: str | None
     created_at: datetime
 

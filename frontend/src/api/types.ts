@@ -141,6 +141,15 @@ export interface Dashboard {
   logins_24h: number;
   denied_24h: number;
   recent_events: AuditEntry[];
+  warnings: DashboardWarning[];
+}
+
+export interface DashboardWarning {
+  kind: string;
+  organization_id: string | null;
+  message: string;
+  since: string | null;
+  link: string | null;
 }
 
 // ---------------------------------------------------------------- NPM en catalogus
@@ -729,6 +738,10 @@ export interface LdapSetup {
   last_test_at: string | null;
   last_test_ok: boolean | null;
   last_test_message: string | null;
+  last_check_at: string | null;
+  last_check_ok: boolean | null;
+  last_check_message: string | null;
+  failing_since: string | null;
   cleanup_error: string | null;
   created_at: string;
 }

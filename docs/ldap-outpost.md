@@ -56,6 +56,16 @@ Vul onder *Adres van de outpost* in hoe VaultX en de apps de outpost bereiken
 en groepen die het ziet. Met een gebruikersnaam en wachtwoord bindt het ook als die gebruiker, zoals
 OPNsense dat doet. Pas na een geslaagde test kan een app op de SSO-migratiepagina naar LDAP.
 
+## Bewaking
+
+Elke 10 minuten bindt VaultX zelf als het bind-account op de outpost (zoals *Bind testen*, zonder
+testgebruiker). De kaart toont onder *Bewaking* of de outpost antwoordt en sinds wanneer niet.
+Antwoordt hij niet, dan staat er bovenaan het dashboard een waarschuwing met een link naar de
+pagina. Enkel een wissel (werkt naar plat en terug) komt in de auditlog (`ldap.health`). Met
+meerdere nodes controleert er per ronde maar één. Een ander interval:
+`VAULTX_LDAP_CHECK_INTERVAL_MINUTES` (0 zet het uit). Wat je doet als het plat ligt:
+[runbook-authentik-plat.md](runbook-authentik-plat.md).
+
 ## Instellingen voor de apps
 
 *LDAP-instellingen tonen* geeft alles om over te nemen, met kopieerknop en *In mijn kluis bewaren*

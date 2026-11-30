@@ -6,7 +6,7 @@ import type { Application, Dashboard } from "../api/types";
 import { AuditTable } from "../components/AuditTable";
 import { StatusBadge } from "../components/catalog";
 import { Card, Empty, ErrorBox, Loading, PageHeader, Stat } from "../components/ui";
-import { roleLabels, userLabel } from "../format";
+import { formatDate, roleLabels, userLabel } from "../format";
 
 export function DashboardPage() {
   const { data: me } = useMe();
@@ -43,6 +43,22 @@ export function DashboardPage() {
           <Stat label="Mijn organisaties" value={data.organizations} />
           <Stat label="Mijn teams" value={data.teams} />
           <Stat label="Applicaties" value={apps.length} hint={`${protectedCount} via Authentik`} />
+        </div>
+      )}
+      {data.warnings.length > 0 && (
+        <div className="warn-box">
+          {data.warnings.map((w) => (
+            <div key={`${w.kind}-${w.organization_id}`}>
+              <strong>{w.message}</strong>
+              {w.since && <> (sinds {formatDate(w.since)})</>}
+              {w.link && (
+                <>
+                  {" "}
+                  <Link to={w.link}>Bekijken</Link>
+                </>
+              )}
+            </div>
+          ))}
         </div>
       )}
       {apps.length > 0 && (

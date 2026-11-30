@@ -530,6 +530,29 @@ export function LdapOutpostCard({
               </>
             )}
           </dd>
+          <dt>Bewaking</dt>
+          <dd>
+            {s.last_check_at == null ? (
+              <span className="small muted">
+                {s.ldap_url
+                  ? "VaultX bindt elke 10 minuten zelf; nog geen controle gedaan."
+                  : "Start zodra het adres ingevuld is."}
+              </span>
+            ) : (
+              <>
+                <Badge tone={s.last_check_ok ? "good" : "bad"}>
+                  {s.last_check_ok ? "antwoordt" : "antwoordt niet"}
+                </Badge>{" "}
+                <span className="small muted">
+                  {s.failing_since && !s.last_check_ok
+                    ? `sinds ${formatDate(s.failing_since)} · `
+                    : ""}
+                  laatst {formatDate(s.last_check_at)}
+                  {s.last_check_ok ? "" : ` · ${s.last_check_message ?? ""}`}
+                </span>
+              </>
+            )}
+          </dd>
         </dl>
         <TestBox base={base} onDone={refresh} />
         <div className="row wrap">

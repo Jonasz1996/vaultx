@@ -40,6 +40,14 @@ class AuditVerifyOut(BaseModel):
     head_hash: str | None
 
 
+class DashboardWarning(BaseModel):
+    kind: str
+    organization_id: UUID | None = None
+    message: str
+    since: datetime | None = None
+    link: str | None = None
+
+
 class DashboardOut(BaseModel):
     users_total: int
     users_active: int
@@ -50,3 +58,4 @@ class DashboardOut(BaseModel):
     logins_24h: int
     denied_24h: int
     recent_events: list[AuditLogOut]
+    warnings: list[DashboardWarning] = []

@@ -45,6 +45,7 @@ from app.repositories import OrganizationRepository, TeamRepository
 from app.services.audit import AuditService
 from app.services.authentik_client import AuthentikClient, AuthentikError
 from app.services.authentik_protect import ACCESS_RE, access_groups, access_label
+from app.services.ldap_monitor import apply_check
 from app.services.ldap_probe import (
     ConnectionFactory,
     LdapResult,
@@ -284,6 +285,10 @@ class LdapOutpostService:
             "last_test_at": s.last_test_at,
             "last_test_ok": s.last_test_ok,
             "last_test_message": s.last_test_message,
+            "last_check_at": s.last_check_at,
+            "last_check_ok": s.last_check_ok,
+            "last_check_message": s.last_check_message,
+            "failing_since": s.failing_since,
             "cleanup_error": s.cleanup_error,
             "created_at": s.created_at,
         }
@@ -670,6 +675,10 @@ class LdapOutpostService:
         setup.verify_tls = verify_tls
         setup.last_test_ok = None
         setup.last_test_message = None
+        setup.last_check_at = None
+        setup.last_check_ok = None
+        setup.last_check_message = None
+        setup.failing_since = None
         await self.audit.record(
             "ldap.update",
             p.actor,
@@ -715,6 +724,7 @@ class LdapOutpostService:
         setup.last_test_at = datetime.now(UTC)
         setup.last_test_ok = result.ok
         setup.last_test_message = result.message[:2000]
+        await apply_check(self.db, setup, result.ok, result.message, p.actor)
         await self.audit.record(
             "ldap.test",
             p.actor,
