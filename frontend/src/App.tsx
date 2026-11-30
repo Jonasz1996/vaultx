@@ -55,6 +55,7 @@ const TeamDetailPage = page(() => import("./pages/TeamDetail"), "TeamDetailPage"
 const TeamsPage = page(() => import("./pages/Teams"), "TeamsPage");
 const UserDetailPage = page(() => import("./pages/UserDetail"), "UserDetailPage");
 const UsersPage = page(() => import("./pages/Users"), "UsersPage");
+const VaultsPage = page(() => import("./pages/Vaults"), "VaultsPage");
 const VaultPage = page(() => import("./pages/Vault"), "VaultPage");
 const MyAppsPage = page(() => import("./pages/MyApps"), "MyAppsPage");
 const SendReceivePage = page(() => import("./pages/SendReceive"), "SendReceivePage");
@@ -108,6 +109,7 @@ export const router = createBrowserRouter([
             element: <LinksPage />,
           },
           { path: "users", element: <UsersPage /> },
+          { path: "kluizen", element: <VaultsPage /> },
           { path: "users/:userId", element: <UserDetailPage /> },
           { path: "organizations", element: <OrganizationsPage /> },
           { path: "organizations/:orgId", element: <OrganizationDetailPage /> },

@@ -258,6 +258,18 @@ vertrouwde persoon de eigen kluis (nieuw sleutelpaar), dan zie je *opnieuw beves
 Anders dan bij Bitwarden: geen *overnemen* (master password van de eigenaar vervangen) en geen
 e-mails; de meldingen staan in de webkluis. De Bitwarden-apps tonen noodtoegang niet.
 
+## Kluisoverzicht voor beheerders
+
+Instantiebeheerders zien onder **Kluizen** (zijbalk) per gebruiker: kluis actief en sinds wanneer,
+de sleutelafleiding (met een waarschuwing **zwak** onder 600.000 PBKDF2-iteraties of 64 MiB Argon2id),
+tweestapsverificatie (authenticator-app, beveiligingssleutels), aantal apparaten, laatste sync, aantal
+items (en in de prullenbak), Sends, gedeelde kluizen, noodcontacten en of er een API-sleutel voor de CLI
+is. Bovenaan staat hoeveel kluizen nog geen tweestapsverificatie hebben.
+
+Nooit inhoud: geen itemnamen, sleutels of hashes. Dezelfde gegevens via de API:
+`GET /api/v1/admin/vaults?q=&only_vault=true` (enkel beheerders). Tweestapsverificatie van iemands kluis
+uitzetten doe je op de pagina van die gebruiker.
+
 ## Wat de server ziet en bewaart
 
 | Gegeven | Hoe opgeslagen |
