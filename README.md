@@ -22,6 +22,7 @@ in Linkwarden).
 - Van buitenaf (vaultx.jbogaert.be via NPM) enkel Authentik; wachtwoord- en LDAP-login alleen op het thuisnetwerk, `?lokaal=1` op het LAN blijft werken ([docs/lan-login.md](docs/lan-login.md))
 - Zie [docs/sso-migratie.md](docs/sso-migratie.md) en [docs/ldap-outpost.md](docs/ldap-outpost.md)
 - Netwerkwissel: forward-adressen in NPM in één keer naar een nieuw subnet, met voorbeeld en terugzetten ([docs/netwerkwissel.md](docs/netwerkwissel.md))
+- Mijn apps: startpagina per gebruiker met enkel de apps waar Authentik je binnenlaat ([docs/toegang.md](docs/toegang.md))
 - Inloggen via een header (`Remote-User`, `X-WEBAUTH-USER`, ...) op hosts achter Authentik, met weigering van dezelfde header van buitenaf ([docs/header-login.md](docs/header-login.md))
 - Bewaking: bereikbaarheid per proxy host en Authentik-bescherming die buiten VaultX verdween, op het dashboard ([docs/bewaking.md](docs/bewaking.md)); certificaten die binnen 14 dagen verlopen; mislukte logins en geweigerde toegang uit Authentik
 - Teams naar Authentik: groepen `vaultx:<org>/<team>` aanmaken en vullen vanuit VaultX ([docs/teams-authentik.md](docs/teams-authentik.md))

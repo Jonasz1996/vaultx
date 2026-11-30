@@ -22,6 +22,7 @@ import { TeamsPage } from "./pages/Teams";
 import { UserDetailPage } from "./pages/UserDetail";
 import { UsersPage } from "./pages/Users";
 import { VaultPage } from "./pages/Vault";
+import { MyAppsPage } from "./pages/MyApps";
 
 // Notities (Markdown, grafiek, zip) laden pas wanneer je ze opent.
 const NotesPage = lazy(() => import("./pages/Notes").then((m) => ({ default: m.NotesPage })));
@@ -90,6 +91,7 @@ export const router = createBrowserRouter([
           { path: "audit", element: <AuditPageView /> },
           { path: "config-exports", element: <ConfigExportsPage /> },
           { path: "toegang", element: <AccessPage /> },
+          { path: "mijn-apps", element: <MyAppsPage /> },
         ],
       },
     ],

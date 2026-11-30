@@ -85,3 +85,36 @@ async def test_only_org_managers(make_client, admin, fake_npm, fake_authentik):
     user = await make_client()
     await user.login("jonas")
     assert (await user.get(base)).status_code == 404
+
+
+# ---------------------------------------------------------------- F3: mijn apps
+
+
+async def test_my_apps_shows_only_apps_authentik_lets_me_into(admin, make_client, fake_npm, fake_authentik):
+    await _setup(admin, fake_npm, fake_authentik)
+    # De OIDC-subject van de testlogin is de gebruikersnaam; in Authentik is dat de uid.
+    for u in fake_authentik.users.values():
+        u["uid"] = u["username"]
+
+    eva = await make_client()
+    await eva.login("eva", groups=["vaultx:thuis"])
+    out = (await eva.get("/api/v1/me/apps")).json()
+    assert out["authentik"] and out["linked"]
+    apps = {a["domain"]: a for a in out["apps"]}
+    assert apps["pve.domain.be"]["login"] == "authentik", "eva zit in een subgroep van admins"
+    assert apps["wiki.domain.be"]["login"] == "authentik"
+    assert apps["status.domain.be"]["login"] == "own"
+    assert out["apps"][-1]["domain"] == "status.domain.be", "eerst de apps via Authentik"
+
+    gast = await make_client()
+    await gast.login("gast", groups=["vaultx:thuis"])
+    domains = {a["domain"] for a in (await gast.get("/api/v1/me/apps")).json()["apps"]}
+    assert domains == {"wiki.domain.be", "status.domain.be"}, "pve enkel voor admins"
+
+    # Zonder lidmaatschap van de organisatie: niets. Authentik plat: alles met 'onzeker'.
+    other = await make_client()
+    await other.login("vreemde")
+    assert (await other.get("/api/v1/me/apps")).json()["apps"] == []
+    fake_authentik.down = True
+    out = (await gast.get("/api/v1/me/apps")).json()
+    assert out["error"] and {a["login"] for a in out["apps"]} == {"unknown", "own"}

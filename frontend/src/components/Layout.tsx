@@ -7,6 +7,7 @@ import { WebVaultProvider } from "../vault/webSession";
 
 const nav = [
   { to: "/", label: "Dashboard", end: true },
+  { to: "/mijn-apps", label: "Mijn apps" },
   { to: "/vault", label: "Mijn kluis" },
   { to: "/notes", label: "Notities" },
   { to: "/links", label: "Links" },

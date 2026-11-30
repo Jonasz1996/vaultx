@@ -35,3 +35,25 @@ van een policy, `·` = geen toegang.
 
 Enkel instantie- en organisatiebeheerders zien de pagina. Ligt Authentik plat, dan toont ze enkel
 wat NPM weet.
+
+## Mijn apps (voor elke gebruiker)
+
+**Mijn apps** in het menu is de startpagina per gebruiker. Ze gebruikt dezelfde
+berekening als het toegangsoverzicht, maar toont enkel jouw apps:
+
+- **via Authentik**: Authentik laat je binnen (forward auth of OIDC), via een
+  groep, een subgroep, je eigen gebruiker, of omdat de app geen bindings heeft;
+- **Authentik-wachtwoord**: de app gebruikt de LDAP-outpost;
+- **misschien**: een policy beslist, of Authentik was niet bereikbaar;
+- **eigen login**: geen Authentik ervoor. Je wachtwoord zit dan misschien in je
+  kluis (de koppeling met kluisitems maakt de browser, de server leest je kluis
+  niet).
+
+Apps waar Authentik je zeker niet binnenlaat, staan er niet. Een klik opent de
+app in een nieuw tabblad.
+
+VaultX vindt je Authentik-gebruiker via de OIDC-login (de `sub`, standaard de
+uid), nooit via je e-mailadres. Log je enkel met een VaultX-wachtwoord in, dan
+zie je enkel apps die iedereen mag openen en apps met een eigen login.
+
+API: `GET /api/v1/me/apps`.

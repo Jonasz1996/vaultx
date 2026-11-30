@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class DoorOut(BaseModel):
@@ -32,3 +32,21 @@ class AccessOverviewOut(BaseModel):
     error: str | None
     users: list[str]
     apps: list[AppAccessOut]
+
+
+class MyAppOut(BaseModel):
+    application_id: UUID
+    organization_id: UUID
+    organization_name: str
+    name: str
+    url: str | None
+    domain: str | None
+    login: str = Field(description="authentik | ldap | own | unknown")
+    note: str
+
+
+class MyAppsOut(BaseModel):
+    authentik: bool
+    error: str | None
+    linked: bool = Field(description="VaultX vond je Authentik-gebruiker (via je OIDC-login)")
+    apps: list[MyAppOut]

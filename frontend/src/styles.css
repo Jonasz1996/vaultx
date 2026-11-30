@@ -633,3 +633,9 @@ textarea.mono { width: 100%; box-sizing: border-box; }
 .recovery-command { max-width: none; white-space: pre-wrap; word-break: break-all; user-select: all; margin: 0; }
 .recovery-code { font-size: 14px; font-weight: 600; text-align: center; word-break: normal; overflow-wrap: anywhere; }
 .login-help-link { align-self: center; color: var(--primary); text-decoration: underline; cursor: pointer; }
+
+/* Mijn apps (F3) */
+.app-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.app-tile { display: flex; flex-direction: column; gap: 6px; margin: 0; }
+.app-tile a { color: inherit; text-decoration: none; display: flex; flex-direction: column; gap: 6px; }
+.app-tile a:hover strong { text-decoration: underline; }
