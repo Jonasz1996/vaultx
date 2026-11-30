@@ -19,6 +19,7 @@ from app.services import app_monitor
 from app.services.access_requests import start_expirer, stop_expirer
 from app.services.config_export import start_exporter, stop_exporter
 from app.services.ldap_monitor import start_monitor, stop_monitor
+from app.services.metrics import MetricsMiddleware
 from app.services.npm_scheduler import start_scheduler, stop_scheduler
 from app.services.oidc import OIDCProvider
 from app.services.vault_push import NotificationHub
@@ -73,6 +74,7 @@ def create_app() -> FastAPI:
         openapi_url="/api/openapi.json",
     )
     app.add_middleware(RequestIdMiddleware)
+    app.add_middleware(MetricsMiddleware)
     app.add_middleware(DashboardCORSMiddleware, origins=settings.dashboard_origins)
     install_error_handlers(app)
     app.include_router(health.router)
