@@ -147,11 +147,20 @@ class VaultCipher(Base):
     """
 
     __tablename__ = "vault_ciphers"
-    __table_args__ = (CheckConstraint("type BETWEEN 1 AND 99", name="type_valid"),)
+    __table_args__ = (
+        CheckConstraint("type BETWEEN 1 AND 99", name="type_valid"),
+        # Persoonlijk (user_id) of van een gedeelde kluis (organization_id), nooit allebei.
+        CheckConstraint("(user_id IS NULL) <> (organization_id IS NULL)", name="one_owner"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=new_uuid)
-    user_id: Mapped[uuid.UUID] = mapped_column(
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("vault_accounts.user_id", ondelete="CASCADE"), index=True
+    )
+    # Gedeelde kluis (Bitwarden-organisatie): versleuteld met de organisatiesleutel, zichtbaar
+    # via collecties (models/vault_org.py). Een lid dat zijn kluis wist, neemt het item niet mee.
+    organization_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("organizations.id", ondelete="CASCADE"), index=True
     )
     folder_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("vault_folders.id", ondelete="SET NULL")

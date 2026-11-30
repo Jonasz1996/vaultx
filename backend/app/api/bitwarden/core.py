@@ -26,9 +26,11 @@ from app.schemas.bitwarden import (
     MoveIn,
     UserKeyIdIn,
     cipher_json,
+    collection_json,
     device_json,
     folder_json,
     list_json,
+    organization_json,
     profile_json,
     sync_json,
 )
@@ -41,6 +43,7 @@ from app.services.attachments import (
 from app.services.fill_events import FillEventService, valid_host
 from app.services.ldap_esso import ldap_hosts
 from app.services.vault import VaultService
+from app.services.vault_orgs import access_for, visible_org_ciphers
 
 # Bitwarden-serverversie die VaultX meldt. De clients zetten functies aan of uit op basis
 # van deze versie; wijzig ze alleen samen met een test tegen de nieuwe clients.
@@ -96,12 +99,34 @@ async def known_device(request: Request, db: DbSession) -> bool:
 @router.get("/sync", summary="Volledige kluis van de ingelogde gebruiker")
 async def sync(c: Caller, db: DbSession, settings: SettingsDep) -> dict[str, Any]:
     folders, ciphers = await VaultService(db).sync_data(c)
-    return sync_json(c.user, c.account, folders, await _ciphers_out(c, db, settings, ciphers))
+    access = await access_for(db, c.user.id)
+    org_ciphers, cols = await visible_org_ciphers(db, access)
+    out = await _ciphers_out(c, db, settings, ciphers)
+    out += [
+        cipher_json(x, collection_ids=cols[x.id], perm=access.cipher_perm(x, cols[x.id]))
+        for x in org_ciphers
+        if x.deleted_at is None or access.orgs[x.organization_id].manager
+    ]
+    return sync_json(
+        c.user,
+        c.account,
+        folders,
+        out,
+        organizations=[organization_json(v, c.user.id) for v in access.orgs.values()],
+        collections=[collection_json(col, perm) for col, perm in access.collections.values()],
+    )
 
 
 @router.get("/accounts/profile")
-async def profile(c: Caller) -> dict[str, Any]:
-    return profile_json(c.user, c.account)
+async def profile(c: Caller, db: DbSession) -> dict[str, Any]:
+    access = await access_for(db, c.user.id)
+    return profile_json(c.user, c.account, [organization_json(v, c.user.id) for v in access.orgs.values()])
+
+
+@router.get("/collections", summary="Collecties van de gedeelde kluizen waar je toegang toe hebt")
+async def collections(c: Caller, db: DbSession) -> dict[str, Any]:
+    access = await access_for(db, c.user.id)
+    return list_json([collection_json(col, perm) for col, perm in access.collections.values()])
 
 
 @router.get("/accounts/revision-date", summary="Laatste wijziging, in milliseconden sinds 1970")
