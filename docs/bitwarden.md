@@ -158,8 +158,12 @@ alles. Heeft iemand via meerdere teams toegang, dan geldt het ruimste recht.
 
 **Items.** Bij een nieuw item kies je *Bewaren in* een gedeelde kluis en de collecties. Een
 persoonlijk item verplaats je met *Delen…*; de vorige (persoonlijke) versie blijft bewaard.
-Items met bijlagen kan je nog niet delen. In de apps werkt dit zoals bij Bitwarden
-(`bw move`, `bw create item --organizationid`).
+Bijlagen gaan mee: je browser (of de Bitwarden-app) versleutelt hun naam en sleutel opnieuw met
+de organisatiesleutel, de inhoud blijft dezelfde versleutelde blob. Wie een gedeeld item mag
+bewerken, mag er bijlagen aan toevoegen of verwijderen; alleen lezen = enkel downloaden. Het
+quotum voor bijlagen (`VAULTX_VAULT_ATTACHMENT_STORAGE_MB`) geldt per gedeelde kluis. In de apps
+werkt dit zoals bij Bitwarden (`bw move`, `bw create item --organizationid`,
+`bw create attachment`).
 
 ## Een app verbinden
 
@@ -252,7 +256,7 @@ ondertekend token, omdat de apps daar geen login meesturen.
 | Variabele | Standaard | |
 |---|---|---|
 | `VAULTX_VAULT_ATTACHMENT_MAX_MB` | `100` | Maximum per bestand (Bitwarden: 500) |
-| `VAULTX_VAULT_ATTACHMENT_STORAGE_MB` | `2048` | Totaal per gebruiker |
+| `VAULTX_VAULT_ATTACHMENT_STORAGE_MB` | `2048` | Totaal per gebruiker, en per gedeelde kluis |
 
 Wie een eigen nginx-site gebruikt, moet de location voor
 `^/api/ciphers/(import$|[^/]+/attachment)` met `client_max_body_size 110m`
@@ -375,8 +379,8 @@ apparaten worden afgemeld.
 Bewust nog niet gebouwd, in deze volgorde voorgesteld:
 
 1. **Send** (tekst of bestand tijdelijk delen via een link).
-2. **Noodtoegang**. Gedeelde kluizen (organisaties en collecties) zijn er, zie hierboven;
-   bijlagen bij gedeelde items nog niet.
+2. **Noodtoegang**. Gedeelde kluizen (organisaties en collecties, ook met bijlagen) zijn er,
+   zie hierboven.
 3. **API-sleutel** voor de CLI (`bw login --apikey`), sleutelrotatie van de user key.
 4. Tweestapsverificatie via e-mail, Duo of Yubico OTP (die laatste vraagt de cloud-API van
    Yubico; een YubiKey werkt wel als FIDO2-sleutel, zie hierboven).

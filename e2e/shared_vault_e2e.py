@@ -13,10 +13,12 @@ Jonas een persoonlijk item met de gedeelde kluis.
 
 from __future__ import annotations
 
+import base64
 import os
 import re
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import httpx
@@ -31,6 +33,7 @@ from tests.bw_crypto import decrypt, encrypt, new_enrollment, unwrap_with  # noq
 
 PASSWORD = "gedeelde-kluis-master-password"
 CSRF = {"X-VaultX-CSRF": "1"}
+ATTACHMENT = b"WIFI:T:WPA;S:thuis;P:geheim;;\n" * 40
 
 
 def login(fake, page: Page, ui: str, sub: str, groups: list[str]) -> None:
@@ -253,6 +256,11 @@ def main() -> None:
             page.get_by_label("Wachtwoord", exact=True).fill("wifi-geheim")
             page.get_by_role("button", name="Opslaan").click()
             expect(detail.get_by_role("button", name="Delen…")).to_be_visible(timeout=30_000)
+            with tempfile.TemporaryDirectory() as tmp:
+                src = Path(tmp) / "wifi-qr.txt"
+                src.write_bytes(ATTACHMENT)
+                detail.get_by_label("Bijlage toevoegen").set_input_files(str(src))
+                expect(detail.get_by_text("wifi-qr.txt")).to_be_visible(timeout=30_000)
             detail.get_by_role("button", name="Delen…").click()
             share = page.locator("dialog[open]")
             share.get_by_label("Servers").check()
@@ -260,6 +268,20 @@ def main() -> None:
             expect(detail.get_by_text("gedeeld in")).to_be_visible(timeout=30_000)
             names = {bob.dec(c["name"], key) for c in bob.sync()["ciphers"] if c["organizationId"] == org_id}
             assert names == {"Proxmox", "OPNsense", "Wifi"}, names
+            # De bijlage ging mee: Bob opent naam, sleutel en inhoud met de organisatiesleutel.
+            [wifi] = [c for c in bob.sync()["ciphers"] if c["organizationId"] and bob.dec(c["name"], key) == "Wifi"]
+            [att] = wifi["attachments"]
+            assert bob.dec(att["fileName"], key) == "wifi-qr.txt"
+            att_key = decrypt(att["key"], key[:32], key[32:])
+            blob = httpx.get(att["url"]).content
+            assert ATTACHMENT[:20] not in blob
+            iv, mac, ct = blob[1:17], blob[17:49], blob[49:]
+            enc = "2." + "|".join(base64.b64encode(x).decode() for x in (iv, ct, mac))
+            assert decrypt(enc, att_key[:32], att_key[32:]) == ATTACHMENT
+            # In de webkluis: downloaden werkt ook na het delen.
+            with page.expect_download() as dl:
+                detail.get_by_role("button", name="Downloaden").click()
+            assert Path(dl.value.path()).read_bytes() == ATTACHMENT
 
             step("Carl komt erbij: de webkluis meldt het en Jonas bevestigt in één klik")
             carl_ctx = browser.new_context()

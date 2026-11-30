@@ -35,6 +35,7 @@ from app.models import (
 )
 from app.repositories import VaultCipherVersionRepository
 from app.services.audit import AuditService
+from app.services.notes import check_enc_name
 from app.services.vault import CIPHER_VERSIONS_KEPT, StaleCipherError, is_stale, next_revision
 from app.services.vault_auth import VaultCaller
 from app.services.vault_orgs import Access, Perm, access_for
@@ -219,8 +220,12 @@ class OrgCipherService:
         type_: int,
         payload: dict[str, Any],
         last_known_revision: datetime | None,
+        attachment_keys: dict[str, tuple[str, str | None]] | None = None,
     ) -> VaultCipher:
-        """Een persoonlijk item naar de organisatie (opnieuw versleuteld door de client)."""
+        """Een persoonlijk item naar de organisatie (opnieuw versleuteld door de client).
+
+        Bijlagen gaan mee als de client voor elke bijlage de naam en sleutel opnieuw versleuteld
+        meestuurt (`attachments2`, zoals Bitwarden); de inhoud zelf blijft dezelfde blob."""
         oid, _ = await self._check_target(c, org_id, collection_ids)
         if not collection_ids:
             raise InvalidOperationError("Kies minstens één collectie.")
@@ -236,14 +241,22 @@ class OrgCipherService:
             raise NotFoundError("Item niet gevonden")
         if last_known_revision is not None and is_stale(cipher.revision_date, last_known_revision):
             raise StaleCipherError()
-        attachments = await self.db.scalar(
-            select(VaultAttachment.id).where(VaultAttachment.cipher_id == cipher.id).limit(1)
-        )
-        if attachments is not None:
-            raise InvalidOperationError(
-                "Items met bijlagen kan je nog niet delen."
-                " Verwijder eerst de bijlagen of maak een nieuw item."
-            )
+        attachments = (
+            await self.db.scalars(select(VaultAttachment).where(VaultAttachment.cipher_id == cipher.id))
+        ).all()
+        keys = attachment_keys or {}
+        for a in attachments:
+            if a.uploaded_at is None:
+                await self.db.delete(a)  # nooit geüpload: niets om mee te nemen
+                continue
+            if str(a.id) not in keys:
+                raise InvalidOperationError(
+                    "Dit item heeft bijlagen die je app niet opnieuw versleutelde voor de organisatie."
+                    " Werk je app bij, of verwijder eerst de bijlagen."
+                )
+            check_enc_name(keys[str(a.id)][0])
+            if keys[str(a.id)][1] is not None:
+                check_enc_name(keys[str(a.id)][1])
         user_id = c.account.user_id
         # De persoonlijke stand blijft als versie bij de gebruiker.
         self.versions.add(
@@ -269,9 +282,17 @@ class OrgCipherService:
         cipher.type = type_
         cipher.data = payload
         cipher.revision_date = now
+        for a in attachments:
+            if a.uploaded_at is None:
+                continue
+            a.file_name, a.key = keys[str(a.id)]
+            a.user_id = None
+            a.organization_id = oid
         await self.db.flush()
         await self._set_collections(cipher.id, collection_ids)
-        await self._record(c, "vault.item.share", cipher, collecties=len(collection_ids))
+        await self._record(
+            c, "vault.item.share", cipher, collecties=len(collection_ids), bijlagen=len(attachments)
+        )
         await publish(self.db, user_id, PushType.SYNC_CIPHERS, revision=now)
         await self._notify(oid, PushType.SYNC_CIPHER_UPDATE, cipher.id, now, c)
         await self.db.commit()

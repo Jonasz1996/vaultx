@@ -14,7 +14,7 @@ Volgorde: klein en meteen bruikbaar eerst, daarna de grotere Bitwarden-functies.
     hoofdletters, cijfer), zoals Bitwarden. Alles in de browser.
 16. [x] (#93) **Leden in één klik bevestigen**: beheerders zien bij het ontgrendelen "N leden wachten" en
     bevestigen ze allemaal tegelijk (de sleutel wordt nog altijd enkel in de browser versleuteld).
-17. [ ] **Bijlagen bij gedeelde items**: uploaden, downloaden en delen van items met bijlagen
+17. [x] (#94) **Bijlagen bij gedeelde items**: uploaden, downloaden en delen van items met bijlagen
     (sleutel per bijlage met de organisatiesleutel).
 18. [ ] **Audit van gedeelde kluizen**: wie maakte, wijzigde, deelde of verwijderde welk gedeeld item,
     en wie bevestigde welk lid (zonder inhoud), zichtbaar in het auditlog van de organisatie.

@@ -4,6 +4,10 @@ Zoals bij Bitwarden versleutelt de client alles: de inhoud (EncArrayBuffer), de
 bestandsnaam en de bestandssleutel. VaultX bewaart de blob in PostgreSQL (net als
 de bijlagen van notities), zodat back-ups en meerdere nodes niets extra nodig hebben.
 
+Bijlagen bij een item van een gedeelde kluis horen bij de organisatie (organization_id), net als
+het item; wie het item mag bewerken, mag er bijlagen aan toevoegen of verwijderen. Het quotum
+geldt dan per organisatie.
+
 Downloaden gebeurt zonder Authorization-header (de clients doen een kale fetch op
 de URL), dus de URL bevat een kort geldig, ondertekend token.
 """
@@ -29,6 +33,7 @@ from app.services.audit import AuditService
 from app.services.notes import check_enc_file, check_enc_name
 from app.services.vault import VaultService
 from app.services.vault_auth import VaultCaller
+from app.services.vault_org_ciphers import OrgCipherService
 from app.services.vault_push import PushType
 
 # Geldigheid van een download-URL: kort in het antwoord op "geef me de bijlage",
@@ -67,37 +72,88 @@ class AttachmentService:
         self.db = db
         self.settings = settings
         self.vault = VaultService(db)
+        self.orgs = OrgCipherService(db)
         self.audit = AuditService(db)
 
     async def by_cipher(self, user_id: UUID, cipher_ids: list[UUID] | None = None) -> dict[UUID, list]:
-        """Geüploade bijlagen per item (zonder inhoud)."""
+        """Geüploade bijlagen per persoonlijk item (zonder inhoud)."""
         stmt = select(VaultAttachment).where(
             VaultAttachment.user_id == user_id, VaultAttachment.uploaded_at.is_not(None)
         )
         if cipher_ids is not None:
             stmt = stmt.where(VaultAttachment.cipher_id.in_(cipher_ids))
+        return await self._grouped(stmt)
+
+    async def by_org_cipher(self, ciphers: list[VaultCipher]) -> dict[UUID, list]:
+        """Geüploade bijlagen per item van een gedeelde kluis (de rechten zijn al gecontroleerd)."""
+        ids = [x.id for x in ciphers if x.organization_id is not None]
+        if not ids:
+            return {}
+        stmt = select(VaultAttachment).where(
+            VaultAttachment.cipher_id.in_(ids),
+            VaultAttachment.organization_id.is_not(None),
+            VaultAttachment.uploaded_at.is_not(None),
+        )
+        return await self._grouped(stmt)
+
+    async def _grouped(self, stmt) -> dict[UUID, list]:
         out: dict[UUID, list] = defaultdict(list)
         for a in await self.db.scalars(stmt.order_by(VaultAttachment.created_at)):
             out[a.cipher_id].append(a)
         return out
 
-    async def _usage(self, user_id: UUID) -> int:
-        attachments = await self.db.scalar(
-            select(func.coalesce(func.sum(VaultAttachment.size), 0)).where(VaultAttachment.user_id == user_id)
-        )
-        return int(attachments or 0)
+    # --- persoonlijk of gedeeld ---------------------------------------------------------
 
-    async def _owned(self, c: VaultCaller, cipher_id: UUID, attachment_id: UUID) -> VaultAttachment:
+    async def _cipher(self, c: VaultCaller, cipher_id: UUID, *, edit: bool) -> VaultCipher:
+        found = await self.orgs.find(c, cipher_id)
+        if found is None:
+            return await self.vault.get_cipher(c, cipher_id)
+        cipher, perm, _ = found
+        if edit:
+            self.orgs._need_edit(perm)
+        return cipher
+
+    @staticmethod
+    def _owner(c: VaultCaller, cipher: VaultCipher):
+        if cipher.organization_id is not None:
+            return VaultAttachment.organization_id == cipher.organization_id
+        return VaultAttachment.user_id == c.account.user_id
+
+    async def _touch(self, c: VaultCaller, cipher: VaultCipher):
+        if cipher.organization_id is not None:
+            return await self.orgs._lock_org(cipher.organization_id)
+        return await self.vault._touch(c)
+
+    async def _changed(self, c: VaultCaller, cipher: VaultCipher, action: str, now, **details) -> None:
+        if cipher.organization_id is not None:
+            await self.orgs._record(c, action, cipher, **details)
+            await self.orgs._notify(cipher.organization_id, PushType.SYNC_CIPHER_UPDATE, cipher.id, now, c)
+        else:
+            await self.vault._record(c, action, "vault_item", cipher.id, **details)
+            await self.vault.push(c, PushType.SYNC_CIPHER_UPDATE, cipher.id, now)
+
+    async def _usage(self, c: VaultCaller, cipher: VaultCipher) -> int:
+        total = await self.db.scalar(
+            select(func.coalesce(func.sum(VaultAttachment.size), 0)).where(self._owner(c, cipher))
+        )
+        return int(total or 0)
+
+    async def _owned(
+        self, c: VaultCaller, cipher_id: UUID, attachment_id: UUID, *, edit: bool
+    ) -> tuple[VaultAttachment, VaultCipher]:
+        cipher = await self._cipher(c, cipher_id, edit=edit)
         a = await self.db.scalar(
             select(VaultAttachment).where(
                 VaultAttachment.id == attachment_id,
-                VaultAttachment.cipher_id == cipher_id,
-                VaultAttachment.user_id == c.account.user_id,
+                VaultAttachment.cipher_id == cipher.id,
+                self._owner(c, cipher),
             )
         )
         if a is None:
             raise NotFoundError("Bijlage niet gevonden")
-        return a
+        return a, cipher
+
+    # --- acties -------------------------------------------------------------------------
 
     async def create(
         self, c: VaultCaller, cipher_id: UUID, *, file_name: str, key: str | None, size: int
@@ -110,20 +166,25 @@ class AttachmentService:
             raise InvalidOperationError(
                 f"Bijlagen mogen maximaal {self.settings.vault_attachment_max_mb} MB zijn"
             )
-        cipher = await self.vault.get_cipher(c, cipher_id)
-        now = await self.vault._touch(c)  # lockt het account: quotum en revisie in één keer
+        cipher = await self._cipher(c, cipher_id, edit=True)
+        now = await self._touch(c, cipher)  # lockt account of organisatie: quotum en revisie in één keer
         await self.db.execute(
             delete(VaultAttachment).where(
-                VaultAttachment.user_id == c.account.user_id,
+                self._owner(c, cipher),
                 VaultAttachment.uploaded_at.is_(None),
                 VaultAttachment.created_at < now - timedelta(hours=PENDING_HOURS),
             )
         )
         quota = self.settings.vault_attachment_storage_mb * 1024 * 1024
-        if await self._usage(c.account.user_id) + size > quota:
+        if await self._usage(c, cipher) + size > quota:
+            if cipher.organization_id is not None:
+                raise InvalidOperationError(
+                    "De opslag voor bijlagen van deze gedeelde kluis is vol; verwijder eerst andere bijlagen"
+                )
             raise InvalidOperationError("Je opslag voor bijlagen is vol; verwijder eerst andere bijlagen")
         a = VaultAttachment(
-            user_id=c.account.user_id,
+            user_id=None if cipher.organization_id else c.account.user_id,
+            organization_id=cipher.organization_id,
             cipher_id=cipher.id,
             file_name=file_name,
             key=key,
@@ -139,13 +200,13 @@ class AttachmentService:
     async def renew(
         self, c: VaultCaller, cipher_id: UUID, attachment_id: UUID
     ) -> tuple[VaultAttachment, VaultCipher]:
-        a = await self._owned(c, cipher_id, attachment_id)
+        a, cipher = await self._owned(c, cipher_id, attachment_id, edit=True)
         if a.uploaded_at is not None:
             raise InvalidOperationError("Deze bijlage is al geüpload")
-        return a, await self.vault.get_cipher(c, cipher_id)
+        return a, cipher
 
     async def upload(self, c: VaultCaller, cipher_id: UUID, attachment_id: UUID, data: bytes) -> None:
-        a = await self._owned(c, cipher_id, attachment_id)
+        a, cipher = await self._owned(c, cipher_id, attachment_id, edit=True)
         if a.uploaded_at is not None:
             raise InvalidOperationError("Deze bijlage is al geüpload")
         check_enc_file(data)
@@ -153,29 +214,26 @@ class AttachmentService:
             raise InvalidOperationError(
                 "De grootte van het bestand komt niet overeen met wat aangekondigd was"
             )
-        now = await self.vault._touch(c)
+        now = await self._touch(c, cipher)
         a.data = data
         a.uploaded_at = now
-        cipher = await self.vault.get_cipher(c, cipher_id)
-        cipher.revision_date = now
-        await self.vault._record(c, "vault.attachment.upload", "vault_item", cipher_id, size=len(data))
-        await self.vault.push(c, PushType.SYNC_CIPHER_UPDATE, cipher_id, now)
+        # De revisie van het item zelf bleef staan sinds het aankondigen (zoals bij Bitwarden): de
+        # client bewaarde dat antwoord, en een bewerking of `bw move` meteen daarna is niet verouderd.
+        await self._changed(c, cipher, "vault.attachment.upload", now, size=len(data))
         await self.db.commit()
 
     async def get(self, c: VaultCaller, cipher_id: UUID, attachment_id: UUID) -> VaultAttachment:
-        a = await self._owned(c, cipher_id, attachment_id)
+        a, _ = await self._owned(c, cipher_id, attachment_id, edit=False)
         if a.uploaded_at is None:
             raise NotFoundError("Bijlage niet gevonden")
         return a
 
     async def delete(self, c: VaultCaller, cipher_id: UUID, attachment_id: UUID) -> VaultCipher:
-        a = await self._owned(c, cipher_id, attachment_id)
-        now = await self.vault._touch(c)
-        cipher = await self.vault.get_cipher(c, cipher_id)
+        a, cipher = await self._owned(c, cipher_id, attachment_id, edit=True)
+        now = await self._touch(c, cipher)
         cipher.revision_date = now
         await self.db.delete(a)
-        await self.vault._record(c, "vault.attachment.delete", "vault_item", cipher_id)
-        await self.vault.push(c, PushType.SYNC_CIPHER_UPDATE, cipher_id, now)
+        await self._changed(c, cipher, "vault.attachment.delete", now)
         await self.db.commit()
         return cipher
 

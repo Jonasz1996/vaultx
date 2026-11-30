@@ -497,6 +497,28 @@ export async function encryptAttachment(item: ItemView, userKey: UserKey, fileNa
   };
 }
 
+/** Bij delen: naam en sleutel van elke bijlage opnieuw versleutelen met de organisatiesleutel
+ * (zoals `attachments2` bij Bitwarden). De inhoud zelf blijft dezelfde versleutelde blob. */
+export async function attachmentsForOrg(
+  item: ItemView,
+  userKey: UserKey,
+  orgId: string,
+): Promise<Record<string, { fileName: string; key: string }>> {
+  const from = await itemKey(item.raw, baseKey(item.organizationId, userKey));
+  const to = baseKey(orgId, userKey);
+  const out: Record<string, { fileName: string; key: string }> = {};
+  for (const a of item.attachments) {
+    if (!a.key) throw new Error(`Bijlage "${a.fileName}" heeft geen eigen sleutel en kan niet mee; verwijder ze eerst.`);
+    const raw = await decryptToBytes(a.key, from);
+    try {
+      out[a.id] = { fileName: await encryptText(a.fileName, to), key: await encryptFromBytes(raw, to) };
+    } finally {
+      raw.fill(0);
+    }
+  }
+  return out;
+}
+
 /** Domein voor het website-icoon. */
 export function iconDomain(item: ItemView): string | null {
   for (const u of item.login.uris) {
