@@ -12,6 +12,7 @@ import type {
   SyncResult,
 } from "../api/types";
 import { AuthLabel, ConnectionForm, type ConnectionValues, HostLink, Warnings } from "../components/catalog";
+import { NetworkChangeCard } from "../components/networkChange";
 import { ChangeJournal, ProtectionDialog } from "../components/npmProtection";
 import { PublishDialog, UnpublishDialog } from "../components/publish";
 import { Badge, Card, Empty, ErrorBox, Loading, Modal, PageHeader } from "../components/ui";
@@ -316,6 +317,11 @@ export function NpmConnectionDetailPage() {
           </div>
         )}
       </Card>
+      {manage && c.write_enabled && (
+        <Card title="Netwerkwissel">
+          <NetworkChangeCard base={base} onDone={invalidate} />
+        </Card>
+      )}
       {manage && (c.write_enabled || hasChanges(all)) && (
         <Card title="Wijzigingen door VaultX">
           <ChangeJournal base={base} />
