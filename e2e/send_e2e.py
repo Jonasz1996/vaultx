@@ -16,6 +16,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import os
+import re
 import subprocess
 import sys
 from datetime import UTC, datetime, timedelta
@@ -30,7 +31,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "e2e"))
 
 from notes_e2e import BACKEND, DB, FRONTEND, free_port, step, wait_http  # noqa: E402
-from shared_vault_e2e import Bob, login  # noqa: E402
+from shared_vault_e2e import PASSWORD, Bob, login  # noqa: E402
 
 from tests.bw_crypto import encrypt  # noqa: E402
 
@@ -44,8 +45,8 @@ def make_send(owner: Bob, api: str, text: str, name: str, **extra) -> tuple[str,
         "type": 0,
         "name": encrypt(name.encode(), key[:32], key[32:]),
         "notes": None,
-        # De sleutel versleuteld met de user key; voor deze test volstaat een EncString.
-        "key": encrypt(seed, key[:32], key[32:]),
+        # De sleutel versleuteld met de user key, zoals de clients.
+        "key": encrypt(seed, owner.account.user_key[:32], owner.account.user_key[32:]),
         "text": {"text": encrypt(text.encode(), key[:32], key[32:]), "hidden": extra.pop("hidden", False)},
         "deletionDate": (datetime.now(UTC) + timedelta(days=3)).isoformat(),
         "expirationDate": None,
@@ -187,6 +188,36 @@ def main() -> None:
             # Enkel de verwachte 400/404's van de mislukte pogingen; geen JavaScript- of CSP-fouten.
             unexpected = [e for e in errors if "status of 400" not in e and "status of 404" not in e]
             assert not unexpected, unexpected
+            step("Jonas maakt zelf een Send in de webkluis en kopieert de link")
+            owner_page.goto(f"{ui}/vault")
+            expect(owner_page.get_by_role("heading", name="Kluis ontgrendelen")).to_be_visible(timeout=30_000)
+            owner_page.get_by_label(re.compile("Master password voor")).fill(PASSWORD)
+            owner_page.get_by_role("button", name="Ontgrendelen").click()
+            owner_page.get_by_role("button", name="Sends…").click()
+            dialog = owner_page.locator("dialog[open]")
+            expect(dialog.get_by_text("Wifi", exact=True)).to_be_visible(timeout=30_000)
+            dialog.get_by_label("Naam", exact=True).fill("Router admin")
+            dialog.get_by_label("Tekst", exact=True).fill("router-pw-2026")
+            dialog.get_by_label("Hoogstens zo vaak openen").fill("1")
+            dialog.get_by_label("Wachtwoord (optioneel)").fill("kelder")
+            dialog.get_by_role("button", name="Send maken").click()
+            link = dialog.get_by_label("Link van de nieuwe Send").input_value(timeout=30_000)
+            assert link.startswith(f"{ui}/#/send/"), link
+            expect(dialog.get_by_text("Router admin")).to_be_visible()
+            shot(owner_page, "05-send-in-webkluis")
+
+            page.goto(link)
+            page.get_by_label("Wachtwoord van de Send").fill("kelder")
+            page.get_by_role("button", name="Openen").click()
+            expect(page.get_by_label("Inhoud van de Send")).to_have_value("router-pw-2026", timeout=15_000)
+
+            owner_page.get_by_role("button", name="Sluiten").first.click()
+            owner_page.get_by_role("button", name="Sends…").click()
+            dialog = owner_page.locator("dialog[open]")
+            row = dialog.locator("li", has_text="Router admin")
+            expect(row.get_by_text("op", exact=True)).to_be_visible(timeout=30_000)
+            row.get_by_role("button", name="Router admin verwijderen").click()
+            expect(dialog.get_by_text("Router admin")).to_have_count(0, timeout=30_000)
             step("OK: Sends openen in de browser werkt, met wachtwoord en maximum")
             browser.close()
     finally:

@@ -5,7 +5,7 @@
  * - Send-sleutel: HKDF-SHA256 van de 16 bytes uit de link, salt "bitwarden-send", info "send", 64 bytes.
  * - Wachtwoordbewijs: PBKDF2-SHA256(wachtwoord, 16 bytes uit de link, 100 000 rondes), base64.
  */
-import { decryptText, importSymmetricKey, type UserKey } from "./crypto";
+import { decryptText, decryptToBytes, encryptFromBytes, encryptText, importSymmetricKey, type UserKey } from "./crypto";
 
 export const SEND_KDF_ITERATIONS = 100_000;
 
@@ -141,5 +141,109 @@ export async function openSend(link: SendLink, password: string | null): Promise
     };
   } catch {
     throw new SendError("De sleutel in de link klopt niet. Kopieer de volledige link opnieuw.", "other");
+  }
+}
+
+// --- Eigen Sends beheren in de webkluis ------------------------------------------------------
+
+/** Een Send zoals de server hem aan de eigenaar geeft (versleuteld). */
+export interface RawSend {
+  id: string;
+  accessId: string;
+  type: number;
+  name: string;
+  notes: string | null;
+  text: { text: string | null; hidden: boolean } | null;
+  key: string;
+  maxAccessCount: number | null;
+  accessCount: number;
+  password: string | null;
+  disabled: boolean;
+  hideEmail: boolean;
+  revisionDate: string;
+  expirationDate: string | null;
+  deletionDate: string;
+}
+
+export interface SendView {
+  id: string;
+  name: string;
+  text: string;
+  hidden: boolean;
+  link: string;
+  accessCount: number;
+  maxAccessCount: number | null;
+  hasPassword: boolean;
+  disabled: boolean;
+  expirationDate: string | null;
+  deletionDate: string;
+  raw: RawSend;
+}
+
+export interface NewSend {
+  name: string;
+  text: string;
+  hidden: boolean;
+  password: string;
+  maxAccessCount: number | null;
+  deleteInDays: number;
+  hideEmail: boolean;
+}
+
+function toUrlB64(data: Uint8Array): string {
+  return toB64(data).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+/** De link zoals de Bitwarden-apps hem maken: de sleutel enkel in het #-deel. */
+export function sendLink(origin: string, accessId: string, seed: Uint8Array): string {
+  return `${origin}/#/send/${accessId}/${toUrlB64(seed)}`;
+}
+
+export async function decryptSend(raw: RawSend, userKey: UserKey, origin: string): Promise<SendView> {
+  const seed = await decryptToBytes(raw.key, userKey);
+  try {
+    const key = await sendKey(seed.slice());
+    return {
+      id: raw.id,
+      name: await decryptText(raw.name, key),
+      text: raw.text?.text ? await decryptText(raw.text.text, key) : "",
+      hidden: !!raw.text?.hidden,
+      link: sendLink(origin, raw.accessId, seed),
+      accessCount: raw.accessCount,
+      maxAccessCount: raw.maxAccessCount,
+      hasPassword: !!raw.password,
+      disabled: raw.disabled,
+      expirationDate: raw.expirationDate,
+      deletionDate: raw.deletionDate,
+      raw,
+    };
+  } finally {
+    seed.fill(0);
+  }
+}
+
+/** Body voor POST /api/sends, versleuteld zoals de Bitwarden-clients het doen. */
+export async function encryptNewSend(input: NewSend, userKey: UserKey, now = new Date()): Promise<Record<string, unknown>> {
+  const seed = globalThis.crypto.getRandomValues(new Uint8Array(16));
+  try {
+    const key = await sendKey(seed.slice());
+    const deletion = new Date(now.getTime() + input.deleteInDays * 86_400_000);
+    return {
+      type: 0,
+      name: await encryptText(input.name, key),
+      notes: null,
+      key: await encryptFromBytes(seed.slice(), userKey),
+      text: { text: await encryptText(input.text, key), hidden: input.hidden },
+      maxAccessCount: input.maxAccessCount,
+      expirationDate: null,
+      deletionDate: deletion.toISOString(),
+      password: input.password ? await sendPasswordProof(input.password, seed.slice()) : null,
+      emails: null,
+      disabled: false,
+      hideEmail: input.hideEmail,
+      authType: input.password ? 1 : 2,
+    };
+  } finally {
+    seed.fill(0);
   }
 }

@@ -33,3 +33,41 @@ describe("Send-link", () => {
     expect(await sendPasswordProof("geheim", seed)).toBe("nBr2FSqwZ4Isht7GtfyrzSYod/Vs1hc5n+cyDRF7gCo=");
   });
 });
+
+describe("Sends maken in de webkluis", () => {
+  it("versleutelt zoals de clients en geeft een werkende link terug", async () => {
+    const { decryptSend, encryptNewSend } = await import("./send");
+    const { importSymmetricKey } = await import("./crypto");
+    const userKey = await importSymmetricKey(globalThis.crypto.getRandomValues(new Uint8Array(64)));
+    const body = await encryptNewSend(
+      { name: "Wifi", text: "geheim", hidden: true, password: "pw", maxAccessCount: 2, deleteInDays: 7, hideEmail: false },
+      userKey,
+      new Date("2026-12-01T00:00:00Z"),
+    );
+    expect(body.deletionDate).toBe("2026-12-08T00:00:00.000Z");
+    expect(body.authType).toBe(1);
+    const raw = {
+      id: "s1",
+      accessId: "AbCdEfGhIjKlMnOpQrStUv",
+      type: 0,
+      name: body.name as string,
+      notes: null,
+      text: body.text as { text: string; hidden: boolean },
+      key: body.key as string,
+      maxAccessCount: 2,
+      accessCount: 0,
+      password: "x",
+      disabled: false,
+      hideEmail: false,
+      revisionDate: "",
+      expirationDate: null,
+      deletionDate: body.deletionDate as string,
+    };
+    const view = await decryptSend(raw, userKey, "https://vaultx.example");
+    expect(view.name).toBe("Wifi");
+    expect(view.text).toBe("geheim");
+    const link = parseSendHash(new URL(view.link).hash)!;
+    expect(link.id).toBe("AbCdEfGhIjKlMnOpQrStUv");
+    expect(await sendPasswordProof("pw", link.seed)).toBe(body.password);
+  });
+});

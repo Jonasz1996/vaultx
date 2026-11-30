@@ -673,3 +673,6 @@ textarea.mono { width: 100%; box-sizing: border-box; }
 .send-card .error-box { width: 100%; margin: 0; }
 .send-text { width: 100%; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 14px; resize: vertical; }
 .send-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.send-form label:not(.row) { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.send-form input:not([type="checkbox"]), .send-form textarea { width: 100%; }
+.send-form .row > label { flex: 1 1 160px; }

@@ -214,6 +214,9 @@ Een wachtwoord of wifi-code doorgeven aan iemand zonder VaultX-account: maak een
 Bitwarden-extensie, de desktop- of mobiele app, of met de CLI. De ontvanger opent de link in de
 browser (een publieke pagina van VaultX, zonder in te loggen) of met `bw send receive`.
 
+Ook zonder app: in de webkluis (**Mijn kluis > Items**, knop **Sends…** onderaan links) maak je een
+tekst-Send, kopieer je de link en verwijder je Sends. Bestand-Sends kan je daar (nog) niet maken.
+
 ```bash
 bw send -n "Wifi gasten" --maxAccessCount 3 --deleteInDays 2 --password zomer "wifi-geheim-2026"
 bw send receive 'https://vaultx.jbogaert.be/#/send/<id>/<sleutel>' --password zomer
