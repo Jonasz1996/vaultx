@@ -12,6 +12,7 @@ from app.api.v1 import (
     ldap,
     links,
     me,
+    network_change,
     notes,
     npm,
     npm_manage,
@@ -34,6 +35,7 @@ api_router.include_router(organizations.router)
 api_router.include_router(catalog.router)
 api_router.include_router(npm.router)
 api_router.include_router(npm_manage.router)
+api_router.include_router(network_change.router)
 api_router.include_router(authentik.router)
 api_router.include_router(app_login.router)
 api_router.include_router(sso_migration.router)
