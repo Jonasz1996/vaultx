@@ -1,0 +1,383 @@
+"""Gedeelde kluizen deel 2: items van een organisatie maken, delen, wijzigen en verwijderen
+vanuit de Bitwarden-apps, met de rechten per collectie (zie vault_orgs.py).
+
+- Maken: in minstens één collectie waar je mag bewerken (beheerders: ook zonder collectie).
+- Delen (``PUT /ciphers/{id}/share``): een persoonlijk item gaat naar de organisatie. De client
+  stuurt het item opnieuw versleuteld met de organisatiesleutel; het persoonlijke item verdwijnt.
+  Items met bijlagen kunnen (nog) niet gedeeld worden: die bijlagen zijn met je eigen sleutel
+  versleuteld.
+- Wijzigen, prullenbak, terugzetten, verwijderen: enkel met bewerkrecht. Dezelfde controle op een
+  verouderde kopie als bij persoonlijke items, en de vorige versie wordt bewaard.
+- Collecties wijzigen: enkel binnen de collecties waar je mag bewerken; de andere blijven.
+
+Map en favoriet zijn bij Bitwarden per gebruiker; VaultX bewaart ze (nog) niet voor items van een
+organisatie, de clients tonen ze dan zonder map en niet als favoriet.
+"""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+from typing import Any
+from uuid import UUID
+
+from sqlalchemy import delete, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.errors import InvalidOperationError, NotFoundError, PermissionDeniedError
+from app.models import (
+    VaultAccount,
+    VaultAttachment,
+    VaultCipher,
+    VaultCipherCollection,
+    VaultCipherVersion,
+    VaultOrg,
+    VaultOrgKey,
+)
+from app.repositories import VaultCipherVersionRepository
+from app.services.audit import AuditService
+from app.services.vault import CIPHER_VERSIONS_KEPT, StaleCipherError, is_stale, next_revision
+from app.services.vault_auth import VaultCaller
+from app.services.vault_orgs import Access, Perm, access_for
+from app.services.vault_push import PushType, publish
+
+
+class OrgCipherService:
+    def __init__(self, db: AsyncSession) -> None:
+        self.db = db
+        self.audit = AuditService(db)
+        self.versions = VaultCipherVersionRepository(db)
+
+    # --- helpers ----------------------------------------------------------------------
+
+    async def access(self, c: VaultCaller) -> Access:
+        return await access_for(self.db, c.user.id)
+
+    async def collections_of(self, cipher_id: UUID) -> list[UUID]:
+        rows = await self.db.scalars(
+            select(VaultCipherCollection.collection_id).where(VaultCipherCollection.cipher_id == cipher_id)
+        )
+        return list(rows)
+
+    async def find(self, c: VaultCaller, cipher_id: UUID) -> tuple[VaultCipher, Perm, list[UUID]] | None:
+        """Het item als het van een organisatie is en je het ziet; None als het geen item van een
+        organisatie is (dan geldt de persoonlijke kluis). Niet zichtbaar: 404."""
+        cipher = await self.db.get(VaultCipher, cipher_id)
+        if cipher is None or cipher.organization_id is None:
+            return None
+        access = await self.access(c)
+        cols = await self.collections_of(cipher.id)
+        perm = access.cipher_perm(cipher, cols)
+        if perm is None:
+            raise NotFoundError("Item niet gevonden")
+        return cipher, perm, cols
+
+    async def _lock_org(self, org_id: UUID) -> datetime:
+        """Zoals _touch bij persoonlijke items: eerst de organisatie locken, zodat twee gelijktijdige
+        opslagen van dezelfde oude kopie niet allebei de controle doorstaan."""
+        org = (
+            await self.db.execute(
+                select(VaultOrg).where(VaultOrg.organization_id == org_id).with_for_update()
+            )
+        ).scalar_one()
+        now = next_revision(org.revision_date)
+        org.revision_date = now
+        return now
+
+    async def _notify(
+        self, org_id: UUID, type_: PushType, cipher_id: UUID | None, now: datetime, c: VaultCaller
+    ) -> None:
+        users = list(
+            (
+                await self.db.scalars(
+                    select(VaultOrgKey.user_id).where(VaultOrgKey.organization_id == org_id)
+                )
+            ).all()
+        )
+        if users:
+            await self.db.execute(
+                update(VaultAccount)
+                .where(VaultAccount.user_id.in_(users), VaultAccount.revision_date < now)
+                .values(revision_date=now)
+            )
+        for uid in users:
+            await publish(
+                self.db,
+                uid,
+                type_,
+                item_id=cipher_id,
+                revision=now,
+                context=c.device.identifier if uid == c.user.id else None,
+            )
+
+    def _editable_collections(self, access: Access, org_id: UUID) -> set[UUID]:
+        return {
+            cid
+            for cid, (col, perm) in access.collections.items()
+            if col.organization_id == org_id and not perm.read_only
+        }
+
+    async def _check_target(
+        self, c: VaultCaller, org_id: str | UUID | None, collection_ids: list[UUID]
+    ) -> tuple[UUID, Access]:
+        try:
+            oid = UUID(str(org_id))
+        except ValueError as exc:
+            raise InvalidOperationError("Onbekende organisatie") from exc
+        access = await self.access(c)
+        view = access.orgs.get(oid)
+        if view is None:
+            raise NotFoundError("Organisatie niet gevonden")
+        editable = self._editable_collections(access, oid)
+        if not collection_ids and not view.manager:
+            raise InvalidOperationError("Kies minstens één collectie.")
+        if any(cid not in editable for cid in collection_ids):
+            raise PermissionDeniedError("Je mag niet bewerken in die collectie.")
+        return oid, access
+
+    async def _set_collections(self, cipher_id: UUID, collection_ids: list[UUID]) -> None:
+        await self.db.execute(
+            delete(VaultCipherCollection).where(VaultCipherCollection.cipher_id == cipher_id)
+        )
+        for cid in dict.fromkeys(collection_ids):
+            self.db.add(VaultCipherCollection(cipher_id=cipher_id, collection_id=cid))
+
+    async def _keep_version(self, c: VaultCaller, cipher: VaultCipher, reason: str) -> VaultCipherVersion:
+        version = self.versions.add(
+            VaultCipherVersion(
+                cipher_id=cipher.id,
+                user_id=None,
+                organization_id=cipher.organization_id,
+                type=cipher.type,
+                data=cipher.data,
+                folder_id=None,
+                favorite=False,
+                revision_date=cipher.revision_date,
+                deleted_at=cipher.deleted_at,
+                archived_at=cipher.archived_at,
+                replaced_at=datetime.now(UTC),
+                reason=reason,
+                replaced_by=c.client_label[:320],
+            )
+        )
+        await self.db.flush()
+        await self.versions.prune(cipher.id, CIPHER_VERSIONS_KEPT)
+        return version
+
+    async def _record(self, c: VaultCaller, action: str, cipher: VaultCipher, **details: Any) -> None:
+        await self.audit.record(
+            action,
+            c.actor,
+            organization_id=cipher.organization_id,
+            target_type="vault_item",
+            target_id=cipher.id,
+            details={"client": c.client_label, **details},
+        )
+
+    @staticmethod
+    def _need_edit(perm: Perm) -> None:
+        if perm.read_only:
+            raise PermissionDeniedError("Je mag dit item enkel bekijken.")
+
+    # --- acties -----------------------------------------------------------------------
+
+    async def create(
+        self,
+        c: VaultCaller,
+        *,
+        org_id: str,
+        collection_ids: list[UUID],
+        type_: int,
+        payload: dict[str, Any],
+        archived_at: datetime | None,
+    ) -> VaultCipher:
+        oid, _ = await self._check_target(c, org_id, collection_ids)
+        now = await self._lock_org(oid)
+        cipher = VaultCipher(
+            user_id=None,
+            organization_id=oid,
+            type=type_,
+            data=payload,
+            created_at=now,
+            revision_date=now,
+            archived_at=archived_at,
+        )
+        self.db.add(cipher)
+        await self.db.flush()
+        await self._set_collections(cipher.id, collection_ids)
+        await self._record(c, "vault.item.create", cipher, type=type_, collecties=len(collection_ids))
+        await self._notify(oid, PushType.SYNC_CIPHER_CREATE, cipher.id, now, c)
+        await self.db.commit()
+        return cipher
+
+    async def share(
+        self,
+        c: VaultCaller,
+        cipher_id: UUID,
+        *,
+        org_id: str,
+        collection_ids: list[UUID],
+        type_: int,
+        payload: dict[str, Any],
+        last_known_revision: datetime | None,
+    ) -> VaultCipher:
+        """Een persoonlijk item naar de organisatie (opnieuw versleuteld door de client)."""
+        oid, _ = await self._check_target(c, org_id, collection_ids)
+        if not collection_ids:
+            raise InvalidOperationError("Kies minstens één collectie.")
+        now = await self._lock_org(oid)
+        cipher = (
+            await self.db.execute(
+                select(VaultCipher)
+                .where(VaultCipher.id == cipher_id, VaultCipher.user_id == c.account.user_id)
+                .with_for_update()
+            )
+        ).scalar_one_or_none()
+        if cipher is None:
+            raise NotFoundError("Item niet gevonden")
+        if last_known_revision is not None and is_stale(cipher.revision_date, last_known_revision):
+            raise StaleCipherError()
+        attachments = await self.db.scalar(
+            select(VaultAttachment.id).where(VaultAttachment.cipher_id == cipher.id).limit(1)
+        )
+        if attachments is not None:
+            raise InvalidOperationError(
+                "Items met bijlagen kan je nog niet delen."
+                " Verwijder eerst de bijlagen of maak een nieuw item."
+            )
+        user_id = c.account.user_id
+        # De persoonlijke stand blijft als versie bij de gebruiker.
+        self.versions.add(
+            VaultCipherVersion(
+                cipher_id=cipher.id,
+                user_id=user_id,
+                type=cipher.type,
+                data=cipher.data,
+                folder_id=cipher.folder_id,
+                favorite=cipher.favorite,
+                revision_date=cipher.revision_date,
+                deleted_at=cipher.deleted_at,
+                archived_at=cipher.archived_at,
+                replaced_at=datetime.now(UTC),
+                reason="share",
+                replaced_by=c.client_label[:320],
+            )
+        )
+        cipher.user_id = None
+        cipher.organization_id = oid
+        cipher.folder_id = None
+        cipher.favorite = False
+        cipher.type = type_
+        cipher.data = payload
+        cipher.revision_date = now
+        await self.db.flush()
+        await self._set_collections(cipher.id, collection_ids)
+        await self._record(c, "vault.item.share", cipher, collecties=len(collection_ids))
+        await publish(self.db, user_id, PushType.SYNC_CIPHERS, revision=now)
+        await self._notify(oid, PushType.SYNC_CIPHER_UPDATE, cipher.id, now, c)
+        await self.db.commit()
+        return cipher
+
+    async def update(
+        self,
+        c: VaultCaller,
+        cipher_id: UUID,
+        *,
+        type_: int,
+        payload: dict[str, Any],
+        archived_at: datetime | None,
+        last_known_revision: datetime | None,
+    ) -> VaultCipher:
+        found = await self.find(c, cipher_id)
+        assert found is not None
+        cipher, perm, _ = found
+        self._need_edit(perm)
+        assert cipher.organization_id is not None
+        now = await self._lock_org(cipher.organization_id)
+        await self.db.refresh(cipher)
+        if last_known_revision is not None and is_stale(cipher.revision_date, last_known_revision):
+            raise StaleCipherError()
+        version = await self._keep_version(c, cipher, "update")
+        cipher.type = type_
+        cipher.data = payload
+        cipher.archived_at = archived_at
+        cipher.revision_date = now
+        await self._record(c, "vault.item.update", cipher, type=type_, versie=version.id)
+        await self._notify(cipher.organization_id, PushType.SYNC_CIPHER_UPDATE, cipher.id, now, c)
+        await self.db.commit()
+        return cipher
+
+    async def set_collections(
+        self, c: VaultCaller, cipher_id: UUID, collection_ids: list[UUID]
+    ) -> VaultCipher:
+        found = await self.find(c, cipher_id)
+        assert found is not None
+        cipher, perm, current = found
+        self._need_edit(perm)
+        assert cipher.organization_id is not None
+        access = await self.access(c)
+        editable = self._editable_collections(access, cipher.organization_id)
+        wanted = set(collection_ids)
+        if wanted - editable - set(current):
+            raise PermissionDeniedError("Je mag niet bewerken in die collectie.")
+        # Collecties die je niet mag bewerken, blijven zoals ze waren.
+        new = (wanted & editable) | (set(current) - editable)
+        if not new and not access.orgs[cipher.organization_id].manager:
+            raise InvalidOperationError("Een item moet in minstens één collectie staan.")
+        now = await self._lock_org(cipher.organization_id)
+        await self._set_collections(cipher.id, sorted(new, key=str))
+        cipher.revision_date = now
+        await self._record(c, "vault.item.collections", cipher, collecties=len(new))
+        await self._notify(cipher.organization_id, PushType.SYNC_CIPHER_UPDATE, cipher.id, now, c)
+        await self.db.commit()
+        return cipher
+
+    async def trash(
+        self, c: VaultCaller, cipher_ids: list[UUID], *, restore: bool = False
+    ) -> list[VaultCipher]:
+        out = []
+        for cid in cipher_ids:
+            found = await self.find(c, cid)
+            if found is None:
+                continue
+            cipher, perm, _ = found
+            self._need_edit(perm)
+            assert cipher.organization_id is not None
+            now = await self._lock_org(cipher.organization_id)
+            cipher.deleted_at = None if restore else now
+            cipher.revision_date = now
+            await self._record(c, "vault.item.restore" if restore else "vault.item.trash", cipher)
+            await self._notify(cipher.organization_id, PushType.SYNC_CIPHER_UPDATE, cipher.id, now, c)
+            out.append(cipher)
+        await self.db.commit()
+        return out
+
+    async def delete(self, c: VaultCaller, cipher_ids: list[UUID]) -> None:
+        for cid in cipher_ids:
+            found = await self.find(c, cid)
+            if found is None:
+                continue
+            cipher, perm, _ = found
+            self._need_edit(perm)
+            assert cipher.organization_id is not None
+            org_id = cipher.organization_id
+            now = await self._lock_org(org_id)
+            await self._keep_version(c, cipher, "delete")
+            await self._record(c, "vault.item.delete", cipher)
+            await self.db.delete(cipher)
+            await self._notify(org_id, PushType.SYNC_LOGIN_DELETE, cid, now, c)
+        await self.db.commit()
+
+    async def split(self, c: VaultCaller, cipher_ids: list[UUID]) -> tuple[list[UUID], list[UUID]]:
+        """(persoonlijk, organisatie) voor de bulkroutes."""
+        if not cipher_ids:
+            return [], []
+        org_ids = set(
+            (
+                await self.db.scalars(
+                    select(VaultCipher.id).where(
+                        VaultCipher.id.in_(cipher_ids), VaultCipher.organization_id.is_not(None)
+                    )
+                )
+            ).all()
+        )
+        return [x for x in cipher_ids if x not in org_ids], [x for x in cipher_ids if x in org_ids]
