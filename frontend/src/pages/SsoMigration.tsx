@@ -38,6 +38,7 @@ import { emptyItem, encryptCipher, type RawCipher } from "../vault/items";
 import { useWebVault } from "../vault/webSession";
 import { QuickNpmSetup } from "../components/quickNpm";
 import { SsoInventory } from "../components/ssoInventory";
+import { LdapLoginCard } from "../components/ldapLogin";
 
 const METHOD_LABEL: Record<SsoMethod, string> = {
   oidc: "OIDC",
@@ -690,6 +691,12 @@ export function SsoMigrationPage() {
         </div>
       )}
       <SsoInventory items={items} />
+      {items.some((r) => r.target_method === "ldap" && r.status !== "local") && (
+        <LdapLoginCard
+          username={me?.username ?? ""}
+          apps={items.filter((r) => r.target_method === "ldap" && r.status !== "local").map((r) => r.name)}
+        />
+      )}
       {ldapOrgId && needsLdap && (
         <LdapOutpostCard orgId={ldapOrgId} orgName={ldapOrg?.name ?? ""} />
       )}

@@ -467,6 +467,7 @@ async function sync() {
     const auth = await local.get("auth");
     if (key && auth && key !== auth.encUserKey) await local.set("auth", { ...auth, encUserKey: key });
     cache = null;
+    await refreshLdapHosts();
     return { count: ciphers.length };
   })();
   try {
@@ -474,6 +475,27 @@ async function sync() {
   } finally {
     syncing = null;
   }
+}
+
+/** ESSO: hosts van apps die via de LDAP-outpost aanmelden (enkel hostnamen, van VaultX). */
+async function refreshLdapHosts() {
+  try {
+    const data = await api("GET", "/api/vaultx/ldap-hosts");
+    await local.set("ldapHosts", (data.apps || []).flatMap((a) => a.hosts || []));
+  } catch {
+    /* oudere VaultX zonder deze route: geen ESSO */
+  }
+}
+
+/**
+ * Items voor deze pagina. Eerst de gewone regels (URI van het item); past er geen en is dit een
+ * LDAP-app, dan je Authentik-login (items met "vx:ldap").
+ */
+async function candidatesFor(all, url, stage) {
+  const direct = VXMatch.matchingItems(all, url);
+  if (direct.length || stage === "totp") return { candidates: direct, ldap: false };
+  if (!VXMatch.onLdapHost(await local.get("ldapHosts"), url)) return { candidates: [], ldap: false };
+  return { candidates: all.filter((i) => i.ldap), ldap: true };
 }
 
 async function items() {
@@ -593,12 +615,18 @@ function publicItem(i) {
   return { id: i.id, name: i.name || "(zonder naam)", username: i.username };
 }
 
-async function credentialsFor(item, stage) {
+async function credentialsFor(item, stage, ldap = false) {
   if (stage === "totp") {
     const t = await VXTotp.totpCode(item.totp);
     return t ? { totp: t.code } : null;
   }
-  return { username: item.username, password: stage === "username" ? undefined : item.password };
+  if (stage === "username") return { username: item.username, password: undefined };
+  let password = item.password;
+  if (ldap && item.ldapMfa === "code" && item.totp) {
+    const t = await VXTotp.totpCode(item.totp);
+    password = VXMatch.ldapPassword(item.password, t?.code);
+  }
+  return { username: item.username, password };
 }
 
 /** Mislukte login onthouden; telt niet meer zodra het item gewijzigd is (ander wachtwoord). */
@@ -648,7 +676,7 @@ async function onForm(msg, sender) {
   if (!all && (await unlockWithAuthentik())) all = await items();
   if (!all) return { mode: "locked" };
   const stage = msg.stage;
-  let candidates = VXMatch.matchingItems(all, sender.url);
+  let { candidates, ldap } = await candidatesFor(all, sender.url, stage);
   if (stage === "totp") candidates = candidates.filter((i) => i.totp && VXTotp.parseTotp(i.totp));
   if (!candidates.length) return { mode: "none" };
 
@@ -658,7 +686,7 @@ async function onForm(msg, sender) {
     const item = candidates.find((i) => i.id === chosen.itemId);
     if (item && Date.now() - chosen.at < 60_000) {
       pending.delete(sender.tab.id);
-      return fillAnswer(item, stage, sender, true);
+      return fillAnswer(item, stage, sender, true, ldap);
     }
   }
 
@@ -672,16 +700,16 @@ async function onForm(msg, sender) {
   }
 
   const auto = candidates.filter((i) => i.autofill && !i.reprompt);
-  if (auto.length === 1 && candidates.length === 1) return fillAnswer(auto[0], stage, sender, false);
+  if (auto.length === 1 && candidates.length === 1) return fillAnswer(auto[0], stage, sender, false, ldap);
   // Meerdere passende items (of items die niet automatisch mogen): het keuzemenu bij het veld.
   const choices = candidates.filter((i) => !i.reprompt).map(publicItem);
   choices.sort((a, b) => a.name.localeCompare(b.name, "nl") || (a.username || "").localeCompare(b.username || "", "nl"));
   return { mode: "choose", items: choices };
 }
 
-async function fillAnswer(item, stage, sender, chosenByUser) {
+async function fillAnswer(item, stage, sender, chosenByUser, ldap = false) {
   if (item.reprompt) return { mode: "none", reason: "reprompt" };
-  const creds = await credentialsFor(item, stage);
+  const creds = await credentialsFor(item, stage, ldap);
   if (!creds) return { mode: "none" };
   const submit = item.submit;
   if (submit) submits.set(pageKey(sender, stage), { at: Date.now(), itemId: item.id });
@@ -694,9 +722,10 @@ async function onChoose(msg, sender) {
   if (!(await frameIsTrusted(sender))) return { mode: "none" };
   const all = await items();
   if (!all) return { mode: "locked" };
-  const item = VXMatch.matchingItems(all, sender.url).find((i) => i.id === msg.itemId);
+  const { candidates, ldap } = await candidatesFor(all, sender.url, msg.stage);
+  const item = candidates.find((i) => i.id === msg.itemId);
   if (!item) return { mode: "none" };
-  return fillAnswer(item, msg.stage, sender, true);
+  return fillAnswer(item, msg.stage, sender, true, ldap);
 }
 
 // ------------------------------------------------------------------ popupvenster
@@ -727,7 +756,8 @@ async function tabItems(tabId) {
   const tab = await ext.tabs.get(tabId);
   const all = await items();
   if (!all || !tab?.url) return [];
-  return VXMatch.matchingItems(all, tab.url).map((i) => ({ ...publicItem(i), reprompt: i.reprompt }));
+  const { candidates } = await candidatesFor(all, tab.url, "password");
+  return candidates.map((i) => ({ ...publicItem(i), reprompt: i.reprompt }));
 }
 
 /** Popup: "Invullen" voor een item op het huidige tabblad. */

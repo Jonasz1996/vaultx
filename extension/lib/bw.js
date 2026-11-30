@@ -157,6 +157,8 @@
       const f = fields.find((x) => x.name.trim().toLowerCase() === name);
       return f ? !FALSE.has(f.value.trim().toLowerCase()) : true;
     };
+    const value = (name) => fields.find((x) => x.name.trim().toLowerCase() === name)?.value.trim().toLowerCase();
+    const ldapField = value("vx:ldap");
     const uris = [];
     for (const u of login.uris || []) uris.push({ uri: await d(u.uri), match: typeof u.match === "number" ? u.match : null });
     return {
@@ -170,6 +172,10 @@
       // Eigen velden: "vx:invullen = nee" nooit automatisch, "vx:enter = nee" wel invullen, niet versturen.
       autofill: flag("vx:invullen"),
       submit: flag("vx:enter"),
+      // ESSO: "vx:ldap = ja" is je Authentik-login voor apps achter de LDAP-outpost. Met een
+      // TOTP-sleutel vult de extensie "wachtwoord;code" in ("vx:ldap-mfa = nee" of "push" niet).
+      ldap: ldapField !== undefined && !FALSE.has(ldapField),
+      ldapMfa: value("vx:ldap-mfa") || "code",
       revisionDate: raw.revisionDate || null,
     };
   }

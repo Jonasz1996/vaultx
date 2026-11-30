@@ -39,6 +39,7 @@ from app.services.attachments import (
     attachment_json,
 )
 from app.services.fill_events import FillEventService, valid_host
+from app.services.ldap_esso import ldap_hosts
 from app.services.vault import VaultService
 
 # Bitwarden-serverversie die VaultX meldt. De clients zetten functies aan of uit op basis
@@ -411,6 +412,14 @@ class FillEventIn(BaseModel):
 
 class FillEventsIn(BaseModel):
     events: list[FillEventIn] = Field(max_length=200)
+
+
+@router.get(
+    "/vaultx/ldap-hosts",
+    summary="VaultX Invuller: hosts van apps die via de LDAP-outpost aanmelden (enkel hostnamen)",
+)
+async def ldap_hosts_for_invuller(c: Caller, db: DbSession) -> dict[str, Any]:
+    return await ldap_hosts(db, c.user)
 
 
 @router.post("/vaultx/fill-events", summary="VaultX Invuller: ingevulde items (id en host, nooit inhoud)")
