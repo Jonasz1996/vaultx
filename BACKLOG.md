@@ -20,7 +20,7 @@ Werkvolgorde: 2 en 4 eerst (klein, meteen bruikbaar), dan 3, dan 1 (groot: Bitwa
 2. [x] **Wachtwoordgezondheid** (#76): zwakke, dubbele en gelekte wachtwoorden. Alles in de browser
    na ontgrendelen; gelekt via Have I Been Pwned met k-anonimiteit (enkel de eerste 5 tekens
    van de SHA-1 verlaten de browser). Geen sterkteregels bij het opslaan.
-3. [ ] **Wachtwoorden roteren** voor eigen apps via hun API: NPM (gebruikers), Proxmox
+3. [x] **Wachtwoorden roteren** (#78) voor eigen apps via hun API: NPM (gebruikers), Proxmox
    (`pveum`/API-gebruikers, enkel realm `pve`), OPNsense (lokale gebruikers). Nieuw wachtwoord
    in de browser maken, eerst in de kluis bewaren (vorige versie blijft), dan in de app zetten,
    dan testen; bij een fout terug.
