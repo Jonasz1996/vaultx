@@ -6,6 +6,34 @@ het PR-nummer en blijven staan; is de lijst op, dan komt er een nieuwe ronde van
 
 Status: `[ ]` open, `[~]` bezig, `[x]` klaar (PR).
 
+## Ronde 3 (1/12, na Send en noodtoegang)
+
+Volgorde: klein en meteen nuttig eerst (prestaties, veiligheid, updates via ClusterForge), daarna
+gebruiksgemak en de grotere functies.
+
+26. [x] (#103) **Gzip op sync en itemlijsten**: een volle kluis is snel megabytes JSON; enkel op de
+    Bitwarden-paden die het nodig hebben, niet op bijlagen of pagina's met invoer van buitenaf.
+27. [ ] **Pogingen per IP-adres beperken** op `/identity/connect/token` (wachtwoord, API-sleutel,
+    Send): naast de blokkering per account ook een grens per IP, met `Retry-After`.
+28. [ ] **Veilig tijdens een rolling update van ClusterForge**: een node met oudere code dan het
+    databaseschema weigert schrijven (503 met `Retry-After`) in plaats van half te werken.
+29. [ ] **Sends in de webkluis**: lijst, nieuwe tekst-Send, link kopiëren, intrekken, zonder
+    Bitwarden-app.
+30. [ ] **Kluisoverzicht voor beheerders**: per gebruiker kluis actief, tweestapsverificatie,
+    laatste sync, aantal apparaten (geen inhoud), zoals de admin-pagina van Vaultwarden.
+31. [ ] **Back-up controleren**: `python -m app.cli verify-backup <dump>` zet de nachtelijke dump
+    in een tijdelijke database terug en draait `doctor` erop; geschikt voor een ClusterForge-taak.
+32. [ ] **Audit exporteren** (CSV) en een bewaartermijn instellen.
+33. [ ] **Webkluis sneller bedienen**: sneltoetsen (`/` zoeken, `n` nieuw, Esc) en kopieerknoppen
+    voor gebruikersnaam en wachtwoord in de lijst.
+34. [ ] **Nieuwste Bitwarden-CLI wekelijks testen**: geplande CI-job met `@bitwarden/cli@latest`
+    naast de vaste versie, zodat een breuk vóór de update van de apps opvalt.
+35. [ ] **Handleiding VaultX met ClusterForge**: updaten, terugdraaien, back-up terugzetten en
+    controleren, in één document.
+36. [ ] **Bestanden via Send** (zelfde opslag en grenzen als bijlagen).
+37. [ ] **Noodtoegang overnemen**: na goedkeuring kan de vertrouwde persoon een nieuw master
+    password zetten (zoals Bitwarden "Takeover").
+
 ## Ronde 2 (30/11, na gedeelde kluizen)
 
 Volgorde: klein en meteen bruikbaar eerst, daarna de grotere Bitwarden-functies.

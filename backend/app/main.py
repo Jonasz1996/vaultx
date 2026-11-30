@@ -9,6 +9,7 @@ from fastapi import FastAPI
 from app import __version__
 from app.api import auth, bitwarden, health
 from app.api.v1 import api_router
+from app.core.compression import VaultGZipMiddleware
 from app.core.config import get_settings
 from app.core.context import RequestIdMiddleware
 from app.core.cors import DashboardCORSMiddleware
@@ -73,6 +74,7 @@ def create_app() -> FastAPI:
         redoc_url="/api/redoc",
         openapi_url="/api/openapi.json",
     )
+    app.add_middleware(VaultGZipMiddleware)
     app.add_middleware(RequestIdMiddleware)
     app.add_middleware(MetricsMiddleware)
     app.add_middleware(DashboardCORSMiddleware, origins=settings.dashboard_origins)
