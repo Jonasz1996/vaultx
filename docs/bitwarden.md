@@ -508,6 +508,12 @@ serverlog kijken naar 404's op endpoints die de nieuwe client verwacht.
 Zo is bijvoorbeeld `POST /api/accounts/key-management/user-key-id` ontdekt: CLI
 2026.9.1 weigert in te loggen zonder dat endpoint.
 
+Elke maandag draait de workflow **Nieuwste Bitwarden-CLI**
+(`.github/workflows/bitwarden-latest.yml`) dezelfde test met `@bitwarden/cli@latest`. Faalt hij,
+dan mailt GitHub je; de samenvatting van de run toont de versie en welke endpoints 404 of 405
+gaven, en de serverlog staat als artefact bij de run. Met *Run workflow* start je hem ook zelf,
+bv. voor je de Bitwarden-apps bijwerkt.
+
 ## Endpoints
 
 `/identity/accounts/prelogin/password` (en het oude `/prelogin`),
