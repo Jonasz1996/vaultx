@@ -96,3 +96,19 @@ test("login-item met itemsleutel en vx-velden", async () => {
   assert.equal(await bw.decryptLogin({ ...raw, type: 2 }, uk), null);
   assert.equal(await bw.decryptLogin({ ...raw, deletedDate: "2026-01-01" }, uk), null);
 });
+
+test("ESSO: LDAP-hosts van VaultX, exact dezelfde host en poort", () => {
+  const { onLdapHost, ldapPassword } = require("../lib/match.js");
+  const hosts = ["fw.jbogaert.be", "nas.lan:8443"];
+  assert.ok(onLdapHost(hosts, "https://fw.jbogaert.be/index.php"));
+  assert.ok(onLdapHost(hosts, "http://fw.jbogaert.be/"));
+  assert.ok(!onLdapHost(hosts, "https://fw.jbogaert.be:4443/"));
+  assert.ok(!onLdapHost(hosts, "https://evil.fw.jbogaert.be/"));
+  assert.ok(!onLdapHost(hosts, "https://fw.jbogaert.be.evil.test/"));
+  assert.ok(onLdapHost(hosts, "https://nas.lan:8443/ui/signin"));
+  assert.ok(!onLdapHost(hosts, "https://nas.lan/ui/signin"));
+  assert.ok(!onLdapHost(["fw.jbogaert.be/pad"], "https://fw.jbogaert.be/"));
+  assert.ok(!onLdapHost(null, "https://fw.jbogaert.be/"));
+  assert.equal(ldapPassword("geheim", "123456"), "geheim;123456");
+  assert.equal(ldapPassword("geheim", undefined), "geheim");
+});

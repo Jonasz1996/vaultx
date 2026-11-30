@@ -88,6 +88,28 @@ Voeg in het item (webkluis of Bitwarden-app) een eigen veld toe:
 
 Items met **Master password opnieuw vragen** vult de extensie nooit in.
 
+## LDAP-apps: één login voor allemaal (ESSO)
+
+Apps die via de LDAP-outpost van Authentik aanmelden (OPNsense, TrueNAS, Jellyfin, … zie
+[sso-migratie.md](sso-migratie.md)) tonen hun eigen loginformulier, maar het account is je
+Authentik-account. In plaats van per app een kluisitem bij te houden, werkt de Invuller zoals een
+enterprise-SSO-agent:
+
+1. Op **SSO-migratie** staat de kaart *Automatisch inloggen op LDAP-apps* zodra een app via LDAP
+   aanmeldt. Vul je Authentik-gebruikersnaam en -wachtwoord in en kies de tweede factor. VaultX
+   bewaart het als kluisitem **Authentik (LDAP-apps)** met de velden `vx:ldap = ja` en
+   `vx:ldap-mfa = code|push|nee` (je kan zo'n item ook zelf maken).
+2. Bij elke synchronisatie vraagt de extensie aan VaultX op welke hosts LDAP-apps staan
+   (`GET /api/vaultx/ldap-hosts`: enkel hostnamen, enkel apps die echt via LDAP aanmelden en in een
+   organisatie waar je lid van bent).
+3. Op zo'n host, en enkel als geen ander item met een passende URI bestaat, vult de extensie dat
+   item in. Met `vx:ldap-mfa = code` en een TOTP-sleutel in het item wordt het wachtwoord
+   `wachtwoord;123456`, zoals de outpost met MFA verwacht. Met `push` vult ze enkel het wachtwoord
+   in en keur je de melding van Authentik goed op je telefoon.
+
+De gewone veiligheidsregels gelden: exact dezelfde host (en poort als die in de lijst staat), geen
+vreemde iframes, `vx:invullen = nee` en "opnieuw vragen" worden gerespecteerd.
+
 ## Overzicht op Mijn kluis
 
 Bij **Mijn kluis → Apps, apparaten en beveiliging** staat de kaart

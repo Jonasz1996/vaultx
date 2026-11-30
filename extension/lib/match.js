@@ -74,7 +74,26 @@
     return p ? `${p.scheme}//${p.host}:${p.port}` : null;
   }
 
-  const api = { parse, uriMatches, matchingItems, originOf, MATCH };
+  /**
+   * ESSO voor LDAP-apps: staat deze pagina op een host die VaultX als LDAP-app opgaf? Zelfde host;
+   * een poort in de lijst moet kloppen, zonder poort enkel de standaardpoort.
+   */
+  function onLdapHost(hosts, pageUrl) {
+    const page = parse(pageUrl);
+    if (!page || !Array.isArray(hosts)) return false;
+    return hosts.some((h) => {
+      const p = typeof h === "string" && !/[/?#@]/.test(h) ? parse(`https://${h}`) : null;
+      if (!p || p.host !== page.host) return false;
+      return p.explicitPort ? p.port === page.port : !page.explicitPort;
+    });
+  }
+
+  /** De LDAP-outpost van Authentik met MFA verwacht "wachtwoord;code". */
+  function ldapPassword(password, code) {
+    return code ? `${password};${code}` : password;
+  }
+
+  const api = { parse, uriMatches, matchingItems, originOf, onLdapHost, ldapPassword, MATCH };
   root.VXMatch = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : self);
