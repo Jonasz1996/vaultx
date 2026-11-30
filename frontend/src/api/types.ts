@@ -627,3 +627,86 @@ export interface LinkImportResult {
   skipped: number;
   warnings: string[];
 }
+
+// SSO-migratie per app (huidige en aanbevolen loginmethode, break-glass, status).
+export type SsoMethod = "oidc" | "ldap" | "forward_auth" | "keep_local";
+export type SsoCurrent = "local" | "oidc" | "ldap" | "forward_auth";
+export type SsoStatus = "local" | "sso_active" | "local_disabled";
+
+export interface SsoBreakglass {
+  username: string | null;
+  suggested_username: string;
+  hint: string;
+  cipher_id: string | null;
+  owner_id: string | null;
+  present: boolean;
+  set_at: string | null;
+  tested_at: string | null;
+}
+
+export interface SsoMigration {
+  application_id: string;
+  organization_id: string;
+  name: string;
+  url: string | null;
+  kind: string | null;
+  current_method: SsoCurrent;
+  current_label: string;
+  current_detail: string;
+  recommended_method: SsoMethod;
+  recommended_reason: string;
+  target_method: SsoMethod;
+  target_overridden: boolean;
+  status: SsoStatus;
+  last: boolean;
+  hosts: string[];
+  auto_login: boolean;
+  suggested_redirect_uris: string[];
+  app_steps: string[];
+  disable_local: string;
+  warnings: string[];
+  breakglass: SsoBreakglass;
+  can_migrate: boolean;
+  blockers: ProtectionCheck[];
+  applied_method: string | null;
+  applied_at: string | null;
+  status_changed_at: string | null;
+  notes: string | null;
+}
+
+export interface SsoOverview {
+  authentik_configured: boolean;
+  authentik_url: string;
+  counts: Record<SsoStatus, number>;
+  items: SsoMigration[];
+}
+
+export interface SsoRequest {
+  redirect_uris: string[];
+  access: string;
+  app_url: string | null;
+  expected_modified_on: string | null;
+}
+
+export interface SsoPlan {
+  method: SsoMethod;
+  can_apply: boolean;
+  checks: ProtectionCheck[];
+  steps: string[];
+  app_steps: string[];
+  groups: string[];
+  redirect_uris: string[];
+  app_url: string | null;
+  host: { connection_id: string; host_id: string; domain: string } | null;
+  modified_on: string | null;
+}
+
+export interface SsoApplyResult {
+  method: SsoMethod;
+  provider: string | null;
+  application: string | null;
+  change_id: string | null;
+  change_status: string | null;
+  message: string | null;
+  migration: SsoMigration;
+}

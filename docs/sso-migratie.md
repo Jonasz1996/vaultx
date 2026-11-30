@@ -1,0 +1,67 @@
+# SSO-migratie: het homelab naar Authentik
+
+Doel: zo weinig mogelijk lokale accounts. Authentik blijft de enige gebruikersdirectory; apps
+melden aan via OpenID Connect, via LDAP (de LDAP-outpost van Authentik, volgende stap) of via
+forward-auth in NPM. Per app blijft er één lokaal **break-glass account** over, voor als
+Authentik niet werkt.
+
+De pagina staat in het menu onder **SSO-migratie** (enkel beheerders van een organisatie).
+
+## Per app
+
+| Kolom | Betekenis |
+| --- | --- |
+| Nu | Hoe de app vandaag aanmeldt: `lokaal`, `OIDC`, `LDAP` of `forward-auth`. VaultX leidt dit af uit de catalogus, de NPM-host en wat VaultX zelf in Authentik aanmaakte. |
+| Doel | De aanbevolen methode, of wat je zelf koos (inclusief `lokaal laten`). |
+| Break-glass | `ontbreekt`, `niet getest`, `getest` of `kluisitem weg`. |
+| Status | `lokaal`, `SSO actief` of `lokaal uitgezet`. |
+
+Aanbevolen methodes:
+
+| App | Methode | Opmerking |
+| --- | --- | --- |
+| Proxmox VE, Proxmox Backup Server | OIDC | OpenID Connect-realm; redirect URI is de basis-URL van de app |
+| OPNsense | LDAP | altijd als laatste |
+| TrueNAS | LDAP | rollen via groepsprivileges |
+| Nginx Proxy Manager, Uptime Kuma, pentest-dashboard | forward-auth | via NPM |
+| Homepage, cssthema | OIDC | |
+| andere apps met OIDC (Grafana, Gitea, Nextcloud, ...) | OIDC | |
+| andere apps | forward-auth | werkt voor elke app achter NPM |
+| Authentik, VaultX | lokaal laten | VaultX heeft een eigen stap |
+
+## Stappen
+
+1. **Break-glass account.** Ontgrendel je kluis (Mijn kluis), open de app op de migratiepagina
+   en klik *Wachtwoord maken en in de kluis bewaren*. De browser maakt een wachtwoord van 28
+   tekens en bewaart het als item `Break-glass: <app>` in je kluis, met het eigen veld
+   `vx:invullen = nee` (de VaultX Invuller vult het dus niet vanzelf in). De server krijgt enkel
+   het id van het item. Maak het account met dat wachtwoord aan in de app (de pagina zegt waar),
+   meld je er mee aan en klik *Ik ben met dit account binnen*.
+2. **Dry-run en omzetten.** *Dry-run* toont wat VaultX in Authentik (en bij forward-auth in NPM)
+   zou doen, en wat het tegenhoudt. Er verandert niets. *Omzetten* doet het daarna echt:
+   - OIDC: een OAuth2/OpenID-provider en applicatie in Authentik (zoals *Automatische login*).
+     *Instellingen tonen* geeft issuer, client ID en secret om in de app in te vullen.
+   - forward-auth: Authentik voor de proxy host in NPM, met controle en automatisch terugzetten
+     (zoals *Beschermen met Authentik*).
+   - LDAP: komt met de LDAP-outpost in de volgende stap.
+3. **In de app zelf.** De pagina toont per app de stappen (bv. de realm in Proxmox).
+4. **Lokaal uitzetten.** Zet in de app de gewone lokale accounts uit en markeer *Lokaal
+   uitgezet*. Het break-glass account blijft.
+
+## Harde regels (ook op de server afgedwongen)
+
+- Nooit omzetten of lokaal uitzetten zonder werkend break-glass account: het kluisitem moet
+  bestaan (niet in de prullenbak) en je moet bevestigd hebben dat het werkt.
+- OPNsense pas als elke andere app die omgezet moet worden, omgezet is (of op `lokaal laten`
+  staat).
+- Forward-auth wordt geweigerd op het domein waarlangs VaultX zelf met de NPM-API praat: zet de
+  NPM-koppeling eerst op het LAN-adres (poort 81).
+- SSH-sleutels vallen buiten deze migratie.
+
+Elke stap staat in de auditlog (`sso_migration.*`).
+
+## Authentik-token
+
+Hetzelfde token als voor *Beschermen met Authentik* en *Automatische login*
+(`VAULTX_AUTHENTIK_API_TOKEN`, rechten in [npm.md](npm.md#6-authentik-kant-automatisch-aanmaken)
+en [autologin.md](autologin.md)). Zonder token kun je break-glass accounts al klaarzetten.

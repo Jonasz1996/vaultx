@@ -122,7 +122,7 @@ function SetupDialog({
   );
 }
 
-function ConfigDialog({ base, onClose }: { base: string; onClose: () => void }) {
+export function ConfigDialog({ base, onClose }: { base: string; onClose: () => void }) {
   const cfg = useQuery({
     queryKey: ["app-login-config", base],
     queryFn: () => api.get<AppLoginConfig>(`${base}/config`),
