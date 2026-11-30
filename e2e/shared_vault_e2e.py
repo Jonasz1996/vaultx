@@ -297,6 +297,17 @@ def main() -> None:
             assert carl.org_key(sync) == key
             assert [carl.dec(c["name"], key) for c in sync["collections"]] == ["Servers"]
 
+            step("Activiteit: wie deed wat, met de namen ontsleuteld in de browser")
+            page.get_by_role("button", name="beheren").click()
+            dialog = page.locator("dialog[open]")
+            dialog.get_by_role("button", name="tonen").click()
+            activity = dialog.locator(".wv-activity")
+            expect(activity).to_contain_text("maakte OPNsense", timeout=30_000)
+            expect(activity).to_contain_text("deelde Wifi")
+            expect(activity).to_contain_text("bevestigde Carl")
+            expect(activity).to_contain_text("maakte collectie Servers")
+            shot(page, "04-activiteit", dialog)
+
             assert not errors, errors
             browser.close()
         step("OK: gedeelde kluis beheerd in de browser en gelezen door een Bitwarden-client")

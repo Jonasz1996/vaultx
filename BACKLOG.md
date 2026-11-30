@@ -16,7 +16,7 @@ Volgorde: klein en meteen bruikbaar eerst, daarna de grotere Bitwarden-functies.
     bevestigen ze allemaal tegelijk (de sleutel wordt nog altijd enkel in de browser versleuteld).
 17. [x] (#94) **Bijlagen bij gedeelde items**: uploaden, downloaden en delen van items met bijlagen
     (sleutel per bijlage met de organisatiesleutel).
-18. [ ] **Audit van gedeelde kluizen**: wie maakte, wijzigde, deelde of verwijderde welk gedeeld item,
+18. [x] (#95) **Audit van gedeelde kluizen**: wie maakte, wijzigde, deelde of verwijderde welk gedeeld item,
     en wie bevestigde welk lid (zonder inhoud), zichtbaar in het auditlog van de organisatie.
 19. [ ] **Rooktest van alle pagina's** in Chromium: elke pagina laadt zonder fouten in de console
     (vangt fouten in het lazy laden en in de Content-Security-Policy).
