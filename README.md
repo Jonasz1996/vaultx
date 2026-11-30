@@ -18,6 +18,7 @@ in Linkwarden).
 - Per app één break-glass account: de browser maakt het wachtwoord en bewaart het versleuteld in je kluis; de server ziet het nooit
 - Omzetten met dry-run vooraf: OIDC-provider en applicatie in Authentik, of forward-auth via NPM; nooit zonder getest break-glass account, OPNsense altijd als laatste
 - LDAP-outpost van Authentik vanuit VaultX: provider, applicatie, bind-account met enkel zoekrecht en outpost in één keer, met compose-fragment, instellingen voor OPNsense/TrueNAS en een testknop voor een LDAP-bind
+- Inloggen in VaultX met je Authentik-account via LDAP (FR-606), naast OIDC, met dezelfde groepensync
 - Zie [docs/sso-migratie.md](docs/sso-migratie.md) en [docs/ldap-outpost.md](docs/ldap-outpost.md)
 
 **NPM volledig beheren**

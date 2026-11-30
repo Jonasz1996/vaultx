@@ -16,6 +16,8 @@ const errors: Record<string, string> = {
 interface Methods {
   authentik: boolean;
   password: boolean;
+  /** FR-606: met je Authentik-account via de LDAP-outpost (naam, wachtwoord, eventueel code). */
+  ldap?: boolean;
   /** Eerst stil bij Authentik proberen (prompt=none): wie daar aangemeld is, zit meteen binnen. */
   silent?: boolean;
   /** Zonder Authentik-sessie meteen naar het aanmelden bij Authentik, zonder knop. */
@@ -147,7 +149,12 @@ function CannotLogIn({ initial, onBack }: { initial: string; onBack: () => void 
       <CopyButton text={result.code} label="Code kopiëren" />
       <p className="small">
         De beheerder voert hiermee op de VaultX-server (als root) dit commando uit. De code werkt één keer en is geldig
-        tot {new Date(result.expires_at).toLocaleString("nl-BE", { dateStyle: "short", timeStyle: "short" })}.
+        tot{" "}
+        {new Date(result.expires_at).toLocaleString("nl-BE", {
+          dateStyle: "short",
+          timeStyle: "short",
+        })}
+        .
       </p>
       <pre className="recovery-command" data-testid="reset-command">
         {command}
@@ -176,6 +183,9 @@ export function LoginPage() {
   const [methods, setMethods] = useState<Methods | null>(null);
   const [login, setLogin] = useState("");
   const [password, setPassword] = useState("");
+  const [code, setCode] = useState("");
+  // Waarmee het formulier inlogt: het VaultX-wachtwoord of je Authentik-account via LDAP.
+  const [viaLdap, setViaLdap] = useState<boolean | null>(null);
   const [pending, setPending] = useState(false);
   const [loginError, setLoginError] = useState<unknown>(null);
   const [step, setStep] = useState<SecondStep | null>(null);
@@ -224,10 +234,30 @@ export function LoginPage() {
     );
   }
 
+  const ldapMode = viaLdap ?? (!!methods.ldap && !methods.password);
+  const showForm = methods.password || !!methods.ldap;
+
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setPending(true);
     setLoginError(null);
+    if (ldapMode) {
+      try {
+        const res = await api.post<{ redirect_url: string }>("/auth/ldap", {
+          login,
+          password,
+          code: code || null,
+          next,
+        });
+        window.location.assign(res.redirect_url);
+      } catch (err) {
+        setLoginError(err);
+        setPassword("");
+        setCode("");
+        setPending(false);
+      }
+      return;
+    }
     try {
       const res = await api.post<{ redirect_url: string } | SecondStep | PasswordChange>("/auth/password", {
         login,
@@ -318,7 +348,9 @@ export function LoginPage() {
             ? "Log in met je VaultX-account of met Authentik."
             : methods.password
               ? "Log in met je VaultX-account."
-              : "Beheeromgeving. Je logt in met je Authentik-account."}
+              : methods.ldap
+                ? "Log in met je Authentik-account."
+                : "Beheeromgeving. Je logt in met je Authentik-account."}
         </p>
         {params.get("logged_out") && <div className="info-box">Je bent uitgelogd.</div>}
         {local && methods.authentik && (methods.silent || methods.auto_redirect) && (
@@ -411,11 +443,33 @@ export function LoginPage() {
             </div>
           </form>
         )}
-        {methods.password && !step && !change && !help && (
+        {showForm && !step && !change && !help && (
           <>
             <form className="form login-form" onSubmit={submit}>
+              {methods.password && methods.ldap && (
+                <div className="segmented" role="tablist" aria-label="Waarmee inloggen">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={!ldapMode}
+                    className={ldapMode ? "btn btn-ghost small" : "btn small"}
+                    onClick={() => (setViaLdap(false), setLoginError(null))}
+                  >
+                    VaultX-account
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={ldapMode}
+                    className={ldapMode ? "btn small" : "btn btn-ghost small"}
+                    onClick={() => (setViaLdap(true), setLoginError(null))}
+                  >
+                    Authentik (LDAP)
+                  </button>
+                </div>
+              )}
               <label className="field">
-                <span>Gebruikersnaam of e-mail</span>
+                <span>{ldapMode ? "Gebruikersnaam in Authentik" : "Gebruikersnaam of e-mail"}</span>
                 <input
                   required
                   autoComplete="username"
@@ -434,21 +488,35 @@ export function LoginPage() {
                   onChange={(e) => setPassword(e.target.value)}
                 />
               </label>
+              {ldapMode && (
+                <label className="field">
+                  <span>Code uit je authenticator-app</span>
+                  <input
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    placeholder="enkel als je MFA gebruikt in Authentik"
+                    value={code}
+                    onChange={(e) => setCode(e.target.value)}
+                  />
+                </label>
+              )}
               <ErrorBox error={loginError} />
               <button className="btn btn-primary btn-wide" disabled={pending}>
                 {pending ? "Bezig…" : "Inloggen"}
               </button>
-              <a
-                className="login-help-link small"
-                href="/login?herstel=1"
-                onClick={(e) => {
-                  e.preventDefault();
-                  setHelp(true);
-                  setLoginError(null);
-                }}
-              >
-                Wachtwoord vergeten of kan je niet inloggen?
-              </a>
+              {!ldapMode && (
+                <a
+                  className="login-help-link small"
+                  href="/login?herstel=1"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    setHelp(true);
+                    setLoginError(null);
+                  }}
+                >
+                  Wachtwoord vergeten of kan je niet inloggen?
+                </a>
+              )}
             </form>
             {methods.authentik && (
               <div className="login-divider">
@@ -459,7 +527,7 @@ export function LoginPage() {
         )}
         {methods.authentik && !step && !change && !help && (
           <a
-            className={methods.password ? "btn btn-wide" : "btn btn-primary btn-wide"}
+            className={showForm ? "btn btn-wide" : "btn btn-primary btn-wide"}
             href={`/auth/login?next=${encodeURIComponent(next)}`}
           >
             Inloggen met Authentik

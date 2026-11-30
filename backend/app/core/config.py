@@ -113,6 +113,15 @@ class Settings(BaseSettings):
     authentik_signing_key: str = "authentik Self-signed Certificate"
     # SSO stap 2: flow waarmee de LDAP-outpost binds controleert (gebruikersnaam + wachtwoord).
     authentik_ldap_bind_flow: str = "default-authentication-flow"
+    # FR-606: inloggen met je Authentik-account via een LDAP-bind op de LDAP-outpost, naast OIDC.
+    # Zonder VAULTX_LDAP_URL gebruikt VaultX de geteste LDAP-outpost van de SSO-migratiepagina.
+    ldap_login_enabled: bool = True
+    ldap_url: str | None = None
+    ldap_base_dn: str | None = None
+    ldap_verify_tls: bool = True
+    # Na zoveel foute LDAP-logins per gebruikersnaam (of IP) even geen pogingen meer.
+    ldap_login_max_failed: int = Field(5, ge=1)
+    ldap_login_lockout_minutes: int = Field(15, ge=1)
 
     # Kluis voor Bitwarden-clients (fase 2)
     vault_enabled: bool = True

@@ -12,6 +12,7 @@ Wat het doet:
      zoals de beheerder dat met de hand doet;
    - de testknop: het bind-account bindt en ziet alice; alice bindt met haar wachtwoord,
      eve wordt geweigerd;
+   - FR-606: alice logt in VaultX in via LDAP en wordt lid van de organisatie (groepensync);
    - weghalen: provider, applicatie, bind-account en outpost zijn weg in Authentik.
 
     cd backend && python ../e2e/ldap_outpost_e2e.py --authentik http://localhost:9000 \\
@@ -204,6 +205,22 @@ def main() -> None:
             assert res["user_ok"] is False, res
             res = admin.post(f"{lbase}/test", json={"username": f"alice-{slug}", "password": "fout"}).json()
             assert res["user_ok"] is False, res
+            step("FR-606: alice logt in VaultX in via LDAP en komt in de organisatie (groepensync)")
+            methods = httpx.get(f"{base}/auth/methods", trust_env=False).json()
+            assert methods["ldap"], methods
+            alice = httpx.Client(base_url=base, trust_env=False, timeout=60, headers=CSRF)
+            r = alice.post("/auth/ldap", json={"login": f"alice-{slug}", "password": PASSWORD})
+            assert r.status_code == 200, r.text
+            me = alice.get("/api/v1/me").raise_for_status().json()
+            assert me["username"] == f"alice-{slug}", me
+            assert [m["organization_id"] for m in me["memberships"]] == [org.json()["id"]], me
+            r = httpx.post(
+                f"{base}/auth/ldap",
+                json={"login": f"alice-{slug}", "password": "fout"},
+                headers=CSRF,
+                trust_env=False,
+            )
+            assert r.status_code == 401, r.text
             health = admin.get(f"{lbase}/deployment").json()["health"]
             assert health, "de outpost meldt zich bij Authentik"
             print(f"    outpost gezien: {health[0].get('hostname')} versie {health[0].get('version')}")
