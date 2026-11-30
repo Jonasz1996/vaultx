@@ -696,3 +696,8 @@ textarea.mono { width: 100%; box-sizing: border-box; }
 /* Bulkacties in de webkluis (backlog 45) */
 .wv-bulk { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 10px; border-bottom: 1px solid var(--border); }
 .wv-bulk .error-box { width: 100%; margin: 0; }
+
+/* Aan de slag (backlog 46) */
+.getting-started { margin-bottom: 14px; }
+.getting-started-steps { margin: 0; padding-left: 0; list-style: none; display: grid; gap: 8px; }
+.getting-started-steps li.done strong { color: var(--muted); text-decoration: line-through; }
