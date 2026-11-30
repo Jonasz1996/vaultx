@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 from uuid import UUID
 
 from sqlalchemy import func, select
@@ -20,6 +20,29 @@ TOKEN_PREFIX = "vxk_"
 MAX_KEYS_PER_USER = 20
 # "Laatst gebruikt" hoeft niet bij elke request naar de database: een dashboard vraagt vaak.
 LAST_USED_RESOLUTION = timedelta(minutes=1)
+# Punt 6 (30/11): elke nieuwe sleutel verloopt. Oude sleutels zonder vervaldatum blijven werken
+# tot je ze intrekt, maar VaultX markeert ze.
+DEFAULT_EXPIRES_DAYS = 90
+MAX_EXPIRES_DAYS = 365
+# Een sleutel die zo lang na het aanmaken nooit gebruikt is, of zo lang niet meer: "ongebruikt".
+NEVER_USED_AFTER = timedelta(days=7)
+UNUSED_AFTER = timedelta(days=90)
+
+
+def key_warnings(key: ApiKey, now: datetime | None = None) -> list[str]:
+    """Wat aan deze sleutel opvalt: geen vervaldatum, verlopen, nooit of lang niet gebruikt."""
+    now = now or utcnow()
+    out = []
+    if key.expires_at is None:
+        out.append("geen vervaldatum")
+    elif key.expires_at <= now:
+        out.append("verlopen")
+    if key.last_used_at is None:
+        if now - key.created_at >= NEVER_USED_AFTER:
+            out.append("nooit gebruikt")
+    elif now - key.last_used_at >= UNUSED_AFTER:
+        out.append(f"{(now - key.last_used_at).days} dagen niet gebruikt")
+    return out
 
 
 def looks_like_api_key(token: str) -> bool:
@@ -39,7 +62,9 @@ class ApiKeyService:
         )
         return list(rows)
 
-    async def create(self, p: Principal, name: str, expires_in_days: int | None) -> tuple[ApiKey, str]:
+    async def create(self, p: Principal, name: str, expires_in_days: int) -> tuple[ApiKey, str]:
+        if not 1 <= expires_in_days <= MAX_EXPIRES_DAYS:
+            raise InvalidOperationError(f"Een sleutel verloopt na 1 tot {MAX_EXPIRES_DAYS} dagen")
         if p.auth_method == "api_key":
             raise InvalidOperationError("Met een API-sleutel kan je geen nieuwe sleutels maken")
         count = await self.db.scalar(
@@ -58,7 +83,7 @@ class ApiKeyService:
             token_hash=hash_token(token),
             prefix=token[:12],
             created_at=utcnow(),
-            expires_at=utcnow() + timedelta(days=expires_in_days) if expires_in_days else None,
+            expires_at=utcnow() + timedelta(days=expires_in_days),
         )
         self.db.add(key)
         await self.db.flush()
@@ -67,7 +92,7 @@ class ApiKeyService:
             p.actor,
             target_type="api_key",
             target_id=key.id,
-            details={"name": key.name, "prefix": key.prefix, "expires_at": str(key.expires_at or "")},
+            details={"name": key.name, "prefix": key.prefix, "expires_at": str(key.expires_at)},
         )
         await self.db.commit()
         return key, token
@@ -106,3 +131,11 @@ class ApiKeyService:
             key.last_used_ip = meta.ip_address
             await self.db.commit()
         return user
+
+    async def flagged(self) -> list[tuple[ApiKey, list[str]]]:
+        """Alle niet-ingetrokken sleutels met een opmerking (voor `doctor`)."""
+        rows = await self.db.scalars(
+            select(ApiKey).where(ApiKey.revoked_at.is_(None)).order_by(ApiKey.created_at)
+        )
+        now = utcnow()
+        return [(k, w) for k in rows if (w := key_warnings(k, now))]
