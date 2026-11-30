@@ -148,7 +148,7 @@ Authentik online komt.
 3. De host aanspreken zoals een bezoeker zonder sessie, via de proxypoort van
    NPM (het controleadres van de koppeling): met Authentik hoort dat een
    doorverwijzing naar Authentik te geven. Een nieuwe provider laadt de outpost
-   na enkele seconden; VaultX probeert tot 30 seconden.
+   na enkele seconden; VaultX probeert tot een minuut.
 4. Mislukt 2 of 3, dan verwijdert VaultX de nieuwe host weer uit NPM en draait
    het de Authentik-kant terug. Lukt verwijderen niet, dan staat de status op
    *Terugzetten mislukt* en zegt het journaal welke host met de hand weg moet.
