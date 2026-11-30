@@ -231,3 +231,8 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+    # Alle stappen zijn geslaagd. Bij het afsluiten van de interpreter crasht soms een C-extensie
+    # (segfault, exit 139) nadat "OK" al gemeld is; os._exit slaat die opruimronde over.
+    sys.stdout.flush()
+    sys.stderr.flush()
+    os._exit(0)
