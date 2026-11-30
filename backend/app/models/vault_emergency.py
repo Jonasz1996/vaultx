@@ -36,6 +36,9 @@ class VaultEmergencyAccess(Base):
     requested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_viewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # view: enkel bekijken; takeover: na goedkeuring een nieuw master password zetten (backlog 37).
+    access_type: Mapped[str] = mapped_column(String(16), default="view", server_default="view")
+    taken_over_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
