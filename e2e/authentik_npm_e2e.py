@@ -234,6 +234,14 @@ def browser_check(proxy: str, shots: Path | None) -> None:
                         page.screenshot(path=str(shots / "fout.png"))
                     raise
                 data = json.loads(page.inner_text("body"))
+                # Net na het beschermen kan de outpost de provider nog aan het laden zijn: dan komt
+                # het verzoek wel door maar nog zonder X-authentik-*-headers. Even opnieuw laden.
+                for _ in range(15):
+                    if data.get("user") is not None:
+                        break
+                    page.wait_for_timeout(2000)
+                    page.reload()
+                    data = json.loads(page.inner_text("body"))
                 assert data["app"] == "ok" and data["user"] == user, data
                 print(f"    {user}: binnen, app ziet X-authentik-username={data['user']}")
             else:
