@@ -16,7 +16,7 @@ dan de grote Bitwarden-functies.
     want na het incident van 23/11 wil je niets stil kwijt.
 39. [x] (#116) **Webinterface sneller laden**: zware bibliotheken (diagrammen, Argon2) pas laden als een
     pagina ze nodig heeft; de waarschuwing over de bundelgrootte bij `npm run build` weg.
-40. [ ] **Toegankelijkheid**: axe-core in de rooktest van alle pagina's; ernstige fouten (labels,
+40. [x] (#117) **Toegankelijkheid**: axe-core in de rooktest van alle pagina's; ernstige fouten (labels,
     contrast, knoppen zonder naam) oplossen.
 41. [ ] **Index op elke foreign key**: een test die ontbrekende indexen vindt en een migratie voor wat
     ontbreekt (verwijderen van gebruikers en organisaties blijft zo snel).

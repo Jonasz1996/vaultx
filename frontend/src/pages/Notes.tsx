@@ -690,7 +690,7 @@ function Workspace({ userKey }: { userKey: UserKey }) {
 
   return (
     <div className="notes-app">
-      <aside className="notes-side">
+      <aside className="notes-side" aria-label="Notities zoeken en kiezen">
         <div className="notes-side-actions">
           <button className="btn btn-primary" onClick={newNote} title="Nieuwe notitie">
             + Nieuw

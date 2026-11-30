@@ -29,13 +29,13 @@ export function Layout() {
   const { data: me } = useMe();
   return (
     <div className="shell">
-      <aside className="sidebar">
+      <aside className="sidebar" aria-label="Hoofdmenu">
         <div className="brand">
           <img src="/favicon.svg" alt="" width={28} height={28} />
           <span>VaultX</span>
           <small>admin</small>
         </div>
-        <nav>
+        <nav aria-label="Pagina's">
           {nav
             .filter((n) => !n.adminOnly || me?.is_admin)
             .map((n) => (

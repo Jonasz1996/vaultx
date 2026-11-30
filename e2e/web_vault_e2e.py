@@ -30,6 +30,7 @@ from playwright.sync_api import Page, expect, sync_playwright
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "e2e"))
 
+from a11y import check as a11y_check  # noqa: E402
 from notes_e2e import BACKEND, DB, FRONTEND, free_port, step, wait_http  # noqa: E402
 
 from app.services import totp  # noqa: E402
@@ -235,6 +236,7 @@ def main() -> None:
             valid = {totp.code_at(TOTP_SECRET, time.time() + d) for d in (-30, 0, 30)}
             assert shown in valid, (shown, valid)
             shot(page, "01-item-bekijken")
+            a11y_check(page, "webkluis: item bekijken")
 
             step("Wachtwoord wijzigen met de generator")
             detail.get_by_role("button", name="Bewerken").click()
@@ -250,6 +252,7 @@ def main() -> None:
             new_pw = page.get_by_label("Wachtwoord", exact=True).input_value()
             assert len(new_pw) == 20, new_pw
             shot(page, "02-bewerken")
+            a11y_check(page, "webkluis: item bewerken met generator")
             page.get_by_role("button", name="Opslaan").click()
             expect(detail.get_by_role("button", name="Bewerken")).to_be_visible(timeout=30_000)
             expect(detail.get_by_role("button", name=re.compile("Wachtwoordgeschiedenis"))).to_be_visible()
@@ -265,6 +268,7 @@ def main() -> None:
             page.get_by_role("button", name="+ map").click()
             dialog = page.locator("dialog[open]")
             dialog.get_by_label("Naam").fill("Thuis")
+            a11y_check(page, "webkluis: map maken")
             dialog.get_by_role("button", name="Opslaan").click()
             expect(page.locator(".wv-nav button", has_text="Thuis")).to_be_visible()
 

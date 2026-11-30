@@ -41,7 +41,7 @@ export function VaultPage({ tab = "items" }: { tab?: "items" | "settings" }) {
         <Enroll s={s} onDone={refresh} />
       ) : (
         <>
-          <nav className="page-tabs">
+          <nav className="page-tabs" aria-label="Onderdelen van Mijn kluis">
             <NavLink to="/vault" end>
               Items
             </NavLink>

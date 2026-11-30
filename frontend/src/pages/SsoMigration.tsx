@@ -744,7 +744,9 @@ export function SsoMigrationPage() {
                   <th>Doel</th>
                   <th>Break-glass</th>
                   <th>Status</th>
-                  <th />
+                  <th>
+                    <span className="sr-only">Acties</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>

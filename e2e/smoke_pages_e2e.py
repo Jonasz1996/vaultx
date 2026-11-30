@@ -5,6 +5,10 @@ rechtstreeks (zoals na een herlaadbeurt of een bladwijzer) en daarna via de zijb
 een JavaScript-fout, een fout in de console (ook Content-Security-Policy), een API-antwoord 5xx
 of een pagina zonder titel. Vangt zo fouten in het lazy laden van pagina's en in de CSP.
 
+Per pagina draait ook axe-core (toegankelijkheid, backlog 40): een overtreding met impact
+"serious" of "critical" (knop zonder naam, veld zonder label, te weinig contrast, ...) laat de
+test falen. ``E2E_AXE_REPORT=1`` toont alle overtredingen zonder te falen.
+
     cd frontend && npm ci && npm run build && cd ..
     VAULTX_DATABASE_URL=postgresql+psycopg://vaultx:vaultx@localhost:5432/vaultx_e2e \\
       python e2e/smoke_pages_e2e.py [map-voor-screenshots]
@@ -22,10 +26,10 @@ from playwright.sync_api import expect, sync_playwright
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "e2e"))
 
+from a11y import problems as a11y_problems  # noqa: E402
 from notes_e2e import BACKEND, DB, FRONTEND, free_port, step, wait_http  # noqa: E402
 
 CSRF = {"X-VaultX-CSRF": "1"}
-
 
 def main() -> None:
     shots = Path(sys.argv[1]) if len(sys.argv) > 1 else None
@@ -97,6 +101,14 @@ def main() -> None:
             )
             page.on("dialog", lambda d: d.dismiss())
 
+            step("Loginpagina en een onbekende Send-link, nog niet ingelogd")
+            a11y: list[str] = []
+            for route in ("/login", "/#/send/onbekend/sleutel"):
+                page.goto(f"{ui}{route}")
+                expect(page.locator("h1").first).to_be_visible(timeout=30_000)
+                page.wait_for_load_state("networkidle")
+                a11y += a11y_problems(page, route)
+
             step("Inloggen als instantiebeheerder, organisatie met team en app")
             fake.next_claims = {
                 "sub": "jonas",
@@ -147,12 +159,14 @@ def main() -> None:
                 "/toegang",
                 "/mijn-apps",
             ]
+            report = os.environ.get("E2E_AXE_REPORT") == "1"
             for route in routes:
                 step(f"Rechtstreeks: {route}")
                 where["url"] = route
                 page.goto(f"{ui}{route}")
                 expect(page.locator("main h1").first).to_be_visible(timeout=30_000)
                 page.wait_for_load_state("networkidle")
+                a11y += a11y_problems(page, route)
                 if shots:
                     name = route.strip("/").replace("/", "_")[:60] or "dashboard"
                     page.screenshot(path=str(shots / f"{name}.png"))
@@ -171,6 +185,10 @@ def main() -> None:
                 page.wait_for_load_state("networkidle")
 
             assert not problems, "\n".join(problems)
+            if report:
+                print("\n".join(a11y) or "Geen overtredingen")
+            else:
+                assert not a11y, "Toegankelijkheid:\n" + "\n".join(a11y)
             browser.close()
         step(f"OK: {len(routes)} pagina's rechtstreeks en {len(hrefs)} via de zijbalk, zonder fouten")
     finally:

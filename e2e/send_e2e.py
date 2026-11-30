@@ -30,6 +30,7 @@ from playwright.sync_api import Page, expect, sync_playwright
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "e2e"))
 
+from a11y import check as a11y_check  # noqa: E402
 from notes_e2e import BACKEND, DB, FRONTEND, free_port, step, wait_http  # noqa: E402
 from shared_vault_e2e import PASSWORD, Bob, login  # noqa: E402
 
@@ -205,6 +206,7 @@ def main() -> None:
             assert link.startswith(f"{ui}/#/send/"), link
             expect(dialog.get_by_text("Router admin")).to_be_visible()
             shot(owner_page, "05-send-in-webkluis")
+            a11y_check(owner_page, "Sends in de webkluis")
 
             page.goto(link)
             page.get_by_label("Wachtwoord van de Send").fill("kelder")
@@ -239,6 +241,7 @@ def main() -> None:
             with open(download.path(), "rb") as fh:
                 assert fh.read() == b"offerte 2026: 1234 euro"
             shot(page, "07-bestand-gedownload")
+            a11y_check(page, "publieke Send-pagina")
             sends = httpx.get(f"{api}/api/sends", headers=jonas.headers).json()["data"]
             offerte = next(s for s in sends if s["type"] == 1)
             assert offerte["accessCount"] == 1, offerte
