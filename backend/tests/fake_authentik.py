@@ -21,6 +21,14 @@ AUTH_FLOW = "ae0cb0b8-b9ac-4dd8-8916-2fc4f600a445"
 INVALIDATION_FLOW = "da930ee2-174b-4553-a8e8-279d17c1fe70"
 
 
+STAGE_COMPONENTS = {
+    "identification": "ak-stage-identification-form",
+    "password": "ak-stage-password-form",
+    "authenticator/validate": "ak-stage-authenticator-validate-form",
+    "user_login": "ak-stage-user-login-form",
+}
+
+
 def _page(results: list[dict[str, Any]]) -> dict[str, Any]:
     return {"pagination": {"next": 0, "count": len(results)}, "results": results}
 
@@ -67,6 +75,28 @@ class FakeAuthentik:
         self.object_permissions: list[dict[str, Any]] = []
         self.roles: dict[str, dict[str, Any]] = {}
         self.service_connections: list[dict[str, Any]] = []
+        # MFA op de LDAP-outpost: de standaardflow heeft een MFA-stap die overslaat zonder authenticator.
+        self.stages: dict[str, dict[str, Any]] = {}
+        self.flow_bindings: list[dict[str, Any]] = []
+        self.policies: dict[str, dict[str, Any]] = {}
+        validate = {
+            "pk": str(uuid.uuid4()),
+            "kind": "authenticator/validate",
+            "component": STAGE_COMPONENTS["authenticator/validate"],
+            "name": "default-authentication-mfa-validation",
+            "device_classes": ["static", "totp", "webauthn", "duo"],
+            "not_configured_action": "skip",
+        }
+        self.stages[validate["pk"]] = validate
+        self.flow_bindings.append(
+            {
+                "pk": str(uuid.uuid4()),
+                "target": self.flows["default-authentication-flow"],
+                "stage": validate["pk"],
+                "order": 30,
+                "stage_obj": {"pk": validate["pk"], "component": validate["component"]},
+            }
+        )
         self.transport = httpx.MockTransport(self._handle)
 
     # ------------------------------------------------------------ hulp voor tests
@@ -240,8 +270,22 @@ class FakeAuthentik:
             return httpx.Response(201, json=p)
         if ml := re.fullmatch(r"/providers/ldap/(\d+)/", path):
             pk = int(ml.group(1))
-            if pk not in self.providers or self.providers[pk]["type"] != "ldap" or m != "DELETE":
+            if (
+                pk not in self.providers
+                or self.providers[pk]["type"] != "ldap"
+                or m not in ("GET", "PATCH", "DELETE")
+            ):
                 return httpx.Response(404, json={"detail": "No LDAPProvider matches the given query."})
+            if m == "GET":
+                return httpx.Response(200, json=self.providers[pk])
+            if m == "PATCH":
+                body = self._json(request)
+                if "authorization_flow" in body and body["authorization_flow"] not in self.flows.values():
+                    return httpx.Response(
+                        400, json={"authorization_flow": ["Invalid pk - object does not exist."]}
+                    )
+                self.providers[pk].update(body)
+                return httpx.Response(200, json=self.providers[pk])
             del self.providers[pk]
             for o in self.outposts.values():
                 o["providers"] = [x for x in o["providers"] if x != pk]
@@ -309,6 +353,66 @@ class FakeAuthentik:
                     return httpx.Response(400, json={"providers": ["Invalid pk - object does not exist."]})
                 o["providers"] = providers
             return httpx.Response(200, json=o)
+        # MFA op de LDAP-outpost: flows, stages, flow-bindings en expressiebeleid.
+        if path == "/flows/instances/" and m == "POST":
+            body = self._json(request)
+            if body["slug"] in self.flows:
+                return httpx.Response(400, json={"slug": ["flow with this slug already exists."]})
+            pk = str(uuid.uuid4())
+            self.flows[body["slug"]] = pk
+            return httpx.Response(201, json={"pk": pk, **body})
+        if mf := re.fullmatch(r"/flows/instances/([^/]+)/", path):
+            if m != "DELETE" or self.flows.get(mf.group(1)) is None:
+                return httpx.Response(404, json={"detail": "No Flow matches the given query."})
+            pk = self.flows.pop(mf.group(1))
+            self.flow_bindings = [b for b in self.flow_bindings if b["target"] != pk]
+            return httpx.Response(204)
+        if path == "/flows/bindings/" and m == "GET":
+            found = sorted(
+                (b for b in self.flow_bindings if b["target"] == q.get("target")), key=lambda b: b["order"]
+            )
+            return httpx.Response(200, json=_page(found))
+        if path == "/flows/bindings/" and m == "POST":
+            body = self._json(request)
+            stage = self.stages.get(body["stage"])
+            if body["target"] not in self.flows.values() or stage is None:
+                return httpx.Response(400, json={"stage": ["Invalid pk - object does not exist."]})
+            b = {
+                "pk": str(uuid.uuid4()),
+                **body,
+                "stage_obj": {"pk": stage["pk"], "component": stage["component"]},
+            }
+            self.flow_bindings.append(b)
+            return httpx.Response(201, json=b)
+        if ms := re.fullmatch(
+            r"/stages/(identification|password|authenticator/validate|user_login)/(?:([^/]+)/)?", path
+        ):
+            kind, spk = ms.group(1), ms.group(2)
+            if spk is None and m == "POST":
+                body = self._json(request)
+                if any(x["name"] == body["name"] for x in self.stages.values()):
+                    return httpx.Response(400, json={"name": ["stage with this name already exists."]})
+                st = {"pk": str(uuid.uuid4()), "kind": kind, "component": STAGE_COMPONENTS[kind], **body}
+                self.stages[st["pk"]] = st
+                return httpx.Response(201, json=st)
+            st = self.stages.get(spk or "")
+            if st is None or st["kind"] != kind:
+                return httpx.Response(404, json={"detail": "No Stage matches the given query."})
+            if m == "DELETE":
+                del self.stages[spk]
+                self.flow_bindings = [b for b in self.flow_bindings if b["stage"] != spk]
+                return httpx.Response(204)
+            return httpx.Response(200, json=st)
+        if path == "/policies/expression/" and m == "POST":
+            body = self._json(request)
+            pol = {"pk": str(uuid.uuid4()), **body}
+            self.policies[pol["pk"]] = pol
+            return httpx.Response(201, json=pol)
+        if mp2 := re.fullmatch(r"/policies/expression/([^/]+)/", path):
+            if m != "DELETE" or self.policies.pop(mp2.group(1), None) is None:
+                return httpx.Response(404, json={"detail": "No ExpressionPolicy matches the given query."})
+            self.bindings = [b for b in self.bindings if b.get("policy") != mp2.group(1)]
+            return httpx.Response(204)
         if path == "/flows/instances/" and m == "GET":
             slug = q.get("slug")
             found = [{"pk": pk, "slug": s} for s, pk in self.flows.items() if s == slug]

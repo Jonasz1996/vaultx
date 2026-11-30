@@ -235,6 +235,42 @@ class AuthentikClient:
     async def delete_ldap_provider(self, pk: int) -> None:
         await self._request("DELETE", f"/providers/ldap/{int(pk)}/")
 
+    async def ldap_provider(self, pk: int) -> dict[str, Any]:
+        return await self._request("GET", f"/providers/ldap/{pk}/")
+
+    async def set_ldap_provider_flow(self, pk: int, flow_pk: str) -> dict[str, Any]:
+        return await self._request("PATCH", f"/providers/ldap/{pk}/", json={"authorization_flow": flow_pk})
+
+    async def flow_bindings(self, flow_pk: str) -> list[dict[str, Any]]:
+        return await self._list("/flows/bindings/", {"target": flow_pk, "ordering": "order"})
+
+    async def create_flow(self, body: dict[str, Any]) -> dict[str, Any]:
+        return await self._request("POST", "/flows/instances/", json=body)
+
+    async def delete_flow(self, slug: str) -> None:
+        await self._request("DELETE", f"/flows/instances/{slug}/")
+
+    async def create_flow_binding(self, body: dict[str, Any]) -> dict[str, Any]:
+        return await self._request("POST", "/flows/bindings/", json=body)
+
+    async def stage(self, kind: str, pk: str) -> dict[str, Any]:
+        return await self._request("GET", f"/stages/{kind}/{pk}/")
+
+    async def create_stage(self, kind: str, body: dict[str, Any]) -> dict[str, Any]:
+        return await self._request("POST", f"/stages/{kind}/", json=body)
+
+    async def delete_stage(self, kind: str, pk: str) -> None:
+        await self._request("DELETE", f"/stages/{kind}/{pk}/")
+
+    async def create_expression_policy(self, body: dict[str, Any]) -> dict[str, Any]:
+        return await self._request("POST", "/policies/expression/", json=body)
+
+    async def delete_expression_policy(self, pk: str) -> None:
+        await self._request("DELETE", f"/policies/expression/{pk}/")
+
+    async def create_policy_binding(self, body: dict[str, Any]) -> dict[str, Any]:
+        return await self._request("POST", "/policies/bindings/", json=body)
+
     async def ldap_outposts(self) -> list[dict[str, Any]]:
         return await self._list("/outposts/instances/", {"type": "ldap"})
 

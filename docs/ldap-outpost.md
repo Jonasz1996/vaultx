@@ -111,6 +111,60 @@ Rechten lopen in Authentik via rollen: VaultX maakt per organisatie een rol
 alleen het bind-account in die rol. Gebruik je een token van een beheerder, dan heb je deze lijst
 niet nodig.
 
+## MFA op de LDAP-outpost
+
+De provider die VaultX maakt, heeft MFA-ondersteuning aan. Of een tweede factor ook *verplicht*
+is, bepaalt de bindflow. De standaardflow van Authentik vraagt enkel een tweede factor aan wie al
+een authenticator heeft; wie er geen heeft, bindt met enkel het wachtwoord. De kaart toont onder
+*Tweede factor bij LDAP-login* hoe het nu staat: **geen**, **optioneel** of **verplicht**, en of dat
+met een code, een Duo-push of allebei werkt.
+
+Zo log je in op een LDAP-app:
+
+- **Code**: wachtwoord, puntkomma, de 6 cijfers uit je authenticator-app: `wachtwoord;123456`.
+  Een herstelcode van Authentik werkt ook.
+- **Push (Duo)**: enkel het wachtwoord; Authentik stuurt een push die je goedkeurt.
+- WebAuthn/FIDO2 kan niet over LDAP.
+
+*MFA verplicht maken…* toont eerst wat VaultX doet en maakt dan na *Ja* een eigen flow
+`vaultx-ldap-mfa-<organisatie>`: identificatie, wachtwoord (ook app-wachtwoorden), authenticatorcontrole
+(code, herstelcode of Duo; zonder authenticator: geweigerd) en aanmelden. Het bind-account van VaultX
+is een serviceaccount en slaat de authenticatorcontrole over (expressiebeleid
+`vaultx-ldap-mfa-<organisatie>-geen-serviceaccounts`); anders zou de bewaking falen. Mislukt een
+stap, dan ruimt VaultX alles weer op en blijft de oude flow staan.
+
+Let op: wie in Authentik nog geen authenticator heeft, kan daarna niet meer via LDAP inloggen. Zet
+eerst een authenticator op in Authentik (*Instellingen > MFA-apparaten*). Het break-glass account
+van de app blijft werken.
+
+*Vorige flow terugzetten* zet de flow van daarvoor terug en verwijdert de flow, de stappen en het
+beleid van VaultX. *Weghalen* van de outpost ruimt ze ook op.
+
+De invuller vult `wachtwoord;code` zelf in (zie [invuller.md](invuller.md), LDAP-apps).
+
+Extra rechten voor het VaultX-serviceaccount:
+
+```
+authentik_providers_ldap.change_ldapprovider
+authentik_flows.view_flow
+authentik_flows.add_flow
+authentik_flows.delete_flow
+authentik_flows.view_flowstagebinding
+authentik_flows.add_flowstagebinding
+authentik_stages_identification.add_identificationstage
+authentik_stages_identification.delete_identificationstage
+authentik_stages_password.add_passwordstage
+authentik_stages_password.delete_passwordstage
+authentik_stages_authenticator_validate.view_authenticatorvalidatestage
+authentik_stages_authenticator_validate.add_authenticatorvalidatestage
+authentik_stages_authenticator_validate.delete_authenticatorvalidatestage
+authentik_stages_user_login.add_userloginstage
+authentik_stages_user_login.delete_userloginstage
+authentik_policies_expression.add_expressionpolicy
+authentik_policies_expression.delete_expressionpolicy
+authentik_policies.add_policybinding
+```
+
 ## Weghalen
 
 *Weghalen* verwijdert outpost, bind-account, applicatie en provider in Authentik. Draaide de
