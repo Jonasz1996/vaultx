@@ -24,7 +24,7 @@ Werkvolgorde: 2 en 4 eerst (klein, meteen bruikbaar), dan 3, dan 1 (groot: Bitwa
    (`pveum`/API-gebruikers, enkel realm `pve`), OPNsense (lokale gebruikers). Nieuw wachtwoord
    in de browser maken, eerst in de kluis bewaren (vorige versie blijft), dan in de app zetten,
    dan testen; bij een fout terug.
-4. [ ] **Noodkit**: versleutelde export op papier of USB. Een PDF/HTML-pagina met de
+4. [x] **Noodkit** (#77): versleutelde export op papier of USB. Een PDF/HTML-pagina met de
    herstelgegevens en een versleuteld exportbestand (Bitwarden-formaat, met een eigen
    wachtwoord), plus uitleg hoe je terugzet zonder VaultX.
 

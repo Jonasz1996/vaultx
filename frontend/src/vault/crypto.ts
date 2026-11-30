@@ -331,3 +331,52 @@ export async function createVaultKeys(
     private_key: await encryptType2(pkcs8, userKey),
   };
 }
+
+/**
+ * Bitwarden-export "met wachtwoord beveiligd" (noodkit): PBKDF2-SHA256(wachtwoord, salt) -> HKDF
+ * "enc"/"mac" -> 64 bytes, en daarmee de JSON-export als EncString type 2. Dit bestand kan je
+ * importeren in VaultX, Bitwarden en Vaultwarden, ook zonder deze server.
+ */
+export async function encryptExport(plainJson: string, password: string, iterations = PBKDF2_ITERATIONS): Promise<string> {
+  if (!password) throw new Error("Geef een wachtwoord voor de export.");
+  const salt = toB64(globalThis.crypto.getRandomValues(new Uint8Array(16)));
+  const master = await pbkdf2(enc.encode(password), enc.encode(salt), iterations);
+  const key = concat(await hkdfExpand32(master, "enc"), await hkdfExpand32(master, "mac"));
+  try {
+    const validation = await encryptType2(enc.encode(globalThis.crypto.randomUUID()), key);
+    const data = await encryptType2(enc.encode(plainJson), key);
+    return JSON.stringify(
+      {
+        encrypted: true,
+        passwordProtected: true,
+        salt,
+        kdfType: 0,
+        kdfIterations: iterations,
+        kdfMemory: null,
+        kdfParallelism: null,
+        encKeyValidation_DO_NOT_EDIT: validation,
+        data,
+      },
+      null,
+      2,
+    );
+  } finally {
+    master.fill(0);
+    key.fill(0);
+  }
+}
+
+/** Een export met wachtwoord weer openen (controle na het maken, en voor tests). */
+export async function decryptExport(fileJson: string, password: string): Promise<string> {
+  const f = JSON.parse(fileJson) as { salt: string; kdfType: number; kdfIterations: number; encKeyValidation_DO_NOT_EDIT: string; data: string };
+  if (f.kdfType !== 0) throw new Error("Enkel PBKDF2-exports worden hier ondersteund.");
+  const master = await pbkdf2(enc.encode(password), enc.encode(f.salt), f.kdfIterations);
+  const key = concat(await hkdfExpand32(master, "enc"), await hkdfExpand32(master, "mac"));
+  try {
+    await decryptType2(f.encKeyValidation_DO_NOT_EDIT, key);
+    return new TextDecoder().decode(await decryptType2(f.data, key));
+  } finally {
+    master.fill(0);
+    key.fill(0);
+  }
+}
