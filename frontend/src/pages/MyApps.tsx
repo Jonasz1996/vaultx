@@ -2,6 +2,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { api } from "../api/client";
+import { RequestAccess, type Requestable } from "../components/accessRequests";
 import { Badge, Empty, ErrorBox, Loading, PageHeader } from "../components/ui";
 
 interface MyApp {
@@ -20,6 +21,7 @@ interface MyApps {
   error: string | null;
   linked: boolean;
   apps: MyApp[];
+  requestable: Requestable[];
 }
 
 const LOGIN: Record<MyApp["login"], { label: string; tone: "good" | "neutral" | "warn" }> = {
@@ -89,6 +91,7 @@ export function MyAppsPage() {
           ))}
         </div>
       )}
+      <RequestAccess apps={d.requestable} />
     </>
   );
 }

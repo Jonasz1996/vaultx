@@ -50,3 +50,16 @@ class MyAppsOut(BaseModel):
     error: str | None
     linked: bool = Field(description="VaultX vond je Authentik-gebruiker (via je OIDC-login)")
     apps: list[MyAppOut]
+    requestable: list["RequestableOut"] = Field(
+        default_factory=list, description="Apps waar je toegang kan vragen"
+    )
+
+
+class RequestableOut(BaseModel):
+    application_id: UUID
+    organization_name: str
+    name: str
+    pending: bool
+
+
+MyAppsOut.model_rebuild()
