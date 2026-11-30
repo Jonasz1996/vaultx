@@ -9,7 +9,32 @@ async def test_health(make_client):
 async def test_ready_checks_database(make_client):
     c = await make_client()
     r = await c.get("/health/ready")
-    assert r.json() == {"status": "ok", "database": "up"}
+    assert r.status_code == 200
+    assert {k: r.json()[k] for k in ("status", "database", "migrations")} == {
+        "status": "ok",
+        "database": "up",
+        "migrations": "ok",
+    }
+
+
+def test_migration_state():
+    from app.services.doctor import known_migrations, migration_state
+
+    heads, known = known_migrations()
+    older = next(iter(known - heads))
+    assert migration_state(set(heads)) == "ok"
+    assert migration_state({older}) == "behind"
+    assert migration_state({"9999_van_een_nieuwere_versie"}) == "ahead"
+    assert migration_state(set()) == "none"
+
+
+async def test_ready_is_503_while_schema_is_behind(make_client, monkeypatch):
+    from app.api import health
+
+    monkeypatch.setattr(health, "migration_state", lambda current: "behind")
+    c = await make_client()
+    r = await c.get("/health/ready")
+    assert r.status_code == 503 and r.json()["migrations"] == "behind" and r.json()["expected"]
 
 
 async def test_openapi_available(make_client):

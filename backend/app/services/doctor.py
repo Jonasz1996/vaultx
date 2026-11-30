@@ -15,6 +15,7 @@ nooit in de uitvoer.
 
 from __future__ import annotations
 
+import functools
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -46,10 +47,34 @@ class Finding:
         return asdict(self)
 
 
-def migration_heads() -> set[str]:
+def _script() -> ScriptDirectory:
     cfg = Config(str(BACKEND_DIR / "alembic.ini"))
     cfg.set_main_option("script_location", str(BACKEND_DIR / "alembic"))
-    return set(ScriptDirectory.from_config(cfg).get_heads())
+    return ScriptDirectory.from_config(cfg)
+
+
+def migration_heads() -> set[str]:
+    return set(_script().get_heads())
+
+
+@functools.cache
+def known_migrations() -> tuple[frozenset[str], frozenset[str]]:
+    """(heads, alle revisies die deze code kent); één keer per proces gelezen."""
+    script = _script()
+    return frozenset(script.get_heads()), frozenset(r.revision for r in script.walk_revisions())
+
+
+def migration_state(current: set[str]) -> str:
+    """ok: op de nieuwste; behind: de database moet nog bijgewerkt worden; ahead: de database is al
+    nieuwer dan deze code (normaal tijdens een rollende update); none: geen schema."""
+    heads, known = known_migrations()
+    if not current:
+        return "none"
+    if current == heads:
+        return "ok"
+    if current <= known:
+        return "behind"
+    return "ahead"
 
 
 async def _database(db: AsyncSession, heads: set[str]) -> list[Finding]:
