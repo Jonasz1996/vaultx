@@ -9,9 +9,17 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import NotFoundError
-from app.models import AuditLog, ConfigExport, LdapSetup, Organization, UserSession
+from app.models import (
+    AuditLog,
+    ConfigExport,
+    DiscoveredHost,
+    LdapSetup,
+    Organization,
+    UserSession,
+)
 from app.repositories import AuditRepository, OrganizationRepository, TeamRepository, UserRepository
 from app.schemas.audit import DashboardOut, DashboardWarning
+from app.services.app_monitor import alerting, vaultx_protected
 from app.services.audit import AuditService, VerifyResult
 from app.services.principal import Principal
 
@@ -120,7 +128,7 @@ class AuditQueryService:
         )
 
     async def _warnings(self, org_ids: list[UUID] | None) -> list[DashboardWarning]:
-        """Wat nu aandacht vraagt: een LDAP-outpost die niet antwoordt."""
+        """Wat nu aandacht vraagt: LDAP-outpost, apps achter NPM, nachtelijke export."""
         q = (
             select(LdapSetup, Organization.name)
             .join(Organization, Organization.id == LdapSetup.organization_id)
@@ -140,6 +148,7 @@ class AuditQueryService:
             )
             for s, name in (await self.db.execute(q)).all()
         ]
+        out += await self._host_warnings(org_ids)
         if org_ids is None:  # enkel instantiebeheerders
             last = await self.db.scalar(
                 select(ConfigExport)
@@ -157,4 +166,46 @@ class AuditQueryService:
                         link="/config-exports",
                     )
                 )
+        return out
+
+    async def _host_warnings(self, org_ids: list[UUID] | None) -> list[DashboardWarning]:
+        out: list[DashboardWarning] = []
+        # Gedrift: VaultX zette Authentik voor de host, de NPM-sync ziet geen forward-auth meer.
+        drift = select(DiscoveredHost).where(
+            DiscoveredHost.removed_at.is_(None),
+            DiscoveredHost.ignored.is_(False),
+            DiscoveredHost.forward_auth.is_(False),
+        )
+        down = select(DiscoveredHost).where(alerting()).order_by(DiscoveredHost.check_failing_since)
+        if org_ids is not None:
+            drift = drift.where(DiscoveredHost.organization_id.in_(org_ids))
+            down = down.where(DiscoveredHost.organization_id.in_(org_ids))
+        candidates = list((await self.db.scalars(drift)).all())
+        drifted = await vaultx_protected(self.db, candidates)
+        for h in (h for h in candidates if h.id in drifted):
+            out.append(
+                DashboardWarning(
+                    kind="host_drift",
+                    organization_id=h.organization_id,
+                    message=f"{h.primary_domain}: de Authentik-bescherming van VaultX staat niet meer in NPM "
+                    "(aangepast buiten VaultX?). De app is zonder Authentik bereikbaar.",
+                    link=f"/catalog/{h.organization_id}/{h.application_id}" if h.application_id else None,
+                )
+            )
+        failing = list((await self.db.scalars(down)).all())
+        still_protected = await vaultx_protected(
+            self.db, [h for h in failing if h.check_kind == "unprotected"]
+        )
+        for h in failing:
+            if h.id in drifted or (h.check_kind == "unprotected" and h.id not in still_protected):
+                continue
+            out.append(
+                DashboardWarning(
+                    kind=f"host_{h.check_kind}",
+                    organization_id=h.organization_id,
+                    message=f"{h.primary_domain}: {h.check_message}",
+                    since=h.check_failing_since,
+                    link=f"/catalog/{h.organization_id}/{h.application_id}" if h.application_id else None,
+                )
+            )
         return out

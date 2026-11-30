@@ -171,6 +171,13 @@ class DiscoveredHost(Base):
     first_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Bereikbaarheidscontrole (F5, services/app_monitor.py); een sync raakt dit niet aan.
+    check_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    check_ok: Mapped[bool | None] = mapped_column(Boolean)
+    check_kind: Mapped[str | None] = mapped_column(String(20))  # ok | down | error | unprotected
+    check_message: Mapped[str | None] = mapped_column(Text)
+    check_failures: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    check_failing_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     connection = relationship("NpmConnection", back_populates="hosts")
     application = relationship("Application", back_populates="hosts")

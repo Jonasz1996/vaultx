@@ -413,6 +413,10 @@ export interface ApplicationHost {
   forward_auth: boolean;
   warnings: DetectionWarning[];
   removed_at: string | null;
+  check_at?: string | null;
+  check_ok?: boolean | null;
+  check_message?: string | null;
+  check_failing_since?: string | null;
 }
 
 export interface Application {

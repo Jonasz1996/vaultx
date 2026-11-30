@@ -34,6 +34,7 @@ from app.models import (
     Application,
     AppLogin,
     LdapSetup,
+    NpmChange,
     NpmChangeStatus,
     NpmConnection,
     SsoMethod,
@@ -43,6 +44,7 @@ from app.models import (
 )
 from app.repositories import ApplicationRepository, OrganizationRepository
 from app.services.app_login import AppLoginService, LoginRequest
+from app.services.app_monitor import vaultx_protected
 from app.services.audit import AuditService
 from app.services.npm_protect import Check
 from app.services.npm_write import NpmWriteService
@@ -715,6 +717,35 @@ class SsoMigrationService:
         await self.db.commit()
         return plan
 
+    async def _note_already_open(self, p: Principal, org_id: UUID, app: Application) -> None:
+        """De Authentik-config was al weg uit NPM (buiten VaultX). Leg in het NPM-journaal vast dat de
+        host bewust zonder Authentik hoort, zodat de bewaking hem niet meer als gedrift meldt."""
+        hosts = [h for h in live_hosts(app) if not h.forward_auth]
+        now = datetime.now(UTC)
+        for h in hosts:
+            if h.id not in await vaultx_protected(self.db, [h]):
+                continue
+            self.db.add(
+                NpmChange(
+                    organization_id=org_id,
+                    connection_id=h.connection_id,
+                    host_id=h.id,
+                    npm_id=h.npm_id,
+                    domain=h.primary_domain[:255],
+                    action="unprotect",
+                    status=NpmChangeStatus.applied.value,
+                    verified=False,
+                    actor_user_id=p.user.id,
+                    actor_label=p.actor.label,
+                    before={},
+                    after={},
+                    message="Geen Authentik-config meer in NPM (buiten VaultX weggehaald); SSO terugdraaien "
+                    "legde enkel vast dat de host zonder Authentik hoort. Er veranderde niets in NPM.",
+                    created_at=now,
+                    finished_at=now,
+                )
+            )
+
     async def rollback(self, p: Principal, org_id: UUID, app_id: UUID) -> dict[str, Any]:
         """SSO voor één app terugdraaien: de Authentik-kant (of de NPM-config) weg, status lokaal."""
         plan = await self.rollback_preview(p, org_id, app_id)
@@ -756,6 +787,8 @@ class SsoMigrationService:
                     f"NPM-wijziging niet gelukt ({change.status}): {change.message or 'zie het NPM-journaal'}"
                 )
         app = await self._app(p, org_id, app_id, "rollback")
+        if plan.method == SsoMethod.forward_auth.value and not plan.host:
+            await self._note_already_open(p, org_id, app)
         m = await self._record(app)
         previous = m.status
         m.status = SsoStatus.local.value

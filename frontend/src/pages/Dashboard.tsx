@@ -48,7 +48,7 @@ export function DashboardPage() {
       {data.warnings.length > 0 && (
         <div className="warn-box">
           {data.warnings.map((w) => (
-            <div key={`${w.kind}-${w.organization_id}`}>
+            <div key={`${w.kind}-${w.organization_id}-${w.message}`}>
               <strong>{w.message}</strong>
               {w.since && <> (sinds {formatDate(w.since)})</>}
               {w.link && (
