@@ -106,3 +106,21 @@ async def test_deny_revoke_and_existing_member(admin, make_client, fake_npm, fak
     await admin.post_json(f"{url}/{req['id']}/decide", {"approve": True, "group": "admins"})
     await admin.post_json(f"{url}/{req['id']}/revoke", {})
     assert "gast" in await _members(fake_authentik, "admins")
+
+
+async def test_approve_refused_when_user_left_the_organization(admin, make_client, fake_npm, fake_authentik):
+    base = await _setup(admin, fake_npm, fake_authentik)
+    org_id = base.split("/")[4]
+    url = f"/api/v1/organizations/{org_id}/access-requests"
+    gast = await make_client()
+    await gast.login("gast", groups=["vaultx:thuis"])
+    app_id = (await gast.get("/api/v1/me/apps")).json()["requestable"][0]["application_id"]
+    await gast.post_json("/api/v1/me/access-requests", {"application_id": app_id})
+    async with get_engine().begin() as conn:
+        await conn.execute(
+            text("DELETE FROM memberships WHERE user_id = (SELECT id FROM users WHERE username = 'gast')")
+        )
+    [req] = (await admin.get(url)).json()["requests"]
+    r = await admin.post_json(f"{url}/{req['id']}/decide", {"approve": True, "group": "admins"})
+    assert r.status_code == 422 and "niet (meer) actief" in r.json()["detail"]
+    assert "gast" not in await _members(fake_authentik, "admins")

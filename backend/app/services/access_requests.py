@@ -26,6 +26,7 @@ from app.core.config import Settings
 from app.core.db import get_sessionmaker
 from app.core.errors import ConflictError, InvalidOperationError, NotFoundError, UpstreamError
 from app.models import AccessRequest, Application
+from app.repositories import MembershipRepository
 from app.services.access_overview import MyAppsService, _Directory, authentik_username
 from app.services.audit import AuditService
 from app.services.authentik_client import AuthentikClient, AuthentikError
@@ -175,6 +176,11 @@ class AccessRequestService(MyAppsService):
             )
             await self.db.commit()
             return await self._fresh(req_id)
+        members = await MembershipRepository(self.db).for_user(req.user_id)
+        if not req.user.is_active or all(m.organization_id != org_id for m in members):
+            raise InvalidOperationError(
+                f"{req.user.username} is niet (meer) actief in deze organisatie: weiger de aanvraag."
+            )
         if days is not None and not 1 <= days <= MAX_DAYS:
             raise InvalidOperationError(f"Kies een einddatum tussen 1 en {MAX_DAYS} dagen.")
         user, app_id = req.user, req.application_id

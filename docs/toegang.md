@@ -69,7 +69,10 @@ Beheerders van de organisatie zien de aanvragen op het dashboard en op
 
 - **Goedkeuren**: kies een Authentik-groep die aan de app gebonden is (VaultX
   toont enkel die) en een duur: zonder einddatum, of 1, 7, 30 of 90 dagen.
-  VaultX zet je Authentik-gebruiker meteen in die groep.
+  VaultX zet je Authentik-gebruiker meteen in die groep. Let op: een groep geeft
+  vaak toegang tot meer dan die ene app (kijk in de matrix hierboven wat de
+  groep nog opent). Wie niet meer actief is in de organisatie, kan je niet
+  goedkeuren.
 - **Weigeren**: er verandert niets in Authentik.
 - **Intrekken**: VaultX haalt de gebruiker nu uit de groep.
 
