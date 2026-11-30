@@ -6,6 +6,7 @@ import { Link, useSearchParams } from "react-router";
 import { api } from "../api/client";
 import { canManageOrg, useMe } from "../api/hooks";
 import type { AccessDoor, AccessOverview, AppAccess, Organization, Page } from "../api/types";
+import { AccessRequestsCard } from "../components/accessRequests";
 import { Badge, Card, Empty, ErrorBox, Loading, PageHeader } from "../components/ui";
 
 const DOOR_LABEL: Record<string, string> = {
@@ -100,6 +101,7 @@ export function AccessPage() {
         }
       />
       {!orgId && <Empty>Je beheert geen organisatie.</Empty>}
+      {orgId && <AccessRequestsCard orgId={orgId} />}
       {data.isLoading && <Loading />}
       <ErrorBox error={data.error} />
       {ov && !ov.authentik && (

@@ -32,6 +32,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import Settings
 from app.core.errors import NotFoundError
 from app.models import (
+    AccessRequest,
     Application,
     AuthentikProtection,
     DiscoveredHost,
@@ -407,14 +408,32 @@ class MyAppsService(AccessOverviewService):
             else {}
         )
         user = p.user
+        pending = set(
+            (
+                await self.db.scalars(
+                    select(AccessRequest.application_id).where(
+                        AccessRequest.user_id == user.id, AccessRequest.status == "pending"
+                    )
+                )
+            ).all()
+        )
         await self.db.commit()  # geen open transactie tijdens het netwerkverkeer
         directory, error = await self._directory() if orgs else (None, None)
         me = authentik_username(directory, user, self.settings.oidc_issuer) if directory else None
         out: list[MyApp] = []
+        requestable: list[dict[str, Any]] = []
         for org_id, org in orgs.items():
             for row in await self._org_rows(org_id, directory):
                 view = my_view(row, me, directory is not None)
                 if view is None:
+                    requestable.append(
+                        {
+                            "application_id": row.application_id,
+                            "organization_name": org.name,
+                            "name": row.name,
+                            "pending": row.application_id in pending,
+                        }
+                    )
                     continue
                 domain = next(
                     (d.label for d in row.doors if d.kind in ("forward_auth", "open", "access_list")), None
@@ -428,4 +447,5 @@ class MyAppsService(AccessOverviewService):
             "error": error,
             "linked": me is not None,
             "apps": out,
+            "requestable": requestable,
         }

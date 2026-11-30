@@ -1,3 +1,4 @@
+from app.models.access_request import AccessRequest
 from app.models.account_reset import AccountResetRequest
 from app.models.api_key import ApiKey
 from app.models.audit import AuditLog
@@ -49,6 +50,7 @@ __all__ = [
     "KdfType",
     "LdapSetup",
     "ConfigExport",
+    "AccessRequest",
     "Link",
     "LinkArchive",
     "LinkCollection",

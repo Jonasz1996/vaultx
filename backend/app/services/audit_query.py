@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import NotFoundError
 from app.models import (
+    AccessRequest,
     AuditLog,
     ConfigExport,
     DiscoveredHost,
@@ -151,6 +152,18 @@ class AuditQueryService:
             for s, name in (await self.db.execute(q)).all()
         ]
         out += await self._host_warnings(org_ids)
+        pending = select(AccessRequest.organization_id, func.count()).where(AccessRequest.status == "pending")
+        if org_ids is not None:
+            pending = pending.where(AccessRequest.organization_id.in_(org_ids))
+        for org_id, n in (await self.db.execute(pending.group_by(AccessRequest.organization_id))).all():
+            out.append(
+                DashboardWarning(
+                    kind="access_request",
+                    organization_id=org_id,
+                    message=f"{n} toegangsaanvra{'gen wachten' if n != 1 else 'ag wacht'} op je beslissing.",
+                    link=f"/toegang?organization_id={org_id}",
+                )
+            )
         if org_ids is None:  # enkel instantiebeheerders
             last = await self.db.scalar(
                 select(ConfigExport)

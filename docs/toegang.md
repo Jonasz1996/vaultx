@@ -57,3 +57,35 @@ uid), nooit via je e-mailadres. Log je enkel met een VaultX-wachtwoord in, dan
 zie je enkel apps die iedereen mag openen en apps met een eigen login.
 
 API: `GET /api/v1/me/apps`.
+
+## Toegang aanvragen en tijdelijke toegang
+
+Onder **Mijn apps → Andere apps** staan de apps van je organisaties waar
+Authentik je niet binnenlaat. Met **Toegang aanvragen** (en optioneel een reden)
+vraag je erom. Eén openstaande aanvraag per app.
+
+Beheerders van de organisatie zien de aanvragen op het dashboard en op
+**Toegang → Toegangsaanvragen**:
+
+- **Goedkeuren**: kies een Authentik-groep die aan de app gebonden is (VaultX
+  toont enkel die) en een duur: zonder einddatum, of 1, 7, 30 of 90 dagen.
+  VaultX zet je Authentik-gebruiker meteen in die groep.
+- **Weigeren**: er verandert niets in Authentik.
+- **Intrekken**: VaultX haalt de gebruiker nu uit de groep.
+
+Na de einddatum haalt VaultX de gebruiker uit de groep (controle om de 10
+minuten; met meerdere nodes doet één node het). Zat de gebruiker al direct in
+die groep voor de aanvraag, dan haalt VaultX hem er nooit uit. Lukt het uit de
+groep halen niet (Authentik plat), dan probeert VaultX het bij de volgende ronde
+opnieuw.
+
+Heeft een app geen groepsbinding (iedereen of enkel een policy), dan kan je hem
+niet via een aanvraag openzetten: bind eerst een groep in Authentik, of gebruik
+**Teams naar Authentik** ([teams-authentik.md](teams-authentik.md)).
+
+VaultX koppelt de aanvrager aan zijn Authentik-gebruiker via de OIDC-login,
+nooit via e-mail. Het Authentik-token heeft daarvoor `view_user`, `view_group`
+en `change_group` nodig (zelfde rechten als Teams naar Authentik).
+
+Alles staat in de auditlog: `access_request.create`, `.approve`, `.deny`,
+`.revoke` en `.expire`.

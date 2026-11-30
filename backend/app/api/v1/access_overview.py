@@ -40,4 +40,5 @@ async def my_apps(request: Request, p: CurrentPrincipal, db: DbSession, settings
         error=out["error"],
         linked=out["linked"],
         apps=[asdict(a) for a in out["apps"]],
+        requestable=out["requestable"],
     )
