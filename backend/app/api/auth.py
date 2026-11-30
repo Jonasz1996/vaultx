@@ -23,6 +23,7 @@ from app.api.deps import CSRF_HEADER, DbSession, MetaDep, OIDCDep, SettingsDep
 from app.core.config import Settings
 from app.core.context import RequestMeta
 from app.core.errors import InvalidOperationError, NotFoundError, PermissionDeniedError
+from app.core.network import from_outside
 from app.core.security import new_token, pkce_challenge
 from app.models import User
 from app.repositories import UserRepository
@@ -304,19 +305,44 @@ def _session_cookie(resp: Response, request: Request, settings: Settings, token:
     )
 
 
+OUTSIDE = "Van buitenaf log je in via Authentik. Met een wachtwoord inloggen kan enkel op je thuisnetwerk."
+
+
+async def _lan_only(
+    request: Request, db: AsyncSession, settings: Settings, meta: RequestMeta, how: str
+) -> None:
+    """SSO stap 4: wachtwoord- en LDAP-login enkel op het thuisnetwerk (zie app.core.network)."""
+    if not from_outside(request, settings):
+        return
+    await AuditService(db).record(
+        "auth.login",
+        Actor.anonymous(meta),
+        outcome="denied",
+        details={"method": how, "reason": "van buitenaf: enkel Authentik", "host": request.url.hostname},
+    )
+    await db.commit()
+    raise PermissionDeniedError(OUTSIDE)
+
+
 @router.get("/methods", summary="Welke loginmethodes de loginpagina toont")
 async def methods(request: Request, db: DbSession, settings: SettingsDep) -> dict:
     # Geen verbinding met Authentik nodig: de loginpagina laadt ook als Authentik of NPM plat ligt.
     authentik = _authentik_origin(request, settings) is not None
+    outside = from_outside(request, settings)
+    password = settings.local_login_enabled and not outside
+    # Van buitenaf is Authentik de enige weg: dan meteen doorsturen, tenzij dat bewust uit staat.
+    auto = settings.oidc_auto_redirect_enabled or (outside and settings.oidc_auto_redirect is None)
     return {
         "authentik": authentik,
-        "password": settings.local_login_enabled,
+        "password": password,
         # FR-606: met je Authentik-account via de LDAP-outpost (gebruikersnaam, wachtwoord, code).
-        "ldap": await ldap_source(db, settings) is not None,
+        "ldap": not outside and await ldap_source(db, settings) is not None,
         # De loginpagina stuurt meteen door: eerst stil (prompt=none), en/of naar het aanmelden.
         # Met /login?lokaal=1 doet ze dat nooit (noodtoegang als Authentik plat ligt).
         "silent": authentik and settings.oidc_silent_login,
-        "auto_redirect": authentik and settings.oidc_auto_redirect_enabled,
+        "auto_redirect": authentik and auto,
+        # Wachtwoordlogin kan wel, maar niet op dit adres (van buitenaf): de pagina zegt waarom.
+        "lan_only": outside and settings.local_login_enabled,
     }
 
 
@@ -339,6 +365,7 @@ async def password_login(
     if request.headers.get(CSRF_HEADER) != "1":
         # Ook hier: geen login vanuit een formulier op een andere site (login-CSRF).
         raise PermissionDeniedError("CSRF-header ontbreekt")
+    await _lan_only(request, db, settings, meta, "password")
     result = await PasswordLoginService(db, settings).login(data.login, data.password, meta)
     if isinstance(result, PasswordChangeRequired):
         # Tijdelijk wachtwoord (accountherstel): eerst een eigen wachtwoord kiezen, nog geen sessie.
@@ -383,6 +410,7 @@ async def password_reset_request(
         raise NotFoundError("Inloggen met een wachtwoord staat uit")
     if request.headers.get(CSRF_HEADER) != "1":
         raise PermissionDeniedError("CSRF-header ontbreekt")
+    await _lan_only(request, db, settings, meta, "password_reset")
     if not data.login.strip():
         raise InvalidOperationError("Vul je gebruikersnaam of e-mailadres in")
     # Het account wordt hier niet opgezocht: voor elke login hetzelfde antwoord, even snel.
@@ -409,6 +437,7 @@ async def password_change_temporary(
         raise NotFoundError("Inloggen met een wachtwoord staat uit")
     if request.headers.get(CSRF_HEADER) != "1":
         raise PermissionDeniedError("CSRF-header ontbreekt")
+    await _lan_only(request, db, settings, meta, "password")
     user = await PasswordLoginService(db, settings).change_temporary(data.ticket, data.new_password, meta)
     # Altijd eerst naar de eigen pagina: daar stel je je beveiligingssleutel opnieuw in.
     return await _password_session(request, db, settings, meta, user, f"/users/{user.id}?hersteld=1")
@@ -433,6 +462,7 @@ async def password_second_step(
         raise NotFoundError("Inloggen met een wachtwoord staat uit")
     if request.headers.get(CSRF_HEADER) != "1":
         raise PermissionDeniedError("CSRF-header ontbreekt")
+    await _lan_only(request, db, settings, meta, "password")
     user = await PasswordLoginService(db, settings).second_step(
         data.ticket,
         meta,
@@ -465,6 +495,7 @@ async def ldap_login(
 ) -> Response:
     if request.headers.get(CSRF_HEADER) != "1":
         raise PermissionDeniedError("CSRF-header ontbreekt")
+    await _lan_only(request, db, settings, meta, "ldap")
     factory = getattr(request.app.state, "ldap_connection_factory", None) or default_connection
     user = await LdapLoginService(db, settings, factory).login(data.login, data.password, data.code, meta)
     token, _ = await SessionService(db, settings).create(user, meta=meta, auth_method="ldap")

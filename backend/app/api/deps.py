@@ -11,6 +11,7 @@ from app.core.config import Settings, get_settings
 from app.core.context import RequestMeta
 from app.core.db import get_db
 from app.core.errors import AuthenticationError, PermissionDeniedError
+from app.core.network import from_outside
 from app.repositories import MembershipRepository, UserRepository
 from app.services.oidc import OIDCError, OIDCProvider
 from app.services.principal import Principal
@@ -63,6 +64,9 @@ async def current_principal(
     resolved = await SessionService(db, settings).resolve(token)
     if resolved is None:
         raise AuthenticationError("Sessie verlopen of ingetrokken")
+    if resolved.session.auth_method in ("password", "ldap") and from_outside(request, settings):
+        # SSO stap 4: een sessie van een wachtwoord- of LDAP-login geldt enkel op het thuisnetwerk.
+        raise AuthenticationError("Van buitenaf log je in via Authentik")
     if request.method not in SAFE_METHODS and request.headers.get(CSRF_HEADER) != "1":
         # Cookie-authenticatie + wijzigende request: eis een custom header. Die kan een
         # andere site niet meesturen zonder CORS-preflight, en CORS staat uit.

@@ -19,6 +19,7 @@ in Linkwarden).
 - Omzetten met dry-run vooraf: OIDC-provider en applicatie in Authentik, of forward-auth via NPM; nooit zonder getest break-glass account, OPNsense altijd als laatste
 - LDAP-outpost van Authentik vanuit VaultX: provider, applicatie, bind-account met enkel zoekrecht en outpost in één keer, met compose-fragment, instellingen voor OPNsense/TrueNAS en een testknop voor een LDAP-bind
 - Inloggen in VaultX met je Authentik-account via LDAP (FR-606), naast OIDC, met dezelfde groepensync
+- Van buitenaf (vaultx.jbogaert.be via NPM) enkel Authentik; wachtwoord- en LDAP-login alleen op het thuisnetwerk, `?lokaal=1` op het LAN blijft werken ([docs/lan-login.md](docs/lan-login.md))
 - Zie [docs/sso-migratie.md](docs/sso-migratie.md) en [docs/ldap-outpost.md](docs/ldap-outpost.md)
 
 **NPM volledig beheren**

@@ -1,5 +1,6 @@
 """Applicatieconfiguratie, volledig via omgevingsvariabelen met prefix VAULTX_."""
 
+import ipaddress
 from functools import lru_cache
 from typing import Annotated
 from urllib.parse import urlsplit
@@ -88,6 +89,22 @@ class Settings(BaseSettings):
     # Na zoveel foute wachtwoorden na elkaar is wachtwoordlogin voor dat account even vergrendeld.
     local_login_max_failed: int = Field(5, ge=1)
     local_login_lockout_minutes: int = Field(15, ge=1)
+    # SSO stap 4: van buitenaf (via NPM op een domeinnaam) enkel Authentik; inloggen met een
+    # wachtwoord of via LDAP enkel op het thuisnetwerk. Zie docs/lan-login.md.
+    password_login_lan_only: bool = True
+    # Proxies (NPM, de nginx op de node) waarvan VaultX X-Forwarded-For gelooft, kommagescheiden
+    # IP's of netwerken. Leeg = een domeinnaam geldt altijd als "van buitenaf".
+    trusted_proxies: Annotated[list[str], NoDecode] = []
+    # Wat als thuisnetwerk telt (voor de IP-controle achter trusted_proxies).
+    lan_networks: Annotated[list[str], NoDecode] = [
+        "10.0.0.0/8",
+        "172.16.0.0/12",
+        "192.168.0.0/16",
+        "127.0.0.0/8",
+        "::1/128",
+        "fc00::/7",
+        "fe80::/10",
+    ]
 
     # NPM-connector
     # Elke zoveel minuten alle actieve NPM-koppelingen synchroniseren. 0 = enkel handmatig.
@@ -162,6 +179,25 @@ class Settings(BaseSettings):
     @classmethod
     def _strip_slash(cls, value: str) -> str:
         return value.rstrip("/")
+
+    @field_validator("trusted_proxies", "lan_networks", mode="before")
+    @classmethod
+    def _split_networks(cls, value: object, info: ValidationInfo) -> object:
+        if isinstance(value, str):
+            value = value.split(",")
+        if isinstance(value, list):
+            nets = []
+            for raw in value:
+                raw = str(raw).strip()
+                if not raw:
+                    continue
+                try:
+                    ipaddress.ip_network(raw, strict=False)
+                except ValueError as exc:
+                    raise ValueError(f"VAULTX_{info.field_name.upper()}: geen netwerk: {raw!r}") from exc
+                nets.append(raw)
+            return nets
+        return value
 
     @field_validator("extra_origins", "dashboard_origins", mode="before")
     @classmethod

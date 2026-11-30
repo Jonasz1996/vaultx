@@ -29,7 +29,14 @@ async def test_methods_tell_the_login_page_what_to_do(make_client, monkeypatch):
     c = await make_client()
     m = (await c.get("/auth/methods")).json()
     # Gewone login staat aan: stil proberen, maar niet doorsturen naar het aanmeldscherm.
-    assert m == {"authentik": True, "password": True, "silent": True, "auto_redirect": False, "ldap": False}
+    assert m == {
+        "authentik": True,
+        "password": True,
+        "silent": True,
+        "auto_redirect": False,
+        "ldap": False,
+        "lan_only": False,
+    }
     monkeypatch.setattr(get_settings(), "local_login_enabled", False)
     m = (await c.get("/auth/methods")).json()
     assert m["silent"] and m["auto_redirect"] and not m["password"]
