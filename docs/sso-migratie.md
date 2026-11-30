@@ -50,6 +50,20 @@ Aanbevolen methodes:
 4. **Lokaal uitzetten.** Zet in de app de gewone lokale accounts uit en markeer *Lokaal
    uitgezet*. Het break-glass account blijft.
 
+## Terugdraaien
+
+*SSO terugdraaien…* (stap 3 van de app) toont eerst wat VaultX weghaalt; *Terugdraaien* doet het:
+
+- OIDC: de provider en applicatie in Authentik weg (aanmelden via Authentik stopt meteen).
+- forward-auth: de Authentik-config van de proxy host in NPM weg, met controle en terugzetten
+  zoals bij elke NPM-wijziging. Dit heeft Authentik niet nodig.
+- LDAP: niets in Authentik (de outpost is gedeeld); zet de LDAP-server in de app zelf uit.
+
+Daarna staat de app weer op *lokaal*; het break-glass account en het kluisitem blijven. Staat de
+lokale login in de app uit (*Lokaal uitgezet*), dan weigert VaultX: zet hem eerst weer aan.
+Opnieuw omzetten kan daarna gewoon. Ligt Authentik plat, zie
+[runbook-authentik-plat.md](runbook-authentik-plat.md).
+
 ## Harde regels (ook op de server afgedwongen)
 
 - Nooit omzetten of lokaal uitzetten zonder werkend break-glass account: het kluisitem moet

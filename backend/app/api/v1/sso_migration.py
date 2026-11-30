@@ -115,3 +115,21 @@ async def preview(org_id: UUID, app_id: UUID, data: SsoRequestIn, p: CurrentPrin
 )
 async def apply(org_id: UUID, app_id: UUID, data: SsoRequestIn, p: CurrentPrincipal, svc: SsoDep):
     return await svc.apply(p, org_id, app_id, _req(data))
+
+
+@router.post(
+    base + "/rollback/preview",
+    response_model=SsoPlanOut,
+    summary="Dry-run van SSO terugdraaien: wat VaultX in Authentik of NPM weghaalt",
+)
+async def rollback_preview(org_id: UUID, app_id: UUID, p: CurrentPrincipal, svc: SsoDep):
+    return _plan_out(await svc.rollback_preview(p, org_id, app_id))
+
+
+@router.post(
+    base + "/rollback",
+    response_model=SsoApplyOut,
+    summary="SSO terugdraaien: provider/applicatie in Authentik of forward-auth in NPM weg, status lokaal",
+)
+async def rollback(org_id: UUID, app_id: UUID, p: CurrentPrincipal, svc: SsoDep):
+    return await svc.rollback(p, org_id, app_id)

@@ -649,3 +649,127 @@ class SsoMigrationService:
         await self.db.commit()
         result["migration"] = await self.get(p, org_id, app_id)
         return result
+
+    # ------------------------------------------------------------ terugdraaien
+
+    async def rollback_preview(self, p: Principal, org_id: UUID, app_id: UUID) -> MigrationPlan:
+        """Dry-run van terugdraaien: wat VaultX in Authentik (en NPM) weghaalt; wijzigt niets."""
+        app = await self._app(p, org_id, app_id, "rollback_preview")
+        row, _ = await self._row(app)
+        sso = (SsoMethod.oidc.value, SsoMethod.ldap.value, SsoMethod.forward_auth.value)
+        method = row.migration.applied_method if row.migration else None
+        if method not in sso:
+            method = row.current if row.current in sso else None
+        if method not in sso:
+            method = row.target if row.target in sso else SsoMethod.oidc.value
+        plan = MigrationPlan(method=method)
+        if row.status == SsoStatus.local.value:
+            plan.block("not_sso", "Deze app staat al op lokaal.")
+            return plan
+        if row.status == SsoStatus.local_disabled.value:
+            plan.block(
+                "local_disabled",
+                "De lokale login staat in de app uit. Zet hem daar eerst weer aan en markeer "
+                "'Lokale login staat weer aan', anders kan niemand er nog in (behalve met het break-glass "
+                "account).",
+            )
+            return plan
+        if method == SsoMethod.oidc.value:
+            if row.login is None:
+                plan.steps.append("Niets in Authentik: VaultX maakte voor deze app geen provider aan.")
+            else:
+                plan.steps.append(
+                    f"In Authentik de applicatie '{row.login.application_slug}' en de provider "
+                    f"'{row.login.provider_name}' weghalen. Aanmelden via Authentik stopt dan meteen."
+                )
+        elif method == SsoMethod.forward_auth.value:
+            hosts = live_hosts(app)
+            if not hosts:
+                plan.steps.append("Geen proxy host meer in NPM: enkel de status gaat terug naar lokaal.")
+            else:
+                host = hosts[0]
+                plan.host = {
+                    "connection_id": str(host.connection_id),
+                    "host_id": str(host.id),
+                    "domain": host.primary_domain,
+                }
+                view = await self._npm().preview(
+                    p, app.organization_id, host.connection_id, host.id, "unprotect"
+                )
+                plan.checks.extend(c for c in view.plan.checks if c.level != "block")
+                plan.steps.extend(view.plan.steps)
+                plan.modified_on = view.plan.modified_on
+                if not view.can_apply:
+                    plan.host = None
+                    plan.steps.append(
+                        f"Op {host.primary_domain} staat geen Authentik-config meer: NPM blijft zoals het is."
+                    )
+        elif method == SsoMethod.ldap.value:
+            plan.steps.append(
+                "Niets in Authentik: de LDAP-outpost is gedeeld. Zet in de app zelf de LDAP-server uit."
+            )
+        plan.steps.append("Status terug naar 'lokaal'. Het break-glass account en het kluisitem blijven.")
+        plan.app_steps = [
+            "Log in de app in met een lokaal account (of het break-glass account) voor je verder gaat."
+        ]
+        await self.db.commit()
+        return plan
+
+    async def rollback(self, p: Principal, org_id: UUID, app_id: UUID) -> dict[str, Any]:
+        """SSO voor één app terugdraaien: de Authentik-kant (of de NPM-config) weg, status lokaal."""
+        plan = await self.rollback_preview(p, org_id, app_id)
+        if plan.blocked:
+            raise InvalidOperationError(" ".join(c.message for c in plan.checks if c.level == "block"))
+        result: dict[str, Any] = {"method": plan.method}
+        if plan.method == SsoMethod.oidc.value:
+            app = await self._app(p, org_id, app_id, "rollback")
+            row, _ = await self._row(app)
+            if row.login is not None:
+                await self._logins().remove(p, org_id, app_id)
+                result["provider"] = row.login.provider_name
+                result["application"] = row.login.application_slug
+        elif plan.method == SsoMethod.forward_auth.value and plan.host:
+            change = await self._npm().apply(
+                p,
+                org_id,
+                UUID(plan.host["connection_id"]),
+                UUID(plan.host["host_id"]),
+                "unprotect",
+                expected_modified_on=plan.modified_on,
+                verify=True,
+            )
+            result["change_id"] = str(change.id)
+            result["change_status"] = change.status
+            result["message"] = change.message
+            if change.status != NpmChangeStatus.applied.value:
+                await self.audit.record(
+                    "sso_migration.rollback",
+                    p.actor,
+                    outcome="failure",
+                    organization_id=org_id,
+                    target_type="application",
+                    target_id=app_id,
+                    details={"method": plan.method, "status": change.status},
+                )
+                await self.db.commit()
+                raise InvalidOperationError(
+                    f"NPM-wijziging niet gelukt ({change.status}): {change.message or 'zie het NPM-journaal'}"
+                )
+        app = await self._app(p, org_id, app_id, "rollback")
+        m = await self._record(app)
+        previous = m.status
+        m.status = SsoStatus.local.value
+        m.status_changed_at = datetime.now(UTC)
+        m.applied_method = None
+        m.applied_at = None
+        await self.audit.record(
+            "sso_migration.rollback",
+            p.actor,
+            organization_id=org_id,
+            target_type="application",
+            target_id=app_id,
+            details={"from": previous, **{k: v for k, v in result.items() if k != "message"}},
+        )
+        await self.db.commit()
+        result["migration"] = await self.get(p, org_id, app_id)
+        return result
