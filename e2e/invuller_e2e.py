@@ -221,6 +221,18 @@ setTimeout(() => { field("Gebruiker", "user", "text"); field("Wachtwoord", "pass
 # ---------------------------------------------------------------------------- kluis vullen
 
 
+def extension_worker(ctx):
+    """De service worker van de extensie. wait_for_event mist hem als hij net vóór het wachten
+    start (race in Playwright), dus kijken we in een lus en openen we desnoods een tab om hem te wekken."""
+    for i in range(60):
+        if ctx.service_workers:
+            return ctx.service_workers[0]
+        if i == 10:
+            ctx.new_page().goto("about:blank")
+        time.sleep(0.5)
+    raise TimeoutError("De service worker van de extensie startte niet binnen 30 s")
+
+
 def seed_vault(api: str, fake: FakeOIDCProvider, sites: Sites) -> None:
     web = httpx.Client(base_url=api, trust_env=False, timeout=60, headers={"X-VaultX-CSRF": "1"})
     login(web, fake, "jonas", EMAIL, ["vaultx-admins"])
@@ -343,7 +355,7 @@ def main() -> None:
                 viewport={"width": 1100, "height": 760},
                 args=[f"--disable-extensions-except={EXTENSION}", f"--load-extension={EXTENSION}"],
             )
-            worker = ctx.service_workers[0] if ctx.service_workers else ctx.wait_for_event("serviceworker")
+            worker = extension_worker(ctx)
             ext_id = worker.url.split("/")[2]
             errors: list[str] = []
 
