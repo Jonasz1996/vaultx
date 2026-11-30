@@ -9,9 +9,9 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import NotFoundError
-from app.models import AuditLog, UserSession
+from app.models import AuditLog, LdapSetup, Organization, UserSession
 from app.repositories import AuditRepository, OrganizationRepository, TeamRepository, UserRepository
-from app.schemas.audit import DashboardOut
+from app.schemas.audit import DashboardOut, DashboardWarning
 from app.services.audit import AuditService, VerifyResult
 from app.services.principal import Principal
 
@@ -103,6 +103,7 @@ class AuditQueryService:
                 ),
                 denied_24h=await count_audit(AuditLog.outcome == "denied", AuditLog.occurred_at >= day_ago),
                 recent_events=await self.repo.search(limit=10),
+                warnings=await self._warnings(None),
             )
         managed = p.managed_org_ids
         return DashboardOut(
@@ -115,4 +116,27 @@ class AuditQueryService:
             logins_24h=0,
             denied_24h=0,
             recent_events=await self.repo.search(limit=10, organization_ids=managed) if managed else [],
+            warnings=await self._warnings(managed) if managed else [],
         )
+
+    async def _warnings(self, org_ids: list[UUID] | None) -> list[DashboardWarning]:
+        """Wat nu aandacht vraagt: een LDAP-outpost die niet antwoordt."""
+        q = (
+            select(LdapSetup, Organization.name)
+            .join(Organization, Organization.id == LdapSetup.organization_id)
+            .where(LdapSetup.last_check_ok.is_(False))
+            .order_by(LdapSetup.failing_since)
+        )
+        if org_ids is not None:
+            q = q.where(LdapSetup.organization_id.in_(org_ids))
+        return [
+            DashboardWarning(
+                kind="ldap_outpost",
+                organization_id=s.organization_id,
+                message=f"De LDAP-outpost van {name} antwoordt niet: "
+                f"{s.last_check_message or 'onbekende fout'}",
+                since=s.failing_since,
+                link=f"/sso?organization_id={s.organization_id}",
+            )
+            for s, name in (await self.db.execute(q)).all()
+        ]

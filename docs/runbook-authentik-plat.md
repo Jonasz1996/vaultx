@@ -3,6 +3,10 @@
 Voor als `https://authentik.jbogaert.be` niet antwoordt (server, worker of database
 weg, of een netwerkwissel). Alles hieronder werkt zonder Authentik. Volg de stappen in volgorde.
 
+Merk je het via VaultX? Het dashboard toont "De LDAP-outpost van … antwoordt niet" zodra de
+automatische controle (elke 10 minuten) mislukt. Dat kan ook de outpost alleen zijn: kijk eerst of
+Authentik zelf nog antwoordt.
+
 ## 1. In VaultX geraken
 
 | Waar | Hoe |
