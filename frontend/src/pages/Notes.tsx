@@ -27,7 +27,7 @@ import {
   renameInDoc,
   slug,
   splitFrontmatter,
-  toggleTask,
+  taskLines,
   uniqueTitle,
   type Backlink,
   type Heading,
@@ -47,10 +47,15 @@ import {
 } from "../notes/panels";
 import { AUTO_LOCK_MINUTES, useVaultKey } from "../notes/session";
 import { useNotesStore, type NoteVersion } from "../notes/store";
+import { allTasks, appendTask, runQuery, taskLine, toggleTaskAt, type Task } from "../notes/tasks";
+import { TasksView } from "../notes/TasksView";
 import type { UserKey } from "../vault/crypto";
 
 type Mode = "edit" | "split" | "read";
-type View = "note" | "graph" | "trash";
+type View = "note" | "graph" | "trash" | "tasks";
+
+/** Hier komen taken die je in het takenoverzicht toevoegt (hoofdmap). */
+const INBOX = "Taken";
 
 const MODE_KEY = "vaultx.notes.mode";
 
@@ -201,6 +206,8 @@ function Workspace({ userKey }: { userKey: UserKey }) {
     }
   };
 
+  // Taken uit alle notities (met het concept van de open notitie); ```tasks-blokken lezen dit.
+  const tasksRef = useRef<Task[]>([]);
   const all = useMemo(() => (store.notes ? [...store.notes.values()] : []), [store.notes]);
   const index = useMemo(() => buildIndex(all), [all]);
   const current = currentId ? index.byId.get(currentId) ?? null : null;
@@ -218,6 +225,7 @@ function Workspace({ userKey }: { userKey: UserKey }) {
       apps,
       files: { find: findFile, dataUrl, request: requestFile, broken: brokenFile },
       diagrams: { get: getDiagram, request: requestDiagram },
+      tasks: (source: string) => runQuery(tasksRef.current, source, isoDate()),
     }),
     // filesLoaded en diagramsDrawn: opnieuw renderen zodra een afbeelding of diagram klaar is
     [index, apps, findFile, dataUrl, requestFile, brokenFile, filesLoaded, getDiagram, requestDiagram, diagramsDrawn],
@@ -560,6 +568,41 @@ function Workspace({ userKey }: { userKey: UserKey }) {
 
   // ------------------------------------------------------------ voorbeeld
 
+  const tasks = useMemo(
+    () =>
+      allTasks(
+        index.notes
+          .filter((n) => !isCanvas(n))
+          .map((n) => (draft && n.id === currentId ? { ...n, body: draft.body } : n)),
+      ),
+    [index, draft, currentId],
+  );
+  tasksRef.current = tasks;
+
+  const toggleTaskRef = (noteId: string, line: number) => {
+    const today = isoDate();
+    if (noteId === currentId && draft) return edit({ body: toggleTaskAt(draft.body, line, today) });
+    const n = store.notes?.get(noteId);
+    if (!n) return;
+    void run(async () => {
+      const res = await store.save(noteId, { ...docOf(n), body: toggleTaskAt(n.body, line, today) });
+      if (!res.ok) flash("Die notitie werd net ergens anders gewijzigd. Probeer opnieuw.");
+    });
+  };
+
+  const addTask = (text: string, opts: { due?: string; priority?: number; recurrence?: string }) =>
+    run(async () => {
+      const line = taskLine(text, opts);
+      const inbox = index.notes.find((n) => n.folder === "" && n.title === INBOX && !isCanvas(n));
+      if (inbox && inbox.id === currentId && draft) return edit({ body: appendTask(draft.body, line) });
+      if (inbox) {
+        const res = await store.save(inbox.id, { ...docOf(inbox), body: appendTask(inbox.body, line) });
+        if (!res.ok) flash("De notitie Taken werd net ergens anders gewijzigd. Probeer opnieuw.");
+        return;
+      }
+      await store.create(emptyDoc(INBOX, "", `# ${INBOX}\n\n${line}\n`));
+    });
+
   const rendered = useMemo(() => (draft && !isCanvas(draft) ? renderNote(draft.body, ctx) : null), [draft, ctx]);
   const previewRef = useRef<HTMLDivElement>(null);
 
@@ -611,10 +654,17 @@ function Workspace({ userKey }: { userKey: UserKey }) {
       t.classList.toggle("revealed");
       return;
     }
+    if (t instanceof HTMLInputElement && t.dataset.taskRef !== undefined) {
+      e.preventDefault();
+      const [id, line] = t.dataset.taskRef.split(":");
+      toggleTaskRef(id, Number(line));
+      return;
+    }
     if (t instanceof HTMLInputElement && t.dataset.task !== undefined && draft) {
       const { offset } = splitFrontmatter(draft.body);
-      const before = draft.body.slice(0, offset);
-      edit({ body: before + toggleTask(draft.body.slice(offset), Number(t.dataset.task)) });
+      const skipped = draft.body.slice(0, offset).split("\n").length - 1;
+      const line = taskLines(draft.body.slice(offset))[Number(t.dataset.task)];
+      if (line !== undefined) edit({ body: toggleTaskAt(draft.body, skipped + line, isoDate()) });
     }
   };
 
@@ -647,6 +697,9 @@ function Workspace({ userKey }: { userKey: UserKey }) {
           </button>
           <button className={`btn${view === "graph" ? " selected" : ""}`} onClick={() => setView(view === "graph" ? "note" : "graph")}>
             Grafiek
+          </button>
+          <button className={`btn${view === "tasks" ? " selected" : ""}`} onClick={() => setView(view === "tasks" ? "note" : "tasks")}>
+            Taken
           </button>
           <div className="menu-wrap">
             <button className="btn btn-ghost" onClick={() => setMenu(!menu)} aria-label="Meer">
@@ -758,6 +811,15 @@ function Workspace({ userKey }: { userKey: UserKey }) {
             onDelete={(ids) => void run(async () => {
               for (const id of ids) await store.remove(id);
             })}
+          />
+        ) : view === "tasks" ? (
+          <TasksView
+            tasks={tasks}
+            today={isoDate()}
+            inbox={INBOX}
+            onToggle={(t) => toggleTaskRef(t.noteId, t.line)}
+            onOpen={openNote}
+            onAdd={addTask}
           />
         ) : view === "graph" ? (
           <div className="graph-page">

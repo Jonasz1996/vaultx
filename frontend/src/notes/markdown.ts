@@ -9,6 +9,7 @@ import { Marked, type Tokens } from "marked";
 import markedFootnote from "marked-footnote";
 import type { DiagramResolver } from "./diagrams";
 import { highlight } from "./highlight";
+import type { QueryResult, Task } from "./tasks";
 import {
   appLinkName,
   isAppLink,
@@ -34,6 +35,8 @@ export interface RenderContext {
   files?: FileResolver;
   /** Mermaid-diagrammen; zonder resolver wordt de broncode getoond. */
   diagrams?: DiagramResolver;
+  /** ```tasks-zoekopdrachten over alle notities; zonder wordt de broncode getoond. */
+  tasks?: (source: string) => QueryResult;
   /** Diepte van ingesloten notities; stopt bij 2 (en bij lussen). */
   depth?: number;
   trail?: string[];
@@ -148,6 +151,35 @@ function mathHtml(tex: string, display: boolean): string {
   return katex.renderToString(tex, { output: "mathml", displayMode: display, throwOnError: false, strict: "ignore", trust: false });
 }
 
+const PRIORITY_SIGN = ["🔺", "⏫", "🔼", "", "🔽", "⏬"];
+
+/** Resultaat van een ```tasks-blok; afvinken gebeurt in de notitie waar de taak staat. */
+function tasksHtml(r: QueryResult): string {
+  const item = (t: Task) => {
+    const done = t.status === "done" || t.status === "cancelled";
+    const meta = [
+      PRIORITY_SIGN[t.priority],
+      t.recurrence ? `🔁 ${esc(t.recurrence)}` : "",
+      t.start ? `🛫 ${t.start}` : "",
+      t.scheduled ? `⏳ ${t.scheduled}` : "",
+      t.due ? `📅 ${t.due}` : "",
+      t.done ? `✅ ${t.done}` : "",
+    ].filter(Boolean);
+    return (
+      `<li class="task-item${done ? " task-done" : ""}"><input type="checkbox" data-task-ref="${esc(t.noteId)}:${t.line}"${done ? " checked" : ""}> ` +
+      `<span class="task-desc">${esc(t.description)}</span>` +
+      (meta.length ? ` <span class="task-meta">${meta.join(" ")}</span>` : "") +
+      ` <a class="wikilink task-source" data-note="${esc(t.noteId)}">${esc(t.noteTitle)}</a></li>`
+    );
+  };
+  const errors = r.errors.map((e) => `<div class="small task-error">${esc(e)}</div>`).join("");
+  const groups = r.groups
+    .map((g) => `${g.name ? `<div class="task-group">${esc(g.name)}</div>` : ""}<ul class="task-list">${g.tasks.map(item).join("")}</ul>`)
+    .join("");
+  const count = `<div class="small muted">${r.total} ${r.total === 1 ? "taak" : "taken"}</div>`;
+  return `<div class="task-query">${errors}${groups}${count}</div>`;
+}
+
 function codeHtml(text: string, lang: string | undefined, ctx: RenderContext): string {
   const l = (lang ?? "").trim().split(/\s+/)[0] ?? "";
   if (l.toLowerCase() === "mermaid" && ctx.diagrams) {
@@ -159,6 +191,7 @@ function codeHtml(text: string, lang: string | undefined, ctx: RenderContext): s
     if ("url" in d) return `<div class="diagram"><img src="${esc(d.url)}" alt="Mermaid-diagram"></div>`;
     return `<div class="diagram diagram-error"><div class="small">Mermaid: ${esc(d.error)}</div><pre><code>${esc(text)}</code></pre></div>`;
   }
+  if (l.toLowerCase() === "tasks" && ctx.tasks) return tasksHtml(ctx.tasks(text));
   if (l.toLowerCase() === "math" || l.toLowerCase() === "latex") return `<div class="math-block">${mathHtml(text, true)}</div>`;
   const colored = highlight(text, l);
   const label = l ? `<span class="code-lang">${esc(l)}</span>` : "";

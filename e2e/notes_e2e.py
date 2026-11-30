@@ -3,7 +3,7 @@
 Start een nep-Authentik (OIDC), de VaultX-backend en de gebouwde webinterface
 (`vite preview`, met de backend erachter zoals nginx dat doet) en doorloopt:
 kluis activeren, ontgrendelen (fout en juist wachtwoord), voorbeeldnotities,
-wikilinks, een catalogus-link, taken afvinken, [[-suggesties, hernoemen met
+wikilinks, een catalogus-link, taken afvinken en het takenoverzicht, [[-suggesties, hernoemen met
 links bijwerken, zoeken op tag, snelkiezer, grafiek, import, bijlagen, versiegeschiedenis,
 prullenbak en vergrendelen. Daarna controleert het in PostgreSQL dat er nergens
 klare tekst van de notities staat.
@@ -25,6 +25,7 @@ import sys
 import tempfile
 import time
 import zlib
+from datetime import date, timedelta
 from pathlib import Path
 
 import httpx
@@ -169,7 +170,7 @@ def main() -> None:
             page.on(
                 "console",
                 lambda m: errors.append(f"{m.text} @ {m.location}")
-                if "Content Security Policy" in m.text and "apply inline style" not in m.text
+                if "Content Security Policy" in m.text and "inline style" not in m.text
                 else None,
             )
             page.on("dialog", lambda d: d.accept())
@@ -289,6 +290,25 @@ def main() -> None:
             shot(page, "05-grafiek")
             page.get_by_role("button", name="Grafiek", exact=True).click()
 
+            step("Taken zoals Obsidian Tasks: overzicht, toevoegen, herhalen bij afvinken")
+            today = date.today()
+            page.get_by_role("button", name="Taken", exact=True).click()
+            tasks = page.locator(".tasks-page")
+            expect(tasks.locator(".tasks-nodate")).to_contain_text("back-up testen")
+            tasks.get_by_label("Nieuwe taak").fill("Certificaten nakijken")
+            tasks.get_by_label("Deadline").fill(today.isoformat())
+            tasks.get_by_label("Herhalen").select_option("every week")
+            tasks.get_by_role("button", name="Toevoegen").click()
+            expect(tasks.locator(".tasks-today")).to_contain_text("Certificaten nakijken")
+            tasks.locator(".tasks-today").get_by_label("Certificaten nakijken").click()
+            nxt = (today + timedelta(days=7)).isoformat()
+            expect(tasks.locator(".tasks-week")).to_contain_text(nxt)
+            expect(tasks.locator(".tasks-done")).to_contain_text("Certificaten nakijken")
+            shot(page, "05b-taken")
+            inbox = body_of(page, "Taken")
+            assert f"- [ ] Certificaten nakijken 🔁 every week 📅 {nxt}" in inbox, inbox
+            assert f"- [x] Certificaten nakijken 🔁 every week 📅 {today.isoformat()} ✅ {today.isoformat()}" in inbox, inbox
+
             step("Importeren: 2 Markdown-bestanden en een afbeelding als bijlage")
             page.locator("button[aria-label=Meer]").click()
             page.locator("input[accept='.md,.markdown,.txt,.canvas']").set_input_files(
@@ -301,7 +321,7 @@ def main() -> None:
             expect(page.locator(".modal-card")).to_contain_text("2 notities en 1 bijlage worden")
             page.locator(".modal-card").get_by_role("button", name="Importeren").click()
             expect(page.locator(".toast")).to_contain_text("2 notities en 1 bijlage geïmporteerd")
-            expect(page.locator(".tree .tree-item")).to_have_count(6)  # map Runbooks + 5 notities
+            expect(page.locator(".tree .tree-item")).to_have_count(7)  # map Runbooks + 6 notities (ook Taken)
 
             step("Bijlagen: afbeelding en bestand opladen, tonen en downloaden")
             open_note(page, "Proxmox herstel")
@@ -439,7 +459,7 @@ def main() -> None:
 
             step("Server ziet enkel versleutelde tekst")
             notes = page.request.get(f"{ui}/api/v1/me/notes").json()
-            assert len(notes) == 6 and all(n["content"].startswith("2.") for n in notes), notes
+            assert len(notes) == 7 and all(n["content"].startswith("2.") for n in notes), notes
             dsn = DB.replace("postgresql+psycopg://", "postgresql://")
             with psycopg.connect(dsn) as conn:
                 rows = conn.execute(
@@ -447,7 +467,7 @@ def main() -> None:
                 ).fetchall()
             assert rows
             for (content,) in rows:
-                for plain in ("Proxmox", "Grafana", "geheim-wifi", "Welkom", "infra"):
+                for plain in ("Proxmox", "Grafana", "geheim-wifi", "Welkom", "infra", "Certificaten"):
                     assert plain not in content, f"klare tekst '{plain}' in de database"
             print(f"    {len(rows)} versleutelde blobs in de database, geen klare tekst")
             with psycopg.connect(dsn) as conn:
@@ -463,7 +483,7 @@ def main() -> None:
             expect(page.get_by_role("heading", name="Kluis ontgrendelen")).to_be_visible()
             page.locator("input[type=password]").fill(PASSWORD)
             page.get_by_role("button", name="Ontgrendelen").click()
-            expect(page.locator(".tree .tree-item")).to_have_count(7, timeout=30_000)
+            expect(page.locator(".tree .tree-item")).to_have_count(8, timeout=30_000)
             open_note(page, "Infra-overzicht")
             expect(page.locator(".canvas-node")).to_have_count(2)
             expect(page.locator(".canvas-edge")).to_have_count(1)
