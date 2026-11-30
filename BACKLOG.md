@@ -15,7 +15,7 @@ gebruiksgemak en de grotere functies.
     Bitwarden-paden die het nodig hebben, niet op bijlagen of pagina's met invoer van buitenaf.
 27. [x] (#104) **Pogingen per IP-adres beperken** op `/identity/connect/token` (wachtwoord, API-sleutel,
     Send): naast de blokkering per account ook een grens per IP, met `Retry-After`.
-28. [ ] **Veilig tijdens een rolling update van ClusterForge**: een node met oudere code dan het
+28. [x] (#105) **Veilig tijdens een rolling update van ClusterForge**: een node met oudere code dan het
     databaseschema weigert schrijven (503 met `Retry-After`) in plaats van half te werken.
 29. [ ] **Sends in de webkluis**: lijst, nieuwe tekst-Send, link kopiëren, intrekken, zonder
     Bitwarden-app.
