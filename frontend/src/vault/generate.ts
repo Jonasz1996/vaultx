@@ -1,5 +1,7 @@
 // TOTP-codes (RFC 6238) en wachtwoorden genereren, volledig in de browser.
 
+import { EFF_WORDS } from "./effWords";
+
 export interface TotpParams {
   secret: Uint8Array<ArrayBuffer>;
   digits: number;
@@ -113,4 +115,76 @@ export function generatePassword(o: GeneratorOptions): string {
     [chars[i], chars[j]] = [chars[j], chars[i]];
   }
   return chars.join("");
+}
+
+export interface PassphraseOptions {
+  words: number;
+  separator: string;
+  capitalize: boolean;
+  number: boolean;
+}
+
+export const PASSPHRASE_DEFAULTS: PassphraseOptions = { words: 5, separator: "-", capitalize: true, number: true };
+
+/** Wachtzin uit de EFF-woordenlijst: elk woord 12,9 bits, plus optioneel een cijfer achter één woord. */
+export function generatePassphrase(o: PassphraseOptions): string {
+  const count = Math.max(3, Math.min(20, Math.round(o.words) || 5));
+  const words = Array.from({ length: count }, () => EFF_WORDS[randomBelow(EFF_WORDS.length)]);
+  const out = words.map((w) => (o.capitalize ? w[0].toUpperCase() + w.slice(1) : w));
+  if (o.number) {
+    const i = randomBelow(count);
+    out[i] += String(randomBelow(10));
+  }
+  return out.join(o.separator.slice(0, 3));
+}
+
+/** Sterkte in bits, om naast de generator te tonen. */
+export function passphraseBits(o: PassphraseOptions): number {
+  const count = Math.max(3, Math.min(20, Math.round(o.words) || 5));
+  let bits = count * Math.log2(EFF_WORDS.length);
+  if (o.number) bits += Math.log2(10 * count);
+  return Math.floor(bits);
+}
+
+export type GeneratorKind = "password" | "passphrase";
+
+export interface GeneratorChoice {
+  kind: GeneratorKind;
+  password: GeneratorOptions;
+  passphrase: PassphraseOptions;
+}
+
+export const CHOICE_DEFAULTS: GeneratorChoice = {
+  kind: "password",
+  password: GENERATOR_DEFAULTS,
+  passphrase: PASSPHRASE_DEFAULTS,
+};
+
+export function generateSecret(c: GeneratorChoice): string {
+  return c.kind === "passphrase" ? generatePassphrase(c.passphrase) : generatePassword(c.password);
+}
+
+const CHOICE_KEY = "vx-generator";
+
+/** De laatste keuze in deze browser (enkel instellingen, nooit een wachtwoord). */
+export function loadChoice(): GeneratorChoice {
+  try {
+    const raw = JSON.parse(localStorage.getItem(CHOICE_KEY) ?? "null") as Partial<GeneratorChoice> | null;
+    if (!raw || typeof raw !== "object") return CHOICE_DEFAULTS;
+    return {
+      kind: raw.kind === "passphrase" ? "passphrase" : "password",
+      password: { ...GENERATOR_DEFAULTS, ...raw.password },
+      passphrase: { ...PASSPHRASE_DEFAULTS, ...raw.passphrase },
+    };
+  } catch {
+    return CHOICE_DEFAULTS;
+  }
+}
+
+export function saveChoice(c: GeneratorChoice): void {
+  try {
+    localStorage.setItem(CHOICE_KEY, JSON.stringify(c));
+  } catch {
+    // Geen opslag (privévenster): de keuze geldt dan enkel tot herladen.
+  }
 }

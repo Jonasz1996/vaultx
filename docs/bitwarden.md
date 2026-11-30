@@ -63,6 +63,14 @@ Tokens en sleutels blijven enkel in het geheugen van het tabblad. Herladen,
 **Vergrendelen** of 15 minuten niets doen vergrendelt de kluis. De webkluis heeft
 HTTPS nodig (WebCrypto), net als de notities.
 
+### Wachtwoord of wachtzin genereren
+
+Bij een wachtwoord klik je *Genereren*; met ⚙ kies je de soort. Een **wachtwoord** (standaard 20
+tekens, met hoofdletters, kleine letters, cijfers en tekens) of een **wachtzin**: woorden uit de
+EFF-lijst (7776 woorden, zoals Bitwarden), met scheidingsteken, hoofdletter en een cijfer. Vijf
+woorden geven ongeveer 69 bits, zes ongeveer 82. Alles gebeurt in de browser; je laatste keuze
+blijft bewaard in die browser (enkel de instellingen, nooit een wachtwoord).
+
 ## Wachtwoordgezondheid
 
 In de webkluis staat links onder **Gezondheid**:

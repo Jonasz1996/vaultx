@@ -6,6 +6,34 @@ het PR-nummer en blijven staan; is de lijst op, dan komt er een nieuwe ronde van
 
 Status: `[ ]` open, `[~]` bezig, `[x]` klaar (PR).
 
+## Ronde 2 (30/11, na gedeelde kluizen)
+
+Volgorde: klein en meteen bruikbaar eerst, daarna de grotere Bitwarden-functies.
+
+15. [x] (#92) **Wachtzin-generator**: naast het wachtwoord ook een wachtzin (EFF-woordenlijst, scheidingsteken,
+    hoofdletters, cijfer), zoals Bitwarden. Alles in de browser.
+16. [ ] **Leden in één klik bevestigen**: beheerders zien bij het ontgrendelen "N leden wachten" en
+    bevestigen ze allemaal tegelijk (de sleutel wordt nog altijd enkel in de browser versleuteld).
+17. [ ] **Bijlagen bij gedeelde items**: uploaden, downloaden en delen van items met bijlagen
+    (sleutel per bijlage met de organisatiesleutel).
+18. [ ] **Audit van gedeelde kluizen**: wie maakte, wijzigde, deelde of verwijderde welk gedeeld item,
+    en wie bevestigde welk lid (zonder inhoud), zichtbaar in het auditlog van de organisatie.
+19. [ ] **Rooktest van alle pagina's** in Chromium: elke pagina laadt zonder fouten in de console
+    (vangt fouten in het lazy laden en in de Content-Security-Policy).
+20. [ ] **Sync sneller bij gedeelde kluizen**: toegang en collecties met een handvol queries in plaats
+    van per organisatie; test met 2000 items en 50 collecties.
+21. [ ] **Metrics voor bewaking** (`/metrics`, Prometheus-formaat): verzoeken, syncduur, sessies,
+    staat van LDAP-outpost en NPM-sync. Enkel met token of van vertrouwde adressen, zodat
+    ClusterForge of Uptime Kuma kan meekijken.
+22. [ ] **`bw login --apikey`**: persoonlijke API-sleutel voor de Bitwarden-CLI (client_credentials),
+    voor scripts op servers zonder master password in de shellgeschiedenis.
+23. [ ] **Send**: tekst tijdelijk delen via een link, met vervaldatum, maximum aantal keer openen en
+    optioneel wachtwoord; werkt ook vanuit de Bitwarden-apps. Bestanden later.
+24. [ ] **Noodtoegang**: een vertrouwd persoon kan na een wachttijd je kluis bekijken of overnemen,
+    zoals bij Bitwarden.
+25. [ ] **Wijzigingenlijst per versie** (`CHANGELOG.md`): per PR wat er nieuw is, welke migratie en
+    wat te testen, zodat een update via ClusterForge voorspelbaar blijft.
+
 ## Ronde 1 (30/11)
 
 ### Ideeën van Jonas (eerst)
