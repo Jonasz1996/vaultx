@@ -3,7 +3,7 @@ VaultX-wachtwoord) maakt een beheerder aan."""
 
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -17,6 +17,7 @@ from app.repositories import MembershipRepository, UserRepository
 from app.schemas.users import MembershipBrief, PasswordChange, UserCreate, UserUpdate
 from app.services.audit import AuditService
 from app.services.identity import effective_admin
+from app.services.lockout import count_failure
 from app.services.password_login import check_password_policy, set_password
 from app.services.principal import Principal
 from app.services.sessions import SessionService
@@ -226,10 +227,13 @@ class UserService:
             raise TooManyAttemptsError("Te veel foute pogingen. Probeer het over enkele minuten opnieuw.")
         if not await run_in_threadpool(verify_password, data.current_password, user.password_hash or ""):
             # Zelfde teller als bij inloggen: met een gestolen sessie raad je het wachtwoord niet.
-            user.failed_logins = (user.failed_logins or 0) + 1
-            if user.failed_logins >= self.settings.local_login_max_failed:
-                user.locked_until = now + timedelta(minutes=self.settings.local_login_lockout_minutes)
-                user.failed_logins = 0
+            await count_failure(
+                self.db,
+                user,
+                max_failed=self.settings.local_login_max_failed,
+                lockout_minutes=self.settings.local_login_lockout_minutes,
+                now=now,
+            )
             await self.audit.record(
                 "user.password_changed",
                 p.actor,

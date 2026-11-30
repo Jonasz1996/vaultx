@@ -40,6 +40,7 @@ from app.models import User, VaultAccount, VaultDevice
 from app.repositories import UserRepository, VaultAccountRepository, VaultDeviceRepository
 from app.services import totp
 from app.services.audit import AuditService
+from app.services.lockout import count_failure
 from app.services.principal import Actor
 from app.services.webauthn import SCOPE_VAULT, WebAuthnError, WebAuthnService
 
@@ -259,6 +260,15 @@ class VaultTokens:
 
 
 class VaultAuthService:
+    async def _count_failure(self, account: VaultAccount, now: datetime) -> bool:
+        return await count_failure(
+            self.db,
+            account,
+            max_failed=self.settings.vault_max_failed_logins,
+            lockout_minutes=self.settings.vault_lockout_minutes,
+            now=now,
+        )
+
     def __init__(self, db: AsyncSession, settings: Settings) -> None:
         self.db = db
         self.settings = settings
@@ -343,11 +353,8 @@ class VaultAuthService:
             )
 
         if not valid:
-            account.failed_logins += 1
             details = {"reason": "fout master password", "client": device_type_name(device_type)}
-            if account.failed_logins >= self.settings.vault_max_failed_logins:
-                account.locked_until = now + timedelta(minutes=self.settings.vault_lockout_minutes)
-                account.failed_logins = 0
+            if await self._count_failure(account, now):
                 details["locked_until"] = account.locked_until.isoformat()
             await self.audit.record(
                 "vault.login",
@@ -481,11 +488,8 @@ class VaultAuthService:
                 )
                 method = "herstelcode"
         if method is None:
-            account.failed_logins += 1
             details = {"reason": "foute code (tweestapsverificatie)", "client": device_type_name(device_type)}
-            if account.failed_logins >= self.settings.vault_max_failed_logins:
-                account.locked_until = now + timedelta(minutes=self.settings.vault_lockout_minutes)
-                account.failed_logins = 0
+            if await self._count_failure(account, now):
                 details["locked_until"] = account.locked_until.isoformat()
             await self.audit.record(
                 "vault.login",

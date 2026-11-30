@@ -51,6 +51,7 @@ from app.schemas.vault import VaultEnroll, VaultPasswordChange
 from app.services import totp
 from app.services.audit import AuditService
 from app.services.device_unlock import revoke_all
+from app.services.lockout import count_failure
 from app.services.principal import Principal
 from app.services.vault_auth import (
     VaultCaller,
@@ -222,15 +223,14 @@ class VaultService:
             return False
         return session.created_at > datetime.now(UTC) - timedelta(minutes=RESET_FRESH_LOGIN_MINUTES)
 
-    @staticmethod
-    def _count_failure(account: VaultAccount, settings: Settings) -> bool:
-        """Eén mislukte poging erbij; True als het account nu vergrendeld is."""
-        account.failed_logins += 1
-        if account.failed_logins < settings.vault_max_failed_logins:
-            return False
-        account.locked_until = datetime.now(UTC) + timedelta(minutes=settings.vault_lockout_minutes)
-        account.failed_logins = 0
-        return True
+    async def _count_failure(self, account: VaultAccount, settings: Settings) -> bool:
+        """Eén mislukte poging erbij (atomair); True als het account nu vergrendeld is."""
+        return await count_failure(
+            self.db,
+            account,
+            max_failed=settings.vault_max_failed_logins,
+            lockout_minutes=settings.vault_lockout_minutes,
+        )
 
     async def _verify_master(
         self,
@@ -263,7 +263,7 @@ class VaultService:
         )
         if not valid:
             details: dict[str, Any] = {"reason": "fout master password"}
-            if self._count_failure(account, settings):
+            if await self._count_failure(account, settings):
                 details["locked_until"] = account.locked_until.isoformat()
             await self.audit.record(
                 action,
@@ -409,7 +409,7 @@ class VaultService:
             ):
                 via = "herstelcode"
         if via is None:
-            self._count_failure(account, settings)
+            await self._count_failure(account, settings)
             await self.audit.record(
                 action,
                 p.actor,

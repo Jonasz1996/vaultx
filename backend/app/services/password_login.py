@@ -36,6 +36,7 @@ from app.models import User, WebAuthnCredential
 from app.repositories import UserRepository
 from app.services import totp
 from app.services.audit import AuditService
+from app.services.lockout import count_failure
 from app.services.principal import Actor, Principal
 from app.services.webauthn import SCOPE_LOGIN, WebAuthnError, WebAuthnService
 
@@ -137,6 +138,15 @@ def set_temporary_password(user: User, password: str, minutes: int = TEMPORARY_P
 
 
 class PasswordLoginService:
+    async def _count_failure(self, user: User, now: datetime) -> bool:
+        return await count_failure(
+            self.db,
+            user,
+            max_failed=self.settings.local_login_max_failed,
+            lockout_minutes=self.settings.local_login_lockout_minutes,
+            now=now,
+        )
+
     def __init__(self, db: AsyncSession, settings: Settings) -> None:
         self.db = db
         self.settings = settings
@@ -248,11 +258,7 @@ class PasswordLoginService:
                 )
                 via = "herstelcode"
         if via is None:
-            user.failed_logins = (user.failed_logins or 0) + 1
-            locked = user.failed_logins >= self.settings.local_login_max_failed
-            if locked:
-                user.locked_until = now + timedelta(minutes=self.settings.local_login_lockout_minutes)
-                user.failed_logins = 0
+            locked = await self._count_failure(user, now)
             await self._deny(user, actor, "failure", "tweede stap klopt niet", locked=locked)
             raise AuthenticationError(
                 "De beveiligingssleutel werd niet aanvaard"
@@ -326,11 +332,7 @@ class PasswordLoginService:
                 "probeer het later opnieuw."
             )
         if not await run_in_threadpool(verify_password, password, user.password_hash):
-            user.failed_logins = (user.failed_logins or 0) + 1
-            locked = user.failed_logins >= self.settings.local_login_max_failed
-            if locked:
-                user.locked_until = now + timedelta(minutes=self.settings.local_login_lockout_minutes)
-                user.failed_logins = 0
+            locked = await self._count_failure(user, now)
             await self._deny(user, actor, "failure", "fout wachtwoord", locked=locked)
             raise AuthenticationError(WRONG_CREDENTIALS)
         if not user.is_active:
@@ -398,7 +400,7 @@ class LoginSecurityKeyService:
             raise TooManyAttemptsError("Te veel foute pogingen. Probeer het over enkele minuten opnieuw.")
         if not await run_in_threadpool(verify_password, password, user.password_hash):
             # Zelfde teller als bij inloggen: met een gestolen sessie raad je het wachtwoord niet.
-            self._count_failure(user, now)
+            await self._count_failure(user, now)
             await self.audit.record(
                 action,
                 p.actor,
@@ -411,11 +413,14 @@ class LoginSecurityKeyService:
             raise InvalidOperationError("Je wachtwoord is onjuist")
         return user
 
-    def _count_failure(self, user: User, now: datetime) -> None:
-        user.failed_logins = (user.failed_logins or 0) + 1
-        if user.failed_logins >= self.settings.local_login_max_failed:
-            user.locked_until = now + timedelta(minutes=self.settings.local_login_lockout_minutes)
-            user.failed_logins = 0
+    async def _count_failure(self, user: User, now: datetime) -> bool:
+        return await count_failure(
+            self.db,
+            user,
+            max_failed=self.settings.local_login_max_failed,
+            lockout_minutes=self.settings.local_login_lockout_minutes,
+            now=now,
+        )
 
     async def options(self, p: Principal, password: str) -> dict[str, Any]:
         user = await self._verify_password(p, password, "auth.2fa.enable")
@@ -481,7 +486,7 @@ class LoginSecurityKeyService:
         else:
             via = self._code_or_recovery(user, code, recovery_code)
         if via is None:
-            self._count_failure(user, datetime.now(UTC))
+            await self._count_failure(user, datetime.now(UTC))
             await self.audit.record(
                 action,
                 p.actor,
@@ -568,7 +573,7 @@ class LoginSecurityKeyService:
             raise NotFoundError("Er is geen authenticator-app gekoppeld")
         via = self._code_or_recovery(user, code, recovery_code)
         if via is None:
-            self._count_failure(user, datetime.now(UTC))
+            await self._count_failure(user, datetime.now(UTC))
             await self.audit.record(
                 action,
                 p.actor,
