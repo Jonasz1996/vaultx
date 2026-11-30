@@ -52,6 +52,7 @@ import { ROTATE_KINDS, guessKind, rotateBody, withNewPassword, type RotateKind, 
 import { api } from "../api/client";
 import { TwoFactorRequired, useWebVault, type TwoFactorAnswer } from "../vault/webSession";
 import { getAssertion, webAuthnSupported } from "../webauthn";
+import { EmergencyBanner, EmergencyDialog } from "../vault/emergency";
 import { PendingMembersBanner, SharedVaultsDialog } from "../vault/sharedVaults";
 import { useMe } from "../api/hooks";
 
@@ -288,6 +289,7 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
   const me = useMe();
   const hasOrgs = (me.data?.memberships.length ?? 0) > 0;
   const [kitOpen, setKitOpen] = useState(false);
+  const [emergencyOpen, setEmergencyOpen] = useState(false);
 
   const items = useMemo(() => sync.data?.items ?? [], [sync.data]);
   const folders = useMemo(() => sync.data?.folders ?? [], [sync.data]);
@@ -373,6 +375,7 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
 
   return (
     <>
+    <EmergencyBanner onOpen={() => setEmergencyOpen(true)} />
     {hasOrgs && (
       <PendingMembersBanner
         userKey={userKey}
@@ -451,6 +454,9 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
           </button>
           <button className="btn btn-ghost" onClick={() => setKitOpen(true)}>
             Noodkit…
+          </button>
+          <button className="btn btn-ghost" onClick={() => setEmergencyOpen(true)}>
+            Noodtoegang…
           </button>
           <button className="btn btn-ghost" onClick={() => lock()}>
             Vergrendelen
@@ -577,6 +583,9 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
 
       {kitOpen && (
         <KitDialog items={items.filter((i) => !i.organizationId)} folders={folders} onClose={() => setKitOpen(false)} />
+      )}
+      {emergencyOpen && (
+        <EmergencyDialog userKey={userKey} privateKey={sync.data.privateKey} onClose={() => setEmergencyOpen(false)} />
       )}
       {manageOrgs && (
         <SharedVaultsDialog

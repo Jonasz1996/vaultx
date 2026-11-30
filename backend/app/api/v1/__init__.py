@@ -28,11 +28,13 @@ from app.api.v1 import (
     stats,
     users,
     vault,
+    vault_emergency,
     vault_orgs,
 )
 
 api_router = APIRouter(prefix="/api/v1")
 api_router.include_router(me.router)
+api_router.include_router(vault_emergency.router)
 api_router.include_router(vault.router)
 api_router.include_router(vault_orgs.router)
 api_router.include_router(device_unlock.router)
