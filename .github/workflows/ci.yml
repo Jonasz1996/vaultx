@@ -461,6 +461,10 @@ jobs:
         env:
           VAULTX_DATABASE_URL: postgresql+psycopg://vaultx:vaultx@localhost:5432/vaultx_e2e
         run: python e2e/shared_vault_e2e.py notes-shots/gedeelde-kluis
+      - name: Send openen in Chromium zonder account (wachtwoord, verborgen tekst, maximum)
+        env:
+          VAULTX_DATABASE_URL: postgresql+psycopg://vaultx:vaultx@localhost:5432/vaultx_e2e
+        run: python e2e/send_e2e.py notes-shots/send
       - name: YubiKey en passkeys in Chromium (virtuele FIDO2-sleutel, Bitwarden-connector)
         env:
           VAULTX_DATABASE_URL: postgresql+psycopg://vaultx:vaultx@localhost:5432/vaultx_e2e

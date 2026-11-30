@@ -57,6 +57,7 @@ const UserDetailPage = page(() => import("./pages/UserDetail"), "UserDetailPage"
 const UsersPage = page(() => import("./pages/Users"), "UsersPage");
 const VaultPage = page(() => import("./pages/Vault"), "VaultPage");
 const MyAppsPage = page(() => import("./pages/MyApps"), "MyAppsPage");
+const SendReceivePage = page(() => import("./pages/SendReceive"), "SendReceivePage");
 
 /** Laat enkel ingelogde gebruikers door; anders naar de loginpagina. */
 function RequireAuth() {
@@ -79,8 +80,16 @@ function RequireAuth() {
   return <Outlet />;
 }
 
+// Een Send-link (zoals de Bitwarden-apps ze maken: /#/send/<id>/<sleutel>) naar de publieke pagina,
+// vóór de router de URL leest. De sleutel blijft in het #-deel en gaat dus nooit naar een server.
+if (window.location.pathname === "/" && window.location.hash.startsWith("#/send/")) {
+  window.history.replaceState(null, "", "/send" + window.location.hash);
+}
+
 export const router = createBrowserRouter([
   { path: "/login", element: <LoginPage /> },
+  // Een Send-link openen kan zonder account.
+  { path: "/send", element: <SendReceivePage /> },
   {
     element: <RequireAuth />,
     children: [

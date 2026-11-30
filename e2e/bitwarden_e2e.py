@@ -762,6 +762,27 @@ def main() -> None:
         server_bw.session = None
         assert server_bw.run("login", "--apikey", check=False).returncode != 0, "fout geheim aanvaard"
 
+        step("Send: tekst delen met bw send, openen met bw send receive (zonder account)")
+        created = bw.json("send", "-n", "Wifi gasten", "-a", "2", "--password", "zomer", "wifi-geheim-2026")
+        url = created["accessUrl"]
+        assert url.startswith(f"{base}/#/send/"), url
+        guest = Bw(tempfile.mkdtemp(prefix="bw-e2e-send-", dir=appdata), cert)
+        guest.run("config", "server", base)
+        r = guest.run("send", "receive", url, check=False)
+        assert r.returncode != 0, "Send zonder wachtwoord geopend"
+        r = guest.run("send", "receive", url, "--password", "fout", check=False)
+        assert r.returncode != 0 and "Invalid password" in r.stdout + r.stderr, r
+        assert guest.run("send", "receive", url, "--password", "zomer").stdout == "wifi-geheim-2026"
+        bw.run("sync")
+        [mine] = bw.json("send", "list")
+        assert mine["name"] == "Wifi gasten" and mine["accessCount"] == 1 and mine["passwordSet"], mine
+        bw.run("send", "remove-password", mine["id"])
+        assert guest.run("send", "receive", url).stdout == "wifi-geheim-2026"
+        # Maximum (2) bereikt: weg.
+        assert guest.run("send", "receive", url, check=False).returncode != 0, "Send na maximum geopend"
+        bw.run("send", "delete", mine["id"])
+        assert bw.json("send", "list") == []
+
         step("Fase 9: bijlage toevoegen, downloaden en verwijderen met bw")
         attach_src = Path(appdata) / "router-backup.cfg"
         attach_src.write_bytes(b"hostname router\ninterface eth0\n" + os.urandom(2048))

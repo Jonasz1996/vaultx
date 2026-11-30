@@ -11,6 +11,7 @@ from app.api.deps import DbSession, MetaDep, SettingsDep
 from app.core.errors import InvalidOperationError
 from app.schemas.bitwarden import PreloginIn, prelogin_json, token_json
 from app.services.vault_auth import IdentityError, TwoFactorInput, VaultAuthService
+from app.services.vault_sends import SendAccessService
 
 router = APIRouter(
     prefix="/identity",
@@ -49,6 +50,20 @@ async def token(request: Request, db: DbSession, settings: SettingsDep, meta: Me
         if not refresh:
             raise IdentityError("invalid_request", "refresh_token ontbreekt")
         return token_json(await svc.refresh_grant(refresh, client_id))
+
+    if grant_type == "send_access":
+        # Een Send openen (wie de link heeft, zonder account): kort token voor /api/sends/access.
+        token_, expires_in = await SendAccessService(db, settings).token(
+            _form_value(form, "send_id")[:64],
+            _form_value(form, "password_hash_b64")[:1024] or None,
+            _form_value(form, "email")[:320] or None,
+        )
+        return {
+            "access_token": token_,
+            "expires_in": expires_in,
+            "token_type": "Bearer",
+            "scope": "api.send.access",
+        }
 
     if grant_type == "client_credentials":
         client_id = _form_value(form, "client_id")

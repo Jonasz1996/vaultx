@@ -423,6 +423,7 @@ def sync_json(
     *,
     organizations: list[dict[str, Any]] | None = None,
     collections: list[dict[str, Any]] | None = None,
+    sends: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     return {
         "profile": profile_json(user, account, organizations),
@@ -431,7 +432,7 @@ def sync_json(
         "policies": [],
         "ciphers": ciphers,
         "domains": {"equivalentDomains": [], "globalEquivalentDomains": [], "object": "domains"},
-        "sends": [],
+        "sends": sends or [],
         "userDecryption": {
             "masterPasswordUnlock": master_password_unlock_json(account),
             "userKeyId": account.user_key_id,

@@ -667,3 +667,9 @@ textarea.mono { width: 100%; box-sizing: border-box; }
 .wv-health p {
   margin: 0 0 0.5rem;
 }
+
+/* Publieke pagina voor een Send-link */
+.send-card { width: min(520px, 100%); }
+.send-card .error-box { width: 100%; margin: 0; }
+.send-text { width: 100%; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 14px; resize: vertical; }
+.send-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }

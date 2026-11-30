@@ -41,6 +41,7 @@ from app.models.vault_org import (
     VaultOrg,
     VaultOrgKey,
 )
+from app.models.vault_send import VaultSend
 from app.models.webauthn import WebAuthnCredential
 
 __all__ = [
@@ -90,6 +91,7 @@ __all__ = [
     "VaultCollectionAccess",
     "VaultOrg",
     "VaultOrgKey",
+    "VaultSend",
     "WebAuthnCredential",
     "VaultNote",
     "VaultNoteFile",
