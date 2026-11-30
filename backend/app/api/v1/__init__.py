@@ -5,6 +5,7 @@ from app.api.v1 import (
     app_login,
     audit,
     authentik,
+    authentik_groups,
     catalog,
     config_exports,
     device_unlock,
@@ -37,6 +38,7 @@ api_router.include_router(npm.router)
 api_router.include_router(npm_manage.router)
 api_router.include_router(network_change.router)
 api_router.include_router(authentik.router)
+api_router.include_router(authentik_groups.router)
 api_router.include_router(app_login.router)
 api_router.include_router(sso_migration.router)
 api_router.include_router(ldap.router)

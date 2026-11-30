@@ -339,8 +339,8 @@ class AppLoginService:
                 plan.block(
                     "ak_no_group",
                     f"Geen Authentik-groep gevonden voor {access_label(req.access, ctx['org_slug'])} "
-                    f"(verwacht: '{expected}'). Maak die groep aan in Authentik, of kies 'alle "
-                    "Authentik-gebruikers'.",
+                    f"(verwacht: '{expected}'). Maak die groep aan met 'Groep aanmaken' op de pagina van "
+                    "het team of de organisatie (of in Authentik), of kies 'alle Authentik-gebruikers'.",
                 )
 
         domain = urlsplit(app_url).hostname or app.name

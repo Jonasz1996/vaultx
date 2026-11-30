@@ -148,6 +148,22 @@ class AuthentikClient:
         found = await self._list("/flows/instances/", {"slug": slug})
         return next((str(f["pk"]) for f in found if f.get("slug") == slug), None)
 
+    async def group_by_name(self, name: str) -> dict[str, Any] | None:
+        found = await self._list("/core/groups/", {"name": name, "include_users": "false"})
+        return next((g for g in found if g.get("name") == name), None)
+
+    async def create_group(self, name: str, parent: str | None = None) -> dict[str, Any]:
+        body: dict[str, Any] = {"name": name, "is_superuser": False}
+        if parent:
+            body["parent"] = parent
+        return await self._request("POST", "/core/groups/", json=body)
+
+    async def add_user_to_group(self, group_pk: str, user_pk: int) -> None:
+        await self._request("POST", f"/core/groups/{group_pk}/add_user/", json={"pk": int(user_pk)})
+
+    async def remove_user_from_group(self, group_pk: str, user_pk: int) -> None:
+        await self._request("POST", f"/core/groups/{group_pk}/remove_user/", json={"pk": int(user_pk)})
+
     async def groups(self, search: str) -> list[dict[str, Any]]:
         return await self._list("/core/groups/", {"search": search, "include_users": "false"})
 

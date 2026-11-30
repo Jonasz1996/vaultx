@@ -8,6 +8,7 @@ import { AuditTable } from "../components/AuditTable";
 import { EntityForm, type EntityValues } from "../components/EntityForm";
 import { Members } from "../components/Members";
 import { Badge, Card, Empty, ErrorBox, Loading, Modal, PageHeader } from "../components/ui";
+import { AuthentikGroupCard } from "../components/authentikGroup";
 
 export function OrganizationDetailPage() {
   const { orgId = "" } = useParams();
@@ -114,6 +115,7 @@ export function OrganizationDetailPage() {
           )}
         </Card>
       </div>
+      {manage && <AuthentikGroupCard orgId={orgId} />}
       {manage && (
         <Card
           title="Auditlog van deze organisatie"
