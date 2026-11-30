@@ -27,13 +27,14 @@ from typing import Any
 from urllib.parse import urlsplit
 from uuid import UUID
 
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.errors import ConflictError, InvalidOperationError, NotFoundError, UpstreamError
 from app.core.security import open_secret, seal_secret
-from app.models import Application, AppLogin
+from app.models import Application, AppLogin, DiscoveredHost, NpmConnection
 from app.repositories import (
     ApplicationRepository,
     AppLoginRepository,
@@ -248,10 +249,31 @@ class AppLoginService:
 
     # ------------------------------------------------------------ voorbeeld
 
-    async def _context(self, app: Application) -> dict[str, Any]:
+    async def _context(self, app: Application, p: Principal | None = None) -> dict[str, Any]:
         org = await self.orgs.get(app.organization_id)
         teams = await TeamRepository(self.db).list_for_org(app.organization_id)
-        return {"org_slug": org.slug if org else "", "team_slugs": {t.slug for t in teams}}
+        # Domeinen die VaultX van deze organisatie kent (NPM-hosts en app-URL's): redirect URI's
+        # van een org-beheerder moeten daarheen, anders kan hij tokens naar een eigen server sturen.
+        domains: set[str] = set()
+        hosts = await self.db.execute(
+            select(DiscoveredHost.domain_names)
+            .join(NpmConnection, NpmConnection.id == DiscoveredHost.connection_id)
+            .where(NpmConnection.organization_id == app.organization_id)
+        )
+        for names in hosts.scalars():
+            domains |= {str(n).lower() for n in names or []}
+        urls = await self.db.execute(
+            select(Application.url).where(Application.organization_id == app.organization_id)
+        )
+        for url in urls.scalars():
+            if url and (h := urlsplit(url if "//" in url else f"https://{url}").hostname):
+                domains.add(h.lower())
+        return {
+            "org_slug": org.slug if org else "",
+            "team_slugs": {t.slug for t in teams},
+            "domains": domains,
+            "instance_admin": bool(p and p.is_admin),
+        }
 
     async def _plan(
         self, client: AuthentikClient, app: Application, req: LoginRequest, ctx: dict[str, Any]
@@ -272,10 +294,27 @@ class AppLoginService:
             return plan
         if not redirects:
             plan.block("login_redirect_missing", "Geef minstens één redirect URI van de app op.")
+        app_host = (urlsplit(app_url).hostname or "").lower()
+        known = set(ctx.get("domains") or ()) | {app_host}
         for uri in redirects:
             if not valid_redirect_uri(uri):
                 plan.block("login_redirect_invalid", f"Ongeldige redirect URI: {uri}")
-            elif urlsplit(uri).scheme == "http":
+                continue
+            if (urlsplit(uri).hostname or "").lower() not in known:
+                host = urlsplit(uri).hostname
+                if ctx.get("instance_admin"):
+                    plan.warn(
+                        "login_redirect_foreign",
+                        f"Redirect URI {uri} gaat naar {host}, een domein dat VaultX niet kent uit NPM of de "
+                        "catalogus. Tokens van gebruikers gaan dan naar die server.",
+                    )
+                else:
+                    plan.block(
+                        "login_redirect_foreign",
+                        f"Redirect URI {uri} gaat naar {host}, een domein dat niet bij de apps of "
+                        "NPM-hosts van deze organisatie hoort. Enkel een instantiebeheerder mag dat.",
+                    )
+            if urlsplit(uri).scheme == "http":
                 plan.warn(
                     "login_http",
                     f"Redirect URI {uri} gaat over http: codes en tokens gaan dan onversleuteld over het "
@@ -317,6 +356,13 @@ class AppLoginService:
                 "worden dan met het client secret getekend (HS256); stel VAULTX_AUTHENTIK_SIGNING_KEY in.",
             )
 
+        if req.access == "all" and not ctx.get("instance_admin"):
+            plan.block(
+                "ak_access_all_admin",
+                "Toegang voor iedereen met een Authentik-account kan enkel een instantiebeheerder "
+                "kiezen. Kies de organisatie of een team.",
+            )
+            return plan
         if req.access == "all":
             plan.warn(
                 "ak_access_all",
@@ -371,7 +417,7 @@ class AppLoginService:
         if not self.settings.authentik_api_enabled:
             raise InvalidOperationError("De Authentik-API is niet ingesteld op de VaultX-server")
         existing = await self.logins.for_application(app.id)
-        ctx = await self._context(app)
+        ctx = await self._context(app, p)
         try:
             async with self.authentik_factory() as client:
                 plan = await self._plan(client, app, req, ctx)

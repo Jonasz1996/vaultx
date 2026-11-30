@@ -35,7 +35,7 @@ collecties, sleutels per lid) en wordt een eigen reeks PR's na de kleine punten 
    verwachte Alembic-revisie staat. ClusterForge kan zo per node wachten tot de update klaar is.
 6. [x] **Uitsluitingstellers atomair** (#80) in SQL (`failed_logins = failed_logins + 1`) voor
    wachtwoordlogin, wachtwoord wijzigen en de Bitwarden-login.
-7. [ ] **Automatische login "iedereen"** enkel voor instantiebeheerders, en redirect-URI's
+7. [x] **Automatische login "iedereen"** (#81) enkel voor instantiebeheerders, en redirect-URI's
    enkel naar domeinen van de eigen NPM-hosts (tenzij een instantiebeheerder het toestaat).
 8. [ ] **Kluis enkel op een geverifieerd e-mailadres** uit Authentik (of een account dat een
    beheerder aanmaakte), zodat niemand het adres van een ander kan bezetten.
