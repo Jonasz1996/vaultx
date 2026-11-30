@@ -39,7 +39,7 @@ collecties, sleutels per lid) en wordt een eigen reeks PR's na de kleine punten 
    enkel naar domeinen van de eigen NPM-hosts (tenzij een instantiebeheerder het toestaat).
 8. [x] **Kluis enkel op een geverifieerd e-mailadres** (#82) uit Authentik (of een account dat een
    beheerder aanmaakte), zodat niemand het adres van een ander kan bezetten.
-9. [ ] **Frontendtests en ESLint in CI**: vitest voor `markdown.ts` (XSS-voorbeelden),
+9. [x] **Frontendtests en lint in CI** (#83; oxlint i.p.v. ESLint, want typescript-eslint kent TypeScript 7 nog niet): vitest voor `markdown.ts` (XSS-voorbeelden),
    `crypto.ts` (testvectoren) en `tasks.ts`; ESLint met `react-hooks`.
 10. [ ] **`X-Forwarded-Proto` en `X-Forwarded-For`** enkel van de vertrouwde proxy
     (`VAULTX_TRUSTED_PROXIES`), ook in de Docker-nginx.

@@ -41,7 +41,7 @@ export interface TaskNote {
 
 // ------------------------------------------------------------------ parsen
 
-const LINE_RE = /^(\s*(?:[-*+]|\d+[.)])\s+\[)([ xX/\-])(\]\s+)(.*)$/;
+const LINE_RE = /^(\s*(?:[-*+]|\d+[.)])\s+\[)([ xX/-])(\]\s+)(.*)$/;
 const DATE = "(\\d{4}-\\d{2}-\\d{2})";
 const FIELDS: { key: "due" | "scheduled" | "start" | "done" | "created" | "cancelled"; re: RegExp }[] = [
   { key: "due", re: new RegExp(`(?:📅|📆|🗓)\\s*${DATE}`, "u") },
