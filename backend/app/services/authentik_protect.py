@@ -336,8 +336,8 @@ class AuthentikProtector:
                     plan.block(
                         "ak_no_group",
                         f"Geen Authentik-groep gevonden voor {access_label(access, org_slug)} (verwacht: "
-                        f"'{expected}'). Maak die groep aan in Authentik, of kies "
-                        "'alle Authentik-gebruikers'.",
+                        f"'{expected}'). Maak die groep aan met 'Groep aanmaken' op de pagina van het team "
+                        "of de organisatie (of in Authentik), of kies 'alle Authentik-gebruikers'.",
                     )
 
         if other_domains:

@@ -7,6 +7,7 @@ import type { Organization, Team } from "../api/types";
 import { EntityForm, type EntityValues } from "../components/EntityForm";
 import { Members } from "../components/Members";
 import { ErrorBox, Loading, Modal, PageHeader } from "../components/ui";
+import { AuthentikGroupCard } from "../components/authentikGroup";
 
 export function TeamDetailPage() {
   const { orgId = "", teamId = "" } = useParams();
@@ -71,6 +72,7 @@ export function TeamDetailPage() {
       />
       <ErrorBox error={remove.error} />
       <Members basePath={base} roles={["maintainer", "member"]} canManage={manageTeam} title="Teamleden" />
+      {canManageOrg(me, orgId) && <AuthentikGroupCard orgId={orgId} teamId={teamId} />}
       <Modal title="Team bewerken" open={editing} onClose={() => setEditing(false)}>
         <EntityForm
           editing

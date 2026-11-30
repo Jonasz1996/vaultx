@@ -77,10 +77,19 @@ class FakeAuthentik:
         self.groups.append(g)
         return g
 
-    def add_person(self, username: str) -> int:
+    def add_person(self, username: str, *, uid: str | None = None) -> int:
         pk = len(self.users) + 1
-        self.users[pk] = {"pk": pk, "username": username, "type": "internal", "is_active": True}
+        self.users[pk] = {
+            "pk": pk,
+            "username": username,
+            "uid": uid or f"uid-{username}",
+            "type": "internal",
+            "is_active": True,
+        }
         return pk
+
+    def group(self, name: str) -> dict[str, Any] | None:
+        return next((g for g in self.groups if g["name"] == name), None)
 
     def bind(self, slug: str, *, group: str | None = None, user: int | None = None, **extra: Any) -> None:
         body: dict[str, Any] = {
@@ -306,12 +315,33 @@ class FakeAuthentik:
         if path == "/core/groups/" and m == "GET":
             search = q.get("search", "")
             found = [g for g in self.groups if search in g["name"]]
+            if q.get("name") is not None:
+                found = [g for g in found if g["name"] == q.get("name")]
             if q.get("include_users") == "true":
                 found = [
                     {**g, "users_obj": [self.users[u] for u in g.get("users", []) if u in self.users]}
                     for g in found
                 ]
             return httpx.Response(200, json=_page(found))
+        if path == "/core/groups/" and m == "POST":
+            body = self._json(request)
+            if self.group(body["name"]):
+                return httpx.Response(400, json={"name": ["group with this name already exists."]})
+            if body.get("parent") and not any(g["pk"] == body["parent"] for g in self.groups):
+                return httpx.Response(400, json={"parent": ["Invalid pk - object does not exist."]})
+            g = self.add_group(body["name"], parent=body.get("parent"))
+            return httpx.Response(201, json=g)
+        if mg := re.fullmatch(r"/core/groups/([^/]+)/(add_user|remove_user)/", path):
+            g = next((x for x in self.groups if x["pk"] == mg.group(1)), None)
+            pk = self._json(request).get("pk")
+            if g is None or pk not in self.users:
+                return httpx.Response(404, json={"detail": "Not found."})
+            users = g.setdefault("users", [])
+            if mg.group(2) == "add_user" and pk not in users:
+                users.append(pk)
+            if mg.group(2) == "remove_user" and pk in users:
+                users.remove(pk)
+            return httpx.Response(204)
         if path == "/providers/proxy/" and m == "GET":
             search = q.get("search")
             found = [
