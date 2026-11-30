@@ -47,3 +47,10 @@ class Attempts:
 LDAP_TEST = Attempts()
 LDAP_TEST_LIMIT = 5
 LDAP_TEST_WINDOW = 15 * 60
+
+
+# Token-endpoint van de kluis (wachtwoord, API-sleutel, Send): naast de blokkering per account ook
+# een grens per IP-adres, tegen raden over veel accounts of Sends heen.
+IDENTITY_IP = Attempts()
+IDENTITY_IP_LIMIT = 30
+IDENTITY_IP_WINDOW = 15 * 60
