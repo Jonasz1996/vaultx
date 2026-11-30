@@ -20,7 +20,7 @@ dan de grote Bitwarden-functies.
     contrast, knoppen zonder naam) oplossen.
 41. [x] (#118) **Index op elke foreign key**: een test die ontbrekende indexen vindt en een migratie voor wat
     ontbreekt (verwijderen van gebruikers en organisaties blijft zo snel).
-42. [ ] **CSP-overtredingen melden**: de browser rapporteert ze aan VaultX (`report-to`), ze komen
+42. [x] (#119) **CSP-overtredingen melden**: de browser rapporteert ze aan VaultX (`report-to`), ze komen
     beperkt in de audit; zo valt een kapotte of aangevallen pagina op.
 43. [ ] **Contract voor ClusterForge vastleggen**: JSON-schema's van `doctor --json`,
     `verify-backup --json` en `/api/v1/health/details` in de repo, met een test, zodat een

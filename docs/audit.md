@@ -18,6 +18,30 @@ organisaties. Elke export staat zelf ook in de auditlog (`audit.export`, met het
 
 API (sessie of browser): `GET /api/v1/audit/export.csv?action=auth.&outcome=denied`.
 
+## CSP-overtredingen
+
+De webapp stuurt een strikte Content-Security-Policy mee: enkel scripts, stijlen en verbindingen van
+VaultX zelf. Blokkeert de browser toch iets, dan meldt hij dat aan VaultX (`report-uri` en
+`report-to` in de CSP, `POST /api/v1/csp-report`, zonder login). In de auditlog staat dat als
+**`security.csp_violation`** (resultaat *denied*), met:
+
+- de directive (bv. `script-src-elem`),
+- de geblokkeerde bron: enkel schema en host (`https://ergens.example`) of `inline`/`eval`/`data:`,
+- het pad van de pagina, zonder query of `#`-deel (daar kan een token of Send-sleutel in staan).
+
+Iedereen kan zo'n melding sturen. Daarom komt dezelfde melding hoogstens één keer per uur in de
+audit, en per VaultX-proces hoogstens 30 meldingen per uur; de rest wordt niet bewaard. Grotere
+meldingen dan 64 KiB weigert VaultX.
+
+Wat betekent een melding?
+
+- **Na een update, bij iedereen**: waarschijnlijk een fout in VaultX (een script of stijl die de CSP
+  niet toelaat). Meld het, met de directive en de pagina.
+- **Een vreemde host als bron**: een browserextensie die in pagina's schrijft, of een poging om een
+  script in te voegen. Kijk naar IP en user-agent van de regel.
+
+Zoeken: actie-prefix `security.` op de pagina *Audit*.
+
 ## Bewaartermijn
 
 Standaard bewaart VaultX alles. Met een bewaartermijn ruimt hij elke nacht oudere regels op:
