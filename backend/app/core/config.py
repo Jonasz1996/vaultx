@@ -92,6 +92,10 @@ class Settings(BaseSettings):
     # SSO stap 4: van buitenaf (via NPM op een domeinnaam) enkel Authentik; inloggen met een
     # wachtwoord of via LDAP enkel op het thuisnetwerk. Zie docs/lan-login.md.
     password_login_lan_only: bool = True
+    # Punt 5 (30/11): een browser die de webapp over plain http op een IP-adres opent (bv.
+    # http://192.168.115.160) gaat naar de https-domeinnaam van VAULTX_PUBLIC_URL. Enkel de pagina's;
+    # de API en de Bitwarden-apps niet. /login?lokaal=1 blijft over http werken (noodtoegang).
+    http_redirect: bool = True
     # Proxies (NPM, de nginx op de node) waarvan VaultX X-Forwarded-For gelooft, kommagescheiden
     # IP's of netwerken. Leeg = een domeinnaam geldt altijd als "van buitenaf".
     trusted_proxies: Annotated[list[str], NoDecode] = []

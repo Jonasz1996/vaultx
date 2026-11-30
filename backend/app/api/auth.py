@@ -346,7 +346,22 @@ async def methods(request: Request, db: DbSession, settings: SettingsDep) -> dic
         # Op een adres waar Authentik niet kan (bv. het LAN-IP): een knop naar de loginpagina op
         # de publieke naam. Enkel een link die je zelf aanklikt, nooit automatisch doorsturen.
         "authentik_url": None if authentik else _authentik_elsewhere(settings),
+        # Plain http op een IP-adres: de webapp gaat meteen naar dit adres (VAULTX_HTTP_REDIRECT).
+        "redirect_to": _http_redirect(request, settings),
     }
+
+
+def _http_redirect(request: Request, settings: Settings) -> str | None:
+    """Het https-adres van VaultX als deze pagina over plain http op een IP-adres geladen is."""
+    if not settings.http_redirect or request.url.scheme != "http":
+        return None
+    if not settings.public_url.startswith("https://"):
+        return None
+    try:
+        ipaddress.ip_address((request.url.hostname or "").strip("[]"))
+    except ValueError:
+        return None  # een naam (bv. een bewust gezet http-adres in VAULTX_EXTRA_ORIGINS)
+    return settings.public_origin
 
 
 def _authentik_elsewhere(settings: Settings) -> str | None:
