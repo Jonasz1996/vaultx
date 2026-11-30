@@ -1,0 +1,183 @@
+"""Rooktest: elke pagina van de webinterface laadt in Chromium zonder fouten.
+
+Als instantiebeheerder met een organisatie, team en catalogus-app opent de test elke route
+rechtstreeks (zoals na een herlaadbeurt of een bladwijzer) en daarna via de zijbalk. Faalt bij
+een JavaScript-fout, een fout in de console (ook Content-Security-Policy), een API-antwoord 5xx
+of een pagina zonder titel. Vangt zo fouten in het lazy laden van pagina's en in de CSP.
+
+    cd frontend && npm ci && npm run build && cd ..
+    VAULTX_DATABASE_URL=postgresql+psycopg://vaultx:vaultx@localhost:5432/vaultx_e2e \\
+      python e2e/smoke_pages_e2e.py [map-voor-screenshots]
+"""
+
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+from playwright.sync_api import expect, sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "e2e"))
+
+from notes_e2e import BACKEND, DB, FRONTEND, free_port, step, wait_http  # noqa: E402
+
+CSRF = {"X-VaultX-CSRF": "1"}
+
+
+def main() -> None:
+    shots = Path(sys.argv[1]) if len(sys.argv) > 1 else None
+    if shots:
+        shots.mkdir(parents=True, exist_ok=True)
+    if not (FRONTEND / "dist" / "index.html").exists():
+        raise SystemExit("Bouw eerst de webinterface: cd frontend && npm run build")
+
+    from tests.fake_oidc import FakeOIDCProvider
+
+    fake = FakeOIDCProvider()
+    fake.start()
+    api_port, ui_port = free_port(), free_port()
+    ui = f"http://127.0.0.1:{ui_port}"
+    api = f"http://127.0.0.1:{api_port}"
+    env = {
+        **os.environ,
+        "VAULTX_DATABASE_URL": DB,
+        "VAULTX_SECRET_KEY": "e2e-secret-key-e2e-secret-key-0123456789",
+        "VAULTX_PUBLIC_URL": ui,
+        "VAULTX_OIDC_ISSUER": fake.issuer,
+        "VAULTX_OIDC_CLIENT_ID": fake.client_id,
+        "VAULTX_OIDC_CLIENT_SECRET": fake.client_secret,
+        "VAULTX_OIDC_ADMIN_GROUPS": "vaultx-admins",
+        "VAULTX_COOKIE_SECURE": "false",
+        "VAULTX_NPM_SYNC_INTERVAL_MINUTES": "0",
+        "VAULTX_VAULT_ICONS": "false",
+        "VAULTX_LOG_LEVEL": "WARNING",
+    }
+    subprocess.run([sys.executable, "-m", "alembic", "downgrade", "base"], cwd=BACKEND, env=env, check=True)
+    subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], cwd=BACKEND, env=env, check=True)
+    backend = subprocess.Popen(
+        [sys.executable, "-m", "uvicorn", "app.main:app", "--port", str(api_port), "--log-level", "warning"],
+        cwd=BACKEND,
+        env=env,
+    )
+    vite = subprocess.Popen(
+        [
+            str(FRONTEND / "node_modules" / ".bin" / "vite"),
+            "preview",
+            "--host",
+            "127.0.0.1",
+            "--port",
+            str(ui_port),
+            "--strictPort",
+        ],
+        cwd=FRONTEND,
+        env={**os.environ, "VAULTX_BACKEND_URL": api},
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    try:
+        wait_http(f"{api}/health", "backend")
+        wait_http(ui, "webinterface")
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            ctx = browser.new_context(viewport={"width": 1400, "height": 900}, locale="nl-BE")
+            page = ctx.new_page()
+            problems: list[str] = []
+            where = {"url": ""}
+            page.on("pageerror", lambda e: problems.append(f"{where['url']}: JS-fout {e}"))
+            page.on(
+                "console",
+                lambda m: problems.append(f"{where['url']}: console {m.text}") if m.type == "error" else None,
+            )
+            page.on(
+                "response",
+                lambda r: problems.append(f"{where['url']}: {r.status} op {r.url}") if r.status >= 500 else None,
+            )
+            page.on("dialog", lambda d: d.dismiss())
+
+            step("Inloggen als instantiebeheerder, organisatie met team en app")
+            fake.next_claims = {
+                "sub": "jonas",
+                "email": "jonas@example.com",
+                "email_verified": True,
+                "preferred_username": "jonas",
+                "name": "Jonas",
+                "groups": ["vaultx-admins"],
+            }
+            page.goto(f"{ui}/auth/login?next=/")
+            expect(page.locator("main h1").first).to_be_visible(timeout=30_000)
+            r = ctx.request.post(f"{ui}/api/v1/organizations", data={"slug": "acme", "name": "Acme"}, headers=CSRF)
+            assert r.status == 201, r.text()
+            org = r.json()["id"]
+            r = ctx.request.post(
+                f"{ui}/api/v1/organizations/{org}/teams", data={"slug": "ops", "name": "Ops"}, headers=CSRF
+            )
+            assert r.status == 201, r.text()
+            team = r.json()["id"]
+            r = ctx.request.post(
+                f"{ui}/api/v1/organizations/{org}/applications",
+                data={"name": "Grafana", "url": "https://grafana.example.com"},
+                headers=CSRF,
+            )
+            assert r.status == 201, r.text()
+            app_id = r.json()["id"]
+            me = ctx.request.get(f"{ui}/api/v1/me").json()["id"]
+
+            routes = [
+                "/",
+                "/vault",
+                "/vault/settings",
+                "/notes",
+                "/links",
+                "/users",
+                f"/users/{me}",
+                "/organizations",
+                f"/organizations/{org}",
+                f"/organizations/{org}/teams/{team}",
+                "/teams",
+                "/catalog",
+                f"/catalog/{org}/{app_id}",
+                "/sso",
+                "/npm",
+                "/audit",
+                "/config-exports",
+                "/toegang",
+                "/mijn-apps",
+            ]
+            for route in routes:
+                step(f"Rechtstreeks: {route}")
+                where["url"] = route
+                page.goto(f"{ui}{route}")
+                expect(page.locator("main h1").first).to_be_visible(timeout=30_000)
+                page.wait_for_load_state("networkidle")
+                if shots:
+                    name = route.strip("/").replace("/", "_")[:60] or "dashboard"
+                    page.screenshot(path=str(shots / f"{name}.png"))
+
+            step("Via de zijbalk (lazy geladen pagina's na elkaar)")
+            page.goto(f"{ui}/")
+            links = page.locator("aside nav a[href^='/']")
+            expect(links.first).to_be_visible(timeout=30_000)
+            hrefs = [links.nth(i).get_attribute("href") for i in range(links.count())]
+            assert len(hrefs) >= 8, hrefs
+            for href in hrefs:
+                where["url"] = f"zijbalk {href}"
+                page.locator(f"aside nav a[href='{href}']").first.click()
+                expect(page).to_have_url(f"{ui}{href}")
+                expect(page.locator("main h1").first).to_be_visible(timeout=30_000)
+                page.wait_for_load_state("networkidle")
+
+            assert not problems, "\n".join(problems)
+            browser.close()
+        step(f"OK: {len(routes)} pagina's rechtstreeks en {len(hrefs)} via de zijbalk, zonder fouten")
+    finally:
+        backend.terminate()
+        vite.terminate()
+        backend.wait(timeout=10)
+        vite.wait(timeout=10)
+
+
+if __name__ == "__main__":
+    main()
