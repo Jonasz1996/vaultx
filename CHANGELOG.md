@@ -22,6 +22,7 @@ Migraties volgen elkaar op: 0019 → 0035. Een PR zonder migratie vraagt na de u
 
 | PR | Wat | Migratie | Bij de update |
 |----|-----|----------|---------------|
+| #110 | Webkluis: sneltoetsen (`/`, `n`, `j`/`k`, `e`, `u`/`p`, `Esc`) en gebruikersnaam of wachtwoord kopiëren vanuit de lijst ([docs/bitwarden.md](docs/bitwarden.md#sneltoetsen-en-kopiëren-vanuit-de-lijst)) | | |
 | #109 | Auditlog exporteren als CSV en een bewaartermijn (`VAULTX_AUDIT_RETENTION_DAYS`, min. 90 dagen) met checkpoint per keten ([docs/audit.md](docs/audit.md)) | 0035 | |
 | #108 | `verify-backup`: dump terugzetten in een aparte database en controleren, ook migraties op echte data ([docs/backup.md](docs/backup.md#controleren-of-een-back-up-terug-te-zetten-is)) | | |
 | #107 | Kluisoverzicht voor beheerders: per gebruiker kluis, sleutelafleiding, tweestapsverificatie, apparaten en aantallen ([docs/bitwarden.md](docs/bitwarden.md#kluisoverzicht-voor-beheerders)) | | |

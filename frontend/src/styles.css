@@ -545,6 +545,13 @@ details.callout summary { color: inherit; }
 .wv-items button { all: unset; cursor: pointer; display: flex; gap: 10px; align-items: center; width: 100%; box-sizing: border-box; padding: 8px 10px; border-radius: 8px; }
 .wv-items button:hover { background: var(--surface-2); }
 .wv-items button.active { background: var(--info-bg); }
+.wv-row { display: flex; align-items: center; gap: 2px; }
+.wv-row > button:first-child { flex: 1; min-width: 0; }
+.wv-quick { display: flex; gap: 2px; opacity: 0; transition: opacity 0.1s; }
+.wv-items .wv-quick button { width: auto; padding: 4px 6px; font-size: 14px; }
+.wv-row:hover .wv-quick, .wv-row:focus-within .wv-quick, .wv-row:has(> button.active) .wv-quick { opacity: 1; }
+@media (hover: none) { .wv-quick { opacity: 1; } }
+.wv-keys { padding: 6px 12px; border-top: 1px solid var(--border); min-height: 1.6em; }
 .wv-item-text { display: flex; flex-direction: column; min-width: 0; }
 .wv-item-text > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wv-item-name { font-weight: 600; }

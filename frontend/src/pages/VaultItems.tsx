@@ -54,6 +54,7 @@ import { TwoFactorRequired, useWebVault, type TwoFactorAnswer } from "../vault/w
 import { getAssertion, webAuthnSupported } from "../webauthn";
 import { EmergencyBanner, EmergencyDialog } from "../vault/emergency";
 import { SendsDialog } from "../vault/sendsDialog";
+import { SHORTCUT_HELP, isTyping, shortcutFor, step } from "../vault/shortcuts";
 import { PendingMembersBanner, SharedVaultsDialog } from "../vault/sharedVaults";
 import { useMe } from "../api/hooks";
 
@@ -346,6 +347,63 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
     };
   }, [items]);
 
+  const searchRef = useRef<HTMLInputElement>(null);
+  const { copied: listCopied, copy: listCopy } = useCopy();
+  const dialogOpen = kitOpen || sendsOpen || emergencyOpen || manageOrgs || folderDialog !== null;
+  const onKey = useRef<(e: KeyboardEvent) => void>(() => {});
+  onKey.current = (e: KeyboardEvent) => {
+    if (dialogOpen || e.defaultPrevented) return;
+    const typing = isTyping(e.target);
+    const action = shortcutFor(e, typing);
+    if (!action) return;
+    // In de editor enkel Esc als je niet aan het typen bent, en dan niets: je wijzigingen blijven staan.
+    if (editing && action !== "escape") return;
+    const sel = selected && !selected.deletedDate ? selected : null;
+    const go = (id: string | null) => {
+      if (!id) return;
+      setSelectedId(id);
+      document.querySelector(`[data-item="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "nearest" });
+    };
+    switch (action) {
+      case "search":
+        searchRef.current?.focus();
+        searchRef.current?.select();
+        break;
+      case "new":
+        newItem(1);
+        break;
+      case "next":
+      case "prev":
+        go(step(visible.map((i) => i.id), selectedId, action === "next" ? 1 : -1));
+        break;
+      case "edit":
+        if (sel?.edit) setEditing(sel);
+        else return;
+        break;
+      case "copy-user":
+        if (sel?.type === 1 && sel.login.username) void listCopy("Gebruikersnaam", sel.login.username);
+        else return;
+        break;
+      case "copy-password":
+        // Met "master password opnieuw vragen" kopieer je enkel vanuit het item zelf.
+        if (sel?.type === 1 && sel.login.password && !sel.reprompt) void listCopy("Wachtwoord", sel.login.password);
+        else return;
+        break;
+      case "escape":
+        if (editing) return;
+        if (typing) (e.target as HTMLElement).blur();
+        else if (selectedId) setSelectedId(null);
+        else return;
+        break;
+    }
+    e.preventDefault();
+  };
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => onKey.current(e);
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, []);
+
   const newItem = (type: CipherType) => {
     const item = emptyItem(type, filter.kind === "folder" ? filter.id : null);
     const org = filter.kind === "org" ? orgs.find((o) => o.id === filter.id) : undefined;
@@ -472,8 +530,9 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
       <section className="wv-list">
         <div className="wv-list-head">
           <input
+            ref={searchRef}
             type="search"
-            placeholder="Zoeken in de kluis"
+            placeholder="Zoeken in de kluis  /"
             aria-label="Zoeken in de kluis"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -525,7 +584,7 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
         ) : (
           <ul className="wv-items">
             {visible.map((i) => (
-              <li key={i.id}>
+              <li key={i.id} className="wv-row" data-item={i.id}>
                 <button
                   className={i.id === selectedId ? "active" : undefined}
                   onClick={() => {
@@ -551,10 +610,43 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
                     </span>
                   </span>
                 </button>
+                {i.type === 1 && !i.deletedDate && (i.login.username || (i.login.password && !i.reprompt)) && (
+                  <span className="wv-quick">
+                    {i.login.username && (
+                      <button
+                        className="btn btn-ghost"
+                        title="Gebruikersnaam kopiëren (u)"
+                        aria-label={`Gebruikersnaam van ${i.name} kopiëren`}
+                        onClick={() => void listCopy("Gebruikersnaam", i.login.username!)}
+                      >
+                        👤
+                      </button>
+                    )}
+                    {i.login.password && !i.reprompt && (
+                      <button
+                        className="btn btn-ghost"
+                        title="Wachtwoord kopiëren (p)"
+                        aria-label={`Wachtwoord van ${i.name} kopiëren`}
+                        onClick={() => void listCopy("Wachtwoord", i.login.password!)}
+                      >
+                        🔑
+                      </button>
+                    )}
+                  </span>
+                )}
               </li>
             ))}
           </ul>
         )}
+        <div className="wv-keys muted small" role="status">
+          {listCopied ? (
+            `${listCopied} gekopieerd (klembord wordt na 30 seconden leeggemaakt)`
+          ) : (
+            <span title={SHORTCUT_HELP.map(([k, v]) => `${k}: ${v}`).join("\n")}>
+              Sneltoetsen: / zoeken · n nieuw · j/k volgende/vorige · u/p kopiëren · Esc
+            </span>
+          )}
+        </div>
       </section>
 
       <section className="wv-detail">

@@ -120,7 +120,7 @@ def main() -> None:
             jonas.get_by_role("button", name="+ Nieuw").click()
             jonas.get_by_role("menuitem", name="Login").click()
             jonas.get_by_label("Naam", exact=True).fill("Proxmox")
-            jonas.get_by_label("Gebruikersnaam").fill("root@pam")
+            jonas.get_by_label("Gebruikersnaam", exact=True).fill("root@pam")
             jonas.get_by_label("Wachtwoord", exact=True).fill("pve-geheim")
             jonas.get_by_role("button", name="Opslaan").click()
             expect(jonas.locator(".wv-detail").get_by_text("root@pam")).to_be_visible(timeout=30_000)

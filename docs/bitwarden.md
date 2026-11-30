@@ -63,6 +63,24 @@ Tokens en sleutels blijven enkel in het geheugen van het tabblad. Herladen,
 **Vergrendelen** of 15 minuten niets doen vergrendelt de kluis. De webkluis heeft
 HTTPS nodig (WebCrypto), net als de notities.
 
+### Sneltoetsen en kopiëren vanuit de lijst
+
+Naast elk login-item in de lijst staan twee knoppen: 👤 kopieert de gebruikersnaam, 🔑 het
+wachtwoord, zonder het item te openen. Het klembord wordt na 30 seconden leeggemaakt. Bij een item
+met *Master password opnieuw vragen* is er geen 🔑: dat wachtwoord kopieer je vanuit het item zelf.
+
+| Toets | Doet |
+|---|---|
+| `/` | zoeken |
+| `n` | nieuw login-item |
+| `j` of ↓, `k` of ↑ | volgende of vorige item in de lijst |
+| `e` | geselecteerd item bewerken |
+| `u` / `p` | gebruikersnaam / wachtwoord van het geselecteerde item kopiëren |
+| `Esc` | zoekveld verlaten of selectie sluiten |
+
+Terwijl je in een veld typt of een item bewerkt, doen de letters niets; ook Ctrl- en
+Cmd-combinaties van de browser blijven werken.
+
 ### Wachtwoord of wachtzin genereren
 
 Bij een wachtwoord klik je *Genereren*; met ⚙ kies je de soort. Een **wachtwoord** (standaard 20
