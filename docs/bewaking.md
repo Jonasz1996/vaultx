@@ -36,6 +36,27 @@ Oplossen:
 - hoort hij bewust zonder Authentik: *SSO-migratie* > de app > *SSO terugdraaien…*. VaultX legt
   dat dan vast in het NPM-journaal (er verandert niets in NPM) en de waarschuwing verdwijnt.
 
+## Certificaten
+
+Bij elke NPM-sync leest VaultX ook het certificaat van elke proxy host, met de
+vervaldatum. Die staat in de catalogus bij de host (rood vanaf 14 dagen voor het
+verloopt).
+
+Het dashboard waarschuwt voor elk certificaat dat **binnen 14 dagen verloopt of
+al verlopen is** en dat nog op een actieve host staat, met de hosts erbij en een
+link naar **NPM beheren → Certificaten**. Eén waarschuwing per certificaat, ook
+als een wildcard op tien hosts staat. Ongebruikte certificaten geven geen
+waarschuwing.
+
+NPM vernieuwt Let's Encrypt-certificaten zelf, zo'n 30 dagen voor ze verlopen.
+Een Let's Encrypt-certificaat op het dashboard werd dus niet vernieuwd: meestal
+komt poort 80 niet bij NPM uit, of de DNS-provider weigert (DNS-challenge).
+Vernieuw het via **NPM beheren → Certificaten → Vernieuwen** en lees de
+foutmelding. Een eigen certificaat vervang je met **Nieuw bestand**.
+
+Na het vernieuwen verdwijnt de waarschuwing bij de volgende sync (of meteen met
+**Nu synchroniseren** op de koppeling).
+
 ## Zie ook
 
 - LDAP-outpost: [ldap-outpost.md](ldap-outpost.md#bewaking)

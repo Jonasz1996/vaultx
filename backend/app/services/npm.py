@@ -25,7 +25,7 @@ from app.repositories import (
 )
 from app.schemas.catalog import NpmConnectionCreate, NpmConnectionUpdate
 from app.services.audit import AuditService
-from app.services.npm_client import NPMClient, NPMError, normalize_base_url
+from app.services.npm_client import NPMClient, NPMError, normalize_base_url, parse_npm_time
 from app.services.npm_detect import Detection, analyze
 from app.services.principal import Actor, Principal
 
@@ -436,6 +436,23 @@ class NpmService:
         return await self.hosts.by_npm_id(conn.id, raw["id"])
 
     @staticmethod
+    def _cert_values(raw: dict[str, Any]) -> dict[str, Any]:
+        """Certificaatvelden, of {} als NPM het certificaat niet meegaf (dan blijft wat er stond)."""
+        cert_id = raw.get("certificate_id")
+        if not cert_id:
+            return {"cert_id": None, "cert_name": None, "cert_provider": None, "cert_expires_at": None}
+        cert = raw.get("certificate")
+        if not isinstance(cert, dict):
+            return {}
+        names = ", ".join(str(d) for d in cert.get("domain_names") or [])
+        return {
+            "cert_id": int(cert_id) if str(cert_id).isdigit() else None,
+            "cert_name": str(cert.get("nice_name") or names or f"#{cert_id}")[:255],
+            "cert_provider": str(cert.get("provider") or "")[:32] or None,
+            "cert_expires_at": parse_npm_time(cert.get("expires_on")),
+        }
+
+    @staticmethod
     def _host_values(raw: dict[str, Any], det: Detection) -> dict[str, Any]:
         access_list = raw.get("access_list") if isinstance(raw.get("access_list"), dict) else None
         acl_name = None
@@ -460,6 +477,7 @@ class NpmService:
             "labels": det.labels,
             "warnings": det.warnings,
             "vaultx_managed": det.managed,
+            **NpmService._cert_values(raw),
         }
 
     @staticmethod

@@ -76,6 +76,7 @@ def _publish_input(data: PublishRequest) -> PublishInput:
         forward_host=data.forward_host.strip(),
         forward_port=data.forward_port,
         certificate_id=data.certificate_id,
+        letsencrypt=data.letsencrypt,
         ssl_forced=data.ssl_forced,
         websockets=data.websockets,
         block_exploits=data.block_exploits,

@@ -4,7 +4,8 @@ Met **App publiceren** zet een beheerder van een organisatie een nieuwe app in
 één stap online. VaultX:
 
 1. maakt in Nginx Proxy Manager (NPM) een nieuwe proxy host aan: domein, de app
-   erachter (schema, host, poort), een certificaat dat al in NPM staat, TLS
+   erachter (schema, host, poort), een certificaat dat al in NPM staat of een
+   nieuw Let's Encrypt-certificaat dat NPM eerst aanvraagt, TLS
    afdwingen, HSTS, HTTP/2, websockets en "Block Common Exploits";
 2. beschermt hem met Authentik, met dezelfde config en dezelfde Authentik-kant als
    **Beschermen met Authentik** ([npm.md](npm.md), secties 5 en 6): proxy provider,
@@ -25,14 +26,16 @@ browser (`e2e/publish_e2e.py`, ook in CI).
 
 - Een NPM-koppeling met **VaultX mag wijzigen** aan. Het NPM-account heeft
   *Proxy Hosts: Manage* nodig, en *Certificates: View* om een certificaat te
-  kunnen kiezen ([npm.md](npm.md), sectie 1).
+  kunnen kiezen; *Certificates: Manage* om een nieuw Let's Encrypt-certificaat
+  te laten aanvragen ([npm.md](npm.md), sectie 1).
 - De **Authentik-outpost-URL** op de koppeling (hoe nginx in NPM de outpost
   bereikt) en, om de Authentik-kant automatisch te laten aanmaken, een **outpost**
   ([npm.md](npm.md), sectie 6). Zonder outpost maakt VaultX in Authentik niets aan;
   dan moet er al een provider zijn die het domein dekt, bv. een domain-level
   provider.
 - Een **certificaat in NPM** dat het domein dekt, bv. een wildcard
-  `*.example.be`. VaultX vraagt zelf geen Let's Encrypt-certificaten aan.
+  `*.example.be`, of kies **Nieuw Let's Encrypt-certificaat aanvragen** (zie
+  hieronder).
 - Optioneel een **CSS-thema-sjabloon** op de koppeling, bv.
   `https://css.example.be/{app}.css`. `{app}` wordt de naam van de app in kleine
   letters met streepjes (*Proxmox VE* wordt `proxmox-ve`). Het thema blijft per
@@ -120,6 +123,27 @@ of de browser sturen. HSTS komt daarom van de schakelaar in NPM, zonder
 
 `proxy_set_header Accept-Encoding ""` is nodig voor het thema: anders stuurt de
 app gecomprimeerde HTML terug en vindt `sub_filter` de `</head>` niet.
+
+## Nieuw Let's Encrypt-certificaat
+
+Kies in de lijst met certificaten **Nieuw Let's Encrypt-certificaat aanvragen**.
+VaultX laat NPM dan eerst een certificaat voor precies dat domein aanvragen, met
+een HTTP-challenge, en wacht tot het er is (tot 5 minuten). Pas daarna komen de
+Authentik-kant en de host.
+
+- Let's Encrypt controleert via `http://<domein>/.well-known/acme-challenge/`:
+  het domein moet in de publieke DNS naar je router wijzen, en poort 80 moet bij
+  NPM uitkomen. Voor een domein dat enkel op het LAN bestaat, gebruik je een
+  wildcardcertificaat (DNS-challenge, aan te maken via **NPM beheren**).
+- Lukt het aanvragen niet, dan stopt VaultX meteen: er staat dan niets nieuws in
+  NPM of Authentik, en de foutmelding van NPM staat in het journaal.
+- Mislukt een latere stap (Authentik, nginx, de controle achteraf), dan
+  verwijdert VaultX bij het terugdraaien ook het nieuwe certificaat.
+- Dekt een bestaand certificaat het domein al, dan waarschuwt het voorbeeld:
+  Let's Encrypt beperkt het aantal nieuwe certificaten per domein.
+
+NPM vernieuwt het certificaat daarna zelf. Lukt dat niet, dan zie je het op het
+dashboard ([bewaking.md](bewaking.md), *Certificaten*).
 
 ## Controles
 

@@ -53,6 +53,8 @@ def app_out(a: Application) -> ApplicationOut:
                 check_ok=h.check_ok,
                 check_message=h.check_message,
                 check_failing_since=h.check_failing_since,
+                cert_name=h.cert_name,
+                cert_expires_at=h.cert_expires_at,
             )
             for h in hosts
         ],

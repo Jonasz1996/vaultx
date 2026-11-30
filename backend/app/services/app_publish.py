@@ -47,6 +47,7 @@ from app.repositories import OrganizationRepository, TeamRepository
 from app.services.authentik_client import AuthentikClient, AuthentikError
 from app.services.authentik_protect import AkState, access_label
 from app.services.npm_client import NPMClient, NPMError
+from app.services.npm_manage import CERTIFICATE_WAIT_SECONDS
 from app.services.npm_probe import ProbeResult, judge
 from app.services.npm_protect import Check
 from app.services.npm_publish import PublishInput, PublishPlan, host_snapshot, plan_publish
@@ -157,7 +158,7 @@ class PublishService(NpmWriteService):
 
     async def _plan(self, client: NPMClient, conn: NpmConnection, data: PublishInput) -> PublishPlan:
         hosts = await client.proxy_hosts_raw()
-        certs = await client.certificates() if data.certificate_id else []
+        certs = await client.certificates() if data.certificate_id or data.letsencrypt else []
         plan = plan_publish(
             data, existing_hosts=hosts, certificates=certs, outpost_url=conn.authentik_outpost_url
         )
@@ -344,16 +345,36 @@ class PublishService(NpmWriteService):
         if verify and target is None:
             raise _Abort("VaultX kan deze host niet controleren. Publiceer zonder controle.")
 
+        if plan.certificate_request:
+            # Eerst het certificaat: het traagste en het vaakst mislukte deel. Mislukt het, dan staat er
+            # nog niets in NPM of Authentik.
+            try:
+                cert = await client.create_object(
+                    "certificates", plan.certificate_request, wait=CERTIFICATE_WAIT_SECONDS
+                )
+            except NPMError as exc:
+                raise _Abort(
+                    f"Let's Encrypt gaf geen certificaat voor {plan.domain}: {exc.message} Er is niets "
+                    "gepubliceerd. Komt het domein van op het internet op poort 80 bij NPM uit?"
+                ) from exc
+            result["certificate_created"] = int(cert["id"])
+            plan.body["certificate_id"] = int(cert["id"])
+            result["after"] = plan.body
+
         ak_client: AuthentikClient | None = self.authentik_factory() if ctx["use_authentik"] else None
         ak_state: AkState | None = None
         try:
             if ak_client is not None:
                 # Draait bij een fout zelf terug in Authentik en stopt met _Abort; NPM is dan ongemoeid.
-                ak_state = await self._apply_authentik(ak_client, conn, raw, ctx, result)
+                try:
+                    ak_state = await self._apply_authentik(ak_client, conn, raw, ctx, result)
+                except _Abort as exc:
+                    raise _Abort(exc.message + await self._undo_certificate(client, result)) from exc
                 result["steps"] = result["authentik"]["plan"]["steps"] + plan.steps
 
             async def undo(reason: str, npm_id: int | None) -> None:
                 await self._undo_publish(client, npm_id, reason, result)
+                result["message"] += await self._undo_certificate(client, result)
                 if ak_client is not None and ak_state is not None:
                     await self._undo_authentik(ak_client, ak_state, result)
 
@@ -454,6 +475,26 @@ class PublishService(NpmWriteService):
             "hand in NPM."
         )
 
+    async def _undo_certificate(self, client: NPMClient, result: dict[str, Any]) -> str:
+        """Het certificaat dat VaultX voor deze publicatie aanvroeg weer weghalen; geeft een zin terug."""
+        cert_id = result.get("certificate_created")
+        if not cert_id:
+            return ""
+        last_error = ""
+        for attempt in range(DELETE_ATTEMPTS):
+            try:
+                await client.delete_object("certificates", int(cert_id))
+            except NPMError as exc:
+                last_error = exc.message
+                await asyncio.sleep(0.5 * (attempt + 1))
+                continue
+            result["certificate_removed"] = True
+            return " Het nieuwe certificaat is ook verwijderd."
+        return (
+            f" Het nieuwe certificaat #{cert_id} kon niet verwijderd worden ({last_error}); het staat nog in "
+            "NPM en je kan het later gebruiken of met de hand verwijderen."
+        )
+
     async def _finish_publish(
         self,
         change_id: UUID,
@@ -498,7 +539,8 @@ class PublishService(NpmWriteService):
                 "npm_id": change.npm_id or None,
                 "connection": conn.name,
                 "upstream": f"{data.forward_scheme}://{data.forward_host}:{data.forward_port}",
-                "certificate_id": data.certificate_id or None,
+                "certificate_id": data.certificate_id or result.get("certificate_created") or None,
+                **({"letsencrypt": True} if data.letsencrypt else {}),
                 "protect": data.protect,
                 "theme_css_url": data.theme_css_url,
                 "status": change.status,

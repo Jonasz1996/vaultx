@@ -23,6 +23,8 @@ from app.services.app_monitor import alerting, vaultx_protected
 from app.services.audit import AuditService, VerifyResult
 from app.services.principal import Principal
 
+CERT_WARN_DAYS = 14
+
 
 class AuditQueryService:
     def __init__(self, db: AsyncSession) -> None:
@@ -206,6 +208,53 @@ class AuditQueryService:
                     message=f"{h.primary_domain}: {h.check_message}",
                     since=h.check_failing_since,
                     link=f"/catalog/{h.organization_id}/{h.application_id}" if h.application_id else None,
+                )
+            )
+        out += await self._certificate_warnings(org_ids)
+        return out
+
+    async def _certificate_warnings(self, org_ids: list[UUID] | None) -> list[DashboardWarning]:
+        """Certificaten in gebruik die binnen CERT_WARN_DAYS verlopen (of al verlopen zijn), één per cert.
+
+        NPM vernieuwt Let's Encrypt zelf zo'n 30 dagen vooraf: wie hier staat, werd niet vernieuwd.
+        """
+        now = datetime.now(UTC)
+        q = select(DiscoveredHost).where(
+            DiscoveredHost.removed_at.is_(None),
+            DiscoveredHost.ignored.is_(False),
+            DiscoveredHost.enabled.is_(True),
+            DiscoveredHost.cert_expires_at.is_not(None),
+            DiscoveredHost.cert_expires_at < now + timedelta(days=CERT_WARN_DAYS),
+        )
+        if org_ids is not None:
+            q = q.where(DiscoveredHost.organization_id.in_(org_ids))
+        groups: dict[tuple, list[DiscoveredHost]] = {}
+        for h in (await self.db.scalars(q.order_by(DiscoveredHost.cert_expires_at))).all():
+            groups.setdefault((h.connection_id, h.cert_id or h.cert_name), []).append(h)
+        out: list[DashboardWarning] = []
+        for hosts in groups.values():
+            h = hosts[0]
+            assert h.cert_expires_at is not None
+            when = h.cert_expires_at.astimezone(UTC).strftime("%d/%m/%Y")
+            domains = ", ".join(x.primary_domain for x in hosts[:3]) + (
+                f" en {len(hosts) - 3} andere" if len(hosts) > 3 else ""
+            )
+            if h.cert_expires_at <= now:
+                state = f"is verlopen op {when}"
+            else:
+                days = (h.cert_expires_at - now).days
+                state = f"verloopt op {when} (nog {days} dag{'en' if days != 1 else ''})"
+            fix = (
+                "NPM vernieuwde het niet: vernieuw het via NPM beheren en kijk na of poort 80 bereikbaar is."
+                if h.cert_provider == "letsencrypt"
+                else "Laad een nieuw certificaat op via NPM beheren."
+            )
+            out.append(
+                DashboardWarning(
+                    kind="certificate_expiring",
+                    organization_id=h.organization_id,
+                    message=f"Certificaat '{h.cert_name}' {state}, gebruikt door {domains}. {fix}",
+                    link=f"/npm/{h.organization_id}/{h.connection_id}/beheer?tab=certificate",
                 )
             )
         return out

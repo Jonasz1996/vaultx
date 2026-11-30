@@ -128,6 +128,7 @@ class FakeNPM:
         self.renewed: list[int] = []
         self.fail_upload = False
         self.letsencrypt_error: str | None = None
+        self.deny_certificate_expand = False  # F2: NPM-account zonder 'Certificates: View'
         self.transport = httpx.MockTransport(self._handle)
 
     def host(self, npm_id: int) -> dict[str, Any] | None:
@@ -440,6 +441,14 @@ class FakeNPM:
         if request.headers.get("authorization") != "Bearer npm-token":
             return httpx.Response(401, json={"error": {"code": 401, "message": "Unauthorized"}})
         if path == "/api/nginx/proxy-hosts" and request.method == "GET":
+            if "certificate" in (request.url.params.get("expand") or ""):
+                if self.deny_certificate_expand:
+                    return httpx.Response(403, json={"error": {"code": 403, "message": "Permission Denied"}})
+                certs = {c["id"]: c for c in self.certificates}
+                return httpx.Response(
+                    200,
+                    json=[{**h, "certificate": certs.get(h.get("certificate_id") or 0)} for h in self.hosts],
+                )
             return httpx.Response(200, json=self.hosts)
         if path == "/api/nginx/proxy-hosts" and request.method == "POST":
             return self._create(json.loads(request.content))
