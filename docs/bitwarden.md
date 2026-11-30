@@ -558,6 +558,22 @@ binnen 10 minuten opnieuw bent ingelogd), `POST /api/v1/me/vault/unlock`, `POST 
 `POST /api/v1/me/vault/devices/{id}/revoke` en (beheerder)
 `DELETE /api/v1/users/{id}/vault-2fa`.
 
+## Prullenbak automatisch legen
+
+Standaard blijft alles in de prullenbak tot jij het definitief verwijdert. Wil je het gedrag van
+Bitwarden (na 30 dagen weg), zet dan in de env-file:
+
+    VAULTX_VAULT_TRASH_DAYS=30
+
+Elke zes uur verwijdert VaultX dan persoonlijke en gedeelde items die langer in de prullenbak
+liggen, met hun bijlagen. Net als bij zelf verwijderen blijft er een versleutelde versie bewaard
+(zie hieronder, `item-history` toont ze met reden `trash_purge`), elke verwijdering staat in de
+audit (`vault.item.purge`) en de apps krijgen meteen een melding. Eerst kijken wat er weg zou gaan:
+
+    /opt/vaultx/venv/bin/python -m app.cli purge-trash --days 30 --dry-run
+
+Zonder `--dry-run` ruimt hetzelfde commando meteen op, ook als de instelling uit staat.
+
 ## Vorige versies van items (niets gaat stil verloren)
 
 Sinds migratie `0016_itemversies` bewaart VaultX vóór elke wijziging en vóór elk

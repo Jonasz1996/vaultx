@@ -181,6 +181,9 @@ class Settings(BaseSettings):
     # Hou client_max_body_size in nginx voor /api/ciphers/.../attachment minstens even groot.
     vault_attachment_max_mb: int = Field(100, ge=1, le=500)
     vault_attachment_storage_mb: int = Field(2048, ge=1)
+    # Items die langer dan zoveel dagen in de prullenbak liggen definitief verwijderen (een
+    # versleutelde versie blijft bewaard). 0 = uit; Bitwarden doet het na 30 dagen.
+    vault_trash_days: int = Field(0, ge=0, le=3650)
     # Bijlagen in notities (fase 7): maximale grootte per bestand en totaal per gebruiker.
     # Hou client_max_body_size in nginx voor /api/v1/me/notes minstens even groot.
     vault_note_file_max_mb: int = Field(25, ge=1, le=512)

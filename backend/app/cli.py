@@ -9,6 +9,7 @@
     python -m app.cli item-restore jonas@example.com 42   # versie 42 terugzetten als extra item
     python -m app.cli import-linkwarden --dsn postgresql://linkwarden@db/linkwarden --to jonas
     python -m app.cli audit-prune --days 365 --dry-run    # oude auditregels opruimen
+    python -m app.cli purge-trash --days 30 --dry-run     # prullenbak van de kluizen legen
     python -m app.cli verify-backup /var/backups/vaultx/vaultx-20261201-031500.dump --upgrade
 
 Het wachtwoord wordt gevraagd (twee keer, zonder echo) of met --password-stdin van stdin gelezen.
@@ -517,6 +518,31 @@ async def audit_prune(days: int | None, dry_run: bool) -> int:
     return 1 if any(r.refused for r in results) else 0
 
 
+async def purge_trash(days: int | None, dry_run: bool) -> int:
+    from app.services.vault_trash import VaultTrash
+
+    settings = get_settings()
+    days = days or settings.vault_trash_days
+    if not days:
+        print("Fout: geef --days of zet VAULTX_VAULT_TRASH_DAYS", file=sys.stderr)
+        return 1
+    async with get_sessionmaker()() as db:
+        svc = VaultTrash(db)
+        if dry_run:
+            p = await svc.preview(days)
+            print(
+                f"{p['personal']} persoonlijk(e) en {p['organization']} gedeeld(e) item(s) langer dan"
+                f" {days} dagen in de prullenbak; niets verwijderd (--dry-run)."
+            )
+            return 0
+        r = await svc.purge(days, Actor.system("cli"))
+    print(
+        f"{r.personal} persoonlijk(e) en {r.organization} gedeeld(e) item(s) definitief verwijderd."
+        " Een versleutelde versie blijft bewaard (item-history)."
+    )
+    return 0
+
+
 def verify_backup(args: argparse.Namespace) -> int:
     from pathlib import Path
 
@@ -627,6 +653,11 @@ def main(argv: list[str] | None = None) -> int:
     ap = sub.add_parser("audit-prune", help="Auditregels ouder dan de bewaartermijn opruimen (min. 90 dagen)")
     ap.add_argument("--days", type=int, help="Standaard VAULTX_AUDIT_RETENTION_DAYS")
     ap.add_argument("--dry-run", action="store_true", help="Enkel tellen")
+    pt = sub.add_parser(
+        "purge-trash", help="Items die te lang in de prullenbak van een kluis liggen verwijderen"
+    )
+    pt.add_argument("--days", type=int, help="Standaard VAULTX_VAULT_TRASH_DAYS")
+    pt.add_argument("--dry-run", action="store_true", help="Enkel tellen")
     vb = sub.add_parser(
         "verify-backup",
         help="Dump terugzetten in een tijdelijke database en controleren (live database blijft onaangeroerd)",
@@ -657,6 +688,20 @@ def main(argv: list[str] | None = None) -> int:
 
         try:
             return asyncio.run(run_prune())
+        except ValueError as exc:
+            print(f"Fout: {exc}", file=sys.stderr)
+            return 1
+
+    if args.command == "purge-trash":
+
+        async def run_trash() -> int:
+            try:
+                return await purge_trash(args.days, args.dry_run)
+            finally:
+                await dispose_engine()
+
+        try:
+            return asyncio.run(run_trash())
         except ValueError as exc:
             print(f"Fout: {exc}", file=sys.stderr)
             return 1

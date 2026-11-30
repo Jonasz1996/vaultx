@@ -26,6 +26,7 @@ from app.services.metrics import MetricsMiddleware
 from app.services.npm_scheduler import start_scheduler, stop_scheduler
 from app.services.oidc import OIDCProvider
 from app.services.vault_push import NotificationHub
+from app.services.vault_trash import start_trash, stop_trash
 
 log = logging.getLogger("app")
 
@@ -41,6 +42,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     scheduler = start_scheduler(settings)
     exporter = start_exporter(settings)
     retention = start_retention(settings)
+    trash = start_trash(settings) if settings.vault_enabled else None
     apps_monitor = app_monitor.start_monitor(settings, getattr(app.state, "npm_prober", None))
     ldap_monitor = start_monitor(settings, getattr(app.state, "ldap_connection_factory", None))
     expirer = start_expirer(settings, getattr(app.state, "authentik_client_factory", None))
@@ -56,6 +58,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await stop_monitor(ldap_monitor)
         await stop_exporter(exporter)
         await stop_retention(retention)
+        await stop_trash(trash)
         await app_monitor.stop_monitor(apps_monitor)
         await stop_expirer(expirer)
         await app.state.oidc.aclose()
