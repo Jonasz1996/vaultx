@@ -718,6 +718,8 @@ export interface SsoMigration {
   name: string;
   url: string | null;
   kind: string | null;
+  kind_label: string | null;
+  capabilities: string[];
   current_method: SsoCurrent;
   current_label: string;
   current_detail: string;

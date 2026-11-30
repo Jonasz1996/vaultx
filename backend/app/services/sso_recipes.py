@@ -21,6 +21,17 @@ from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 
 from app.models import Application, AppLogin, AuthMethod, DiscoveredHost, SsoMethod
+from app.services.sso_capabilities import (
+    CAPABILITY_LABELS,
+    EXTERNAL,
+    HEADER,
+    LDAP,
+    NONE,
+    OIDC,
+    SAML,
+    info_for,
+    kind_from_words,
+)
 
 METHOD_LABELS = {
     "local": "lokaal",
@@ -88,7 +99,7 @@ def app_kind(app: Application) -> str | None:
         for n in needles:
             if n in words or ("-" in n and n in haystack):
                 return key
-    return app.app_type or None
+    return app.app_type or kind_from_words(words)
 
 
 @dataclass(frozen=True, slots=True)
@@ -280,23 +291,76 @@ REDIRECTS_BY_TYPE = {
 }
 
 
+FORWARD_STEPS = ("Niets in de app zelf: VaultX zet Authentik voor de proxy host.",)
+LDAP_GENERIC = (
+    "Vul in de LDAP-instellingen van de app host, poort, base DN en bind-gegevens in uit 'LDAP-instellingen "
+    "tonen' bovenaan de SSO-migratiepagina.",
+    "Test in een privévenster met je Authentik-gebruikersnaam en -wachtwoord, en markeer dan 'SSO actief'.",
+)
+
+
+def _with_note(reason: str, note: str) -> str:
+    return f"{reason} {note}".strip() if note else reason
+
+
 def recipe_for(app: Application) -> tuple[str | None, Recipe]:
+    """Aanbevolen doelmethode: de afspraken in RECIPES, anders OIDC > LDAP > forward-auth."""
     kind = app_kind(app)
     if kind in RECIPES:
         return kind, RECIPES[kind]
-    if kind in OIDC_CAPABLE:
-        template = REDIRECTS_BY_TYPE.get(kind or "")
+    info = info_for(kind)
+    methods = info.methods if info else frozenset()
+    note = info.note if info else ""
+    if kind in OIDC_CAPABLE or OIDC in methods:
+        template = (info.redirect if info else None) or REDIRECTS_BY_TYPE.get(kind or "")
         return kind, Recipe(
             method=SsoMethod.oidc.value,
-            reason="De app kent OpenID Connect; dan meldt ze zelf aan via Authentik.",
+            reason=_with_note("De app kent OpenID Connect; dan meldt ze zelf aan via Authentik.", note),
             app_steps=OIDC_GENERIC,
             redirect_templates=(template,) if template else (),
         )
+    if LDAP in methods:
+        return kind, Recipe(
+            method=SsoMethod.ldap.value,
+            reason=_with_note("Geen OIDC, wel LDAP: de app bindt op de LDAP-outpost van Authentik.", note),
+            app_steps=LDAP_GENERIC,
+        )
+    if EXTERNAL in methods:
+        return kind, Recipe(
+            method=SsoMethod.keep_local.value,
+            reason=_with_note("Logt in met een account buiten je homelab; niet omzetten.", note),
+        )
+    if HEADER in methods:
+        reason = "De app vertrouwt een gebruikersnaam van de proxy: forward-auth via NPM past perfect."
+    elif NONE in methods or app.auth_method == AuthMethod.none.value:
+        reason = "De app heeft zelf geen login: forward-auth via NPM zet Authentik ervoor."
+    elif SAML in methods:
+        reason = (
+            "De app kent SAML, maar geen OIDC of LDAP. VaultX maakt geen SAML-provider aan; forward-auth via "
+            "NPM werkt meteen."
+        )
+    elif info is not None:
+        reason = "Geen SSO in de app zelf; forward-auth via NPM zet Authentik ervoor."
+    else:
+        reason = (
+            "Geen OIDC of LDAP bekend voor deze app; forward-auth via NPM werkt voor elke app achter NPM."
+        )
     return kind, Recipe(
-        method=SsoMethod.forward_auth.value,
-        reason="Geen OIDC of LDAP bekend voor deze app; forward-auth via NPM werkt voor elke app achter NPM.",
-        app_steps=("Niets in de app zelf: VaultX zet Authentik voor de proxy host.",),
+        method=SsoMethod.forward_auth.value, reason=_with_note(reason, note), app_steps=FORWARD_STEPS
     )
+
+
+def capability_labels(kind: str | None) -> list[str]:
+    """Wat de app kent, voor het inventarisoverzicht (bv. ['OIDC', 'LDAP'])."""
+    info = info_for(kind)
+    if info is None:
+        return []
+    return [CAPABILITY_LABELS[m] for m in CAPABILITY_LABELS if m in info.methods]
+
+
+def kind_label(kind: str | None) -> str | None:
+    info = info_for(kind)
+    return info.label if info else None
 
 
 def base_url(app: Application) -> str | None:

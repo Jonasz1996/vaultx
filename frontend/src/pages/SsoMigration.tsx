@@ -37,6 +37,7 @@ import { GENERATOR_DEFAULTS, generatePassword } from "../vault/generate";
 import { emptyItem, encryptCipher, type RawCipher } from "../vault/items";
 import { useWebVault } from "../vault/webSession";
 import { QuickNpmSetup } from "../components/quickNpm";
+import { SsoInventory } from "../components/ssoInventory";
 
 const METHOD_LABEL: Record<SsoMethod, string> = {
   oidc: "OIDC",
@@ -688,6 +689,7 @@ export function SsoMigrationPage() {
           klaarzetten; omzetten kan pas met het token.
         </div>
       )}
+      <SsoInventory items={items} />
       {ldapOrgId && needsLdap && (
         <LdapOutpostCard orgId={ldapOrgId} orgName={ldapOrg?.name ?? ""} />
       )}

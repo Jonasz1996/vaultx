@@ -25,9 +25,30 @@ Aanbevolen methodes:
 | TrueNAS | LDAP | rollen via groepsprivileges |
 | Nginx Proxy Manager, Uptime Kuma, pentest-dashboard | forward-auth | via NPM |
 | Homepage, cssthema | OIDC | |
-| andere apps met OIDC (Grafana, Gitea, Nextcloud, ...) | OIDC | |
+| andere apps met OIDC (Grafana, Gitea, Nextcloud, Immich, BookStack, ...) | OIDC | |
+| apps met LDAP maar zonder OIDC (Jellyfin, Zabbix, pfSense, DokuWiki, ...) | LDAP | via de LDAP-outpost |
+| apps zonder eigen login of met proxy-header (Prometheus, Sonarr, Frigate, ...) | forward-auth | |
+| apps die enkel SAML kennen | forward-auth | SAML staat als opmerking; VaultX maakt geen SAML-provider |
+| Plex, Overseerr, Keycloak | lokaal laten | loggen in met een account buiten je homelab |
 | andere apps | forward-auth | werkt voor elke app achter NPM |
 | Authentik, VaultX | lokaal laten | VaultX heeft een eigen stap |
+
+## SSO-inventaris
+
+Bovenaan de pagina staat de **SSO-inventaris**: hoeveel apps naar OIDC, de LDAP-outpost,
+forward-auth of "lokaal laten" gaan, en hoeveel daarvan nog te doen zijn. *Alle apps tonen* geeft
+per app wat ze kent (OIDC, SAML, LDAP, proxy-header, geen login) en waarom VaultX die doelmethode
+aanraadt. *CSV downloaden* geeft hetzelfde als bestand (puntkomma's, opent in Excel en LibreOffice).
+
+VaultX kent zo'n 100 gangbare self-hosted apps (`backend/app/services/sso_capabilities.py`) en
+herkent ze aan het type uit NPM, de naam of het domein. Een app die VaultX niet kent, krijgt
+forward-auth. Zet in NPM bij de proxy host `# vaultx.type = <app>` (bv. `jellyfin`) in het veld
+*Advanced* als VaultX hem verkeerd herkent, of kies zelf een doel. Apps met een mobiele app of
+API-clients (Home Assistant, Jellyfin, Nextcloud, Sonarr, ...) krijgen een waarschuwing:
+forward-auth blokkeert die clients.
+
+Is de catalogus leeg, dan koppel je eerst NPM (het blok *Catalogus vullen vanuit Nginx Proxy
+Manager*): elke proxy host wordt dan vanzelf een app in deze inventaris.
 
 ## Stappen
 
