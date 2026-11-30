@@ -27,7 +27,7 @@ dan de grote Bitwarden-functies.
     ClusterForge-taak niet stil breekt.
 44. [x] (#121) **Beveiligingsmeldingen in de kluis**: nieuw apparaat aangemeld, reeks mislukte pogingen,
     noodtoegang aangevraagd of overgenomen: bovenaan *Mijn kluis*, zonder e-mail.
-45. [ ] **Bulkacties in de webkluis**: meerdere items tegelijk naar een map, de prullenbak of een
+45. [x] (#122) **Bulkacties in de webkluis**: meerdere items tegelijk naar een map, de prullenbak of een
     gedeelde kluis.
 46. [ ] **Aan de slag**: checklist voor een nieuwe gebruiker (kluis activeren, extensie koppelen,
     tweestapsverificatie, noodtoegang) en `docs/aan-de-slag.md`.

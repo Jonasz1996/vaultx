@@ -331,6 +331,39 @@ def main() -> None:
             page.get_by_label("Zoeken in de kluis").fill("")
             shot(page, "04-overzicht")
 
+            step("Bulkacties: twee items samen naar een map, de prullenbak en weg")
+            for name in ("Bulk A", "Bulk B"):
+                client.create_plain_login(name, None)
+            page.get_by_role("button", name="Synchroniseren").click()
+            expect(page.locator(".wv-items button", has_text="Bulk B")).to_be_visible(timeout=30_000)
+            page.get_by_role("button", name="Selecteren").click()
+            bulk = page.get_by_role("region", name="Bulkacties")
+            page.get_by_label("Bulk A selecteren").check()
+            page.get_by_label("Bulk B selecteren").check()
+            expect(bulk).to_contain_text("2 geselecteerd")
+            a11y_check(page, "webkluis: bulkacties")
+            bulk.get_by_label("Naar map").select_option(label="Thuis")
+            bulk.get_by_role("button", name="Naar map").click()
+            expect(bulk).to_contain_text("Niets geselecteerd", timeout=30_000)
+            folders = client.sync()["folders"]
+            thuis = next(f["id"] for f in folders if client.dec(f["name"], client.user_key) == "Thuis")
+            for name in ("Bulk A", "Bulk B"):
+                assert client.by_name(name)[0]["folderId"] == thuis, name
+            page.get_by_label("Bulk A selecteren").check()
+            page.get_by_label("Bulk B selecteren").check()
+            bulk.get_by_role("button", name="Naar prullenbak").click()
+            expect(page.locator(".wv-items button", has_text="Bulk A")).to_be_hidden(timeout=30_000)
+            page.locator(".wv-nav button", has_text="Prullenbak").click()
+            bulk.get_by_label("Alles selecteren").check()
+            expect(bulk).to_contain_text("2 geselecteerd")
+            bulk.get_by_role("button", name="Definitief verwijderen").click()
+            bulk.get_by_role("button", name=re.compile("Zeker")).click()
+            expect(page.locator(".wv-items button", has_text="Bulk")).to_have_count(0, timeout=30_000)
+            names = {client.dec(c["name"], client.key_for(c)) for c in client.sync()["ciphers"]}
+            assert not {"Bulk A", "Bulk B"} & names, names
+            page.get_by_role("button", name="Selecteren").click()
+            page.locator(".wv-nav button", has_text="Alle items").click()
+
             step("Sneltoetsen en kopiëren vanuit de lijst")
             ctx.grant_permissions(["clipboard-read", "clipboard-write"], origin=ui)
             page.locator(".wv-detail").click(position={"x": 5, "y": 5})
