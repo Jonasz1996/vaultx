@@ -22,7 +22,7 @@ from app.models.links import Link, LinkArchive, LinkCollection, LinkTag, link_ta
 from app.models.membership import Membership, MembershipSource, OrgRole, TeamRole
 from app.models.notes import VaultNote, VaultNoteFile, VaultNoteVersion
 from app.models.organization import Organization, Team
-from app.models.session import UserSession
+from app.models.session import OidcLogoutToken, UserSession
 from app.models.sso_migration import SsoMethod, SsoMigration, SsoStatus
 from app.models.user import User
 from app.models.vault import (
@@ -68,6 +68,7 @@ __all__ = [
     "Team",
     "TeamRole",
     "User",
+    "OidcLogoutToken",
     "UserSession",
     "VaultAccount",
     "VaultAttachment",

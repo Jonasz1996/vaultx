@@ -52,6 +52,7 @@ collecties, sleutels per lid) en wordt een eigen reeks PR's na de kleine punten 
     node kan beslissen of hij verder mag (zonder SSH-uitvoer te lezen).
 13. [x] (#87) **Runbook "LDAP-login lukt niet meer"**: MFA-flow terugzetten zonder VaultX (in Authentik
     zelf), break-glass per app, en de outpost-logs lezen.
-14. [ ] **Uitloggen overal via Authentik**: back-channel logout met verplichte `exp` en
+14. [x] (#88) **Uitloggen overal via Authentik**: back-channel logout met verplichte `exp` en
     `jti` tegen hergebruik, en een knop "overal afmelden" die ook de Bitwarden-apparaten
-    afmeldt.
+    afmeldt. Gebouwd: `jti` verplicht en eenmalig; `exp` gecontroleerd als hij er staat, anders
+    maximaal 5 minuten oud, zodat een token zonder `exp` blijft werken.

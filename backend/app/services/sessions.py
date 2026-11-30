@@ -6,13 +6,16 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
+from sqlalchemy import delete, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.context import RequestMeta
 from app.core.security import hash_token, new_token
-from app.models import User, UserSession
+from app.models import OidcLogoutToken, User, UserSession, VaultDevice, VaultDeviceUnlock
 from app.repositories import SessionRepository, UserRepository
+from app.services.vault_push import PushType, publish
 
 # last_seen_at niet bij elke request wegschrijven.
 TOUCH_INTERVAL = timedelta(seconds=60)
@@ -101,6 +104,49 @@ class SessionService:
         if keep is not None:
             where.append(UserSession.id != keep)
         return len(await self.repo.revoke_where(*where, now=datetime.now(UTC), reason=reason))
+
+    async def first_use_of_logout_token(self, jti: str, expires_at: datetime) -> bool:
+        """Onthoudt de jti van een logout-token; False als hij al eerder gebruikt werd (replay)."""
+        now = datetime.now(UTC)
+        await self.db.execute(delete(OidcLogoutToken).where(OidcLogoutToken.expires_at < now))
+        stmt = (
+            insert(OidcLogoutToken)
+            .values(jti=jti, expires_at=expires_at)
+            .on_conflict_do_nothing(index_elements=[OidcLogoutToken.jti])
+            .returning(OidcLogoutToken.jti)
+        )
+        return (await self.db.execute(stmt)).scalar_one_or_none() is not None
+
+    async def logout_everywhere(self, user_id: UUID, reason: str) -> dict[str, int]:
+        """Alle webinlogsessies, alle Bitwarden-apparaten (refresh-tokens en "2FA onthouden") en
+        alle apparaten die met Authentik ontgrendelen. API-sleutels blijven (dashboards)."""
+        now = datetime.now(UTC)
+        sessions = await self.revoke_for_user(user_id, reason)
+        devices = (
+            await self.db.execute(
+                update(VaultDevice)
+                .where(VaultDevice.user_id == user_id, VaultDevice.revoked_at.is_(None))
+                .values(revoked_at=now)
+                .returning(VaultDevice.id)
+            )
+        ).all()
+        await self.db.execute(
+            update(VaultDevice)
+            .where(VaultDevice.user_id == user_id)
+            .values(remember_token_hash=None, remember_until=None)
+        )
+        unlocks = (
+            await self.db.execute(
+                update(VaultDeviceUnlock)
+                .where(VaultDeviceUnlock.user_id == user_id, VaultDeviceUnlock.revoked_at.is_(None))
+                .values(revoked_at=now, revoked_reason=reason)
+                .returning(VaultDeviceUnlock.id)
+            )
+        ).all()
+        if devices:
+            # Open Bitwarden-apps (live verbinding) melden zich meteen af, zoals bij één apparaat.
+            await publish(self.db, user_id, PushType.LOG_OUT)
+        return {"sessions": sessions, "devices": len(devices), "unlock_devices": len(unlocks)}
 
     async def revoke_by_sid(self, sid: str, reason: str) -> list[UUID]:
         return await self.repo.revoke_where(UserSession.oidc_sid == sid, now=datetime.now(UTC), reason=reason)
