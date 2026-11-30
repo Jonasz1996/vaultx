@@ -417,6 +417,8 @@ export interface ApplicationHost {
   check_ok?: boolean | null;
   check_message?: string | null;
   check_failing_since?: string | null;
+  npm_id?: number | null;
+  vaultx_managed?: boolean;
   cert_name?: string | null;
   cert_expires_at?: string | null;
 }

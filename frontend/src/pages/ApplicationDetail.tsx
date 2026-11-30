@@ -9,6 +9,7 @@ import { AutoLoginCard } from "../components/autoLogin";
 import { ApplicationForm, type ApplicationValues, AuthLabel, HostLink, StatusBadge, Warnings } from "../components/catalog";
 import { Badge, Card, Empty, ErrorBox, Loading, Modal, PageHeader } from "../components/ui";
 import { formatDate, relative, statusInfo } from "../format";
+import { HeaderLoginCard } from "../components/headerLogin";
 
 export function ApplicationDetailPage() {
   const { orgId = "", appId = "" } = useParams();
@@ -173,6 +174,12 @@ export function ApplicationDetailPage() {
                   )}
                   {h.cert_expires_at && !h.removed_at && <CertExpiry name={h.cert_name} at={h.cert_expires_at} />}
                   {h.warnings.length > 0 && <Warnings items={h.warnings} />}
+                  {manage && h.forward_auth && h.vaultx_managed && !h.removed_at && h.npm_id != null && (
+                    <HeaderLoginCard
+                      base={`/api/v1/organizations/${orgId}/npm-connections/${h.connection_id}`}
+                      npmId={h.npm_id}
+                    />
+                  )}
                 </li>
               ))}
             </ul>

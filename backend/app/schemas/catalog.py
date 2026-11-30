@@ -416,6 +416,8 @@ class ApplicationUpdate(BaseModel):
 class ApplicationHostOut(ORMModel):
     id: UUID
     connection_id: UUID
+    npm_id: int | None = None
+    vaultx_managed: bool = False
     connection_name: str
     domain_names: list[str]
     forward: str
