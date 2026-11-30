@@ -121,3 +121,11 @@ async def test_dashboard_warns_for_expiring_certificates_in_use(admin, fake_npm,
     assert (await admin.post_json(f"{base}/sync", {})).status_code == 200
     warnings = (await admin.get("/api/v1/dashboard")).json()["warnings"]
     assert not [w for w in warnings if w["kind"] == "certificate_expiring"]
+
+
+async def test_sync_works_without_certificate_permission(admin, fake_npm, fake_authentik):
+    _, _, base = await _setup(admin, fake_npm, fake_authentik)
+    fake_npm.deny_certificate_expand = True
+    r = await admin.post_json(f"{base}/sync", {})
+    assert r.status_code == 200, r.text
+    assert r.json()["hosts_total"] == 1
