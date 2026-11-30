@@ -4,6 +4,7 @@ import { api } from "../api/client";
 import { useMe } from "../api/hooks";
 import type { Application, Dashboard } from "../api/types";
 import { AuditTable } from "../components/AuditTable";
+import { AuthentikEventsCard } from "../components/authentikEvents";
 import { StatusBadge } from "../components/catalog";
 import { Card, Empty, ErrorBox, Loading, PageHeader, Stat } from "../components/ui";
 import { formatDate, roleLabels, userLabel } from "../format";
@@ -61,6 +62,7 @@ export function DashboardPage() {
           ))}
         </div>
       )}
+      {me?.is_admin && <AuthentikEventsCard />}
       {apps.length > 0 && (
         <Card
           title={`Catalogus: aandacht nodig (${attention.length})`}
