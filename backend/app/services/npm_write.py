@@ -71,8 +71,9 @@ ROLLBACK_ATTEMPTS = 3
 # nginx herlaadt asynchroon; geef de nieuwe workers even de tijd voor de controle.
 PROBE_ATTEMPTS = 3
 PROBE_DELAY_SECONDS = 1.0
-# Een outpost laadt een nieuwe provider pas na een paar seconden; daarna langer proberen.
-PROBE_ATTEMPTS_AFTER_AUTHENTIK = 20
+# Een outpost laadt een nieuwe provider pas na een paar seconden, op een drukke host soms pas na
+# een halve minuut (gezien in CI met de ingebouwde outpost). Daarom tot een minuut proberen.
+PROBE_ATTEMPTS_AFTER_AUTHENTIK = 40
 PROBE_DELAY_AFTER_AUTHENTIK = 1.5
 MAX_NGINX_ERROR = 2000
 
