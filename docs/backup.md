@@ -98,6 +98,16 @@ OK      migraties        Migraties van deze code lopen zonder fout op de terugge
   daarna; dat vraagt `CREATEDB` voor de VaultX-databasegebruiker. `--keep` laat ze staan.
 - De `pg_restore` op de node moet minstens de versie van de server hebben (Debian 13: 17).
 
+Elke nacht automatisch, na de back-up (04:30, op de node met de back-ups):
+
+```bash
+cp /opt/vaultx/deploy/debian/vaultx-verify-backup.service /opt/vaultx/deploy/debian/vaultx-verify-backup.timer /etc/systemd/system/
+systemctl daemon-reload && systemctl enable --now vaultx-verify-backup.timer
+systemctl start vaultx-verify-backup.service && journalctl -u vaultx-verify-backup -n 20
+```
+
+Een mislukte controle zie je met `systemctl --failed` of `journalctl -u vaultx-verify-backup`.
+
 ## Docker Compose
 
 ```bash

@@ -1,0 +1,11 @@
+# /etc/systemd/system/vaultx-verify-backup.timer — elke nacht na de back-up, zie docs/backup.md
+[Unit]
+Description=Nachtelijke controle van de VaultX back-up
+
+[Timer]
+OnCalendar=*-*-* 04:30
+RandomizedDelaySec=10m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -22,6 +22,7 @@ Migraties volgen elkaar op: 0019 → 0035. Een PR zonder migratie vraagt na de u
 
 | PR | Wat | Migratie | Bij de update |
 |----|-----|----------|---------------|
+| #112 | Handleiding VaultX met ClusterForge (updaten, terugdraaien, back-up controleren en terugzetten) en een nachtelijke controle van de back-up ([docs/clusterforge.md](docs/clusterforge.md)) | | |
 | #111 | Elke maandag de nieuwste Bitwarden-CLI tegen VaultX testen, met de ontbrekende endpoints in de samenvatting ([docs/bitwarden.md](docs/bitwarden.md#compatibiliteit-bijhouden)) | | |
 | #110 | Webkluis: sneltoetsen (`/`, `n`, `j`/`k`, `e`, `u`/`p`, `Esc`) en gebruikersnaam of wachtwoord kopiëren vanuit de lijst ([docs/bitwarden.md](docs/bitwarden.md#sneltoetsen-en-kopiëren-vanuit-de-lijst)) | | |
 | #109 | Auditlog exporteren als CSV en een bewaartermijn (`VAULTX_AUDIT_RETENTION_DAYS`, min. 90 dagen) met checkpoint per keten ([docs/audit.md](docs/audit.md)) | 0035 | |
