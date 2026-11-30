@@ -81,6 +81,34 @@ van het dashboard werken.
 
 API: `GET /api/v1/authentik-events?hours=24` (1 tot 168, enkel beheerders).
 
+## Na een update: `doctor`
+
+Eén commando op een node (bij ClusterForge op elke node, als root) zegt of VaultX gezond draait.
+Het wijzigt niets:
+
+```bash
+set -a; . /etc/vaultx/vaultx.env; set +a; cd /opt/vaultx/backend && \
+  /opt/vaultx/venv/bin/python -m app.cli doctor
+```
+
+```text
+OK      database      Bereikbaar
+OK      migraties     Schema op de nieuwste migratie (0025)
+OK      instellingen  Geen testinstellingen actief
+OK      authentik     API bereikbaar, token geldig, 2 outpost(s)
+OK      npm NPM       http://192.168.10.x:81 aangemeld (NPM 2.16.0)
+```
+
+- **migraties FOUT**: de code is nieuwer dan het schema. ClusterForge voert de migraties uit bij een
+  update; staat het er toch, dan liep die stap niet (zie het ClusterForge-log).
+- **npm ... Wachtwoord niet te ontsleutelen**: deze node heeft een andere `VAULTX_SECRET_KEY` dan
+  de node waarop de koppeling gemaakt werd. Zet op elke node dezelfde sleutel.
+- **authentik FOUT**: token verlopen of ingetrokken, of Authentik onbereikbaar
+  (zie [runbook-authentik-plat.md](runbook-authentik-plat.md)).
+
+Elke `FOUT` geeft exitcode 1, dus een script kan erop stoppen. `--json` geeft dezelfde lijst als
+JSON. Geheimen (wachtwoorden, tokens) komen nooit in de uitvoer.
+
 ## Zie ook
 
 - LDAP-outpost: [ldap-outpost.md](ldap-outpost.md#bewaking)

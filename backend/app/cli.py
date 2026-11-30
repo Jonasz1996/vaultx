@@ -449,6 +449,29 @@ async def export_config(out: str | None) -> int:
         return 0 if row.status != "failed" else 1
 
 
+async def doctor(as_json: bool) -> int:
+    from pydantic import ValidationError
+
+    from app.services.doctor import exit_code, render, run_checks
+
+    try:
+        settings = get_settings()
+    except ValidationError as exc:
+        missing = ", ".join("VAULTX_" + str(e["loc"][0]).upper() for e in exc.errors() if e.get("loc"))
+        print(f"FOUT    instellingen  Ongeldig of ontbrekend in de omgeving: {missing}")
+        return 1
+    try:
+        async with get_sessionmaker()() as db:
+            findings = await run_checks(db, settings)
+    finally:
+        await dispose_engine()
+    if as_json:
+        print(json.dumps([f.as_dict() for f in findings], ensure_ascii=False, indent=2))
+    else:
+        print(render(findings))
+    return exit_code(findings)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli", description="VaultX-accounts beheren")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -520,7 +543,14 @@ def main(argv: list[str] | None = None) -> int:
         "export-config", help="Config van NPM en Authentik nu exporteren naar JSON (zonder geheimen)"
     )
     ce.add_argument("--out", help="Ook naar dit bestand schrijven (anders enkel in de database)")
+    dr = sub.add_parser(
+        "doctor", help="Controleren of database, migraties, Authentik en NPM in orde zijn (wijzigt niets)"
+    )
+    dr.add_argument("--json", action="store_true", help="Uitvoer als JSON")
     args = parser.parse_args(argv)
+
+    if args.command == "doctor":
+        return asyncio.run(doctor(args.json))
 
     if args.command == "export-config":
 
