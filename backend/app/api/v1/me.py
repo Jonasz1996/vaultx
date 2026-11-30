@@ -8,6 +8,10 @@ from app.schemas.users import (
     LoginKeyRemove,
     LoginKeyStart,
     LoginKeyStatus,
+    LoginTotpConfirm,
+    LoginTotpConfirmed,
+    LoginTotpRemove,
+    LoginTotpStarted,
     MeOut,
     PasswordChange,
     SessionOut,
@@ -58,6 +62,7 @@ async def my_security_keys(p: CurrentPrincipal, db: DbSession, settings: Setting
         rp_id=rp_id(settings),
         has_password=p.user.has_password,
         keys=[SecurityKeyOut.model_validate(k) for k in keys],
+        totp=p.user.login_totp_secret is not None,
     )
 
 
@@ -110,5 +115,48 @@ async def remove_security_key(
         body.password,
         security_key=json.dumps(body.security_key) if body.security_key else None,
         recovery_code=body.recovery_code,
+        code=body.code,
+    )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# --- Authenticator-app (TOTP) als tweede stap, ook op het LAN-IP ---------------------
+
+
+@router.post(
+    "/login-totp/start",
+    response_model=LoginTotpStarted,
+    summary="Authenticator-app koppelen, stap 1 (na controle van je wachtwoord): geheim en QR-URI",
+)
+async def login_totp_start(
+    body: LoginKeyStart, p: CurrentPrincipal, db: DbSession, settings: SettingsDep
+) -> LoginTotpStarted:
+    secret, uri = await LoginSecurityKeyService(db, settings).totp_start(p, body.password)
+    return LoginTotpStarted(secret=secret, uri=uri)
+
+
+@router.post(
+    "/login-totp/confirm",
+    response_model=LoginTotpConfirmed,
+    summary="Authenticator-app koppelen, stap 2: bevestigen met een code; herstelcode bij de eerste",
+)
+async def login_totp_confirm(
+    body: LoginTotpConfirm, p: CurrentPrincipal, db: DbSession, settings: SettingsDep
+) -> LoginTotpConfirmed:
+    return LoginTotpConfirmed(
+        recovery_code=await LoginSecurityKeyService(db, settings).totp_confirm(p, body.code)
+    )
+
+
+@router.post(
+    "/login-totp/remove",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Authenticator-app weghalen: wachtwoord plus een code of de herstelcode",
+)
+async def login_totp_remove(
+    body: LoginTotpRemove, p: CurrentPrincipal, db: DbSession, settings: SettingsDep
+) -> Response:
+    await LoginSecurityKeyService(db, settings).totp_remove(
+        p, body.password, code=body.code, recovery_code=body.recovery_code
     )
     return Response(status_code=status.HTTP_204_NO_CONTENT)

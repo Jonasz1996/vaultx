@@ -1,7 +1,18 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, Index, Integer, String, Text, UniqueConstraint, text
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    DateTime,
+    Index,
+    Integer,
+    LargeBinary,
+    String,
+    Text,
+    UniqueConstraint,
+    text,
+)
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -44,6 +55,11 @@ class User(TimestampMixin, Base):
     locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Herstelcode voor de tweede stap na het wachtwoord (beveiligingssleutel kwijt), SHA-256.
     login_recovery_code_hash: Mapped[str | None] = mapped_column(String(64))
+    # Authenticator-app (TOTP) als tweede stap, versleuteld met VAULTX_SECRET_KEY (context
+    # "login-totp:<user_id>"). Werkt ook op het LAN-IP, waar beveiligingssleutels niet kunnen.
+    login_totp_secret: Mapped[bytes | None] = mapped_column(LargeBinary)
+    login_totp_pending: Mapped[bytes | None] = mapped_column(LargeBinary)
+    login_totp_last_step: Mapped[int | None] = mapped_column(BigInteger)
     # Tijdelijk wachtwoord van `app.cli reset-account`: geldig tot dit moment en enkel om bij de
     # eerste login een eigen wachtwoord te kiezen (geeft nog geen sessie). NULL = gewoon wachtwoord.
     password_temporary_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

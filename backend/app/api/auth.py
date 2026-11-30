@@ -343,7 +343,16 @@ async def methods(request: Request, db: DbSession, settings: SettingsDep) -> dic
         "auto_redirect": authentik and auto,
         # Wachtwoordlogin kan wel, maar niet op dit adres (van buitenaf): de pagina zegt waarom.
         "lan_only": outside and settings.local_login_enabled,
+        # Op een adres waar Authentik niet kan (bv. het LAN-IP): een knop naar de loginpagina op
+        # de publieke naam. Enkel een link die je zelf aanklikt, nooit automatisch doorsturen.
+        "authentik_url": None if authentik else _authentik_elsewhere(settings),
     }
+
+
+def _authentik_elsewhere(settings: Settings) -> str | None:
+    if not settings.public_url.startswith("https://"):
+        return None
+    return f"{settings.public_origin}/login"
 
 
 class PasswordLogin(BaseModel):
@@ -379,7 +388,12 @@ async def password_login(
     if isinstance(result, SecondStep):
         # Wachtwoord klopt; nu de beveiligingssleutel (of de herstelcode), nog geen sessie.
         return JSONResponse(
-            {"second_step": "security_key", "ticket": result.ticket, "security_key_options": result.options}
+            {
+                "second_step": "security_key",
+                "ticket": result.ticket,
+                "security_key_options": result.options,
+                "totp": result.totp,
+            }
         )
     return await _password_session(request, db, settings, meta, result, data.next)
 
@@ -447,6 +461,7 @@ class PasswordSecondStep(BaseModel):
     ticket: str = Field(min_length=1, max_length=512)
     security_key: dict[str, Any] | None = None
     recovery_code: str | None = Field(default=None, max_length=64)
+    code: str | None = Field(default=None, max_length=16, description="Code uit de authenticator-app")
     next: str | None = None
 
 
@@ -468,6 +483,7 @@ async def password_second_step(
         meta,
         security_key=json.dumps(data.security_key) if data.security_key else None,
         recovery_code=data.recovery_code,
+        code=data.code,
     )
     return await _password_session(request, db, settings, meta, user, data.next)
 

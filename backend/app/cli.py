@@ -36,6 +36,7 @@ from app.services.audit import AuditService
 from app.services.password_login import (
     TEMPORARY_PASSWORD_MINUTES,
     check_password_policy,
+    clear_login_totp,
     new_temporary_password,
     set_password,
     set_temporary_password,
@@ -137,14 +138,15 @@ async def reset_vault_two_factor(email: str) -> str:
 
 
 async def reset_login_two_factor(login: str) -> str:
-    """Beveiligingssleutels voor het wachtwoordlogin weghalen; het wachtwoord blijft nodig."""
+    """Tweede stap voor het wachtwoordlogin weghalen (sleutels en authenticator-app); het
+    wachtwoord blijft nodig."""
     from app.services.password_login import LoginSecurityKeyService
 
     async with get_sessionmaker()() as db:
         user = await _find_user(db, login)
         svc = LoginSecurityKeyService(db, get_settings())
-        if not await svc.keys(user.id):
-            raise VaultXError(f"{login!r} heeft geen beveiligingssleutels voor het wachtwoordlogin")
+        if not await svc.keys(user.id) and user.login_totp_secret is None:
+            raise VaultXError(f"{login!r} heeft geen tweede stap voor het wachtwoordlogin")
         await svc.reset(user, Actor.system("cli", RequestMeta()))
         return user.username or user.email or str(user.id)
 
@@ -209,6 +211,7 @@ async def reset_account(
         webauthn = WebAuthnService(db, settings)
         login_keys = len(await webauthn.credentials(user.id, SCOPE_LOGIN))
         await webauthn.delete_all(user.id, SCOPE_LOGIN)
+        clear_login_totp(user)
         user.login_recovery_code_hash = None
         vault_2fa = False
         account = await db.get(VaultAccount, user.id, with_for_update=True)
@@ -486,7 +489,10 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--password-stdin", action="store_true")
     t = sub.add_parser("reset-vault-2fa", help="Tweestapsverificatie van een kluis uitzetten")
     t.add_argument("email", help="E-mailadres van de kluis (login in de Bitwarden-apps)")
-    r = sub.add_parser("reset-login-2fa", help="Beveiligingssleutels voor het wachtwoordlogin weghalen")
+    r = sub.add_parser(
+        "reset-login-2fa",
+        help="Tweede stap voor het wachtwoordlogin weghalen (sleutels en authenticator-app)",
+    )
     r.add_argument("login", help="Gebruikersnaam of e-mailadres")
     ra = sub.add_parser(
         "reset-account",

@@ -8,6 +8,7 @@ import { PasswordForm } from "../components/accounts";
 import { AuditTable } from "../components/AuditTable";
 import { ApiKeys } from "../components/apiKeys";
 import { LoginSecurityKeys } from "../components/loginKeys";
+import { LoginAuthenticatorApp } from "../components/loginTotp";
 import { Badge, Card, Empty, ErrorBox, Loading, Modal, PageHeader, SourceBadge } from "../components/ui";
 import { formatDate, relative, roleLabels, userLabel } from "../format";
 
@@ -226,6 +227,7 @@ export function UserDetailPage() {
           </dl>
         </Card>
       )}
+      {isSelf && u.has_password && <LoginAuthenticatorApp />}
       {isSelf && u.has_password && <LoginSecurityKeys />}
       {isSelf && <ApiKeys isAdmin={!!u.is_admin} />}
       <Modal

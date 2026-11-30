@@ -40,11 +40,12 @@ export function LoginSecurityKeys() {
   });
   const remove = useMutation({
     mutationFn: async (id: string) => {
-      let proof: Record<string, unknown> = { recovery_code: recoveryInput.trim() };
-      if (!recoveryInput.trim()) {
+      const given = recoveryInput.trim();
+      let proof: Record<string, unknown> = /^\d{6}$/.test(given) ? { code: given } : { recovery_code: given };
+      if (!given) {
         const { options } = await api.post<{ options: WebAuthnOptions | null }>(`${BASE}/challenge`);
         if (!options || !supported)
-          throw new Error("Je sleutel werkt hier niet. Vul je herstelcode in om de sleutel weg te halen.");
+          throw new Error("Je sleutel werkt hier niet. Vul een code uit je app of je herstelcode in.");
         proof = { security_key: await getAssertion(options) };
       }
       return api.post(`${BASE}/${id}/remove`, { password, ...proof });
@@ -70,7 +71,8 @@ export function LoginSecurityKeys() {
       )}
       <p className="muted small">
         Na je VaultX-wachtwoord vraagt de loginpagina dan ook je YubiKey, een andere FIDO2-sleutel of een passkey.
-        Werkt enkel op <b>{s.rp_id ?? "een domeinnaam"}</b>; op een IP-adres log je in met je herstelcode. Inloggen
+        Werkt enkel op <b>{s.rp_id ?? "een domeinnaam"}</b>; op een IP-adres log je in met je authenticator-app (hierboven)
+        of je herstelcode. Inloggen
         via Authentik gebruikt de MFA van Authentik zelf. Sleutels voor je kluis stel je in bij Mijn kluis.
       </p>
       {!s.available && (
@@ -136,7 +138,7 @@ export function LoginSecurityKeys() {
           </label>
           {mode.kind === "remove" && (
             <label className="field">
-              <span>Herstelcode (leeg: bevestigen met een gekoppelde sleutel)</span>
+              <span>Code uit je authenticator-app of herstelcode (leeg: bevestigen met een gekoppelde sleutel)</span>
               <input autoComplete="one-time-code" value={recoveryInput} onChange={(e) => setRecoveryInput(e.target.value)} />
             </label>
           )}
