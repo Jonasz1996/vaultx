@@ -389,3 +389,17 @@ async def test_user_key_id_backfill(make_client):
     assert (await c.get("/api/sync", headers=h)).json()["userDecryption"]["userKeyId"] == "a1b2-c3"
     r = await c.post("/api/accounts/key-management/user-key-id", json={"userKeyId": "<script>"}, headers=h)
     assert r.status_code == 400
+
+
+async def test_enroll_needs_verified_email(admin, make_client):
+    """Controle 2, punt 10: geen kluis op een e-mailadres dat Authentik niet als geverifieerd meldt."""
+    c = await make_client()
+    await c.login("mallory", email="jonas@example.com", extra={"email_verified": False})
+    st = (await c.get("/api/v1/me/vault")).json()
+    assert "geverifieerd" in (st["blocked_reason"] or "")
+    _, payload = new_enrollment("jonas@example.com", PASSWORD)
+    r = await c.post_json("/api/v1/me/vault", payload)
+    assert r.status_code == 422 and "geverifieerd" in r.text
+    # Zodra Authentik het adres als geverifieerd meldt, lukt het wel.
+    await c.login("mallory", email="jonas@example.com")
+    assert (await c.post_json("/api/v1/me/vault", payload)).status_code == 201

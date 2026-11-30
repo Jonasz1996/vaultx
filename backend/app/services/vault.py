@@ -19,7 +19,7 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
-from app.core.config import Settings
+from app.core.config import Settings, get_settings
 from app.core.errors import ConflictError, InvalidOperationError, NotFoundError, PermissionDeniedError
 from app.core.security import (
     hash_master_password,
@@ -147,11 +147,20 @@ class VaultService:
 
     # --- Beheer vanuit VaultX (ingelogd via Authentik) --------------------------------
 
-    @staticmethod
-    def _enroll_email(p: Principal) -> tuple[str | None, str | None]:
+    def _enroll_email(self, p: Principal) -> tuple[str | None, str | None]:
         if not p.user.email:
             return None, "Je account in Authentik heeft geen e-mailadres. Vul het daar in en log opnieuw in."
-        return normalize_email(p.user.email), None
+        email = normalize_email(p.user.email)
+        # Controle 2, punt 10: de kluis hangt aan het e-mailadres (salt). Wie in Authentik zijn eigen
+        # adres mag wijzigen, zou anders het adres van een ander kunnen "bezetten". Vertrouwd zijn: een
+        # adres dat Authentik als geverifieerd meldt, of een account dat een beheerder aanmaakte.
+        trusted = p.user.email_verified or p.user.has_password or p.is_admin
+        if get_settings().vault_require_verified_email and not trusted:
+            return email, (
+                "Authentik meldt je e-mailadres niet als geverifieerd. Vraag een beheerder het te bevestigen "
+                "in Authentik (of zet VAULTX_VAULT_REQUIRE_VERIFIED_EMAIL=false)."
+            )
+        return email, None
 
     async def status(self, p: Principal) -> VaultStatus:
         account = await self.accounts.get(p.user.id)
@@ -176,7 +185,7 @@ class VaultService:
         if await self.accounts.get(p.user.id) is not None:
             raise ConflictError("Je kluis is al geactiveerd")
         email, blocked = self._enroll_email(p)
-        if email is None:
+        if email is None or blocked:
             raise InvalidOperationError(blocked)
         if data.salt != email:
             # De browser moet de sleutels afleiden met precies de salt die clients later krijgen.

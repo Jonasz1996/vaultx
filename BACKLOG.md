@@ -37,7 +37,7 @@ collecties, sleutels per lid) en wordt een eigen reeks PR's na de kleine punten 
    wachtwoordlogin, wachtwoord wijzigen en de Bitwarden-login.
 7. [x] **Automatische login "iedereen"** (#81) enkel voor instantiebeheerders, en redirect-URI's
    enkel naar domeinen van de eigen NPM-hosts (tenzij een instantiebeheerder het toestaat).
-8. [ ] **Kluis enkel op een geverifieerd e-mailadres** uit Authentik (of een account dat een
+8. [x] **Kluis enkel op een geverifieerd e-mailadres** (#82) uit Authentik (of een account dat een
    beheerder aanmaakte), zodat niemand het adres van een ander kan bezetten.
 9. [ ] **Frontendtests en ESLint in CI**: vitest voor `markdown.ts` (XSS-voorbeelden),
    `crypto.ts` (testvectoren) en `tasks.ts`; ESLint met `react-hooks`.
