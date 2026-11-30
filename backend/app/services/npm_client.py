@@ -127,7 +127,15 @@ class NPMClient:
         return None
 
     async def proxy_hosts(self) -> list[dict[str, Any]]:
-        data = await self._request("GET", "/nginx/proxy-hosts", params={"expand": "access_list,certificate"})
+        try:
+            data = await self._request(
+                "GET", "/nginx/proxy-hosts", params={"expand": "access_list,certificate"}
+            )
+        except NPMError as exc:
+            # Zonder 'Certificates: View' kan NPM de expand weigeren: dan zonder vervaldatums.
+            if exc.status not in (400, 403):
+                raise
+            data = await self._request("GET", "/nginx/proxy-hosts", params={"expand": "access_list"})
         if not isinstance(data, list):
             raise NPMError("Onverwacht antwoord van NPM op /nginx/proxy-hosts")
         return [h for h in data if isinstance(h, dict) and isinstance(h.get("id"), int)]
