@@ -41,7 +41,7 @@ collecties, sleutels per lid) en wordt een eigen reeks PR's na de kleine punten 
    beheerder aanmaakte), zodat niemand het adres van een ander kan bezetten.
 9. [x] **Frontendtests en lint in CI** (#83; oxlint i.p.v. ESLint, want typescript-eslint kent TypeScript 7 nog niet): vitest voor `markdown.ts` (XSS-voorbeelden),
    `crypto.ts` (testvectoren) en `tasks.ts`; ESLint met `react-hooks`.
-10. [ ] **`X-Forwarded-Proto` en `X-Forwarded-For`** enkel van de vertrouwde proxy
+10. [x] **`X-Forwarded-Proto` en `X-Forwarded-For`** (#84) enkel van de vertrouwde proxy
     (`VAULTX_TRUSTED_PROXIES`), ook in de Docker-nginx.
 11. [ ] **Laadtijd**: admin-pagina's, Mijn kluis en Notities lazy laden.
 
