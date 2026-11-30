@@ -380,3 +380,42 @@ export async function decryptExport(fileJson: string, password: string): Promise
     key.fill(0);
   }
 }
+
+// --- Gedeelde kluizen: organisatiesleutel per lid (EncString type 4, RSA-OAEP met SHA-1) -------
+// Zoals Bitwarden: de organisatiesleutel (64 bytes) gaat versleuteld met de publieke sleutel van
+// elk lid naar de server. Enkel het lid zelf opent hem met zijn private key.
+
+const RSA_OAEP = { name: "RSA-OAEP", hash: "SHA-1" } as const;
+
+/** De eigen private key (PKCS#8, versleuteld met de user key), enkel bruikbaar om te ontsleutelen. */
+export async function openPrivateKey(encPrivateKey: string, userKey: UserKey): Promise<CryptoKey> {
+  const pkcs8 = await decryptToBytes(encPrivateKey, userKey);
+  try {
+    return await subtle().importKey("pkcs8", pkcs8, RSA_OAEP, false, ["decrypt"]);
+  } finally {
+    pkcs8.fill(0);
+  }
+}
+
+/** Een organisatiesleutel (EncString type 4) openen met de eigen private key. */
+export async function openOrgKey(enc: string, privateKey: CryptoKey): Promise<UserKey> {
+  return importSymmetricKey(await openOrgKeyRaw(enc, privateKey));
+}
+
+/** De ruwe bytes van een organisatiesleutel, enkel om hem voor een nieuw lid te versleutelen. Wis ze na gebruik. */
+export async function openOrgKeyRaw(enc: string, privateKey: CryptoKey): Promise<Uint8Array<ArrayBuffer>> {
+  if (!enc.startsWith("4.")) throw new Error("Onbekend sleuteltype");
+  return new Uint8Array(await subtle().decrypt(RSA_OAEP, privateKey, fromB64(enc.slice(2))));
+}
+
+/** Ruwe bytes versleutelen voor een publieke sleutel (SPKI, base64): EncString type 4. */
+export async function wrapForPublicKey(publicKeyB64: string, raw: Uint8Array<ArrayBuffer>): Promise<string> {
+  const pub = await subtle().importKey("spki", fromB64(publicKeyB64), RSA_OAEP, false, ["encrypt"]);
+  return "4." + toB64(await subtle().encrypt(RSA_OAEP, pub, raw));
+}
+
+/** Een nieuwe organisatiesleutel: de ruwe bytes (om per lid te versleutelen) en de sleutel zelf. */
+export async function newOrgKey(): Promise<{ raw: Uint8Array<ArrayBuffer>; key: UserKey }> {
+  const raw = crypto.getRandomValues(new Uint8Array(64));
+  return { raw, key: await importSymmetricKey(raw.slice()) };
+}

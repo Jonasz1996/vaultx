@@ -13,7 +13,7 @@ Status: `[ ]` open, `[~]` bezig, `[x]` klaar (PR).
 Werkvolgorde: 2, 4 en 3 eerst (klein, meteen bruikbaar). Punt 1 raakt de hele Bitwarden-API (organisaties,
 collecties, sleutels per lid) en wordt een eigen reeks PR's na de kleine punten 5 tot 14.
 
-1. [~] **Gedeelde kluizen** met rechten per persoon of groep (later ook voor klanten).
+1. [x] **Gedeelde kluizen** (#89, #90, #91) met rechten per persoon of groep (later ook voor klanten).
    Bitwarden-organisaties en collecties, zodat de Bitwarden-apps en de extensie ze tonen.
    Teams van VaultX (en dus Authentik-groepen) krijgen toegang per collectie: lezen,
    bewerken of beheren. Sleutels blijven end-to-end: de organisatiesleutel wordt in de browser
@@ -23,8 +23,8 @@ collecties, sleutels per lid) en wordt een eigen reeks PR's na de kleine punten 
      per team of persoon, sync en `/api/collections` voor de Bitwarden-clients.
    - [x] 1b (#90) items in een organisatie maken, delen, bewerken en verwijderen vanuit de apps
      (`/ciphers/create`, `/ciphers/{id}/share`, `collections_v2`), met de rechten per collectie.
-   - [ ] 1c webkluis: gedeelde kluis aanzetten, leden bevestigen, collecties en toegang beheren,
-     items van de organisatie tonen.
+   - [x] 1c (#91) webkluis: gedeelde kluis aanzetten, leden bevestigen, collecties en toegang beheren,
+     items van de organisatie tonen, maken en delen (e2e in Chromium).
    - [x] 1d (#90) e2e met de echte Bitwarden-CLI (`bw list items --organizationid`, `bw move`).
 2. [x] **Wachtwoordgezondheid** (#76): zwakke, dubbele en gelekte wachtwoorden. Alles in de browser
    na ontgrendelen; gelekt via Have I Been Pwned met k-anonimiteit (enkel de eerste 5 tekens

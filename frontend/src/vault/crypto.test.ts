@@ -1,5 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { decryptExport, decryptText, deriveLogin, encryptExport, encryptText, importSymmetricKey } from "./crypto";
+import {
+  createVaultKeys,
+  decryptExport,
+  decryptText,
+  deriveLogin,
+  encryptExport,
+  encryptText,
+  importSymmetricKey,
+  newOrgKey,
+  openOrgKey,
+  openPrivateKey,
+  openUserKey,
+  wrapForPublicKey,
+} from "./crypto";
 
 // Vectoren gemaakt met de onafhankelijke Python-implementatie in backend/tests/bw_crypto.py.
 const KEY = Uint8Array.from({ length: 64 }, (_, i) => i);
@@ -44,5 +57,20 @@ describe("crypto", () => {
     expect(JSON.parse(file)).toMatchObject({ encrypted: true, passwordProtected: true, kdfType: 0 });
     expect(await decryptExport(file, "export-ww")).toBe('{"encrypted":false,"items":[]}');
     await expect(decryptExport(file, "fout")).rejects.toThrow();
+  });
+
+  it("gedeelde kluis: organisatiesleutel voor een lid versleutelen en met zijn private key openen", async () => {
+    const vault = await createVaultKeys("lid@example.com", "een lang master password 42");
+    const { masterKey } = await deriveLogin(
+      { salt: vault.salt, kdf: 0, iterations: vault.kdf_iterations },
+      "een lang master password 42",
+    );
+    const userKey = await openUserKey(masterKey, vault.user_key);
+    const priv = await openPrivateKey(vault.private_key, userKey);
+    const org = await newOrgKey();
+    const wrapped = await wrapForPublicKey(vault.public_key, org.raw);
+    expect(wrapped.startsWith("4.")).toBe(true);
+    const opened = await openOrgKey(wrapped, priv);
+    expect(await decryptText(await encryptText("Servers", org.key), opened)).toBe("Servers");
   });
 });
