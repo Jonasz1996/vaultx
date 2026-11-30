@@ -12,7 +12,7 @@ Volgorde: klein en meteen bruikbaar eerst, daarna de grotere Bitwarden-functies.
 
 15. [x] (#92) **Wachtzin-generator**: naast het wachtwoord ook een wachtzin (EFF-woordenlijst, scheidingsteken,
     hoofdletters, cijfer), zoals Bitwarden. Alles in de browser.
-16. [ ] **Leden in één klik bevestigen**: beheerders zien bij het ontgrendelen "N leden wachten" en
+16. [x] (#93) **Leden in één klik bevestigen**: beheerders zien bij het ontgrendelen "N leden wachten" en
     bevestigen ze allemaal tegelijk (de sleutel wordt nog altijd enkel in de browser versleuteld).
 17. [ ] **Bijlagen bij gedeelde items**: uploaden, downloaden en delen van items met bijlagen
     (sleutel per bijlage met de organisatiesleutel).

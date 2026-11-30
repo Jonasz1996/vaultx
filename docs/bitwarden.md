@@ -148,7 +148,9 @@ organisatiesleutel; VaultX krijgt hem enkel versleuteld met de publieke sleutel 
 
 **Leden bevestigen.** Een nieuw lid ziet niets tot een beheerder hem bevestigt (knop
 *Bevestigen* in hetzelfde venster). Dat kan pas als het lid zijn kluis heeft geactiveerd. Bij
-bevestigen versleutelt jouw browser de organisatiesleutel voor dat lid.
+bevestigen versleutelt jouw browser de organisatiesleutel voor dat lid. Wachten er leden, dan
+meldt de webkluis dat bovenaan na het ontgrendelen, met één knop om ze allemaal te bevestigen
+(*Synchroniseren* kijkt opnieuw).
 
 **Collecties en rechten.** Per collectie kies je per team of per persoon: alleen lezen, lezen
 met verborgen wachtwoorden, bewerken of beheren. Beheerders van de organisatie zien altijd

@@ -550,6 +550,7 @@ details.callout summary { color: inherit; }
 .wv-item-name { font-weight: 600; }
 .wv-star { color: #e0a800; margin-left: 6px; }
 .wv-shared { margin-left: 6px; font-weight: 500; }
+.wv-pending { justify-content: space-between; }
 .wv-org, .wv-subnav { display: flex; }
 .wv-subnav { padding-left: 14px; }
 .wv-icon { width: 28px; height: 28px; border-radius: 6px; flex-shrink: 0; object-fit: contain; }

@@ -51,7 +51,7 @@ import { ROTATE_KINDS, guessKind, rotateBody, withNewPassword, type RotateKind, 
 import { api } from "../api/client";
 import { TwoFactorRequired, useWebVault, type TwoFactorAnswer } from "../vault/webSession";
 import { getAssertion, webAuthnSupported } from "../webauthn";
-import { SharedVaultsDialog } from "../vault/sharedVaults";
+import { PendingMembersBanner, SharedVaultsDialog } from "../vault/sharedVaults";
 import { useMe } from "../api/hooks";
 
 export function WebVault({ status }: { status: VaultStatus }) {
@@ -275,7 +275,8 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
     staleTime: 30_000,
     refetchOnWindowFocus: true,
   });
-  const refresh = () => qc.invalidateQueries({ queryKey: SYNC_KEY });
+  // Ook de gedeelde kluizen (wie wacht op bevestiging) opnieuw ophalen.
+  const refresh = () => qc.invalidateQueries({ queryKey: ["webvault"] });
 
   const [filter, setFilter] = useState<Filter>({ kind: "all" });
   const [search, setSearch] = useState("");
@@ -370,6 +371,14 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
   );
 
   return (
+    <>
+    {hasOrgs && (
+      <PendingMembersBanner
+        userKey={userKey}
+        privateKey={sync.data.privateKey}
+        onChanged={() => void qc.invalidateQueries({ queryKey: SYNC_KEY })}
+      />
+    )}
     <div className="wv">
       <aside className="wv-side">
         <div className="wv-nav">
@@ -580,6 +589,7 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
         if (filter.kind === "folder" && filter.id === id) setFilter({ kind: "all" });
       }} />
     </div>
+    </>
   );
 }
 
