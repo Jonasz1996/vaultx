@@ -1,0 +1,103 @@
+"""Punt 7 (30/11): de catalogus vullen in één stap.
+
+Een lege catalogus betekent bijna altijd: nog geen organisatie of nog geen NPM-koppeling. Deze stap
+controleert eerst of NPM de gegevens aanvaardt (dan blijft er bij een tikfout niets half achter),
+maakt zo nodig de organisatie "Thuis", bewaart de koppeling en synchroniseert meteen. Daarna vult
+de catalogus (en dus de SSO-migratiepagina) zich vanzelf, bij elke sync.
+"""
+
+from __future__ import annotations
+
+import uuid
+from dataclasses import dataclass
+from uuid import UUID
+
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.config import Settings
+from app.core.errors import ConflictError, InvalidOperationError
+from app.models import Application, NpmConnection, Organization
+from app.schemas.catalog import NpmConnectionCreate
+from app.schemas.organizations import OrganizationCreate
+from app.services.audit import AuditService
+from app.services.npm import ClientFactory, NpmService, SyncResult, default_client_factory
+from app.services.npm_client import NPMError, normalize_base_url
+from app.services.principal import Principal
+from app.services.tenancy import TenancyService
+
+DEFAULT_ORG = OrganizationCreate(slug="thuis", name="Thuis")
+DEFAULT_NAME = "NPM"
+
+
+@dataclass(slots=True)
+class SetupStatus:
+    organizations: int
+    npm_connections: int
+    applications: int
+
+
+@dataclass(slots=True)
+class SetupResult:
+    organization_id: UUID
+    organization_created: bool
+    connection_id: UUID
+    sync: SyncResult
+
+
+async def setup_status(db: AsyncSession) -> SetupStatus:
+    async def count(model) -> int:
+        return await db.scalar(select(func.count()).select_from(model)) or 0
+
+    return SetupStatus(await count(Organization), await count(NpmConnection), await count(Application))
+
+
+async def connect_npm(
+    db: AsyncSession,
+    settings: Settings,
+    p: Principal,
+    *,
+    base_url: str,
+    identity: str,
+    secret: str,
+    verify_tls: bool = True,
+    organization_id: UUID | None = None,
+    factory: ClientFactory | None = None,
+) -> SetupResult:
+    if not p.is_admin:
+        raise await AuditService(db).deny("npm.quick_setup", p.actor, target_type="npm_connection")
+    factory = factory or default_client_factory(settings)
+    url = normalize_base_url(base_url)
+
+    # Eerst proberen, nog niets bewaard: een fout wachtwoord laat geen halve koppeling achter.
+    probe = NpmConnection(id=uuid.uuid4(), base_url=url, verify_tls=verify_tls, identity=identity)
+    try:
+        async with factory(probe) as client:
+            await client.login(identity, secret)
+            await client.version()
+    except NPMError as exc:
+        raise InvalidOperationError(f"NPM op {url} aanvaardt dit niet: {exc.message}") from exc
+
+    created = False
+    if organization_id is None:
+        org = await db.scalar(select(Organization).order_by(Organization.created_at).limit(1))
+        if org is None:
+            org = await TenancyService(db).create_org(p, DEFAULT_ORG)
+            created = True
+        organization_id = org.id
+
+    svc = NpmService(db, settings, factory)
+    existing = await svc.connections.by_name(organization_id, DEFAULT_NAME)
+    if existing is not None:
+        raise ConflictError(
+            f"Er is al een koppeling '{DEFAULT_NAME}'. Pas die aan op de pagina Nginx Proxy Manager."
+        )
+    conn = await svc.create_connection(
+        p,
+        organization_id,
+        NpmConnectionCreate(
+            name=DEFAULT_NAME, base_url=url, identity=identity, secret=secret, verify_tls=verify_tls
+        ),
+    )
+    result = await svc.sync(conn.id, p.actor)
+    return SetupResult(organization_id, created, conn.id, result)

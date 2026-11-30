@@ -4,6 +4,7 @@ import { Link, useNavigate, useSearchParams } from "react-router";
 import { api } from "../api/client";
 import { canManageOrg, useMe } from "../api/hooks";
 import type { Application, Organization, Page } from "../api/types";
+import { QuickNpmSetup } from "../components/quickNpm";
 import { ApplicationForm, type ApplicationValues, AuthLabel, HostLink, StatusBadge } from "../components/catalog";
 import { Badge, Card, Empty, ErrorBox, Loading, Modal, PageHeader, Stat } from "../components/ui";
 import { statusInfo } from "../format";
@@ -75,6 +76,7 @@ export function CatalogPage() {
           </>
         }
       />
+      {!catalog.isLoading && !orgFilter && !q && !(catalog.data ?? []).length && <QuickNpmSetup />}
       <div className="stats">
         <Stat label="Applicaties" value={all.length} />
         {STATUS_ORDER.filter((s) => counts[s] > 0 || s === "protected" || s === "unknown").map((s) => (
