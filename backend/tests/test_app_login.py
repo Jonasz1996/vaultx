@@ -304,3 +304,22 @@ def test_url_helpers():
     assert len(login_slug("a" * 80 + ".be", 3)) <= 50
     # Een hostnaam mag 253 tekens lang zijn; de providernaam moet in 255 tekens passen.
     assert len(login_provider_name(".".join(["a" * 60] * 4) + ".be", 4)) <= 255
+
+
+async def test_org_admin_cannot_open_to_everyone_or_send_tokens_elsewhere(admin, make_client, fake_authentik):
+    """Controle 2, punt 5: 'iedereen' en vreemde redirect URI's enkel voor instantiebeheerders."""
+    _, _, base = await _org_app(admin, fake_authentik)
+    olga = await make_client()
+    await olga.login("olga", groups=["vaultx:acme:admin"])
+    plan = (
+        await olga.post_json(f"{base}/login/preview", {"redirect_uris": [REDIRECT], "access": "all"})
+    ).json()
+    assert _codes(plan)["ak_access_all_admin"] == "block" and not plan["can_apply"]
+    evil = {"redirect_uris": ["https://evil.example/cb"]}
+    plan = (await olga.post_json(f"{base}/login/preview", evil)).json()
+    assert _codes(plan)["login_redirect_foreign"] == "block"
+    plan = (await olga.post_json(f"{base}/login/preview", {"redirect_uris": [REDIRECT]})).json()
+    assert "login_redirect_foreign" not in _codes(plan), plan
+    # De instantiebeheerder mag wel, met een waarschuwing.
+    plan = (await admin.post_json(f"{base}/login/preview", evil)).json()
+    assert _codes(plan)["login_redirect_foreign"] == "warn"

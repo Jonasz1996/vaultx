@@ -26,7 +26,12 @@ Na *Automatische login inrichten* → *Voorbeeld bekijken* → *Inrichten*:
    - een applicatie `vaultx-login-<domein>`, met de app-URL als startpagina;
    - groepsbindingen voor wie zich mag aanmelden: de leden van de organisatie,
      van één team, of iedereen (dezelfde `vaultx:`-groepconventie als in
-     [docs/authentik.md](authentik.md) en fase 4).
+     [docs/authentik.md](authentik.md) en fase 4). "Iedereen" kan enkel een
+     instantiebeheerder kiezen.
+
+   Redirect URI's van een organisatiebeheerder moeten naar een domein van de app
+   of van een NPM-host van die organisatie; anders blokkeert het voorbeeld. Een
+   instantiebeheerder krijgt daar enkel een waarschuwing.
 
    Het client secret kiest VaultX zelf (64 tekens) en bewaart het versleuteld.
 2. **Instellingen tonen** geeft wat je in de app invult: issuer, discovery-URL,
