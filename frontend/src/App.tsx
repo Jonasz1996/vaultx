@@ -4,6 +4,7 @@ import { ApiError, loginUrl } from "./api/client";
 import { useMe } from "./api/hooks";
 import { Layout } from "./components/Layout";
 import { ErrorBox, Loading } from "./components/ui";
+import { AccessPage } from "./pages/Access";
 import { ApplicationDetailPage } from "./pages/ApplicationDetail";
 import { AuditPageView } from "./pages/Audit";
 import { CatalogPage } from "./pages/Catalog";
@@ -88,6 +89,7 @@ export const router = createBrowserRouter([
           { path: "npm/:orgId/:connId/beheer", element: <NpmManagePage /> },
           { path: "audit", element: <AuditPageView /> },
           { path: "config-exports", element: <ConfigExportsPage /> },
+          { path: "toegang", element: <AccessPage /> },
         ],
       },
     ],

@@ -70,10 +70,29 @@ class FakeAuthentik:
 
     # ------------------------------------------------------------ hulp voor tests
 
-    def add_group(self, name: str) -> dict[str, Any]:
-        g = {"pk": str(uuid.uuid4()), "name": name}
+    def add_group(
+        self, name: str, *, users: list[int] | None = None, parent: str | None = None
+    ) -> dict[str, Any]:
+        g = {"pk": str(uuid.uuid4()), "name": name, "users": list(users or []), "parent": parent}
         self.groups.append(g)
         return g
+
+    def add_person(self, username: str) -> int:
+        pk = len(self.users) + 1
+        self.users[pk] = {"pk": pk, "username": username, "type": "internal", "is_active": True}
+        return pk
+
+    def bind(self, slug: str, *, group: str | None = None, user: int | None = None, **extra: Any) -> None:
+        body: dict[str, Any] = {
+            "pk": str(uuid.uuid4()),
+            "target": self.applications[slug]["pk"],
+            "enabled": True,
+        }
+        if group is not None:
+            body["group"] = group
+        if user is not None:
+            body["user"] = user
+        self.bindings.append({**body, **extra})
 
     def add_provider(
         self,
@@ -219,7 +238,8 @@ class FakeAuthentik:
             return httpx.Response(204)
         if path == "/core/users/" and m == "GET":
             name = q.get("username")
-            return httpx.Response(200, json=_page([u for u in self.users.values() if u["username"] == name]))
+            found = [u for u in self.users.values() if name is None or u["username"] == name]
+            return httpx.Response(200, json=_page(found))
         if path == "/core/users/service_account/" and m == "POST":
             body = self._json(request)
             if any(u["username"] == body["name"] for u in self.users.values()):
@@ -285,7 +305,13 @@ class FakeAuthentik:
             return httpx.Response(200, json=_page(found))
         if path == "/core/groups/" and m == "GET":
             search = q.get("search", "")
-            return httpx.Response(200, json=_page([g for g in self.groups if search in g["name"]]))
+            found = [g for g in self.groups if search in g["name"]]
+            if q.get("include_users") == "true":
+                found = [
+                    {**g, "users_obj": [self.users[u] for u in g.get("users", []) if u in self.users]}
+                    for g in found
+                ]
+            return httpx.Response(200, json=_page(found))
         if path == "/providers/proxy/" and m == "GET":
             search = q.get("search")
             found = [
