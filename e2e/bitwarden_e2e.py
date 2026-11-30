@@ -423,6 +423,23 @@ def main() -> None:
         proxmox = bw.json("list", "items", "--search", "Proxmox")[0]
         assert proxmox["folderId"] == imported_folder[0]["id"], proxmox
 
+        step("Noodkit: export met wachtwoord (code van de webkluis) en terug importeren met bw")
+        kit_json = json.dumps(
+            {
+                "encrypted": False,
+                "folders": [],
+                "items": [{**template, "name": "Noodkit-test", "login": {**login_tpl, "password": "nk-1"}}],
+            }
+        )
+        kit = node_json("vault_password.mts", "export", {"json": kit_json, "password": "export-ww-1"})["file"]
+        assert json.loads(kit)["passwordProtected"] is True
+        kit_file = Path(appdata) / "noodkit.json"
+        kit_file.write_text(kit)
+        bw.env["VX_KIT_PW"] = "export-ww-1"
+        bw.run("import", "bitwardenjson", str(kit_file), "--passwordenv", "VX_KIT_PW")
+        bw.run("sync", "--force")
+        assert bw.run("get", "password", "Noodkit-test").stdout.strip() == "nk-1"
+
         step("Fase 9: master password wijzigen in VaultX (naar Argon2id), daarna inloggen met bw")
         new_password = "een-nog-langer-nieuw-master-password-9"
         st = user.get("/api/v1/me/vault").json()

@@ -1,0 +1,137 @@
+// Noodkit (idee 4, 30/11): een versleutelde export voor USB en een blad om af te drukken.
+// De export is het standaardformaat van Bitwarden ("JSON, met wachtwoord beveiligd"), zodat je je
+// kluis ook terugkrijgt zonder VaultX: in Bitwarden, Vaultwarden of een nieuwe VaultX.
+
+import { decryptExport, encryptExport } from "./crypto";
+import { IDENTITY_FIELDS, type FolderView, type ItemView } from "./items";
+
+const nz = (v: string) => (v ? v : null);
+
+export function toExportItem(i: ItemView): Record<string, unknown> {
+  const out: Record<string, unknown> = {
+    id: i.id,
+    organizationId: null,
+    folderId: i.folderId,
+    type: i.type,
+    reprompt: i.reprompt ? 1 : 0,
+    name: i.name,
+    notes: nz(i.notes),
+    favorite: i.favorite,
+    fields: i.fields.map((f) => ({ name: nz(f.name), value: nz(f.value), type: f.type, linkedId: f.linkedId })),
+    passwordHistory: i.passwordHistory.length ? i.passwordHistory : null,
+    revisionDate: i.revisionDate,
+    creationDate: i.creationDate,
+    deletedDate: null,
+    collectionIds: null,
+  };
+  if (i.type === 1)
+    out.login = {
+      uris: i.login.uris.filter((u) => u.uri.trim()).map((u) => ({ match: u.match, uri: u.uri.trim() })),
+      username: nz(i.login.username),
+      password: nz(i.login.password),
+      totp: nz(i.login.totp),
+      fido2Credentials: [],
+    };
+  else if (i.type === 2) out.secureNote = { type: 0 };
+  else if (i.type === 3) {
+    const c = i.card;
+    out.card = {
+      cardholderName: nz(c.cardholderName),
+      brand: nz(c.brand),
+      number: nz(c.number),
+      expMonth: nz(c.expMonth),
+      expYear: nz(c.expYear),
+      code: nz(c.code),
+    };
+  } else if (i.type === 4) {
+    const id: Record<string, string | null> = {};
+    for (const [k] of IDENTITY_FIELDS) id[k] = nz(i.identity[k]);
+    out.identity = id;
+  } else if (i.type === 5) out.sshKey = { ...i.sshKey };
+  return out;
+}
+
+/** De onversleutelde JSON-export (enkel in het geheugen; komt nooit onversleuteld op schijf). */
+export function exportJson(items: ItemView[], folders: FolderView[]): string {
+  return JSON.stringify({
+    encrypted: false,
+    folders: folders.map((f) => ({ id: f.id, name: f.name })),
+    items: items.filter((i) => !i.deletedDate && !i.broken).map(toExportItem),
+  });
+}
+
+export interface Kit {
+  file: string;
+  fileName: string;
+  items: number;
+  attachments: number;
+}
+
+export async function makeKit(items: ItemView[], folders: FolderView[], password: string, today: string): Promise<Kit> {
+  const plain = exportJson(items, folders);
+  const file = await encryptExport(plain, password);
+  // Meteen controleren dat het bestand met dit wachtwoord weer opengaat.
+  if ((await decryptExport(file, password)) !== plain) throw new Error("Controle van de export mislukt.");
+  const live = items.filter((i) => !i.deletedDate && !i.broken);
+  return {
+    file,
+    fileName: `vaultx-noodkit-${today}.json`,
+    items: live.length,
+    attachments: live.reduce((n, i) => n + i.attachments.length, 0),
+  };
+}
+
+export function download(name: string, text: string, type = "application/json"): void {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function sha256Hex(text: string): Promise<string> {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+/** Een blad om af te drukken: waar alles staat en hoe je terugzet. Bevat geen geheimen. */
+export async function kitSheet(kit: Kit, opts: { email: string; url: string; today: string }): Promise<string> {
+  const sum = await sha256Hex(kit.file);
+  const line = '<span class="line"></span>';
+  return `<!doctype html>
+<html lang="nl"><head><meta charset="utf-8"><title>VaultX-noodkit ${esc(opts.today)}</title>
+<style>
+body{font:12pt/1.45 system-ui,sans-serif;max-width:46em;margin:2em auto;color:#111}
+h1{font-size:18pt;margin:0 0 .2em}h2{font-size:13pt;margin:1.4em 0 .4em}
+.line{display:inline-block;border-bottom:1px solid #111;min-width:22em;height:1.2em;vertical-align:bottom}
+code{font:10pt ui-monospace,monospace;word-break:break-all}td{padding:.2em .8em .2em 0;vertical-align:top}
+.box{border:2px solid #111;padding:.6em .9em;margin:.8em 0}
+</style></head><body>
+<h1>VaultX-noodkit</h1>
+<p>Gemaakt op ${esc(opts.today)}. Bewaar dit blad en de USB-stick op een veilige plaats, niet samen met je computer.</p>
+<table>
+<tr><td>VaultX</td><td>${esc(opts.url)}</td></tr>
+<tr><td>Account</td><td>${esc(opts.email)}</td></tr>
+<tr><td>Bestand op de USB-stick</td><td><code>${esc(kit.fileName)}</code></td></tr>
+<tr><td>Inhoud</td><td>${kit.items} items${kit.attachments ? ` (zonder ${kit.attachments} bijlagen: bewaar die apart)` : ""}</td></tr>
+<tr><td>SHA-256 van het bestand</td><td><code>${sum}</code></td></tr>
+</table>
+<div class="box">
+<p>Wachtwoord van dit exportbestand (met de hand invullen):<br>${line}</p>
+<p>Master password van de kluis (optioneel, met de hand):<br>${line}</p>
+<p>Herstelcode van de tweestapsverificatie (optioneel):<br>${line}</p>
+</div>
+<h2>Terugzetten</h2>
+<ol>
+<li><b>In VaultX:</b> in de Bitwarden-extensie of -desktopapp die met VaultX verbonden is: Importeren &gt; "Bitwarden (json)", kies het bestand en geef het exportwachtwoord. Of met de CLI: <code>bw import bitwardenjson ${esc(kit.fileName)}</code>.</li>
+<li><b>Zonder VaultX:</b> in de Bitwarden-app of op vault.bitwarden.com (of een Vaultwarden):
+Hulpmiddelen &gt; Gegevens importeren &gt; "Bitwarden (json)", hetzelfde bestand en wachtwoord.</li>
+<li>Controleer daarna de SHA-256 hierboven als je twijfelt of het bestand nog het juiste is
+(<code>sha256sum ${esc(kit.fileName)}</code>).</li>
+</ol>
+<p>Het bestand is versleuteld (AES-256, PBKDF2-SHA256 600.000 iteraties). Zonder het exportwachtwoord is het onbruikbaar; met het wachtwoord heeft iemand al je wachtwoorden. Maak elk half jaar een nieuwe noodkit en vernietig de oude.</p>
+</body></html>`;
+}

@@ -31,6 +31,7 @@ import {
   type RawCipher,
   type SyncResponse,
 } from "../vault/items";
+import { download, kitSheet, makeKit } from "../vault/exportKit";
 import { analyze, checkPwned } from "../vault/health";
 import { TwoFactorRequired, useWebVault, type TwoFactorAnswer } from "../vault/webSession";
 import { getAssertion, webAuthnSupported } from "../webauthn";
@@ -217,6 +218,7 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editing, setEditing] = useState<ItemView | null>(null);
   const [folderDialog, setFolderDialog] = useState<FolderView | "new" | null>(null);
+  const [kitOpen, setKitOpen] = useState(false);
 
   const items = sync.data?.items ?? [];
   const folders = sync.data?.folders ?? [];
@@ -323,6 +325,9 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
         <div className="wv-side-foot">
           <button className="btn btn-ghost" onClick={() => void refresh()} disabled={sync.isFetching}>
             {sync.isFetching ? "Synchroniseren…" : "Synchroniseren"}
+          </button>
+          <button className="btn btn-ghost" onClick={() => setKitOpen(true)}>
+            Noodkit…
           </button>
           <button className="btn btn-ghost" onClick={() => lock()}>
             Vergrendelen
@@ -440,10 +445,92 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
         )}
       </section>
 
+      {kitOpen && <KitDialog items={items} folders={folders} onClose={() => setKitOpen(false)} />}
       <FolderDialog folder={folderDialog} userKey={userKey} onClose={() => setFolderDialog(null)} onDeleted={(id) => {
         if (filter.kind === "folder" && filter.id === id) setFilter({ kind: "all" });
       }} />
     </div>
+  );
+}
+
+// Noodkit: versleutelde export (Bitwarden-formaat) voor een USB-stick plus een blad om af te drukken.
+function KitDialog({ items, folders, onClose }: { items: ItemView[]; folders: FolderView[]; onClose: () => void }) {
+  const { email, verifyMasterPassword } = useWebVault();
+  const [master, setMaster] = useState("");
+  const [pw, setPw] = useState("");
+  const [pw2, setPw2] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const [done, setDone] = useState<string | null>(null);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    if (pw !== pw2) return setError(new Error("De twee exportwachtwoorden verschillen."));
+    if (pw === master) return setError(new Error("Kies voor de export een ander wachtwoord dan je master password."));
+    setBusy(true);
+    try {
+      if (!(await verifyMasterPassword(master))) throw new Error("Verkeerd master password.");
+      const today = new Date().toISOString().slice(0, 10);
+      const kit = await makeKit(items, folders, pw, today);
+      download(kit.fileName, kit.file);
+      const sheet = await kitSheet(kit, { email: email ?? "", url: window.location.origin, today });
+      download(`vaultx-noodkit-blad-${today}.html`, sheet, "text/html");
+      setDone(
+        `${kit.items} items in ${kit.fileName}.` +
+          (kit.attachments ? ` Bijlagen (${kit.attachments}) zitten er niet in.` : ""),
+      );
+    } catch (err) {
+      setError(err);
+    } finally {
+      setBusy(false);
+      setMaster("");
+    }
+  };
+  return (
+    <Modal title="Noodkit maken" open onClose={onClose}>
+      {done ? (
+        <div className="form">
+          <p>
+            Klaar: {done} Zet het bestand op een USB-stick, open het blad <code>vaultx-noodkit-blad-….html</code> en druk
+            het af. Schrijf het exportwachtwoord met de hand op het blad. Verwijder daarna beide bestanden uit je
+            map Downloads.
+          </p>
+          <div className="form-actions row">
+            <button className="btn btn-primary" onClick={onClose}>
+              Sluiten
+            </button>
+          </div>
+        </div>
+      ) : (
+        <form className="form" onSubmit={(e) => void submit(e)}>
+          <p className="small muted">
+            Een versleutelde export van je kluis in het formaat van Bitwarden ("JSON, met wachtwoord beveiligd"), plus een
+            blad om af te drukken met de stappen om terug te zetten, ook zonder VaultX. Alles gebeurt in deze browser.
+          </p>
+          <label>
+            Master password (ter bevestiging)
+            <input type="password" autoComplete="current-password" value={master} onChange={(e) => setMaster(e.target.value)} required />
+          </label>
+          <label>
+            Wachtwoord voor de export
+            <input type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} required />
+          </label>
+          <label>
+            Nog eens
+            <input type="password" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} required />
+          </label>
+          <ErrorBox error={error} />
+          <div className="form-actions row">
+            <button type="button" className="btn" onClick={onClose}>
+              Annuleren
+            </button>
+            <button className="btn btn-primary" disabled={busy || !master || !pw}>
+              {busy ? "Bezig…" : "Noodkit maken"}
+            </button>
+          </div>
+        </form>
+      )}
+    </Modal>
   );
 }
 

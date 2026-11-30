@@ -73,6 +73,23 @@ In de webkluis staat links onder **Gezondheid**:
 Uitzetten: `VAULTX_HIBP_ENABLED=false` (de knop geeft dan een melding). De server moet
 `api.pwnedpasswords.com` over https kunnen bereiken.
 
+## Noodkit
+
+*Noodkit…* onderaan links in de webkluis maakt na je master password twee bestanden:
+
+- `vaultx-noodkit-<datum>.json`: je hele kluis (zonder prullenbak en bijlagen) in het formaat
+  van Bitwarden *JSON, met wachtwoord beveiligd*, versleuteld met een apart exportwachtwoord
+  (AES-256, PBKDF2-SHA256 600.000 iteraties). De browser opent het bestand meteen nog eens
+  ter controle. Zet het op een USB-stick.
+- `vaultx-noodkit-blad-<datum>.html`: een blad om af te drukken met de stappen om terug te
+  zetten, de SHA-256 van het bestand en lege regels voor het exportwachtwoord (met de hand).
+  Er staan geen geheimen op.
+
+Terugzetten kan in VaultX (Bitwarden-extensie of -desktopapp: *Importeren*, of
+`bw import bitwardenjson <bestand> --passwordenv VAR`) en ook zonder VaultX in Bitwarden of
+Vaultwarden. De e2e-test importeert zo'n bestand met de echte Bitwarden-CLI. VaultX zelf ziet
+de export niet: alles gebeurt in de browser.
+
 ## Een app verbinden
 
 HTTPS is verplicht: de Bitwarden-clients weigeren een `http://`-server. Achter
