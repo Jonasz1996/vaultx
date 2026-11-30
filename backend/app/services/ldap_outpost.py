@@ -764,6 +764,10 @@ class LdapOutpostService:
         try:
             async with self.authentik_factory() as client:
                 errors = await self._undo(client, state)
+                if not errors and setup.mfa_objects:
+                    from app.services.ldap_mfa import LdapMfaService  # noqa: PLC0415 - kringimport
+
+                    errors = await LdapMfaService._cleanup(client, setup.mfa_objects)
         except AuthentikError as exc:
             errors = [exc.message]
         details = {

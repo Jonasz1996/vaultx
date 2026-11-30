@@ -8,6 +8,7 @@ import type {
   LdapConfig,
   LdapDeployment,
   LdapInput,
+  LdapMfa,
   LdapPlan,
   LdapSetup,
   LdapState,
@@ -435,6 +436,87 @@ function AddressForm({
   );
 }
 
+const MFA_MODE: Record<LdapMfa["mode"], [string, "good" | "warn" | "bad"]> = {
+  required: ["verplicht", "good"],
+  optional: ["optioneel", "warn"],
+  none: ["geen", "bad"],
+};
+
+// MFA op de LDAP-outpost: code achter het wachtwoord (wachtwoord;123456) of een Duo-push.
+function MfaBox({ base, onDone }: { base: string; onDone: () => void }) {
+  const qc = useQueryClient();
+  const key = ["ldap-mfa", base];
+  const [confirm, setConfirm] = useState(false);
+  const mfa = useQuery({ queryKey: key, queryFn: () => api.get<LdapMfa>(`${base}/mfa`) });
+  const done = (data: LdapMfa) => {
+    qc.setQueryData(key, data);
+    setConfirm(false);
+    onDone();
+  };
+  const enforce = useMutation({ mutationFn: () => api.post<LdapMfa>(`${base}/mfa`), onSuccess: done });
+  const relax = useMutation({ mutationFn: () => api.post<LdapMfa>(`${base}/mfa/relax`), onSuccess: done });
+  if (mfa.isLoading) return <Loading />;
+  if (!mfa.data) return <ErrorBox error={mfa.error} />;
+  const m = mfa.data;
+  const [label, tone] = MFA_MODE[m.mode];
+  const ways = [m.code && "code achter het wachtwoord", m.push && "Duo-push"].filter(Boolean).join(" of ");
+  return (
+    <div className="form">
+      <div>
+        <strong>Tweede factor bij LDAP-login</strong> <Badge tone={tone}>{label}</Badge>{" "}
+        {m.mode !== "none" && ways && <span className="small muted">({ways})</span>}{" "}
+        {m.managed && <Badge tone="good">flow van VaultX</Badge>}
+      </div>
+      {m.messages.length > 0 && (
+        <ul className="checks">
+          {m.messages.map((t) => (
+            <li key={t} className="check-warn">
+              {t}
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="small muted">
+        Met een code: wachtwoord, puntkomma en de 6 cijfers uit je app (<code>wachtwoord;123456</code>). Met Duo: enkel
+        het wachtwoord en dan de push goedkeuren.
+      </p>
+      {confirm && !m.managed && (
+        <>
+          <strong>Dry-run: wat VaultX in Authentik doet</strong>
+          <ol className="steps">
+            {m.plan.map((s) => (
+              <li key={s}>{s}</li>
+            ))}
+          </ol>
+        </>
+      )}
+      <ErrorBox error={enforce.error ?? relax.error} />
+      <div className="row wrap">
+        {m.managed ? (
+          <button className="btn" disabled={relax.isPending} onClick={() => relax.mutate()}>
+            {relax.isPending ? "Bezig…" : "Vorige flow terugzetten"}
+          </button>
+        ) : confirm ? (
+          <>
+            <button className="btn" onClick={() => setConfirm(false)}>
+              Annuleren
+            </button>
+            <button className="btn btn-primary" disabled={enforce.isPending} onClick={() => enforce.mutate()}>
+              {enforce.isPending ? "Bezig…" : "Ja, MFA verplicht maken"}
+            </button>
+          </>
+        ) : (
+          m.mode !== "required" && (
+            <button className="btn" onClick={() => setConfirm(true)}>
+              MFA verplicht maken…
+            </button>
+          )
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function LdapOutpostCard({
   orgId,
   orgName,
@@ -555,6 +637,7 @@ export function LdapOutpostCard({
           </dd>
         </dl>
         <TestBox base={base} onDone={refresh} />
+        <MfaBox base={base} onDone={refresh} />
         <div className="row wrap">
           <button className="btn" onClick={() => setDialog("deploy")}>
             Uitrollen en status

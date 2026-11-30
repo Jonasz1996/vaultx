@@ -50,6 +50,11 @@ class LdapSetup(TimestampMixin, Base):
     last_check_message: Mapped[str | None] = mapped_column(Text)
     failing_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     cleanup_error: Mapped[str | None] = mapped_column(Text)
+    # MFA verplicht (punt 3, 30/11): eigen bindflow van VaultX op de provider, en de vorige flow
+    # om terug te zetten. mfa_objects: wat VaultX daarvoor in Authentik maakte (om op te ruimen).
+    mfa_flow_pk: Mapped[str | None] = mapped_column(String(64))
+    mfa_previous_flow_pk: Mapped[str | None] = mapped_column(String(64))
+    mfa_objects: Mapped[dict | None] = mapped_column(JSONB)
     created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
     )

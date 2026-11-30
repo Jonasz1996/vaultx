@@ -862,3 +862,16 @@ export interface LdapConfig {
   groups_dn: string;
   text: string;
 }
+
+export interface LdapMfa {
+  flow_pk: string | null;
+  flow_slug: string | null;
+  mode: "none" | "optional" | "required";
+  device_classes: string[];
+  mfa_support: boolean;
+  code: boolean;
+  push: boolean;
+  managed: boolean;
+  messages: string[];
+  plan: string[];
+}

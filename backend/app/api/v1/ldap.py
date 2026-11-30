@@ -1,7 +1,8 @@
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request, Response, status
+from pydantic import BaseModel, Field
 
 from app.api.deps import CurrentPrincipal, DbSession, SettingsDep
 from app.schemas.ldap import (
@@ -15,6 +16,7 @@ from app.schemas.ldap import (
     LdapTestOut,
     LdapUpdateIn,
 )
+from app.services.ldap_mfa import LdapMfaService
 from app.services.ldap_outpost import LdapOutpostService, LdapPlan, LdapRequest
 
 router = APIRouter(prefix="/organizations/{org_id}/ldap", tags=["ldap"])
@@ -114,3 +116,41 @@ async def test(org_id: UUID, data: LdapTestIn, p: CurrentPrincipal, svc: LdapDep
 async def remove(org_id: UUID, p: CurrentPrincipal, svc: LdapDep):
     out = await svc.remove(p, org_id)
     return LdapOutpostService._setup_out(out) if out else None
+
+
+class LdapMfaOut(BaseModel):
+    flow_pk: str | None
+    flow_slug: str | None
+    mode: Literal["none", "optional", "required"] = Field(
+        description="none: geen tweede factor; optional: wie een authenticator heeft; required: verplicht"
+    )
+    device_classes: list[str]
+    mfa_support: bool
+    code: bool = Field(description="Code achter het wachtwoord (wachtwoord;123456)")
+    push: bool = Field(description="Duo-push")
+    managed: bool = Field(description="De bindflow van VaultX staat op de provider")
+    messages: list[str]
+    plan: list[str] = []
+
+
+async def _mfa_out(svc: LdapOutpostService, p, org_id: UUID, data: dict) -> LdapMfaOut:
+    org = await svc.orgs.get(org_id)
+    plan = [] if data["managed"] else LdapMfaService(svc).plan(org.slug if org else "")
+    return LdapMfaOut(**data, plan=plan)
+
+
+@router.get("/mfa", response_model=LdapMfaOut, summary="MFA op de LDAP-outpost: hoe staat het in Authentik")
+async def mfa_status(org_id: UUID, p: CurrentPrincipal, svc: LdapDep):
+    return await _mfa_out(svc, p, org_id, await LdapMfaService(svc).status(p, org_id))
+
+
+@router.post(
+    "/mfa", response_model=LdapMfaOut, summary="MFA verplicht maken: eigen bindflow van VaultX op de provider"
+)
+async def mfa_enforce(org_id: UUID, p: CurrentPrincipal, svc: LdapDep):
+    return await _mfa_out(svc, p, org_id, await LdapMfaService(svc).enforce(p, org_id))
+
+
+@router.post("/mfa/relax", response_model=LdapMfaOut, summary="Vorige bindflow terugzetten")
+async def mfa_relax(org_id: UUID, p: CurrentPrincipal, svc: LdapDep):
+    return await _mfa_out(svc, p, org_id, await LdapMfaService(svc).relax(p, org_id))
