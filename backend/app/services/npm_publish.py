@@ -27,6 +27,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from app.services.npm_client import parse_npm_time
 from app.services.npm_protect import Check, plan_protect, sanitize_location
 
 DOMAIN_RE = re.compile(
@@ -62,6 +63,7 @@ class PublishInput:
     forward_host: str
     forward_port: int
     certificate_id: int = 0
+    letsencrypt: bool = False  # F2: nieuw Let's Encrypt-certificaat laten aanvragen via NPM
     ssl_forced: bool = True
     websockets: bool = True
     block_exploits: bool = True
@@ -79,6 +81,8 @@ class PublishPlan:
     # Wat VaultX in NPM POST (zonder meta), of {} als het plan geblokkeerd is.
     body: dict[str, Any] = field(default_factory=dict)
     certificate: dict[str, Any] | None = None
+    # F2: wat VaultX eerst in NPM POST op /nginx/certificates; leeg als er geen nieuw certificaat komt.
+    certificate_request: dict[str, Any] = field(default_factory=dict)
 
     @property
     def blocked(self) -> bool:
@@ -124,13 +128,7 @@ def covers(cert_domains: list[str], domain: str) -> bool:
 
 
 def _parse_expiry(value: Any) -> datetime | None:
-    if not isinstance(value, str) or not value:
-        return None
-    try:
-        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
+    return parse_npm_time(value)
 
 
 def domain_in_use(hosts: list[dict[str, Any]], domain: str) -> dict[str, Any] | None:
@@ -203,7 +201,37 @@ def plan_publish(
         plan.block("name_missing", "Geef de app een naam.")
 
     cert: dict[str, Any] | None = None
-    if data.certificate_id:
+    if data.letsencrypt and data.certificate_id:
+        plan.block("certificate_choice", "Kies een bestaand certificaat of een nieuw, niet allebei.")
+    elif data.letsencrypt:
+        existing = next(
+            (
+                c
+                for c in certificates
+                if covers([str(d) for d in c.get("domain_names") or []], domain)
+                and ((e := _parse_expiry(c.get("expires_on"))) is None or e - now >= EXPIRY_WARN)
+            ),
+            None,
+        )
+        if existing is not None:
+            plan.warn(
+                "certificate_exists",
+                f"Certificaat '{existing.get('nice_name') or existing.get('id')}' dekt {domain} al. Kies "
+                "dat liever: Let's Encrypt beperkt het aantal nieuwe certificaten per domein.",
+            )
+        plan.certificate = {"id": 0, "nice_name": domain, "provider": "letsencrypt", "domain_names": [domain]}
+        plan.certificate_request = {
+            "provider": "letsencrypt",
+            "nice_name": domain,
+            "domain_names": [domain],
+            "meta": {"dns_challenge": False, "key_type": "rsa"},
+        }
+        plan.info(
+            "http_challenge",
+            f"Let's Encrypt controleert via http://{domain}/.well-known/acme-challenge/: {domain} moet van "
+            "op het internet op poort 80 bij deze NPM uitkomen. Lukt dat niet, dan publiceert VaultX niets.",
+        )
+    elif data.certificate_id:
         cert = next((c for c in certificates if c.get("id") == data.certificate_id), None)
         if cert is None:
             plan.block("certificate_missing", "Dat certificaat bestaat niet (meer) in NPM.")
@@ -225,7 +253,7 @@ def plan_publish(
                 plan.warn(
                     "certificate_expiring", f"Het certificaat verloopt binnenkort ({cert.get('expires_on')})."
                 )
-    https = cert is not None
+    https = cert is not None or bool(plan.certificate_request)
 
     if not data.protect:
         plan.warn(
@@ -242,7 +270,7 @@ def plan_publish(
         "forward_scheme": data.forward_scheme,
         "forward_host": data.forward_host,
         "forward_port": data.forward_port,
-        "certificate_id": cert["id"] if cert else 0,
+        "certificate_id": cert["id"] if cert else 0,  # nieuw certificaat: ingevuld na het aanvragen
         "ssl_forced": https and data.ssl_forced,
         "hsts_enabled": https and data.ssl_forced,
         "hsts_subdomains": False,
@@ -256,13 +284,23 @@ def plan_publish(
         "locations": [],
         "meta": {},
     }
+    if plan.certificate_request:
+        plan.steps.append(
+            f"NPM: Let's Encrypt-certificaat voor {domain} aanvragen (HTTP-challenge) en wachten tot het er "
+            "is. Lukt het niet, dan stopt VaultX hier en maakt het niets anders aan."
+        )
+    if plan.certificate_request:
+        cert_label = "het nieuwe certificaat"
+    elif cert:
+        cert_label = f"certificaat '{cert.get('nice_name') or cert['id']}'"
+    else:
+        cert_label = ""
     plan.steps.append(
         f"NPM: proxy host {domain} aanmaken naar {data.forward_scheme}://{data.forward_host}:"
         f"{data.forward_port}"
         + (
-            f", met certificaat '{cert.get('nice_name') or cert['id']}'"
-            + (", TLS afgedwongen, HSTS" if data.ssl_forced else "")
-            if cert
+            f", met {cert_label}" + (", TLS afgedwongen, HSTS" if data.ssl_forced else "")
+            if https
             else ", zonder certificaat (enkel http)"
         )
         + "."

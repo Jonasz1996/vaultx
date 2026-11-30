@@ -417,6 +417,8 @@ export interface ApplicationHost {
   check_ok?: boolean | null;
   check_message?: string | null;
   check_failing_since?: string | null;
+  cert_name?: string | null;
+  cert_expires_at?: string | null;
 }
 
 export interface Application {
@@ -598,6 +600,7 @@ export interface PublishRequest {
   forward_host: string;
   forward_port: number;
   certificate_id: number;
+  letsencrypt?: boolean;
   ssl_forced: boolean;
   websockets: boolean;
   block_exploits: boolean;

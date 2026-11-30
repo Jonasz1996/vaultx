@@ -332,6 +332,9 @@ class PublishRequest(BaseModel):
     forward_host: str = Field(min_length=1, max_length=255, description="Hostnaam of IP van de app")
     forward_port: int = Field(ge=1, le=65535)
     certificate_id: int = Field(0, ge=0, description="Certificaat in NPM; 0 = geen (enkel http)")
+    letsencrypt: bool = Field(
+        False, description="Nieuw Let's Encrypt-certificaat laten aanvragen via NPM (dan certificate_id 0)"
+    )
     ssl_forced: bool = Field(True, description="Met certificaat: http omleiden naar https, en HSTS")
     websockets: bool = True
     block_exploits: bool = True
@@ -426,6 +429,8 @@ class ApplicationHostOut(ORMModel):
     check_ok: bool | None = None
     check_message: str | None = None
     check_failing_since: datetime | None = None
+    cert_name: str | None = None
+    cert_expires_at: datetime | None = None
 
 
 class ApplicationOut(BaseModel):

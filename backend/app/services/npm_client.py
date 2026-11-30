@@ -10,6 +10,7 @@ controleren en zelf terugzetten; dat doet services/npm_write.py.
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from typing import Any
 
 import httpx
@@ -22,6 +23,17 @@ class NPMError(Exception):
         super().__init__(message)
         self.message = message
         self.status = status
+
+
+def parse_npm_time(value: Any) -> datetime | None:
+    """'2027-01-01 00:00:00' (UTC, zo geeft NPM het) of ISO 8601 -> datetime met tijdzone."""
+    if not isinstance(value, str) or not value:
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
 
 
 def normalize_base_url(url: str) -> str:
@@ -115,14 +127,14 @@ class NPMClient:
         return None
 
     async def proxy_hosts(self) -> list[dict[str, Any]]:
-        data = await self._request("GET", "/nginx/proxy-hosts", params={"expand": "access_list"})
+        data = await self._request("GET", "/nginx/proxy-hosts", params={"expand": "access_list,certificate"})
         if not isinstance(data, list):
             raise NPMError("Onverwacht antwoord van NPM op /nginx/proxy-hosts")
         return [h for h in data if isinstance(h, dict) and isinstance(h.get("id"), int)]
 
     async def proxy_host(self, npm_id: int) -> dict[str, Any]:
         path = f"/nginx/proxy-hosts/{int(npm_id)}"
-        data = await self._request("GET", path, params={"expand": "access_list"})
+        data = await self._request("GET", path, params={"expand": "access_list,certificate"})
         if not isinstance(data, dict) or data.get("id") != npm_id:
             raise NPMError(f"Onverwacht antwoord van NPM op /nginx/proxy-hosts/{npm_id}")
         return data

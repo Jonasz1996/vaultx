@@ -178,6 +178,11 @@ class DiscoveredHost(Base):
     check_message: Mapped[str | None] = mapped_column(Text)
     check_failures: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     check_failing_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Certificaat van de host (F2), uit de sync met expand=certificate; leeg zonder certificaat.
+    cert_id: Mapped[int | None] = mapped_column(Integer)
+    cert_name: Mapped[str | None] = mapped_column(String(255))
+    cert_provider: Mapped[str | None] = mapped_column(String(32))
+    cert_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     connection = relationship("NpmConnection", back_populates="hosts")
     application = relationship("Application", back_populates="hosts")

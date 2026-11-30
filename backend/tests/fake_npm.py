@@ -440,6 +440,12 @@ class FakeNPM:
         if request.headers.get("authorization") != "Bearer npm-token":
             return httpx.Response(401, json={"error": {"code": 401, "message": "Unauthorized"}})
         if path == "/api/nginx/proxy-hosts" and request.method == "GET":
+            if "certificate" in (request.url.params.get("expand") or ""):
+                certs = {c["id"]: c for c in self.certificates}
+                return httpx.Response(
+                    200,
+                    json=[{**h, "certificate": certs.get(h.get("certificate_id") or 0)} for h in self.hosts],
+                )
             return httpx.Response(200, json=self.hosts)
         if path == "/api/nginx/proxy-hosts" and request.method == "POST":
             return self._create(json.loads(request.content))

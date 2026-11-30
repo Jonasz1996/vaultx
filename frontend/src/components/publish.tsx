@@ -57,6 +57,8 @@ function Steps({ title, steps }: { title: string; steps: string[] }) {
   );
 }
 
+const LETSENCRYPT = -1;
+
 export function PublishDialog({
   base,
   orgId,
@@ -102,9 +104,11 @@ export function PublishDialog({
     !certTouched && form.domain.includes(".")
       ? ((certs.data ?? []).find((c) => covers(c, form.domain))?.id ?? 0)
       : form.certificate_id;
+  // -1 in de keuzelijst: een nieuw Let's Encrypt-certificaat laten aanvragen via NPM.
   const request: PublishRequest = {
     ...form,
-    certificate_id: autoCert,
+    certificate_id: Math.max(autoCert, 0),
+    letsencrypt: autoCert === LETSENCRYPT,
     theme_css_url: theme.trim() || null,
     description: form.description?.trim() || null,
   };
@@ -249,6 +253,7 @@ export function PublishDialog({
             }}
           >
             <option value={0}>Geen (enkel http)</option>
+            <option value={LETSENCRYPT}>Nieuw Let's Encrypt-certificaat aanvragen</option>
             {(certs.data ?? []).map((c) => (
               <option key={c.id} value={c.id}>
                 {c.nice_name || c.domain_names.join(", ")}
@@ -260,12 +265,14 @@ export function PublishDialog({
           <small className="muted">
             {certs.isLoading
               ? "Certificaten ophalen uit NPM…"
-              : certs.error
-                ? "Certificaten niet op te halen (heeft het NPM-account 'Certificates: View'?)."
-                : "Een certificaat dat al in NPM staat, bv. een wildcard. VaultX kiest er een dat het domein dekt."}
+              : autoCert === LETSENCRYPT
+                ? "NPM vraagt het certificaat aan met een HTTP-challenge: het domein moet van op het internet op poort 80 bij NPM uitkomen. Lukt het niet, dan publiceert VaultX niets. Het NPM-account heeft 'Certificates: Manage' nodig."
+                : certs.error
+                  ? "Certificaten niet op te halen (heeft het NPM-account 'Certificates: View'?)."
+                  : "Een certificaat dat al in NPM staat, bv. een wildcard. VaultX kiest er een dat het domein dekt."}
           </small>
         </label>
-        {autoCert > 0 && (
+        {autoCert !== 0 && (
           <label className="check">
             <input type="checkbox" checked={form.ssl_forced} onChange={(e) => set("ssl_forced", e.target.checked)} />
             TLS afdwingen (http naar https) en HSTS

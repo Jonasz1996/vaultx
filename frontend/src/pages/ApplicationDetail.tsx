@@ -171,6 +171,7 @@ export function ApplicationDetailPage() {
                       )}
                     </div>
                   )}
+                  {h.cert_expires_at && !h.removed_at && <CertExpiry name={h.cert_name} at={h.cert_expires_at} />}
                   {h.warnings.length > 0 && <Warnings items={h.warnings} />}
                 </li>
               ))}
@@ -199,4 +200,12 @@ export function ApplicationDetailPage() {
       </Modal>
     </>
   );
+}
+
+const CERT_WARN_MS = 14 * 24 * 3600 * 1000;
+
+function CertExpiry({ name, at }: { name?: string | null; at: string }) {
+  const left = new Date(at).getTime() - Date.now();
+  const text = `Certificaat ${name ? `'${name}' ` : ""}${left <= 0 ? "verlopen op" : "geldig tot"} ${formatDate(at)}`;
+  return <div className="small muted">{left < CERT_WARN_MS ? <span className="badge badge-bad">{text}</span> : text}</div>;
 }
