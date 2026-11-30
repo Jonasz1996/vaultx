@@ -56,6 +56,23 @@ Tokens en sleutels blijven enkel in het geheugen van het tabblad. Herladen,
 **Vergrendelen** of 15 minuten niets doen vergrendelt de kluis. De webkluis heeft
 HTTPS nodig (WebCrypto), net als de notities.
 
+## Wachtwoordgezondheid
+
+In de webkluis staat links onder **Gezondheid**:
+
+- **Zwakke wachtwoorden**: kort, voorspelbaar (`qwerty`, `1234`, een jaartal) of een bekend
+  woord. Een ruwe schatting in de browser; VaultX weigert nooit een wachtwoord bij het opslaan.
+- **Dubbele wachtwoorden**: hetzelfde wachtwoord bij meer dan één item.
+- **Gelekte wachtwoorden**: pas na een klik op *Nu controleren*. De browser berekent de SHA-1
+  van elk wachtwoord en stuurt enkel de eerste 5 tekens naar VaultX
+  (`GET /api/v1/password-health/pwned/<5 tekens>`). VaultX haalt bij Have I Been Pwned alle
+  hashes met dat begin op (met opvulling) en de browser zoekt zelf of de rest erin staat
+  (k-anonimiteit). VaultX en HIBP zien dus nooit het wachtwoord of de volledige hash. VaultX
+  onthoudt antwoorden een uur.
+
+Uitzetten: `VAULTX_HIBP_ENABLED=false` (de knop geeft dan een melding). De server moet
+`api.pwnedpasswords.com` over https kunnen bereiken.
+
 ## Een app verbinden
 
 HTTPS is verplicht: de Bitwarden-clients weigeren een `http://`-server. Achter

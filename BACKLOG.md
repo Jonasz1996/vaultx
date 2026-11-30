@@ -1,0 +1,56 @@
+# Backlog VaultX
+
+Werklijst die Claude zelfstandig afwerkt (opdracht van Jonas, 30/11). Elk punt wordt een eigen
+PR bovenop de stapel, met groene CI en een regel in de mergelijst. Afgewerkte punten krijgen
+het PR-nummer en blijven staan; is de lijst op, dan komt er een nieuwe ronde van minstens 10.
+
+Status: `[ ]` open, `[~]` bezig, `[x]` klaar (PR).
+
+## Ronde 1 (30/11)
+
+### Ideeën van Jonas (eerst)
+
+Werkvolgorde: 2 en 4 eerst (klein, meteen bruikbaar), dan 3, dan 1 (groot: Bitwarden-organisaties).
+
+1. [ ] **Gedeelde kluizen** met rechten per persoon of groep (later ook voor klanten).
+   Bitwarden-organisaties en collecties, zodat de Bitwarden-apps en de extensie ze tonen.
+   Teams van VaultX (en dus Authentik-groepen) krijgen toegang per collectie: lezen,
+   bewerken of beheren. Sleutels blijven end-to-end: de organisatiesleutel wordt in de browser
+   gemaakt en per lid versleuteld.
+2. [x] **Wachtwoordgezondheid** (#76): zwakke, dubbele en gelekte wachtwoorden. Alles in de browser
+   na ontgrendelen; gelekt via Have I Been Pwned met k-anonimiteit (enkel de eerste 5 tekens
+   van de SHA-1 verlaten de browser). Geen sterkteregels bij het opslaan.
+3. [ ] **Wachtwoorden roteren** voor eigen apps via hun API: NPM (gebruikers), Proxmox
+   (`pveum`/API-gebruikers, enkel realm `pve`), OPNsense (lokale gebruikers). Nieuw wachtwoord
+   in de browser maken, eerst in de kluis bewaren (vorige versie blijft), dan in de app zetten,
+   dan testen; bij een fout terug.
+4. [ ] **Noodkit**: versleutelde export op papier of USB. Een PDF/HTML-pagina met de
+   herstelgegevens en een versleuteld exportbestand (Bitwarden-formaat, met een eigen
+   wachtwoord), plus uitleg hoe je terugzet zonder VaultX.
+
+### Resterende verbeterlijst (controle 2 en 3)
+
+5. [ ] **`/health/ready` kent de migratiestand**: 503 zolang de database niet op de
+   verwachte Alembic-revisie staat. ClusterForge kan zo per node wachten tot de update klaar is.
+6. [ ] **Uitsluitingstellers atomair** in SQL (`failed_logins = failed_logins + 1`) voor
+   wachtwoordlogin, wachtwoord wijzigen en de Bitwarden-login.
+7. [ ] **Automatische login "iedereen"** enkel voor instantiebeheerders, en redirect-URI's
+   enkel naar domeinen van de eigen NPM-hosts (tenzij een instantiebeheerder het toestaat).
+8. [ ] **Kluis enkel op een geverifieerd e-mailadres** uit Authentik (of een account dat een
+   beheerder aanmaakte), zodat niemand het adres van een ander kan bezetten.
+9. [ ] **Frontendtests en ESLint in CI**: vitest voor `markdown.ts` (XSS-voorbeelden),
+   `crypto.ts` (testvectoren) en `tasks.ts`; ESLint met `react-hooks`.
+10. [ ] **`X-Forwarded-Proto` en `X-Forwarded-For`** enkel van de vertrouwde proxy
+    (`VAULTX_TRUSTED_PROXIES`), ook in de Docker-nginx.
+11. [ ] **Laadtijd**: admin-pagina's, Mijn kluis en Notities lazy laden.
+
+### Nieuw
+
+12. [ ] **ClusterForge-integratie**: `python -m app.cli doctor --json` en een
+    `GET /api/v1/health/details` met dezelfde controles, zodat ClusterForge na een update per
+    node kan beslissen of hij verder mag (zonder SSH-uitvoer te lezen).
+13. [ ] **Runbook "LDAP-login lukt niet meer"**: MFA-flow terugzetten zonder VaultX (in Authentik
+    zelf), break-glass per app, en de outpost-logs lezen.
+14. [ ] **Uitloggen overal via Authentik**: back-channel logout met verplichte `exp` en
+    `jti` tegen hergebruik, en een knop "overal afmelden" die ook de Bitwarden-apparaten
+    afmeldt.

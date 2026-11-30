@@ -21,6 +21,7 @@ from app.api.v1 import (
     npm,
     npm_manage,
     organizations,
+    password_health,
     setup,
     sso_migration,
     stats,
@@ -55,3 +56,4 @@ api_router.include_router(header_login.router)
 api_router.include_router(audit.router)
 api_router.include_router(stats.router)
 api_router.include_router(setup.router)
+api_router.include_router(password_health.router)
