@@ -19,6 +19,7 @@ from app.core.logging import configure_logging
 from app.core.schema_guard import SchemaGuardMiddleware
 from app.services import app_monitor
 from app.services.access_requests import start_expirer, stop_expirer
+from app.services.audit_retention import start_retention, stop_retention
 from app.services.config_export import start_exporter, stop_exporter
 from app.services.ldap_monitor import start_monitor, stop_monitor
 from app.services.metrics import MetricsMiddleware
@@ -39,6 +40,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.oidc = OIDCProvider(settings)
     scheduler = start_scheduler(settings)
     exporter = start_exporter(settings)
+    retention = start_retention(settings)
     apps_monitor = app_monitor.start_monitor(settings, getattr(app.state, "npm_prober", None))
     ldap_monitor = start_monitor(settings, getattr(app.state, "ldap_connection_factory", None))
     expirer = start_expirer(settings, getattr(app.state, "authentik_client_factory", None))
@@ -53,6 +55,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await stop_scheduler(scheduler)
         await stop_monitor(ldap_monitor)
         await stop_exporter(exporter)
+        await stop_retention(retention)
         await app_monitor.stop_monitor(apps_monitor)
         await stop_expirer(expirer)
         await app.state.oidc.aclose()

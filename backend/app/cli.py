@@ -8,6 +8,7 @@
     python -m app.cli item-history jonas@example.com      # vorige versies van kluisitems
     python -m app.cli item-restore jonas@example.com 42   # versie 42 terugzetten als extra item
     python -m app.cli import-linkwarden --dsn postgresql://linkwarden@db/linkwarden --to jonas
+    python -m app.cli audit-prune --days 365 --dry-run    # oude auditregels opruimen
     python -m app.cli verify-backup /var/backups/vaultx/vaultx-20261201-031500.dump --upgrade
 
 Het wachtwoord wordt gevraagd (twee keer, zonder echo) of met --password-stdin van stdin gelezen.
@@ -489,6 +490,33 @@ async def doctor(as_json: bool) -> int:
     return exit_code(findings)
 
 
+async def audit_prune(days: int | None, dry_run: bool) -> int:
+    from app.services.audit_retention import AuditRetention
+
+    settings = get_settings()
+    days = days or settings.audit_retention_days
+    if not days:
+        print("Fout: geef --days of zet VAULTX_AUDIT_RETENTION_DAYS", file=sys.stderr)
+        return 1
+    async with get_sessionmaker()() as db:
+        svc = AuditRetention(db)
+        if dry_run:
+            preview = await svc.preview(days)
+            for chain, n in sorted(preview.items()):
+                print(f"{chain}: {n} regel(s) ouder dan {days} dagen")
+            print(f"Samen {sum(preview.values())} regel(s); niets verwijderd (--dry-run).")
+            return 0
+        results = await svc.prune(days, Actor.system("cli"))
+    for r in results:
+        if r.refused:
+            print(f"{r.chain}: NIET opgeruimd, {r.refused}")
+        else:
+            print(f"{r.chain}: {r.deleted} regel(s) verwijderd (tot #{r.until_id})")
+    if not results:
+        print(f"Niets ouder dan {days} dagen.")
+    return 1 if any(r.refused for r in results) else 0
+
+
 def verify_backup(args: argparse.Namespace) -> int:
     from pathlib import Path
 
@@ -596,6 +624,9 @@ def main(argv: list[str] | None = None) -> int:
         "doctor", help="Controleren of database, migraties, Authentik en NPM in orde zijn (wijzigt niets)"
     )
     dr.add_argument("--json", action="store_true", help="Uitvoer als JSON")
+    ap = sub.add_parser("audit-prune", help="Auditregels ouder dan de bewaartermijn opruimen (min. 90 dagen)")
+    ap.add_argument("--days", type=int, help="Standaard VAULTX_AUDIT_RETENTION_DAYS")
+    ap.add_argument("--dry-run", action="store_true", help="Enkel tellen")
     vb = sub.add_parser(
         "verify-backup",
         help="Dump terugzetten in een tijdelijke database en controleren (live database blijft onaangeroerd)",
@@ -615,6 +646,20 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "doctor":
         return asyncio.run(doctor(args.json))
+
+    if args.command == "audit-prune":
+
+        async def run_prune() -> int:
+            try:
+                return await audit_prune(args.days, args.dry_run)
+            finally:
+                await dispose_engine()
+
+        try:
+            return asyncio.run(run_prune())
+        except ValueError as exc:
+            print(f"Fout: {exc}", file=sys.stderr)
+            return 1
 
     if args.command == "verify-backup":
         return verify_backup(args)

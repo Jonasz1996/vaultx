@@ -23,7 +23,7 @@ gebruiksgemak en de grotere functies.
     laatste sync, aantal apparaten (geen inhoud), zoals de admin-pagina van Vaultwarden.
 31. [x] (#108) **Back-up controleren**: `python -m app.cli verify-backup <dump>` zet de nachtelijke dump
     in een tijdelijke database terug en draait `doctor` erop; geschikt voor een ClusterForge-taak.
-32. [ ] **Audit exporteren** (CSV) en een bewaartermijn instellen.
+32. [x] (#109) **Audit exporteren** (CSV) en een bewaartermijn instellen.
 33. [ ] **Webkluis sneller bedienen**: sneltoetsen (`/` zoeken, `n` nieuw, Esc) en kopieerknoppen
     voor gebruikersnaam en wachtwoord in de lijst.
 34. [ ] **Nieuwste Bitwarden-CLI wekelijks testen**: geplande CI-job met `@bitwarden/cli@latest`

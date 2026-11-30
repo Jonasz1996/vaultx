@@ -41,3 +41,21 @@ class AuditLog(Base):
     details: Mapped[dict] = mapped_column(JSONB, default=dict)
     prev_hash: Mapped[str] = mapped_column(String(64))
     hash: Mapped[str] = mapped_column(String(64), unique=True)
+
+
+class AuditCheckpoint(Base):
+    """Waar een keten na het opruimen (bewaartermijn) verdergaat.
+
+    Na het verwijderen van oude regels begint de controle van de keten bij ``last_hash``: de hash
+    van de laatst verwijderde regel. Zo blijft elke wijziging in de overgebleven regels zichtbaar.
+    """
+
+    __tablename__ = "audit_checkpoints"
+
+    # "instance" of de id van de organisatie.
+    chain: Mapped[str] = mapped_column(String(36), primary_key=True)
+    last_id: Mapped[int] = mapped_column(BigInteger)
+    last_hash: Mapped[str] = mapped_column(String(64))
+    pruned_count: Mapped[int] = mapped_column(BigInteger, default=0)
+    pruned_before: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

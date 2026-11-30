@@ -18,10 +18,11 @@ de nachtelijke `pg_dump` in `/var/backups/vaultx` op 157 is dan van vóór de up
 
 ## Nog niet op main (gestapelde PR's, mergen in deze volgorde)
 
-Migraties volgen elkaar op: 0019 → 0034. Een PR zonder migratie vraagt na de update niets extra.
+Migraties volgen elkaar op: 0019 → 0035. Een PR zonder migratie vraagt na de update niets extra.
 
 | PR | Wat | Migratie | Bij de update |
 |----|-----|----------|---------------|
+| #109 | Auditlog exporteren als CSV en een bewaartermijn (`VAULTX_AUDIT_RETENTION_DAYS`, min. 90 dagen) met checkpoint per keten ([docs/audit.md](docs/audit.md)) | 0035 | |
 | #108 | `verify-backup`: dump terugzetten in een aparte database en controleren, ook migraties op echte data ([docs/backup.md](docs/backup.md#controleren-of-een-back-up-terug-te-zetten-is)) | | |
 | #107 | Kluisoverzicht voor beheerders: per gebruiker kluis, sleutelafleiding, tweestapsverificatie, apparaten en aantallen ([docs/bitwarden.md](docs/bitwarden.md#kluisoverzicht-voor-beheerders)) | | |
 | #106 | Sends in de webkluis: tekst-Send maken, link kopiëren en verwijderen zonder Bitwarden-app | | |

@@ -2,10 +2,15 @@ from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Response
+from pydantic import BaseModel
+from sqlalchemy import select
 
-from app.api.deps import CurrentPrincipal, DbSession
+from app.api.deps import CurrentPrincipal, DbSession, SettingsDep
+from app.core.errors import PermissionDeniedError
+from app.models import AuditCheckpoint
 from app.schemas.audit import AuditLogOut, AuditPage, AuditVerifyOut, DashboardOut
+from app.services.audit_export import export_csv
 from app.services.audit_query import AuditQueryService
 
 router = APIRouter(tags=["audit"])
@@ -65,3 +70,69 @@ async def verify_audit(
 @router.get("/dashboard", response_model=DashboardOut, summary="Kerncijfers voor het dashboard")
 async def dashboard(p: CurrentPrincipal, db: DbSession) -> DashboardOut:
     return await AuditQueryService(db).dashboard(p)
+
+
+@router.get(
+    "/audit/export.csv",
+    summary="Auditlog exporteren als CSV (zelfde filters en rechten als zoeken, max. 100.000 regels)",
+    response_class=Response,
+)
+async def export_audit(
+    p: CurrentPrincipal,
+    db: DbSession,
+    organization_id: UUID | None = None,
+    instance_only: bool = False,
+    actor_user_id: UUID | None = None,
+    action: Annotated[str | None, Query(max_length=64)] = None,
+    outcome: Literal["success", "failure", "denied"] | None = None,
+    target_id: Annotated[str | None, Query(max_length=64)] = None,
+    since: datetime | None = None,
+    until: datetime | None = None,
+) -> Response:
+    body, count, truncated = await export_csv(
+        AuditQueryService(db),
+        p,
+        organization_id=organization_id,
+        instance_only=instance_only,
+        actor_user_id=actor_user_id,
+        action=action,
+        outcome=outcome,
+        target_id=target_id,
+        since=since,
+        until=until,
+    )
+    stamp = datetime.now().strftime("%Y%m%d-%H%M")
+    return Response(
+        body,
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="vaultx-audit-{stamp}.csv"',
+            "Cache-Control": "no-store",
+            "X-VaultX-Rows": str(count),
+            "X-VaultX-Truncated": "true" if truncated else "false",
+        },
+    )
+
+
+class CheckpointOut(BaseModel):
+    chain: str
+    last_id: int
+    pruned_count: int
+    pruned_before: datetime
+    updated_at: datetime
+
+
+class RetentionOut(BaseModel):
+    days: int
+    checkpoints: list[CheckpointOut]
+
+
+@router.get("/audit/retention", response_model=RetentionOut, summary="Bewaartermijn en opgeruimde regels")
+async def audit_retention(p: CurrentPrincipal, db: DbSession, settings: SettingsDep) -> RetentionOut:
+    if not p.is_admin:
+        raise PermissionDeniedError("Enkel instantiebeheerders")
+    rows = (await db.scalars(select(AuditCheckpoint).order_by(AuditCheckpoint.chain))).all()
+    return RetentionOut(
+        days=settings.audit_retention_days,
+        checkpoints=[CheckpointOut.model_validate(r, from_attributes=True) for r in rows],
+    )
