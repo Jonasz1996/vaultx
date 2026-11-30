@@ -96,6 +96,8 @@ class Settings(BaseSettings):
     # http://192.168.115.160) gaat naar de https-domeinnaam van VAULTX_PUBLIC_URL. Enkel de pagina's;
     # de API en de Bitwarden-apps niet. /login?lokaal=1 blijft over http werken (noodtoegang).
     http_redirect: bool = True
+    # Wachtwoordgezondheid: gelekte wachtwoorden opzoeken bij Have I Been Pwned (enkel 5 tekens van de hash).
+    hibp_enabled: bool = True
     # Proxies (NPM, de nginx op de node) waarvan VaultX X-Forwarded-For gelooft, kommagescheiden
     # IP's of netwerken. Leeg = een domeinnaam geldt altijd als "van buitenaf".
     trusted_proxies: Annotated[list[str], NoDecode] = []

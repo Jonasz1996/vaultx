@@ -31,6 +31,7 @@ import {
   type RawCipher,
   type SyncResponse,
 } from "../vault/items";
+import { analyze, checkPwned } from "../vault/health";
 import { TwoFactorRequired, useWebVault, type TwoFactorAnswer } from "../vault/webSession";
 import { getAssertion, webAuthnSupported } from "../webauthn";
 
@@ -171,7 +172,8 @@ type Filter =
   | { kind: "favorites" }
   | { kind: "trash" }
   | { kind: "type"; type: CipherType }
-  | { kind: "folder"; id: string | null };
+  | { kind: "folder"; id: string | null }
+  | { kind: "health"; which: "weak" | "reused" | "pwned" };
 
 export interface Decrypted {
   items: ItemView[];
@@ -218,6 +220,17 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
 
   const items = sync.data?.items ?? [];
   const folders = sync.data?.folders ?? [];
+  const health = useMemo(() => analyze(items), [items]);
+  const [pwned, setPwned] = useState<Map<string, number> | null>(null);
+  const [pwnedBusy, setPwnedBusy] = useState<string | null>(null);
+  const [pwnedError, setPwnedError] = useState<unknown>(null);
+  const runPwned = () => {
+    setPwnedError(null);
+    setPwnedBusy("0");
+    checkPwned(items, undefined, (d, t) => setPwnedBusy(`${d}/${t}`))
+      .then(setPwned, setPwnedError)
+      .finally(() => setPwnedBusy(null));
+  };
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase();
     return items.filter((i) => {
@@ -227,12 +240,17 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
       if (filter.kind === "favorites" && !i.favorite) return false;
       if (filter.kind === "type" && i.type !== filter.type) return false;
       if (filter.kind === "folder" && i.folderId !== filter.id) return false;
+      if (filter.kind === "health") {
+        if (filter.which === "weak" && !health.weak.has(i.id)) return false;
+        if (filter.which === "reused" && !health.reused.has(i.id)) return false;
+        if (filter.which === "pwned" && !pwned?.has(i.id)) return false;
+      }
       if (!q) return true;
       return [i.name, i.login.username, subtitle(i), ...i.login.uris.map((u) => u.uri)].some((s) =>
         s.toLowerCase().includes(q),
       );
     });
-  }, [items, filter, search]);
+  }, [items, filter, search, health, pwned]);
   const selected = items.find((i) => i.id === selectedId) ?? null;
   const counts = useMemo(() => {
     const live = items.filter((i) => !i.deletedDate);
@@ -295,6 +313,12 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
           ))}
           {nav({ kind: "folder", id: null }, "Geen map", counts.folder(null))}
         </div>
+        <div className="wv-nav">
+          <div className="wv-nav-head">Gezondheid</div>
+          {nav({ kind: "health", which: "weak" }, "Zwakke wachtwoorden", health.weak.size)}
+          {nav({ kind: "health", which: "reused" }, "Dubbele wachtwoorden", health.reused.size)}
+          {nav({ kind: "health", which: "pwned" }, "Gelekte wachtwoorden", pwned?.size)}
+        </div>
         <div className="wv-nav">{nav({ kind: "trash" }, "Prullenbak", counts.trash)}</div>
         <div className="wv-side-foot">
           <button className="btn btn-ghost" onClick={() => void refresh()} disabled={sync.isFetching}>
@@ -318,8 +342,47 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
           <NewItemMenu onPick={newItem} />
         </div>
         <ErrorBox error={sync.error} />
+        {filter.kind === "health" && (
+          <div className="wv-health small">
+            {filter.which === "weak" && (
+              <p className="muted">
+                Kort, voorspelbaar of een bekend woord. Dit is enkel een overzicht: VaultX weigert nooit een
+                wachtwoord.
+              </p>
+            )}
+            {filter.which === "reused" && (
+              <p className="muted">Hetzelfde wachtwoord bij meer dan één item: lekt er één, dan zijn ze allemaal open.</p>
+            )}
+            {filter.which === "pwned" && (
+              <>
+                <p className="muted">
+                  Opzoeken bij Have I Been Pwned. Enkel de eerste 5 tekens van de SHA-1-hash gaan naar VaultX en
+                  HIBP; je wachtwoord en de volledige hash verlaten deze browser niet.
+                </p>
+                <button className="btn" disabled={pwnedBusy !== null} onClick={runPwned}>
+                  {pwnedBusy !== null
+                    ? `Bezig… ${pwnedBusy}`
+                    : pwned
+                      ? `Opnieuw controleren (${health.checked} wachtwoorden)`
+                      : `Nu controleren (${health.checked} wachtwoorden)`}
+                </button>
+                <ErrorBox error={pwnedError} />
+              </>
+            )}
+          </div>
+        )}
         {!visible.length ? (
-          <Empty>{filter.kind === "trash" ? "De prullenbak is leeg." : search ? "Niets gevonden." : "Nog geen items."}</Empty>
+          <Empty>
+            {filter.kind === "trash"
+              ? "De prullenbak is leeg."
+              : filter.kind === "health"
+                ? filter.which === "pwned" && !pwned
+                  ? "Nog niet gecontroleerd."
+                  : "Niets gevonden: goed zo."
+                : search
+                  ? "Niets gevonden."
+                  : "Nog geen items."}
+          </Empty>
         ) : (
           <ul className="wv-items">
             {visible.map((i) => (
@@ -337,7 +400,11 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
                       {i.name}
                       {i.favorite && <span className="wv-star" aria-label="favoriet">★</span>}
                     </span>
-                    <span className="muted small">{subtitle(i)}</span>
+                    <span className="muted small">
+                      {subtitle(i)}
+                      {filter.kind === "health" && health.reused.has(i.id) && ` · ${health.reused.get(i.id)}× gebruikt`}
+                      {filter.kind === "health" && pwned?.has(i.id) && ` · ${pwned.get(i.id)!.toLocaleString("nl")}× gelekt`}
+                    </span>
                   </span>
                 </button>
               </li>

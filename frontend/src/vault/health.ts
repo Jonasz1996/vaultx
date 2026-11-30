@@ -1,0 +1,125 @@
+// Wachtwoordgezondheid (idee 2, 30/11): zwakke, dubbele en gelekte wachtwoorden.
+// Alles gebeurt in de browser na ontgrendelen. Voor "gelekt" gaat enkel het begin (5 tekens) van de
+// SHA-1-hash naar VaultX, die bij Have I Been Pwned de lijst met dat begin ophaalt (k-anonimiteit).
+// Dit is enkel een overzicht: VaultX weigert nooit een wachtwoord bij het opslaan.
+
+import type { ItemView } from "./items";
+
+export type Strength = "zwak" | "matig" | "sterk";
+
+const COMMON = new Set(
+  [
+    "password", "wachtwoord", "welkom", "welcome", "admin", "administrator", "root", "toor", "qwerty",
+    "azerty", "letmein", "iloveyou", "monkey", "dragon", "master", "changeme", "default", "secret",
+    "geheim", "proxmox", "opnsense", "truenas", "ubuntu", "debian", "raspberry", "pi", "test", "guest",
+    "football", "voetbal", "sunshine", "princess", "abc123", "passw0rd", "p@ssw0rd", "p@ssword",
+  ].map((s) => s.toLowerCase()),
+);
+const ROWS = ["qwertyuiop", "asdfghjkl", "zxcvbnm", "azertyuiop", "qsdfghjklm", "wxcvbn", "1234567890", "abcdefghijklmnopqrstuvwxyz"];
+
+function hasRun(pw: string, len = 4): boolean {
+  const s = pw.toLowerCase();
+  for (const row of ROWS) {
+    const rev = [...row].reverse().join("");
+    for (let i = 0; i + len <= row.length; i++) {
+      if (s.includes(row.slice(i, i + len)) || s.includes(rev.slice(i, i + len))) return true;
+    }
+  }
+  return false;
+}
+
+/** Ruwe schatting in bits: lengte × log2(tekenset), met aftrek voor voorspelbare patronen. */
+export function entropyBits(pw: string): number {
+  if (!pw) return 0;
+  let pool = 0;
+  if (/[a-z]/.test(pw)) pool += 26;
+  if (/[A-Z]/.test(pw)) pool += 26;
+  if (/[0-9]/.test(pw)) pool += 10;
+  if (/[^a-zA-Z0-9]/.test(pw)) pool += 33;
+  const unique = new Set(pw).size;
+  // Herhaalde tekens tellen maar half mee.
+  const effective = Math.min(pw.length, unique + (pw.length - unique) / 2);
+  let bits = effective * Math.log2(Math.max(pool, 2));
+  const base = pw.toLowerCase().replace(/[^a-z]/g, "");
+  if (COMMON.has(pw.toLowerCase()) || (base.length >= 4 && COMMON.has(base))) bits = Math.min(bits, 10);
+  if (hasRun(pw)) bits -= 15;
+  if (/(19|20)\d{2}/.test(pw)) bits -= 8;
+  if (/^\d+$/.test(pw)) bits = Math.min(bits, pw.length * 3.32);
+  return Math.max(0, Math.round(bits));
+}
+
+export function strength(pw: string): Strength {
+  const bits = entropyBits(pw);
+  if (bits < 50) return "zwak";
+  if (bits < 75) return "matig";
+  return "sterk";
+}
+
+function logins(items: ItemView[]): ItemView[] {
+  return items.filter((i) => !i.deletedDate && i.type === 1 && i.login.password);
+}
+
+export interface HealthReport {
+  weak: Set<string>;
+  /** item-id -> aantal items met hetzelfde wachtwoord (2 of meer) */
+  reused: Map<string, number>;
+  checked: number;
+}
+
+export function analyze(items: ItemView[]): HealthReport {
+  const list = logins(items);
+  const weak = new Set(list.filter((i) => strength(i.login.password) === "zwak").map((i) => i.id));
+  const byPw = new Map<string, string[]>();
+  for (const i of list) byPw.set(i.login.password, [...(byPw.get(i.login.password) ?? []), i.id]);
+  const reused = new Map<string, number>();
+  for (const ids of byPw.values()) if (ids.length > 1) for (const id of ids) reused.set(id, ids.length);
+  return { weak, reused, checked: list.length };
+}
+
+export async function sha1Hex(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-1", new TextEncoder().encode(text));
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("").toUpperCase();
+}
+
+/** Hoe vaak staat dit wachtwoord in HIBP? `range` haalt de lijst voor een begin van 5 tekens. */
+export async function pwnedCount(pw: string, range: (prefix: string) => Promise<string>): Promise<number> {
+  const hash = await sha1Hex(pw);
+  const body = await range(hash.slice(0, 5));
+  const rest = hash.slice(5);
+  for (const line of body.split(/\r?\n/)) {
+    const [suffix, count] = line.trim().split(":");
+    if (suffix?.toUpperCase() === rest) return Number(count) || 0;
+  }
+  return 0;
+}
+
+export async function fetchRange(prefix: string): Promise<string> {
+  const res = await fetch(`/api/v1/password-health/pwned/${prefix}`, { credentials: "same-origin" });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error((data as { detail?: string }).detail ?? `Have I Been Pwned: fout ${res.status}`);
+  }
+  return res.text();
+}
+
+/** Alle unieke wachtwoorden één keer opzoeken; item-id -> aantal keer gelekt (enkel > 0). */
+export async function checkPwned(
+  items: ItemView[],
+  range: (prefix: string) => Promise<string> = fetchRange,
+  onProgress?: (done: number, total: number) => void,
+): Promise<Map<string, number>> {
+  const list = logins(items);
+  const unique = [...new Set(list.map((i) => i.login.password))];
+  const counts = new Map<string, number>();
+  let done = 0;
+  for (const pw of unique) {
+    counts.set(pw, await pwnedCount(pw, range));
+    onProgress?.(++done, unique.length);
+  }
+  const out = new Map<string, number>();
+  for (const i of list) {
+    const n = counts.get(i.login.password) ?? 0;
+    if (n > 0) out.set(i.id, n);
+  }
+  return out;
+}

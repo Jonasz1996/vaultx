@@ -654,3 +654,12 @@ textarea.mono { width: 100%; box-sizing: border-box; }
 .app-tile { display: flex; flex-direction: column; gap: 6px; margin: 0; }
 .app-tile a { color: inherit; text-decoration: none; display: flex; flex-direction: column; gap: 6px; }
 .app-tile a:hover strong { text-decoration: underline; }
+
+/* Wachtwoordgezondheid in de webkluis */
+.wv-health {
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--border);
+}
+.wv-health p {
+  margin: 0 0 0.5rem;
+}
