@@ -21,6 +21,7 @@ in Linkwarden).
 - Inloggen in VaultX met je Authentik-account via LDAP (FR-606), naast OIDC, met dezelfde groepensync
 - Van buitenaf (vaultx.jbogaert.be via NPM) enkel Authentik; wachtwoord- en LDAP-login alleen op het thuisnetwerk, `?lokaal=1` op het LAN blijft werken ([docs/lan-login.md](docs/lan-login.md))
 - Zie [docs/sso-migratie.md](docs/sso-migratie.md) en [docs/ldap-outpost.md](docs/ldap-outpost.md)
+- Bewaking: bereikbaarheid per proxy host en Authentik-bescherming die buiten VaultX verdween, op het dashboard ([docs/bewaking.md](docs/bewaking.md))
 - *Toegang*: matrix "wie kan waar in" uit de Authentik-bindings en NPM ([docs/toegang.md](docs/toegang.md))
 - SSO per app terugdraaien (dry-run, dan Authentik- of NPM-kant weg), en een runbook voor als Authentik plat ligt ([docs/runbook-authentik-plat.md](docs/runbook-authentik-plat.md))
 

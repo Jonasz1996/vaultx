@@ -422,6 +422,10 @@ class ApplicationHostOut(ORMModel):
     forward_auth: bool
     warnings: list[Warning_]
     removed_at: datetime | None
+    check_at: datetime | None = None
+    check_ok: bool | None = None
+    check_message: str | None = None
+    check_failing_since: datetime | None = None
 
 
 class ApplicationOut(BaseModel):

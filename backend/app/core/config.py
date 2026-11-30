@@ -111,6 +111,8 @@ class Settings(BaseSettings):
     npm_sync_interval_minutes: int = Field(15, ge=0)
     # Elke N minuten binden op elke LDAP-outpost; 0 = uit.
     ldap_check_interval_minutes: int = Field(10, ge=0)
+    # Elke N minuten elke proxy host via NPM opvragen (bereikbaar? Authentik ervoor?); 0 = uit.
+    app_check_interval_minutes: int = Field(15, ge=0)
     # Elke nacht de config van NPM en Authentik naar JSON (in de database); False = uit.
     config_export_enabled: bool = True
     # Vanaf dit uur (lokale tijd van de server) loopt de export van die dag.

@@ -49,6 +49,10 @@ def app_out(a: Application) -> ApplicationOut:
                 forward_auth=h.forward_auth,
                 warnings=h.warnings,
                 removed_at=h.removed_at,
+                check_at=h.check_at,
+                check_ok=h.check_ok,
+                check_message=h.check_message,
+                check_failing_since=h.check_failing_since,
             )
             for h in hosts
         ],

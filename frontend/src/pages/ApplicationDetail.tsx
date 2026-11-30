@@ -158,6 +158,19 @@ export function ApplicationDetailPage() {
                     → <span className="mono">{h.forward}</span> · via{" "}
                     <Link to={`/npm/${orgId}/${h.connection_id}`}>{h.connection_name}</Link>
                   </div>
+                  {h.check_at && !h.removed_at && (
+                    <div className="small muted">
+                      Laatste controle {formatDate(h.check_at)}:{" "}
+                      {h.check_ok ? (
+                        h.check_message
+                      ) : (
+                        <span className="badge badge-bad">
+                          {h.check_message}
+                          {h.check_failing_since ? ` (sinds ${formatDate(h.check_failing_since)})` : ""}
+                        </span>
+                      )}
+                    </div>
+                  )}
                   {h.warnings.length > 0 && <Warnings items={h.warnings} />}
                 </li>
               ))}

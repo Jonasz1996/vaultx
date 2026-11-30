@@ -1,0 +1,43 @@
+# Bewaking van de apps achter NPM
+
+VaultX houdt zelf in het oog of je apps bereikbaar zijn en of de Authentik-bescherming die VaultX
+zette er nog staat. Wat misloopt, staat bovenaan het **dashboard**, met een link naar de app.
+
+## Bereikbaarheid per proxy host
+
+Elke 15 minuten (`VAULTX_APP_CHECK_INTERVAL_MINUTES`, 0 = uit) vraagt VaultX elke actieve proxy
+host met een app op, via NPM, zoals een bezoeker zonder sessie (dezelfde controle als na
+*Beschermen met Authentik*). Het oordeel:
+
+| Oordeel | Wanneer | Op het dashboard |
+|---|---|---|
+| niet bereikbaar | time-out of verbinding geweigerd | na 2 controles op rij |
+| 5xx | nginx bereikt de app of de Authentik-outpost niet | na 2 controles op rij |
+| bescherming werkt niet | VaultX zette Authentik voor de host, maar een bezoeker zonder sessie wordt niet naar Authentik gestuurd | meteen |
+| in orde | al de rest | niets |
+
+De laatste controle staat ook per host op de pagina van de app in de catalogus. Elke wissel (in
+orde naar stuk en terug) komt in de auditlog als `app.health`. Met meerdere nodes controleert er
+per ronde maar één node elke host.
+
+VaultX vraagt NPM op het adres van de koppeling (of het *Controleadres van NPM* op de koppeling),
+dus de controle zegt of NPM de app bereikt, niet of je internetverbinding werkt.
+
+## Drift: bescherming weg buiten VaultX
+
+Zette VaultX Authentik voor een host (*Beschermen met Authentik*, of de SSO-migratie via
+forward-auth), en ziet de NPM-sync daarna geen forward-auth meer op die host, dan toont het
+dashboard "de Authentik-bescherming van VaultX staat niet meer in NPM". Iemand paste de host dan
+aan in NPM zelf, of zette een oude config terug.
+
+Oplossen:
+
+- hoort Authentik ervoor: bescherm de host opnieuw (catalogus > de app > *Beschermen met Authentik*);
+- hoort hij bewust zonder Authentik: *SSO-migratie* > de app > *SSO terugdraaien…*. VaultX legt
+  dat dan vast in het NPM-journaal (er verandert niets in NPM) en de waarschuwing verdwijnt.
+
+## Zie ook
+
+- LDAP-outpost: [ldap-outpost.md](ldap-outpost.md#bewaking)
+- Nachtelijke config-export: [config-export.md](config-export.md)
+- Als Authentik plat ligt: [runbook-authentik-plat.md](runbook-authentik-plat.md)
