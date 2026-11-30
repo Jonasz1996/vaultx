@@ -52,7 +52,9 @@ from app.services.principal import Principal
 from app.services.sso_recipes import (
     METHOD_LABELS,
     Recipe,
+    capability_labels,
     current_method,
+    kind_label,
     live_hosts,
     recipe_for,
     suggested_redirects,
@@ -311,6 +313,8 @@ class SsoMigrationService:
             "name": r.app.name,
             "url": r.app.url,
             "kind": r.kind,
+            "kind_label": kind_label(r.kind),
+            "capabilities": capability_labels(r.kind),
             "current_method": r.current,
             "current_label": METHOD_LABELS.get(r.current, r.current),
             "current_detail": r.current_detail,

@@ -30,6 +30,8 @@ class SsoMigrationOut(BaseModel):
     name: str
     url: str | None
     kind: str | None = Field(description="Herkende app (bv. proxmox, opnsense)")
+    kind_label: str | None = Field(None, description="Naam van de herkende app (bv. Proxmox VE)")
+    capabilities: list[str] = Field(default_factory=list, description="Wat de app kent: OIDC, SAML, LDAP, …")
     current_method: CurrentLiteral
     current_label: str
     current_detail: str
