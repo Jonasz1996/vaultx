@@ -7,7 +7,7 @@ import type { VaultStatus } from "../api/types";
 import { Badge, Card, Empty, ErrorBox, Loading, Modal } from "../components/ui";
 import { formatDate } from "../format";
 import { AUTO_LOCK_MINUTES } from "../notes/session";
-import { encryptText, type UserKey } from "../vault/crypto";
+import { decryptText, encryptText, openOrgKey, openPrivateKey, type UserKey } from "../vault/crypto";
 import { GENERATOR_DEFAULTS, generatePassword, parseTotp, totpCode, type GeneratorOptions } from "../vault/generate";
 import {
   CIPHER_TYPES,
@@ -22,12 +22,14 @@ import {
   iconDomain,
   launchUrl,
   localPath,
+  setOrgKeys,
   subtitle,
   withPasswordHistory,
   type AttachmentView,
   type CipherType,
   type FolderView,
   type ItemView,
+  type OrgView,
   type RawCipher,
   type SyncResponse,
 } from "../vault/items";
@@ -37,6 +39,8 @@ import { ROTATE_KINDS, guessKind, rotateBody, withNewPassword, type RotateKind, 
 import { api } from "../api/client";
 import { TwoFactorRequired, useWebVault, type TwoFactorAnswer } from "../vault/webSession";
 import { getAssertion, webAuthnSupported } from "../webauthn";
+import { SharedVaultsDialog } from "../vault/sharedVaults";
+import { useMe } from "../api/hooks";
 
 export function WebVault({ status }: { status: VaultStatus }) {
   const { key } = useWebVault();
@@ -176,11 +180,56 @@ type Filter =
   | { kind: "trash" }
   | { kind: "type"; type: CipherType }
   | { kind: "folder"; id: string | null }
-  | { kind: "health"; which: "weak" | "reused" | "pwned" };
+  | { kind: "health"; which: "weak" | "reused" | "pwned" }
+  | { kind: "org"; id: string; collection: string | null };
+
+/** Collecties waar je in mag schrijven (beheerders: alle). */
+function writableCollections(org: OrgView) {
+  return org.collections.filter((c) => org.manager || !c.readOnly);
+}
 
 export interface Decrypted {
   items: ItemView[];
   folders: FolderView[];
+  /** Gedeelde kluizen waarvan je de sleutel hebt, met hun collecties. */
+  orgs: OrgView[];
+  /** Je eigen private key (versleuteld met de user key), om gedeelde kluizen te beheren. */
+  privateKey: string | null;
+}
+
+/** De organisatiesleutels openen (met je private key) en de collectienamen ontsleutelen. */
+async function openOrgs(data: SyncResponse, userKey: UserKey): Promise<OrgView[]> {
+  const raw = data.profile?.organizations ?? [];
+  const keys = new Map<string, UserKey>();
+  if (raw.length && data.profile?.privateKey) {
+    const priv = await openPrivateKey(data.profile.privateKey, userKey);
+    for (const o of raw) {
+      try {
+        keys.set(o.id, await openOrgKey(o.key, priv));
+      } catch {
+        // Een sleutel die niet opent: die organisatie overslaan, de rest van de kluis werkt.
+      }
+    }
+  }
+  setOrgKeys(keys);
+  const orgs: OrgView[] = [];
+  for (const o of raw) {
+    const key = keys.get(o.id);
+    if (!key) continue;
+    const collections = await Promise.all(
+      (data.collections ?? [])
+        .filter((c) => c.organizationId === o.id)
+        .map(async (c) => ({
+          id: c.id,
+          name: await decryptText(c.name, key).catch(() => "(niet te ontsleutelen)"),
+          readOnly: c.readOnly,
+        })),
+    );
+    collections.sort((a, b) => a.name.localeCompare(b.name, "nl"));
+    orgs.push({ id: o.id, name: o.name, manager: o.type === 0 || o.type === 1, collections });
+  }
+  orgs.sort((a, b) => a.name.localeCompare(b.name, "nl"));
+  return orgs;
 }
 
 export const SYNC_KEY = ["webvault", "sync"];
@@ -191,13 +240,14 @@ export async function loadWebVault(
   userKey: UserKey,
 ): Promise<Decrypted> {
   const data = await request<SyncResponse>("GET", "/api/sync?excludeDomains=true");
+  const orgs = await openOrgs(data, userKey);
   const [folders, items] = await Promise.all([
     Promise.all(data.folders.map((f) => decryptFolder(f, userKey))),
     Promise.all(data.ciphers.map((c) => decryptCipher(c, userKey))),
   ]);
   folders.sort((a, b) => a.name.localeCompare(b.name, "nl"));
   items.sort((a, b) => a.name.localeCompare(b.name, "nl", { sensitivity: "base" }));
-  return { folders, items };
+  return { folders, items, orgs, privateKey: data.profile?.privateKey ?? null };
 }
 
 function sameFilter(a: Filter, b: Filter): boolean {
@@ -220,10 +270,14 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editing, setEditing] = useState<ItemView | null>(null);
   const [folderDialog, setFolderDialog] = useState<FolderView | "new" | null>(null);
+  const [manageOrgs, setManageOrgs] = useState(false);
+  const me = useMe();
+  const hasOrgs = (me.data?.memberships.length ?? 0) > 0;
   const [kitOpen, setKitOpen] = useState(false);
 
   const items = useMemo(() => sync.data?.items ?? [], [sync.data]);
   const folders = useMemo(() => sync.data?.folders ?? [], [sync.data]);
+  const orgs = useMemo(() => sync.data?.orgs ?? [], [sync.data]);
   const health = useMemo(() => analyze(items), [items]);
   const [pwned, setPwned] = useState<Map<string, number> | null>(null);
   const [pwnedBusy, setPwnedBusy] = useState<string | null>(null);
@@ -243,7 +297,12 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
       } else if (i.deletedDate) return false;
       if (filter.kind === "favorites" && !i.favorite) return false;
       if (filter.kind === "type" && i.type !== filter.type) return false;
-      if (filter.kind === "folder" && i.folderId !== filter.id) return false;
+      if (filter.kind === "folder" && (i.folderId !== filter.id || i.organizationId)) return false;
+      if (
+        filter.kind === "org" &&
+        (i.organizationId !== filter.id || (filter.collection && !i.collectionIds.includes(filter.collection)))
+      )
+        return false;
       if (filter.kind === "health") {
         if (filter.which === "weak" && !health.weak.has(i.id)) return false;
         if (filter.which === "reused" && !health.reused.has(i.id)) return false;
@@ -263,12 +322,23 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
       favorites: live.filter((i) => i.favorite).length,
       trash: items.length - live.length,
       type: (t: CipherType) => live.filter((i) => i.type === t).length,
-      folder: (id: string | null) => live.filter((i) => i.folderId === id).length,
+      folder: (id: string | null) => live.filter((i) => i.folderId === id && !i.organizationId).length,
+      org: (id: string, col: string | null) =>
+        live.filter((i) => i.organizationId === id && (!col || i.collectionIds.includes(col))).length,
     };
   }, [items]);
 
-  const newItem = (type: CipherType) =>
-    setEditing(emptyItem(type, filter.kind === "folder" ? filter.id : null));
+  const newItem = (type: CipherType) => {
+    const item = emptyItem(type, filter.kind === "folder" ? filter.id : null);
+    const org = filter.kind === "org" ? orgs.find((o) => o.id === filter.id) : undefined;
+    const writable = org ? writableCollections(org) : [];
+    if (org && filter.kind === "org" && (writable.length || org.manager)) {
+      item.organizationId = org.id;
+      const col = filter.collection && writable.some((c) => c.id === filter.collection) ? filter.collection : writable[0]?.id;
+      item.collectionIds = col ? [col] : [];
+    }
+    setEditing(item);
+  };
 
   if (sync.isLoading) return <Loading />;
   if (!sync.data) return <ErrorBox error={sync.error} />;
@@ -317,6 +387,35 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
           ))}
           {nav({ kind: "folder", id: null }, "Geen map", counts.folder(null))}
         </div>
+        {(orgs.length > 0 || hasOrgs) && (
+          <div className="wv-nav">
+            <div className="wv-nav-head">
+              Gedeelde kluizen
+              <button className="btn-link" onClick={() => setManageOrgs(true)} title="Gedeelde kluizen beheren">
+                beheren
+              </button>
+            </div>
+            {orgs.map((o) => (
+              <div key={o.id}>
+                <div className="wv-org">
+                  {nav({ kind: "org", id: o.id, collection: null }, o.name, counts.org(o.id, null))}
+                </div>
+                {o.collections.map((c) => (
+                  <div key={c.id} className="wv-subnav">
+                    {nav(
+                      { kind: "org", id: o.id, collection: c.id },
+                      <>
+                        {c.name}
+                        {c.readOnly && !o.manager && <span className="muted small"> (lezen)</span>}
+                      </>,
+                      counts.org(o.id, c.id),
+                    )}
+                  </div>
+                ))}
+              </div>
+            ))}
+          </div>
+        )}
         <div className="wv-nav">
           <div className="wv-nav-head">Gezondheid</div>
           {nav({ kind: "health", which: "weak" }, "Zwakke wachtwoorden", health.weak.size)}
@@ -406,6 +505,11 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
                     <span className="wv-item-name">
                       {i.name}
                       {i.favorite && <span className="wv-star" aria-label="favoriet">★</span>}
+                      {i.organizationId && (
+                        <span className="wv-shared muted small" title={orgs.find((o) => o.id === i.organizationId)?.name}>
+                          gedeeld
+                        </span>
+                      )}
                     </span>
                     <span className="muted small">
                       {subtitle(i)}
@@ -426,6 +530,7 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
             key={editing.id || `new-${editing.type}`}
             initial={editing}
             folders={folders}
+            orgs={orgs}
             userKey={userKey}
             onCancel={() => setEditing(null)}
             onSaved={(id) => {
@@ -438,6 +543,7 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
             key={selected.id}
             item={selected}
             folders={folders}
+            orgs={orgs}
             userKey={userKey}
             onEdit={() => setEditing(selected)}
             onGone={() => setSelectedId(null)}
@@ -447,7 +553,17 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
         )}
       </section>
 
-      {kitOpen && <KitDialog items={items} folders={folders} onClose={() => setKitOpen(false)} />}
+      {kitOpen && (
+        <KitDialog items={items.filter((i) => !i.organizationId)} folders={folders} onClose={() => setKitOpen(false)} />
+      )}
+      {manageOrgs && (
+        <SharedVaultsDialog
+          userKey={userKey}
+          privateKey={sync.data.privateKey}
+          onClose={() => setManageOrgs(false)}
+          onChanged={() => void qc.invalidateQueries({ queryKey: SYNC_KEY })}
+        />
+      )}
       <FolderDialog folder={folderDialog} userKey={userKey} onClose={() => setFolderDialog(null)} onDeleted={(id) => {
         if (filter.kind === "folder" && filter.id === id) setFilter({ kind: "all" });
       }} />
@@ -532,6 +648,93 @@ function KitDialog({ items, folders, onClose }: { items: ItemView[]; folders: Fo
           </div>
         </form>
       )}
+    </Modal>
+  );
+}
+
+// Een persoonlijk item naar een gedeelde kluis: opnieuw versleutelen met de organisatiesleutel.
+function ShareDialog({
+  item,
+  orgs,
+  userKey,
+  onClose,
+}: {
+  item: ItemView;
+  orgs: OrgView[];
+  userKey: UserKey;
+  onClose: () => void;
+}) {
+  const { request } = useWebVault();
+  const qc = useQueryClient();
+  const [orgId, setOrgId] = useState(orgs[0]?.id ?? "");
+  const org = orgs.find((o) => o.id === orgId);
+  const [cols, setCols] = useState<string[]>(() => {
+    const first = org ? writableCollections(org)[0]?.id : undefined;
+    return first ? [first] : [];
+  });
+  const share = useMutation({
+    mutationFn: async () => {
+      if (item.attachments.length) throw new Error("Items met bijlagen kan je nog niet delen.");
+      // Velden opnieuw versleutelen met de organisatiesleutel; een eigen itemsleutel (met je user
+      // key versleuteld) valt weg.
+      const raw = item.raw ? { ...item.raw, key: null } : null;
+      const body = await encryptCipher({ ...item, raw, organizationId: orgId, folderId: null, favorite: false }, userKey);
+      await request("PUT", `/api/ciphers/${item.id}/share`, { cipher: body, collectionIds: cols });
+      await qc.invalidateQueries({ queryKey: SYNC_KEY });
+    },
+    onSuccess: onClose,
+  });
+  return (
+    <Modal title={`"${item.name}" delen`} open onClose={onClose}>
+      <div className="form">
+        <p className="small muted">
+          Het item verhuist naar de gedeelde kluis: iedereen met toegang tot de gekozen collecties ziet het, ook in de
+          Bitwarden-apps. Het staat daarna niet meer in je persoonlijke kluis (de vorige versie blijft bewaard).
+        </p>
+        <label className="field">
+          <span>Gedeelde kluis</span>
+          <select
+            aria-label="Gedeelde kluis"
+            value={orgId}
+            onChange={(e) => {
+              setOrgId(e.target.value);
+              const o = orgs.find((x) => x.id === e.target.value);
+              const first = o ? writableCollections(o)[0]?.id : undefined;
+              setCols(first ? [first] : []);
+            }}
+          >
+            {orgs.map((o) => (
+              <option key={o.id} value={o.id}>
+                {o.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        {org && (
+          <fieldset className="field">
+            <span>Collecties</span>
+            {writableCollections(org).map((c) => (
+              <label key={c.id} className="check">
+                <input
+                  type="checkbox"
+                  checked={cols.includes(c.id)}
+                  onChange={(e) => setCols(e.target.checked ? [...cols, c.id] : cols.filter((x) => x !== c.id))}
+                />
+                {c.name}
+              </label>
+            ))}
+          </fieldset>
+        )}
+        <ErrorBox error={share.error} />
+        <div className="row wrap">
+          <button className="btn" onClick={onClose}>
+            Annuleren
+          </button>
+          <button className="btn btn-primary" disabled={!cols.length || share.isPending} onClick={() => share.mutate()}>
+            {share.isPending ? "Bezig…" : "Delen"}
+          </button>
+        </div>
+      </div>
     </Modal>
   );
 }
@@ -821,12 +1024,14 @@ function Totp({ secret, copy, copied }: { secret: string; copy: (l: string, v: s
 function ItemDetail({
   item,
   folders,
+  orgs,
   userKey,
   onEdit,
   onGone,
 }: {
   item: ItemView;
   folders: FolderView[];
+  orgs: OrgView[];
   userKey: UserKey;
   onEdit: () => void;
   onGone: () => void;
@@ -836,6 +1041,9 @@ function ItemDetail({
   const { copied, copy } = useCopy();
   const [unlocked, setUnlocked] = useState(!item.reprompt);
   const [rotating, setRotating] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const org = item.organizationId ? orgs.find((o) => o.id === item.organizationId) : undefined;
+  const shareTargets = orgs.filter((o) => writableCollections(o).length > 0);
   const refresh = () => qc.invalidateQueries({ queryKey: SYNC_KEY });
   const act = useMutation({
     mutationFn: async (action: "trash" | "restore" | "delete" | "favorite") => {
@@ -864,13 +1072,25 @@ function ItemDetail({
           <h2>{item.name}</h2>
           <div className="muted small">
             {CIPHER_TYPES[item.type]}
-            {folder && <> · {folder.name}</>}
+            {folder && !org && <> · {folder.name}</>}
+            {org && (
+              <>
+                {" "}
+                · gedeeld in <b>{org.name}</b>
+                {item.collectionIds.length > 0 &&
+                  ` (${item.collectionIds
+                    .map((id) => org.collections.find((c) => c.id === id)?.name)
+                    .filter(Boolean)
+                    .join(", ")})`}
+                {!item.edit && <Badge tone="neutral">alleen lezen</Badge>}
+              </>
+            )}
             {item.deletedDate && <Badge tone="warn">in prullenbak</Badge>}
             {item.broken && <Badge tone="bad">deels niet te ontsleutelen</Badge>}
           </div>
         </div>
         <div className="wv-view-actions">
-          {item.deletedDate ? (
+          {!item.edit ? null : item.deletedDate ? (
             <>
               <button className="btn" disabled={act.isPending} onClick={() => act.mutate("restore")}>
                 Terugzetten
@@ -885,6 +1105,7 @@ function ItemDetail({
             </>
           ) : (
             <>
+              {!org && (
               <button
                 className="btn btn-ghost"
                 disabled={act.isPending}
@@ -894,12 +1115,18 @@ function ItemDetail({
               >
                 {item.favorite ? "★" : "☆"}
               </button>
+              )}
               <button className="btn" onClick={onEdit} disabled={!unlocked || item.broken}>
                 Bewerken
               </button>
               {item.type === 1 && item.login.password && (
                 <button className="btn btn-ghost" onClick={() => setRotating(true)} disabled={!unlocked || item.broken}>
                   Roteren…
+                </button>
+              )}
+              {!org && shareTargets.length > 0 && (
+                <button className="btn btn-ghost" onClick={() => setSharing(true)} disabled={!unlocked || item.broken}>
+                  Delen…
                 </button>
               )}
               <button className="btn btn-ghost btn-danger-text" disabled={act.isPending} onClick={() => act.mutate("trash")}>
@@ -911,6 +1138,7 @@ function ItemDetail({
       </div>
       <ErrorBox error={act.error} />
       {rotating && <RotateDialog item={item} userKey={userKey} onClose={() => setRotating(false)} />}
+      {sharing && <ShareDialog item={item} orgs={shareTargets} userKey={userKey} onClose={() => setSharing(false)} />}
 
       {!unlocked ? (
         <Reprompt verify={verifyMasterPassword} onOk={() => setUnlocked(true)} />
@@ -919,7 +1147,9 @@ function ItemDetail({
           {item.type === 1 && (
             <div className="wv-group">
               {row("Gebruikersnaam", item.login.username)}
-              {row("Wachtwoord", item.login.password, { secret: true })}
+              {item.viewPassword
+                ? row("Wachtwoord", item.login.password, { secret: true })
+                : row("Wachtwoord", "(verborgen door de beheerder)")}
               {item.login.totp && <Totp secret={item.login.totp} copy={copy} copied={copied} />}
             </div>
           )}
@@ -977,7 +1207,8 @@ function ItemDetail({
               ))}
             </div>
           )}
-          <Attachments item={item} userKey={userKey} />
+          {/* Bijlagen bij gedeelde items: nog niet (ook delen weigert items met bijlagen). */}
+          {!item.organizationId && <Attachments item={item} userKey={userKey} />}
           {item.passwordHistory.length > 0 && <PasswordHistory item={item} copy={copy} copied={copied} />}
         </>
       )}
@@ -1135,12 +1366,14 @@ function Attachments({ item, userKey }: { item: ItemView; userKey: UserKey }) {
 function ItemEditor({
   initial,
   folders,
+  orgs,
   userKey,
   onCancel,
   onSaved,
 }: {
   initial: ItemView;
   folders: FolderView[];
+  orgs: OrgView[];
   userKey: UserKey;
   onCancel: () => void;
   onSaved: (id: string) => void;
@@ -1149,6 +1382,8 @@ function ItemEditor({
   const qc = useQueryClient();
   const [v, setV] = useState<ItemView>(() => structuredClone({ ...initial, raw: null }));
   const isNew = !initial.id;
+  const writableOrgs = orgs.filter((o) => o.manager || writableCollections(o).length > 0);
+  const currentOrg = orgs.find((o) => o.id === v.organizationId);
   const set = (patch: Partial<ItemView>) => setV((cur) => ({ ...cur, ...patch }));
   const setLogin = (patch: Partial<ItemView["login"]>) => setV((cur) => ({ ...cur, login: { ...cur.login, ...patch } }));
   const setCard = (patch: Partial<ItemView["card"]>) => setV((cur) => ({ ...cur, card: { ...cur.card, ...patch } }));
@@ -1157,9 +1392,12 @@ function ItemEditor({
     mutationFn: async () => {
       const full = withPasswordHistory({ ...v, raw: initial.raw }, isNew ? null : initial);
       const body = await encryptCipher(full, userKey);
-      const res = isNew
-        ? await request<RawCipher>("POST", "/api/ciphers", body)
-        : await request<RawCipher>("PUT", `/api/ciphers/${initial.id}`, body);
+      const res =
+        isNew && v.organizationId
+          ? await request<RawCipher>("POST", "/api/ciphers/create", { cipher: body, collectionIds: v.collectionIds })
+          : isNew
+            ? await request<RawCipher>("POST", "/api/ciphers", body)
+            : await request<RawCipher>("PUT", `/api/ciphers/${initial.id}`, body);
       await qc.invalidateQueries({ queryKey: SYNC_KEY });
       return res.id;
     },
@@ -1181,18 +1419,64 @@ function ItemEditor({
           <span>Naam</span>
           <input required autoFocus={isNew} value={v.name} onChange={(e) => set({ name: e.target.value })} />
         </label>
-        <label className="field">
-          <span>Map</span>
-          <select aria-label="Map" value={v.folderId ?? ""} onChange={(e) => set({ folderId: e.target.value || null })}>
-            <option value="">Geen map</option>
-            {folders.map((f) => (
-              <option key={f.id} value={f.id}>
-                {f.name}
-              </option>
-            ))}
-          </select>
-        </label>
+        {!v.organizationId && (
+          <label className="field">
+            <span>Map</span>
+            <select aria-label="Map" value={v.folderId ?? ""} onChange={(e) => set({ folderId: e.target.value || null })}>
+              <option value="">Geen map</option>
+              {folders.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
       </div>
+      {isNew && writableOrgs.length > 0 && (
+        <div className="grid-form">
+          <label className="field">
+            <span>Bewaren in</span>
+            <select
+              aria-label="Bewaren in"
+              value={v.organizationId ?? ""}
+              onChange={(e) => {
+                const o = writableOrgs.find((x) => x.id === e.target.value);
+                const first = o ? writableCollections(o)[0]?.id : undefined;
+                set({ organizationId: o?.id ?? null, collectionIds: first ? [first] : [], folderId: null });
+              }}
+            >
+              <option value="">Mijn kluis (persoonlijk)</option>
+              {writableOrgs.map((o) => (
+                <option key={o.id} value={o.id}>
+                  Gedeeld: {o.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          {currentOrg && (
+            <fieldset className="field">
+              <span>Collecties</span>
+              {writableCollections(currentOrg).map((c) => (
+                <label key={c.id} className="check">
+                  <input
+                    type="checkbox"
+                    checked={v.collectionIds.includes(c.id)}
+                    onChange={(e) =>
+                      set({
+                        collectionIds: e.target.checked
+                          ? [...v.collectionIds, c.id]
+                          : v.collectionIds.filter((x) => x !== c.id),
+                      })
+                    }
+                  />
+                  {c.name}
+                </label>
+              ))}
+            </fieldset>
+          )}
+        </div>
+      )}
 
       {v.type === 1 && (
         <>

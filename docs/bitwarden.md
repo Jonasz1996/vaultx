@@ -124,6 +124,33 @@ De browser mag de apps niet rechtstreeks aanspreken (CSP, en ze staan op het LAN
 en nieuwe wachtwoord gaan één keer door het geheugen van de VaultX-server. Ze worden niet bewaard
 en niet gelogd; de audit (`vault.rotate`) bevat enkel app, gebruiker en resultaat.
 
+## Gedeelde kluizen (organisaties en collecties)
+
+Een gedeelde kluis hoort bij een organisatie in VaultX en is voor de Bitwarden-apps een gewone
+Bitwarden-organisatie: de extensie, de desktop-app, de CLI en de mobiele apps tonen de gedeelde
+items naast je persoonlijke kluis.
+
+**Wie erin mag, komt uit Authentik.** Lid van de organisatie ben je via de groep `vaultx:<org>`,
+beheerder via `vaultx:<org>:admin` of `:owner`, lid van een team via `vaultx:<org>/<team>`.
+Haal je iemand uit een groep, dan verdwijnt zijn toegang bij de volgende login.
+
+**Aanzetten (beheerder, eenmalig).** Mijn kluis > Items > ontgrendel de webkluis > in de zijbalk
+bij *Gedeelde kluizen* op **beheren** > *Gedeelde kluis aanzetten*. Je browser maakt de
+organisatiesleutel; VaultX krijgt hem enkel versleuteld met de publieke sleutel van elk lid.
+
+**Leden bevestigen.** Een nieuw lid ziet niets tot een beheerder hem bevestigt (knop
+*Bevestigen* in hetzelfde venster). Dat kan pas als het lid zijn kluis heeft geactiveerd. Bij
+bevestigen versleutelt jouw browser de organisatiesleutel voor dat lid.
+
+**Collecties en rechten.** Per collectie kies je per team of per persoon: alleen lezen, lezen
+met verborgen wachtwoorden, bewerken of beheren. Beheerders van de organisatie zien altijd
+alles. Heeft iemand via meerdere teams toegang, dan geldt het ruimste recht.
+
+**Items.** Bij een nieuw item kies je *Bewaren in* een gedeelde kluis en de collecties. Een
+persoonlijk item verplaats je met *Delen…*; de vorige (persoonlijke) versie blijft bewaard.
+Items met bijlagen kan je nog niet delen. In de apps werkt dit zoals bij Bitwarden
+(`bw move`, `bw create item --organizationid`).
+
 ## Een app verbinden
 
 HTTPS is verplicht: de Bitwarden-clients weigeren een `http://`-server. Achter
@@ -338,8 +365,8 @@ apparaten worden afgemeld.
 Bewust nog niet gebouwd, in deze volgorde voorgesteld:
 
 1. **Send** (tekst of bestand tijdelijk delen via een link).
-2. **Organisaties en collecties** (gedeelde kluizen per VaultX-organisatie en -team),
-   daarna **noodtoegang**.
+2. **Noodtoegang**. Gedeelde kluizen (organisaties en collecties) zijn er, zie hierboven;
+   bijlagen bij gedeelde items nog niet.
 3. **API-sleutel** voor de CLI (`bw login --apikey`), sleutelrotatie van de user key.
 4. Tweestapsverificatie via e-mail, Duo of Yubico OTP (die laatste vraagt de cloud-API van
    Yubico; een YubiKey werkt wel als FIDO2-sleutel, zie hierboven).

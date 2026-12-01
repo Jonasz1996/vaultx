@@ -549,6 +549,9 @@ details.callout summary { color: inherit; }
 .wv-item-text > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wv-item-name { font-weight: 600; }
 .wv-star { color: #e0a800; margin-left: 6px; }
+.wv-shared { margin-left: 6px; font-weight: 500; }
+.wv-org, .wv-subnav { display: flex; }
+.wv-subnav { padding-left: 14px; }
 .wv-icon { width: 28px; height: 28px; border-radius: 6px; flex-shrink: 0; object-fit: contain; }
 .wv-icon-glyph { display: inline-flex; align-items: center; justify-content: center; background: var(--surface-2); font-size: 15px; }
 .wv-menu { position: relative; }

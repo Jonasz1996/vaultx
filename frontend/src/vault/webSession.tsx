@@ -9,6 +9,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import type { VaultStatus } from "../api/types";
 import { AUTO_LOCK_MINUTES } from "../notes/session";
 import { deriveLogin, openUserKey, type UnlockParams, type UserKey } from "./crypto";
+import { forgetOrgKeys } from "./items";
 
 export class VaultApiError extends Error {
   constructor(
@@ -151,6 +152,7 @@ export function WebVaultProvider({ children }: { children: ReactNode }) {
     sessionRef.current = null;
     setSession(null);
     setLockReason(reason ?? null);
+    forgetOrgKeys();
     // Ontsleutelde items niet in de cache laten staan.
     qc.removeQueries({ queryKey: ["webvault"] });
   }, [qc]);

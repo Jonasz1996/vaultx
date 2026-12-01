@@ -58,6 +58,33 @@ export interface RawFolder {
 export interface SyncResponse {
   folders: RawFolder[];
   ciphers: RawCipher[];
+  profile?: { privateKey: string; organizations: RawOrganization[] };
+  collections?: RawCollection[];
+}
+
+export interface RawOrganization {
+  id: string;
+  name: string;
+  key: string;
+  /** 0 eigenaar, 1 beheerder, 2 lid. */
+  type: number;
+}
+
+export interface RawCollection {
+  id: string;
+  organizationId: string;
+  name: string;
+  readOnly: boolean;
+  hidePasswords: boolean;
+  manage: boolean;
+}
+
+/** Een gedeelde kluis zoals de webkluis ze toont. */
+export interface OrgView {
+  id: string;
+  name: string;
+  manager: boolean;
+  collections: { id: string; name: string; readOnly: boolean }[];
 }
 
 export interface UriView {
@@ -152,6 +179,33 @@ export interface ItemView {
   raw: RawCipher | null;
   /** Kon (een deel van) het item niet ontsleuteld worden? */
   broken: boolean;
+  /** Gedeelde kluis: de organisatie (null = persoonlijk), collecties en jouw rechten. */
+  organizationId: string | null;
+  collectionIds: string[];
+  edit: boolean;
+  viewPassword: boolean;
+}
+
+// --- Gedeelde kluizen ------------------------------------------------------------------------
+// De organisatiesleutels van dit tabblad (geopend in loadWebVault, weg bij vergrendelen). Items
+// van een organisatie worden met die sleutel ont- en versleuteld in plaats van met de user key.
+const ORG_KEYS = new Map<string, UserKey>();
+
+export function setOrgKeys(keys: Map<string, UserKey>): void {
+  ORG_KEYS.clear();
+  for (const [id, k] of keys) ORG_KEYS.set(id, k);
+}
+
+export function forgetOrgKeys(): void {
+  ORG_KEYS.clear();
+}
+
+/** De sleutel voor een item: die van zijn organisatie, of de user key. */
+export function baseKey(organizationId: string | null | undefined, userKey: UserKey): UserKey {
+  if (!organizationId) return userKey;
+  const k = ORG_KEYS.get(organizationId);
+  if (!k) throw new Error("De sleutel van deze gedeelde kluis is niet geopend.");
+  return k;
 }
 
 export interface FolderView {
@@ -185,6 +239,10 @@ export function emptyItem(type: CipherType, folderId: string | null = null): Ite
     deletedDate: null,
     raw: null,
     broken: false,
+    organizationId: null,
+    collectionIds: [],
+    edit: true,
+    viewPassword: true,
   };
 }
 
@@ -196,10 +254,15 @@ export async function itemKey(raw: RawCipher | null, userKey: UserKey): Promise<
 
 export async function decryptCipher(raw: RawCipher, userKey: UserKey): Promise<ItemView> {
   const view = emptyItem((raw.type in CIPHER_TYPES ? raw.type : 2) as CipherType, raw.folderId);
+  const org = str(raw.organizationId);
+  view.organizationId = org;
+  view.collectionIds = Array.isArray(raw.collectionIds) ? (raw.collectionIds as string[]) : [];
+  view.edit = raw.edit !== false;
+  view.viewPassword = raw.viewPassword !== false;
   let broken = false;
   let key: UserKey;
   try {
-    key = await itemKey(raw, userKey);
+    key = await itemKey(raw, baseKey(org, userKey));
   } catch {
     return { ...view, id: raw.id, name: "(niet te ontsleutelen)", raw, broken: true };
   }
@@ -304,7 +367,7 @@ const SERVER_FIELDS = new Set([
 /** Het item versleutelen tot een request voor POST /api/ciphers of PUT /api/ciphers/{id}. */
 export async function encryptCipher(view: ItemView, userKey: UserKey): Promise<Record<string, unknown>> {
   const raw = view.raw;
-  const key = await itemKey(raw, userKey);
+  const key = await itemKey(raw, baseKey(view.organizationId, userKey));
   const enc = async (v: string): Promise<string | null> => (v ? encryptText(v, key) : null);
   const base: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(raw ?? {})) if (!SERVER_FIELDS.has(k)) base[k] = v;
@@ -315,6 +378,7 @@ export async function encryptCipher(view: ItemView, userKey: UserKey): Promise<R
     folderId: view.folderId,
     favorite: view.favorite,
     reprompt: view.reprompt ? 1 : 0,
+    organizationId: view.organizationId,
     key: raw ? (str(raw.key) ?? null) : null,
     name: await encryptText(view.name || "Naamloos", key),
     notes: await enc(view.notes),
@@ -415,14 +479,14 @@ export async function decryptAttachment(
   userKey: UserKey,
   data: Uint8Array<ArrayBuffer>,
 ): Promise<Uint8Array<ArrayBuffer>> {
-  const key = await itemKey(item.raw, userKey);
+  const key = await itemKey(item.raw, baseKey(item.organizationId, userKey));
   const attKey = att.key ? await importSymmetricKey(await decryptToBytes(att.key, key)) : key;
   return decryptBytes(data, attKey);
 }
 
 /** Bijlage versleutelen met een nieuwe eigen sleutel. */
 export async function encryptAttachment(item: ItemView, userKey: UserKey, fileName: string, data: Uint8Array<ArrayBuffer>) {
-  const key = await itemKey(item.raw, userKey);
+  const key = await itemKey(item.raw, baseKey(item.organizationId, userKey));
   const raw = crypto.getRandomValues(new Uint8Array(64));
   const encKey = await encryptFromBytes(raw, key);
   const attKey = await importSymmetricKey(raw);
