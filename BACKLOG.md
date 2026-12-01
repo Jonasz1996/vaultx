@@ -19,7 +19,7 @@ gebruiksgemak en de grotere functies.
     databaseschema weigert schrijven (503 met `Retry-After`) in plaats van half te werken.
 29. [x] (#106) **Sends in de webkluis**: lijst, nieuwe tekst-Send, link kopiëren, intrekken, zonder
     Bitwarden-app.
-30. [ ] **Kluisoverzicht voor beheerders**: per gebruiker kluis actief, tweestapsverificatie,
+30. [x] (#107) **Kluisoverzicht voor beheerders**: per gebruiker kluis actief, tweestapsverificatie,
     laatste sync, aantal apparaten (geen inhoud), zoals de admin-pagina van Vaultwarden.
 31. [ ] **Back-up controleren**: `python -m app.cli verify-backup <dump>` zet de nachtelijke dump
     in een tijdelijke database terug en draait `doctor` erop; geschikt voor een ClusterForge-taak.

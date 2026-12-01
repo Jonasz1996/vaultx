@@ -22,6 +22,7 @@ Migraties volgen elkaar op: 0019 → 0034. Een PR zonder migratie vraagt na de u
 
 | PR | Wat | Migratie | Bij de update |
 |----|-----|----------|---------------|
+| #107 | Kluisoverzicht voor beheerders: per gebruiker kluis, sleutelafleiding, tweestapsverificatie, apparaten en aantallen ([docs/bitwarden.md](docs/bitwarden.md#kluisoverzicht-voor-beheerders)) | | |
 | #106 | Sends in de webkluis: tekst-Send maken, link kopiëren en verwijderen zonder Bitwarden-app | | |
 | #105 | Rolling update: een node met oudere code dan het schema weigert wijzigingen met 503 en `Retry-After` ([docs/bewaking.md](docs/bewaking.md#schrijven-tijdens-een-rollende-update)) | | |
 | #104 | Token-endpoint: hoogstens 30 mislukte pogingen per IP-adres per kwartier | | |

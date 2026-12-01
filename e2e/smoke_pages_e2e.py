@@ -132,6 +132,7 @@ def main() -> None:
                 "/notes",
                 "/links",
                 "/users",
+                "/kluizen",
                 f"/users/{me}",
                 "/organizations",
                 f"/organizations/{org}",
