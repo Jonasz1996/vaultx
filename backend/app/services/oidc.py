@@ -32,6 +32,8 @@ log = logging.getLogger(__name__)
 # Alleen asymmetrische algoritmen. Configureer in Authentik een signing key
 # op de provider; HS256 (ondertekend met het client secret) wordt geweigerd.
 ALLOWED_ALGORITHMS = ["RS256", "RS384", "RS512", "PS256", "PS384", "PS512", "ES256", "ES384", "ES512"]
+# Een logout-token zonder exp ouder dan dit (seconden) wordt geweigerd.
+LOGOUT_TOKEN_MAX_AGE = 300
 BACKCHANNEL_LOGOUT_EVENT = "http://schemas.openid.net/event/backchannel-logout"
 CLOCK_LEEWAY_SECONDS = 60
 METADATA_TTL_SECONDS = 3600
@@ -235,16 +237,27 @@ class OIDCProvider:
     async def validate_logout_token(self, logout_token: str) -> dict[str, Any]:
         token = await self._decode(logout_token)
         claims = dict(token.claims)
+        # jti verplicht (OpenID Connect Back-Channel Logout 1.0, 2.4): de route bewaart hem en
+        # weigert een tweede keer hetzelfde token. exp wordt gecontroleerd als hij er staat; zonder
+        # exp mag het token niet ouder zijn dan LOGOUT_TOKEN_MAX_AGE (Authentik stuurt het meteen).
         registry = jwt.JWTClaimsRegistry(
             leeway=CLOCK_LEEWAY_SECONDS,
             iss={"essential": True, "value": self.settings.oidc_issuer},
             aud={"essential": True, "value": self.settings.oidc_client_id},
             iat={"essential": True},
+            jti={"essential": True},
         )
         try:
             registry.validate(claims)
         except JoseError as exc:
             raise OIDCError(f"Logout-token ongeldig: {exc}") from exc
+        jti = claims.get("jti")
+        if not isinstance(jti, str) or not jti or len(jti) > 255:
+            raise OIDCError("Logout-token heeft geen geldige jti")
+        now = time.time()
+        iat = claims.get("iat")
+        if not isinstance(iat, (int, float)) or iat < now - LOGOUT_TOKEN_MAX_AGE - CLOCK_LEEWAY_SECONDS:
+            raise OIDCError("Logout-token is te oud")
         events = claims.get("events")
         if not isinstance(events, dict) or BACKCHANNEL_LOGOUT_EVENT not in events:
             raise OIDCError("Logout-token mist het back-channel logout event")

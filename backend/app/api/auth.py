@@ -32,7 +32,7 @@ from app.services.audit import AuditService
 from app.services.identity import IdentityService
 from app.services.ldap_login import LdapLoginService, ldap_source
 from app.services.ldap_probe import default_connection
-from app.services.oidc import OIDCError
+from app.services.oidc import CLOCK_LEEWAY_SECONDS, LOGOUT_TOKEN_MAX_AGE, OIDCError
 from app.services.password_login import (
     MAX_PASSWORD_LENGTH,
     PasswordChangeRequired,
@@ -536,6 +536,24 @@ async def ldap_login(
     return resp
 
 
+async def _end_session_redirect(
+    request: Request, settings: Settings, oidc: Any, id_token: str | None, password_session: bool
+) -> str:
+    """Waar de browser na het uitloggen heen gaat: de end-session van Authentik, of de loginpagina.
+    Wie met een wachtwoord inlogde, heeft geen Authentik-sessie om af te sluiten."""
+    if not password_session:
+        try:
+            origin = _allowed_origin(request, settings) or settings.public_origin
+            url = await oidc.end_session_url(
+                id_token_hint=id_token, post_logout_redirect_uri=f"{origin}/login?logged_out=1"
+            )
+            if url:
+                return url
+        except OIDCError:
+            pass
+    return "/login?logged_out=1"
+
+
 @router.post("/logout", summary="Uitloggen (VaultX en Authentik)")
 async def logout(
     request: Request, db: DbSession, settings: SettingsDep, oidc: OIDCDep, meta: MetaDep
@@ -555,17 +573,41 @@ async def logout(
             "auth.logout", Actor.for_user(resolved.user, meta), target_type="user", target_id=resolved.user.id
         )
         await db.commit()
-    redirect = None
-    if not password_session:
-        # Wie met een wachtwoord inlogde, heeft geen Authentik-sessie om af te sluiten.
-        try:
-            origin = _allowed_origin(request, settings) or settings.public_origin
-            redirect = await oidc.end_session_url(
-                id_token_hint=id_token, post_logout_redirect_uri=f"{origin}/login?logged_out=1"
-            )
-        except OIDCError:
-            redirect = None
-    resp = JSONResponse({"redirect_url": redirect or "/login?logged_out=1"})
+    redirect = await _end_session_redirect(request, settings, oidc, id_token, password_session)
+    resp = JSONResponse({"redirect_url": redirect})
+    resp.delete_cookie(settings.session_cookie_name, path="/")
+    return resp
+
+
+@router.post(
+    "/logout-everywhere", summary="Overal afmelden: alle sessies, Bitwarden-apparaten en ontgrendelapparaten"
+)
+async def logout_everywhere(
+    request: Request, db: DbSession, settings: SettingsDep, oidc: OIDCDep, meta: MetaDep
+) -> Response:
+    """Zoals uitloggen, maar voor al je apparaten: elke VaultX-sessie, elke Bitwarden-client (die
+    vraagt daarna opnieuw je master password, en 2FA onthouden vervalt) en elk apparaat dat met
+    Authentik ontgrendelt. Daarna ook naar Authentik om daar af te melden. API-sleutels blijven."""
+    if request.headers.get(CSRF_HEADER) != "1":
+        raise PermissionDeniedError("CSRF-header ontbreekt")
+    sessions = SessionService(db, settings)
+    token = request.cookies.get(settings.session_cookie_name)
+    resolved = await sessions.resolve(token) if token else None
+    if resolved is None:
+        return JSONResponse({"detail": "Niet ingelogd"}, status_code=401)
+    id_token = resolved.session.id_token
+    password_session = resolved.session.auth_method in ("password", "ldap")
+    counts = await sessions.logout_everywhere(resolved.user.id, "logout_everywhere")
+    await AuditService(db).record(
+        "auth.logout_everywhere",
+        Actor.for_user(resolved.user, meta),
+        target_type="user",
+        target_id=resolved.user.id,
+        details=counts,
+    )
+    await db.commit()
+    redirect = await _end_session_redirect(request, settings, oidc, id_token, password_session)
+    resp = JSONResponse({"redirect_url": redirect, **counts})
     resp.delete_cookie(settings.session_cookie_name, path="/")
     return resp
 
@@ -586,6 +628,19 @@ async def backchannel_logout(
             {"error": "invalid_request", "detail": exc.message}, status_code=400, headers=headers
         )
     sessions = SessionService(db, settings)
+    exp = claims.get("exp")
+    keep_until = datetime.fromtimestamp(
+        max(float(exp) if isinstance(exp, (int, float)) else 0.0, float(claims["iat"]) + LOGOUT_TOKEN_MAX_AGE)
+        + CLOCK_LEEWAY_SECONDS,
+        UTC,
+    )
+    if not await sessions.first_use_of_logout_token(str(claims["jti"]), keep_until):
+        await db.rollback()
+        return JSONResponse(
+            {"error": "invalid_request", "detail": "Logout-token werd al gebruikt"},
+            status_code=400,
+            headers=headers,
+        )
     revoked = []
     if claims.get("sid"):
         revoked = await sessions.revoke_by_sid(claims["sid"], "backchannel_logout")

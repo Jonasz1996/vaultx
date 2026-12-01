@@ -41,3 +41,13 @@ class UserSession(Base):
     revoked_reason: Mapped[str | None] = mapped_column(String(64))
 
     user = relationship("User")
+
+
+class OidcLogoutToken(Base):
+    """``jti`` van elk aanvaard back-channel logout-token, tot het verloopt: hetzelfde token een
+    tweede keer insturen (replay) wordt geweigerd."""
+
+    __tablename__ = "oidc_logout_tokens"
+
+    jti: Mapped[str] = mapped_column(String(255), primary_key=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)

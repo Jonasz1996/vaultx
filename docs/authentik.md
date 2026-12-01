@@ -143,6 +143,17 @@ de kluis dus niet openen, en de extensie alleen ook niet.
   beheerder), dan roept Authentik `/auth/backchannel-logout` aan en trekt
   VaultX de bijhorende sessie in. Authentik moet VaultX daarvoor kunnen
   bereiken op de Logout URI.
+- Een logout-token moet een `jti` hebben en is maar één keer bruikbaar: VaultX
+  onthoudt de `jti` tot het token verloopt en weigert hetzelfde token een
+  tweede keer (400). Heeft het token een `exp`, dan telt die; zonder `exp` mag
+  het niet ouder zijn dan 5 minuten (`iat`). Authentik stuurt het meteen, dus
+  dat merk je niet; wel als de klok van Authentik of VaultX ver afwijkt.
+- **Overal afmelden** (*Mijn kluis > Apps, apparaten en beveiliging*): trekt in
+  één keer elke VaultX-sessie in (alle browsers), meldt elke Bitwarden-app en
+  -extensie af (opnieuw master password nodig, "2FA onthouden" vervalt), trekt
+  elk apparaat in dat met Authentik ontgrendelt, en gaat daarna naar Authentik
+  om ook daar af te melden. API-sleutels voor dashboards blijven; de auditlog
+  heeft `auth.logout_everywhere` met de aantallen.
 
 ## API-clients
 

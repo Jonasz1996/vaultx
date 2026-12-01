@@ -7,6 +7,7 @@ import type { VaultStatus, WebAuthnOptions } from "../api/types";
 import { Badge, Card, Empty, ErrorBox, Loading, PageHeader, Stat } from "../components/ui";
 import { DeviceUnlockCard } from "../components/deviceUnlock";
 import { FillInsightCard } from "../components/fillInsights";
+import { LogoutEverywhereCard } from "../components/logoutEverywhere";
 import { formatDate, relative } from "../format";
 import { WebVault } from "./VaultItems";
 import {
@@ -233,6 +234,7 @@ function Enrolled({ s, onChange }: { s: VaultStatus; onChange: () => void }) {
         )}
       </Card>
       <DeviceUnlockCard />
+      <LogoutEverywhereCard />
       <FillInsightCard />
       <Card title="Details">
         <dl className="kv">
