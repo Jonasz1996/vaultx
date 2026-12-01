@@ -34,7 +34,7 @@ Volgorde: klein en meteen bruikbaar eerst, daarna de grotere Bitwarden-functies.
     Publieke pagina `/send`; migratie 0033.
 24. [ ] **Noodtoegang**: een vertrouwd persoon kan na een wachttijd je kluis bekijken of overnemen,
     zoals bij Bitwarden.
-25. [ ] **Wijzigingenlijst per versie** (`CHANGELOG.md`): per PR wat er nieuw is, welke migratie en
+25. [x] (#101) **Wijzigingenlijst per versie** (`CHANGELOG.md`): per PR wat er nieuw is, welke migratie en
     wat te testen, zodat een update via ClusterForge voorspelbaar blijft.
 
 ## Ronde 1 (30/11)

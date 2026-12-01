@@ -137,6 +137,11 @@ in Linkwarden).
 Bitwarden-apps (bijlagen in notities bestaan wel), Sends, tweestapsverificatie
 voor de kluis en master password wijzigen.
 
+## Wijzigingen
+
+Wat elke PR toevoegt, welke migratie meekomt en wat je bij een update doet: [CHANGELOG.md](CHANGELOG.md).
+Open werk: [BACKLOG.md](BACKLOG.md).
+
 ## Snel starten met Docker Compose
 
 ```bash
