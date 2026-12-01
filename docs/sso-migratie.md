@@ -33,6 +33,15 @@ Aanbevolen methodes:
 | andere apps | forward-auth | werkt voor elke app achter NPM |
 | Authentik, VaultX | lokaal laten | VaultX heeft een eigen stap |
 
+## Proxmox-cluster
+
+Staan de nodes van één Proxmox VE-cluster als aparte apps in de catalogus (bv. `pve1`, `pve2`,
+`pve-3` onder hetzelfde domein, of IP-adressen in hetzelfde /24), dan toont de pagina ze als één
+app: de eerste node draagt de rij, de andere staan eronder (*cluster · 3 nodes*). Je zet één
+OIDC-realm en één `breakglass@pve` op, want realms en gebruikers gelden voor het hele cluster. De
+OIDC-provider in Authentik krijgt de redirect-URI van elke node. VaultX praat niet met Proxmox
+zelf: de groepering is een gok op naam en adres. Proxmox Backup Server hoort er nooit bij.
+
 ## Verouderde apps
 
 Staat geen enkele proxy host van een app nog in NPM (bv. Plex of Tautulli die je opgeruimd hebt),

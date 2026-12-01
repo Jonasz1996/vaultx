@@ -136,10 +136,12 @@ RECIPES: dict[str, Recipe] = {
         breakglass_hint=(
             "Datacenter > Permissions > Users > Add: gebruiker 'breakglass' in realm 'Proxmox VE "
             "authentication server' (pve), daarna Permissions > Add > User Permission: pad '/', rol "
-            "Administrator. Log uit en meld je aan als breakglass@pve om te testen."
+            "Administrator. Log uit en meld je aan als breakglass@pve om te testen. In een cluster doe je "
+            "dit één keer: gebruikers en realms gelden voor alle nodes."
         ),
         app_steps=(
-            "Datacenter > Permissions > Realms > Add > OpenID Connect Server.",
+            "Datacenter > Permissions > Realms > Add > OpenID Connect Server (in een cluster één keer, op "
+            "eender welke node).",
             "Issuer URL: de issuer uit 'Instellingen tonen' (eindigt op /application/o/<slug>/). Realm: "
             "authentik. Client ID en Client Key: uit 'Instellingen tonen'.",
             "Username Claim: username (preferred_username). Autocreate Users: aan. Scopes: openid email "
