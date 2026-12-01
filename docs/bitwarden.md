@@ -45,7 +45,9 @@ webkluis van Vaultwarden: zoeken, favorieten, soorten en mappen, items aanmaken
 TOTP-codes, eigen velden, bijlagen, wachtwoordgeschiedenis en de prullenbak.
 SSH-sleutels uit de apps kan je bekijken en bewerken. Met **Selecteren** boven de lijst vink je
 meerdere items aan en zet je ze in één keer in een map, in de prullenbak of in een gedeelde kluis;
-in de prullenbak zet je ze samen terug of verwijder je ze definitief. De apps en apparaten,
+in de prullenbak zet je ze samen terug of verwijder je ze definitief. **Apps controleren…** toont
+welke apps uit ClusterForge en de catalogus nog geen item hebben, en maakt er een aan (zie
+[clusterforge.md](clusterforge.md#apps-uit-clusterforge-in-je-kluis)). De apps en apparaten,
 tweestapsverificatie en het master password staan op het tabblad
 **Apps, apparaten en beveiliging**.
 

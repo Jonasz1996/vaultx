@@ -133,6 +133,39 @@ Bitwarden-apps synchroniseren daarna gewoon (items die je na de dump maakte, zij
 | *413* bij een bijlage of bestand-Send | de nginx-config van de node laat zo'n grote upload niet toe | in het nginx-template dezelfde `client_max_body_size 110m` voor `/api/ciphers/.../attachment` en `/api/sends/<id>/file/` als in `deploy/debian/nginx-vaultx.conf` |
 | Apps vragen opnieuw in te loggen na terugzetten | sessies van na de dump bestaan niet meer | gewoon opnieuw inloggen |
 
+## Apps uit ClusterForge in je kluis
+
+ClusterForge kent al je selfhosted apps. Geeft het die lijst door aan VaultX, dan toont de
+webkluis (*Mijn kluis* > *Items* > **Apps controleren…**) welke apps nog geen kluisitem hebben:
+
+- **Item maken** opent een nieuw login-item met naam en adres al ingevuld; vul gebruikersnaam,
+  wachtwoord (met de generator) en eventueel de TOTP-sleutel aan. Daarna vult de
+  [Invuller](invuller.md) de app automatisch in.
+- **Geen login** voor apps zonder aanmelding (een dashboard, een statuspagina). Ongedaan maken kan
+  met **Heeft toch een login**. ClusterForge kan dit ook zelf meegeven (`"login": "none"`).
+- Een item telt als het een adres met dezelfde host en poort heeft, zoals de Invuller vergelijkt.
+  Die vergelijking gebeurt in je browser: de server ziet je kluis niet.
+
+Apps uit de catalogus (NPM-koppeling) staan er ook bij. De apps van ClusterForge ziet enkel een
+instantiebeheerder.
+
+**Doorgeven vanuit ClusterForge.** Maak in VaultX op je accountpagina een API-sleutel (als
+instantiebeheerder) en laat ClusterForge na elke wijziging, of elk uur, de volledige lijst sturen:
+
+```bash
+curl -fsS -X PUT https://vaultx.jbogaert.be/api/v1/inventory/clusterforge \
+  -H "Authorization: Bearer vxk_..." -H "Content-Type: application/json" \
+  -d '{"apps": [{"id": "grafana", "name": "Grafana", "url": "https://grafana.jbogaert.be", "group": "monitoring", "login": "app"},
+                {"id": "homepage", "name": "Homepage", "url": "https://home.jbogaert.be", "login": "none"}]}'
+```
+
+Het antwoord telt wat erbij kwam, veranderde en verdween (`added`, `updated`, `removed`). Wat niet
+meer in de lijst staat, verdwijnt uit VaultX; je kluisitems blijven. Het schema staat in
+[`contract/clusterforge-inventory.schema.json`](contract/clusterforge-inventory.schema.json):
+`id` (vaste sleutel), `name`, `url` (http of https), optioneel `group` en `login`
+(`app`, `sso`, `none` of `unknown`). Nooit wachtwoorden. `GET` op hetzelfde adres toont wat VaultX
+laatst kreeg; in de audit staat elke keer `inventory.clusterforge.sync`.
+
 ## Zie ook
 
 - [bewaking.md](bewaking.md): `doctor`, `/health/ready`, `/api/v1/health/details`, metrics

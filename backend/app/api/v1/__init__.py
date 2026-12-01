@@ -14,6 +14,7 @@ from app.api.v1 import (
     device_unlock,
     fill_insights,
     header_login,
+    inventory,
     ldap,
     links,
     me,
@@ -38,6 +39,7 @@ api_router = APIRouter(prefix="/api/v1")
 api_router.include_router(me.router)
 api_router.include_router(vault_emergency.router)
 api_router.include_router(vault_admin.router)
+api_router.include_router(inventory.router)
 api_router.include_router(vault.router)
 api_router.include_router(vault_orgs.router)
 api_router.include_router(device_unlock.router)

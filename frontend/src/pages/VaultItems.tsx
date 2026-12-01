@@ -48,6 +48,8 @@ import {
 } from "../vault/items";
 import { download, kitSheet, makeKit } from "../vault/exportKit";
 import { analyze, checkPwned } from "../vault/health";
+import { itemForApp } from "../vault/appCoverage";
+import { AppsDialog } from "../vault/appsDialog";
 import { ROTATE_KINDS, guessKind, rotateBody, withNewPassword, type RotateKind, type RotateOut } from "../vault/rotate";
 import { api } from "../api/client";
 import { TwoFactorRequired, useWebVault, type TwoFactorAnswer } from "../vault/webSession";
@@ -293,6 +295,7 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
   const [kitOpen, setKitOpen] = useState(false);
   const [emergencyOpen, setEmergencyOpen] = useState(false);
   const [sendsOpen, setSendsOpen] = useState(false);
+  const [appsOpen, setAppsOpen] = useState(false);
   // Bulkacties (backlog 45): meerdere items tegelijk verplaatsen, weggooien of delen.
   const [picking, setPicking] = useState(false);
   const [picked, setPicked] = useState<Set<string>>(() => new Set());
@@ -516,6 +519,9 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
           <button className="btn btn-ghost" onClick={() => void refresh()} disabled={sync.isFetching}>
             {sync.isFetching ? "Synchroniseren…" : "Synchroniseren"}
           </button>
+          <button className="btn btn-ghost" onClick={() => setAppsOpen(true)}>
+            Apps controleren…
+          </button>
           <button className="btn btn-ghost" onClick={() => setKitOpen(true)}>
             Noodkit…
           </button>
@@ -722,6 +728,22 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
         <KitDialog items={items.filter((i) => !i.organizationId)} folders={folders} onClose={() => setKitOpen(false)} />
       )}
       {sendsOpen && <SendsDialog userKey={userKey} onClose={() => setSendsOpen(false)} />}
+      {appsOpen && (
+        <AppsDialog
+          items={items}
+          onClose={() => setAppsOpen(false)}
+          onCreate={(app) => {
+            setAppsOpen(false);
+            setEditing(itemForApp(app));
+          }}
+          onOpen={(item) => {
+            setAppsOpen(false);
+            setFilter({ kind: "all" });
+            setSearch("");
+            setSelectedId(item.id);
+          }}
+        />
+      )}
       {emergencyOpen && (
         <EmergencyDialog userKey={userKey} privateKey={sync.data.privateKey} onClose={() => setEmergencyOpen(false)} />
       )}
