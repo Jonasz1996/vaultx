@@ -82,7 +82,7 @@ FINGERPRINTS: tuple[Fingerprint, ...] = (
     Fingerprint("n8n", "n8n", ("n8n",), (5678,)),
     Fingerprint("portainer", "Portainer", ("portainer",)),
     Fingerprint("proxmox", "Proxmox VE", ("proxmox", "pve"), (8006,)),
-    Fingerprint("truenas", "TrueNAS", ("truenas",)),
+    Fingerprint("truenas", "TrueNAS", ("truenas", "freenas")),
     Fingerprint("opnsense", "OPNsense", ("opnsense",)),
     Fingerprint("pfsense", "pfSense", ("pfsense",)),
     Fingerprint("unifi", "UniFi Network", ("unifi",), (8443,)),

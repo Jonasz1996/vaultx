@@ -67,7 +67,8 @@ KEYWORDS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("pbs", ("pbs", "proxmox-backup", "proxmoxbackup", "backup-server")),
     ("proxmox", ("proxmox", "pve")),
     ("opnsense", ("opnsense",)),
-    ("truenas", ("truenas",)),
+    # "nas" als los woord (nas.jbogaert.be, "NAS"): in een homelab vrijwel altijd TrueNAS.
+    ("truenas", ("truenas", "freenas", "nas")),
     ("nginx-proxy-manager", ("nginx-proxy-manager", "nginxproxymanager", "npm")),
     ("uptime-kuma", ("uptime-kuma", "uptimekuma", "uptime", "kuma")),
     ("pentest-dashboard", ("pentest",)),
@@ -343,7 +344,9 @@ def recipe_for(app: Application) -> tuple[str | None, Recipe]:
         reason = "Geen SSO in de app zelf; forward-auth via NPM zet Authentik ervoor."
     else:
         reason = (
-            "Geen OIDC of LDAP bekend voor deze app; forward-auth via NPM werkt voor elke app achter NPM."
+            "VaultX herkent deze app niet, dus ook geen OIDC of LDAP; forward-auth via NPM werkt voor elke "
+            "app achter NPM. Kent de app wel OIDC of LDAP (bv. TrueNAS), zet dan het type in de catalogus "
+            "(bv. truenas) of kies hieronder zelf de doelmethode."
         )
     return kind, Recipe(
         method=SsoMethod.forward_auth.value, reason=_with_note(reason, note), app_steps=FORWARD_STEPS
