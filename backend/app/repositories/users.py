@@ -2,17 +2,31 @@ from uuid import UUID
 
 from sqlalchemy import func, or_, select
 
-from app.models import Membership, User
+from app.models import Membership, User, UserIdentity
 from app.repositories.base import Repository
 
 
 class UserRepository(Repository[User]):
     model = User
 
-    async def by_identity(self, issuer: str, subject: str) -> User | None:
+    async def by_primary_identity(self, issuer: str, subject: str) -> User | None:
         return await self.db.scalar(
             select(User).where(User.oidc_issuer == issuer, User.oidc_subject == subject)
         )
+
+    async def linked_identity(self, issuer: str, subject: str) -> UserIdentity | None:
+        return await self.db.scalar(
+            select(UserIdentity).where(UserIdentity.issuer == issuer, UserIdentity.subject == subject)
+        )
+
+    async def by_identity(self, issuer: str, subject: str) -> User | None:
+        """Het account bij een Authentik-identiteit: de eigen identiteit of een gekoppelde."""
+        user = await self.by_primary_identity(issuer, subject)
+        if user is None:
+            link = await self.linked_identity(issuer, subject)
+            if link is not None:
+                user = await self.db.get(User, link.user_id)
+        return user
 
     async def by_login(self, login: str) -> User | None:
         """Account met wachtwoordlogin op gebruikersnaam of e-mail (hoofdletterongevoelig).

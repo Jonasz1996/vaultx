@@ -6,6 +6,11 @@ Authentik even niet bereikbaar is.
 
 ## Hoe het werkt
 
+- **Authentik is een toevoeging, geen omzetting.** Je gewone login (e-mail of gebruikersnaam,
+  wachtwoord en tweede stap) blijft altijd werken, ook als Authentik plat ligt. Een ander
+  Authentik-account (bv. akadmin) koppel je aan je account in plaats van er een nieuw account
+  mee te maken ([authentik.md](authentik.md#meerdere-authentik-accounts-één-vaultx-account)).
+
 - **Geen open registratie.** Een instantiebeheerder maakt gewone accounts aan via *Gebruikers →
   Account aanmaken* (gebruikersnaam, e-mail, weergavenaam, wachtwoord, optioneel beheerder).
 - **Een Authentik-account kan er ook een wachtwoord bij krijgen.** Op de pagina van de gebruiker:

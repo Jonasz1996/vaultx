@@ -160,3 +160,41 @@ async def login_totp_remove(
         p, body.password, code=body.code, recovery_code=body.recovery_code
     )
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/identities", summary="Mijn Authentik-identiteiten: de eigen en de gekoppelde")
+async def my_identities(p: CurrentPrincipal, db: DbSession, settings: SettingsDep) -> dict:
+    from app.services.identity import IdentityService
+
+    linked = await IdentityService(db, settings).identities(p.user)
+    return {
+        "primary": (
+            {"issuer": p.user.oidc_issuer, "username": p.user.username, "email": p.user.email}
+            if p.user.oidc_issuer
+            else None
+        ),
+        "linked": [
+            {
+                "id": str(i.id),
+                "username": i.username,
+                "email": i.email,
+                "created_at": i.created_at.isoformat(),
+                "last_login_at": i.last_login_at.isoformat() if i.last_login_at else None,
+            }
+            for i in linked
+        ],
+    }
+
+
+@router.delete(
+    "/identities/{identity_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Een gekoppelde Authentik-identiteit loskoppelen",
+)
+async def unlink_identity(
+    identity_id: UUID, p: CurrentPrincipal, db: DbSession, settings: SettingsDep
+) -> Response:
+    from app.services.identity import IdentityService
+
+    await IdentityService(db, settings).unlink(p.user, identity_id, p.meta)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

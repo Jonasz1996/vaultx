@@ -6,14 +6,24 @@ het PR-nummer en blijven staan; is de lijst op, dan komt er een nieuwe ronde van
 
 Status: `[ ]` open, `[~]` bezig, `[x]` klaar (PR).
 
+## Principe (Jonas, 1/12): Authentik en LDAP zijn een toevoeging, geen omzetting
+
+Je gewone VaultX-login (e-mail + wachtwoord + MFA) moet altijd blijven werken: voor de extensie,
+als Authentik of de LDAP-cluster plat ligt, en ook van buitenaf (op afstand, 4G). Authentik blijft
+de standaardknop; lokaal inloggen kan altijd via "Inloggen zonder Authentik". Geen nieuw account
+zonder bevestiging voor een onbekende Authentik-identiteit. En standalone: elke integratie is in
+VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
+
 ## Ronde 6 (1/12, van Jonas, met voorrang)
 
 52. [x] (#127) **Standalone integraties**: Authentik-API-token (en URL), ntfy en HIBP instelbaar in
     VaultX zelf (Integraties), versleuteld in de database, env-variabele als fallback.
-53. [ ] **Authentik-account koppelen in plaats van een leeg account** (akadmin): keuzescherm,
-    koppelen vanuit je accountpagina.
-54. [ ] **Lokaal inloggen ook van buitenaf** met verplichte MFA, lockout, ntfy-melding en een
-    link "Inloggen zonder Authentik". Principe: Authentik en LDAP zijn een toevoeging.
+53. [x] (#128) **Authentik-account koppelen in plaats van een leeg account**: akadmin maakte een
+    nieuw, leeg account. Nu een keuzescherm (koppelen of bewust nieuw), koppelen vanuit je
+    accountpagina (ruimt het lege account op) en `delete-empty-user`.
+54. [ ] **Lokaal inloggen ook van buitenaf**: verplichte tweede stap, limiet per IP bovenop
+    de vergrendeling per account, ntfy-melding bij elke externe lokale login, link "Inloggen
+    zonder Authentik" onder de Authentik-knop, aangepaste tekst op de loginpagina.
 
 ## Ronde 5 (1/12, van Jonas, vóór de rest)
 

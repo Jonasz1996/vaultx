@@ -11,6 +11,9 @@ const errors: Record<string, string> = {
   token_invalid: "Het antwoord van Authentik kon niet geverifieerd worden.",
   account_disabled: "Je account is gedeactiveerd in VaultX. Contacteer een beheerder.",
   authentik_not_here: "Inloggen met Authentik kan niet op dit adres. Log in met je VaultX-wachtwoord.",
+  link_no_session: "Koppelen lukt enkel als je eerst met je VaultX-account aangemeld bent.",
+  identity_in_use:
+    "Dat Authentik-account hoort al bij een ander VaultX-account met inhoud. Een beheerder kan het daar loskoppelen.",
 };
 
 interface Methods {

@@ -60,6 +60,7 @@ const VaultsPage = page(() => import("./pages/Vaults"), "VaultsPage");
 const VaultPage = page(() => import("./pages/Vault"), "VaultPage");
 const MyAppsPage = page(() => import("./pages/MyApps"), "MyAppsPage");
 const SendReceivePage = page(() => import("./pages/SendReceive"), "SendReceivePage");
+const NewIdentityPage = page(() => import("./pages/NewIdentity"), "NewIdentityPage");
 
 /** Laat enkel ingelogde gebruikers door; anders naar de loginpagina. */
 function RequireAuth() {
@@ -90,6 +91,8 @@ if (window.location.pathname === "/" && window.location.hash.startsWith("#/send/
 
 export const router = createBrowserRouter([
   { path: "/login", element: <LoginPage /> },
+  // Een onbekende Authentik-identiteit: koppelen aan je account of bewust een nieuw account.
+  { path: "/login/nieuw", element: <NewIdentityPage /> },
   // Een Send-link openen kan zonder account.
   { path: "/send", element: <SendReceivePage /> },
   {

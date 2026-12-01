@@ -44,6 +44,8 @@ os.environ.update(
         "VAULTX_OIDC_CLIENT_ID": FAKE.client_id,
         "VAULTX_OIDC_CLIENT_SECRET": FAKE.client_secret,
         "VAULTX_OIDC_ADMIN_GROUPS": "vaultx-admins",
+        # De meeste tests loggen meerdere nieuwe gebruikers in; test_identity_link test de keuze.
+        "VAULTX_OIDC_AUTO_CREATE": "true",
         "VAULTX_COOKIE_SECURE": "false",
         "VAULTX_LOG_LEVEL": "WARNING",
         "VAULTX_NPM_SYNC_INTERVAL_MINUTES": "0",
@@ -63,7 +65,7 @@ from app.services.oidc import OIDCProvider  # noqa: E402
 
 TABLES = (
     "access_requests, config_exports, ldap_setups, sso_migrations, app_logins, authentik_protections, "
-    "npm_changes, inventory_apps, integration_settings, "
+    "npm_changes, inventory_apps, user_identities, integration_settings, "
     "vault_ciphers, vault_folders, vault_devices, vault_accounts, "
     "npm_hosts, npm_connections, applications, "
     "user_sessions, memberships, teams, organizations, users, audit_logs, audit_checkpoints"

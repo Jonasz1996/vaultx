@@ -140,6 +140,43 @@ async def reset_vault_two_factor(email: str) -> str:
         return account.email
 
 
+async def delete_empty_user(login: str) -> str:
+    """Een account zonder kluis en zonder links verwijderen (bv. een per ongeluk aangemaakt
+    Authentik-account). Een account met inhoud weigert het."""
+    from sqlalchemy import func, or_, select
+
+    from app.models import User
+    from app.services.identity import IdentityService
+
+    name = login.strip().lower()
+    async with get_sessionmaker()() as db:
+        users = list(
+            await db.scalars(
+                select(User).where(or_(func.lower(User.email) == name, func.lower(User.username) == name))
+            )
+        )
+        if len(users) != 1:
+            raise VaultXError(
+                f"{len(users)} accounts passen bij {login!r}; geef het e-mailadres of de naam exact."
+            )
+        user = users[0]
+        if not await IdentityService(db, get_settings()).is_empty(user):
+            raise VaultXError(
+                f"{login!r} heeft een kluis of links; dat account verwijdert dit commando niet."
+            )
+        label = user.email or user.username or str(user.id)
+        await AuditService(db).record(
+            "user.deleted",
+            Actor.system("cli", RequestMeta()),
+            target_type="user",
+            target_id=user.id,
+            details={"email": user.email, "username": user.username, "reason": "leeg account"},
+        )
+        await db.delete(user)
+        await db.commit()
+        return label
+
+
 async def reset_login_two_factor(login: str) -> str:
     """Tweede stap voor het wachtwoordlogin weghalen (sleutels en authenticator-app); het
     wachtwoord blijft nodig."""
@@ -584,6 +621,8 @@ def main(argv: list[str] | None = None) -> int:
     s = sub.add_parser("set-password", help="Wachtwoord van een account instellen en het account activeren")
     s.add_argument("login", help="Gebruikersnaam of e-mailadres")
     s.add_argument("--password-stdin", action="store_true")
+    de = sub.add_parser("delete-empty-user", help="Een account zonder kluis en zonder links verwijderen")
+    de.add_argument("login", help="E-mailadres of gebruikersnaam")
     t = sub.add_parser("reset-vault-2fa", help="Tweestapsverificatie van een kluis uitzetten")
     t.add_argument("email", help="E-mailadres van de kluis (login in de Bitwarden-apps)")
     r = sub.add_parser(
@@ -750,6 +789,22 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         if args.command == "item-restore":
             print(f"OK: versie {args.version} staat terug als nieuw item {result}. Synchroniseer je apps.")
+        return 0
+
+    if args.command == "delete-empty-user":
+
+        async def run_delete() -> str:
+            try:
+                return await delete_empty_user(args.login)
+            finally:
+                await dispose_engine()
+
+        try:
+            label = asyncio.run(run_delete())
+        except VaultXError as exc:
+            print(f"Fout: {exc.message}", file=sys.stderr)
+            return 1
+        print(f"OK: account {label} verwijderd.")
         return 0
 
     if args.command == "reset-vault-2fa":

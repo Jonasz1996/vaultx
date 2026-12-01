@@ -29,7 +29,7 @@ from app.models import User
 from app.repositories import UserRepository
 from app.services import account_reset
 from app.services.audit import AuditService
-from app.services.identity import IdentityService
+from app.services.identity import IdentityService, UnknownIdentityError
 from app.services.ldap_login import LdapLoginService, ldap_source
 from app.services.ldap_probe import default_connection
 from app.services.oidc import CLOCK_LEEWAY_SECONDS, LOGOUT_TOKEN_MAX_AGE, OIDCError
@@ -47,6 +47,21 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 STATE_COOKIE = "vaultx_oidc"
 STATE_MAX_AGE = 600
+# Een Authentik-identiteit zonder account wacht hier (ondertekend, 10 minuten) op de keuze:
+# koppelen aan een bestaand account of bewust een nieuw account.
+PENDING_COOKIE = "vaultx_oidc_pending"
+PENDING_MAX_AGE = 600
+PENDING_CLAIMS = (
+    "iss",
+    "sub",
+    "email",
+    "email_verified",
+    "preferred_username",
+    "name",
+    "groups",
+    "sid",
+    "amr",
+)
 # Antwoorden van Authentik op een stille poging (prompt=none) die enkel betekenen: "hier moet de
 # gebruiker zelf iets doen". Geen fout, dan volgt gewoon het echte aanmelden.
 SILENT_LOGIN_ERRORS = {
@@ -130,13 +145,15 @@ async def login(
     oidc: OIDCDep,
     next: str | None = None,
     silent: str | None = None,
+    link: str | None = None,
 ) -> Response:
     """Naar Authentik. Met ``silent=1`` eerst stil (prompt=none): wie daar al aangemeld is, komt
     zonder klik terug; anders volgt het echte aanmelden of de loginpagina (zie callback).
     ``silent=only`` (VaultX Invuller): enkel stil, nooit het aanmeldscherm van Authentik."""
     next = safe_next(next)
-    only = silent == "only"
-    silent = only or (silent in ("1", "true") and settings.oidc_silent_login)
+    linking = link in ("1", "true")
+    only = silent == "only" and not linking
+    silent = only or (silent in ("1", "true") and settings.oidc_silent_login and not linking)
     origin = _authentik_origin(request, settings)
     if origin is None:
         # Authentik stuurt enkel terug naar een geregistreerde redirect-URI. Niet stilletjes naar
@@ -151,7 +168,8 @@ async def login(
             nonce=nonce,
             code_challenge=pkce_challenge(verifier),
             redirect_uri=redirect_uri,
-            prompt="none" if silent else None,
+            # Koppelen: Authentik vraagt opnieuw wie je bent, zodat je een ander account kan kiezen.
+            prompt="none" if silent else "login" if linking else None,
         )
     except OIDCError:
         return _error_redirect("idp_unreachable", next)
@@ -166,6 +184,7 @@ async def login(
                 "next": next,
                 "r": redirect_uri,
                 "q": "only" if only else silent,
+                "l": linking,
             }
         ),
         max_age=STATE_MAX_AGE,
@@ -245,6 +264,11 @@ async def callback(
         log.warning("Login mislukt: %s", exc.message)
         return await fail("token_invalid", exc.message)
 
+    if saved.get("l"):
+        # "Authentik-account koppelen" vanuit Mijn account: de identiteit hangt daarna aan het
+        # account van de huidige sessie; er komt geen nieuwe sessie.
+        return await _link_current(request, db, settings, meta, claims, saved["next"])
+
     # Twee gelijktijdige eerste logins van dezelfde gebruiker (of nieuwe organisaties uit de
     # groepen) botsen op een unieke sleutel: dan één keer opnieuw, nu bestaat de rij al.
     for attempt in range(2):
@@ -262,6 +286,9 @@ async def callback(
             break
         except PermissionDeniedError:
             return _error_redirect("account_disabled", saved["next"])
+        except UnknownIdentityError:
+            await db.rollback()
+            return _pending_redirect(request, settings, claims, saved)
         except IntegrityError:
             await db.rollback()
             if attempt:
@@ -271,6 +298,130 @@ async def callback(
     resp = RedirectResponse(safe_next(saved["next"]), status_code=303)
     resp.delete_cookie(STATE_COOKIE, path="/auth")
     _session_cookie(resp, request, settings, token)
+    return resp
+
+
+def _pending_redirect(
+    request: Request, settings: Settings, claims: dict[str, Any], saved: dict[str, Any]
+) -> RedirectResponse:
+    """Onbekende identiteit: naar het keuzescherm (koppelen of nieuw account)."""
+    if saved.get("q") == "only":
+        # Stil, op de achtergrond (Invuller): geen keuzescherm, gewoon niet aangemeld.
+        resp = RedirectResponse("/login?stil=1", status_code=303)
+        resp.delete_cookie(STATE_COOKIE, path="/auth")
+        return resp
+    query = {"next": saved["next"]} if saved["next"] != "/" else {}
+    resp = RedirectResponse("/login/nieuw" + (f"?{urlencode(query)}" if query else ""), status_code=303)
+    resp.delete_cookie(STATE_COOKIE, path="/auth")
+    pending = {k: claims[k] for k in PENDING_CLAIMS if k in claims}
+    resp.set_cookie(
+        PENDING_COOKIE,
+        _serializer(settings).dumps(pending),
+        max_age=PENDING_MAX_AGE,
+        path="/auth",
+        httponly=True,
+        secure=_cookie_secure(request, settings),
+        samesite="lax",
+    )
+    return resp
+
+
+def _pending_claims(request: Request, settings: Settings) -> dict[str, Any]:
+    raw = request.cookies.get(PENDING_COOKIE)
+    try:
+        claims = _serializer(settings).loads(raw, max_age=PENDING_MAX_AGE) if raw else None
+    except BadSignature:
+        claims = None
+    if not claims or "iss" not in claims or "sub" not in claims:
+        raise NotFoundError("Geen Authentik-aanmelding die op een keuze wacht (of ze is verlopen).")
+    return claims
+
+
+async def _session_user(request: Request, db: AsyncSession, settings: Settings) -> User | None:
+    token = request.cookies.get(settings.session_cookie_name)
+    resolved = await SessionService(db, settings).resolve(token) if token else None
+    return resolved.user if resolved else None
+
+
+async def _link_current(
+    request: Request,
+    db: AsyncSession,
+    settings: Settings,
+    meta: RequestMeta,
+    claims: dict[str, Any],
+    next: str,
+) -> RedirectResponse:
+    user = await _session_user(request, db, settings)
+    if user is None:
+        return _error_redirect("link_no_session", next)
+    try:
+        added = await IdentityService(db, settings).link(user, claims, meta)
+    except InvalidOperationError:
+        await db.rollback()
+        return _error_redirect("identity_in_use", next)
+    await db.commit()
+    target = safe_next(next)
+    # "eigen": je meldde bij Authentik aan met het account dat al bij dit VaultX-account hoort.
+    flag = "1" if added is not None else "eigen"
+    resp = RedirectResponse(target + ("&" if "?" in target else "?") + f"gekoppeld={flag}", status_code=303)
+    resp.delete_cookie(STATE_COOKIE, path="/auth")
+    return resp
+
+
+def _require_csrf(request: Request) -> None:
+    if request.headers.get(CSRF_HEADER) != "1":
+        raise PermissionDeniedError("CSRF-header ontbreekt")
+
+
+@router.get("/pending", summary="De Authentik-identiteit die op een keuze wacht (koppelen of nieuw account)")
+async def pending(request: Request, settings: SettingsDep) -> dict:
+    claims = _pending_claims(request, settings)
+    return {
+        "username": claims.get("preferred_username"),
+        "email": claims.get("email"),
+        "name": claims.get("name"),
+    }
+
+
+@router.post("/pending/create", summary="Bewust een nieuw VaultX-account maken voor die identiteit")
+async def pending_create(
+    request: Request, db: DbSession, settings: SettingsDep, meta: MetaDep, next: str | None = None
+) -> Response:
+    _require_csrf(request)
+    claims = _pending_claims(request, settings)
+    result = await IdentityService(db, settings).login_from_claims(claims, meta, allow_create=True)
+    token, _ = await SessionService(db, settings).create(
+        result.user, meta=meta, oidc_sid=claims.get("sid"), mfa=used_mfa(claims)
+    )
+    await db.commit()
+    resp = JSONResponse({"redirect_url": safe_next(next)})
+    resp.delete_cookie(PENDING_COOKIE, path="/auth")
+    _session_cookie(resp, request, settings, token)
+    return resp
+
+
+@router.post(
+    "/pending/link",
+    summary="De wachtende identiteit koppelen aan het account waarmee je net aanmeldde",
+)
+async def pending_link(request: Request, db: DbSession, settings: SettingsDep, meta: MetaDep) -> Response:
+    _require_csrf(request)
+    claims = _pending_claims(request, settings)
+    user = await _session_user(request, db, settings)
+    if user is None:
+        raise PermissionDeniedError("Log eerst in met je bestaande VaultX-account.")
+    await IdentityService(db, settings).link(user, claims, meta)
+    await db.commit()
+    resp = JSONResponse({"linked": claims.get("preferred_username") or claims.get("email")})
+    resp.delete_cookie(PENDING_COOKIE, path="/auth")
+    return resp
+
+
+@router.post("/pending/cancel", status_code=204, summary="De wachtende identiteit vergeten")
+async def pending_cancel(request: Request) -> Response:
+    _require_csrf(request)
+    resp = Response(status_code=204)
+    resp.delete_cookie(PENDING_COOKIE, path="/auth")
     return resp
 
 

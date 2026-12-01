@@ -7,6 +7,7 @@ import type { AuditPage, Session, UserDetail } from "../api/types";
 import { PasswordForm } from "../components/accounts";
 import { AuditTable } from "../components/AuditTable";
 import { ApiKeys } from "../components/apiKeys";
+import { AuthentikIdentities } from "../components/identities";
 import { LoginSecurityKeys } from "../components/loginKeys";
 import { LoginAuthenticatorApp } from "../components/loginTotp";
 import { Badge, Card, Empty, ErrorBox, Loading, Modal, PageHeader, SourceBadge } from "../components/ui";
@@ -229,6 +230,7 @@ export function UserDetailPage() {
       )}
       {isSelf && u.has_password && <LoginAuthenticatorApp />}
       {isSelf && u.has_password && <LoginSecurityKeys />}
+      {isSelf && <AuthentikIdentities justLinked={params.get("gekoppeld")} />}
       {isSelf && <ApiKeys isAdmin={!!u.is_admin} />}
       <Modal
         title={pwOpen === "own" ? "Mijn wachtwoord wijzigen" : u.has_password ? "Wachtwoord resetten" : "Wachtwoord instellen"}

@@ -54,6 +54,35 @@ issuer staat op de provider-pagina, bv.
 `https://auth.jouwdomein.be/application/o/vaultx/`; neem hem exact over
 (met slash) in `VAULTX_OIDC_ISSUER`.
 
+## Meerdere Authentik-accounts, één VaultX-account
+
+Authentik is een **toevoeging**: je VaultX-account (e-mail, wachtwoord, kluis) blijft van jou, ook
+als je bij Authentik met een ander account aanmeldt. VaultX herkent een Authentik-account aan de
+issuer en de `sub`, niet aan het e-mailadres.
+
+- **Een Authentik-account dat VaultX nog niet kent** (bv. `akadmin`) krijgt geen nieuw, leeg
+  account meer, maar een keuzescherm (`/login/nieuw`):
+  - *Koppelen aan mijn bestaande account*: eerst inloggen met je VaultX-account (e-mail en
+    wachtwoord), daarna *Koppelen aan …*. Voortaan kom je met dat Authentik-account in je eigen
+    account, met dezelfde kluis.
+  - *Nieuw VaultX-account maken*: bewust een apart account.
+  - *Annuleren*.
+  Enkel de allereerste gebruiker van een lege VaultX krijgt meteen een account.
+  `VAULTX_OIDC_AUTO_CREATE=true` zet het oude gedrag terug (altijd meteen een account).
+- **Vanuit je account koppelen**: klik op je naam > *Authentik-accounts* > *Authentik-account
+  koppelen*. Authentik vraagt opnieuw wie je bent: meld aan met het andere account (bv. akadmin).
+  Ben je bij Authentik al als dat account aangemeld, dan gaat het meteen.
+  - Had dat Authentik-account al een **leeg** VaultX-account (geen kluis, geen links), dan
+    verdwijnt dat lege account bij het koppelen (in de auditlog: `user.identity_linked` met
+    `removed_empty_account`).
+  - Een account mét kluis of links verplaatst VaultX nooit: dan krijg je een foutmelding.
+- **Loskoppelen** kan op dezelfde plek. Daarna is dat Authentik-account weer onbekend.
+- Een gekoppeld account wijzigt je e-mailadres, naam en groepen **niet**: die komen enkel van je
+  eigen Authentik-account. Beheerdersrechten blijven die van je VaultX-account.
+- Een leeg account opruimen kan ook op een node (als root, met de env geladen):
+  `python -m app.cli delete-empty-user <e-mail of gebruikersnaam>`. Een account met een kluis of
+  links weigert het commando.
+
 ## Groepen
 
 | Authentik-groep | Effect in VaultX |

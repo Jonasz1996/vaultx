@@ -79,6 +79,10 @@ class Settings(BaseSettings):
     # in VaultX, zonder klik. Antwoordt Authentik "login_required", dan pas het echte aanmelden
     # (met VAULTX_OIDC_AUTO_REDIRECT) of de loginpagina.
     oidc_silent_login: bool = True
+    # Een Authentik-identiteit die VaultX nog niet kent, krijgt niet vanzelf een nieuw account:
+    # eerst een keuze (koppelen aan je bestaande account, of bewust een nieuw account). Enkel de
+    # allereerste gebruiker van een lege VaultX wordt meteen aangemaakt. True = oud gedrag.
+    oidc_auto_create: bool = False
     oidc_verify_tls: bool = True
 
     # Sessies
