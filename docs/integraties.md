@@ -10,8 +10,12 @@ in de webinterface, zonder env-bestand en zonder ClusterForge. Menu links: **Int
 | Meldingen via ntfy | topic-URL, access token | `VAULTX_NTFY_URL`, `VAULTX_NTFY_TOKEN` |
 | Have I Been Pwned | gelekte wachtwoorden opzoeken aan/uit | `VAULTX_HIBP_ENABLED` |
 
-NPM koppel je op de pagina *NPM*; ClusterForge en dashboards gebruiken een API-sleutel van je
-accountpagina. Die stonden al in de database.
+**Nginx Proxy Manager** staat ook op deze pagina: de bestaande koppelingen met hun status en een
+knop *Verbinding testen*, en een formulier om NPM te koppelen (en meteen de catalogus te vullen),
+ook met *Verbinding testen* vóór je bewaart. Gebruik daarvoor een apart NPM-account zonder
+tweestapsverificatie ([npm.md](npm.md#1-een-npm-account-voor-vaultx)). Het wachtwoord staat
+versleuteld in de database. ClusterForge en dashboards gebruiken een API-sleutel van je
+accountpagina.
 
 ## Hoe het werkt
 
@@ -26,6 +30,10 @@ accountpagina. Die stonden al in de database.
 - **Alle nodes**: de node waarop je opslaat, gebruikt de waarde meteen; de andere nodes lezen de
   tabel opnieuw binnen 15 seconden (`VAULTX_INTEGRATION_REFRESH_SECONDS`).
 - **Auditlog**: `integration.updated` met welke instellingen wijzigden, nooit de waarden.
+- **Nooit eindeloos laden**: elke testknop (Authentik, ntfy, NPM, de LDAP-bind) geeft na 10
+  seconden op met een duidelijke fout, bv. *Geen verbinding met https://authentik.jbogaert.be
+  (time-out na 10 s)*. Krijg je die, dan bereikt de VaultX-node dat adres niet (DNS, firewall,
+  NPM ervoor): test vanaf de node met `curl -sS -m 10 <url>/api/v3/root/config/`.
 - **Testen**: *Verbinding testen* (Authentik: token geldig, outposts leesbaar, versie) en
   *Testmelding sturen* (ntfy) gebruiken wat in het formulier staat, of anders de opgeslagen
   waarde. Zo test je een nieuw token vóór je het opslaat.

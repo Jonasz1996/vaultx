@@ -32,6 +32,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
+from app.core.deadline import TestTimeout, within
 from app.core.errors import (
     ConflictError,
     InvalidOperationError,
@@ -705,17 +706,24 @@ class LdapOutpostService:
             )
         secret = self.bind_password(setup)
         await self.db.commit()  # geen open transactie tijdens het netwerkverkeer
-        result: LdapResult = await asyncio.to_thread(
-            bind_test,
-            self.ldap_factory,
-            setup.ldap_url,
-            setup.verify_tls,
-            setup.bind_dn or "",
-            secret,
-            setup.base_dn,
-            user,
-            password,
-        )
+        try:
+            result: LdapResult = await within(
+                asyncio.to_thread(
+                    bind_test,
+                    self.ldap_factory,
+                    setup.ldap_url,
+                    setup.verify_tls,
+                    setup.bind_dn or "",
+                    secret,
+                    setup.base_dn,
+                    user,
+                    password,
+                ),
+                setup.ldap_url,
+            )
+        except TestTimeout as exc:
+            # De knop laadt nooit eindeloos: na 10 s een duidelijke fout.
+            result = LdapResult(ok=False, message=exc.message)
         if key and result.user_ok is False:
             LDAP_TEST.fail(key)
         elif key and result.user_ok:

@@ -104,7 +104,7 @@ export function NpmConnectionDetailPage() {
                 </button>
               )}
               <button className="btn" onClick={() => sync.mutate()} disabled={sync.isPending}>
-                {sync.isPending ? "Bezig…" : "Nu synchroniseren"}
+                {sync.isPending ? "Bezig…" : "Nu opnieuw uitlezen"}
               </button>
               <button className="btn" onClick={() => setEditing(true)}>
                 Bewerken

@@ -33,18 +33,25 @@ Maak in NPM onder *Users* een apart account aan, bijvoorbeeld
 | Certificates | **View Only** om bij "App publiceren" een certificaat te kiezen | VaultX geeft de sleutels nooit door |
 | Rest | Hidden | NPM geeft de access list (naam, "Satisfy Any") mee bij de host |
 
+Enkel de catalogus vullen (zoals bij de SSO-migratie) is dus alleen-lezen: *All Items* en *View
+Only*. *NPM beheren* (redirects, streams, 404-hosts, access lists, certificaten) heeft *Manage*
+nodig op de onderdelen die je vanuit VaultX wil wijzigen; zonder die rechten weigert NPM, niet
+VaultX.
+
 Zo getest op NPM 2.16.0. Met *View Only* weigert NPM elke schrijfpoging, ook
 als schrijven in VaultX aanstaat.
 
-Zet **geen tweestapsverificatie** op dit account: VaultX kan de 2FA-code niet
-invullen en meldt dat duidelijk. Bescherm het account met een lang willekeurig
+Zet **geen tweestapsverificatie** op dit account: VaultX meldt zich aan zonder code. Gebruik je
+per ongeluk een account met 2FA (bv. je eigen beheerdersaccount), dan zegt *Verbinding testen*
+dat je een apart account zonder 2FA nodig hebt. Bescherm het account met een lang willekeurig
 wachtwoord. NPM trekt tokens in na een wachtwoordwijziging; pas het wachtwoord
 dan ook in VaultX aan.
 
 ## 2. Koppeling aanmaken
 
 **Snelst, bij een lege catalogus:** als instantiebeheerder toont de *Catalogus* (en de
-SSO-migratiepagina) het blok *Catalogus vullen vanuit Nginx Proxy Manager*. Vul de beheer-URL
+SSO-migratiepagina) het blok *Catalogus vullen vanuit Nginx Proxy Manager*; hetzelfde formulier
+staat altijd bij *Integraties* > *Nginx Proxy Manager*, met *Verbinding testen* vóór je bewaart. Vul de beheer-URL
 (bv. `http://192.168.10.5:81`), het e-mailadres en het wachtwoord van het account uit stap 1 in.
 VaultX probeert eerst aan te melden (bij een fout wordt er niets bewaard), maakt zo nodig de
 organisatie *Thuis*, bewaart de koppeling als *NPM* en synchroniseert meteen. Daarna houdt de
@@ -68,8 +75,12 @@ curl -X POST https://vaultx.jouwdomein.be/api/v1/organizations/$ORG/npm-connecti
 - Een koppeling hoort bij één organisatie. Eigenaars en beheerders van die
   organisatie beheren ze; gewone leden zien de koppeling en de catalogus.
 
-Daarna **Nu synchroniseren**. Elke actieve koppeling wordt ook automatisch
-ingelezen, standaard elke 15 minuten (`VAULTX_NPM_SYNC_INTERVAL_MINUTES`, 0 = uit).
+Daarna **Nu opnieuw uitlezen** (op de pagina NPM, de koppeling zelf of bij
+*Integraties*). Naast de knop staat de laatste keer uitlezen: tijdstip, resultaat
+of foutmelding. Geeft NPM 0 proxy hosts terug, dan mag het NPM-account ze
+waarschijnlijk niet zien: zet in NPM *Proxy Hosts* op *Alle items, Bekijken* en
+lees opnieuw uit; je hoeft niet op het volgende interval te wachten. Elke actieve
+koppeling wordt ook automatisch ingelezen, standaard elke 15 minuten (`VAULTX_NPM_SYNC_INTERVAL_MINUTES`, 0 = uit).
 Met meerdere VaultX-nodes is dat veilig: een databaselock per koppeling
 voorkomt dubbel werk.
 

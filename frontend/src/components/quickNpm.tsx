@@ -21,7 +21,20 @@ interface SetupResult {
   sync: { hosts_total: number; applications_created: number; npm_version: string | null };
 }
 
-export function QuickNpmSetup() {
+/** Aanbevolen: een apart NPM-account voor VaultX, zonder tweestapsverificatie. */
+export function NpmAccountHint() {
+  return (
+    <div className="info-box small">
+      <strong>Gebruik een apart NPM-account voor VaultX</strong>, zonder tweestapsverificatie (VaultX meldt zich
+      aan zonder code). In NPM: <em>Users</em> &gt; <em>Add User</em>, bv. <code>vaultx@…</code>, geen beheerder.
+      Om enkel de catalogus te vullen volstaat bij <em>Permissions</em>: zichtbaarheid <em>All Items</em> en{" "}
+      <em>View</em> voor Proxy Hosts (alleen-lezen). Voor Beschermen met Authentik, App publiceren en NPM beheren
+      heeft dat account <em>Manage</em> nodig op de onderdelen die je VaultX laat wijzigen.
+    </div>
+  );
+}
+
+export function QuickNpmSetup({ always = false, title }: { always?: boolean; title?: string }) {
   const qc = useQueryClient();
   const status = useQuery({ queryKey: ["setup"], queryFn: () => api.get<SetupStatus>("/api/v1/setup/status") });
   const [url, setUrl] = useState("http://");
@@ -29,6 +42,17 @@ export function QuickNpmSetup() {
   const [secret, setSecret] = useState("");
   const [verifyTls, setVerifyTls] = useState(true);
   const [done, setDone] = useState<SetupResult | null>(null);
+  const [tested, setTested] = useState<{ ok: boolean; message: string } | null>(null);
+  const test = useMutation({
+    mutationFn: () =>
+      api.post<{ ok: boolean; message: string }>("/api/v1/integrations/npm/test", {
+        base_url: url,
+        identity,
+        secret,
+        verify_tls: verifyTls,
+      }),
+    onSuccess: setTested,
+  });
 
   const go = useMutation({
     mutationFn: () =>
@@ -57,14 +81,15 @@ export function QuickNpmSetup() {
         </p>
       </Card>
     );
-  if (!s?.can_setup || s.npm_connections > 0) return null;
+  if (!s?.can_setup || (s.npm_connections > 0 && !always)) return null;
   return (
-    <Card title="Catalogus vullen vanuit Nginx Proxy Manager">
+    <Card title={title ?? "Catalogus vullen vanuit Nginx Proxy Manager"}>
       <p className="muted small" style={{ marginTop: 0 }}>
         De catalogus is leeg omdat VaultX nog niet met NPM gekoppeld is. Vul de beheer-URL van NPM en een NPM-account
         in; VaultX leest dan alle proxy hosts in en maakt er apps van. Er wordt niets in NPM gewijzigd.
         {s.organizations === 0 && ' Er is nog geen organisatie: VaultX maakt "Thuis" aan.'}
       </p>
+      <NpmAccountHint />
       <form
         className="form"
         style={{ maxWidth: 520 }}
@@ -97,8 +122,17 @@ export function QuickNpmSetup() {
             van NPM controleren (uitzetten bij een zelfondertekend certificaat)
           </label>
         )}
-        <ErrorBox error={go.error} />
-        <div className="form-actions">
+        <ErrorBox error={go.error ?? test.error} />
+        {tested && <div className={tested.ok ? "info-box small" : "error-box small"}>{tested.message}</div>}
+        <div className="form-actions row">
+          <button
+            type="button"
+            className="btn"
+            disabled={test.isPending || !identity || !secret}
+            onClick={() => test.mutate()}
+          >
+            {test.isPending ? "Bezig…" : "Verbinding testen"}
+          </button>
           <button className="btn btn-primary" disabled={go.isPending}>
             {go.isPending ? "NPM uitlezen…" : "Koppelen en catalogus vullen"}
           </button>

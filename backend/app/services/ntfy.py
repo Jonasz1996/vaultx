@@ -46,10 +46,12 @@ async def send(
     if secret:
         headers["Authorization"] = f"Bearer {secret}"
     try:
-        async with httpx.AsyncClient(timeout=10.0, transport=transport) as client:
+        async with httpx.AsyncClient(timeout=8.0, transport=transport) as client:
             r = await client.post(target, content=message.encode(), headers=headers)
+    except httpx.TimeoutException as exc:
+        raise NtfyError(f"Geen verbinding met {target} (time-out)") from exc
     except httpx.HTTPError as exc:
-        raise NtfyError(f"ntfy niet bereikbaar: {type(exc).__name__}") from exc
+        raise NtfyError(f"Geen verbinding met {target} ({type(exc).__name__})") from exc
     if r.status_code >= 400:
         raise NtfyError(f"ntfy antwoordde {r.status_code}")
 
