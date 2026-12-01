@@ -6,6 +6,38 @@ het PR-nummer en blijven staan; is de lijst op, dan komt er een nieuwe ronde van
 
 Status: `[ ]` open, `[~]` bezig, `[x]` klaar (PR).
 
+## Ronde 4 (1/12, na bestand-Sends en noodtoegang overnemen)
+
+Volgorde: eerst wat zonder risico meteen helpt (opruimen, laadtijd, controles), dan gebruiksgemak,
+dan de grote Bitwarden-functies.
+
+38. [x] (#115) **Prullenbak automatisch legen**: items die langer dan `VAULTX_VAULT_TRASH_DAYS` in de
+    prullenbak liggen definitief weg, met bijlagen en audit. Standaard uit (Bitwarden: 30 dagen),
+    want na het incident van 23/11 wil je niets stil kwijt.
+39. [ ] **Webinterface sneller laden**: zware bibliotheken (diagrammen, Argon2) pas laden als een
+    pagina ze nodig heeft; de waarschuwing over de bundelgrootte bij `npm run build` weg.
+40. [ ] **Toegankelijkheid**: axe-core in de rooktest van alle pagina's; ernstige fouten (labels,
+    contrast, knoppen zonder naam) oplossen.
+41. [ ] **Index op elke foreign key**: een test die ontbrekende indexen vindt en een migratie voor wat
+    ontbreekt (verwijderen van gebruikers en organisaties blijft zo snel).
+42. [ ] **CSP-overtredingen melden**: de browser rapporteert ze aan VaultX (`report-to`), ze komen
+    beperkt in de audit; zo valt een kapotte of aangevallen pagina op.
+43. [ ] **Contract voor ClusterForge vastleggen**: JSON-schema's van `doctor --json`,
+    `verify-backup --json` en `/api/v1/health/details` in de repo, met een test, zodat een
+    ClusterForge-taak niet stil breekt.
+44. [ ] **Beveiligingsmeldingen in de kluis**: nieuw apparaat aangemeld, reeks mislukte pogingen,
+    noodtoegang aangevraagd of overgenomen: bovenaan *Mijn kluis*, zonder e-mail.
+45. [ ] **Bulkacties in de webkluis**: meerdere items tegelijk naar een map, de prullenbak of een
+    gedeelde kluis.
+46. [ ] **Aan de slag**: checklist voor een nieuwe gebruiker (kluis activeren, extensie koppelen,
+    tweestapsverificatie, noodtoegang) en `docs/aan-de-slag.md`.
+47. [ ] **Docs nalopen**: verouderde "nog niet"-zinnen en fase-verwijzingen weg, een index
+    `docs/README.md`.
+48. [ ] **Sleutelrotatie van de user key**: nieuwe user key, alles opnieuw versleuteld in de browser
+    (items, mappen, Sends, noodtoegang, lidmaatschappen), zoals Bitwarden "Rotate encryption key".
+49. [ ] **Inloggen in de Bitwarden-apps via Authentik** ("Enterprise single sign-on"); het master
+    password blijft nodig om te ontgrendelen.
+
 ## Ronde 3 (1/12, na Send en noodtoegang)
 
 Volgorde: klein en meteen nuttig eerst (prestaties, veiligheid, updates via ClusterForge), daarna

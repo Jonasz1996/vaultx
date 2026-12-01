@@ -22,6 +22,7 @@ Migraties volgen elkaar op: 0019 → 0037. Een PR zonder migratie vraagt na de u
 
 | PR | Wat | Migratie | Bij de update |
 |----|-----|----------|---------------|
+| #115 | Prullenbak van de kluis automatisch legen (`VAULTX_VAULT_TRASH_DAYS`, standaard uit) en `purge-trash`, met een bewaarde versie per item ([docs/bitwarden.md](docs/bitwarden.md#prullenbak-automatisch-legen)) | | Optioneel `VAULTX_VAULT_TRASH_DAYS=30` |
 | #114 | Noodtoegang **overnemen**: na goedkeuring zet de vertrouwde persoon een nieuw master password, als de eigenaar dat toestond ([docs/bitwarden.md](docs/bitwarden.md#noodtoegang)) | 0037 | |
 | #113 | Bestanden via Send: in de webkluis, de apps en de CLI, met dezelfde grenzen als bijlagen ([docs/bitwarden.md](docs/bitwarden.md#send-tekst-of-bestand-delen-via-een-link)) | 0036 | nginx-template in ClusterForge: uploadgrootte ook voor `/api/sends/<id>/file/` |
 | #112 | Handleiding VaultX met ClusterForge (updaten, terugdraaien, back-up controleren en terugzetten) en een nachtelijke controle van de back-up ([docs/clusterforge.md](docs/clusterforge.md)) | | |
