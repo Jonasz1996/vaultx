@@ -46,4 +46,9 @@ Wil je ook op `vaultx.jbogaert.be` vanuit huis met je wachtwoord inloggen (split
 `/etc/vaultx/nginx-realip.conf` dan best tot het IP van NPM. Zonder die instelling werkt
 wachtwoordlogin thuis via het LAN-IP.
 
+`X-Forwarded-Proto` (http of https) gelooft de nginx van VaultX enkel als het verzoek via een
+adres uit `set_real_ip_from` kwam. Wie rechtstreeks op de node verbindt en zelf
+`X-Forwarded-Proto: https` meestuurt, krijgt het echte schema. Een test in CI (job *docker*)
+controleert dat.
+
 Uitzetten (oude gedrag): `VAULTX_PASSWORD_LOGIN_LAN_ONLY=false`.

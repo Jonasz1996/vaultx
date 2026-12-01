@@ -512,6 +512,22 @@ jobs:
               nginx -t && nginx
               echo | openssl s_client -connect 127.0.0.1:443 2>/dev/null | grep -q "BEGIN CERTIFICATE"
               echo "https op 443 antwoordt"'
+      - name: X-Forwarded-Proto enkel van een vertrouwde proxy
+        run: |
+          {
+            sed -n '/^map "\$realip_remote_addr/,/^}/p; /^map "\$vaultx_via_proxy/,/^}/p' deploy/debian/nginx-vaultx.conf
+            cat <<'CONF'
+          server { listen 8081; set_real_ip_from 10.9.9.9; real_ip_header X-Forwarded-For; return 200 "$vaultx_proto"; }
+          server { listen 8082; set_real_ip_from 127.0.0.1; real_ip_header X-Forwarded-For; return 200 "$vaultx_proto"; }
+          CONF
+          } > /tmp/proto.conf
+          cat /tmp/proto.conf
+          docker run --rm -v /tmp/proto.conf:/etc/nginx/conf.d/default.conf:ro docker.io/library/nginx:1.29-alpine sh -ec '
+            nginx
+            spoof=$(wget -qO- --header "X-Forwarded-Proto: https" --header "X-Forwarded-For: 1.2.3.4" http://127.0.0.1:8081/)
+            proxied=$(wget -qO- --header "X-Forwarded-Proto: https" --header "X-Forwarded-For: 1.2.3.4" http://127.0.0.1:8082/)
+            echo "rechtstreeks: $spoof, via vertrouwde proxy: $proxied"
+            test "$spoof" = http && test "$proxied" = https'
 
   deploy-scripts:
     runs-on: ubuntu-latest

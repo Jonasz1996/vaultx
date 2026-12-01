@@ -6,10 +6,16 @@ upstream vaultx_backend {
     keepalive 16;
 }
 
-# NPM zet X-Forwarded-Proto; zonder proxy ervoor valt het terug op het eigen schema.
-map $http_x_forwarded_proto $vaultx_proto {
-    default $http_x_forwarded_proto;
-    ""      $scheme;
+# NPM zet X-Forwarded-Proto. Enkel geloven als het verzoek via een vertrouwde proxy kwam: dan heeft
+# real_ip het adres vervangen ($remote_addr verschilt van het echte peer-adres). Een client die
+# rechtstreeks verbindt en zelf X-Forwarded-Proto meestuurt, krijgt het eigen schema.
+map "$realip_remote_addr $remote_addr" $vaultx_via_proxy {
+    default        1;
+    "~^(\S+) \1$"  0;
+}
+map "$vaultx_via_proxy:$http_x_forwarded_proto" $vaultx_proto {
+    default        $scheme;
+    "~^1:(https?)$" $1;
 }
 
 # WebSocket-upgrade voor de notificatie-hub (live sync); gewone requests houden keepalive.
