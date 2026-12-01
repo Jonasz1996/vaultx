@@ -1,4 +1,4 @@
-# Kluis voor Bitwarden®-clients (fase 2, uitgebreid in fase 9)
+# Kluis voor Bitwarden®-clients
 
 VaultX heeft een persoonlijke wachtwoordkluis die werkt met de officiële
 Bitwarden-apps, -browserextensies en -CLI. VaultX is niet verbonden met
@@ -367,7 +367,7 @@ kwartier lang, met `Retry-After`. Een tweede stap vragen of een verlopen refresh
 mee. De teller zit in het geheugen van de node; achter het VIP van ClusterForge is dat de actieve
 node. Het IP komt van NPM via `set_real_ip_from` (zie #84).
 
-## Importeren (fase 9)
+## Importeren
 
 Importeren werkt vanuit de apps zoals bij Bitwarden: in de browserextensie of
 desktopapp via *Importeren*, of met de CLI:
@@ -381,7 +381,7 @@ De app versleutelt alles vóór het verzenden; VaultX bewaart de items en mappen
 één keer (alles of niets). Een import van een paar duizend items gaat in één verzoek;
 nginx laat daarvoor tot 110 MB door op `/api/ciphers/import`.
 
-## Websitepictogrammen (fase 9)
+## Websitepictogrammen
 
 De apps tonen naast elk item het pictogram van de website. VaultX haalt het zelf
 op (`/icons/<domein>/icon.png`), dus geen externe dienst ziet welke sites in je
@@ -396,7 +396,7 @@ kluis staan. Ter bescherming van je netwerk:
 VaultX maakt geen uitgaande verbindingen). De backend heeft wel uitgaande toegang
 op poort 80/443 nodig.
 
-## Bijlagen (fase 9)
+## Bijlagen
 
 Bijlagen toevoegen, openen en verwijderen werkt in alle apps en in de CLI
 (`bw create attachment --file ... --itemid ...`). De app versleutelt het bestand
@@ -413,7 +413,7 @@ Wie een eigen nginx-site gebruikt, moet de location voor
 `^/api/ciphers/(import$|[^/]+/attachment)` met `client_max_body_size 110m`
 overnemen uit `deploy/debian/nginx-vaultx.conf` (`update.sh` doet dat zelf).
 
-## Tweestapsverificatie (fase 9)
+## Tweestapsverificatie
 
 Op **Mijn kluis → Tweestapsverificatie**: master password invullen, de QR-code
 scannen met een authenticator-app (Aegis, 2FAS, Google Authenticator, Bitwarden
@@ -477,7 +477,7 @@ sleutels weg. Foute antwoorden van een sleutel tellen mee voor de vergrendeling.
 VaultX bewaart per sleutel enkel de publieke sleutel en de teller. Elke challenge is
 ondertekend met `VAULTX_SECRET_KEY`, geldt 5 minuten en werkt maar één keer.
 
-## Master password wijzigen (fase 9)
+## Master password wijzigen
 
 Op **Mijn kluis → Master password wijzigen**. Je browser pakt je sleutel opnieuw in
 met het nieuwe wachtwoord; je items, mappen, bijlagen en notities blijven gewoon
@@ -489,7 +489,7 @@ opnieuw in met het nieuwe wachtwoord.
 Argon2id draait in de browser als WebAssembly; daarom staat `'wasm-unsafe-eval'`
 in de Content-Security-Policy (dat laat geen JavaScript-`eval` toe).
 
-## Live synchronisatie (fase 9)
+## Live synchronisatie
 
 Wijzig je een item in de ene app, dan staat het meteen in de andere. De
 desktop-app, de browserextensie en de webkluis houden daarvoor een WebSocket open
@@ -523,7 +523,8 @@ openen, na ontgrendelen en periodiek.
 
 Niemand kan het herstellen, ook een beheerder niet. Op **Mijn kluis** kan je de
 kluis verwijderen en opnieuw activeren; alle items gaan dan verloren en alle
-apparaten worden afgemeld.
+apparaten worden afgemeld. Had je [noodtoegang](#noodtoegang) met *overnemen* ingesteld, dan kan je
+vertrouwde persoon een nieuw master password zetten en blijven je items behouden.
 
 ## Bekende beperkingen van deze versie
 
@@ -535,6 +536,8 @@ Bewust nog niet gebouwd, in deze volgorde voorgesteld:
 3. Live meldingen op iPhone en Android (vereist de pushrelay van Bitwarden).
 4. Bitwarden-**v2-accounts** (COSE, signing keys, security state): het datamodel
    heeft er al een kolom voor, de endpoints nog niet.
+5. Inloggen in de Bitwarden-apps via Authentik ("Enterprise single sign-on"); het master password
+   blijft dan nodig om te ontgrendelen.
 
 ## Compatibiliteit bijhouden
 

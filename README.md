@@ -1,16 +1,12 @@
 # VaultX
 
 Self-hosted wachtwoord- en secretsplatform met Authentik als identiteitsbron
-en Nginx Proxy Manager-integratie. Deze repository bevat **phase-0** (de
-fundering), **fase 1** (NPM-connector en applicatiecatalogus), **fase 2**
-(een persoonlijke kluis voor de officiële Bitwarden®-clients), **fase 3**
-(Authentik-bescherming zetten in NPM), **fase 4** (ook de Authentik-kant
-automatisch aanmaken), **fase 5** (automatische login: wie al bij Authentik
-is aangemeld, komt meteen in de app), **fase 6** (app publiceren), **fase 7**
-(versleutelde notities zoals in Obsidian), **fase 8** (inloggen met een
-gewoon account, naast Authentik), **fase 9** (wat de Bitwarden-apps nog
-misten tegenover Bitwarden en Vaultwarden) en **fase 10** (links bewaren zoals
-in Linkwarden).
+en Nginx Proxy Manager-integratie: een kluis voor de officiële Bitwarden®-apps
+(met gedeelde kluizen, Sends en noodtoegang), versleutelde notities en links,
+en het beheer van NPM en Authentik voor je homelab vanuit één plek.
+
+Alle handleidingen: [docs/README.md](docs/README.md). Nieuw? Begin met
+[docs/aan-de-slag.md](docs/aan-de-slag.md).
 
 **SSO-migratie (homelab naar Authentik)**
 
@@ -47,7 +43,7 @@ in Linkwarden).
 - `GET /api/v1/stats` met een persoonlijke API-sleutel: aantal kluisitems per soort, ingelogde toestellen, sessies, gebruikers, apps uit NPM, links en logins van de laatste 24 uur. Enkel tellingen, nooit inhoud; de sleutel kan niets wijzigen en werkt nergens anders
 - Sleutels aanmaken en intrekken op je eigen account, met "laatst gebruikt"; CORS voor je dashboard via `VAULTX_DASHBOARD_ORIGINS`. Zie [docs/dashboard-api.md](docs/dashboard-api.md)
 
-**Fase 10 (eerste deel)**
+**Links (zoals Linkwarden)**
 
 - "Links" in het menu: bladwijzers met titel, beschrijving en tags, in geneste collecties met een kleur, vastpinnen, zoeken (ook in de tekst van gearchiveerde pagina's) en filteren op collectie of tag, tags hernoemen en samenvoegen, export als JSON
 - Importeren uit de Linkwarden-export (JSON) en uit de bladwijzers van Edge, Chrome of Firefox (HTML), of rechtstreeks uit een Linkwarden-database met `python -m app.cli import-linkwarden`, inclusief de screenshots, pdf's, leesbare versies en volledige pagina's die Linkwarden al had gemaakt. Opnieuw importeren vult aan zonder dubbels
@@ -58,7 +54,7 @@ in Linkwarden).
 - Je items bekijken en bewerken op Mijn kluis, zoals de webkluis van Vaultwarden: zoeken, mappen, favorieten, logins, notities, kaarten en identiteiten, wachtwoordgenerator, live TOTP-codes, eigen velden, bijlagen en prullenbak
 - Alles wordt in de browser ont- en versleuteld, in hetzelfde formaat als de Bitwarden-apps; tweestapsverificatie en de apparatenlijst gelden ook hier. Zie [docs/bitwarden.md](docs/bitwarden.md#webkluis-in-vaultx)
 
-**Fase 9**
+**Kluis: import, bijlagen, tweestapsverificatie en live sync**
 
 - Importeren vanuit de Bitwarden-apps en `bw import` (bv. je Vaultwarden-export), met mappen
 - Bijlagen bij items (tot 100 MB per bestand), versleuteld door de app
@@ -68,14 +64,14 @@ in Linkwarden).
 - Live synchronisatie: een wijziging in de ene app staat meteen in de andere (desktop, browserextensie, webkluis); afmelden of deactiveren sluit de app meteen af. Zet in NPM "Websockets Support" aan op de VaultX-host
 - Alles getest met de echte Bitwarden CLI 2026.9.1 in CI. Zie [docs/bitwarden.md](docs/bitwarden.md)
 
-**Fase 8**
+**Gewone accounts naast Authentik**
 
 - Inloggen met gebruikersnaam (of e-mail) en een VaultX-wachtwoord, naast "Inloggen met Authentik"
 - Een beheerder maakt gewone accounts aan (geen open registratie), kan ze beheerder maken, en kan ook een Authentik-account een wachtwoord geven: hetzelfde account en dezelfde kluis, met beide logins
 - Argon2id, tijdelijke vergrendeling na 5 foute wachtwoorden, alles in de auditlog; noodtoegang vanaf de commandolijn als Authentik plat ligt
 - Getest in Chromium (ook in CI). Zie [docs/accounts.md](docs/accounts.md)
 
-**Fase 7**
+**Notities (zoals Obsidian)**
 
 - "Notities" in het menu: Markdown-notities met [[wikilinks]], backlinks, niet-gelinkte vermeldingen, #tags (ook genest), eigenschappen (frontmatter), callouts, taken, voetnoten, wiskunde, Mermaid-diagrammen, code-kleuren, ingesloten notities, canvassen (JSON Canvas zoals Obsidian), een grafiek, dagnotities, sjablonen, bladwijzers, snelkiezer (Ctrl+O) en zoeken
 - End-to-end versleuteld met de sleutel van je kluis: de browser ontgrendelt met je master password, de server ziet enkel versleutelde tekst; automatisch vergrendelen na 15 minuten
@@ -83,14 +79,14 @@ in Linkwarden).
 - Bijlagen: plak of sleep een afbeelding of bestand in een notitie (`![[foto.png]]`); inhoud en naam worden in de browser versleuteld (max. 25 MB per bestand, 1 GB per gebruiker)
 - Getest in Chromium (ook in CI), inclusief controle dat PostgreSQL geen klare tekst bevat. Zie [docs/notes.md](docs/notes.md)
 
-**Fase 5**
+**Automatische login via Authentik (OIDC)**
 
 - Per app in de catalogus "Automatische login inrichten": VaultX maakt in Authentik een OIDC-provider, applicatie en groepsbindingen voor de app
 - VaultX koppelt enkel met Authentik en NPM, niet met de app zelf: het toont issuer, client ID en secret om in de app in te vullen (elke app die OpenID Connect kent)
 - Voorbeeld vooraf, terugdraaien bij een fout, weghalen ruimt Authentik op; client secret versleuteld, opvragen staat in de auditlog
 - Getest tegen echte Authentik 2026.8.3 in de browser, met een test-app als OIDC-client: al aangemeld bij Authentik = meteen in de app (ook in CI). Zie [docs/autologin.md](docs/autologin.md)
 
-**Fase 4**
+**Authentik-kant automatisch aanmaken**
 
 - "Beschermen met Authentik" in één stap: VaultX maakt ook de proxy provider (forward auth), de applicatie en de outpost-toewijzing in Authentik aan
 - Toegang per host: leden van de organisatie, van één team, of alle Authentik-gebruikers, via de bestaande `vaultx:`-groepconventie
@@ -98,7 +94,7 @@ in Linkwarden).
 - Werkt met een Authentik-serviceaccount met beperkte rechten, geen superuser-token
 - Getest tegen echte Authentik 2026.8.3 en NPM 2.16.0, met aanmelden in de browser (ook in CI). Zie [docs/npm.md](docs/npm.md#6-authentik-kant-automatisch-aanmaken)
 
-**Fase 3**
+**Authentik-bescherming in NPM**
 
 - Per proxy host met één knop Authentik forward auth zetten of weghalen, volgens het officiële Authentik-patroon voor NPM
 - Eerst een voorbeeld: wat VaultX wijzigt, de config ervoor en erna, en wat het tegenhoudt (bv. "Satisfy Any", een eigen `location /`)
@@ -106,7 +102,7 @@ in Linkwarden).
 - Journaal van elke wijziging, en auditlog; schrijven staat standaard uit per koppeling
 - Getest tegen een echte NPM 2.16.0 (ook in CI). Zie [docs/npm.md](docs/npm.md#5-authentik-bescherming-zetten)
 
-**Fase 2**
+**Kluis voor de Bitwarden-apps**
 
 - Persoonlijke kluis per VaultX-gebruiker, te gebruiken met de officiële Bitwarden-apps, -extensies en -CLI
 - Activeren in VaultX zelf (na Authentik-login); de browser leidt de sleutels af, de server ziet nooit het master password
@@ -115,7 +111,7 @@ in Linkwarden).
 - Getest met Bitwarden CLI 2026.9.1 (ook in CI). Zie [docs/bitwarden.md](docs/bitwarden.md)
 - VaultX is niet verbonden met Bitwarden, Inc.
 
-**Fase 1**
+**NPM-connector en applicatiecatalogus**
 
 - NPM-connector: leest alle proxy hosts uit Nginx Proxy Manager, periodiek en op verzoek
 - Herkent Authentik forward auth, access lists, bekende applicaties en `vaultx.*`-labels in *Advanced*
@@ -123,7 +119,7 @@ in Linkwarden).
   en waarschuwingen zoals "Satisfy Any omzeilt Authentik"
 - Zie [docs/npm.md](docs/npm.md)
 
-**Phase-0**
+**Fundering**
 
 - Login/logout via Authentik (OIDC, PKCE, back-channel logout)
 - Gebruikers worden automatisch aangemaakt; beheerders en lidmaatschappen volgen de Authentik-groepen
@@ -133,9 +129,9 @@ in Linkwarden).
 - OpenAPI-documentatie op `/api/docs`
 - Docker Compose, en een handleiding voor een Debian-container zonder Docker
 
-**Nog niet**: gedeelde kluizen (organisaties en collecties), bijlagen in de
-Bitwarden-apps (bijlagen in notities bestaan wel), Sends, tweestapsverificatie
-voor de kluis en master password wijzigen.
+**Nog niet**: sleutelrotatie van de user key en inloggen in de Bitwarden-apps via Authentik
+(single sign-on); zie [BACKLOG.md](BACKLOG.md) en
+[docs/bitwarden.md](docs/bitwarden.md#bekende-beperkingen-van-deze-versie).
 
 ## Wijzigingen
 

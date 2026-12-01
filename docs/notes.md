@@ -1,4 +1,4 @@
-# Notities (fase 7)
+# Notities (zoals Obsidian)
 
 "Notities" in het menu is een Markdown-kennisbank in je persoonlijke kluis, met
 de functies die je van Obsidian kent. Alles is end-to-end versleuteld met de
@@ -127,14 +127,12 @@ Zoals de Obsidian-plugin **Tasks**: taken blijven gewone Markdown-regels in je n
 
 Alles gebeurt in de browser: de server ziet ook de taken enkel versleuteld.
 
-## Nog niet (latere fases)
+## Nog niet
 
 - Notities delen met een team of organisatie (vraagt organisatiesleutels, zie
   "Gedeelde kluizen")
 - Dataview-achtige queries
 - Notities in de Bitwarden-apps of offline op je telefoon
-- Ontgrendelen in de browser met Argon2id (enkel PBKDF2 nu; VaultX activeert
-  kluizen met PBKDF2)
 
 ## API
 

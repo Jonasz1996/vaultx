@@ -31,7 +31,7 @@ dan de grote Bitwarden-functies.
     gedeelde kluis.
 46. [x] (#123) **Aan de slag**: checklist voor een nieuwe gebruiker (kluis activeren, extensie koppelen,
     tweestapsverificatie, noodtoegang) en `docs/aan-de-slag.md`.
-47. [ ] **Docs nalopen**: verouderde "nog niet"-zinnen en fase-verwijzingen weg, een index
+47. [x] (#124) **Docs nalopen**: verouderde "nog niet"-zinnen en fase-verwijzingen weg, een index
     `docs/README.md`.
 48. [ ] **Sleutelrotatie van de user key**: nieuwe user key, alles opnieuw versleuteld in de browser
     (items, mappen, Sends, noodtoegang, lidmaatschappen), zoals Bitwarden "Rotate encryption key".

@@ -1,4 +1,4 @@
-# Automatische login (fase 5)
+# Automatische login via Authentik (OIDC)
 
 Het hoofdscenario uit de opdracht: een gebruiker die al bij Authentik is
 aangemeld, opent een app achter NPM (bv. `https://grafana.example.be`) en zit er
@@ -26,7 +26,7 @@ Na *Automatische login inrichten* → *Voorbeeld bekijken* → *Inrichten*:
    - een applicatie `vaultx-login-<domein>`, met de app-URL als startpagina;
    - groepsbindingen voor wie zich mag aanmelden: de leden van de organisatie,
      van één team, of iedereen (dezelfde `vaultx:`-groepconventie als in
-     [docs/authentik.md](authentik.md) en fase 4). "Iedereen" kan enkel een
+     [docs/authentik.md](authentik.md)). "Iedereen" kan enkel een
      instantiebeheerder kiezen.
 
    Redirect URI's van een organisatiebeheerder moeten naar een domein van de app
@@ -82,7 +82,7 @@ Authentik stuurt `preferred_username`, `email`, `name` en `groups` mee; met de
    mee en hoeft het niet terug te lezen (Authentik toont het secret niet aan
    een account zonder dat recht).
 2. **Op de VaultX-server**:
-   - `VAULTX_AUTHENTIK_API_TOKEN` zoals in fase 4;
+   - `VAULTX_AUTHENTIK_API_TOKEN` zoals in [npm.md](npm.md#6-authentik-kant-automatisch-aanmaken);
    - `VAULTX_AUTHENTIK_PUBLIC_URL`: de URL van Authentik zoals browsers en apps
      hem gebruiken (komt in de instellingen voor de app). Leeg = scheme en host
      van `VAULTX_OIDC_ISSUER`, wat meestal klopt;
@@ -92,7 +92,7 @@ Authentik stuurt `preferred_username`, `email`, `name` en `groups` mee; met de
    userinfo-URL). Sommige apps weigeren een gebruiker zonder e-mailadres: geef
    gebruikers een e-mailadres in Authentik.
 
-## 4. Samen met "Beschermen met Authentik" (fase 3 en 4)
+## 4. Samen met "Beschermen met Authentik"
 
 Staat de host ook achter Authentik forward auth, dan werkt het nog steeds: de
 gebruiker heeft al een Authentik-sessie, dus de outpost laat door en de app
