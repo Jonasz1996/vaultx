@@ -511,6 +511,8 @@ jobs:
       - name: Unittests (vitest; crypto-vectoren, XSS in markdown, taken, wachtwoordgezondheid)
         run: npm test
       - run: npm run build
+      - name: Grootte van de download bewaken (eerste download, Notities, kluis)
+        run: npm run budget
 
   docker:
     runs-on: ubuntu-latest

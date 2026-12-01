@@ -30,5 +30,8 @@ export default defineConfig({
   build: {
     outDir: "dist",
     sourcemap: false,
+    // Mermaid brengt grote diagrammotoren mee (elk, cytoscape) die enkel laden als een notitie zo'n
+    // diagram bevat. Wat echt telt, de eerste download en de pagina's, bewaakt `npm run budget`.
+    chunkSizeWarningLimit: 1600,
   },
 });

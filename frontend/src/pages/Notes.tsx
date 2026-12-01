@@ -7,6 +7,7 @@ import { Card, ErrorBox, Loading, PageHeader } from "../components/ui";
 import { CanvasView } from "../notes/Canvas";
 import { serializeCanvas } from "../notes/canvas";
 import { useDiagrams } from "../notes/diagrams";
+import { useExtras } from "../notes/extras";
 import { Editor, type EditorHandle, type Suggestion } from "../notes/Editor";
 import { baseName, isImage, mimeOf, useNoteFiles, type NoteFile } from "../notes/files";
 import { GraphView } from "../notes/Graph";
@@ -219,6 +220,7 @@ function Workspace({ userKey }: { userKey: UserKey }) {
   );
   const { find: findFile, dataUrl, request: requestFile, broken: brokenFile, loaded: filesLoaded } = files;
   const { get: getDiagram, request: requestDiagram, version: diagramsDrawn } = diagrams;
+  const extrasReady = useExtras();
   const ctx: RenderContext = useMemo(
     () => ({
       index,
@@ -227,8 +229,9 @@ function Workspace({ userKey }: { userKey: UserKey }) {
       diagrams: { get: getDiagram, request: requestDiagram },
       tasks: (source: string) => runQuery(tasksRef.current, source, isoDate()),
     }),
-    // filesLoaded en diagramsDrawn: opnieuw renderen zodra een afbeelding of diagram klaar is
-    [index, apps, findFile, dataUrl, requestFile, brokenFile, filesLoaded, getDiagram, requestDiagram, diagramsDrawn],
+    // filesLoaded, diagramsDrawn en extrasReady: opnieuw renderen zodra een afbeelding, diagram of
+    // wiskunde en code-kleuren klaar zijn
+    [index, apps, findFile, dataUrl, requestFile, brokenFile, filesLoaded, getDiagram, requestDiagram, diagramsDrawn, extrasReady],
   );
 
   const flash = useCallback((msg: string) => {

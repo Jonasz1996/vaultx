@@ -4,11 +4,10 @@
 // klikt. Alles gaat door DOMPurify.
 
 import DOMPurify from "dompurify";
-import katex from "katex";
 import { Marked, type Tokens } from "marked";
 import markedFootnote from "marked-footnote";
 import type { DiagramResolver } from "./diagrams";
-import { highlight } from "./highlight";
+import { loadedExtras, loadExtras } from "./extras";
 import type { QueryResult, Task } from "./tasks";
 import {
   appLinkName,
@@ -148,6 +147,11 @@ function embedHtml(inner: string, ctx: RenderContext): string {
 
 /** Wiskunde als MathML: de browser zet het zelf op, zonder stylesheet of inline stijlen. */
 function mathHtml(tex: string, display: boolean): string {
+  const { katex } = loadedExtras();
+  if (!katex) {
+    void loadExtras().catch(() => {});
+    return `<code class="math-source">${esc(tex)}</code>`;
+  }
   return katex.renderToString(tex, { output: "mathml", displayMode: display, throwOnError: false, strict: "ignore", trust: false });
 }
 
@@ -193,7 +197,9 @@ function codeHtml(text: string, lang: string | undefined, ctx: RenderContext): s
   }
   if (l.toLowerCase() === "tasks" && ctx.tasks) return tasksHtml(ctx.tasks(text));
   if (l.toLowerCase() === "math" || l.toLowerCase() === "latex") return `<div class="math-block">${mathHtml(text, true)}</div>`;
-  const colored = highlight(text, l);
+  const { highlight } = loadedExtras();
+  if (!highlight) void loadExtras().catch(() => {});
+  const colored = highlight ? highlight(text, l) : null;
   const label = l ? `<span class="code-lang">${esc(l)}</span>` : "";
   return `<div class="code-block">${label}<button type="button" class="code-copy" title="Kopiëren">Kopiëren</button><pre><code class="hljs${l ? ` language-${esc(l)}` : ""}">${colored ?? esc(text)}</code></pre></div>\n`;
 }

@@ -9,7 +9,8 @@
     "typecheck": "tsc --noEmit",
     "preview": "vite preview",
     "test": "vitest run",
-    "lint": "oxlint src"
+    "lint": "oxlint src",
+    "budget": "node scripts/bundle-budget.mjs"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.108.4",
