@@ -1,0 +1,288 @@
+"""Integratie-instellingen in VaultX zelf (Instellingen > Integraties).
+
+Een beheerder zet hier de Authentik-API (URL en token), ntfy en HIBP, zonder env-bestand of
+ClusterForge. De waarden staan versleuteld (AES-GCM met VAULTX_SECRET_KEY) in de tabel
+``integration_settings`` en winnen van de env-variabele met dezelfde naam; zonder rij geldt de
+env-variabele (fallback). Elke node leest de tabel opnieuw na VAULTX_INTEGRATION_REFRESH_SECONDS,
+en de node die opslaat meteen.
+
+Technisch: de waarden komen als attributen op het Settings-object, zodat alle bestaande code
+(``settings.authentik_api_token`` enz.) ze zonder wijziging gebruikt.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import time
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from typing import Any
+from urllib.parse import urlsplit
+from uuid import UUID
+
+from pydantic import SecretStr
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.config import Settings
+from app.core.errors import InvalidOperationError
+from app.core.security import open_secret, seal_secret
+from app.models import IntegrationSetting
+from app.services.audit import AuditService
+from app.services.principal import Actor
+
+log = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class FieldDef:
+    key: str
+    group: str
+    label: str
+    kind: str  # url | secret | bool
+    help: str = ""
+
+
+GROUPS: dict[str, str] = {
+    "authentik": "Authentik-API",
+    "ntfy": "Meldingen via ntfy",
+    "hibp": "Have I Been Pwned",
+}
+
+FIELDS: tuple[FieldDef, ...] = (
+    FieldDef(
+        "authentik_api_url",
+        "authentik",
+        "URL van Authentik",
+        "url",
+        "Bv. https://authentik.jbogaert.be. Leeg = scheme en host van de OIDC-issuer.",
+    ),
+    FieldDef(
+        "authentik_api_token",
+        "authentik",
+        "API-token",
+        "secret",
+        "Token van een serviceaccount (Directory > Tokens and App passwords, intent API). "
+        "Nodig voor de SSO-migratie, Beschermen met Authentik en de LDAP-outpost.",
+    ),
+    FieldDef(
+        "authentik_public_url",
+        "authentik",
+        "Publieke URL",
+        "url",
+        "Zoals browsers en apps Authentik bereiken. Leeg = zoals de URL hierboven.",
+    ),
+    FieldDef("authentik_verify_tls", "authentik", "TLS-certificaat controleren", "bool"),
+    FieldDef(
+        "ntfy_url",
+        "ntfy",
+        "Topic-URL",
+        "url",
+        "Bv. https://ntfy.sh/mijn-geheim-topic of https://ntfy.jbogaert.be/vaultx.",
+    ),
+    FieldDef("ntfy_token", "ntfy", "Access token", "secret", "Enkel als je ntfy-server een token vraagt."),
+    FieldDef(
+        "hibp_enabled",
+        "hibp",
+        "Gelekte wachtwoorden opzoeken",
+        "bool",
+        "Wachtwoordgezondheid vraagt api.pwnedpasswords.com (enkel 5 tekens van de hash).",
+    ),
+)
+BY_KEY = {f.key: f for f in FIELDS}
+
+# Waarde van elk attribuut vóór VaultX er een databasewaarde op zette (de env-variabele of de
+# standaard), en welke sleutels nu uit de database komen.
+_env_values: dict[str, Any] = {}
+_applied: set[str] = set()
+_loaded_at: float = 0.0
+
+
+def _context(key: str) -> str:
+    return f"integration:{key}"
+
+
+def env_value(settings: Settings, key: str) -> Any:
+    return _env_values[key] if key in _applied else getattr(settings, key)
+
+
+def _apply(settings: Settings, values: dict[str, Any]) -> None:
+    for key in list(_applied - values.keys()):
+        setattr(settings, key, _env_values.pop(key))
+        _applied.discard(key)
+    for key, value in values.items():
+        if key not in _applied:
+            _env_values[key] = getattr(settings, key)
+            _applied.add(key)
+        setattr(settings, key, value)
+
+
+def _decode(fd: FieldDef, raw: Any) -> Any:
+    if fd.kind == "secret":
+        return SecretStr(raw) if raw else None
+    if fd.kind == "bool":
+        return bool(raw)
+    return raw or None
+
+
+async def load(db: AsyncSession, settings: Settings) -> None:
+    """De databasewaarden op het Settings-object zetten (en verwijderde terugzetten)."""
+    global _loaded_at
+    rows = (await db.execute(select(IntegrationSetting))).scalars().all()
+    master = settings.secret_key.get_secret_value()
+    values: dict[str, Any] = {}
+    for row in rows:
+        fd = BY_KEY.get(row.key)
+        if fd is None:
+            continue
+        try:
+            raw = json.loads(open_secret(master, row.value_ciphertext, _context(row.key)))
+        except Exception:  # noqa: BLE001 - InvalidTag: andere VAULTX_SECRET_KEY
+            log.warning("Integratie-instelling %s niet te ontsleutelen (andere VAULTX_SECRET_KEY?)", row.key)
+            continue
+        values[row.key] = _decode(fd, raw)
+    _apply(settings, values)
+    _loaded_at = time.monotonic()
+
+
+def due(settings: Settings) -> bool:
+    return time.monotonic() - _loaded_at >= settings.integration_refresh_seconds
+
+
+def _clean(fd: FieldDef, value: Any) -> Any:
+    if fd.kind == "bool":
+        if not isinstance(value, bool):
+            raise InvalidOperationError(f"{fd.label}: aan of uit")
+        return value
+    if not isinstance(value, str):
+        raise InvalidOperationError(f"{fd.label}: tekst verwacht")
+    value = value.strip()
+    if fd.kind == "url":
+        value = value.rstrip("/")
+        parts = urlsplit(value)
+        if parts.scheme not in ("http", "https") or not parts.netloc:
+            raise InvalidOperationError(f"{fd.label}: geef een adres dat met http:// of https:// begint")
+    if not value:
+        raise InvalidOperationError(f"{fd.label}: leeg; gebruik 'wissen' om de env-variabele te gebruiken")
+    if len(value) > 4096:
+        raise InvalidOperationError(f"{fd.label}: te lang")
+    return value
+
+
+class IntegrationService:
+    def __init__(self, db: AsyncSession, settings: Settings) -> None:
+        self.db = db
+        self.settings = settings
+
+    async def overview(self) -> list[dict[str, Any]]:
+        await load(self.db, self.settings)
+        rows = {r.key: r for r in (await self.db.execute(select(IntegrationSetting))).scalars().all()}
+        groups: list[dict[str, Any]] = []
+        for gid, label in GROUPS.items():
+            fields = []
+            for fd in (f for f in FIELDS if f.group == gid):
+                row = rows.get(fd.key)
+                env = env_value(self.settings, fd.key)
+                env_set = bool(env.get_secret_value() if isinstance(env, SecretStr) else env)
+                current = getattr(self.settings, fd.key)
+                item: dict[str, Any] = {
+                    "key": fd.key,
+                    "label": fd.label,
+                    "kind": fd.kind,
+                    "help": fd.help,
+                    "env_name": f"VAULTX_{fd.key.upper()}",
+                    "source": "vaultx" if row else ("env" if env_set or fd.kind == "bool" else "leeg"),
+                    "updated_at": row.updated_at.isoformat() if row else None,
+                }
+                if fd.kind == "secret":
+                    # Een geheim komt nooit terug, enkel of het gezet is (en de laatste 4 tekens).
+                    secret = current.get_secret_value() if current else ""
+                    item["is_set"] = bool(secret)
+                    item["hint"] = f"…{secret[-4:]}" if len(secret) >= 12 else None
+                else:
+                    item["value"] = current
+                fields.append(item)
+            groups.append({"id": gid, "label": label, "fields": fields})
+        return groups
+
+    async def update(
+        self, actor: Actor, user_id: UUID | None, values: dict[str, Any], clear: list[str]
+    ) -> list[str]:
+        master = self.settings.secret_key.get_secret_value()
+        changed: list[str] = []
+        for key in clear:
+            if key not in BY_KEY:
+                raise InvalidOperationError(f"Onbekende instelling: {key}")
+            row = await self.db.get(IntegrationSetting, key)
+            if row is not None:
+                await self.db.delete(row)
+                changed.append(key)
+        for key, value in values.items():
+            fd = BY_KEY.get(key)
+            if fd is None:
+                raise InvalidOperationError(f"Onbekende instelling: {key}")
+            if key in clear:
+                continue
+            sealed = seal_secret(master, json.dumps(_clean(fd, value)), _context(key))
+            row = await self.db.get(IntegrationSetting, key)
+            if row is None:
+                row = IntegrationSetting(key=key, value_ciphertext=sealed)
+                self.db.add(row)
+            row.value_ciphertext = sealed
+            row.updated_at = datetime.now(UTC)
+            row.updated_by_user_id = user_id
+            changed.append(key)
+        if changed:
+            # Nooit de waarden zelf in de auditlog, enkel welke instellingen wijzigden.
+            await AuditService(self.db).record(
+                "integration.updated",
+                actor,
+                target_type="integration",
+                target_id=",".join(sorted({BY_KEY[k].group for k in changed})),
+                details={"keys": sorted(changed), "cleared": sorted(k for k in clear if k in changed)},
+            )
+        await self.db.commit()
+        await load(self.db, self.settings)
+        return changed
+
+
+_lock: Any = None
+
+
+async def refresh(settings: Settings) -> None:
+    """Opnieuw laden als het tijd is; een fout (bv. de tabel bestaat nog niet tijdens een update)
+    houdt geen request tegen."""
+    global _lock, _loaded_at
+    import asyncio
+
+    from app.core.db import get_sessionmaker
+
+    if not due(settings):
+        return
+    if _lock is None:
+        _lock = asyncio.Lock()
+    async with _lock:
+        if not due(settings):
+            return
+        try:
+            async with get_sessionmaker()() as db:
+                await load(db, settings)
+        except Exception as exc:  # noqa: BLE001
+            log.warning("Integratie-instellingen niet geladen: %s", type(exc).__name__)
+            _loaded_at = time.monotonic()
+
+
+class IntegrationRefreshMiddleware:
+    """Leest de integratie-instellingen opnieuw uit de database (hoogstens elke
+    VAULTX_INTEGRATION_REFRESH_SECONDS), zodat een wijziging op één node ook op de andere geldt."""
+
+    def __init__(self, app: Any) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
+        if scope["type"] == "http":
+            from app.core.config import get_settings
+
+            await refresh(get_settings())
+        await self.app(scope, receive, send)

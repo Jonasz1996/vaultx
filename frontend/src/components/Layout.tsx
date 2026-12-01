@@ -23,6 +23,7 @@ const nav = [
   { to: "/npm", label: "NPM" },
   { to: "/audit", label: "Audit" },
   { to: "/config-exports", label: "Config-back-up", adminOnly: true },
+  { to: "/instellingen/integraties", label: "Integraties", adminOnly: true },
 ];
 
 export function Layout() {

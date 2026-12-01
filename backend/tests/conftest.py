@@ -51,6 +51,8 @@ os.environ.update(
         "VAULTX_NPM_SYNC_INTERVAL_MINUTES": "0",
         "VAULTX_AUTHENTIK_API_URL": "http://authentik.test",
         "VAULTX_AUTHENTIK_API_TOKEN": AUTHENTIK_TOKEN,
+        # Integratie-instellingen uit de database bij elke request opnieuw lezen.
+        "VAULTX_INTEGRATION_REFRESH_SECONDS": "0",
     }
 )
 
@@ -63,7 +65,7 @@ from app.services.oidc import OIDCProvider  # noqa: E402
 
 TABLES = (
     "access_requests, config_exports, ldap_setups, sso_migrations, app_logins, authentik_protections, "
-    "npm_changes, inventory_apps, user_identities, "
+    "npm_changes, inventory_apps, user_identities, integration_settings, "
     "vault_ciphers, vault_folders, vault_devices, vault_accounts, "
     "npm_hosts, npm_connections, applications, "
     "user_sessions, memberships, teams, organizations, users, audit_logs, audit_checkpoints"
@@ -90,6 +92,10 @@ async def clean_db(migrated_db: None):
         await conn.execute(text("SET LOCAL session_replication_role = replica"))
         await conn.execute(text(f"TRUNCATE {TABLES} CASCADE"))
     yield
+    # Waarden uit Instellingen > Integraties niet laten doorlekken naar de volgende test.
+    from app.services import integrations
+
+    integrations._apply(get_settings(), {})
 
 
 @pytest.fixture(scope="session")

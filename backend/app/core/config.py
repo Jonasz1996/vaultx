@@ -106,6 +106,12 @@ class Settings(BaseSettings):
     http_redirect: bool = True
     # Wachtwoordgezondheid: gelekte wachtwoorden opzoeken bij Have I Been Pwned (enkel 5 tekens van de hash).
     hibp_enabled: bool = True
+    # Meldingen via ntfy (bv. https://ntfy.sh/mijn-topic of een eigen ntfy-server), met optioneel
+    # een access token. Ook in te stellen via Instellingen > Integraties.
+    ntfy_url: str | None = None
+    ntfy_token: SecretStr | None = None
+    # Hoe vaak elke node de integratie-instellingen uit de database opnieuw leest (seconden).
+    integration_refresh_seconds: float = Field(15.0, ge=0)
     # Proxies (NPM, de nginx op de node) waarvan VaultX X-Forwarded-For gelooft, kommagescheiden
     # IP's of netwerken. Leeg = een domeinnaam geldt altijd als "van buitenaf".
     trusted_proxies: Annotated[list[str], NoDecode] = []
@@ -143,6 +149,9 @@ class Settings(BaseSettings):
     # Basis-URL van Authentik; leeg = scheme en host van VAULTX_OIDC_ISSUER.
     authentik_api_url: str | None = None
     authentik_api_token: SecretStr | None = None
+    # Deze Authentik-instellingen (en ntfy, HIBP) kan een beheerder ook in VaultX zelf zetten:
+    # Instellingen > Integraties, versleuteld in de database. Die waarde wint; de env-variabele
+    # blijft de fallback. Zie app/services/integrations.py en docs/integraties.md.
     authentik_verify_tls: bool = True
     authentik_http_timeout_seconds: float = 15.0
     # Flows voor de proxy- en OAuth2-providers die VaultX aanmaakt (slugs, standaard die van Authentik zelf).
