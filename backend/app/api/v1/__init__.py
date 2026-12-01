@@ -10,6 +10,7 @@ from app.api.v1 import (
     authentik_groups,
     catalog,
     config_exports,
+    csp_report,
     device_unlock,
     fill_insights,
     header_login,
@@ -65,3 +66,4 @@ api_router.include_router(stats.router)
 api_router.include_router(setup.router)
 api_router.include_router(password_health.router)
 api_router.include_router(rotation.router)
+api_router.include_router(csp_report.router)
