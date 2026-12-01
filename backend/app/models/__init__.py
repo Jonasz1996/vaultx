@@ -1,7 +1,7 @@
 from app.models.access_request import AccessRequest
 from app.models.account_reset import AccountResetRequest
 from app.models.api_key import ApiKey
-from app.models.audit import AuditLog
+from app.models.audit import AuditCheckpoint, AuditLog
 from app.models.base import Base
 from app.models.catalog import (
     Application,
@@ -51,6 +51,7 @@ __all__ = [
     "AppSource",
     "AppLogin",
     "Application",
+    "AuditCheckpoint",
     "AuditLog",
     "AuthMethod",
     "AuthentikProtection",

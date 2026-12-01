@@ -3,7 +3,7 @@ from uuid import UUID
 
 from sqlalchemy import select, text
 
-from app.models import AuditLog
+from app.models import AuditCheckpoint, AuditLog
 from app.repositories.base import Repository
 
 
@@ -14,6 +14,10 @@ def _same_chain(organization_id: UUID | None):
     return AuditLog.organization_id == organization_id
 
 
+def chain_key(organization_id: UUID | None) -> str:
+    return str(organization_id) if organization_id else "instance"
+
+
 class AuditRepository(Repository[AuditLog]):
     model = AuditLog
 
@@ -22,9 +26,17 @@ class AuditRepository(Repository[AuditLog]):
         await self.db.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": lock_key})
 
     async def last_hash(self, organization_id: UUID | None) -> str | None:
-        return await self.db.scalar(
+        """Hash van de laatste regel; is de keten helemaal opgeruimd, die van het checkpoint."""
+        last = await self.db.scalar(
             select(AuditLog.hash).where(_same_chain(organization_id)).order_by(AuditLog.id.desc()).limit(1)
         )
+        if last is None:
+            cp = await self.checkpoint(organization_id)
+            return cp.last_hash if cp else None
+        return last
+
+    async def checkpoint(self, organization_id: UUID | None) -> AuditCheckpoint | None:
+        return await self.db.get(AuditCheckpoint, chain_key(organization_id))
 
     async def search(
         self,

@@ -64,7 +64,7 @@ TABLES = (
     "npm_changes, "
     "vault_ciphers, vault_folders, vault_devices, vault_accounts, "
     "npm_hosts, npm_connections, applications, "
-    "user_sessions, memberships, teams, organizations, users, audit_logs"
+    "user_sessions, memberships, teams, organizations, users, audit_logs, audit_checkpoints"
 )
 
 

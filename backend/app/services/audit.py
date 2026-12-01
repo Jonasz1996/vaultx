@@ -134,15 +134,21 @@ class AuditService:
         await self.db.commit()
         return PermissionDeniedError(message)
 
-    async def verify(self, organization_id: UUID | None, batch: int = 1000) -> VerifyResult:
-        prev = GENESIS_HASH
+    async def verify(
+        self, organization_id: UUID | None, batch: int = 1000, *, until_id: int | None = None
+    ) -> VerifyResult:
+        """Controleert de keten vanaf het begin, of vanaf het checkpoint na een opruiming."""
+        cp = await self.repo.checkpoint(organization_id)
+        prev = cp.last_hash if cp else GENESIS_HASH
         checked = 0
-        last_id = 0
+        last_id = cp.last_id if cp else 0
         while True:
             rows = await self.repo.chain(organization_id, after_id=last_id, batch=batch)
             if not rows:
                 break
             for entry in rows:
+                if until_id is not None and entry.id > until_id:
+                    return VerifyResult(organization_id, checked, True, head_hash=prev)
                 checked += 1
                 if entry.prev_hash != prev:
                     return VerifyResult(organization_id, checked, False, entry.id, "prev_hash past niet")

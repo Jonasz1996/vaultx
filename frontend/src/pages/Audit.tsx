@@ -8,6 +8,22 @@ import { Badge, Card, Empty, ErrorBox, Loading, PageHeader } from "../components
 
 const LIMIT = 50;
 
+interface Retention {
+  days: number;
+  checkpoints: { chain: string; last_id: number; pruned_count: number; pruned_before: string; updated_at: string }[];
+}
+
+/** URL van de CSV-export met dezelfde filters als de lijst. */
+export function exportUrl(filters: { organization_id: string; instance_only: boolean; action: string; outcome: string }) {
+  const q = new URLSearchParams();
+  if (filters.organization_id) q.set("organization_id", filters.organization_id);
+  if (filters.instance_only) q.set("instance_only", "true");
+  if (filters.action) q.set("action", filters.action);
+  if (filters.outcome) q.set("outcome", filters.outcome);
+  const qs = q.toString();
+  return `/api/v1/audit/export.csv${qs ? `?${qs}` : ""}`;
+}
+
 export function AuditPageView() {
   const { data: me } = useMe();
   const [params, setParams] = useSearchParams();
@@ -45,7 +61,13 @@ export function AuditPageView() {
     mutationFn: () =>
       api.get<AuditVerify>("/api/v1/audit/verify", { organization_id: filters.organization_id || undefined }),
   });
+  const retention = useQuery({
+    queryKey: ["audit", "retention"],
+    queryFn: () => api.get<Retention>("/api/v1/audit/retention"),
+    enabled: !!me?.is_admin,
+  });
   const items = feed.data?.pages.flatMap((p) => p.items) ?? [];
+  const pruned = retention.data?.checkpoints.reduce((n, c) => n + c.pruned_count, 0) ?? 0;
   const canVerify = me?.is_admin || !!filters.organization_id;
 
   return (
@@ -94,6 +116,9 @@ export function AuditPageView() {
                 Keten controleren
               </button>
             )}
+            <a className="btn" href={exportUrl(filters)} download>
+              Exporteren (CSV)
+            </a>
           </div>
         }
       >
@@ -110,6 +135,13 @@ export function AuditPageView() {
               </>
             )}
           </div>
+        )}
+        {retention.data && (
+          <p className="muted small">
+            Bewaartermijn:{" "}
+            {retention.data.days ? `${retention.data.days} dagen (oudere regels worden elke nacht opgeruimd)` : "alles bewaren"}
+            {pruned > 0 && `. Al ${pruned} oude regel(s) opgeruimd; de controle van de keten begint bij het checkpoint.`}
+          </p>
         )}
         <ErrorBox error={feed.error ?? verify.error} />
         {feed.isLoading ? (

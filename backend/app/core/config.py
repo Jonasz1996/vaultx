@@ -20,6 +20,10 @@ def _origin(url: str) -> str | None:
     return f"{parts.scheme}://{parts.netloc}".lower()
 
 
+# Ook de databasetrigger op audit_logs weigert jongere regels te verwijderen (migratie 0035).
+AUDIT_MIN_RETENTION_DAYS = 90
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_prefix="VAULTX_",
@@ -124,6 +128,9 @@ class Settings(BaseSettings):
     # Vanaf dit uur (lokale tijd van de server) loopt de export van die dag.
     config_export_hour: int = Field(3, ge=0, le=23)
     config_export_keep: int = Field(30, ge=1)
+    # Auditregels ouder dan zoveel dagen opruimen (elke nacht); 0 = alles bewaren. Minstens 90:
+    # de database weigert jongere regels te verwijderen.
+    audit_retention_days: int = Field(0, ge=0)
     npm_http_timeout_seconds: float = 15.0
 
     # Authentik-API (fase 4): VaultX maakt bij "Beschermen met Authentik" zelf de proxy provider,
@@ -192,6 +199,13 @@ class Settings(BaseSettings):
         if isinstance(value, str):
             return [g.strip() for g in value.split(",") if g.strip()]
         return value
+
+    @field_validator("audit_retention_days")
+    @classmethod
+    def _retention_floor(cls, v: int) -> int:
+        if 0 < v < AUDIT_MIN_RETENTION_DAYS:
+            raise ValueError(f"0 (alles bewaren) of minstens {AUDIT_MIN_RETENTION_DAYS} dagen")
+        return v
 
     @field_validator("public_url")
     @classmethod
