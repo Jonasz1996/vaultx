@@ -20,6 +20,7 @@ de nachtelijke `pg_dump` in `/var/backups/vaultx` op 157 is dan van vóór de up
 
 | PR | Wat | Migratie | Bij de update |
 |----|-----|----------|---------------|
+| #133 | SSO-migratie: apps die niet meer in NPM staan (bv. Plex, Tautulli) heten *verouderd*, zijn standaard verborgen en tellen niet mee ([docs/sso-migratie.md](docs/sso-migratie.md)) | | |
 | #132 | SSO-migratie: TrueNAS ook herkend als de app "NAS" heet of op nas.… staat (en FreeNAS), met LDAP als doel; een onbekende app zegt hoe je het type zet ([docs/sso-migratie.md](docs/sso-migratie.md)) | | |
 | #131 | Standalone: op een IP-adres of LAN-naam stuurt de loginpagina nooit meer door (niet naar de domeinnaam, niet naar Authentik, ook niet stil); `?lokaal=1` blijft gelden voor het hele tabblad, ook na een verlopen sessie; het doorsturen van plain http op een IP naar https (#69) is geschrapt ([docs/lan-login.md](docs/lan-login.md)) | | `VAULTX_HTTP_REDIRECT` doet niets meer |
 | #130 | NPM bij *Integraties* (koppelingen, *Verbinding testen*, NPM koppelen) met de raad een apart NPM-account zonder 2FA te gebruiken; knop *Nu opnieuw uitlezen* met tijdstip, resultaat of fout van de laatste keer, en een hint bij 0 hosts; elke testknop geeft na 10 s op met een duidelijke fout in plaats van eindeloos te laden ([docs/integraties.md](docs/integraties.md)) | | |

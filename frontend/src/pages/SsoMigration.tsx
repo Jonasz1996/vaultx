@@ -655,7 +655,12 @@ export function SsoMigrationPage() {
         organization_id: orgFilter,
       }),
   });
-  const items = data.data?.items ?? [];
+  const [showStale, setShowStale] = useState(false);
+  const all = data.data?.items ?? [];
+  // Apps die niet meer in NPM staan (bv. Plex, Tautulli): standaard verborgen, tellen niet mee.
+  const staleCount = all.filter((r) => r.stale).length;
+  const items = all.filter((r) => !r.stale);
+  const shown = showStale ? all : items;
   // De LDAP-outpost hoort bij één organisatie: de gekozen, anders die van de eerste app.
   const ldapOrgId = orgFilter || items[0]?.organization_id || "";
   const ldapOrg = orgs.data?.items.find((o) => o.id === ldapOrgId);
@@ -724,7 +729,7 @@ export function SsoMigrationPage() {
         <ErrorBox error={data.error} />
         {data.isLoading ? (
           <Loading />
-        ) : !items.length ? (
+        ) : !all.length ? (
           <>
           <Empty>
             {me?.is_admin
@@ -749,8 +754,8 @@ export function SsoMigrationPage() {
                 </tr>
               </thead>
               <tbody>
-                {items.map((r) => (
-                  <tr key={r.application_id}>
+                {shown.map((r) => (
+                  <tr key={r.application_id} className={r.stale ? "muted" : undefined}>
                     <td>
                       <Link
                         to={`/catalog/${r.organization_id}/${r.application_id}`}
@@ -760,6 +765,13 @@ export function SsoMigrationPage() {
                       {r.last && (
                         <Badge tone="warn" title="Altijd als laatste omzetten">
                           laatste
+                        </Badge>
+                      )}
+                      {r.stale && (
+                        <Badge
+                          title={`Staat niet meer in NPM${r.stale_since ? ` sinds ${formatDate(r.stale_since)}` : ""}. Verwijder de app uit de catalogus als ze echt weg is.`}
+                        >
+                          verouderd
                         </Badge>
                       )}
                       {r.url && <div className="muted small mono">{r.url}</div>}
@@ -803,6 +815,12 @@ export function SsoMigrationPage() {
               </tbody>
             </table>
           </div>
+        )}
+        {staleCount > 0 && (
+          <label className="row small muted">
+            <input type="checkbox" checked={showStale} onChange={(e) => setShowStale(e.target.checked)} />{" "}
+            Verouderde apps tonen ({staleCount}): ze staan niet meer in NPM en tellen niet mee.
+          </label>
         )}
       </Card>
       {open && <DetailDialog initial={open} onClose={() => setOpen(null)} />}

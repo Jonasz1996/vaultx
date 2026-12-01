@@ -729,6 +729,9 @@ export interface SsoMigration {
   target_overridden: boolean;
   status: SsoStatus;
   last: boolean;
+  /** Geen van de proxy hosts staat nog in NPM (bv. Plex die weg is). */
+  stale: boolean;
+  stale_since: string | null;
   hosts: string[];
   auto_login: boolean;
   suggested_redirect_uris: string[];
@@ -748,6 +751,7 @@ export interface SsoOverview {
   authentik_configured: boolean;
   authentik_url: string;
   counts: Record<SsoStatus, number>;
+  stale: number;
   items: SsoMigration[];
 }
 

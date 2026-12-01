@@ -122,6 +122,12 @@ class Row:
         return SsoStatus.local.value if self.current == "local" else SsoStatus.sso_active.value
 
     @property
+    def stale(self) -> bool:
+        """Verouderd: de app kwam uit NPM, maar geen van haar proxy hosts bestaat daar nog (bv. Plex)."""
+        hosts = list(self.app.hosts)
+        return bool(hosts) and all(h.removed_at is not None for h in hosts)
+
+    @property
     def breakglass_ok(self) -> bool:
         m = self.migration
         return bool(m and self.breakglass_present and m.breakglass_tested_at)
@@ -243,6 +249,7 @@ class SsoMigrationService:
                 o.app.name
                 for o in others
                 if o.app.id != row.app.id
+                and not o.stale
                 and o.target != SsoMethod.keep_local.value
                 and o.status == SsoStatus.local.value
                 and not (o.recipe.last or o.kind == "opnsense")
@@ -296,11 +303,13 @@ class SsoMigrationService:
             items.append(self._row_out(r, gate))
         counts = {s.value: 0 for s in SsoStatus}
         for it in items:
-            counts[it["status"]] += 1
+            if not it["stale"]:  # verouderde apps tellen niet mee; de pagina verbergt ze standaard
+                counts[it["status"]] += 1
         return {
             "authentik_configured": self.settings.authentik_api_enabled,
             "authentik_url": self.settings.authentik_public_base,
             "counts": counts,
+            "stale": sum(1 for it in items if it["stale"]),
             "items": items,
         }
 
@@ -324,6 +333,8 @@ class SsoMigrationService:
             "target_overridden": bool(m and m.target_method),
             "status": r.status,
             "last": r.recipe.last,
+            "stale": r.stale,
+            "stale_since": max((h.removed_at for h in r.app.hosts), default=None) if r.stale else None,
             "hosts": [h.primary_domain for h in live_hosts(r.app)],
             "auto_login": r.login is not None,
             "suggested_redirect_uris": suggested_redirects(r.app, r.recipe),
