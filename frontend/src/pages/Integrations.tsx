@@ -7,8 +7,17 @@ import { type FormEvent, useState } from "react";
 import { api } from "../api/client";
 import { Link } from "react-router";
 import { NpmAccountHint, QuickNpmSetup } from "../components/quickNpm";
-import { Badge, Card, Empty, ErrorBox, Loading, PageHeader } from "../components/ui";
+import {
+  Badge,
+  Card,
+  Empty,
+  ErrorBox,
+  Loading,
+  PageHeader,
+} from "../components/ui";
 import { formatDate } from "../format";
+import type { SyncResult } from "../api/types";
+import { syncSummary } from "./NpmConnections";
 
 interface FieldInfo {
   key: string;
@@ -29,20 +38,31 @@ interface Group {
   fields: FieldInfo[];
 }
 
-const SOURCE: Record<FieldInfo["source"], { label: string; tone: "good" | "neutral" | "warn" }> = {
+const SOURCE: Record<
+  FieldInfo["source"],
+  { label: string; tone: "good" | "neutral" | "warn" }
+> = {
   vaultx: { label: "ingesteld in VaultX", tone: "good" },
   env: { label: "uit env-variabele", tone: "neutral" },
   leeg: { label: "niet ingesteld", tone: "warn" },
 };
 
-const TESTS: Record<string, { path: string; label: string; url: string; token: string }> = {
+const TESTS: Record<
+  string,
+  { path: string; label: string; url: string; token: string }
+> = {
   authentik: {
     path: "/api/v1/integrations/authentik/test",
     label: "Verbinding testen",
     url: "authentik_api_url",
     token: "authentik_api_token",
   },
-  ntfy: { path: "/api/v1/integrations/ntfy/test", label: "Testmelding sturen", url: "ntfy_url", token: "ntfy_token" },
+  ntfy: {
+    path: "/api/v1/integrations/ntfy/test",
+    label: "Testmelding sturen",
+    url: "ntfy_url",
+    token: "ntfy_token",
+  },
 };
 
 const INTRO: Record<string, string> = {
@@ -55,12 +75,16 @@ const INTRO: Record<string, string> = {
 function GroupCard({ group }: { group: Group }) {
   const qc = useQueryClient();
   const [draft, setDraft] = useState<Record<string, string | boolean>>({});
-  const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
+  const [result, setResult] = useState<{ ok: boolean; message: string } | null>(
+    null,
+  );
   const changed = Object.keys(draft).length > 0;
 
   const save = useMutation({
-    mutationFn: (body: { values?: Record<string, unknown>; clear?: string[] }) =>
-      api.put<{ groups: Group[] }>("/api/v1/integrations", body),
+    mutationFn: (body: {
+      values?: Record<string, unknown>;
+      clear?: string[];
+    }) => api.put<{ groups: Group[] }>("/api/v1/integrations", body),
     onSuccess: (data) => {
       qc.setQueryData(["integrations"], data);
       setDraft({});
@@ -80,7 +104,9 @@ function GroupCard({ group }: { group: Group }) {
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    const values = Object.fromEntries(Object.entries(draft).filter(([, v]) => v !== ""));
+    const values = Object.fromEntries(
+      Object.entries(draft).filter(([, v]) => v !== ""),
+    );
     save.mutate({ values });
   };
 
@@ -108,7 +134,8 @@ function GroupCard({ group }: { group: Group }) {
               </button>
             ) : null;
           if (f.kind === "bool") {
-            const current = (draft[f.key] as boolean | undefined) ?? Boolean(f.value);
+            const current =
+              (draft[f.key] as boolean | undefined) ?? Boolean(f.value);
             return (
               <div key={f.key} className="field">
                 {head}
@@ -116,7 +143,9 @@ function GroupCard({ group }: { group: Group }) {
                   <input
                     type="checkbox"
                     checked={current}
-                    onChange={(e) => setDraft({ ...draft, [f.key]: e.target.checked })}
+                    onChange={(e) =>
+                      setDraft({ ...draft, [f.key]: e.target.checked })
+                    }
                   />{" "}
                   aan
                   {clear}
@@ -138,25 +167,44 @@ function GroupCard({ group }: { group: Group }) {
                       : "nog niet ingesteld"
                     : ""
                 }
-                value={(draft[f.key] as string | undefined) ?? (f.kind === "secret" ? "" : ((f.value as string) ?? ""))}
-                onChange={(e) => setDraft({ ...draft, [f.key]: e.target.value })}
+                value={
+                  (draft[f.key] as string | undefined) ??
+                  (f.kind === "secret" ? "" : ((f.value as string) ?? ""))
+                }
+                onChange={(e) =>
+                  setDraft({ ...draft, [f.key]: e.target.value })
+                }
               />
               <small className="muted">
                 {f.help} Fallback: <code>{f.env_name}</code>.
-                {f.updated_at && ` Gewijzigd ${formatDate(f.updated_at)}.`} {clear}
+                {f.updated_at && ` Gewijzigd ${formatDate(f.updated_at)}.`}{" "}
+                {clear}
               </small>
             </label>
           );
         })}
         <ErrorBox error={save.error ?? test.error} />
-        {result && <div className={result.ok ? "info-box small" : "error-box small"}>{result.message}</div>}
+        {result && (
+          <div className={result.ok ? "info-box small" : "error-box small"}>
+            {result.message}
+          </div>
+        )}
         <div className="row">
           {TESTS[group.id] && (
-            <button type="button" className="btn" onClick={() => test.mutate()} disabled={test.isPending}>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => test.mutate()}
+              disabled={test.isPending}
+            >
               {test.isPending ? "Bezig…" : TESTS[group.id].label}
             </button>
           )}
-          <button type="submit" className="btn btn-primary" disabled={!changed || save.isPending}>
+          <button
+            type="submit"
+            className="btn btn-primary"
+            disabled={!changed || save.isPending}
+          >
             {save.isPending ? "Bezig…" : "Opslaan"}
           </button>
         </div>
@@ -180,11 +228,32 @@ interface NpmConn {
 }
 
 function NpmRow({ c }: { c: NpmConn }) {
-  const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
+  const qc = useQueryClient();
+  const [result, setResult] = useState<{ ok: boolean; message: string } | null>(
+    null,
+  );
   const test = useMutation({
     mutationFn: () =>
-      api.post<{ ok: boolean; message: string }>("/api/v1/integrations/npm/test", { connection_id: c.id }),
+      api.post<{ ok: boolean; message: string }>(
+        "/api/v1/integrations/npm/test",
+        { connection_id: c.id },
+      ),
+    onMutate: () => setResult(null),
     onSuccess: setResult,
+  });
+  const sync = useMutation({
+    mutationFn: () =>
+      api.post<SyncResult>(
+        `/api/v1/organizations/${c.organization_id}/npm-connections/${c.id}/sync`,
+      ),
+    onMutate: () => setResult(null),
+    onSuccess: (r) =>
+      setResult({ ok: r.hosts_total > 0, message: syncSummary(r) }),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ["npm", "integrations"] });
+      void qc.invalidateQueries({ queryKey: ["npm", c.organization_id] });
+      void qc.invalidateQueries({ queryKey: ["catalog"] });
+    },
   });
   return (
     <tr>
@@ -204,14 +273,38 @@ function NpmRow({ c }: { c: NpmConn }) {
         ) : (
           <Badge>nog niet gesynchroniseerd</Badge>
         )}
-        {c.last_sync_at && <div className="muted small">{formatDate(c.last_sync_at)}</div>}
-        {result && <div className={result.ok ? "info-box small" : "error-box small"}>{result.message}</div>}
-        <ErrorBox error={test.error} />
+        {c.last_sync_at && (
+          <div className="muted small">{formatDate(c.last_sync_at)}</div>
+        )}
+        {c.last_sync_status === "error" && !result && (
+          <div className="small" style={{ color: "var(--bad-fg)" }}>
+            {c.last_sync_error}
+          </div>
+        )}
+        {result && (
+          <div className={result.ok ? "info-box small" : "warn-box small"}>
+            {result.message}
+          </div>
+        )}
+        <ErrorBox error={test.error ?? sync.error} />
       </td>
       <td>
-        <button className="btn small" onClick={() => test.mutate()} disabled={test.isPending}>
-          {test.isPending ? "Bezig…" : "Verbinding testen"}
-        </button>
+        <div className="row">
+          <button
+            className="btn small"
+            onClick={() => test.mutate()}
+            disabled={test.isPending}
+          >
+            {test.isPending ? "Bezig…" : "Verbinding testen"}
+          </button>
+          <button
+            className="btn small"
+            onClick={() => sync.mutate()}
+            disabled={sync.isPending}
+          >
+            {sync.isPending ? "Bezig…" : "Nu opnieuw uitlezen"}
+          </button>
+        </div>
       </td>
     </tr>
   );
@@ -220,16 +313,18 @@ function NpmRow({ c }: { c: NpmConn }) {
 function NpmCard() {
   const q = useQuery({
     queryKey: ["npm", "integrations"],
-    queryFn: () => api.get<{ connections: NpmConn[] }>("/api/v1/integrations/npm"),
+    queryFn: () =>
+      api.get<{ connections: NpmConn[] }>("/api/v1/integrations/npm"),
   });
   const conns = q.data?.connections ?? [];
   return (
     <>
       <Card title="Nginx Proxy Manager">
         <p className="muted small">
-          VaultX leest de proxy hosts uit NPM voor de catalogus en de SSO-migratie, en zet er op jouw vraag
-          Authentik-bescherming op. Het wachtwoord staat versleuteld in de database; instellingen per koppeling wijzig
-          je op de pagina van de koppeling.
+          VaultX leest de proxy hosts uit NPM voor de catalogus en de
+          SSO-migratie, en zet er op jouw vraag Authentik-bescherming op. Het
+          wachtwoord staat versleuteld in de database; instellingen per
+          koppeling wijzig je op de pagina van de koppeling.
         </p>
         <NpmAccountHint />
         <ErrorBox error={q.error} />
@@ -255,13 +350,23 @@ function NpmCard() {
           </div>
         )}
       </Card>
-      <QuickNpmSetup always title={conns.length ? "Nog een NPM koppelen" : "NPM koppelen en catalogus vullen"} />
+      <QuickNpmSetup
+        always
+        title={
+          conns.length
+            ? "Nog een NPM koppelen"
+            : "NPM koppelen en catalogus vullen"
+        }
+      />
     </>
   );
 }
 
 export function IntegrationsPage() {
-  const q = useQuery({ queryKey: ["integrations"], queryFn: () => api.get<{ groups: Group[] }>("/api/v1/integrations") });
+  const q = useQuery({
+    queryKey: ["integrations"],
+    queryFn: () => api.get<{ groups: Group[] }>("/api/v1/integrations"),
+  });
   return (
     <>
       <PageHeader
@@ -270,12 +375,14 @@ export function IntegrationsPage() {
       />
       <ErrorBox error={q.error} />
       {q.isLoading && <Loading />}
-      {q.data?.groups.map((g) => <GroupCard key={g.id} group={g} />)}
+      {q.data?.groups.map((g) => (
+        <GroupCard key={g.id} group={g} />
+      ))}
       <NpmCard />
       <Card title="Andere koppelingen">
         <p className="muted small">
-          ClusterForge en dashboards gebruiken een API-sleutel die je maakt op je eigen accountpagina (klik op je naam
-          linksonder).
+          ClusterForge en dashboards gebruiken een API-sleutel die je maakt op
+          je eigen accountpagina (klik op je naam linksonder).
         </p>
       </Card>
     </>

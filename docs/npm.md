@@ -75,8 +75,12 @@ curl -X POST https://vaultx.jouwdomein.be/api/v1/organizations/$ORG/npm-connecti
 - Een koppeling hoort bij één organisatie. Eigenaars en beheerders van die
   organisatie beheren ze; gewone leden zien de koppeling en de catalogus.
 
-Daarna **Nu synchroniseren**. Elke actieve koppeling wordt ook automatisch
-ingelezen, standaard elke 15 minuten (`VAULTX_NPM_SYNC_INTERVAL_MINUTES`, 0 = uit).
+Daarna **Nu opnieuw uitlezen** (op de pagina NPM, de koppeling zelf of bij
+*Integraties*). Naast de knop staat de laatste keer uitlezen: tijdstip, resultaat
+of foutmelding. Geeft NPM 0 proxy hosts terug, dan mag het NPM-account ze
+waarschijnlijk niet zien: zet in NPM *Proxy Hosts* op *Alle items, Bekijken* en
+lees opnieuw uit; je hoeft niet op het volgende interval te wachten. Elke actieve
+koppeling wordt ook automatisch ingelezen, standaard elke 15 minuten (`VAULTX_NPM_SYNC_INTERVAL_MINUTES`, 0 = uit).
 Met meerdere VaultX-nodes is dat veilig: een databaselock per koppeling
 voorkomt dubbel werk.
 

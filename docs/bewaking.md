@@ -55,7 +55,7 @@ Vernieuw het via **NPM beheren → Certificaten → Vernieuwen** en lees de
 foutmelding. Een eigen certificaat vervang je met **Nieuw bestand**.
 
 Na het vernieuwen verdwijnt de waarschuwing bij de volgende sync (of meteen met
-**Nu synchroniseren** op de koppeling).
+**Nu opnieuw uitlezen** op de koppeling).
 
 ## Authentik: mislukte logins en geweigerde toegang
 
