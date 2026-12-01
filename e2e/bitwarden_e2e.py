@@ -244,9 +244,7 @@ def shared_vault(
 
     csrf = {"X-VaultX-CSRF": "1"}
     step("Gedeelde kluis: organisatie met team, sleutel per lid, collecties")
-    org = admin.post(
-        "/api/v1/organizations", json={"slug": "e2e", "name": "E2E"}, headers=csrf
-    ).json()
+    org = admin.post("/api/v1/organizations", json={"slug": "e2e", "name": "E2E"}, headers=csrf).json()
     team = admin.post(
         f"/api/v1/organizations/{org['id']}/teams",
         json={"slug": "ops", "name": "Ops"},
@@ -321,9 +319,7 @@ def shared_vault(
     names = sorted(c["name"] for c in bw.json("list", "collections"))
     assert names == ["Algemeen", "Servers"], names
 
-    step(
-        "Gedeelde kluis: item maken in een collectie en een persoonlijk item delen (bw move)"
-    )
+    step("Gedeelde kluis: item maken in een collectie en een persoonlijk item delen (bw move)")
     template = bw.json("get", "template", "item")
     login_tpl = bw.json("get", "template", "item.login")
     item = {
@@ -340,9 +336,7 @@ def shared_vault(
         },
     }
     created = bw.json("create", "item", bw.encode(item))
-    assert created["organizationId"] == org["id"] and created["collectionIds"] == [
-        servers
-    ], created
+    assert created["organizationId"] == org["id"] and created["collectionIds"] == [servers], created
     personal = bw.json(
         "create",
         "item",
@@ -367,24 +361,17 @@ def shared_vault(
     bw.json("create", "attachment", "--file", str(nas_src), "--itemid", personal["id"])
     bw.run("move", personal["id"], org["id"], bw.encode([servers]))
     bw.run("sync", "--force")
-    org_items = {
-        i["name"]: i for i in bw.json("list", "items", "--organizationid", org["id"])
-    }
+    org_items = {i["name"]: i for i in bw.json("list", "items", "--organizationid", org["id"])}
     assert set(org_items) == {"pve root", "nas admin"}, org_items
     assert org_items["nas admin"]["login"]["password"] == "nas-pw"
 
-    step(
-        "Gedeelde kluis: tweede lid (team Ops, alleen lezen) ziet de items maar kan niet bewerken"
-    )
+    step("Gedeelde kluis: tweede lid (team Ops, alleen lezen) ziet de items maar kan niet bewerken")
     bob_dir = tempfile.mkdtemp(prefix="bw-e2e-bob-", dir=appdata)
     bob_bw = Bw(bob_dir, cert)
     bob_bw.run("config", "server", base)
     bob_bw.session = bob_bw.run("login", BOB_EMAIL, PASSWORD, "--raw").stdout.strip()
     bob_bw.run("sync")
-    seen = {
-        i["name"]: i
-        for i in bob_bw.json("list", "items", "--organizationid", org["id"])
-    }
+    seen = {i["name"]: i for i in bob_bw.json("list", "items", "--organizationid", org["id"])}
     assert set(seen) == {"pve root", "nas admin"}, seen
     assert seen["pve root"]["login"]["password"] == "gedeeld-1"
     nas_out = Path(bob_dir) / "nas-terug.cfg"
@@ -394,9 +381,7 @@ def shared_vault(
     assert nas_out.read_bytes() == nas_src.read_bytes(), "gedeelde bijlage komt niet ongeschonden terug"
     assert [c["name"] for c in bob_bw.json("list", "collections")] == ["Servers"]
     change = {**seen["pve root"], "notes": "mag niet"}
-    denied = bob_bw.run(
-        "edit", "item", change["id"], bob_bw.encode(change), check=False
-    )
+    denied = bob_bw.run("edit", "item", change["id"], bob_bw.encode(change), check=False)
     assert denied.returncode != 0, "bewerken lukte met alleen lezen"
 
     step("Gedeelde kluis: beheerder wijzigt, het lid ziet de nieuwe waarde")
@@ -433,6 +418,8 @@ def main() -> None:
         env=env,
         check=True,
     )
+    log_file = os.environ.get("E2E_SERVER_LOG_FILE")
+    log_out = open(log_file, "w", encoding="utf-8") if log_file else None  # noqa: SIM115
     server = subprocess.Popen(
         [
             sys.executable,
@@ -450,6 +437,9 @@ def main() -> None:
         ],
         cwd=BACKEND,
         env=env,
+        # E2E_SERVER_LOG_FILE: serverlog apart bewaren (wekelijkse job met de nieuwste CLI zoekt er 404's in).
+        stdout=log_out,
+        stderr=subprocess.STDOUT if log_out else None,
     )
     try:
         for _ in range(100):
@@ -849,6 +839,8 @@ def main() -> None:
             server.wait(timeout=10)
         except subprocess.TimeoutExpired:
             server.kill()
+        if log_out:
+            log_out.close()
         shutil.rmtree(appdata, ignore_errors=True)
 
 

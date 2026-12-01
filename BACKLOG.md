@@ -26,7 +26,7 @@ gebruiksgemak en de grotere functies.
 32. [x] (#109) **Audit exporteren** (CSV) en een bewaartermijn instellen.
 33. [x] (#110) **Webkluis sneller bedienen**: sneltoetsen (`/` zoeken, `n` nieuw, Esc) en kopieerknoppen
     voor gebruikersnaam en wachtwoord in de lijst.
-34. [ ] **Nieuwste Bitwarden-CLI wekelijks testen**: geplande CI-job met `@bitwarden/cli@latest`
+34. [x] (#111) **Nieuwste Bitwarden-CLI wekelijks testen**: geplande CI-job met `@bitwarden/cli@latest`
     naast de vaste versie, zodat een breuk vóór de update van de apps opvalt.
 35. [ ] **Handleiding VaultX met ClusterForge**: updaten, terugdraaien, back-up terugzetten en
     controleren, in één document.
