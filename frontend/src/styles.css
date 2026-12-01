@@ -45,7 +45,7 @@ body { margin: 0; background: var(--bg); }
 a { color: var(--primary); text-decoration: none; }
 a:hover { text-decoration: underline; }
 /* Links midden in tekst: ook zonder kleur herkenbaar (WCAG 1.4.1). Knoppen en eigen stijlen niet. */
-main p a:not([class]), main li a:not([class]) { text-decoration: underline; text-underline-offset: 2px; text-decoration-thickness: 1px; }
+main p a:not([class]), main li a:not([class]), main .empty a:not([class]), main .warn-box a:not([class]), main .info-box a:not([class]), main .error-box a:not([class]) { text-decoration: underline; text-underline-offset: 2px; text-decoration-thickness: 1px; }
 h1 { font-size: 22px; margin: 0; letter-spacing: -0.01em; }
 h2 { font-size: 15px; margin: 0; }
 code, .mono { font-family: ui-monospace, "JetBrains Mono", Menlo, monospace; font-size: 12.5px; }
