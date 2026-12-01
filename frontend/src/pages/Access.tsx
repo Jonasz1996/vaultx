@@ -108,7 +108,7 @@ export function AccessPage() {
         <div className="warn-box">
           {ov.error
             ? `Authentik is niet bereikbaar (${ov.error}). Je ziet enkel wat NPM weet.`
-            : "De Authentik-API is niet ingesteld (VAULTX_AUTHENTIK_API_TOKEN). Je ziet enkel wat NPM weet."}
+            : "De Authentik-API is niet ingesteld (Integraties > Authentik-API). Je ziet enkel wat NPM weet."}
         </div>
       )}
       {ov && apps.length > 0 && ov.users.length > 0 && (

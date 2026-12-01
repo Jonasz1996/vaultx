@@ -685,8 +685,7 @@ export function SsoMigrationPage() {
       )}
       {data.data && !data.data.authentik_configured && (
         <div className="warn-box">
-          De Authentik-API is niet ingesteld op de VaultX-server
-          (VAULTX_AUTHENTIK_API_TOKEN). Je kunt break-glass accounts al
+          De Authentik-API is niet ingesteld. Zet de URL en het token bij <a href="/instellingen/integraties">Integraties &gt; Authentik-API</a>. Je kunt break-glass accounts al
           klaarzetten; omzetten kan pas met het token.
         </div>
       )}

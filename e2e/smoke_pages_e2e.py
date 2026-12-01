@@ -159,6 +159,7 @@ def main() -> None:
                 "/config-exports",
                 "/toegang",
                 "/mijn-apps",
+                "/instellingen/integraties",
             ]
             report = os.environ.get("E2E_AXE_REPORT") == "1"
             for route in routes:
@@ -171,6 +172,18 @@ def main() -> None:
                 if shots:
                     name = route.strip("/").replace("/", "_")[:60] or "dashboard"
                     page.screenshot(path=str(shots / f"{name}.png"))
+
+            step("Integraties: Authentik-token in VaultX zelf zetten")
+            where["url"] = "/instellingen/integraties"
+            page.goto(f"{ui}/instellingen/integraties")
+            card = page.locator(".card", has=page.get_by_role("heading", name="Authentik-API"))
+            card.get_by_label("URL van Authentik").fill("https://authentik.example.org")
+            card.get_by_label("API-token").fill("e2e-token-uit-de-webinterface-9876")
+            card.get_by_role("button", name="Opslaan").click()
+            expect(card.get_by_text("ingesteld in VaultX").first).to_be_visible()
+            expect(card.get_by_label("API-token")).to_have_attribute("placeholder", "ingesteld (…9876); leeg laten = ongewijzigd")
+            if shots:
+                page.screenshot(path=str(shots / "integraties-ingesteld.png"), full_page=True)
 
             step("Via de zijbalk (lazy geladen pagina's na elkaar)")
             page.goto(f"{ui}/")
