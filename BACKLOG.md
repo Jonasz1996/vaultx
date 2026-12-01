@@ -21,11 +21,11 @@ collecties, sleutels per lid) en wordt een eigen reeks PR's na de kleine punten 
    Reeks (keuze 30/11: Bitwarden-organisaties, aanbevolen; Jonas kan nog bijsturen):
    - [x] 1a (#89) datamodel (migratie 0029), aanzetten, leden bevestigen, collecties met toegang
      per team of persoon, sync en `/api/collections` voor de Bitwarden-clients.
-   - [ ] 1b items in een organisatie maken, delen, bewerken en verwijderen vanuit de apps
+   - [x] 1b (#90) items in een organisatie maken, delen, bewerken en verwijderen vanuit de apps
      (`/ciphers/create`, `/ciphers/{id}/share`, `collections_v2`), met de rechten per collectie.
    - [ ] 1c webkluis: gedeelde kluis aanzetten, leden bevestigen, collecties en toegang beheren,
      items van de organisatie tonen.
-   - [ ] 1d e2e met de echte Bitwarden-CLI (`bw list items --organizationid`, `bw share`).
+   - [x] 1d (#90) e2e met de echte Bitwarden-CLI (`bw list items --organizationid`, `bw move`).
 2. [x] **Wachtwoordgezondheid** (#76): zwakke, dubbele en gelekte wachtwoorden. Alles in de browser
    na ontgrendelen; gelekt via Have I Been Pwned met k-anonimiteit (enkel de eerste 5 tekens
    van de SHA-1 verlaten de browser). Geen sterkteregels bij het opslaan.

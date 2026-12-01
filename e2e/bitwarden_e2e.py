@@ -41,6 +41,7 @@ DB = os.environ.get(
 BW = os.environ.get("BW", "bw")
 EMAIL = "Jonas.E2E@Example.com"
 PASSWORD = "een-heel-lang-master-password-42"
+BOB_EMAIL = "bob.e2e@example.com"
 
 
 def free_port() -> int:
@@ -226,6 +227,176 @@ def login(
     cb = urlsplit(r2.headers["location"])
     r3 = client.get(f"{cb.path}?{cb.query}")
     assert r3.status_code == 303, r3.text
+
+
+def shared_vault(
+    base: str,
+    cert: str,
+    fake: FakeOIDCProvider,
+    user: httpx.Client,
+    admin: httpx.Client,
+    bw: Bw,
+    appdata: str,
+) -> None:
+    """Gedeelde kluis (idee 1): organisatie, collecties per team, items maken, delen en bewerken
+    met bw, en een tweede lid dat enkel mag lezen."""
+    from tests.bw_crypto import encrypt, wrap_for
+
+    csrf = {"X-VaultX-CSRF": "1"}
+    step("Gedeelde kluis: organisatie met team, sleutel per lid, collecties")
+    org = admin.post(
+        "/api/v1/organizations", json={"slug": "e2e", "name": "E2E"}, headers=csrf
+    ).json()
+    team = admin.post(
+        f"/api/v1/organizations/{org['id']}/teams",
+        json={"slug": "ops", "name": "Ops"},
+        headers=csrf,
+    ).json()
+    login(user, fake, "jonas-e2e", EMAIL, ["vaultx:e2e:admin"])
+    bob = httpx.Client(base_url=base, verify=cert)
+    login(bob, fake, "bob-e2e", BOB_EMAIL, ["vaultx:e2e/ops"])
+    payload = subprocess.run(
+        [
+            "node",
+            "--experimental-strip-types",
+            str(ROOT / "e2e" / "vault_enroll.mts"),
+            BOB_EMAIL,
+            PASSWORD,
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    assert (
+        bob.post(
+            "/api/v1/me/vault",
+            content=payload,
+            headers={**csrf, "Content-Type": "application/json"},
+        ).status_code
+        == 201
+    )
+
+    base_url = "/api/v1/me/vault/orgs"
+    [view] = user.get(base_url).json()
+    assert view["can_manage"] and not view["enabled"], view
+    mine = next(m for m in view["members"] if m["email"].lower() == EMAIL.lower())
+    org_key = os.urandom(64)
+
+    def enc(text: str) -> str:
+        return encrypt(text.encode(), org_key[:32], org_key[32:])
+
+    r = user.post(
+        f"{base_url}/{org['id']}",
+        json={
+            "key": wrap_for(mine["public_key"], org_key),
+            "collection_name": enc("Algemeen"),
+        },
+        headers=csrf,
+    )
+    assert r.status_code == 204, r.text
+    [view] = user.get(base_url).json()
+    members = {m["email"].lower(): m for m in view["members"]}
+    bob_row = members[BOB_EMAIL.lower()]
+    r = user.post(
+        f"{base_url}/{org['id']}/members/{bob_row['user_id']}/confirm",
+        json={"key": wrap_for(bob_row["public_key"], org_key)},
+        headers=csrf,
+    )
+    assert r.status_code == 204, r.text
+    r = user.post(
+        f"{base_url}/{org['id']}/collections",
+        json={
+            "name": enc("Servers"),
+            "access": [{"team_id": team["id"], "read_only": True}],
+        },
+        headers=csrf,
+    )
+    assert r.status_code == 201, r.text
+    servers = r.json()["id"]
+
+    step("Gedeelde kluis: bw ziet de organisatie en ontsleutelt de collecties")
+    bw.run("sync", "--force")
+    orgs = bw.json("list", "organizations")
+    assert [o["id"] for o in orgs] == [org["id"]], orgs
+    names = sorted(c["name"] for c in bw.json("list", "collections"))
+    assert names == ["Algemeen", "Servers"], names
+
+    step(
+        "Gedeelde kluis: item maken in een collectie en een persoonlijk item delen (bw move)"
+    )
+    template = bw.json("get", "template", "item")
+    login_tpl = bw.json("get", "template", "item.login")
+    item = {
+        **template,
+        "organizationId": org["id"],
+        "collectionIds": [servers],
+        "name": "pve root",
+        "folderId": None,
+        "login": {
+            **login_tpl,
+            "username": "root@pam",
+            "password": "gedeeld-1",
+            "totp": None,
+        },
+    }
+    created = bw.json("create", "item", bw.encode(item))
+    assert created["organizationId"] == org["id"] and created["collectionIds"] == [
+        servers
+    ], created
+    personal = bw.json(
+        "create",
+        "item",
+        bw.encode(
+            {
+                **template,
+                "name": "nas admin",
+                "folderId": None,
+                "login": {
+                    **login_tpl,
+                    "username": "admin",
+                    "password": "nas-pw",
+                    "totp": None,
+                },
+            }
+        ),
+    )
+    assert not personal.get("organizationId"), personal
+    bw.run("move", personal["id"], org["id"], bw.encode([servers]))
+    bw.run("sync", "--force")
+    org_items = {
+        i["name"]: i for i in bw.json("list", "items", "--organizationid", org["id"])
+    }
+    assert set(org_items) == {"pve root", "nas admin"}, org_items
+    assert org_items["nas admin"]["login"]["password"] == "nas-pw"
+
+    step(
+        "Gedeelde kluis: tweede lid (team Ops, alleen lezen) ziet de items maar kan niet bewerken"
+    )
+    bob_dir = tempfile.mkdtemp(prefix="bw-e2e-bob-", dir=appdata)
+    bob_bw = Bw(bob_dir, cert)
+    bob_bw.run("config", "server", base)
+    bob_bw.session = bob_bw.run("login", BOB_EMAIL, PASSWORD, "--raw").stdout.strip()
+    bob_bw.run("sync")
+    seen = {
+        i["name"]: i
+        for i in bob_bw.json("list", "items", "--organizationid", org["id"])
+    }
+    assert set(seen) == {"pve root", "nas admin"}, seen
+    assert seen["pve root"]["login"]["password"] == "gedeeld-1"
+    assert [c["name"] for c in bob_bw.json("list", "collections")] == ["Servers"]
+    change = {**seen["pve root"], "notes": "mag niet"}
+    denied = bob_bw.run(
+        "edit", "item", change["id"], bob_bw.encode(change), check=False
+    )
+    assert denied.returncode != 0, "bewerken lukte met alleen lezen"
+
+    step("Gedeelde kluis: beheerder wijzigt, het lid ziet de nieuwe waarde")
+    got = bw.json("get", "item", created["id"])
+    got["login"]["password"] = "gedeeld-2"
+    bw.json("edit", "item", got["id"], bw.encode(got))
+    bob_bw.run("sync", "--force")
+    assert bob_bw.json("get", "item", created["id"])["login"]["password"] == "gedeeld-2"
+    bob_bw.run("logout", check=False)
 
 
 def main() -> None:
@@ -585,9 +756,11 @@ def main() -> None:
         bw.run("sync", "--force")
         assert not bw.json("get", "item", proxmox_id).get("attachments"), "bijlage niet verwijderd"
 
-        step("Gebruiker deactiveren in VaultX: de kluis gaat dicht op alle apparaten")
         admin = httpx.Client(base_url=base, verify=cert)
         login(admin, fake, "admin-e2e", "admin-e2e@example.com", ["vaultx-admins"])
+        shared_vault(base, cert, fake, user, admin, bw, appdata)
+
+        step("Gebruiker deactiveren in VaultX: de kluis gaat dicht op alle apparaten")
         me = user.get("/api/v1/me").json()
         r = admin.patch(
             f"/api/v1/users/{me['id']}",

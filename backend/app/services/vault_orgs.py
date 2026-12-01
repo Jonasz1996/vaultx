@@ -248,7 +248,7 @@ class VaultOrgService:
                     for c, perm in access.collections.values()
                     if c.organization_id == org_id
                 ]
-            if enabled and role in MANAGER_ROLES:
+            if role in MANAGER_ROLES:
                 item["members"] = await self._member_rows(org_id)
                 teams = (await self.db.scalars(select(Team).where(Team.organization_id == org_id))).all()
                 item["teams"] = [

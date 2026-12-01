@@ -100,6 +100,10 @@ class CipherCreateIn(_CamelIn):
     collection_ids: list[UUID] = Field(default_factory=list, alias="collectionIds")
 
 
+class CollectionIdsIn(_CamelIn):
+    collection_ids: list[UUID] = Field(default_factory=list, alias="collectionIds", max_length=500)
+
+
 class CipherPartialIn(_CamelIn):
     folder_id: UUID | None = Field(None, alias="folderId")
     favorite: bool = False

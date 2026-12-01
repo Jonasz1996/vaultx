@@ -20,6 +20,7 @@ from app.schemas.bitwarden import (
     CipherCreateIn,
     CipherIn,
     CipherPartialIn,
+    CollectionIdsIn,
     FolderIn,
     IdsIn,
     ImportIn,
@@ -43,6 +44,7 @@ from app.services.attachments import (
 from app.services.fill_events import FillEventService, valid_host
 from app.services.ldap_esso import ldap_hosts
 from app.services.vault import VaultService
+from app.services.vault_org_ciphers import OrgCipherService
 from app.services.vault_orgs import access_for, visible_org_ciphers
 
 # Bitwarden-serverversie die VaultX meldt. De clients zetten functies aan of uit op basis
@@ -169,9 +171,9 @@ async def _cipher_out(c: Caller, db: DbSession, settings: SettingsDep, cipher) -
     return (await _ciphers_out(c, db, settings, [cipher]))[0]
 
 
-def _check_cipher(c: Caller, body: CipherIn) -> dict[str, Any]:
-    if body.organization_id:
-        raise InvalidOperationError("Items in organisaties worden nog niet ondersteund")
+def _check_cipher(c: Caller, body: CipherIn, *, org: bool = False) -> dict[str, Any]:
+    if body.organization_id and not org:
+        raise InvalidOperationError("Kies een collectie om een item in een organisatie te bewaren")
     if body.encrypted_for is not None and body.encrypted_for != c.account.user_id:
         raise InvalidOperationError("Item is voor een andere gebruiker versleuteld")
     try:
@@ -203,9 +205,69 @@ async def create_cipher(body: CipherIn, c: Caller, db: DbSession, settings: Sett
 async def create_cipher_with_collections(
     body: CipherCreateIn, c: Caller, db: DbSession, settings: SettingsDep
 ) -> dict[str, Any]:
-    if body.collection_ids:
-        raise InvalidOperationError("Collecties worden nog niet ondersteund")
-    return await create_cipher(body.cipher, c, db, settings)
+    if not body.cipher.organization_id:
+        if body.collection_ids:
+            raise InvalidOperationError("Collecties horen bij een organisatie")
+        return await create_cipher(body.cipher, c, db, settings)
+    payload = _check_cipher(c, body.cipher, org=True)
+    cipher = await OrgCipherService(db).create(
+        c,
+        org_id=body.cipher.organization_id,
+        collection_ids=body.collection_ids,
+        type_=body.cipher.type,
+        payload=payload,
+        archived_at=body.cipher.archived_date,
+    )
+    return await _org_cipher_out(c, db, cipher)
+
+
+async def _org_cipher_out(c: Caller, db: DbSession, cipher) -> dict[str, Any]:
+    svc = OrgCipherService(db)
+    cols = await svc.collections_of(cipher.id)
+    perm = (await svc.access(c)).cipher_perm(cipher, cols)
+    return cipher_json(cipher, collection_ids=cols, perm=perm)
+
+
+@router.put("/ciphers/{cipher_id}/share")
+@router.post("/ciphers/{cipher_id}/share")
+async def share_cipher(cipher_id: UUID, body: CipherCreateIn, c: Caller, db: DbSession) -> dict[str, Any]:
+    """Persoonlijk item naar een organisatie (de client versleutelde het opnieuw)."""
+    if not body.cipher.organization_id:
+        raise InvalidOperationError("Kies een organisatie")
+    payload = _check_cipher(c, body.cipher, org=True)
+    cipher = await OrgCipherService(db).share(
+        c,
+        cipher_id,
+        org_id=body.cipher.organization_id,
+        collection_ids=body.collection_ids,
+        type_=body.cipher.type,
+        payload=payload,
+        last_known_revision=body.cipher.last_known_revision_date,
+    )
+    return await _org_cipher_out(c, db, cipher)
+
+
+@router.put("/ciphers/{cipher_id}/collections_v2")
+@router.post("/ciphers/{cipher_id}/collections_v2")
+async def cipher_collections_v2(
+    cipher_id: UUID, body: CollectionIdsIn, c: Caller, db: DbSession
+) -> dict[str, Any]:
+    cipher = await OrgCipherService(db).set_collections(c, cipher_id, body.collection_ids)
+    found = await OrgCipherService(db).find(c, cipher_id)
+    return {
+        "unavailable": found is None,
+        "cipher": await _org_cipher_out(c, db, cipher) if found else None,
+        "object": "optionalCipherDetails",
+    }
+
+
+@router.put("/ciphers/{cipher_id}/collections")
+@router.post("/ciphers/{cipher_id}/collections")
+async def cipher_collections(
+    cipher_id: UUID, body: CollectionIdsIn, c: Caller, db: DbSession
+) -> dict[str, Any]:
+    cipher = await OrgCipherService(db).set_collections(c, cipher_id, body.collection_ids)
+    return await _org_cipher_out(c, db, cipher)
 
 
 @router.post("/ciphers/import", status_code=200, summary="Import uit een andere kluis (al versleuteld)")
@@ -221,19 +283,34 @@ async def import_ciphers(body: ImportIn, c: Caller, db: DbSession) -> None:
 
 @router.put("/ciphers/delete", status_code=200)
 async def trash_many(body: IdsIn, c: Caller, db: DbSession) -> None:
-    await VaultService(db).trash_ciphers(c, body.ids)
+    personal, org = await OrgCipherService(db).split(c, body.ids)
+    if org:
+        await OrgCipherService(db).trash(c, org)
+    if personal:
+        await VaultService(db).trash_ciphers(c, personal)
 
 
 @router.put("/ciphers/restore")
 async def restore_many(body: IdsIn, c: Caller, db: DbSession, settings: SettingsDep) -> dict[str, Any]:
-    ciphers = await VaultService(db).restore_ciphers(c, body.ids)
-    return list_json(await _ciphers_out(c, db, settings, ciphers))
+    personal, org = await OrgCipherService(db).split(c, body.ids)
+    out = []
+    if org:
+        out += [
+            await _org_cipher_out(c, db, x) for x in await OrgCipherService(db).trash(c, org, restore=True)
+        ]
+    if personal:
+        out += await _ciphers_out(c, db, settings, await VaultService(db).restore_ciphers(c, personal))
+    return list_json(out)
 
 
 @router.delete("/ciphers", status_code=200)
 @router.post("/ciphers/delete", status_code=200)
 async def delete_many(body: IdsIn, c: Caller, db: DbSession) -> None:
-    await VaultService(db).delete_ciphers(c, body.ids)
+    personal, org = await OrgCipherService(db).split(c, body.ids)
+    if org:
+        await OrgCipherService(db).delete(c, org)
+    if personal:
+        await VaultService(db).delete_ciphers(c, personal)
 
 
 @router.put("/ciphers/move", status_code=200)
@@ -245,6 +322,9 @@ async def move_many(body: MoveIn, c: Caller, db: DbSession) -> None:
 @router.get("/ciphers/{cipher_id}")
 @router.get("/ciphers/{cipher_id}/details")
 async def get_cipher(cipher_id: UUID, c: Caller, db: DbSession, settings: SettingsDep) -> dict[str, Any]:
+    found = await OrgCipherService(db).find(c, cipher_id)
+    if found is not None:
+        return await _org_cipher_out(c, db, found[0])
     return await _cipher_out(c, db, settings, await VaultService(db).get_cipher(c, cipher_id))
 
 
@@ -253,6 +333,19 @@ async def get_cipher(cipher_id: UUID, c: Caller, db: DbSession, settings: Settin
 async def update_cipher(
     cipher_id: UUID, body: CipherIn, c: Caller, db: DbSession, settings: SettingsDep
 ) -> dict[str, Any]:
+    found = await OrgCipherService(db).find(c, cipher_id)
+    if found is not None:
+        if str(body.organization_id or "") != str(found[0].organization_id):
+            raise InvalidOperationError("Een item verhuist niet zo naar een andere organisatie")
+        cipher = await OrgCipherService(db).update(
+            c,
+            cipher_id,
+            type_=body.type,
+            payload=_check_cipher(c, body, org=True),
+            archived_at=body.archived_date,
+            last_known_revision=body.last_known_revision_date,
+        )
+        return await _org_cipher_out(c, db, cipher)
     payload = _check_cipher(c, body)
     cipher = await VaultService(db).update_cipher(
         c,
@@ -272,6 +365,10 @@ async def update_cipher(
 async def update_cipher_partial(
     cipher_id: UUID, body: CipherPartialIn, c: Caller, db: DbSession, settings: SettingsDep
 ) -> dict[str, Any]:
+    found = await OrgCipherService(db).find(c, cipher_id)
+    if found is not None:
+        # Map en favoriet per gebruiker bewaart VaultX (nog) niet voor items van een organisatie.
+        return await _org_cipher_out(c, db, found[0])
     cipher = await VaultService(db).update_cipher_partial(
         c, cipher_id, folder_id=body.folder_id, favorite=body.favorite
     )
@@ -280,11 +377,14 @@ async def update_cipher_partial(
 
 @router.put("/ciphers/{cipher_id}/delete", status_code=200, summary="Naar de prullenbak")
 async def trash_cipher(cipher_id: UUID, c: Caller, db: DbSession) -> None:
-    await VaultService(db).trash_ciphers(c, [cipher_id])
+    await trash_many(IdsIn(ids=[cipher_id]), c, db)
 
 
 @router.put("/ciphers/{cipher_id}/restore", summary="Terugzetten uit de prullenbak")
 async def restore_cipher(cipher_id: UUID, c: Caller, db: DbSession, settings: SettingsDep) -> dict[str, Any]:
+    if await OrgCipherService(db).find(c, cipher_id) is not None:
+        [cipher] = await OrgCipherService(db).trash(c, [cipher_id], restore=True)
+        return await _org_cipher_out(c, db, cipher)
     ciphers = await VaultService(db).restore_ciphers(c, [cipher_id])
     return await _cipher_out(c, db, settings, ciphers[0])
 
@@ -292,7 +392,7 @@ async def restore_cipher(cipher_id: UUID, c: Caller, db: DbSession, settings: Se
 @router.delete("/ciphers/{cipher_id}", status_code=200, summary="Definitief verwijderen")
 @router.post("/ciphers/{cipher_id}/delete", status_code=200)
 async def delete_cipher(cipher_id: UUID, c: Caller, db: DbSession) -> None:
-    await VaultService(db).delete_ciphers(c, [cipher_id])
+    await delete_many(IdsIn(ids=[cipher_id]), c, db)
 
 
 # --- Bijlagen (fase 9) ----------------------------------------------------------------
