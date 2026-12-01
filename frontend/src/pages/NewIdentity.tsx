@@ -13,6 +13,7 @@ interface Pending {
   username: string | null;
   email: string | null;
   name: string | null;
+  can_create?: boolean;
 }
 
 export function NewIdentityPage() {
@@ -119,9 +120,16 @@ export function NewIdentityPage() {
                 </a>
               </>
             )}
-            <button className="btn btn-wide" onClick={create} disabled={busy}>
-              Nieuw VaultX-account maken
-            </button>
+            {pending.can_create ? (
+              <button className="btn btn-wide" onClick={create} disabled={busy}>
+                Nieuw VaultX-account maken
+              </button>
+            ) : (
+              <p className="muted small">
+                Nieuwe accounts via Authentik staan uit. Heb je nog geen VaultX-account, vraag er dan een aan
+                de beheerder.
+              </p>
+            )}
             <button className="btn btn-ghost btn-wide" onClick={cancel} disabled={busy}>
               Annuleren
             </button>

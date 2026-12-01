@@ -83,6 +83,11 @@ class Settings(BaseSettings):
     # eerst een keuze (koppelen aan je bestaande account, of bewust een nieuw account). Enkel de
     # allereerste gebruiker van een lege VaultX wordt meteen aangemaakt. True = oud gedrag.
     oidc_auto_create: bool = False
+    # Backlog 1/12: mag een onbekende Authentik-identiteit (bewust, via het keuzescherm) een nieuw
+    # VaultX-account krijgen? Standaard nee: Authentik koppelt enkel aan een bestaand account, een
+    # beheerder maakt nieuwe accounts aan. Ook in te stellen bij Integraties. Zonder deze instelling
+    # doet ook VAULTX_OIDC_AUTO_CREATE niets.
+    oidc_new_accounts: bool = False
     oidc_verify_tls: bool = True
 
     # Sessies

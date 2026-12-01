@@ -143,3 +143,16 @@ async def test_no_takeover_via_email_or_username(admin, make_client, fake_authen
     c = await make_client()
     assert (await _ldap(c, "aanvaller", "pw")).status_code == 200
     assert (await c.get("/api/v1/me")).json()["id"] != victim_id
+
+
+async def test_unknown_identity_never_gets_an_account(
+    admin, make_client, fake_authentik, fake_ldap, monkeypatch
+):
+    """Backlog 1/12: via LDAP ook geen nieuw account zonder koppeling, wel een duidelijke fout."""
+    await _ready(admin, fake_authentik, fake_ldap)
+    monkeypatch.setattr(get_settings(), "oidc_new_accounts", False)
+    c = await make_client()
+    r = await _ldap(c, "jonas", "authentik-wachtwoord")
+    assert r.status_code == 401 and "koppel" in r.json()["detail"]
+    users = (await admin.get("/api/v1/users")).json()["items"]
+    assert all(u["username"] != "jonas" for u in users)

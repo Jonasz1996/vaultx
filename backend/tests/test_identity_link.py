@@ -14,6 +14,8 @@ from app.core.config import get_settings
 @pytest.fixture(autouse=True)
 def no_auto_create(monkeypatch):
     monkeypatch.setattr(get_settings(), "oidc_auto_create", False)
+    # De meeste tests maken bewust een (leeg) account via het keuzescherm; standaard staat dat uit.
+    monkeypatch.setattr(get_settings(), "oidc_new_accounts", True)
 
 
 async def _flow(c, sub: str, *, email: str | None = None, **params) -> httpx.Response:
@@ -52,7 +54,12 @@ async def test_first_user_is_created_then_unknown_identities_wait(make_client):
     assert r.status_code == 303 and r.headers["location"] == "/login/nieuw?next=%2Fvault"
     assert (await other.get("/api/v1/me")).status_code == 401
     pending = (await other.get("/auth/pending")).json()
-    assert pending == {"username": "akadmin", "email": "admin@example.org", "name": "Akadmin"}
+    assert pending == {
+        "username": "akadmin",
+        "email": "admin@example.org",
+        "name": "Akadmin",
+        "can_create": True,
+    }
 
     # Bewust een nieuw account: enkel met de CSRF-header.
     assert (await other.post("/auth/pending/create")).status_code == 403
@@ -116,9 +123,13 @@ async def test_link_from_settings_moves_an_empty_account(make_client):
     r = await _flow(jonas, "jonas", email="jonas@jbogaert.be", link="1")
     assert r.headers["location"] == "/vault?gekoppeld=eigen"
     assert (await _me(jonas))["email"] == "jonas@jbogaert.be"
-    assert len((await jonas.get("/api/v1/users")).json()["items"]) == users_before
+    # Het lege account blijft staan (nooit zelf verwijderen), gedeactiveerd en zonder identiteit.
+    users = (await jonas.get("/api/v1/users")).json()["items"]
+    assert len(users) == users_before + 1
+    [old] = [u for u in users if u["email"] == "admin@example.org"]
+    assert old["is_active"] is False
     audit = (await jonas.get("/api/v1/audit", params={"action": "user.identity_linked"})).json()["items"]
-    assert audit[0]["details"]["removed_empty_account"]["email"] == "admin@example.org"
+    assert audit[0]["details"]["deactivated_empty_account"]["email"] == "admin@example.org"
     # De oude sessie van het lege account werkt niet meer.
     assert (await empty.get("/api/v1/me")).status_code == 401
 
@@ -170,3 +181,24 @@ async def test_cli_deletes_only_an_empty_account(make_client):
     assert await cli.delete_empty_user("AKADMIN@example.com") == "akadmin@example.com"
     users = (await jonas.get("/api/v1/users")).json()["items"]
     assert {u["email"] for u in users} == {"jonas@jbogaert.be", "bob@example.com"}
+
+
+async def test_no_new_accounts_via_authentik_by_default(make_client, monkeypatch):
+    """Backlog 1/12: standaard koppelt Authentik enkel aan een bestaand account."""
+    monkeypatch.setattr(get_settings(), "oidc_new_accounts", False)
+    monkeypatch.setattr(get_settings(), "oidc_auto_create", True)  # doet zonder new_accounts niets
+    jonas = await make_client()
+    await _flow(jonas, "jonas", email="jonas@jbogaert.be")  # lege VaultX: de eerste gebruiker wel
+    users_before = len((await jonas.get("/api/v1/users")).json()["items"])
+
+    c = await make_client()
+    r = await _flow(c, "akadmin", email="admin@example.org")
+    assert r.headers["location"].startswith("/login/nieuw")
+    assert (await c.get("/auth/pending")).json()["can_create"] is False
+    r = await c.post("/auth/pending/create", headers=c.mutating_headers())
+    assert r.status_code == 403 and "koppel" in r.text
+    assert len((await jonas.get("/api/v1/users")).json()["items"]) == users_before
+
+    # Koppelen kan wel.
+    await _flow(c, "jonas", email="jonas@jbogaert.be")
+    assert (await c.post("/auth/pending/link", headers=c.mutating_headers())).status_code == 200
