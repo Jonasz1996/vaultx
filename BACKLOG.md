@@ -8,10 +8,10 @@ Status: `[ ]` open, `[~]` bezig, `[x]` klaar (PR).
 
 ## Ronde 5 (1/12, van Jonas, vóór de rest)
 
-50. [~] **Staan al je apps in de kluis?** ClusterForge geeft zijn selfhosted apps door aan VaultX;
+50. [x] (#125) **Staan al je apps in de kluis?** ClusterForge geeft zijn selfhosted apps door aan VaultX;
     de webkluis toont welke nog geen item hebben, maakt er een aan (gebruiker, wachtwoord, TOTP)
     en laat apps zonder login taggen als "geen login".
-51. [ ] **Automatisch invullen bij een passend adres, ook Enter** (SSO-achtig): de Invuller vult ook
+51. [x] (#126) **Automatisch invullen bij een passend adres, ook Enter** (SSO-achtig): de Invuller vult ook
     in als er meerdere items passen (laatst gekozen item per site), met schakelaars in de extensie.
 
 ## Ronde 4 (1/12, na bestand-Sends en noodtoegang overnemen)

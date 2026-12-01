@@ -172,6 +172,7 @@
       // Eigen velden: "vx:invullen = nee" nooit automatisch, "vx:enter = nee" wel invullen, niet versturen.
       autofill: flag("vx:invullen"),
       submit: flag("vx:enter"),
+      enterExplicit: value("vx:enter") !== undefined,
       // ESSO: "vx:ldap = ja" is je Authentik-login voor apps achter de LDAP-outpost. Met een
       // TOTP-sleutel vult de extensie "wachtwoord;code" in ("vx:ldap-mfa = nee" of "push" niet).
       ldap: ldapField !== undefined && !FALSE.has(ldapField),
