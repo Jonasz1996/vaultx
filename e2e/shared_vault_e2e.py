@@ -209,7 +209,7 @@ def main() -> None:
             page.get_by_label("Bewaren in").select_option(label="Gedeeld: Acme")
             page.get_by_label("Algemeen").uncheck()
             page.get_by_label("Servers").check()
-            page.get_by_label("Gebruikersnaam").fill("root@pam")
+            page.get_by_label("Gebruikersnaam", exact=True).fill("root@pam")
             page.get_by_label("Wachtwoord", exact=True).fill("pve-geheim")
             page.get_by_role("button", name="Opslaan").click()
             detail = page.locator(".wv-detail")

@@ -24,7 +24,7 @@ gebruiksgemak en de grotere functies.
 31. [x] (#108) **Back-up controleren**: `python -m app.cli verify-backup <dump>` zet de nachtelijke dump
     in een tijdelijke database terug en draait `doctor` erop; geschikt voor een ClusterForge-taak.
 32. [x] (#109) **Audit exporteren** (CSV) en een bewaartermijn instellen.
-33. [ ] **Webkluis sneller bedienen**: sneltoetsen (`/` zoeken, `n` nieuw, Esc) en kopieerknoppen
+33. [x] (#110) **Webkluis sneller bedienen**: sneltoetsen (`/` zoeken, `n` nieuw, Esc) en kopieerknoppen
     voor gebruikersnaam en wachtwoord in de lijst.
 34. [ ] **Nieuwste Bitwarden-CLI wekelijks testen**: geplande CI-job met `@bitwarden/cli@latest`
     naast de vaste versie, zodat een breuk vóór de update van de apps opvalt.
