@@ -235,6 +235,7 @@ function Enrolled({ s, onChange }: { s: VaultStatus; onChange: () => void }) {
       </Card>
       <DeviceUnlockCard />
       <LogoutEverywhereCard />
+      <ApiKeyCard s={s} />
       <FillInsightCard />
       <Card title="Details">
         <dl className="kv">
@@ -298,6 +299,89 @@ function ResetVault({ s, onDone }: { s: VaultStatus; onDone: () => void }) {
           Kluis verwijderen
         </button>
       </form>
+    </Card>
+  );
+}
+
+/** API-sleutel voor `bw login --apikey`: voor scripts op een server, zonder master password in de
+ * shellgeschiedenis. Het master password is nodig om de sleutel te tonen of te vernieuwen. */
+function ApiKeyCard({ s }: { s: VaultStatus }) {
+  const [password, setPassword] = useState("");
+  const [key, setKey] = useState<{ client_id: string; client_secret: string; created_at: string } | null>(null);
+  const show = useMutation({
+    mutationFn: async (rotate: boolean) => {
+      const { loginHash } = await deriveLogin(unlockParams(s), password);
+      return api.post<{ client_id: string; client_secret: string; created_at: string }>(`${BASE}/api-key`, {
+        master_password_hash: loginHash,
+        rotate,
+      });
+    },
+    onSuccess: (data) => {
+      setPassword("");
+      setKey(data);
+    },
+  });
+  return (
+    <Card title="API-sleutel voor de Bitwarden-CLI">
+      <p className="small muted">
+        Voor scripts op een server: <code className="mono">bw login --apikey</code> met{" "}
+        <code className="mono">BW_CLIENTID</code> en <code className="mono">BW_CLIENTSECRET</code>, daarna{" "}
+        <code className="mono">bw unlock</code>. De sleutel geeft toegang tot je versleutelde kluis zonder
+        tweestapsverificatie (zoals bij Bitwarden); openen kan enkel met je master password. Wie de sleutel heeft,
+        kan je master password proberen te raden: bewaar hem als een wachtwoord.
+      </p>
+      {key ? (
+        <>
+          <dl className="kv">
+            <dt>client_id</dt>
+            <dd>
+              <code className="mono">{key.client_id}</code>
+            </dd>
+            <dt>client_secret</dt>
+            <dd>
+              <code className="mono">{key.client_secret}</code>
+            </dd>
+            <dt>Aangemaakt</dt>
+            <dd>{formatDate(key.created_at)}</dd>
+          </dl>
+          <div className="row wrap">
+            <button className="btn" onClick={() => setKey(null)}>
+              Verbergen
+            </button>
+          </div>
+        </>
+      ) : (
+        <form
+          className="row wrap"
+          onSubmit={(e) => {
+            e.preventDefault();
+            show.mutate(false);
+          }}
+        >
+          <input
+            type="password"
+            aria-label="Master password voor de API-sleutel"
+            placeholder="Master password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+          <button className="btn btn-primary" disabled={!password || show.isPending}>
+            Sleutel tonen
+          </button>
+          <button
+            type="button"
+            className="btn"
+            disabled={!password || show.isPending}
+            onClick={() => {
+              if (confirm("Nieuwe sleutel maken? Scripts met de oude sleutel kunnen dan niet meer inloggen.")) show.mutate(true);
+            }}
+          >
+            Nieuwe sleutel
+          </button>
+        </form>
+      )}
+      <ErrorBox error={show.error} />
     </Card>
   );
 }

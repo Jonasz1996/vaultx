@@ -144,6 +144,31 @@ async def revision_date(c: Caller) -> int:
     return int(c.account.revision_date.timestamp() * 1000)
 
 
+class SecretVerificationIn(BaseModel):
+    master_password_hash: str = Field(alias="masterPasswordHash", min_length=1, max_length=128)
+
+
+async def _api_key_out(
+    body: SecretVerificationIn, c: Caller, db: DbSession, settings: SettingsDep, *, rotate: bool
+) -> dict[str, Any]:
+    _, secret, created = await VaultService(db).api_key(c, body.master_password_hash, settings, rotate=rotate)
+    return {"apiKey": secret, "revisionDate": created.isoformat(), "object": "apiKey"}
+
+
+@router.post("/accounts/api-key", summary="API-sleutel voor `bw login --apikey` bekijken")
+async def view_api_key(
+    body: SecretVerificationIn, c: Caller, db: DbSession, settings: SettingsDep
+) -> dict[str, Any]:
+    return await _api_key_out(body, c, db, settings, rotate=False)
+
+
+@router.post("/accounts/rotate-api-key", summary="Nieuwe API-sleutel (de oude werkt niet meer)")
+async def rotate_api_key(
+    body: SecretVerificationIn, c: Caller, db: DbSession, settings: SettingsDep
+) -> dict[str, Any]:
+    return await _api_key_out(body, c, db, settings, rotate=True)
+
+
 @router.post("/accounts/key-management/user-key-id", status_code=200)
 async def set_user_key_id(body: UserKeyIdIn, c: Caller, db: DbSession) -> None:
     await VaultService(db).set_user_key_id(c, body.user_key_id)

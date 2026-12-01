@@ -742,6 +742,26 @@ def main() -> None:
         assert bw.run("get", "password", "Proxmox").stdout.strip() == "pve-pw-live"
         assert user.get("/api/v1/me/vault").json()["two_factor_enabled"] is True
 
+        step("bw login --apikey: API-sleutel uit VaultX, daarna bw unlock met het master password")
+        r = user.post(
+            "/api/v1/me/vault/api-key",
+            json={"master_password_hash": now_hash["loginHash"]},
+            headers=csrf,
+        )
+        assert r.status_code == 200, r.text
+        api_key = r.json()
+        server_bw = Bw(tempfile.mkdtemp(prefix="bw-e2e-apikey-", dir=appdata), cert)
+        server_bw.env["BW_CLIENTID"] = api_key["client_id"]
+        server_bw.env["BW_CLIENTSECRET"] = api_key["client_secret"]
+        server_bw.run("config", "server", base)
+        server_bw.run("login", "--apikey")
+        server_bw.session = server_bw.run("unlock", new_password, "--raw").stdout.strip()
+        assert server_bw.run("get", "password", "Proxmox").stdout.strip() == "pve-pw-live"
+        server_bw.run("logout", check=False)
+        server_bw.env["BW_CLIENTSECRET"] = "x" * 30
+        server_bw.session = None
+        assert server_bw.run("login", "--apikey", check=False).returncode != 0, "fout geheim aanvaard"
+
         step("Fase 9: bijlage toevoegen, downloaden en verwijderen met bw")
         attach_src = Path(appdata) / "router-backup.cfg"
         attach_src.write_bytes(b"hostname router\ninterface eth0\n" + os.urandom(2048))

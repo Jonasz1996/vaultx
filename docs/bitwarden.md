@@ -189,6 +189,25 @@ Getest met: **Bitwarden CLI 2026.9.1** (volledige flow in `e2e/bitwarden_e2e.py`
 draait ook in CI). De browserextensies en apps gebruiken dezelfde clientcode
 en hetzelfde protocol, maar zijn nog niet automatisch getest.
 
+## API-sleutel voor de CLI (`bw login --apikey`)
+
+Voor scripts op een server, zonder master password in de shellgeschiedenis bij het inloggen.
+*Mijn kluis > Apps, apparaten en beveiliging* > kaart **API-sleutel voor de Bitwarden-CLI**: geef
+je master password en kies *Sleutel tonen* (de eerste keer wordt hij aangemaakt) of *Nieuwe
+sleutel* (de oude werkt meteen niet meer). Ook de Bitwarden-apps kunnen hem tonen.
+
+```bash
+export BW_CLIENTID=user.…  BW_CLIENTSECRET=…
+bw config server https://vaultx.jbogaert.be
+bw login --apikey
+export BW_SESSION=$(bw unlock --passwordenv BW_PASSWORD --raw)
+```
+
+Zoals bij Bitwarden vraagt inloggen met de sleutel geen tweede stap; de kluis blijft versleuteld
+tot `bw unlock` met het master password. Foute pogingen tellen mee voor de tijdelijke blokkering,
+en elke login staat in het auditlog (`vault.login`, methode `api_key`). VaultX bewaart de sleutel
+versleuteld met de serversleutel.
+
 ## Wat de server ziet en bewaart
 
 | Gegeven | Hoe opgeslagen |
@@ -386,7 +405,7 @@ Bewust nog niet gebouwd, in deze volgorde voorgesteld:
 1. **Send** (tekst of bestand tijdelijk delen via een link).
 2. **Noodtoegang**. Gedeelde kluizen (organisaties en collecties, ook met bijlagen) zijn er,
    zie hierboven.
-3. **API-sleutel** voor de CLI (`bw login --apikey`), sleutelrotatie van de user key.
+3. Sleutelrotatie van de user key (de API-sleutel voor `bw login --apikey` is er, zie hierboven).
 4. Tweestapsverificatie via e-mail, Duo of Yubico OTP (die laatste vraagt de cloud-API van
    Yubico; een YubiKey werkt wel als FIDO2-sleutel, zie hierboven).
 5. Live meldingen op iPhone en Android (vereist de pushrelay van Bitwarden).

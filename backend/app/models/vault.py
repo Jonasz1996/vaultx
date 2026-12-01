@@ -93,6 +93,11 @@ class VaultAccount(TimestampMixin, Base):
     # Gezet zodra er een tweede stap is (authenticator-app en/of beveiligingssleutels,
     # zie models/webauthn.py); leeg = geen tweestapsverificatie.
     two_factor_enabled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # API-sleutel voor `bw login --apikey` (client_id "user.<user_id>"), versleuteld met de
+    # serversleutel (context "vault-api-key:<user_id>"), zodat je ze in de app opnieuw kan bekijken
+    # zoals bij Bitwarden. Leeg = geen sleutel.
+    api_key: Mapped[bytes | None] = mapped_column(LargeBinary)
+    api_key_created_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     user = relationship("User")
 

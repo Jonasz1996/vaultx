@@ -50,10 +50,34 @@ async def token(request: Request, db: DbSession, settings: SettingsDep, meta: Me
             raise IdentityError("invalid_request", "refresh_token ontbreekt")
         return token_json(await svc.refresh_grant(refresh, client_id))
 
+    if grant_type == "client_credentials":
+        client_id = _form_value(form, "client_id")
+        secret = _form_value(form, "client_secret")
+        identifier = _form_value(form, "deviceIdentifier", "device_identifier")
+        if not client_id or not secret or not identifier:
+            raise IdentityError(
+                "invalid_request", "client_id, client_secret en deviceIdentifier zijn verplicht"
+            )
+        try:
+            device_type = int(_form_value(form, "deviceType", "device_type") or "14")
+        except ValueError:
+            device_type = 14
+        return token_json(
+            await svc.api_key_grant(
+                client_id=client_id[:64],
+                client_secret=secret[:128],
+                device_identifier=identifier[:255],
+                device_name=(_form_value(form, "deviceName", "device_name") or "onbekend")[:255],
+                device_type=device_type,
+                meta=meta,
+            )
+        )
+
     if grant_type != "password":
         raise IdentityError(
             "unsupported_grant_type",
-            "Deze loginmethode wordt nog niet ondersteund. Log in met e-mail en master password.",
+            "Deze loginmethode wordt niet ondersteund. Log in met e-mail en master password of"
+            " met je API-sleutel (`bw login --apikey`).",
         )
     if client_id not in KNOWN_CLIENTS:
         raise IdentityError("invalid_client", "Onbekende client")

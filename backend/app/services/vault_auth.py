@@ -18,6 +18,7 @@ import hmac
 import time
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from typing import Any
 from uuid import UUID
 
 from joserfc import jwt
@@ -51,6 +52,10 @@ REMEMBER_DAYS = 30
 
 def totp_context(user_id: UUID) -> str:
     return f"vault-totp:{user_id}"
+
+
+def api_key_context(user_id: UUID) -> str:
+    return f"vault-api-key:{user_id}"
 
 
 def clear_two_factor(account: VaultAccount) -> None:
@@ -389,6 +394,36 @@ class VaultAuthService:
                 account, actor, device, two_factor, device_type, now
             )
 
+        return await self._issue(
+            account,
+            user,
+            actor,
+            device,
+            client_id=client_id,
+            device_identifier=device_identifier,
+            device_name=device_name,
+            device_type=device_type,
+            now=now,
+            remember_token=remember_token,
+            extra={"two_factor": two_factor_method} if two_factor_method else {},
+        )
+
+    async def _issue(
+        self,
+        account: VaultAccount,
+        user: User,
+        actor: Actor,
+        device: VaultDevice | None,
+        *,
+        client_id: str,
+        device_identifier: str,
+        device_name: str,
+        device_type: int,
+        now: datetime,
+        remember_token: str | None = None,
+        extra: dict[str, Any] | None = None,
+    ) -> TokenGrant:
+        """Geslaagde login: apparaat registreren of bijwerken, refresh token, audit, access token."""
         account.failed_logins = 0
         account.locked_until = None
         refresh_token = new_token()
@@ -424,12 +459,103 @@ class VaultAuthService:
                 "client": device_type_name(device_type),
                 "device": device_name,
                 "device_id": str(device.id),
-                **({"two_factor": two_factor_method} if two_factor_method else {}),
+                **(extra or {}),
             },
         )
         await self.db.commit()
         access_token, expires_in = self.tokens.issue(user, account, device, client_id)
         return TokenGrant(access_token, expires_in, refresh_token, account, remember_token)
+
+    async def api_key_grant(
+        self,
+        *,
+        client_id: str,
+        client_secret: str,
+        device_identifier: str,
+        device_name: str,
+        device_type: int,
+        meta: RequestMeta,
+    ) -> TokenGrant:
+        """`bw login --apikey`: client_id "user.<user_id>" en het geheim uit de API-sleutel.
+
+        Zoals bij Bitwarden zonder tweede stap: de sleutel is zelf een sterk geheim, en de kluis
+        blijft versleuteld tot `bw unlock` met het master password."""
+        bad = IdentityError("invalid_client", "API-sleutel is onjuist.")
+        try:
+            user_id = UUID(client_id.removeprefix("user."))
+        except ValueError:
+            raise bad from None
+        if not client_id.startswith("user."):
+            raise bad
+        account = await self.accounts.lock(user_id)
+        now = datetime.now(UTC)
+        if account is None or account.api_key is None:
+            await self.audit.record(
+                "vault.login",
+                Actor.anonymous(meta),
+                outcome="failure",
+                target_type="vault",
+                details={"reason": "onbekende API-sleutel", "client": device_type_name(device_type)},
+            )
+            await self.db.commit()
+            raise bad
+        user = await self.users.get(account.user_id)
+        assert user is not None
+        actor = Actor.for_user(user, meta)
+        details = {"client": device_type_name(device_type), "method": "api_key"}
+        if account.locked_until is not None and account.locked_until > now:
+            await self.audit.record(
+                "vault.login",
+                actor,
+                outcome="denied",
+                target_type="vault",
+                target_id=account.user_id,
+                details={**details, "reason": "tijdelijk vergrendeld"},
+            )
+            await self.db.commit()
+            raise IdentityError(
+                "invalid_grant", "Te veel mislukte pogingen. Probeer het over enkele minuten opnieuw."
+            )
+        stored = open_secret(
+            self.settings.secret_key.get_secret_value(), account.api_key, api_key_context(account.user_id)
+        )
+        if not hmac.compare_digest(stored.encode(), client_secret.encode()):
+            if await self._count_failure(account, now):
+                details["locked_until"] = account.locked_until.isoformat()
+            await self.audit.record(
+                "vault.login",
+                actor,
+                outcome="failure",
+                target_type="vault",
+                target_id=account.user_id,
+                details={**details, "reason": "fout geheim van de API-sleutel"},
+            )
+            await self.db.commit()
+            raise bad
+        if not user.is_active:
+            await self.audit.record(
+                "vault.login",
+                actor,
+                outcome="denied",
+                target_type="vault",
+                target_id=account.user_id,
+                details={**details, "reason": "gebruiker gedeactiveerd"},
+            )
+            await self.db.commit()
+            raise IdentityError("invalid_grant", "Je VaultX-account is gedeactiveerd.", "user_disabled")
+        device = await self.devices.by_identifier(account.user_id, device_identifier)
+        return await self._issue(
+            account,
+            user,
+            actor,
+            device,
+            client_id="cli",
+            device_identifier=device_identifier,
+            device_name=device_name,
+            device_type=device_type,
+            now=now,
+            extra={"method": "api_key"},
+        )
 
     async def _second_step(
         self,
