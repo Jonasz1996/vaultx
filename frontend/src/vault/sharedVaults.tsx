@@ -6,6 +6,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "../api/client";
 import { useMe } from "../api/hooks";
+import type { AuditEntry, AuditPage } from "../api/types";
+import { formatDate } from "../format";
 import { Badge, Empty, ErrorBox, Loading, Modal } from "../components/ui";
 import {
   decryptText,
@@ -165,11 +167,14 @@ export function PendingMembersBanner({
 export function SharedVaultsDialog({
   userKey,
   privateKey,
+  itemNames,
   onClose,
   onChanged,
 }: {
   userKey: UserKey;
   privateKey: string | null;
+  /** Ontsleutelde namen van de items, om de activiteit leesbaar te tonen. */
+  itemNames: Map<string, string>;
   onClose: () => void;
   onChanged: () => void;
 }) {
@@ -192,6 +197,7 @@ export function SharedVaultsDialog({
           meId={me.data?.id ?? null}
           userKey={userKey}
           privateKey={privateKey}
+          itemNames={itemNames}
           onChanged={onChanged}
         />
       ))}
@@ -204,12 +210,14 @@ function OrgPanel({
   meId,
   userKey,
   privateKey,
+  itemNames,
   onChanged,
 }: {
   org: OrgRow;
   meId: string | null;
   userKey: UserKey;
   privateKey: string | null;
+  itemNames: Map<string, string>;
   onChanged: () => void;
 }) {
   const qc = useQueryClient();
@@ -394,6 +402,18 @@ function OrgPanel({
         </ul>
       )}
       <ErrorBox error={remove.error} />
+      {org.can_manage && (
+        <Activity
+          org={org}
+          describe={(e) => {
+            if (!e.target_id) return "";
+            if (e.target_type === "vault_item") return itemNames.get(e.target_id) ?? "een item dat je niet (meer) ziet";
+            if (e.target_type === "collection") return names.data?.[e.target_id] ?? "een verwijderde collectie";
+            if (e.target_type === "user") return memberName(e.target_id);
+            return "";
+          }}
+        />
+      )}
       {editing && (
         <CollectionDialog
           org={org}
@@ -508,5 +528,58 @@ function CollectionDialog({
         </div>
       </form>
     </Modal>
+  );
+}
+
+/** Wat er in een gedeelde kluis gebeurde, in gewone taal. Enkel ids staan in het auditlog. */
+export const ACTIVITY: Record<string, string> = {
+  "vault.org_enable": "zette de gedeelde kluis aan",
+  "vault.org_confirm": "bevestigde",
+  "vault.collection_create": "maakte collectie",
+  "vault.collection_update": "wijzigde collectie",
+  "vault.collection_delete": "verwijderde collectie",
+  "vault.item.create": "maakte",
+  "vault.item.share": "deelde",
+  "vault.item.update": "wijzigde",
+  "vault.item.collections": "zette in andere collecties:",
+  "vault.item.trash": "zette in de prullenbak:",
+  "vault.item.restore": "haalde uit de prullenbak:",
+  "vault.item.delete": "verwijderde definitief:",
+  "vault.attachment.upload": "voegde een bijlage toe aan",
+  "vault.attachment.delete": "verwijderde een bijlage van",
+};
+
+function Activity({ org, describe }: { org: OrgRow; describe: (e: AuditEntry) => string }) {
+  const [open, setOpen] = useState(false);
+  const log = useQuery({
+    queryKey: [...ORGS_KEY, org.organization_id, "activity"],
+    enabled: open,
+    queryFn: () =>
+      api.get<AuditPage>("/api/v1/audit", { organization_id: org.organization_id, action: "vault.", limit: 50 }),
+  });
+  const rows = (log.data?.items ?? []).filter((e) => e.action in ACTIVITY);
+  return (
+    <>
+      <h4 className="row wrap">
+        Activiteit
+        <button className="btn-link" onClick={() => setOpen(!open)} aria-expanded={open}>
+          {open ? "verbergen" : "tonen"}
+        </button>
+      </h4>
+      {open && log.isLoading && <Loading />}
+      {open && <ErrorBox error={log.error} />}
+      {open && log.data && rows.length === 0 && <p className="small muted">Nog niets gebeurd.</p>}
+      {open && rows.length > 0 && (
+        <ul className="plain-list small wv-activity">
+          {rows.map((e) => (
+            <li key={e.id}>
+              <span className="muted">{formatDate(e.occurred_at)}</span> {e.actor_label ?? "iemand"}{" "}
+              {ACTIVITY[e.action]} <strong>{describe(e)}</strong>
+              {e.outcome !== "success" && <Badge tone="bad">{e.outcome === "denied" ? "geweigerd" : "mislukt"}</Badge>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
   );
 }

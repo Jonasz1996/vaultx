@@ -165,6 +165,11 @@ quotum voor bijlagen (`VAULTX_VAULT_ATTACHMENT_STORAGE_MB`) geldt per gedeelde k
 werkt dit zoals bij Bitwarden (`bw move`, `bw create item --organizationid`,
 `bw create attachment`).
 
+**Activiteit.** Beheerders zien onderaan in *beheren* wie wat deed in de gedeelde kluis: items
+maken, wijzigen, delen, in de prullenbak zetten of verwijderen, bijlagen, collecties en
+bevestigde leden. Het auditlog van VaultX bewaart enkel ids; je browser zet er de ontsleutelde
+namen bij. Dezelfde regels staan ook op de pagina *Audit* (keten van de organisatie).
+
 ## Een app verbinden
 
 HTTPS is verplicht: de Bitwarden-clients weigeren een `http://`-server. Achter

@@ -582,6 +582,7 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
         <SharedVaultsDialog
           userKey={userKey}
           privateKey={sync.data.privateKey}
+          itemNames={new Map(items.map((i) => [i.id, i.name]))}
           onClose={() => setManageOrgs(false)}
           onChanged={() => void qc.invalidateQueries({ queryKey: SYNC_KEY })}
         />
