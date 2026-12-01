@@ -145,3 +145,47 @@ async def test_secret_is_never_returned(admin, key):
     )
     r = await admin.get("/api/v1/integrations")
     assert "zeer-geheim-0000" not in r.text
+
+
+async def test_npm_connections_listed_and_tested(admin, fake_npm):
+    from tests.test_npm_catalog import _conn, _org, _seed
+
+    _seed(fake_npm)
+    org = await _org(admin)
+    conn = await _conn(admin, org)
+    r = await admin.get("/api/v1/integrations/npm")
+    [c] = r.json()["connections"]
+    assert c["base_url"] == "http://npm.lan:81" and c["organization"] == "Acme"
+    assert "npm-secret" not in r.text
+
+    r = await admin.post_json("/api/v1/integrations/npm/test", {"connection_id": conn["id"]})
+    assert r.json()["ok"], r.json()
+    assert "proxy host(s) zichtbaar" in r.json()["message"]
+
+    # Nieuwe gegevens testen vóór het bewaren; een account met 2FA krijgt een duidelijke uitleg.
+    new = {"base_url": "http://npm.lan:81", "identity": "admin@example.com", "secret": "npm-secret"}
+    fake_npm.requires_2fa = True
+    r = await admin.post_json("/api/v1/integrations/npm/test", new)
+    assert not r.json()["ok"] and "apart account voor VaultX zonder 2FA" in r.json()["message"]
+    fake_npm.requires_2fa = False
+    assert (await admin.post_json("/api/v1/integrations/npm/test", {"base_url": "x"})).status_code == 422
+
+
+async def test_test_buttons_time_out(admin, app):
+    import asyncio
+
+    async def slow(request: httpx.Request) -> httpx.Response:
+        await asyncio.sleep(5)
+        return httpx.Response(200, json={})
+
+    app.state.test_timeout = 0.2
+    app.state.authentik_test_transport = httpx.MockTransport(slow)
+    body = {"url": "https://authentik.jbogaert.be", "token": "x"}
+    r = await admin.post_json("/api/v1/integrations/authentik/test", body)
+    assert r.json() == {
+        "ok": False,
+        "message": "Geen verbinding met https://authentik.jbogaert.be (time-out na 0.2 s)",
+    }
+    app.state.ntfy_transport = httpx.MockTransport(slow)
+    r = await admin.post_json("/api/v1/integrations/ntfy/test", {"url": "https://ntfy.example.org/x"})
+    assert r.json()["message"] == "Geen verbinding met https://ntfy.example.org/x (time-out na 0.2 s)"

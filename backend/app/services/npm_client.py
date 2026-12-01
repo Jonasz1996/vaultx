@@ -18,6 +18,14 @@ import httpx
 MAX_ERROR_DETAIL = 300
 
 
+# VaultX meldt zich bij NPM aan met e-mail en wachtwoord, zonder code (Jonas, 1/12): gebruik een
+# apart NPM-account voor VaultX, zonder tweestapsverificatie.
+NPM_2FA_MESSAGE = (
+    "Dit NPM-account heeft tweestapsverificatie (2FA). VaultX meldt zich aan zonder code: maak in NPM "
+    "een apart account voor VaultX zonder 2FA (zie docs/npm.md, 'Een NPM-account voor VaultX')."
+)
+
+
 class NPMError(Exception):
     def __init__(self, message: str, status: int | None = None) -> None:
         super().__init__(message)
@@ -110,9 +118,7 @@ class NPMClient:
         except NPMError as exc:
             raise NPMError(f"Aanmelden bij NPM mislukt: {exc.message}") from exc
         if isinstance(data, dict) and data.get("requires_2fa"):
-            raise NPMError(
-                "Dit NPM-account heeft tweestapsverificatie. Gebruik een apart serviceaccount zonder 2FA."
-            )
+            raise NPMError(NPM_2FA_MESSAGE)
         token = data.get("token") if isinstance(data, dict) else None
         if not token:
             raise NPMError("NPM gaf geen token terug")

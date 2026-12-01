@@ -24,6 +24,9 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 54. [x] (#129) **Lokaal inloggen ook van buitenaf**: verplichte tweede stap, limiet per IP bovenop
     de vergrendeling per account, ntfy-melding bij elke externe lokale login, link "Inloggen
     zonder Authentik" onder de Authentik-knop, aangepaste tekst op de loginpagina.
+55. [x] (#130) **NPM bij Integraties en time-outs**: NPM-koppelingen tonen, testen en toevoegen bij
+    Integraties, raad een apart NPM-account zonder 2FA (geen 2FA-code in VaultX, op vraag van
+    Jonas); elke testknop geeft na 10 s op met een duidelijke fout.
 
 ## Ronde 5 (1/12, van Jonas, vóór de rest)
 

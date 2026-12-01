@@ -11,6 +11,8 @@ export class ApiError extends Error {
   }
 }
 
+const TEST_TIMEOUT_MS = 15_000;
+
 type Query = Record<string, string | number | boolean | null | undefined>;
 
 function withQuery(path: string, query?: Query): string {
@@ -27,12 +29,27 @@ async function request<T>(method: string, path: string, body?: unknown, query?: 
   const headers: Record<string, string> = { Accept: "application/json" };
   if (method !== "GET") headers["X-VaultX-CSRF"] = "1";
   if (body !== undefined) headers["Content-Type"] = "application/json";
-  const res = await fetch(withQuery(path, query), {
-    method,
-    headers,
-    credentials: "same-origin",
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-  });
+  // Testknoppen ("Verbinding testen") laden nooit eindeloos: de server geeft na 10 s op, de
+  // browser na 15 s (bv. als een proxy ertussen blijft hangen).
+  const testCall = method === "POST" && /\/test$/.test(path);
+  const controller = testCall ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), TEST_TIMEOUT_MS) : null;
+  let res: Response;
+  try {
+    res = await fetch(withQuery(path, query), {
+      method,
+      headers,
+      credentials: "same-origin",
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+      signal: controller?.signal,
+    });
+  } catch (err) {
+    if (controller?.signal.aborted)
+      throw new ApiError(0, "timeout", `Geen antwoord van VaultX binnen ${TEST_TIMEOUT_MS / 1000} s (time-out)`);
+    throw err;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
   if (res.status === 204) return undefined as T;
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {

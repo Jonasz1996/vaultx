@@ -4,15 +4,21 @@ zonder env-bestand of ClusterForge). Enkel voor instantiebeheerders."""
 from __future__ import annotations
 
 from typing import Any
+from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field
+from sqlalchemy import select
 
 from app.api.deps import CurrentPrincipal, DbSession, SettingsDep
-from app.core.errors import PermissionDeniedError
+from app.core.deadline import TEST_TIMEOUT, TestTimeout, within
+from app.core.errors import InvalidOperationError, NotFoundError, PermissionDeniedError
+from app.core.security import open_secret
+from app.models import NpmConnection, Organization
 from app.services import ntfy
 from app.services.authentik_client import AuthentikClient
 from app.services.integrations import IntegrationService
+from app.services.npm_client import NPMClient, NPMError, normalize_base_url
 from app.services.principal import Principal
 
 router = APIRouter(prefix="/integrations", tags=["integrations"])
@@ -70,13 +76,19 @@ async def test_authentik(
             url,
             token,
             verify_tls=settings.authentik_verify_tls,
-            timeout=settings.authentik_http_timeout_seconds,
+            timeout=min(settings.authentik_http_timeout_seconds, TEST_TIMEOUT - 2),
             transport=getattr(request.app.state, "authentik_test_transport", None),
         )
-    try:
+
+    async def run() -> tuple[list, str | None]:
         async with client:
-            outposts = await client.outposts()
-            version = await client.version()
+            return await client.outposts(), await client.version()
+
+    try:
+        limit = getattr(request.app.state, "test_timeout", TEST_TIMEOUT)
+        outposts, version = await within(run(), url, limit)
+    except TestTimeout as exc:
+        return {"ok": False, "message": exc.message}
     except Exception as exc:  # noqa: BLE001
         msg = getattr(exc, "message", None) or type(exc).__name__
         return {"ok": False, "message": f"{url}: {msg}"}
@@ -96,16 +108,117 @@ class NtfyTest(BaseModel):
 @router.post("/ntfy/test", summary="Een testmelding naar ntfy sturen")
 async def test_ntfy(body: NtfyTest, request: Request, p: CurrentPrincipal, settings: SettingsDep) -> dict:
     _admin(p)
+    target = (body.url or "").strip() or settings.ntfy_url or "ntfy"
     try:
-        await ntfy.send(
-            settings,
-            "VaultX: testmelding",
-            "Deze melding komt uit VaultX > Instellingen > Integraties.",
-            tags=("white_check_mark",),
-            url=(body.url or "").strip() or None,
-            token=(body.token or "").strip() or None,
-            transport=getattr(request.app.state, "ntfy_transport", None),
+        await within(
+            ntfy.send(
+                settings,
+                "VaultX: testmelding",
+                "Deze melding komt uit VaultX > Instellingen > Integraties.",
+                tags=("white_check_mark",),
+                url=(body.url or "").strip() or None,
+                token=(body.token or "").strip() or None,
+                transport=getattr(request.app.state, "ntfy_transport", None),
+            ),
+            target,
+            getattr(request.app.state, "test_timeout", TEST_TIMEOUT),
         )
+    except TestTimeout as exc:
+        return {"ok": False, "message": exc.message}
     except ntfy.NtfyError as exc:
         return {"ok": False, "message": exc.message}
     return {"ok": True, "message": "Testmelding verstuurd. Kijk in je ntfy-app."}
+
+
+@router.get("/npm", summary="NPM-koppelingen (zonder wachtwoorden)")
+async def list_npm(p: CurrentPrincipal, db: DbSession) -> dict:
+    _admin(p)
+    rows = (
+        await db.execute(
+            select(NpmConnection, Organization.name)
+            .join(Organization, Organization.id == NpmConnection.organization_id)
+            .order_by(Organization.name, NpmConnection.name)
+        )
+    ).all()
+    return {
+        "connections": [
+            {
+                "id": str(c.id),
+                "organization_id": str(c.organization_id),
+                "organization": org,
+                "name": c.name,
+                "base_url": c.base_url,
+                "identity": c.identity,
+                "enabled": c.enabled,
+                "write_enabled": c.write_enabled,
+                "npm_version": c.npm_version,
+                "last_sync_at": c.last_sync_at.isoformat() if c.last_sync_at else None,
+                "last_sync_status": c.last_sync_status,
+                "last_sync_error": c.last_sync_error,
+            }
+            for c, org in rows
+        ]
+    }
+
+
+class NpmTest(BaseModel):
+    connection_id: UUID | None = Field(None, description="Een bewaarde koppeling testen")
+    base_url: str | None = Field(None, max_length=2048, description="Of nieuwe gegevens, nog niet bewaard")
+    identity: str | None = Field(None, max_length=320)
+    secret: str | None = Field(None, max_length=1024)
+    verify_tls: bool = True
+
+
+@router.post("/npm/test", summary="Aanmelden bij NPM testen (bewaarde koppeling of nieuwe gegevens)")
+async def test_npm(
+    body: NpmTest, request: Request, p: CurrentPrincipal, db: DbSession, settings: SettingsDep
+) -> dict:
+    _admin(p)
+    if body.connection_id:
+        conn = await db.get(NpmConnection, body.connection_id)
+        if conn is None:
+            raise NotFoundError("Koppeling niet gevonden")
+        try:
+            secret = open_secret(
+                settings.secret_key.get_secret_value(), conn.secret_ciphertext, f"npm:{conn.id}"
+            )
+        except Exception:  # noqa: BLE001 - InvalidTag: andere VAULTX_SECRET_KEY
+            return {
+                "ok": False,
+                "message": "Het bewaarde wachtwoord kan niet ontsleuteld worden. Vul het opnieuw in.",
+            }
+        identity = conn.identity
+    else:
+        if not (body.base_url and body.identity and body.secret):
+            raise InvalidOperationError("Vul de URL, het e-mailadres en het wachtwoord van NPM in")
+        try:
+            url = normalize_base_url(body.base_url)
+        except NPMError as exc:
+            return {"ok": False, "message": exc.message}
+        conn = NpmConnection(id=uuid4(), base_url=url, verify_tls=body.verify_tls, identity=body.identity)
+        identity, secret = body.identity, body.secret
+    # Een losse kopie: na de rollback mag niets meer uit de database laden.
+    conn = NpmConnection(id=conn.id, base_url=conn.base_url, verify_tls=conn.verify_tls, identity=identity)
+    await db.rollback()  # geen open transactie tijdens het netwerkverkeer
+    factory = getattr(request.app.state, "npm_client_factory", None) or (
+        lambda c: NPMClient(c.base_url, verify_tls=c.verify_tls, timeout=TEST_TIMEOUT - 2)
+    )
+
+    async def run() -> tuple[str | None, int]:
+        async with factory(conn) as client:
+            await client.login(identity, secret)
+            return await client.version(), len(await client.proxy_hosts())
+
+    try:
+        version, hosts = await within(
+            run(), conn.base_url, getattr(request.app.state, "test_timeout", TEST_TIMEOUT)
+        )
+    except TestTimeout as exc:
+        return {"ok": False, "message": exc.message}
+    except NPMError as exc:
+        return {"ok": False, "message": exc.message}
+    return {
+        "ok": True,
+        "message": f"Aangemeld bij {conn.base_url} (NPM {version or 'onbekende versie'}): "
+        f"{hosts} proxy host(s) zichtbaar voor {identity}.",
+    }
