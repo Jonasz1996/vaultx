@@ -259,7 +259,7 @@ class NpmChange(Base):
     status: Mapped[str] = mapped_column(String(16))
     verified: Mapped[bool] = mapped_column(Boolean, default=True)
     actor_user_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), index=True
     )
     actor_label: Mapped[str | None] = mapped_column(String(320))
     # {"advanced_config": ..., "locations": [...]}, zoals NPM ze teruggaf / zoals VaultX ze schreef.
@@ -351,7 +351,7 @@ class AppLogin(TimestampMixin, Base):
     # Opruimen bij weghalen mislukte: wat er nog met de hand weg moet.
     cleanup_error: Mapped[str | None] = mapped_column(Text)
     created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), index=True
     )
 
     application = relationship("Application", back_populates="login")

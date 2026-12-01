@@ -168,7 +168,7 @@ class VaultCipher(Base):
         UUID(as_uuid=True), ForeignKey("organizations.id", ondelete="CASCADE"), index=True
     )
     folder_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("vault_folders.id", ondelete="SET NULL")
+        UUID(as_uuid=True), ForeignKey("vault_folders.id", ondelete="SET NULL"), index=True
     )
     type: Mapped[int] = mapped_column(Integer)
     data: Mapped[dict[str, Any]] = mapped_column(JSONB)

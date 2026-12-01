@@ -56,7 +56,7 @@ class LdapSetup(TimestampMixin, Base):
     mfa_previous_flow_pk: Mapped[str | None] = mapped_column(String(64))
     mfa_objects: Mapped[dict | None] = mapped_column(JSONB)
     created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), index=True
     )
 
     @property

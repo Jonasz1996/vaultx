@@ -60,7 +60,7 @@ class SsoMigration(TimestampMixin, Base):
     # verwijderd item mag de migratie niet meenemen, VaultX toont dan dat het ontbreekt.
     breakglass_cipher_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     breakglass_owner_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), index=True
     )
     breakglass_set_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     breakglass_tested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
