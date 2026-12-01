@@ -349,6 +349,13 @@ function MigrateStep({
   return (
     <section className="form">
       <h3>2. Omzetten</h3>
+      {row.upgrade_pending && row.status === "local" && (
+        <p className="small info-box">
+          Authentik staat al voor de proxy host (forward-auth). Dat beschermt enkel de toegang; de app
+          zelf meldt nog lokaal aan. Zet ze om naar {METHOD_LABEL[method]} zodat ze zelf via Authentik
+          aanmeldt.
+        </p>
+      )}
       {row.status !== "local" ? (
         <p className="small">
           Omgezet
@@ -514,7 +521,7 @@ function StatusStep({
             Lokale login staat weer aan
           </button>
         )}
-        {row.status === "local" && row.current_method !== "local" && (
+        {row.status === "local" && row.current_method !== "local" && !row.upgrade_pending && (
           <button
             className="btn"
             disabled={set.isPending}

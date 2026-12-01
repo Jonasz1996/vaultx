@@ -48,6 +48,7 @@ class SsoMigrationOut(BaseModel):
     status: StatusLiteral
     last: bool = Field(description="Gaat als laatste (OPNsense)")
     stale: bool = Field(False, description="Verouderd: geen van de proxy hosts staat nog in NPM")
+    upgrade_pending: bool = Field(False, description="Forward-auth staat er al; doel is native OIDC/LDAP")
     cluster: list[SsoClusterNodeOut] = Field(
         default_factory=list, description="Andere nodes van hetzelfde Proxmox-cluster"
     )

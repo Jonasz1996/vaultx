@@ -20,6 +20,7 @@ de nachtelijke `pg_dump` in `/var/backups/vaultx` op 157 is dan van vóór de up
 
 | PR | Wat | Migratie | Bij de update |
 |----|-----|----------|---------------|
+| #135 | SSO-migratie: forward-auth telt niet meer als *omgezet* voor een app die zelf OIDC of LDAP kan (bv. Homepage): *Omzetten naar OIDC* en *Instellingen tonen* blijven beschikbaar; Homepage-callback is `/api/auth/oidc/callback` ([docs/sso-migratie.md](docs/sso-migratie.md)) | | |
 | #134 | SSO-migratie: nodes van één Proxmox-cluster (pve1, pve2, … of hetzelfde /24) als één app, met één realm, één breakglass@pve en de redirect-URI van elke node ([docs/sso-migratie.md](docs/sso-migratie.md)) | | |
 | #133 | SSO-migratie: apps die niet meer in NPM staan (bv. Plex, Tautulli) heten *verouderd*, zijn standaard verborgen en tellen niet mee ([docs/sso-migratie.md](docs/sso-migratie.md)) | | |
 | #132 | SSO-migratie: TrueNAS ook herkend als de app "NAS" heet of op nas.… staat (en FreeNAS), met LDAP als doel; een onbekende app zegt hoe je het type zet ([docs/sso-migratie.md](docs/sso-migratie.md)) | | |

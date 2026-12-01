@@ -321,3 +321,45 @@ async def test_proxmox_cluster_nodes_are_one_app(admin, fake_authentik):
     base = f"/api/v1/organizations/{org['id']}/applications/{node['application_id']}"
     one = (await admin.get(f"{base}/sso-migration")).json()
     assert one["cluster_of"] == rows["pve1"]["application_id"]
+
+
+async def test_forward_auth_app_with_native_oidc_still_offers_oidc(admin, fake_npm, fake_authentik):
+    """Bug 1/12: Homepage met forward-auth stond op 'Omgezet'; native OIDC moet nog kunnen."""
+    fake_npm.hosts = [
+        proxy_host(
+            1,
+            ["homepage.domain.be"],
+            forward_host="homepage",
+            forward_port=3000,
+            advanced_config="auth_request /outpost.goauthentik.io/auth/nginx;",
+        ),
+        proxy_host(
+            2,
+            ["status.domain.be"],
+            forward_host="kuma",
+            forward_port=3001,
+            advanced_config="auth_request /outpost.goauthentik.io/auth/nginx;",
+        ),
+    ]
+    org = await _org(admin, fake_authentik)
+    body = {"name": "NPM", "base_url": "http://npm.lan:81", "identity": "admin@example.com"}
+    body["secret"] = "npm-secret"
+    conn = (await admin.post_json(f"/api/v1/organizations/{org['id']}/npm-connections", body)).json()
+    nbase = f"/api/v1/organizations/{org['id']}/npm-connections/{conn['id']}"
+    assert (await admin.post_json(f"{nbase}/sync", {})).status_code == 200
+
+    rows = {i["kind"]: i for i in (await admin.get("/api/v1/sso-migration")).json()["items"]}
+    home = rows["homepage"]
+    assert home["current_method"] == "forward_auth" and home["target_method"] == "oidc"
+    assert home["status"] == "local" and home["upgrade_pending"]  # nog om te zetten naar OIDC
+    assert home["suggested_redirect_uris"] == ["http://homepage.domain.be/api/auth/oidc/callback"]
+    # Een app waarvan forward-auth het doel is, blijft gewoon 'omgezet'.
+    assert rows["uptime-kuma"]["status"] == "sso_active"
+
+    base = f"/api/v1/organizations/{org['id']}/applications/{home['application_id']}/sso-migration"
+    account, h = await _vault(admin)
+    await _breakglass(admin, base, account, h)
+    req = {"redirect_uris": home["suggested_redirect_uris"]}
+    plan = (await admin.post_json(f"{base}/preview", req)).json()
+    assert "already_sso" not in _codes(plan)
+    assert _codes(plan)["forward_auth_stays"] == "warn"

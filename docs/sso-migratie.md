@@ -33,6 +33,14 @@ Aanbevolen methodes:
 | andere apps | forward-auth | werkt voor elke app achter NPM |
 | Authentik, VaultX | lokaal laten | VaultX heeft een eigen stap |
 
+## Forward-auth is geen OIDC
+
+Staat Authentik al voor de proxy host (forward-auth) van een app die zelf OIDC of LDAP kent (bv.
+Homepage), dan is die app **nog niet omgezet**: forward-auth beschermt de toegang, maar de app
+meldt zelf nog lokaal aan. De pagina biedt dan gewoon *Omzetten naar OIDC* en daarna *Instellingen
+tonen* aan. Forward-auth blijft staan; haal het weg op de NPM-pagina als je enkel OIDC wilt.
+Homepage: *Beveiliging > authentik*, callback `/api/auth/oidc/callback`.
+
 ## Proxmox-cluster
 
 Staan de nodes van één Proxmox VE-cluster als aparte apps in de catalogus (bv. `pve1`, `pve2`,

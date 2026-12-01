@@ -255,9 +255,12 @@ RECIPES: dict[str, Recipe] = {
     ),
     "homepage": Recipe(
         method=SsoMethod.oidc.value,
-        reason="Afgesproken doelmethode: OpenID Connect.",
-        app_steps=OIDC_GENERIC,
-        redirect_templates=("{url}/auth/callback",),
+        reason="Afgesproken doelmethode: OpenID Connect (native, ook als forward-auth er al staat).",
+        app_steps=(
+            "Homepage: Beveiliging > authentik. Vul issuer, client ID en secret in uit 'Instellingen tonen'.",
+            "Meld je in een privévenster aan via Authentik om te testen, en markeer dan 'SSO actief'.",
+        ),
+        redirect_templates=("{url}/api/auth/oidc/callback",),
     ),
     "cssthema": Recipe(
         method=SsoMethod.oidc.value,

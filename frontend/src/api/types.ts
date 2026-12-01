@@ -732,6 +732,8 @@ export interface SsoMigration {
   /** Geen van de proxy hosts staat nog in NPM (bv. Plex die weg is). */
   stale: boolean;
   stale_since: string | null;
+  /** Forward-auth staat er al, maar het doel is native OIDC of LDAP: nog om te zetten. */
+  upgrade_pending: boolean;
   /** Andere nodes van hetzelfde Proxmox-cluster: één realm en één break-glass voor allemaal. */
   cluster: { application_id: string; name: string; url: string | null }[];
   cluster_of: string | null;

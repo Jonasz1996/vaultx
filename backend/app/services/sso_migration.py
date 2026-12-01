@@ -124,7 +124,18 @@ class Row:
             self.migration.status != SsoStatus.local.value or self.migration.status_changed_at is not None
         ):
             return self.migration.status
-        return SsoStatus.local.value if self.current == "local" else SsoStatus.sso_active.value
+        if self.current == "local" or self.upgrade_pending:
+            return SsoStatus.local.value
+        return SsoStatus.sso_active.value
+
+    @property
+    def upgrade_pending(self) -> bool:
+        """Forward-auth staat er al, maar het doel is native OIDC of LDAP (bug 1/12, Homepage): dan is
+        de app nog niet omgezet. Forward-auth beschermt de proxy host, niet de login van de app zelf."""
+        return self.current == SsoMethod.forward_auth.value and self.target in (
+            SsoMethod.oidc.value,
+            SsoMethod.ldap.value,
+        )
 
     @property
     def stale(self) -> bool:
@@ -402,6 +413,7 @@ class SsoMigrationService:
             "status": r.status,
             "last": r.recipe.last,
             "stale": r.stale,
+            "upgrade_pending": r.upgrade_pending,
             "stale_since": max((h.removed_at for h in r.app.hosts), default=None) if r.stale else None,
             "hosts": [h.primary_domain for h in live_hosts(r.app)],
             "auto_login": r.login is not None,
@@ -614,6 +626,13 @@ class SsoMigrationService:
                 "De Authentik-API is niet ingesteld (Integraties > Authentik-API).",
             )
             return plan
+        if row.upgrade_pending:
+            plan.warn(
+                "forward_auth_stays",
+                "Authentik staat al voor de proxy host (forward-auth). Dat blijft staan: je meldt je dan "
+                "eerst bij de proxy aan en daarna via OIDC in de app, meestal zonder extra klik. Haal "
+                "forward-auth weg op de NPM-pagina als je enkel OIDC wilt.",
+            )
         if row.target == SsoMethod.oidc.value:
             await self._preview_oidc(p, app, req, plan)
         else:
