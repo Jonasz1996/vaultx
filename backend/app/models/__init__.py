@@ -34,6 +34,13 @@ from app.models.vault import (
     VaultDevice,
     VaultFolder,
 )
+from app.models.vault_org import (
+    VaultCipherCollection,
+    VaultCollection,
+    VaultCollectionAccess,
+    VaultOrg,
+    VaultOrgKey,
+)
 from app.models.webauthn import WebAuthnCredential
 
 __all__ = [
@@ -78,6 +85,11 @@ __all__ = [
     "VaultDeviceUnlock",
     "VaultFillEvent",
     "VaultFolder",
+    "VaultCipherCollection",
+    "VaultCollection",
+    "VaultCollectionAccess",
+    "VaultOrg",
+    "VaultOrgKey",
     "WebAuthnCredential",
     "VaultNote",
     "VaultNoteFile",

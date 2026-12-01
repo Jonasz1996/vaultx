@@ -244,7 +244,92 @@ def api_error_json(message: str, validation: dict[str, list[str]] | None = None)
     return {"message": message, "validationErrors": validation, "object": "error"}
 
 
-def profile_json(user: User, account: VaultAccount) -> dict[str, Any]:
+def organization_json(view: Any, user_id: Any) -> dict[str, Any]:
+    """Een gedeelde kluis in profile.organizations (ProfileOrganizationResponse)."""
+    manager = view.manager
+    return {
+        "id": str(view.org.id),
+        "name": view.org.name,
+        "identifier": view.org.slug,
+        "key": view.key,
+        "hasPublicAndPrivateKeys": False,
+        "status": 2,  # Confirmed
+        "type": {"owner": 0, "admin": 1}.get(view.role, 2),
+        "enabled": True,
+        "userId": str(user_id),
+        "organizationUserId": str(view.membership_id),
+        "usePolicies": False,
+        "useGroups": True,
+        "useDirectory": False,
+        "useEvents": False,
+        "useTotp": True,
+        "use2fa": False,
+        "useApi": False,
+        "useSso": False,
+        "useKeyConnector": False,
+        "useScim": False,
+        "useCustomPermissions": False,
+        "useResetPassword": False,
+        "useSecretsManager": False,
+        "usePasswordManager": True,
+        "useActivateAutofillPolicy": False,
+        "selfHost": True,
+        "usersGetPremium": True,
+        "seats": None,
+        "maxCollections": None,
+        "maxStorageGb": None,
+        "ssoBound": False,
+        "resetPasswordEnrolled": False,
+        "providerId": None,
+        "providerName": None,
+        "providerType": None,
+        "familySponsorshipFriendlyName": None,
+        "familySponsorshipAvailable": False,
+        "productTierType": 3,  # Enterprise: geen beperkingen in de clients
+        "keyConnectorEnabled": False,
+        "keyConnectorUrl": None,
+        "accessSecretsManager": False,
+        # Collecties maken en verwijderen doe je in de webkluis van VaultX.
+        "limitCollectionCreation": True,
+        "limitCollectionDeletion": True,
+        "limitItemDeletion": False,
+        "allowAdminAccessToAllCollectionItems": True,
+        "userIsClaimedByOrganization": False,
+        "permissions": {
+            "accessEventLogs": False,
+            "accessImportExport": manager,
+            "accessReports": False,
+            "createNewCollections": False,
+            "editAnyCollection": manager,
+            "deleteAnyCollection": False,
+            "manageGroups": False,
+            "managePolicies": False,
+            "manageSso": False,
+            "manageUsers": False,
+            "manageResetPassword": False,
+            "manageScim": False,
+        },
+        "object": "profileOrganization",
+    }
+
+
+def collection_json(collection: Any, perm: Any) -> dict[str, Any]:
+    return {
+        "id": str(collection.id),
+        "organizationId": str(collection.organization_id),
+        "name": collection.name,
+        "externalId": collection.external_id,
+        "readOnly": perm.read_only,
+        "hidePasswords": perm.hide_passwords,
+        "manage": perm.manage,
+        "type": 0,
+        "object": "collectionDetails",
+    }
+
+
+def profile_json(
+    user: User, account: VaultAccount, organizations: list[dict[str, Any]] | None = None
+) -> dict[str, Any]:
     return {
         "id": str(account.user_id),
         "name": user.display_name or user.username,
@@ -263,7 +348,7 @@ def profile_json(user: User, account: VaultAccount) -> dict[str, Any]:
         "verifyDevices": False,
         "avatarColor": None,
         "creationDate": iso(account.created_at),
-        "organizations": [],
+        "organizations": organizations or [],
         "providers": [],
         "providerOrganizations": [],
         "object": "profile",
@@ -279,19 +364,29 @@ def folder_json(folder: VaultFolder) -> dict[str, Any]:
     }
 
 
-def cipher_json(cipher: VaultCipher, attachments: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+def cipher_json(
+    cipher: VaultCipher,
+    attachments: list[dict[str, Any]] | None = None,
+    *,
+    collection_ids: list[Any] | None = None,
+    perm: Any = None,
+) -> dict[str, Any]:
+    """Een item. Voor een item van een gedeelde kluis: ``collection_ids`` en de rechten (``perm``)
+    van de gebruiker; map en favoriet zijn daar (nog) niet per gebruiker."""
+    org = cipher.organization_id is not None
+    edit = not perm.read_only if org and perm is not None else True
     return {
         **cipher.data,
         "id": str(cipher.id),
-        "organizationId": None,
-        "folderId": str(cipher.folder_id) if cipher.folder_id else None,
+        "organizationId": str(cipher.organization_id) if org else None,
+        "folderId": str(cipher.folder_id) if cipher.folder_id and not org else None,
         "type": cipher.type,
-        "favorite": cipher.favorite,
-        "edit": True,
-        "viewPassword": True,
-        "permissions": {"delete": True, "restore": True},
-        "organizationUseTotp": False,
-        "collectionIds": [],
+        "favorite": cipher.favorite and not org,
+        "edit": edit,
+        "viewPassword": not perm.hide_passwords if org and perm is not None else True,
+        "permissions": {"delete": edit, "restore": edit},
+        "organizationUseTotp": org,
+        "collectionIds": [str(c) for c in collection_ids or []],
         "attachments": attachments or None,
         "revisionDate": iso(cipher.revision_date),
         "creationDate": iso(cipher.created_at),
@@ -302,12 +397,18 @@ def cipher_json(cipher: VaultCipher, attachments: list[dict[str, Any]] | None = 
 
 
 def sync_json(
-    user: User, account: VaultAccount, folders: list[VaultFolder], ciphers: list[dict[str, Any]]
+    user: User,
+    account: VaultAccount,
+    folders: list[VaultFolder],
+    ciphers: list[dict[str, Any]],
+    *,
+    organizations: list[dict[str, Any]] | None = None,
+    collections: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     return {
-        "profile": profile_json(user, account),
+        "profile": profile_json(user, account, organizations),
         "folders": [folder_json(f) for f in folders],
-        "collections": [],
+        "collections": collections or [],
         "policies": [],
         "ciphers": ciphers,
         "domains": {"equivalentDomains": [], "globalEquivalentDomains": [], "object": "domains"},

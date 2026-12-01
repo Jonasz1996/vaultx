@@ -128,3 +128,28 @@ def wrap_user_key(mkey: bytes, user_key: bytes) -> str:
 
 
 __all__ = ["Account", "argon2_master_key", "new_enrollment", "unwrap_user_key", "wrap_user_key"]
+
+
+# --- Gedeelde kluizen: organisatiesleutel per lid (EncString type 4, RSA-OAEP-SHA1) ---------
+
+
+def wrap_for(public_key_b64: str, data: bytes) -> str:
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.asymmetric import padding as apad
+
+    pub = serialization.load_der_public_key(base64.b64decode(public_key_b64))
+    ct = pub.encrypt(data, apad.OAEP(mgf=apad.MGF1(hashes.SHA1()), algorithm=hashes.SHA1(), label=None))  # noqa: S303
+    return "4." + b64(ct)
+
+
+def unwrap_with(account: Account, private_key_enc: str, enc: str) -> bytes:
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.asymmetric import padding as apad
+
+    pkcs8 = decrypt(private_key_enc, account.user_key[:32], account.user_key[32:])
+    priv = serialization.load_der_private_key(pkcs8, password=None)
+    assert enc.startswith("4.")
+    return priv.decrypt(  # type: ignore[union-attr]
+        base64.b64decode(enc[2:]),
+        apad.OAEP(mgf=apad.MGF1(hashes.SHA1()), algorithm=hashes.SHA1(), label=None),  # noqa: S303
+    )
