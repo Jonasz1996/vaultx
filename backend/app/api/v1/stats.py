@@ -7,9 +7,11 @@ from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request, Response, status
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, model_validator
 
 from app.api.deps import CurrentPrincipal, DbSession, MetaDep, OIDCDep, SettingsDep, current_principal
+from app.core.errors import PermissionDeniedError
 from app.models import ApiKey
 from app.repositories import MembershipRepository
 from app.schemas.common import ORMModel
@@ -20,6 +22,7 @@ from app.services.api_keys import (
     key_warnings,
     looks_like_api_key,
 )
+from app.services.doctor import report, run_checks
 from app.services.principal import Principal
 from app.services.stats import StatsService
 
@@ -110,3 +113,31 @@ async def create_api_key(body: ApiKeyIn, p: CurrentPrincipal, db: DbSession) -> 
 async def revoke_api_key(key_id: UUID, p: CurrentPrincipal, db: DbSession) -> Response:
     await ApiKeyService(db).revoke(p, key_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get(
+    "/health/details",
+    summary="Dezelfde controles als `python -m app.cli doctor --json` (enkel instantiebeheerders)",
+    description=(
+        "Voor ClusterForge of een monitor: database, migraties, instellingen, Authentik, NPM en "
+        "API-sleutels van deze node. Met een API-sleutel van een instantiebeheerder of de gewone "
+        "login. 200 als er geen fout is (`ready: true`, waarschuwingen mogen), anders 503. "
+        "Geheimen staan nooit in het antwoord."
+    ),
+)
+async def health_details(
+    p: StatsPrincipal, db: DbSession, settings: SettingsDep, request: Request
+) -> JSONResponse:
+    if not p.is_admin:
+        raise PermissionDeniedError("Enkel instantiebeheerders zien de controles van de node.")
+    state = request.app.state
+    findings = await run_checks(
+        db,
+        settings,
+        authentik_factory=getattr(state, "authentik_client_factory", None),
+        npm_factory=getattr(state, "npm_client_factory", None),
+    )
+    body = report(findings)
+    return JSONResponse(
+        body, status_code=200 if body["ready"] else 503, headers={"Cache-Control": "no-store"}
+    )

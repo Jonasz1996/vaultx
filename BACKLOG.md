@@ -47,7 +47,7 @@ collecties, sleutels per lid) en wordt een eigen reeks PR's na de kleine punten 
 
 ### Nieuw
 
-12. [ ] **ClusterForge-integratie**: `python -m app.cli doctor --json` en een
+12. [x] (#86) **ClusterForge-integratie**: `python -m app.cli doctor --json` en een
     `GET /api/v1/health/details` met dezelfde controles, zodat ClusterForge na een update per
     node kan beslissen of hij verder mag (zonder SSH-uitvoer te lezen).
 13. [ ] **Runbook "LDAP-login lukt niet meer"**: MFA-flow terugzetten zonder VaultX (in Authentik
