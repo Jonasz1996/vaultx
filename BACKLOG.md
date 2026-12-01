@@ -17,7 +17,7 @@ gebruiksgemak en de grotere functies.
     Send): naast de blokkering per account ook een grens per IP, met `Retry-After`.
 28. [x] (#105) **Veilig tijdens een rolling update van ClusterForge**: een node met oudere code dan het
     databaseschema weigert schrijven (503 met `Retry-After`) in plaats van half te werken.
-29. [ ] **Sends in de webkluis**: lijst, nieuwe tekst-Send, link kopiëren, intrekken, zonder
+29. [x] (#106) **Sends in de webkluis**: lijst, nieuwe tekst-Send, link kopiëren, intrekken, zonder
     Bitwarden-app.
 30. [ ] **Kluisoverzicht voor beheerders**: per gebruiker kluis actief, tweestapsverificatie,
     laatste sync, aantal apparaten (geen inhoud), zoals de admin-pagina van Vaultwarden.
