@@ -701,3 +701,8 @@ textarea.mono { width: 100%; box-sizing: border-box; }
 .getting-started { margin-bottom: 14px; }
 .getting-started-steps { margin: 0; padding-left: 0; list-style: none; display: grid; gap: 8px; }
 .getting-started-steps li.done strong { color: var(--muted); text-decoration: line-through; }
+
+/* Apps in je kluis (backlog 50) */
+.wv-app-list { list-style: none; margin: 0 0 12px; padding: 0; }
+.wv-app-row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--border); }
+.wv-app-row > div:first-child { min-width: 0; overflow-wrap: anywhere; }

@@ -364,6 +364,41 @@ def main() -> None:
             page.get_by_role("button", name="Selecteren").click()
             page.locator(".wv-nav button", has_text="Alle items").click()
 
+            step("Apps uit ClusterForge: wat ontbreekt in de kluis, item maken, 'geen login'")
+            r = page.request.put(
+                f"{ui}/api/v1/inventory/clusterforge",
+                headers={"x-vaultx-csrf": "1"},
+                data={
+                    "apps": [
+                        {"id": "grafana", "name": "Grafana", "url": "https://grafana.example.com/"},
+                        {"id": "kuma", "name": "Uptime Kuma", "url": "http://kuma.lan:3001", "login": "app"},
+                        {"id": "dash", "name": "Dashboard", "url": "https://dash.lan"},
+                    ]
+                },
+            )
+            assert r.status == 200, r.text()
+            page.get_by_role("button", name="Apps controleren…").click()
+            dialog = page.locator("dialog[open]", has=page.get_by_role("heading", name="Apps in je kluis"))
+            missing = dialog.get_by_role("region", name="Ontbreekt in je kluis")
+            expect(missing).to_contain_text("Uptime Kuma")
+            expect(missing).to_contain_text("Dashboard")
+            expect(dialog.get_by_role("region", name="In je kluis", exact=True)).to_contain_text("Grafana")
+            a11y_check(page, "webkluis: apps in je kluis")
+            shot(page, "04a-apps-in-kluis")
+            dialog.get_by_role("button", name="Dashboard: geen login").click()
+            expect(dialog.get_by_role("region", name="Geen login", exact=True)).to_contain_text("Dashboard", timeout=30_000)
+            missing.locator(".wv-app-row", has_text="Uptime Kuma").get_by_role("button", name="Item maken").click()
+            detail = page.locator(".wv-detail")
+            expect(detail.get_by_label("Naam", exact=True)).to_have_value("Uptime Kuma")
+            detail.get_by_label("Gebruikersnaam", exact=True).fill("kuma-admin")
+            detail.get_by_role("button", name="Opslaan").click()
+            expect(page.locator(".wv-items button", has_text="Uptime Kuma")).to_be_visible(timeout=30_000)
+            kuma, kuma_key = client.by_name("Uptime Kuma")
+            assert client.dec(kuma["login"]["uris"][0]["uri"], kuma_key) == "http://kuma.lan:3001"
+            page.get_by_role("button", name="Apps controleren…").click()
+            expect(dialog.get_by_role("region", name="Ontbreekt in je kluis")).to_have_count(0)
+            dialog.get_by_role("button", name="Sluiten").click()
+
             step("Sneltoetsen en kopiëren vanuit de lijst")
             ctx.grant_permissions(["clipboard-read", "clipboard-write"], origin=ui)
             page.locator(".wv-detail").click(position={"x": 5, "y": 5})

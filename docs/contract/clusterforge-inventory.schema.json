@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Jonasz1996/vaultx/docs/contract/clusterforge-inventory.schema.json",
+  "title": "Apps van ClusterForge voor VaultX",
+  "description": "Body van PUT /api/v1/inventory/clusterforge. Altijd de volledige lijst: wat ontbreekt, verdwijnt uit VaultX. Nooit wachtwoorden.",
+  "type": "object",
+  "required": ["apps"],
+  "additionalProperties": false,
+  "properties": {
+    "apps": {
+      "type": "array",
+      "maxItems": 1000,
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "url"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {"type": "string", "minLength": 1, "maxLength": 255, "description": "Vaste sleutel van de app in ClusterForge"},
+          "name": {"type": "string", "minLength": 1, "maxLength": 255},
+          "url": {"type": "string", "maxLength": 2048, "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://", "description": "Waar je de app in de browser opent"},
+          "group": {"type": ["string", "null"], "maxLength": 255, "description": "Cluster of stack, enkel ter info"},
+          "login": {"enum": ["app", "sso", "none", "unknown"], "default": "unknown", "description": "app = eigen login, sso = via Authentik, none = geen login"}
+        }
+      }
+    }
+  }
+}

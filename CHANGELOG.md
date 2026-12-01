@@ -16,9 +16,15 @@ controleert dat de nieuwste migratie hier vermeld staat).
 Een migratie downgraden kan (`alembic downgrade <vorige>`), maar maak eerst een dump:
 de nachtelijke `pg_dump` in `/var/backups/vaultx` op 157 is dan van vóór de update.
 
-## Nog niet op main (gestapelde PR's, mergen in deze volgorde)
+## Nog niet op main
 
-Migraties volgen elkaar op: 0019 → 0039. Een PR zonder migratie vraagt na de update niets extra.
+| PR | Wat | Migratie | Bij de update |
+|----|-----|----------|---------------|
+| #125 | Apps uit ClusterForge in je kluis: ClusterForge geeft zijn apps door (`PUT /api/v1/inventory/clusterforge`), de webkluis toont welke ontbreken, maakt er een item voor of markeert ze als "geen login" ([docs/clusterforge.md](docs/clusterforge.md#apps-uit-clusterforge-in-je-kluis)) | 0040 | Taak in ClusterForge die de lijst doorstuurt (optioneel) |
+
+## Op main sinds 1/12 (merge-commit `77b2065`)
+
+Gemerged in deze volgorde; migraties 0019 → 0039.
 
 | PR | Wat | Migratie | Bij de update |
 |----|-----|----------|---------------|

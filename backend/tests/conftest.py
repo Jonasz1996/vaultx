@@ -61,7 +61,7 @@ from app.services.oidc import OIDCProvider  # noqa: E402
 
 TABLES = (
     "access_requests, config_exports, ldap_setups, sso_migrations, app_logins, authentik_protections, "
-    "npm_changes, "
+    "npm_changes, inventory_apps, "
     "vault_ciphers, vault_folders, vault_devices, vault_accounts, "
     "npm_hosts, npm_connections, applications, "
     "user_sessions, memberships, teams, organizations, users, audit_logs, audit_checkpoints"
