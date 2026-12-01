@@ -33,6 +33,15 @@ Aanbevolen methodes:
 | andere apps | forward-auth | werkt voor elke app achter NPM |
 | Authentik, VaultX | lokaal laten | VaultX heeft een eigen stap |
 
+## Verouderde apps
+
+Staat geen enkele proxy host van een app nog in NPM (bv. Plex of Tautulli die je opgeruimd hebt),
+dan is ze **verouderd**: de pagina verbergt ze standaard, ze telt niet mee in de cijfers en houdt
+OPNsense niet tegen. Met *Verouderde apps tonen* zie je ze terug, met de datum waarop ze uit NPM
+verdween. Is ze echt weg, verwijder ze dan uit de catalogus. Komt de host terug in NPM, dan is de
+app na het volgende uitlezen weer gewoon actief. Apps die je met de hand in de catalogus zette
+(zonder NPM-host), worden nooit verouderd.
+
 ## SSO-inventaris
 
 Bovenaan de pagina staat de **SSO-inventaris**: hoeveel apps naar OIDC, de LDAP-outpost,

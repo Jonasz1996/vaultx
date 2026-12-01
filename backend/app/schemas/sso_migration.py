@@ -41,6 +41,8 @@ class SsoMigrationOut(BaseModel):
     target_overridden: bool
     status: StatusLiteral
     last: bool = Field(description="Gaat als laatste (OPNsense)")
+    stale: bool = Field(False, description="Verouderd: geen van de proxy hosts staat nog in NPM")
+    stale_since: datetime | None = Field(None, description="Sinds wanneer de laatste host uit NPM weg is")
     hosts: list[str]
     auto_login: bool
     suggested_redirect_uris: list[str]
@@ -66,6 +68,7 @@ class SsoOverviewOut(BaseModel):
     authentik_configured: bool
     authentik_url: str
     counts: SsoCountsOut
+    stale: int = Field(0, description="Aantal verouderde apps (niet meegeteld in counts)")
     items: list[SsoMigrationOut]
 
 

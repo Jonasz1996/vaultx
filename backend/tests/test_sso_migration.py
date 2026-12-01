@@ -269,3 +269,25 @@ async def test_only_org_managers(admin, make_client, fake_authentik):
     await viewer.login("eve")
     assert (await viewer.get("/api/v1/sso-migration")).json()["items"] == []
     assert (await viewer.get(base)).status_code == 404
+
+
+async def test_apps_gone_from_npm_are_stale(admin, fake_npm, fake_authentik):
+    """Backlog 1/12 (c): een app waarvan geen proxy host meer in NPM staat (bv. Plex) is verouderd."""
+    base = await _npm_setup(admin, fake_npm, fake_authentik, ["plex.domain.be"])
+    org_id = base.split("/")[4]
+    await _manual_app(admin, {"id": org_id}, "Eigen app", "https://eigen.domain.be")
+    row = (await admin.get(base)).json()
+    assert row["stale"] is False and row["stale_since"] is None
+
+    fake_npm.hosts = []  # Plex is weg uit NPM
+    [conn] = (await admin.get(f"/api/v1/organizations/{org_id}/npm-connections")).json()
+    r = await admin.post_json(f"/api/v1/organizations/{org_id}/npm-connections/{conn['id']}/sync", {})
+    assert r.status_code == 200, r.text
+
+    data = (await admin.get("/api/v1/sso-migration")).json()
+    rows = {i["name"]: i for i in data["items"]}
+    stale = [i for i in data["items"] if i["stale"]]
+    assert len(stale) == 1 and stale[0]["stale_since"] and stale[0]["hosts"] == []
+    assert rows["Eigen app"]["stale"] is False  # zonder NPM-host: nooit verouderd
+    assert data["stale"] == 1
+    assert sum(data["counts"].values()) == 1  # enkel de eigen app telt mee
