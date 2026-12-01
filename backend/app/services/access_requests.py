@@ -186,7 +186,7 @@ class AccessRequestService(MyAppsService):
         user, app_id = req.user, req.application_id
         await self.db.commit()  # geen open transactie tijdens het netwerkverkeer
         if not self.settings.authentik_api_enabled:
-            raise InvalidOperationError("De Authentik-API is niet ingesteld (zet het token bij Integraties > Authentik-API).")
+            raise InvalidOperationError("De Authentik-API is niet ingesteld (Integraties > Authentik-API).")
         directory, error = await self._directory()
         if directory is None:
             raise UpstreamError(f"Authentik: {error}")

@@ -276,7 +276,7 @@ class NpmWriteService:
                 if view.authentik_steps and not self.settings.authentik_api_enabled:
                     plan.warn(
                         "authentik_api_missing",
-                        "De Authentik-API is niet ingesteld (zet het token bij Integraties > Authentik-API); VaultX kan de "
+                        "De Authentik-API is niet ingesteld (Integraties > Authentik-API); VaultX kan de "
                         f"Authentik-objecten niet opruimen: {previous.leftovers()}.",
                     )
         plan.steps = view.authentik_steps + plan.steps
@@ -299,7 +299,7 @@ class NpmWriteService:
             plan.block(
                 "authentik_api_missing",
                 "Op de koppeling staat een Authentik-outpost, maar de Authentik-API is niet ingesteld op de "
-                "VaultX-server (zet het token bij Integraties > Authentik-API).",
+                "VaultX-server (Integraties > Authentik-API).",
             )
             return
         try:

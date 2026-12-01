@@ -15,6 +15,6 @@ router = APIRouter(prefix="/password-health", tags=["vault"])
 )
 async def pwned_range(prefix: str, p: CurrentPrincipal, settings: SettingsDep) -> PlainTextResponse:
     if not settings.hibp_enabled:
-        raise InvalidOperationError("Het opzoeken van gelekte wachtwoorden staat uit (Integraties > Have I Been Pwned).")
+        raise InvalidOperationError("Het opzoeken van gelekte wachtwoorden staat uit (zie Integraties).")
     body = await hibp.range_for(prefix)
     return PlainTextResponse(body, headers={"Cache-Control": "private, max-age=3600"})
