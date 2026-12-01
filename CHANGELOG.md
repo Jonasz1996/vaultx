@@ -22,6 +22,7 @@ Migraties volgen elkaar op: 0019 → 0038. Een PR zonder migratie vraagt na de u
 
 | PR | Wat | Migratie | Bij de update |
 |----|-----|----------|---------------|
+| #120 | Contract voor ClusterForge: JSON-schema's van `doctor --json`, `verify-backup --json`, `/api/v1/health/details` en `/health/ready` in `docs/contract/`, met een test ([docs/bewaking.md](docs/bewaking.md#contract-json-schemas)) | | |
 | #119 | CSP-overtredingen: de browser meldt geblokkeerde scripts en stijlen aan VaultX, beperkt in de audit als `security.csp_violation` ([docs/audit.md](docs/audit.md#csp-overtredingen)) | | nginx-template in ClusterForge: `report-uri` in de CSP en `Reporting-Endpoints` |
 | #118 | Index op elke foreign key (o.a. mappen in de kluis en lidmaatschappen van gedeelde kluizen bij de sync), met een test die nieuwe FK's zonder index weigert | 0038 | |
 | #117 | Toegankelijkheid: axe-core in de e2e-tests (alle pagina's, loginpagina, webkluis, Sends, noodtoegang); labels, contrast, links en landmarks opgelost | | |

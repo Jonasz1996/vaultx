@@ -22,7 +22,7 @@ dan de grote Bitwarden-functies.
     ontbreekt (verwijderen van gebruikers en organisaties blijft zo snel).
 42. [x] (#119) **CSP-overtredingen melden**: de browser rapporteert ze aan VaultX (`report-to`), ze komen
     beperkt in de audit; zo valt een kapotte of aangevallen pagina op.
-43. [ ] **Contract voor ClusterForge vastleggen**: JSON-schema's van `doctor --json`,
+43. [x] (#120) **Contract voor ClusterForge vastleggen**: JSON-schema's van `doctor --json`,
     `verify-backup --json` en `/api/v1/health/details` in de repo, met een test, zodat een
     ClusterForge-taak niet stil breekt.
 44. [ ] **Beveiligingsmeldingen in de kluis**: nieuw apparaat aangemeld, reeks mislukte pogingen,

@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Jonasz1996/vaultx/docs/contract/doctor-report.schema.json",
+  "title": "VaultX: controles van een node",
+  "description": "Uitvoer van `python -m app.cli doctor --json`, `python -m app.cli verify-backup --json` en `GET /api/v1/health/details`. Nieuwe velden mogen erbij komen; bestaande velden verdwijnen of veranderen niet zonder nieuwe major-versie van dit contract. Als de instellingen zelf ontbreken, geeft doctor enkel status, ready en findings.",
+  "type": "object",
+  "required": ["status", "ready", "findings"],
+  "properties": {
+    "status": {"enum": ["ok", "warn", "fail"], "description": "fail als er minstens één fout is, warn als er minstens één waarschuwing is."},
+    "ready": {"type": "boolean", "description": "true als er geen enkele fout is: deze node mag verkeer krijgen (waarschuwingen mogen)."},
+    "version": {"type": "string", "minLength": 1, "description": "Versie van VaultX op deze node."},
+    "node": {"type": "string", "description": "Hostnaam van de node."},
+    "migrations": {
+      "type": "object",
+      "required": ["expected"],
+      "properties": {
+        "expected": {"type": "array", "items": {"type": "string", "minLength": 1}, "minItems": 1, "description": "Alembic-head(s) van deze code."}
+      }
+    },
+    "counts": {
+      "type": "object",
+      "required": ["ok", "warn", "fail", "info"],
+      "properties": {
+        "ok": {"type": "integer", "minimum": 0},
+        "warn": {"type": "integer", "minimum": 0},
+        "fail": {"type": "integer", "minimum": 0},
+        "info": {"type": "integer", "minimum": 0}
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["check", "level", "message"],
+        "properties": {
+          "check": {"type": "string", "minLength": 1, "description": "Naam van de controle, bv. database, migraties, geheime sleutel."},
+          "level": {"enum": ["ok", "warn", "fail", "info"]},
+          "message": {"type": "string", "description": "Uitleg voor mensen (Nederlands); niet op matchen."}
+        }
+      }
+    }
+  }
+}

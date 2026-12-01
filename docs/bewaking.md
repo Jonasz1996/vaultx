@@ -144,6 +144,19 @@ curl -fsS -H "Authorization: Bearer $VAULTX_DOCTOR_KEY" http://192.168.115.157/a
 elke NPM-koppeling; vraag het dus na een update op, niet elke paar seconden (daarvoor is
 `/health/ready`).
 
+#### Contract (JSON-schema's)
+
+De vorm van deze uitvoer ligt vast in de repo, zodat een ClusterForge-taak niet stil breekt:
+
+- [contract/doctor-report.schema.json](contract/doctor-report.schema.json): `doctor --json`,
+  `verify-backup --json` en `GET /api/v1/health/details`;
+- [contract/health-ready.schema.json](contract/health-ready.schema.json): `GET /health/ready`.
+
+`backend/tests/test_contract.py` controleert in CI dat de echte uitvoer (ook bij fouten, 503 en
+ontbrekende instellingen) aan die schema's voldoet. Velden kunnen erbij komen; bestaande velden
+veranderen niet zonder dat het schema mee verandert. Beslis in een taak op `ready`, `status`,
+`counts` en `findings[].check`/`level`, nooit op de tekst van `message`.
+
 ### Metrics voor Prometheus: `/api/v1/metrics`
 
 Voor een grafiek of een alarm over tijd. Enkel tellingen en toestanden, nooit inhoud of
