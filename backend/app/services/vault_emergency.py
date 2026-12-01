@@ -1,4 +1,4 @@
-"""Noodtoegang (backlog 24), zoals Bitwarden Emergency Access, enkel "bekijken".
+"""Noodtoegang (backlog 24 en 37), zoals Bitwarden Emergency Access: bekijken of overnemen.
 
 1. De eigenaar kiest een vertrouwd persoon (een VaultX-gebruiker met een kluis) en een wachttijd.
    Zijn browser versleutelt de user key met de publieke sleutel van die persoon.
@@ -6,6 +6,13 @@
    of meteen goedkeuren; doet hij niets, dan is de aanvraag na de wachttijd goedgekeurd.
 3. Na goedkeuring krijgt de vertrouwde persoon de versleutelde sleutel en de items van de eigenaar
    (enkel lezen) en ontsleutelt alles in zijn eigen browser met zijn private sleutel.
+
+Overnemen (enkel als de eigenaar dat bij het toevoegen koos): na goedkeuring zet de vertrouwde
+persoon een nieuw master password op de kluis van de eigenaar. Zijn browser pakt de user key uit en
+opnieuw in met de nieuwe master key (zelfde KDF en salt als de eigenaar), de server ziet dat
+wachtwoord nooit. Zoals bij Bitwarden worden alle apparaten van de eigenaar afgemeld en gaat de
+tweestapsverificatie van de kluis uit, anders blokkeert die het inloggen. De VaultX-login van de
+eigenaar (Authentik) blijft onaangeroerd.
 
 De eigenaar kan de toegang altijd intrekken. Elke stap staat in de audit.
 """
@@ -22,10 +29,14 @@ from uuid import UUID
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import Settings
 from app.core.errors import InvalidOperationError, NotFoundError, PermissionDeniedError
 from app.models import User, VaultAccount, VaultCipher, VaultEmergencyAccess
 from app.services.audit import AuditService
 from app.services.principal import Principal
+from app.services.vault import VaultService
+from app.services.vault_auth import clear_vault_two_factor
+from app.services.vault_push import PushType, publish
 
 Ea = VaultEmergencyAccess
 
@@ -35,6 +46,10 @@ MAX_WAIT_DAYS = 30
 CONFIRMED = "confirmed"
 REQUESTED = "requested"
 APPROVED = "approved"
+
+VIEW = "view"
+TAKEOVER = "takeover"
+ACCESS_TYPES = (VIEW, TAKEOVER)
 
 
 def key_fingerprint(public_key: str) -> str:
@@ -124,7 +139,13 @@ class EmergencyService:
         return user, account
 
     async def grant(
-        self, p: Principal, grantee_id: UUID, wait_days: int, key_encrypted: str, fingerprint: str
+        self,
+        p: Principal,
+        grantee_id: UUID,
+        wait_days: int,
+        key_encrypted: str,
+        fingerprint: str,
+        access_type: str | None = None,
     ) -> VaultEmergencyAccess:
         """Nieuw vertrouwd persoon, of de sleutel/wachttijd van een bestaande bijwerken."""
         self._need_session(p)
@@ -141,6 +162,8 @@ class EmergencyService:
             raise InvalidOperationError(
                 "De sleutel van die persoon is intussen gewijzigd. Herlaad de pagina en probeer opnieuw."
             )
+        if access_type is not None and access_type not in ACCESS_TYPES:
+            raise InvalidOperationError("Kies bekijken of overnemen")
         if not key_encrypted.startswith("4."):
             raise InvalidOperationError("Onverwacht sleutelformaat (RSA-OAEP verwacht)")
         now = datetime.now(UTC)
@@ -155,12 +178,21 @@ class EmergencyService:
             self.db.add(row)
             action = "vault.emergency.grant"
             row.status = CONFIRMED
+            row.access_type = access_type or VIEW
+        elif access_type is not None and access_type != row.access_type:
+            # Van bekijken naar overnemen (of terug): een lopende aanvraag gold voor het oude soort.
+            row.access_type = access_type
+            row.status = CONFIRMED
+            row.requested_at = None
+            row.approved_at = None
         row.wait_days = wait_days
         row.key_encrypted = key_encrypted
         row.grantee_key_fingerprint = fingerprint
         row.updated_at = now
         await self.db.flush()
-        await self._record(p, action, row, grantee=user.email, wait_days=wait_days)
+        await self._record(
+            p, action, row, grantee=user.email, wait_days=wait_days, access_type=row.access_type
+        )
         await self.db.commit()
         return row
 
@@ -232,8 +264,8 @@ class EmergencyService:
         await self.db.commit()
         return row
 
-    async def view(self, p: Principal, row_id: UUID) -> tuple[VaultEmergencyAccess, list[VaultCipher]]:
-        """Sleutel en items van de eigenaar, enkel na goedkeuring (of na de wachttijd)."""
+    async def _approved(self, p: Principal, row_id: UUID) -> VaultEmergencyAccess:
+        """De rij van een goedgekeurde aanvraag van deze vertrouwde persoon, met een geldige sleutel."""
         self._need_session(p)
         row = await self._row(row_id)
         if row.grantee_id != p.user.id:
@@ -251,6 +283,11 @@ class EmergencyService:
                 "Je sleutelpaar is veranderd sinds de eigenaar je toegang gaf. Vraag de eigenaar opnieuw te"
                 " bevestigen."
             )
+        return row
+
+    async def view(self, p: Principal, row_id: UUID) -> tuple[VaultEmergencyAccess, list[VaultCipher]]:
+        """Sleutel en items van de eigenaar, enkel na goedkeuring (of na de wachttijd)."""
+        row = await self._approved(p, row_id)
         ciphers = (
             await self.db.scalars(
                 select(VaultCipher)
@@ -262,3 +299,47 @@ class EmergencyService:
         await self._record(p, "vault.emergency.view", row, items=len(ciphers))
         await self.db.commit()
         return row, list(ciphers)
+
+    async def _takeover_row(self, p: Principal, row_id: UUID) -> VaultEmergencyAccess:
+        row = await self._approved(p, row_id)
+        if row.access_type != TAKEOVER:
+            raise PermissionDeniedError(
+                "Deze noodtoegang is enkel om te bekijken. De eigenaar moet overnemen toestaan."
+            )
+        return row
+
+    async def takeover_params(self, p: Principal, row_id: UUID) -> tuple[VaultEmergencyAccess, VaultAccount]:
+        """Wat de browser nodig heeft om een nieuw master password voor de eigenaar te maken."""
+        row = await self._takeover_row(p, row_id)
+        return row, await self._account(row.grantor_id)
+
+    async def takeover(
+        self, p: Principal, row_id: UUID, master_password_hash: str, user_key: str, settings: Settings
+    ) -> VaultAccount:
+        """Nieuw master password op de kluis van de eigenaar (de user key blijft dezelfde)."""
+        row = await self._takeover_row(p, row_id)
+        vault = VaultService(self.db)
+        grantor = await vault.accounts.lock(row.grantor_id)
+        if grantor is None:
+            raise InvalidOperationError("De eigenaar heeft geen kluis meer")
+        now = datetime.now(UTC)
+        had_2fa = grantor.two_factor_enabled
+        revoked, unlocks = await vault.set_master_password(
+            grantor, master_password_hash, user_key, now, reason="emergency_takeover"
+        )
+        await clear_vault_two_factor(self.db, settings, grantor)
+        grantor.failed_logins = 0
+        grantor.locked_until = None
+        row.taken_over_at = now
+        row.updated_at = now
+        await self._record(
+            p,
+            "vault.emergency.takeover",
+            row,
+            devices_signed_out=revoked,
+            device_unlocks_revoked=unlocks,
+            two_factor_disabled=had_2fa,
+        )
+        await publish(self.db, grantor.user_id, PushType.LOG_OUT)
+        await self.db.commit()
+        return grantor

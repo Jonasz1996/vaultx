@@ -18,10 +18,11 @@ de nachtelijke `pg_dump` in `/var/backups/vaultx` op 157 is dan van vóór de up
 
 ## Nog niet op main (gestapelde PR's, mergen in deze volgorde)
 
-Migraties volgen elkaar op: 0019 → 0036. Een PR zonder migratie vraagt na de update niets extra.
+Migraties volgen elkaar op: 0019 → 0037. Een PR zonder migratie vraagt na de update niets extra.
 
 | PR | Wat | Migratie | Bij de update |
 |----|-----|----------|---------------|
+| #114 | Noodtoegang **overnemen**: na goedkeuring zet de vertrouwde persoon een nieuw master password, als de eigenaar dat toestond ([docs/bitwarden.md](docs/bitwarden.md#noodtoegang)) | 0037 | |
 | #113 | Bestanden via Send: in de webkluis, de apps en de CLI, met dezelfde grenzen als bijlagen ([docs/bitwarden.md](docs/bitwarden.md#send-tekst-of-bestand-delen-via-een-link)) | 0036 | nginx-template in ClusterForge: uploadgrootte ook voor `/api/sends/<id>/file/` |
 | #112 | Handleiding VaultX met ClusterForge (updaten, terugdraaien, back-up controleren en terugzetten) en een nachtelijke controle van de back-up ([docs/clusterforge.md](docs/clusterforge.md)) | | |
 | #111 | Elke maandag de nieuwste Bitwarden-CLI tegen VaultX testen, met de ontbrekende endpoints in de samenvatting ([docs/bitwarden.md](docs/bitwarden.md#compatibiliteit-bijhouden)) | | |

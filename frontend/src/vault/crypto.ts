@@ -441,6 +441,31 @@ export async function wrapUserKeyFor(
   }
 }
 
+/**
+ * Noodtoegang overnemen (backlog 37): de user key van de eigenaar (versleuteld voor mijn publieke
+ * sleutel) opnieuw inpakken met een nieuw master password, met de KDF en salt van de eigenaar.
+ * Het nieuwe wachtwoord en de ruwe sleutel verlaten deze browser niet.
+ */
+export async function takeoverPayload(
+  keyEncrypted: string,
+  privateKey: CryptoKey,
+  params: UnlockParams,
+  newPassword: string,
+): Promise<{ master_password_hash: string; user_key: string }> {
+  const raw = await openOrgKeyRaw(keyEncrypted, privateKey);
+  try {
+    if (raw.length !== 64) throw new Error("Onverwachte user key");
+    const fresh = await deriveLogin(params, newPassword);
+    try {
+      return { master_password_hash: fresh.loginHash, user_key: await encryptType2(raw, await stretchKey(fresh.masterKey)) };
+    } finally {
+      fresh.masterKey.fill(0);
+    }
+  } finally {
+    raw.fill(0);
+  }
+}
+
 /** Een nieuwe organisatiesleutel: de ruwe bytes (om per lid te versleutelen) en de sleutel zelf. */
 export async function newOrgKey(): Promise<{ raw: Uint8Array<ArrayBuffer>; key: UserKey }> {
   const raw = crypto.getRandomValues(new Uint8Array(64));

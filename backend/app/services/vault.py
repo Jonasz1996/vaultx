@@ -318,23 +318,9 @@ class VaultService:
         account.kdf_iterations = data.kdf_iterations
         account.kdf_memory = data.kdf_memory
         account.kdf_parallelism = data.kdf_parallelism
-        account.master_password_hash = await run_in_threadpool(
-            hash_master_password, data.master_password_hash
+        revoked, unlocks = await self.set_master_password(
+            account, data.master_password_hash, data.user_key, now, reason="password_change"
         )
-        account.user_key = data.user_key
-        account.security_stamp = new_security_stamp()
-        account.revision_date = max(now, account.revision_date + timedelta(microseconds=1))
-        account.updated_at = now
-        revoked = 0
-        for device in await self.devices.for_user(account.user_id):
-            device.remember_token_hash = None
-            device.remember_until = None
-            if device.revoked_at is None:
-                device.revoked_at = now
-                revoked += 1
-        # Ontgrendelen met Authentik: de user key blijft dezelfde, dus de blobs zouden nog werken.
-        # Toch intrekken, zodat een gelekte apparaatsleutel na een wachtwoordwissel niets meer opent.
-        unlocks = await revoke_all(self.db, account.user_id, "password_change")
         await self.audit.record(
             "vault.password.change",
             p.actor,
@@ -350,6 +336,30 @@ class VaultService:
         await publish(self.db, account.user_id, PushType.LOG_OUT)
         await self.db.commit()
         return account
+
+    async def set_master_password(
+        self, account: VaultAccount, master_password_hash: str, user_key: str, now: datetime, *, reason: str
+    ) -> tuple[int, int]:
+        """Nieuwe login-hash en ingepakte user key, en alle apparaten afmelden.
+
+        Geeft (afgemelde apparaten, ingetrokken ontgrendelingen via Authentik) terug. Gedeeld door
+        zelf wijzigen en noodtoegang overnemen."""
+        account.master_password_hash = await run_in_threadpool(hash_master_password, master_password_hash)
+        account.user_key = user_key
+        account.security_stamp = new_security_stamp()
+        account.revision_date = max(now, account.revision_date + timedelta(microseconds=1))
+        account.updated_at = now
+        revoked = 0
+        for device in await self.devices.for_user(account.user_id):
+            device.remember_token_hash = None
+            device.remember_until = None
+            if device.revoked_at is None:
+                device.revoked_at = now
+                revoked += 1
+        # Ontgrendelen met Authentik: de user key blijft dezelfde, dus de blobs zouden nog werken.
+        # Toch intrekken, zodat een gelekte apparaatsleutel na een wachtwoordwissel niets meer opent.
+        unlocks = await revoke_all(self.db, account.user_id, reason)
+        return revoked, unlocks
 
     # --- Tweestapsverificatie voor de Bitwarden-apps (fase 9) -------------------------
     # Twee soorten tweede stap, naast elkaar: een authenticator-app (TOTP) en

@@ -31,7 +31,7 @@ gebruiksgemak en de grotere functies.
 35. [x] (#112) **Handleiding VaultX met ClusterForge**: updaten, terugdraaien, back-up terugzetten en
     controleren, in één document.
 36. [x] (#113) **Bestanden via Send** (zelfde opslag en grenzen als bijlagen).
-37. [ ] **Noodtoegang overnemen**: na goedkeuring kan de vertrouwde persoon een nieuw master
+37. [x] (#114) **Noodtoegang overnemen**: na goedkeuring kan de vertrouwde persoon een nieuw master
     password zetten (zoals Bitwarden "Takeover").
 
 ## Ronde 2 (30/11, na gedeelde kluizen)

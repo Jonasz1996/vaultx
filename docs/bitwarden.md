@@ -270,23 +270,36 @@ bw send receive '<link>' --output ./offerte.pdf
 ## Noodtoegang
 
 Voor als jou iets overkomt: een vertrouwd persoon (iemand met een eigen VaultX-kluis) kan na een
-wachttijd je kluis **bekijken**. Alles in de webkluis, *Mijn kluis > Items > Noodtoegang…*:
+wachttijd je kluis **bekijken**, of als je dat toestaat **overnemen**. Alles in de webkluis,
+*Mijn kluis > Items > Noodtoegang…*:
 
-1. **Toegang geven**: e-mailadres van die persoon, wachttijd (1 tot 30 dagen) en je master
-   password. Je browser versleutelt je user key met de publieke sleutel van die persoon; de
+1. **Toegang geven**: e-mailadres van die persoon, wachttijd (1 tot 30 dagen), wat die persoon
+   mag (*bekijken* of *overnemen*) en je master password. Je browser versleutelt je user key met de publieke sleutel van die persoon; de
    vingerafdruk (5 groepen van 4 tekens) kan je samen vergelijken.
 2. **Aanvragen**: de vertrouwde persoon kiest *Toegang aanvragen*. Bovenaan jouw kluis verschijnt
    een melding met *Weigeren* en *Nu goedkeuren*. Doe je niets, dan gaat de aanvraag na de
    wachttijd vanzelf door.
 3. **Bekijken**: daarna ziet die persoon je items (naam, gebruikersnaam, wachtwoord, website),
    ontsleuteld in de eigen browser. Wijzigen kan niet.
+4. **Overnemen** (enkel als je dat koos): de vertrouwde persoon kiest *Kluis overnemen…* en een
+   nieuw master password. Die browser pakt je user key opnieuw in met dat wachtwoord (zelfde
+   sleutelafleiding en e-mailadres als jij); VaultX ziet het wachtwoord niet. Daarna werkt je oude
+   master password niet meer, worden al je apparaten afgemeld (ook *ontgrendelen via Authentik*)
+   en gaat de tweestapsverificatie van je kluis uit, zoals bij Bitwarden. De vertrouwde persoon
+   logt dan in een Bitwarden-app in met jouw kluis-e-mailadres en het nieuwe wachtwoord. Je
+   VaultX-login via Authentik blijft wat hij is: daar komt die persoon niet mee binnen.
+
+Van *bekijken* naar *overnemen* (of terug) kies je met *Wijzigen*; een lopende aanvraag vervalt
+dan en moet opnieuw.
 
 Je kan de toegang altijd **dichtzetten** (ook na goedkeuring) of **intrekken**. Elke stap staat in
-de audit (`vault.emergency.grant`, `request`, `approve`, `reject`, `view`, `revoke`). Reset de
+de audit (`vault.emergency.grant`, `update`, `request`, `approve`, `reject`, `view`, `takeover`,
+`revoke`). Reset de
 vertrouwde persoon de eigen kluis (nieuw sleutelpaar), dan zie je *opnieuw bevestigen*.
 
-Anders dan bij Bitwarden: geen *overnemen* (master password van de eigenaar vervangen) en geen
-e-mails; de meldingen staan in de webkluis. De Bitwarden-apps tonen noodtoegang niet.
+Anders dan bij Bitwarden: geen e-mails (de meldingen staan in de webkluis), en de Bitwarden-apps
+tonen noodtoegang niet. Overnemen haalt je niet uit gedeelde kluizen: je user key blijft dezelfde,
+dus die blijven gewoon werken.
 
 ## Kluisoverzicht voor beheerders
 
@@ -500,13 +513,11 @@ apparaten worden afgemeld.
 
 Bewust nog niet gebouwd, in deze volgorde voorgesteld:
 
-1. **Noodtoegang overnemen** (bekijken is er, zie hierboven). Gedeelde kluizen (organisaties en
-   collecties, ook met bijlagen) zijn er ook.
-2. Sleutelrotatie van de user key (de API-sleutel voor `bw login --apikey` is er, zie hierboven).
-3. Tweestapsverificatie via e-mail, Duo of Yubico OTP (die laatste vraagt de cloud-API van
+1. Sleutelrotatie van de user key (de API-sleutel voor `bw login --apikey` is er, zie hierboven).
+2. Tweestapsverificatie via e-mail, Duo of Yubico OTP (die laatste vraagt de cloud-API van
    Yubico; een YubiKey werkt wel als FIDO2-sleutel, zie hierboven).
-4. Live meldingen op iPhone en Android (vereist de pushrelay van Bitwarden).
-5. Bitwarden-**v2-accounts** (COSE, signing keys, security state): het datamodel
+3. Live meldingen op iPhone en Android (vereist de pushrelay van Bitwarden).
+4. Bitwarden-**v2-accounts** (COSE, signing keys, security state): het datamodel
    heeft er al een kolom voor, de endpoints nog niet.
 
 ## Compatibiliteit bijhouden

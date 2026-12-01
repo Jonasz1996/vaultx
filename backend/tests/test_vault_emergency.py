@@ -120,3 +120,84 @@ async def test_emergency_access_after_wait(make_client):
     # Opnieuw bevestigen (zelfde persoon) werkt de sleutel bij.
     await _grant(jonas, jonas_acc, "bob@example.com", wait_days=3)
     assert (await jonas.get(BASE)).json()["granted"][0]["key_valid"] is True
+
+
+async def test_emergency_takeover(make_client):
+    """Backlog 37: overnemen zet een nieuw master password, enkel als de eigenaar dat toestond."""
+    from sqlalchemy import select
+
+    from app.models import AuditLog, VaultAccount
+    from tests.bw_crypto import master_key, master_password_hash, unwrap_user_key, wrap_user_key
+    from tests.test_vault import token
+
+    jonas, jonas_acc, _, jonas_bw = await _person(make_client, "jonas", [])
+    bob, bob_acc, bob_pl, _ = await _person(make_client, "bob", [])
+    carl, _, _, _ = await _person(make_client, "carl", [])
+    row_id, cand = await _grant(jonas, jonas_acc, "bob@example.com", wait_days=1)
+    await bob.post_json(f"{BASE}/{row_id}/request", {})
+    await jonas.post_json(f"{BASE}/{row_id}/decision", {"approve": True})
+
+    # Enkel bekijken toegestaan: overnemen geweigerd.
+    assert (await bob.get(BASE)).json()["trusted"][0]["access_type"] == "view"
+    r = await bob.get(f"{BASE}/{row_id}/takeover")
+    assert r.status_code == 403 and "enkel om te bekijken" in r.text
+
+    # Jonas staat overnemen toe: een lopende goedkeuring vervalt, bob moet opnieuw aanvragen.
+    body = {
+        "grantee_id": cand["user_id"],
+        "wait_days": 1,
+        "key_encrypted": wrap_for(cand["public_key"], jonas_acc.user_key),
+        "fingerprint": cand["fingerprint"],
+        "access_type": "takeover",
+    }
+    assert (await jonas.post_json(BASE, body)).status_code == 201
+    trusted = (await bob.get(BASE)).json()["trusted"][0]
+    assert trusted["access_type"] == "takeover" and trusted["status"] == "confirmed"
+    assert (await bob.get(f"{BASE}/{row_id}/takeover")).status_code == 403
+    await bob.post_json(f"{BASE}/{row_id}/request", {})
+    await jonas.post_json(f"{BASE}/{row_id}/decision", {"approve": True})
+
+    # Jonas had tweestapsverificatie op zijn kluis.
+    async with get_sessionmaker()() as db:
+        acc = await db.scalar(select(VaultAccount).where(VaultAccount.email == "jonas@example.com"))
+        acc.two_factor_enabled_at = datetime.now(UTC)
+        await db.commit()
+
+    params = (await bob.get(f"{BASE}/{row_id}/takeover")).json()
+    assert params["salt"] == "jonas@example.com" and params["kdf"] == 0
+    user_key = unwrap_with(bob_acc, bob_pl["private_key"], params["key_encrypted"])
+    assert user_key == jonas_acc.user_key
+    new_pw = "nieuw wachtwoord voor jonas"
+    mkey = master_key(new_pw, params["salt"], params["iterations"])
+    takeover = {
+        "master_password_hash": master_password_hash(mkey, new_pw),
+        "user_key": wrap_user_key(mkey, user_key),
+    }
+
+    # Een derde of een kapotte sleutel: geweigerd.
+    assert (await carl.post_json(f"{BASE}/{row_id}/takeover", takeover)).status_code == 404
+    assert (
+        await bob.post_json(f"{BASE}/{row_id}/takeover", {**takeover, "user_key": "geen-sleutel"})
+    ).status_code == 422
+
+    r = await bob.post_json(f"{BASE}/{row_id}/takeover", takeover)
+    assert r.status_code == 200, r.text
+    assert r.json()["email"] == "jonas@example.com"
+
+    # Oude wachtwoord en oude sessies werken niet meer; het nieuwe wel, zonder tweede stap.
+    assert (await jonas.get("/api/sync", headers=jonas_bw)).status_code == 401
+    old = await token(jonas, "jonas@example.com", jonas_acc.password_hash, "dev-jonas-2")
+    assert old.status_code == 400
+    new = await token(bob, "jonas@example.com", master_password_hash(mkey, new_pw), "dev-bob-als-jonas")
+    assert new.status_code == 200, new.text
+    assert unwrap_user_key(mkey, new.json()["Key"]) == jonas_acc.user_key
+
+    async with get_sessionmaker()() as db:
+        acc = await db.scalar(select(VaultAccount).where(VaultAccount.email == "jonas@example.com"))
+        assert acc.two_factor_enabled_at is None
+        row = await db.get(VaultEmergencyAccess, row_id)
+        assert row.taken_over_at is not None
+        log = await db.scalar(select(AuditLog).where(AuditLog.action == "vault.emergency.takeover"))
+        assert log is not None and log.details["two_factor_disabled"] is True
+    granted = (await jonas.get(BASE)).json()["granted"][0]
+    assert granted["taken_over_at"]
