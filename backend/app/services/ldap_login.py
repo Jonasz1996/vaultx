@@ -29,7 +29,7 @@ from app.core.errors import AuthenticationError, NotFoundError, TooManyAttemptsE
 from app.core.security import open_secret
 from app.models import LdapSetup, User
 from app.services.audit import AuditService
-from app.services.identity import IdentityService
+from app.services.identity import IdentityService, UnknownIdentityError
 from app.services.ldap_probe import ConnectionFactory, find_username, login_bind, valid_ldap_url
 from app.services.login_attempts import Attempts
 from app.services.principal import Actor
@@ -227,5 +227,15 @@ class LdapLoginService:
         ATTEMPTS.clear(keys[:1])
         claims = claims_from_entry(res.entry or {}, self.settings.oidc_issuer, username)
         await self._link_existing(claims)
-        result = await IdentityService(self.db, self.settings).login_from_claims(claims, meta, method="ldap")
+        try:
+            result = await IdentityService(self.db, self.settings).login_from_claims(
+                claims, meta, method="ldap"
+            )
+        except UnknownIdentityError:
+            await self.db.rollback()
+            await self._deny(login, meta, "onbekende identiteit")
+            raise AuthenticationError(
+                "Dit Authentik-account hoort nog bij geen VaultX-account. Log in met je VaultX-account en "
+                "koppel het via Authentik-accounts in je gebruikersmenu."
+            ) from None
         return result.user

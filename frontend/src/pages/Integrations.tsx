@@ -68,6 +68,8 @@ const TESTS: Record<
 const INTRO: Record<string, string> = {
   authentik:
     "VaultX praat met de API van Authentik voor de SSO-migratie, Beschermen met Authentik, de LDAP-outpost en de groepen. Inloggen met Authentik (OIDC) staat hier los van.",
+  login:
+    "Authentik is een toevoeging: een Authentik-account koppel je altijd zelf aan een bestaand VaultX-account (gebruikersmenu > Authentik-accounts). Enkel de allereerste gebruiker van een lege VaultX komt er vanzelf.",
   ntfy: "VaultX stuurt beveiligingsmeldingen (bv. een lokale login van buitenaf) naar dit ntfy-topic.",
   hibp: "",
 };

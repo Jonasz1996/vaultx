@@ -46,6 +46,7 @@ class FieldDef:
 
 GROUPS: dict[str, str] = {
     "authentik": "Authentik-API",
+    "login": "Inloggen via Authentik",
     "ntfy": "Meldingen via ntfy",
     "hibp": "Have I Been Pwned",
 }
@@ -74,6 +75,14 @@ FIELDS: tuple[FieldDef, ...] = (
         "Zoals browsers en apps Authentik bereiken. Leeg = zoals de URL hierboven.",
     ),
     FieldDef("authentik_verify_tls", "authentik", "TLS-certificaat controleren", "bool"),
+    FieldDef(
+        "oidc_new_accounts",
+        "login",
+        "Nieuwe accounts via Authentik toestaan",
+        "bool",
+        "Uit (aanbevolen): een onbekend Authentik-account kan enkel koppelen aan een bestaand account; "
+        "nieuwe accounts maakt een beheerder aan. Aan: het keuzescherm biedt ook 'Nieuw VaultX-account'.",
+    ),
     FieldDef(
         "ntfy_url",
         "ntfy",

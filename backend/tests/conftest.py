@@ -46,6 +46,7 @@ os.environ.update(
         "VAULTX_OIDC_ADMIN_GROUPS": "vaultx-admins",
         # De meeste tests loggen meerdere nieuwe gebruikers in; test_identity_link test de keuze.
         "VAULTX_OIDC_AUTO_CREATE": "true",
+        "VAULTX_OIDC_NEW_ACCOUNTS": "true",
         "VAULTX_COOKIE_SECURE": "false",
         "VAULTX_LOG_LEVEL": "WARNING",
         "VAULTX_NPM_SYNC_INTERVAL_MINUTES": "0",

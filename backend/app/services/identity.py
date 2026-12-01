@@ -19,6 +19,7 @@ from app.repositories import MembershipRepository, OrganizationRepository, TeamR
 from app.services.audit import AuditService
 from app.services.group_mapping import parse_groups
 from app.services.principal import Actor
+from app.services.sessions import SessionService
 
 log = logging.getLogger(__name__)
 
@@ -62,8 +63,8 @@ class IdentityService:
 
     async def may_create(self) -> bool:
         """Mag een onbekende identiteit meteen een account krijgen? Enkel in een lege VaultX
-        (de allereerste gebruiker) of met VAULTX_OIDC_AUTO_CREATE."""
-        if self.settings.oidc_auto_create:
+        (de allereerste gebruiker), of met VAULTX_OIDC_NEW_ACCOUNTS én VAULTX_OIDC_AUTO_CREATE."""
+        if self.settings.oidc_new_accounts and self.settings.oidc_auto_create:
             return True
         return not await self.db.scalar(select(func.count()).select_from(User))
 
@@ -187,7 +188,8 @@ class IdentityService:
 
     async def link(self, user: User, claims: dict[str, Any], meta: RequestMeta) -> UserIdentity | None:
         """Hang een (bewezen) Authentik-identiteit aan ``user``. Hoort ze bij een ander, leeg account
-        (zonder kluis of links), dan verhuist ze en verdwijnt dat lege account. Commit niet.
+        (zonder kluis of links), dan verhuist ze; dat lege account wordt gedeactiveerd en blijft
+        staan (nooit zelf verwijderen: dat beslist de beheerder). Commit niet.
         Geeft None als de identiteit al van ``user`` is."""
         issuer, subject = claims["iss"], str(claims["sub"])
         if user.oidc_issuer == issuer and user.oidc_subject == subject:
@@ -209,7 +211,9 @@ class IdentityService:
                     "Ontkoppel ze daar eerst."
                 )
             removed = {"id": str(other.id), "email": other.email, "username": other.username}
-            await self.db.delete(other)
+            other.oidc_issuer = other.oidc_subject = None
+            other.is_active = False
+            await SessionService(self.db, self.settings).revoke_for_user(other.id, "identity_moved")
             await self.db.flush()
         if existing is not None and existing.user_id != user.id:
             await self.db.delete(existing)
@@ -229,7 +233,7 @@ class IdentityService:
             target_type="user",
             target_id=user.id,
             details={"identity": ident.username, "email": ident.email}
-            | ({"removed_empty_account": removed} if removed else {}),
+            | ({"deactivated_empty_account": removed} if removed else {}),
         )
         return ident
 

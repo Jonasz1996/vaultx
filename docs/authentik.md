@@ -65,16 +65,20 @@ issuer en de `sub`, niet aan het e-mailadres.
   - *Koppelen aan mijn bestaande account*: eerst inloggen met je VaultX-account (e-mail en
     wachtwoord), daarna *Koppelen aan …*. Voortaan kom je met dat Authentik-account in je eigen
     account, met dezelfde kluis.
-  - *Nieuw VaultX-account maken*: bewust een apart account.
+  - *Nieuw VaultX-account maken*: enkel als *Nieuwe accounts via Authentik toestaan* aan staat
+    (*Integraties > Inloggen via Authentik* of `VAULTX_OIDC_NEW_ACCOUNTS=true`). Standaard uit:
+    Authentik koppelt enkel aan een bestaand account, nieuwe accounts maakt een beheerder aan.
   - *Annuleren*.
-  Enkel de allereerste gebruiker van een lege VaultX krijgt meteen een account.
-  `VAULTX_OIDC_AUTO_CREATE=true` zet het oude gedrag terug (altijd meteen een account).
+  Enkel de allereerste gebruiker van een lege VaultX krijgt meteen een account. Ook inloggen via
+  LDAP maakt nooit een account voor een onbekend Authentik-account. `VAULTX_OIDC_AUTO_CREATE=true`
+  (samen met `VAULTX_OIDC_NEW_ACCOUNTS=true`) zet het oude gedrag terug.
 - **Vanuit je account koppelen**: klik op je naam > *Authentik-accounts* > *Authentik-account
   koppelen*. Authentik vraagt opnieuw wie je bent: meld aan met het andere account (bv. akadmin).
   Ben je bij Authentik al als dat account aangemeld, dan gaat het meteen.
   - Had dat Authentik-account al een **leeg** VaultX-account (geen kluis, geen links), dan
-    verdwijnt dat lege account bij het koppelen (in de auditlog: `user.identity_linked` met
-    `removed_empty_account`).
+    verhuist de identiteit naar jouw account en wordt dat lege account **gedeactiveerd**, niet
+    verwijderd (in de auditlog: `user.identity_linked` met `deactivated_empty_account`). Verwijderen
+    beslis je zelf, bv. met de opdracht hieronder.
   - Een account mét kluis of links verplaatst VaultX nooit: dan krijg je een foutmelding.
 - **Loskoppelen** kan op dezelfde plek. Daarna is dat Authentik-account weer onbekend.
 - Een gekoppeld account wijzigt je e-mailadres, naam en groepen **niet**: die komen enkel van je

@@ -387,6 +387,8 @@ async def pending(request: Request, settings: SettingsDep) -> dict:
         "username": claims.get("preferred_username"),
         "email": claims.get("email"),
         "name": claims.get("name"),
+        # Mag deze identiteit bewust een nieuw account krijgen (VAULTX_OIDC_NEW_ACCOUNTS)?
+        "can_create": settings.oidc_new_accounts,
     }
 
 
@@ -396,6 +398,11 @@ async def pending_create(
 ) -> Response:
     _require_csrf(request)
     claims = _pending_claims(request, settings)
+    if not settings.oidc_new_accounts:
+        raise PermissionDeniedError(
+            "Nieuwe accounts via Authentik staan uit. Log in met je bestaande VaultX-account en koppel je "
+            "Authentik-account, of vraag een beheerder om een account."
+        )
     result = await IdentityService(db, settings).login_from_claims(claims, meta, allow_create=True)
     token, _ = await SessionService(db, settings).create(
         result.user, meta=meta, oidc_sid=claims.get("sid"), mfa=used_mfa(claims)
