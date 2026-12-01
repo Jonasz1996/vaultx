@@ -38,20 +38,21 @@ Met `VAULTX_PASSWORD_LOGIN_LAN_ONLY=true` geldt het oude gedrag (SSO stap 4): va
 herstelverzoek en de tweede stap antwoorden met 403 en een wachtwoord- of LDAP-sessie werkt van
 buitenaf niet. Let op: ligt Authentik dan plat, dan kan je van buitenaf niet in VaultX.
 
-## Plain http op het IP: naar https
+## Standalone: nooit doorsturen naar de domeinnaam
 
-Open je de webapp over **plain http op een IP-adres** (bv. `http://192.168.115.160`), dan gaat de
-browser meteen naar hetzelfde pad op de https-domeinnaam van `VAULTX_PUBLIC_URL`
-(`https://vaultx.jbogaert.be/...`). Zo typ je je wachtwoord nooit over een onversleutelde
-verbinding.
+VaultX werkt op elk adres op zichzelf, ook als Authentik, NPM of de domeinnaam plat ligt.
+Op een IP-adres of LAN-naam (`https://192.168.115.160`, `http://192.168.115.157`, `vaultx.lan`):
 
-- Enkel de webapp. De API, `/health`, de Bitwarden-apps en de dashboard-API over http blijven
-  werken zoals ze waren; NPM (dat de nodes over http aanspreekt met de domeinnaam als Host) ook.
-- Geen doorsturen bij https op het IP (`https://192.168.115.160/login?lokaal=1`), bij een
-  http-naam uit `VAULTX_EXTRA_ORIGINS`, of als `VAULTX_PUBLIC_URL` zelf geen https is.
-- **Noodtoegang:** `http://<IP>/login?lokaal=1` stuurt niet door, ook als de domeinnaam of NPM
-  plat ligt.
-- Uitzetten: `VAULTX_HTTP_REDIRECT=false`.
+- stuurt de loginpagina **nooit** door: niet naar `VAULTX_PUBLIC_URL`, niet naar Authentik, ook
+  niet stil. Je krijgt altijd het formulier voor e-mail + hoofdwachtwoord (+ tweede stap);
+- blijft `?lokaal=1` gelden tot je het tabblad sluit: ook als je sessie verloopt en de webapp je
+  terug naar de loginpagina stuurt, gaat ze niet naar Authentik;
+- de knop *Inloggen via Authentik (op vaultx.jbogaert.be)* blijft een gewone link die je zelf
+  aanklikt.
+
+Het vroegere doorsturen van plain http op een IP-adres naar https (#69, `VAULTX_HTTP_REDIRECT`) is
+geschrapt: de variabele doet niets meer. Wil je geen wachtwoord over plain http typen, gebruik dan
+`https://<IP>` (zelfondertekend certificaat) of de domeinnaam.
 
 ## Wat telt als thuisnetwerk
 
