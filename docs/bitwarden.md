@@ -208,6 +208,32 @@ tot `bw unlock` met het master password. Foute pogingen tellen mee voor de tijde
 en elke login staat in het auditlog (`vault.login`, methode `api_key`). VaultX bewaart de sleutel
 versleuteld met de serversleutel.
 
+## Send: tekst delen via een link
+
+Een wachtwoord of wifi-code doorgeven aan iemand zonder VaultX-account: maak een **Send** in de
+Bitwarden-extensie, de desktop- of mobiele app, of met de CLI. De ontvanger opent de link in de
+browser (een publieke pagina van VaultX, zonder in te loggen) of met `bw send receive`.
+
+```bash
+bw send -n "Wifi gasten" --maxAccessCount 3 --deleteInDays 2 --password zomer "wifi-geheim-2026"
+bw send receive 'https://vaultx.jbogaert.be/#/send/<id>/<sleutel>' --password zomer
+```
+
+- **Versleuteld**: de tekst is versleuteld met een sleutel die enkel in het #-deel van de link
+  staat. Browsers sturen dat deel nooit mee, dus VaultX (en NPM) ziet de sleutel nooit.
+- **Grenzen**: verwijderdatum verplicht (hoogstens 31 dagen, daarna weg), optioneel een
+  vervaldatum, een maximum aantal keer openen, *verbergen* (tekst pas na *Tonen*) en
+  *e-mailadres verbergen*.
+- **Wachtwoord**: de server krijgt enkel een PBKDF2-bewijs, nooit het wachtwoord. Na 10 foute
+  pogingen is de Send een kwartier dicht. Een nieuw wachtwoord maakt uitgegeven toegang meteen
+  ongeldig.
+- **Audit**: `vault.send.create`, `update`, `remove_password`, `delete` en elke opening
+  (`vault.send.access`, met IP-adres van de ontvanger).
+- **Niet (nog)**: bestanden via Send (gebruik een bijlage in een gedeelde kluis) en
+  e-mailverificatie van de ontvanger (VaultX verstuurt geen mail).
+- Wil je Sends van buitenaf laten openen terwijl VaultX achter Authentik forward auth staat, laat
+  dan `/send`, `/assets/`, `/identity/connect/token` en `/api/sends/access` zonder forward auth door.
+
 ## Wat de server ziet en bewaart
 
 | Gegeven | Hoe opgeslagen |
@@ -402,7 +428,7 @@ apparaten worden afgemeld.
 
 Bewust nog niet gebouwd, in deze volgorde voorgesteld:
 
-1. **Send** (tekst of bestand tijdelijk delen via een link).
+1. **Send voor bestanden** (tekst-Sends zijn er, zie hierboven).
 2. **Noodtoegang**. Gedeelde kluizen (organisaties en collecties, ook met bijlagen) zijn er,
    zie hierboven.
 3. Sleutelrotatie van de user key (de API-sleutel voor `bw login --apikey` is er, zie hierboven).
@@ -425,13 +451,15 @@ Zo is bijvoorbeeld `POST /api/accounts/key-management/user-key-id` ontdekt: CLI
 ## Endpoints
 
 `/identity/accounts/prelogin/password` (en het oude `/prelogin`),
-`/identity/connect/token` (`password` en `refresh_token`),
+`/identity/connect/token` (`password`, `refresh_token`, `client_credentials` en `send_access`),
 `/api/config`, `/api/sync`, `/api/accounts/profile`, `/api/accounts/revision-date`,
 `/api/accounts/key-management/user-key-id`, `/api/devices`, `/api/devices/knowndevice`,
 `/api/ciphers` (aanmaken, lezen, wijzigen, gedeeltelijk wijzigen, prullenbak,
 terugzetten, verwijderen, verplaatsen, ook in bulk), `/api/ciphers/import`,
 `/api/ciphers/{id}/attachment/...` (v2, upload, download, renew, verwijderen),
-`/api/folders`, `/icons/{domein}/icon.png` en de WebSocket `/notifications/hub`
+`/api/folders`, `/api/sends` (lijst, maken, wijzigen, `remove-password`, verwijderen),
+`/api/sends/access` (openen met een token uit `grant_type=send_access`, en het oude
+`/api/sends/access/{id}`), `/icons/{domein}/icon.png` en de WebSocket `/notifications/hub`
 (SignalR, MessagePack of JSON; `POST /notifications/hub/negotiate`).
 
 VaultX-eigen API voor de webinterface: `GET/POST /api/v1/me/vault`,

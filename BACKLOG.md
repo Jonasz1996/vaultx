@@ -29,8 +29,9 @@ Volgorde: klein en meteen bruikbaar eerst, daarna de grotere Bitwarden-functies.
     ClusterForge of Uptime Kuma kan meekijken.
 22. [x] (#99) **`bw login --apikey`**: persoonlijke API-sleutel voor de Bitwarden-CLI (client_credentials),
     voor scripts op servers zonder master password in de shellgeschiedenis.
-23. [ ] **Send**: tekst tijdelijk delen via een link, met vervaldatum, maximum aantal keer openen en
+23. [x] (#100) **Send**: tekst tijdelijk delen via een link, met vervaldatum, maximum aantal keer openen en
     optioneel wachtwoord; werkt ook vanuit de Bitwarden-apps. Bestanden later.
+    Publieke pagina `/send`; migratie 0033.
 24. [ ] **Noodtoegang**: een vertrouwd persoon kan na een wachttijd je kluis bekijken of overnemen,
     zoals bij Bitwarden.
 25. [ ] **Wijzigingenlijst per versie** (`CHANGELOG.md`): per PR wat er nieuw is, welke migratie en

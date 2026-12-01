@@ -53,10 +53,14 @@ class PushType(IntEnum):
     SYNC_FOLDER_UPDATE = 8
     SYNC_SETTINGS = 10
     LOG_OUT = 11
+    SYNC_SEND_CREATE = 12
+    SYNC_SEND_UPDATE = 13
+    SYNC_SEND_DELETE = 14
 
 
 CIPHER_TYPES = {PushType.SYNC_CIPHER_UPDATE, PushType.SYNC_CIPHER_CREATE, PushType.SYNC_LOGIN_DELETE}
 FOLDER_TYPES = {PushType.SYNC_FOLDER_DELETE, PushType.SYNC_FOLDER_CREATE, PushType.SYNC_FOLDER_UPDATE}
+SEND_TYPES = {PushType.SYNC_SEND_CREATE, PushType.SYNC_SEND_UPDATE, PushType.SYNC_SEND_DELETE}
 
 
 async def publish(
@@ -190,7 +194,7 @@ def update_json(msg: dict[str, Any]) -> dict[str, Any]:
             "CollectionIds": None,
             "RevisionDate": when,
         }
-    elif type_ in FOLDER_TYPES:
+    elif type_ in FOLDER_TYPES or type_ in SEND_TYPES:
         payload = {"Id": msg["i"], "UserId": msg["u"], "RevisionDate": when}
     else:
         payload = {"UserId": msg["u"], "Date": when}

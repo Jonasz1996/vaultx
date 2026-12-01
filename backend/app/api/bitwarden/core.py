@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field, field_validator
 from starlette.datastructures import UploadFile as StarletteUploadFile
 
 from app.api.bitwarden.deps import BitwardenRoute, Caller, vault_enabled
+from app.api.bitwarden.sends import send_json
 from app.api.deps import DbSession, SettingsDep
 from app.core.config import Settings
 from app.core.errors import InvalidOperationError
@@ -47,6 +48,7 @@ from app.services.ldap_esso import ldap_hosts
 from app.services.vault import VaultService
 from app.services.vault_org_ciphers import OrgCipherService
 from app.services.vault_orgs import access_for, visible_org_ciphers
+from app.services.vault_sends import SendService
 
 # Bitwarden-serverversie die VaultX meldt. De clients zetten functies aan of uit op basis
 # van deze versie; wijzig ze alleen samen met een test tegen de nieuwe clients.
@@ -124,6 +126,7 @@ async def sync(c: Caller, db: DbSession, settings: SettingsDep) -> dict[str, Any
         out,
         organizations=[organization_json(v, c.user.id) for v in access.orgs.values()],
         collections=[collection_json(col, perm) for col, perm in access.collections.values()],
+        sends=[send_json(s) for s in await SendService(db, settings).list(c.account.user_id)],
     )
 
 

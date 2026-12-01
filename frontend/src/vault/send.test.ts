@@ -1,0 +1,35 @@
+import { describe, expect, it } from "vitest";
+import { decryptText, encryptText, importSymmetricKey } from "./crypto";
+import { parseSendHash, sendKey, sendPasswordProof } from "./send";
+
+// Testvectoren berekend met Python (cryptography HKDF, hashlib.pbkdf2_hmac).
+const SEED_B64URL = "AAECAwQFBgcICQoLDA0ODw";
+const DERIVED =
+  "063a955a1c01b4e1aacb7cd359c919b2cb61041c0c05c94c0eb76fb9a9e144b3fbeca074de1437a1a2330ad2833138abf3be2561a3a30ae1f33e15e1a2f7ca04";
+
+function hex(s: string): Uint8Array<ArrayBuffer> {
+  return new Uint8Array(s.match(/../g)!.map((b) => parseInt(b, 16)));
+}
+
+describe("Send-link", () => {
+  it("leest id en sleutel uit het #-deel", () => {
+    const link = parseSendHash(`#/send/AbCdEfGhIjKlMnOpQrStUv/${SEED_B64URL}`)!;
+    expect(link.id).toBe("AbCdEfGhIjKlMnOpQrStUv");
+    expect(Array.from(link.seed)).toEqual(Array.from({ length: 16 }, (_, i) => i));
+    expect(parseSendHash("#/send/")).toBeNull();
+    expect(parseSendHash("#/send/kort/x")).toBeNull();
+    expect(parseSendHash("#/send/AbCdEfGhIjKlMnOpQrStUv/<script>alert(1)</script>")).toBeNull();
+  });
+
+  it("leidt de sleutel af zoals de Bitwarden-clients (HKDF)", async () => {
+    const seed = parseSendHash(`#/send/AbCdEfGhIjKlMnOpQrStUv/${SEED_B64URL}`)!.seed;
+    const ours = await sendKey(seed);
+    const reference = await importSymmetricKey(hex(DERIVED));
+    expect(await decryptText(await encryptText("geheime tekst", reference), ours)).toBe("geheime tekst");
+  });
+
+  it("maakt het wachtwoordbewijs zoals de CLI (PBKDF2, 100 000 rondes)", async () => {
+    const seed = parseSendHash(`#/send/AbCdEfGhIjKlMnOpQrStUv/${SEED_B64URL}`)!.seed;
+    expect(await sendPasswordProof("geheim", seed)).toBe("nBr2FSqwZ4Isht7GtfyrzSYod/Vs1hc5n+cyDRF7gCo=");
+  });
+});
