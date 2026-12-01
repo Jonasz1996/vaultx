@@ -49,20 +49,20 @@ def login(fake, page: Page, ui: str, sub: str, groups: list[str]) -> None:
 class Bob:
     """Een Bitwarden-client voor Bob: kluis activeren, sync, organisatie-items lezen en maken."""
 
-    def __init__(self, api: str, ctx: BrowserContext, ui: str) -> None:
+    def __init__(self, api: str, ctx: BrowserContext, ui: str, who: str = "bob") -> None:
         self.api = api
-        self.account, self.payload = new_enrollment("bob@example.com", PASSWORD)
+        self.account, self.payload = new_enrollment(f"{who}@example.com", PASSWORD)
         r = ctx.request.post(f"{ui}/api/v1/me/vault", data=self.payload, headers=CSRF)
         assert r.status == 201, r.text()
         r = httpx.post(
             f"{api}/identity/connect/token",
             data={
                 "grant_type": "password",
-                "username": "bob@example.com",
+                "username": f"{who}@example.com",
                 "password": self.account.password_hash,
                 "client_id": "cli",
                 "deviceType": "25",
-                "deviceIdentifier": "e2e-bob",
+                "deviceIdentifier": f"e2e-{who}",
                 "deviceName": "e2e",
             },
         )
@@ -260,6 +260,20 @@ def main() -> None:
             expect(detail.get_by_text("gedeeld in")).to_be_visible(timeout=30_000)
             names = {bob.dec(c["name"], key) for c in bob.sync()["ciphers"] if c["organizationId"] == org_id}
             assert names == {"Proxmox", "OPNsense", "Wifi"}, names
+
+            step("Carl komt erbij: de webkluis meldt het en Jonas bevestigt in één klik")
+            carl_ctx = browser.new_context()
+            login(fake, carl_ctx.new_page(), ui, "carl", ["vaultx:acme/ops"])
+            carl = Bob(api, carl_ctx, ui, "carl")
+            page.get_by_role("button", name="Synchroniseren").click()
+            banner = page.locator(".wv-pending")
+            expect(banner).to_contain_text("1 lid wacht op toegang tot Acme: Carl", timeout=30_000)
+            shot(page, "03-lid-wacht", banner)
+            banner.get_by_role("button", name="Bevestigen").click()
+            expect(banner).to_be_hidden(timeout=30_000)
+            sync = carl.sync()
+            assert carl.org_key(sync) == key
+            assert [carl.dec(c["name"], key) for c in sync["collections"]] == ["Servers"]
 
             assert not errors, errors
             browser.close()

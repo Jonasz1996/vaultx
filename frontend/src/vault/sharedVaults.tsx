@@ -106,6 +106,62 @@ async function withRawKey<T>(
   }
 }
 
+/** Leden die je nu kan bevestigen: ze hebben een kluis (en dus een publieke sleutel). */
+function confirmable(org: OrgRow): Member[] {
+  if (!org.can_manage || !org.has_key) return [];
+  return org.members.filter((m) => !m.confirmed && m.has_vault && m.public_key);
+}
+
+/** Alle wachtende leden bevestigen: de organisatiesleutel één keer openen, per lid versleutelen. */
+async function confirmMembers(org: OrgRow, members: Member[], userKey: UserKey, privateKey: string | null) {
+  await withRawKey(org, userKey, privateKey, async (raw) => {
+    for (const m of members) {
+      await api.post(`/api/v1/me/vault/orgs/${org.organization_id}/members/${m.user_id}/confirm`, {
+        key: await wrapForPublicKey(m.public_key!, raw),
+      });
+    }
+  });
+}
+
+/** Melding bovenaan de webkluis voor beheerders: wie wacht op bevestiging, met één knop. */
+export function PendingMembersBanner({
+  userKey,
+  privateKey,
+  onChanged,
+}: {
+  userKey: UserKey;
+  privateKey: string | null;
+  onChanged: () => void;
+}) {
+  const qc = useQueryClient();
+  const orgs = useQuery({ queryKey: ORGS_KEY, queryFn: () => api.get<OrgRow[]>("/api/v1/me/vault/orgs") });
+  const pending = (orgs.data ?? []).map((o) => ({ org: o, members: confirmable(o) })).filter((x) => x.members.length);
+  const confirmAll = useMutation({
+    mutationFn: async () => {
+      for (const { org, members } of pending) await confirmMembers(org, members, userKey, privateKey);
+    },
+    onSettled: async () => {
+      await qc.invalidateQueries({ queryKey: ORGS_KEY });
+      onChanged();
+    },
+  });
+  if (!pending.length) return null;
+  const total = pending.reduce((n, x) => n + x.members.length, 0);
+  return (
+    <div className="info-box row wrap wv-pending" role="status">
+      <span>
+        {total === 1 ? "1 lid wacht" : `${total} leden wachten`} op toegang tot{" "}
+        {pending.map((x) => x.org.name).join(", ")}:{" "}
+        {pending.flatMap((x) => x.members.map((m) => m.name)).join(", ")}.
+      </span>
+      <button className="btn btn-primary" disabled={confirmAll.isPending} onClick={() => confirmAll.mutate()}>
+        {confirmAll.isPending ? "Bezig…" : total === 1 ? "Bevestigen" : "Allemaal bevestigen"}
+      </button>
+      <ErrorBox error={confirmAll.error} />
+    </div>
+  );
+}
+
 export function SharedVaultsDialog({
   userKey,
   privateKey,
@@ -193,11 +249,8 @@ function OrgPanel({
   });
 
   const confirmMember = useMutation({
-    mutationFn: (m: Member) =>
-      withRawKey(org, userKey, privateKey, async (raw) => {
-        await api.post(`${base}/members/${m.user_id}/confirm`, { key: await wrapForPublicKey(m.public_key!, raw) });
-      }),
-    onSuccess: done,
+    mutationFn: (members: Member[]) => confirmMembers(org, members, userKey, privateKey),
+    onSettled: done,
   });
 
   const remove = useMutation({
@@ -268,7 +321,7 @@ function OrgPanel({
                     <button
                       className="btn"
                       disabled={confirmMember.isPending}
-                      onClick={() => confirmMember.mutate(m)}
+                      onClick={() => confirmMember.mutate([m])}
                     >
                       Bevestigen
                     </button>
@@ -278,6 +331,17 @@ function OrgPanel({
                 </li>
               ))}
             </ul>
+          )}
+          {confirmable(org).length > 1 && (
+            <div>
+              <button
+                className="btn"
+                disabled={confirmMember.isPending}
+                onClick={() => confirmMember.mutate(confirmable(org))}
+              >
+                Allemaal bevestigen ({confirmable(org).length})
+              </button>
+            </div>
           )}
           <ErrorBox error={confirmMember.error} />
         </>
