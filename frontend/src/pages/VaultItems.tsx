@@ -293,6 +293,9 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
   const [kitOpen, setKitOpen] = useState(false);
   const [emergencyOpen, setEmergencyOpen] = useState(false);
   const [sendsOpen, setSendsOpen] = useState(false);
+  // Bulkacties (backlog 45): meerdere items tegelijk verplaatsen, weggooien of delen.
+  const [picking, setPicking] = useState(false);
+  const [picked, setPicked] = useState<Set<string>>(() => new Set());
 
   const items = useMemo(() => sync.data?.items ?? [], [sync.data]);
   const folders = useMemo(() => sync.data?.folders ?? [], [sync.data]);
@@ -426,6 +429,7 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
       onClick={() => {
         setFilter(f);
         setSelectedId(null);
+        setPicked(new Set());
       }}
     >
       <span>{label}</span>
@@ -537,8 +541,30 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
+          <button
+            className={picking ? "btn btn-primary" : "btn"}
+            aria-pressed={picking}
+            onClick={() => {
+              setPicking(!picking);
+              setPicked(new Set());
+            }}
+          >
+            Selecteren
+          </button>
           <NewItemMenu onPick={newItem} />
         </div>
+        {picking && (
+          <BulkBar
+            items={visible.filter((i) => picked.has(i.id))}
+            allVisible={visible}
+            trash={filter.kind === "trash"}
+            folders={folders}
+            orgs={orgs}
+            userKey={userKey}
+            onPickAll={(all) => setPicked(new Set(all ? visible.map((i) => i.id) : []))}
+            onDone={() => setPicked(new Set())}
+          />
+        )}
         <ErrorBox error={sync.error} />
         {filter.kind === "health" && (
           <div className="wv-health small">
@@ -585,8 +611,22 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
           <ul className="wv-items">
             {visible.map((i) => (
               <li key={i.id} className="wv-row" data-item={i.id}>
+                {picking && (
+                  <input
+                    type="checkbox"
+                    className="wv-pick"
+                    aria-label={`${i.name} selecteren`}
+                    checked={picked.has(i.id)}
+                    onChange={(e) => {
+                      const next = new Set(picked);
+                      if (e.target.checked) next.add(i.id);
+                      else next.delete(i.id);
+                      setPicked(next);
+                    }}
+                  />
+                )}
                 <button
-                  className={i.id === selectedId ? "active" : undefined}
+                  className={i.id === selectedId ? "wv-main active" : "wv-main"}
                   onClick={() => {
                     setSelectedId(i.id);
                     setEditing(null);
@@ -785,12 +825,12 @@ function KitDialog({ items, folders, onClose }: { items: ItemView[]; folders: Fo
 
 // Een persoonlijk item naar een gedeelde kluis: opnieuw versleutelen met de organisatiesleutel.
 function ShareDialog({
-  item,
+  items,
   orgs,
   userKey,
   onClose,
 }: {
-  item: ItemView;
+  items: ItemView[];
   orgs: OrgView[];
   userKey: UserKey;
   onClose: () => void;
@@ -803,25 +843,36 @@ function ShareDialog({
     const first = org ? writableCollections(org)[0]?.id : undefined;
     return first ? [first] : [];
   });
+  const [done, setDone] = useState(0);
   const share = useMutation({
     mutationFn: async () => {
-      // Velden opnieuw versleutelen met de organisatiesleutel; een eigen itemsleutel (met je user
-      // key versleuteld) valt weg.
-      const raw = item.raw ? { ...item.raw, key: null } : null;
-      const body = await encryptCipher({ ...item, raw, organizationId: orgId, folderId: null, favorite: false }, userKey);
-      // Bijlagen gaan mee: hun naam en sleutel opnieuw versleuteld met de organisatiesleutel.
-      const attachments2 = await attachmentsForOrg(item, userKey, orgId);
-      await request("PUT", `/api/ciphers/${item.id}/share`, { cipher: { ...body, attachments2 }, collectionIds: cols });
-      await qc.invalidateQueries({ queryKey: SYNC_KEY });
+      setDone(0);
+      try {
+        for (const item of items) {
+          // Velden opnieuw versleutelen met de organisatiesleutel; een eigen itemsleutel (met je user
+          // key versleuteld) valt weg.
+          const raw = item.raw ? { ...item.raw, key: null } : null;
+          const body = await encryptCipher({ ...item, raw, organizationId: orgId, folderId: null, favorite: false }, userKey);
+          // Bijlagen gaan mee: hun naam en sleutel opnieuw versleuteld met de organisatiesleutel.
+          const attachments2 = await attachmentsForOrg(item, userKey, orgId);
+          await request("PUT", `/api/ciphers/${item.id}/share`, { cipher: { ...body, attachments2 }, collectionIds: cols });
+          setDone((n) => n + 1);
+        }
+      } finally {
+        await qc.invalidateQueries({ queryKey: SYNC_KEY });
+      }
     },
     onSuccess: onClose,
   });
+  const title = items.length === 1 ? `"${items[0].name}" delen` : `${items.length} items delen`;
   return (
-    <Modal title={`"${item.name}" delen`} open onClose={onClose}>
+    <Modal title={title} open onClose={onClose}>
       <div className="form">
         <p className="small muted">
-          Het item verhuist naar de gedeelde kluis: iedereen met toegang tot de gekozen collecties ziet het, ook in de
-          Bitwarden-apps. Het staat daarna niet meer in je persoonlijke kluis (de vorige versie blijft bewaard).
+          {items.length === 1 ? "Het item verhuist" : `De ${items.length} items verhuizen`} naar de gedeelde kluis:
+          iedereen met toegang tot de gekozen collecties ziet {items.length === 1 ? "het" : "ze"}, ook in de
+          Bitwarden-apps. Daarna {items.length === 1 ? "staat het" : "staan ze"} niet meer in je persoonlijke kluis (de
+          vorige versie blijft bewaard).
         </p>
         <label className="field">
           <span>Gedeelde kluis</span>
@@ -863,11 +914,123 @@ function ShareDialog({
             Annuleren
           </button>
           <button className="btn btn-primary" disabled={!cols.length || share.isPending} onClick={() => share.mutate()}>
-            {share.isPending ? "Bezig…" : "Delen"}
+            {share.isPending ? (items.length > 1 ? `Bezig… ${done}/${items.length}` : "Bezig…") : "Delen"}
           </button>
         </div>
       </div>
     </Modal>
+  );
+}
+
+// Bulkacties (backlog 45): wat je in de lijst aanvinkte in één keer verplaatsen, weggooien of delen.
+function BulkBar({
+  items,
+  allVisible,
+  trash,
+  folders,
+  orgs,
+  userKey,
+  onPickAll,
+  onDone,
+}: {
+  items: ItemView[];
+  allVisible: ItemView[];
+  trash: boolean;
+  folders: FolderView[];
+  orgs: OrgView[];
+  userKey: UserKey;
+  onPickAll: (all: boolean) => void;
+  onDone: () => void;
+}) {
+  const { request } = useWebVault();
+  const qc = useQueryClient();
+  const [folder, setFolder] = useState("");
+  const [sharing, setSharing] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const ids = items.map((i) => i.id);
+  const editable = items.filter((i) => i.edit);
+  // Verplaatsen naar een map en delen kan enkel met persoonlijke items.
+  const personal = items.filter((i) => !i.organizationId);
+  const shareTargets = orgs.filter((o) => writableCollections(o).length > 0);
+  const act = useMutation({
+    mutationFn: async (action: "move" | "trash" | "restore" | "delete") => {
+      try {
+        if (action === "move")
+          await request("PUT", "/api/ciphers/move", { ids: personal.map((i) => i.id), folderId: folder || null });
+        if (action === "trash") await request("PUT", "/api/ciphers/delete", { ids: editable.map((i) => i.id) });
+        if (action === "restore") await request("PUT", "/api/ciphers/restore", { ids: editable.map((i) => i.id) });
+        if (action === "delete") await request("DELETE", "/api/ciphers", { ids: editable.map((i) => i.id) });
+      } finally {
+        await qc.invalidateQueries({ queryKey: SYNC_KEY });
+      }
+    },
+    onSuccess: () => {
+      setConfirmDelete(false);
+      onDone();
+    },
+  });
+  const all = allVisible.length > 0 && items.length === allVisible.length;
+  const none = !ids.length || act.isPending;
+  return (
+    <div className="wv-bulk" role="region" aria-label="Bulkacties">
+      <label className="check">
+        <input type="checkbox" checked={all} onChange={(e) => onPickAll(e.target.checked)} aria-label="Alles selecteren" />
+        <span role="status">{items.length ? `${items.length} geselecteerd` : "Niets geselecteerd"}</span>
+      </label>
+      {trash ? (
+        <>
+          <button className="btn" disabled={none || !editable.length} onClick={() => act.mutate("restore")}>
+            Terugzetten
+          </button>
+          <button
+            className={confirmDelete ? "btn btn-danger" : "btn"}
+            disabled={none || !editable.length}
+            onClick={() => (confirmDelete ? act.mutate("delete") : setConfirmDelete(true))}
+          >
+            {confirmDelete ? `Zeker? ${editable.length} definitief verwijderen` : "Definitief verwijderen"}
+          </button>
+        </>
+      ) : (
+        <>
+          <span className="row">
+            <select aria-label="Naar map" value={folder} onChange={(e) => setFolder(e.target.value)}>
+              <option value="">Geen map</option>
+              {folders.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.name}
+                </option>
+              ))}
+            </select>
+            <button className="btn" disabled={none || !personal.length} onClick={() => act.mutate("move")}>
+              Naar map
+            </button>
+          </span>
+          <button className="btn" disabled={none || !editable.length} onClick={() => act.mutate("trash")}>
+            Naar prullenbak
+          </button>
+          {shareTargets.length > 0 && (
+            <button className="btn" disabled={none || !personal.length} onClick={() => setSharing(true)}>
+              Naar gedeelde kluis…
+            </button>
+          )}
+        </>
+      )}
+      {items.length > 0 && personal.length < items.length && !trash && (
+        <span className="muted small">Items in een gedeelde kluis verplaats je niet naar een map of andere kluis.</span>
+      )}
+      <ErrorBox error={act.error} />
+      {sharing && (
+        <ShareDialog
+          items={personal}
+          orgs={shareTargets}
+          userKey={userKey}
+          onClose={() => {
+            setSharing(false);
+            onDone();
+          }}
+        />
+      )}
+    </div>
   );
 }
 
@@ -1270,7 +1433,7 @@ function ItemDetail({
       </div>
       <ErrorBox error={act.error} />
       {rotating && <RotateDialog item={item} userKey={userKey} onClose={() => setRotating(false)} />}
-      {sharing && <ShareDialog item={item} orgs={shareTargets} userKey={userKey} onClose={() => setSharing(false)} />}
+      {sharing && <ShareDialog items={[item]} orgs={shareTargets} userKey={userKey} onClose={() => setSharing(false)} />}
 
       {!unlocked ? (
         <Reprompt verify={verifyMasterPassword} onOk={() => setUnlocked(true)} />

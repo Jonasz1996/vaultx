@@ -19,7 +19,10 @@ export function VaultNotices() {
   const qc = useQueryClient();
   const notices = useQuery({
     queryKey: KEY,
-    queryFn: () => api.get<{ since: string; notices: VaultNotice[] }>("/api/v1/me/vault/notices"),
+    queryFn: () =>
+      api.get<{ since: string; notices: VaultNotice[] }>(
+        "/api/v1/me/vault/notices",
+      ),
   });
   const dismiss = useMutation({
     mutationFn: () => api.post("/api/v1/me/vault/notices/dismiss"),
@@ -27,21 +30,33 @@ export function VaultNotices() {
   });
   const list = notices.data?.notices ?? [];
   if (!list.length) return null;
-  const worst = list.some((n) => n.level === "bad") ? "bad" : list.some((n) => n.level === "warn") ? "warn" : "info";
+  const worst = list.some((n) => n.level === "bad")
+    ? "bad"
+    : list.some((n) => n.level === "warn")
+      ? "warn"
+      : "info";
   return (
-    <section className={`${BOX[worst]} vault-notices`} aria-labelledby="vault-notices-title">
+    <section
+      className={`${BOX[worst]} vault-notices`}
+      aria-labelledby="vault-notices-title"
+    >
       <div className="row wrap" style={{ justifyContent: "space-between" }}>
         <h2 id="vault-notices-title" className="vault-notices-title">
           Beveiligingsmeldingen
         </h2>
-        <button className="btn" disabled={dismiss.isPending} onClick={() => dismiss.mutate()}>
+        <button
+          className="btn"
+          disabled={dismiss.isPending}
+          onClick={() => dismiss.mutate()}
+        >
           Gezien
         </button>
       </div>
       <ul className="plain-list">
         {list.map((n, i) => (
           <li key={`${n.kind}-${n.at}-${i}`}>
-            <strong>{n.title}</strong> <span className="small">({formatDate(n.at)})</span>
+            <strong>{n.title}</strong>{" "}
+            <span className="small">({formatDate(n.at)})</span>
             {n.detail && <div className="small">{n.detail}</div>}
           </li>
         ))}

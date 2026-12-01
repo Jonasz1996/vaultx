@@ -43,7 +43,9 @@ Op **Mijn kluis → Items** bekijk en bewerk je je kluis in de browser, zoals in
 webkluis van Vaultwarden: zoeken, favorieten, soorten en mappen, items aanmaken
 (login, notitie, kaart, identiteit), bewerken met wachtwoordgenerator, live
 TOTP-codes, eigen velden, bijlagen, wachtwoordgeschiedenis en de prullenbak.
-SSH-sleutels uit de apps kan je bekijken en bewerken. De apps en apparaten,
+SSH-sleutels uit de apps kan je bekijken en bewerken. Met **Selecteren** boven de lijst vink je
+meerdere items aan en zet je ze in één keer in een map, in de prullenbak of in een gedeelde kluis;
+in de prullenbak zet je ze samen terug of verwijder je ze definitief. De apps en apparaten,
 tweestapsverificatie en het master password staan op het tabblad
 **Apps, apparaten en beveiliging**.
 

@@ -549,7 +549,8 @@ details.callout summary { color: inherit; }
 .wv-items button.active { background: var(--info-bg); }
 .wv-items button.active .muted { color: var(--info-fg); }
 .wv-row { display: flex; align-items: center; gap: 2px; }
-.wv-row > button:first-child { flex: 1; min-width: 0; }
+.wv-row > .wv-main { flex: 1; min-width: 0; }
+.wv-row > .wv-pick { margin: 0 2px 0 8px; flex: none; }
 .wv-quick { display: flex; gap: 2px; opacity: 0; transition: opacity 0.1s; }
 .wv-items .wv-quick button { width: auto; padding: 4px 6px; font-size: 14px; }
 .wv-row:hover .wv-quick, .wv-row:focus-within .wv-quick, .wv-row:has(> button.active) .wv-quick { opacity: 1; }
@@ -691,3 +692,7 @@ textarea.mono { width: 100%; box-sizing: border-box; }
 .vault-notices .vault-notices-title { font-size: 1rem; margin: 0; }
 .vault-notices .plain-list { margin: 8px 0 0; }
 .vault-notices li + li { margin-top: 6px; }
+
+/* Bulkacties in de webkluis (backlog 45) */
+.wv-bulk { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+.wv-bulk .error-box { width: 100%; margin: 0; }
