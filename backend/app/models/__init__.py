@@ -26,6 +26,7 @@ from app.models.organization import Organization, Team
 from app.models.session import OidcLogoutToken, UserSession
 from app.models.sso_migration import SsoMethod, SsoMigration, SsoStatus
 from app.models.user import User
+from app.models.user_identity import UserIdentity
 from app.models.vault import (
     KdfType,
     VaultAccount,
@@ -81,6 +82,7 @@ __all__ = [
     "Team",
     "TeamRole",
     "User",
+    "UserIdentity",
     "OidcLogoutToken",
     "UserSession",
     "VaultAccount",

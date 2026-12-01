@@ -63,6 +63,8 @@ def main() -> None:
         "VAULTX_SECRET_KEY": "e2e-secret-key-e2e-secret-key-0123456789",
         "VAULTX_PUBLIC_URL": ui,
         "VAULTX_OIDC_ISSUER": fake.issuer,
+        # Standaard: een onbekende Authentik-identiteit krijgt een keuzescherm, geen nieuw account.
+        "VAULTX_OIDC_AUTO_CREATE": "false",
         "VAULTX_OIDC_CLIENT_ID": fake.client_id,
         "VAULTX_OIDC_CLIENT_SECRET": fake.client_secret,
         "VAULTX_OIDC_ADMIN_GROUPS": "vaultx-admins",
@@ -238,6 +240,39 @@ def main() -> None:
             carol.get_by_role("button", name="Uitloggen").click()
             password_login(carol, ui, "carol", CAROL_PW3)
             expect(carol.get_by_role("heading", name="Dashboard")).to_be_visible()
+
+            step("Onbekend Authentik-account (akadmin): keuzescherm, koppelen aan jonas")
+            ak = new_page()
+            fake.next_claims = {
+                "sub": "akadmin",
+                "email": "admin@example.org",
+                "email_verified": True,
+                "preferred_username": "akadmin",
+                "name": "authentik Default Admin",
+                "groups": [],
+            }
+            ak.goto(f"{ui}/auth/login?next=/")
+            expect(ak.get_by_text("VaultX kent dat account nog niet")).to_be_visible()
+            assert ak.request.get(f"{ui}/api/v1/me").status == 401
+            shot(ak, "12-onbekend-authentik-account")
+            ak.get_by_role("link", name="Koppelen aan mijn bestaande account").click()
+            ak.get_by_label("Gebruikersnaam of e-mail").fill("jonas")
+            ak.get_by_label("Wachtwoord", exact=True).fill(JONAS_PW)
+            ak.get_by_role("button", name="Inloggen", exact=True).click()
+            ak.get_by_role("button", name="Koppelen aan Jonas").click()
+            expect(ak.get_by_text("Gekoppeld.")).to_be_visible()
+            shot(ak, "13-gekoppeld")
+
+            step("Voortaan komt akadmin in het account van jonas")
+            ak2 = new_page()
+            ak2.goto(f"{ui}/auth/login?next=/users/{jonas_id}")
+            expect(ak2.get_by_role("heading", name="Jonas")).to_be_visible()
+            card = ak2.locator(".card", has=ak2.get_by_role("heading", name="Authentik-accounts"))
+            expect(card.get_by_role("cell", name="akadmin")).to_be_visible()
+            expect(card.get_by_role("link", name="Authentik-account koppelen")).to_be_visible()
+            shot(ak2, "14-authentik-accounts")
+            users = ak2.request.get(f"{ui}/api/v1/users").json()["items"]
+            assert not any(u["email"] == "admin@example.org" for u in users), users
 
             assert not errors, errors
             browser.close()

@@ -210,6 +210,7 @@ def main() -> None:
     vx.env.update(
         {
             "VAULTX_OIDC_ISSUER": issuer,
+            "VAULTX_OIDC_AUTO_CREATE": "true",
             "VAULTX_OIDC_CLIENT_ID": client_id,
             "VAULTX_OIDC_CLIENT_SECRET": secret,
         }

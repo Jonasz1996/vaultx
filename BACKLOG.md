@@ -6,6 +6,22 @@ het PR-nummer en blijven staan; is de lijst op, dan komt er een nieuwe ronde van
 
 Status: `[ ]` open, `[~]` bezig, `[x]` klaar (PR).
 
+## Principe (Jonas, 1/12): Authentik en LDAP zijn een toevoeging, geen omzetting
+
+Je gewone VaultX-login (e-mail + wachtwoord + MFA) moet altijd blijven werken: voor de extensie,
+als Authentik of de LDAP-cluster plat ligt, en ook van buitenaf (op afstand, 4G). Authentik blijft
+de standaardknop; lokaal inloggen kan altijd via "Inloggen zonder Authentik". Geen nieuw account
+zonder bevestiging voor een onbekende Authentik-identiteit.
+
+## Ronde 6 (1/12, van Jonas, vóór de rest)
+
+52. [x] (#127) **Authentik-account koppelen in plaats van een leeg account**: akadmin maakte een
+    nieuw, leeg account. Nu een keuzescherm (koppelen of bewust nieuw), koppelen vanuit je
+    accountpagina (ruimt het lege account op) en `delete-empty-user`.
+53. [ ] **Lokaal inloggen ook van buitenaf**: met verplichte MFA, rate limiting en lockout, een
+    ntfy-melding bij elke externe lokale login, link "Inloggen zonder Authentik" naast de
+    Authentik-knop, aangepaste tekst op de loginpagina.
+
 ## Ronde 5 (1/12, van Jonas, vóór de rest)
 
 50. [x] (#125) **Staan al je apps in de kluis?** ClusterForge geeft zijn selfhosted apps door aan VaultX;

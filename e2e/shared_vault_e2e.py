@@ -111,6 +111,7 @@ def main() -> None:
         "VAULTX_SECRET_KEY": "e2e-secret-key-e2e-secret-key-0123456789",
         "VAULTX_PUBLIC_URL": ui,
         "VAULTX_OIDC_ISSUER": fake.issuer,
+        "VAULTX_OIDC_AUTO_CREATE": "true",
         "VAULTX_OIDC_CLIENT_ID": fake.client_id,
         "VAULTX_OIDC_CLIENT_SECRET": fake.client_secret,
         "VAULTX_OIDC_ADMIN_GROUPS": "vaultx-admins",

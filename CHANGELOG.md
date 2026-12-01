@@ -20,6 +20,7 @@ de nachtelijke `pg_dump` in `/var/backups/vaultx` op 157 is dan van vóór de up
 
 | PR | Wat | Migratie | Bij de update |
 |----|-----|----------|---------------|
+| #127 | Authentik is een toevoeging: een onbekend Authentik-account (bv. akadmin) krijgt een keuzescherm in plaats van een nieuw, leeg account; *Authentik-accounts* op je accountpagina om er een te koppelen of los te koppelen (een leeg account verdwijnt dan); CLI `delete-empty-user` ([docs/authentik.md](docs/authentik.md#meerdere-authentik-accounts-één-vaultx-account)) | 0041 | Nieuw standaardgedrag: geen automatische accounts meer (`VAULTX_OIDC_AUTO_CREATE=true` voor het oude). Het lege akadmin-account: koppelen via *Authentik-accounts* |
 | #126 | Invuller 0.3.0: het item dat je op een site kiest, vult de volgende keer zelf in (met Enter); schakelaars "automatisch invullen" en "zelf op Enter drukken" in het popupvenster ([docs/invuller.md](docs/invuller.md#instellingen-in-het-popupvenster)) | | Extensie herladen (`chrome://extensions` > VaultX Invuller > vernieuwen) |
 | #125 | Apps uit ClusterForge in je kluis: ClusterForge geeft zijn apps door (`PUT /api/v1/inventory/clusterforge`), de webkluis toont welke ontbreken, maakt er een item voor of markeert ze als "geen login" ([docs/clusterforge.md](docs/clusterforge.md#apps-uit-clusterforge-in-je-kluis)) | 0040 | Taak in ClusterForge die de lijst doorstuurt (optioneel) |
 
