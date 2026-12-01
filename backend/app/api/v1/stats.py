@@ -7,7 +7,7 @@ from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request, Response, status
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 from pydantic import BaseModel, Field, model_validator
 
 from app.api.deps import CurrentPrincipal, DbSession, MetaDep, OIDCDep, SettingsDep, current_principal
@@ -23,6 +23,7 @@ from app.services.api_keys import (
     looks_like_api_key,
 )
 from app.services.doctor import report, run_checks
+from app.services.metrics import render as render_metrics
 from app.services.principal import Principal
 from app.services.stats import StatsService
 
@@ -140,4 +141,24 @@ async def health_details(
     body = report(findings)
     return JSONResponse(
         body, status_code=200 if body["ready"] else 503, headers={"Cache-Control": "no-store"}
+    )
+
+
+@router.get(
+    "/metrics",
+    summary="Metrics in Prometheus-formaat (enkel instantiebeheerders)",
+    description=(
+        "Voor Prometheus, ClusterForge of Uptime Kuma: gebruikers, sessies, kluisitems, gedeelde "
+        "kluizen, NPM-sync, LDAP-outpost, migratiestand en verzoeken van deze node. Met een "
+        "API-sleutel van een instantiebeheerder (`Authorization: Bearer vxk_...`). Nooit inhoud."
+    ),
+    response_class=PlainTextResponse,
+)
+async def metrics(p: StatsPrincipal, db: DbSession) -> PlainTextResponse:
+    if not p.is_admin:
+        raise PermissionDeniedError("Enkel instantiebeheerders zien de metrics.")
+    return PlainTextResponse(
+        await render_metrics(db),
+        media_type="text/plain; version=0.0.4; charset=utf-8",
+        headers={"Cache-Control": "no-store"},
     )

@@ -144,6 +144,42 @@ curl -fsS -H "Authorization: Bearer $VAULTX_DOCTOR_KEY" http://192.168.115.157/a
 elke NPM-koppeling; vraag het dus na een update op, niet elke paar seconden (daarvoor is
 `/health/ready`).
 
+### Metrics voor Prometheus: `/api/v1/metrics`
+
+Voor een grafiek of een alarm over tijd. Enkel tellingen en toestanden, nooit inhoud of
+e-mailadressen; praat niet met Authentik of NPM, dus elke 30 tot 60 seconden opvragen mag.
+Dezelfde sleutel als hierboven (instantiebeheerder).
+
+| Metric | Betekenis |
+| --- | --- |
+| `vaultx_info{version,node}` | Versie en node |
+| `vaultx_migrations_ok` | 1 als het schema op de migratie van deze code staat |
+| `vaultx_users{state="total|active|locked"}` | Gebruikers |
+| `vaultx_sessions_active` | Actieve websessies |
+| `vaultx_vault_accounts`, `vaultx_vault_items{owner="personal|shared"}` | Kluizen en items |
+| `vaultx_vault_attachment_bytes`, `vaultx_shared_vaults` | Opslag van bijlagen, gedeelde kluizen |
+| `vaultx_npm_sync_ok{connection}`, `vaultx_npm_sync_last_timestamp_seconds{connection}` | NPM-sync |
+| `vaultx_ldap_outpost_ok{organization}` | 1 ok, 0 fout, -1 nog niet gecontroleerd |
+| `vaultx_http_requests_total{status="2xx|3xx|4xx|5xx"}` | Verzoeken op **deze node** sinds de start |
+| `vaultx_request_duration_seconds_sum/count{endpoint="sync|login"}` | Duur van sync en login |
+
+De verzoeken tellen per node; vraag elke node dus apart op, op het eigen IP:
+
+```yaml
+# prometheus.yml
+scrape_configs:
+  - job_name: vaultx
+    metrics_path: /api/v1/metrics
+    authorization:
+      credentials: vxk_...   # API-sleutel van een instantiebeheerder
+    static_configs:
+      - targets: ["192.168.115.157", "192.168.115.158", "192.168.115.159"]
+```
+
+Voorbeelden van alarmen: `vaultx_migrations_ok == 0` (een node draait nog oude code),
+`vaultx_ldap_outpost_ok == 0`, `time() - vaultx_npm_sync_last_timestamp_seconds > 3600`,
+`rate(vaultx_http_requests_total{status="5xx"}[5m]) > 0`.
+
 ## Zie ook
 
 - LDAP-outpost: [ldap-outpost.md](ldap-outpost.md#bewaking)

@@ -24,7 +24,7 @@ Volgorde: klein en meteen bruikbaar eerst, daarna de grotere Bitwarden-functies.
     van per organisatie; test met 2000 items en 50 collecties. Gemeten: de sync deed al een vast
     aantal queries (2000 items in ~0,1 s); een lid haalt nu enkel de items van zijn collecties op
     (filter in SQL), en de test bewaakt het aantal queries.
-21. [ ] **Metrics voor bewaking** (`/metrics`, Prometheus-formaat): verzoeken, syncduur, sessies,
+21. [x] (#98) **Metrics voor bewaking** (`/metrics`, Prometheus-formaat): verzoeken, syncduur, sessies,
     staat van LDAP-outpost en NPM-sync. Enkel met token of van vertrouwde adressen, zodat
     ClusterForge of Uptime Kuma kan meekijken.
 22. [ ] **`bw login --apikey`**: persoonlijke API-sleutel voor de Bitwarden-CLI (client_credentials),
