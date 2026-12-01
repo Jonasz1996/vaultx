@@ -19,6 +19,8 @@ Harde regels, ook op de server afgedwongen:
 
 from __future__ import annotations
 
+import ipaddress
+import re
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
@@ -108,6 +110,9 @@ class Row:
     current_detail: str
     breakglass_present: bool
     blockers: list[str] = field(default_factory=list)
+    # Proxmox-cluster (backlog 1/12 a): de eerste node draagt de rij, de andere hangen eronder.
+    members: list[Row] = field(default_factory=list)
+    member_of: Row | None = None
 
     @property
     def target(self) -> str:
@@ -131,6 +136,65 @@ class Row:
     def breakglass_ok(self) -> bool:
         m = self.migration
         return bool(m and self.breakglass_present and m.breakglass_tested_at)
+
+
+CLUSTER_KINDS = {"proxmox"}
+NODE_SUFFIX_RE = re.compile(r"[-_.]?(?:node)?[-_]?\d+$")
+
+
+def cluster_key(row: Row) -> tuple[Any, ...] | None:
+    """Welke Proxmox VE-apps nodes van hetzelfde cluster zijn: pve1/pve2/pve-3 onder hetzelfde
+    domein, of IP-adressen in hetzelfde /24. VaultX praat niet met Proxmox zelf; dit is een gok op
+    naam en adres, net als de rest van de herkenning."""
+    if row.kind not in CLUSTER_KINDS or row.stale:
+        return None
+    host = (urlsplit(row.app.url or "").hostname or "").lower()
+    if not host:
+        hosts = live_hosts(row.app)
+        host = hosts[0].primary_domain.lower() if hosts else ""
+    if not host:
+        return None
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        first, _, parent = host.partition(".")
+        base = NODE_SUFFIX_RE.sub("", first) or first
+        return (row.app.organization_id, row.kind, base, parent)
+    if ip.version == 4:
+        return (row.app.organization_id, row.kind, "ip", ".".join(host.split(".")[:3]))
+    return None
+
+
+def _group_clusters(rows: list[Row]) -> None:
+    groups: dict[tuple[Any, ...], list[Row]] = {}
+    for r in rows:
+        key = cluster_key(r)
+        if key is not None:
+            groups.setdefault(key, []).append(r)
+    for members in groups.values():
+        if len(members) < 2:
+            continue
+        # De node met al een migratie (break-glass, status) blijft de drager, anders op naam.
+        members.sort(key=lambda r: (r.migration is None, _natural(r.app.name), str(r.app.id)))
+        head, rest = members[0], members[1:]
+        head.members = rest
+        for r in rest:
+            r.member_of = head
+
+
+def _natural(name: str) -> list[tuple[int, int | str]]:
+    """pve1 < pve2 < pve-3 < pve10."""
+    return [(0, int(t)) if t.isdigit() else (1, t) for t in re.findall(r"\d+|[^\W\d_]+", name.lower())]
+
+
+def _cluster_redirects(row: Row) -> list[str]:
+    """Eén OIDC-provider voor het hele cluster: de redirect-URI van elke node."""
+    out: list[str] = []
+    for r in [row, *row.members]:
+        for uri in suggested_redirects(r.app, r.recipe):
+            if uri not in out:
+                out.append(uri)
+    return out
 
 
 class SsoMigrationService:
@@ -207,6 +271,7 @@ class SsoMigrationService:
                     breakglass_present=bool(m and m.breakglass_cipher_id in live),
                 )
             )
+        _group_clusters(rows)
         return rows
 
     async def _connections(self, org_id: UUID) -> list[NpmConnection]:
@@ -250,6 +315,7 @@ class SsoMigrationService:
                 for o in others
                 if o.app.id != row.app.id
                 and not o.stale
+                and o.member_of is None
                 and o.target != SsoMethod.keep_local.value
                 and o.status == SsoStatus.local.value
                 and not (o.recipe.last or o.kind == "opnsense")
@@ -299,6 +365,8 @@ class SsoMigrationService:
         conns = {org: await self._connections(org) for org in by_org}
         items = []
         for r in rows:
+            if r.member_of is not None:
+                continue  # een node van een Proxmox-cluster: staat onder de eerste node
             gate = self._gate(r, by_org[r.app.organization_id], conns[r.app.organization_id])
             items.append(self._row_out(r, gate))
         counts = {s.value: 0 for s in SsoStatus}
@@ -337,7 +405,11 @@ class SsoMigrationService:
             "stale_since": max((h.removed_at for h in r.app.hosts), default=None) if r.stale else None,
             "hosts": [h.primary_domain for h in live_hosts(r.app)],
             "auto_login": r.login is not None,
-            "suggested_redirect_uris": suggested_redirects(r.app, r.recipe),
+            "suggested_redirect_uris": _cluster_redirects(r),
+            "cluster": [
+                {"application_id": o.app.id, "name": o.app.name, "url": o.app.url} for o in r.members
+            ],
+            "cluster_of": r.member_of.app.id if r.member_of else None,
             "app_steps": list(r.recipe.app_steps),
             "disable_local": r.recipe.disable_local,
             "warnings": list(r.recipe.warnings),

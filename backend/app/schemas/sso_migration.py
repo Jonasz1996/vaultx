@@ -24,6 +24,12 @@ class BreakglassOut(BaseModel):
     tested_at: datetime | None
 
 
+class SsoClusterNodeOut(BaseModel):
+    application_id: UUID
+    name: str
+    url: str | None = None
+
+
 class SsoMigrationOut(BaseModel):
     application_id: UUID
     organization_id: UUID
@@ -42,6 +48,10 @@ class SsoMigrationOut(BaseModel):
     status: StatusLiteral
     last: bool = Field(description="Gaat als laatste (OPNsense)")
     stale: bool = Field(False, description="Verouderd: geen van de proxy hosts staat nog in NPM")
+    cluster: list[SsoClusterNodeOut] = Field(
+        default_factory=list, description="Andere nodes van hetzelfde Proxmox-cluster"
+    )
+    cluster_of: UUID | None = Field(None, description="Deze app is een node van het cluster van die app")
     stale_since: datetime | None = Field(None, description="Sinds wanneer de laatste host uit NPM weg is")
     hosts: list[str]
     auto_login: bool

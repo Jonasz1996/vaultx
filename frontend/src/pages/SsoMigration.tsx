@@ -774,7 +774,20 @@ export function SsoMigrationPage() {
                           verouderd
                         </Badge>
                       )}
+                      {r.cluster.length > 0 && (
+                        <Badge
+                          tone="info"
+                          title="Nodes van hetzelfde Proxmox-cluster: één realm en één break-glass account voor allemaal"
+                        >
+                          cluster · {r.cluster.length + 1} nodes
+                        </Badge>
+                      )}
                       {r.url && <div className="muted small mono">{r.url}</div>}
+                      {r.cluster.length > 0 && (
+                        <div className="muted small">
+                          Ook: {r.cluster.map((n) => n.name).join(", ")}
+                        </div>
+                      )}
                     </td>
                     <td title={r.current_detail}>
                       <Badge>{r.current_label}</Badge>

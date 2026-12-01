@@ -291,3 +291,33 @@ async def test_apps_gone_from_npm_are_stale(admin, fake_npm, fake_authentik):
     assert rows["Eigen app"]["stale"] is False  # zonder NPM-host: nooit verouderd
     assert data["stale"] == 1
     assert sum(data["counts"].values()) == 1  # enkel de eigen app telt mee
+
+
+async def test_proxmox_cluster_nodes_are_one_app(admin, fake_authentik):
+    """Backlog 1/12 (a): nodes van één Proxmox-cluster zijn één rij (één realm, één breakglass@pve)."""
+    org = await _org(admin, fake_authentik)
+    for name, url in (
+        ("pve2", "https://pve2.jbogaert.be:8006"),
+        ("pve1", "https://pve1.jbogaert.be:8006"),
+        ("pve-3", "https://pve-3.jbogaert.be"),
+        ("Lab", "https://192.168.20.5:8006"),
+    ):
+        await _manual_app(admin, org, name, url, "proxmox")
+    await _manual_app(admin, org, "PBS", "https://pbs.jbogaert.be:8007", "proxmox")
+    data = (await admin.get("/api/v1/sso-migration")).json()
+    rows = {i["name"]: i for i in data["items"]}
+    assert set(rows) == {"pve1", "Lab", "PBS"}  # pve2 en pve-3 hangen onder pve1
+    assert sorted(n["name"] for n in rows["pve1"]["cluster"]) == ["pve-3", "pve2"]
+    assert rows["pve1"]["suggested_redirect_uris"] == [
+        "https://pve1.jbogaert.be:8006",
+        "https://pve2.jbogaert.be:8006",
+        "https://pve-3.jbogaert.be",
+    ]
+    assert rows["pve1"]["breakglass"]["suggested_username"] == "breakglass@pve"
+    assert rows["Lab"]["cluster"] == [] and rows["PBS"]["cluster"] == []
+    assert sum(data["counts"].values()) == 3
+
+    node = rows["pve1"]["cluster"][0]
+    base = f"/api/v1/organizations/{org['id']}/applications/{node['application_id']}"
+    one = (await admin.get(f"{base}/sso-migration")).json()
+    assert one["cluster_of"] == rows["pve1"]["application_id"]

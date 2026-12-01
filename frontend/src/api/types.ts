@@ -732,6 +732,9 @@ export interface SsoMigration {
   /** Geen van de proxy hosts staat nog in NPM (bv. Plex die weg is). */
   stale: boolean;
   stale_since: string | null;
+  /** Andere nodes van hetzelfde Proxmox-cluster: één realm en één break-glass voor allemaal. */
+  cluster: { application_id: string; name: string; url: string | null }[];
+  cluster_of: string | null;
   hosts: string[];
   auto_login: boolean;
   suggested_redirect_uris: string[];
