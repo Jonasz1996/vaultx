@@ -359,7 +359,7 @@ def main() -> None:
 
             step("De webkluis staat in de apparatenlijst")
             page.get_by_role("link", name="Apps, apparaten en beveiliging").click()
-            expect(page.get_by_text("VaultX-webkluis (Chrome)")).to_be_visible()
+            expect(page.get_by_text("VaultX-webkluis (Chrome)", exact=True)).to_be_visible()
 
             step("API-sleutel voor bw login --apikey tonen en ermee inloggen")
             card = page.locator(".card", has=page.get_by_role("heading", name="API-sleutel voor de Bitwarden-CLI"))

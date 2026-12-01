@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 
 from app.api.deps import CurrentPrincipal, DbSession, SettingsDep
 from app.core.errors import NotFoundError
+from app.repositories import VaultAccountRepository
 from app.schemas.vault import (
     SecurityKeyAdd,
     SecurityKeyAdded,
@@ -28,6 +29,7 @@ from app.schemas.vault import (
 )
 from app.services.vault import VaultService
 from app.services.vault_auth import device_type_name
+from app.services.vault_notices import VaultNotices
 from app.services.webauthn import rp_id
 
 router = APIRouter(prefix="/me/vault", tags=["vault"])
@@ -262,3 +264,46 @@ async def vault_api_key(
         p, body.master_password_hash, settings, rotate=body.rotate
     )
     return ApiKeyOut(client_id=client_id, client_secret=secret, created_at=created)
+
+
+class VaultNoticeOut(BaseModel):
+    kind: str
+    level: str
+    at: datetime
+    title: str
+    detail: str
+
+
+class VaultNoticesOut(BaseModel):
+    since: datetime
+    notices: list[VaultNoticeOut]
+
+
+async def _account(p: CurrentPrincipal, db: DbSession, settings: SettingsDep):
+    if not settings.vault_enabled:
+        raise NotFoundError("De kluis is uitgeschakeld op deze server")
+    account = await VaultAccountRepository(db).get(p.user.id)
+    if account is None:
+        raise NotFoundError("Je hebt nog geen kluis")
+    return account
+
+
+@router.get(
+    "/notices",
+    response_model=VaultNoticesOut,
+    summary="Beveiligingsmeldingen: nieuw apparaat, mislukte aanmeldingen, noodtoegang",
+)
+async def vault_notices(p: CurrentPrincipal, db: DbSession, settings: SettingsDep) -> VaultNoticesOut:
+    account = await _account(p, db, settings)
+    return VaultNoticesOut.model_validate(await VaultNotices(db).list(p.user, account))
+
+
+@router.post(
+    "/notices/dismiss",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Alle huidige beveiligingsmeldingen als gezien markeren",
+)
+async def dismiss_vault_notices(p: CurrentPrincipal, db: DbSession, settings: SettingsDep) -> Response:
+    account = await _account(p, db, settings)
+    await VaultNotices(db).dismiss(account)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
