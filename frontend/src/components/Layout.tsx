@@ -1,9 +1,11 @@
+import { Suspense } from "react";
 import { Link, NavLink, Outlet } from "react-router";
 import { logout } from "../api/client";
 import { useMe } from "../api/hooks";
 import { userLabel } from "../format";
 import { VaultKeyProvider } from "../notes/session";
 import { WebVaultProvider } from "../vault/webSession";
+import { Loading } from "./ui";
 
 const nav = [
   { to: "/", label: "Dashboard", end: true },
@@ -56,7 +58,9 @@ export function Layout() {
       <main className="content">
         <VaultKeyProvider>
           <WebVaultProvider>
-            <Outlet />
+            <Suspense fallback={<Loading />}>
+              <Outlet />
+            </Suspense>
           </WebVaultProvider>
         </VaultKeyProvider>
       </main>

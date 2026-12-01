@@ -1,32 +1,62 @@
-import { Suspense, lazy, useEffect } from "react";
+import { type ComponentType, lazy, useEffect } from "react";
 import { Outlet, createBrowserRouter } from "react-router";
 import { ApiError, loginUrl } from "./api/client";
 import { useMe } from "./api/hooks";
 import { Layout } from "./components/Layout";
 import { ErrorBox, Loading } from "./components/ui";
-import { AccessPage } from "./pages/Access";
-import { ApplicationDetailPage } from "./pages/ApplicationDetail";
-import { AuditPageView } from "./pages/Audit";
-import { CatalogPage } from "./pages/Catalog";
-import { ConfigExportsPage } from "./pages/ConfigExports";
 import { DashboardPage } from "./pages/Dashboard";
 import { LoginPage } from "./pages/Login";
-import { NpmConnectionDetailPage } from "./pages/NpmConnectionDetail";
-import { NpmConnectionsPage } from "./pages/NpmConnections";
-import { NpmManagePage } from "./pages/NpmManage";
-import { OrganizationDetailPage } from "./pages/OrganizationDetail";
-import { OrganizationsPage } from "./pages/Organizations";
-import { SsoMigrationPage } from "./pages/SsoMigration";
-import { TeamDetailPage } from "./pages/TeamDetail";
-import { TeamsPage } from "./pages/Teams";
-import { UserDetailPage } from "./pages/UserDetail";
-import { UsersPage } from "./pages/Users";
-import { VaultPage } from "./pages/Vault";
-import { MyAppsPage } from "./pages/MyApps";
 
-// Notities (Markdown, grafiek, zip) laden pas wanneer je ze opent.
-const NotesPage = lazy(() => import("./pages/Notes").then((m) => ({ default: m.NotesPage })));
-const LinksPage = lazy(() => import("./pages/Links").then((m) => ({ default: m.LinksPage })));
+// Enkel de loginpagina en het dashboard zitten in de eerste download. De andere pagina's laden
+// pas als je ze opent (Notities met Markdown en grafieken, de kluis met zijn crypto, de
+// beheerpagina's). Na een update kan een open tabblad nog naar oude bestandsnamen vragen: dan één
+// keer de pagina herladen.
+function page<K extends string>(load: () => Promise<Record<K, ComponentType<any>>>, name: K) {
+  return lazy(() =>
+    load().then(
+      (m) => {
+        try {
+          sessionStorage.removeItem(RELOAD_KEY);
+        } catch {
+          /* geen opslag: niets te doen */
+        }
+        return { default: m[name] };
+      },
+      (err: unknown) => {
+        let reloaded = false;
+        try {
+          reloaded = sessionStorage.getItem(RELOAD_KEY) === "1";
+          if (!reloaded) sessionStorage.setItem(RELOAD_KEY, "1");
+        } catch {
+          reloaded = true;
+        }
+        if (!reloaded) window.location.reload();
+        throw err;
+      },
+    ),
+  );
+}
+const RELOAD_KEY = "vx-chunk-reload";
+
+const NotesPage = page(() => import("./pages/Notes"), "NotesPage");
+const LinksPage = page(() => import("./pages/Links"), "LinksPage");
+const AccessPage = page(() => import("./pages/Access"), "AccessPage");
+const ApplicationDetailPage = page(() => import("./pages/ApplicationDetail"), "ApplicationDetailPage");
+const AuditPageView = page(() => import("./pages/Audit"), "AuditPageView");
+const CatalogPage = page(() => import("./pages/Catalog"), "CatalogPage");
+const ConfigExportsPage = page(() => import("./pages/ConfigExports"), "ConfigExportsPage");
+const NpmConnectionDetailPage = page(() => import("./pages/NpmConnectionDetail"), "NpmConnectionDetailPage");
+const NpmConnectionsPage = page(() => import("./pages/NpmConnections"), "NpmConnectionsPage");
+const NpmManagePage = page(() => import("./pages/NpmManage"), "NpmManagePage");
+const OrganizationDetailPage = page(() => import("./pages/OrganizationDetail"), "OrganizationDetailPage");
+const OrganizationsPage = page(() => import("./pages/Organizations"), "OrganizationsPage");
+const SsoMigrationPage = page(() => import("./pages/SsoMigration"), "SsoMigrationPage");
+const TeamDetailPage = page(() => import("./pages/TeamDetail"), "TeamDetailPage");
+const TeamsPage = page(() => import("./pages/Teams"), "TeamsPage");
+const UserDetailPage = page(() => import("./pages/UserDetail"), "UserDetailPage");
+const UsersPage = page(() => import("./pages/Users"), "UsersPage");
+const VaultPage = page(() => import("./pages/Vault"), "VaultPage");
+const MyAppsPage = page(() => import("./pages/MyApps"), "MyAppsPage");
 
 /** Laat enkel ingelogde gebruikers door; anders naar de loginpagina. */
 function RequireAuth() {
@@ -62,19 +92,11 @@ export const router = createBrowserRouter([
           { path: "vault/settings", element: <VaultPage tab="settings" /> },
           {
             path: "notes",
-            element: (
-              <Suspense fallback={<Loading />}>
-                <NotesPage />
-              </Suspense>
-            ),
+            element: <NotesPage />,
           },
           {
             path: "links",
-            element: (
-              <Suspense fallback={<Loading />}>
-                <LinksPage />
-              </Suspense>
-            ),
+            element: <LinksPage />,
           },
           { path: "users", element: <UsersPage /> },
           { path: "users/:userId", element: <UserDetailPage /> },

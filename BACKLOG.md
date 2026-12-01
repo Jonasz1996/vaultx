@@ -43,7 +43,7 @@ collecties, sleutels per lid) en wordt een eigen reeks PR's na de kleine punten 
    `crypto.ts` (testvectoren) en `tasks.ts`; ESLint met `react-hooks`.
 10. [x] **`X-Forwarded-Proto` en `X-Forwarded-For`** (#84) enkel van de vertrouwde proxy
     (`VAULTX_TRUSTED_PROXIES`), ook in de Docker-nginx.
-11. [ ] **Laadtijd**: admin-pagina's, Mijn kluis en Notities lazy laden.
+11. [x] (#85) **Laadtijd**: admin-pagina's, Mijn kluis en Notities lazy laden.
 
 ### Nieuw
 
