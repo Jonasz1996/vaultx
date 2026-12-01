@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router";
-import { api } from "../api/client";
+import { api, isLocal } from "../api/client";
 import { ErrorBox } from "../components/ui";
 import { getAssertion, webAuthnSupported } from "../webauthn";
 
@@ -208,7 +208,7 @@ export function LoginPage() {
   const [newPassword2, setNewPassword2] = useState("");
   const [help, setHelp] = useState(params.has("herstel"));
   // ?lokaal=1: altijd de gewone loginpagina, nooit doorsturen (noodtoegang als Authentik plat ligt).
-  const local = params.has("lokaal");
+  const local = isLocal();
   // Authentik is de standaardknop; het formulier voor je VaultX-wachtwoord opent met een link.
   const [formOpen, setFormOpen] = useState(false);
 

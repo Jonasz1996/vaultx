@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { RouterProvider } from "react-router/dom";
-import { ApiError } from "./api/client";
+import { ApiError, rememberLocal } from "./api/client";
 import { router } from "./App";
 import "./styles.css";
 
@@ -16,24 +16,10 @@ const queryClient = new QueryClient({
   },
 });
 
-// Plain http op een IP-adres: naar de https-domeinnaam (VAULTX_HTTP_REDIRECT). /login?lokaal=1
-// blijft hier werken als noodtoegang wanneer de domeinnaam of NPM plat ligt.
-async function httpRedirect(): Promise<boolean> {
-  if (location.protocol !== "http:" || new URLSearchParams(location.search).has("lokaal")) return false;
-  try {
-    const r = await fetch("/auth/methods", { credentials: "same-origin" });
-    const target = r.ok ? ((await r.json()) as { redirect_to?: string | null }).redirect_to : null;
-    if (!target) return false;
-    location.replace(target + location.pathname + location.search + location.hash);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-void httpRedirect().then((moved) => {
-  if (!moved) render();
-});
+// Standalone (1/12): de webapp stuurt nooit door naar een ander adres (vroeger plain http op een
+// IP naar de domeinnaam). ?lokaal=1 onthouden we voor dit tabblad (zie isLocal).
+rememberLocal();
+render();
 
 function render() {
   createRoot(document.getElementById("root")!).render(

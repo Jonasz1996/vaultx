@@ -106,10 +106,9 @@ class Settings(BaseSettings):
     # Van buitenaf: na zoveel mislukte logins vanaf één IP binnen het venster even geen pogingen.
     external_login_max_failed_per_ip: int = Field(10, ge=1)
     external_login_window_minutes: int = Field(15, ge=1)
-    # Punt 5 (30/11): een browser die de webapp over plain http op een IP-adres opent (bv.
-    # http://192.168.115.160) gaat naar de https-domeinnaam van VAULTX_PUBLIC_URL. Enkel de pagina's;
-    # de API en de Bitwarden-apps niet. /login?lokaal=1 blijft over http werken (noodtoegang).
-    http_redirect: bool = True
+    # Vervallen (1/12, standalone): VaultX stuurt een IP-adres nooit meer door naar de domeinnaam.
+    # Blijft bestaan zodat een oude VAULTX_HTTP_REDIRECT in een env-bestand geen fout geeft.
+    http_redirect: bool = False
     # Wachtwoordgezondheid: gelekte wachtwoorden opzoeken bij Have I Been Pwned (enkel 5 tekens van de hash).
     hibp_enabled: bool = True
     # Meldingen via ntfy (bv. https://ntfy.sh/mijn-topic of een eigen ntfy-server), met optioneel

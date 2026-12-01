@@ -72,9 +72,32 @@ export const api = {
   delete: (path: string) => request<void>("DELETE", path),
 };
 
-/** Loginpagina (wachtwoord of Authentik), daarna terug naar `next`. */
+const LOCAL_KEY = "vaultx.lokaal";
+
+/** ?lokaal=1 in de adresbalk: onthouden voor dit tabblad, zodat ook een latere loginpagina
+ *  (sessie verlopen, uitgelogd) nooit naar Authentik doorstuurt. */
+export function rememberLocal(): void {
+  try {
+    if (new URLSearchParams(window.location.search).has("lokaal")) sessionStorage.setItem(LOCAL_KEY, "1");
+  } catch {
+    /* geen sessionStorage: dan enkel de parameter zelf */
+  }
+}
+
+/** Lokaal inloggen: ?lokaal=1 nu of eerder in dit tabblad. (Op een IP-adres of LAN-naam stuurt
+ *  de server de loginpagina sowieso nooit door, zie /auth/methods.) */
+export function isLocal(): boolean {
+  if (new URLSearchParams(window.location.search).has("lokaal")) return true;
+  try {
+    return sessionStorage.getItem(LOCAL_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+/** Loginpagina (wachtwoord of Authentik), daarna terug naar `next`. Lokaal blijft lokaal. */
 export function loginUrl(next = window.location.pathname + window.location.search + window.location.hash): string {
-  return `/login?next=${encodeURIComponent(next)}`;
+  return `/login?${isLocal() ? "lokaal=1&" : ""}next=${encodeURIComponent(next)}`;
 }
 
 export async function logout(): Promise<void> {

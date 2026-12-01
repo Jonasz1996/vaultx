@@ -30,7 +30,7 @@ from app.core.errors import (
     PermissionDeniedError,
     TooManyAttemptsError,
 )
-from app.core.network import from_outside, is_external
+from app.core.network import from_outside, is_external, lan_host
 from app.core.security import new_token, pkce_challenge
 from app.models import AuditLog, User
 from app.repositories import UserRepository
@@ -555,6 +555,11 @@ async def methods(request: Request, db: DbSession, settings: SettingsDep) -> dic
     password = settings.local_login_enabled and not outside
     # Van buitenaf is Authentik de enige weg: dan meteen doorsturen, tenzij dat bewust uit staat.
     auto = settings.oidc_auto_redirect_enabled or (outside and settings.oidc_auto_redirect is None)
+    # Standalone (1/12): op een IP-adres of LAN-naam (bv. https://192.168.115.160) stuurt de
+    # loginpagina nooit zelf door, ook niet naar Authentik: daar moet lokaal inloggen altijd kunnen.
+    # De publieke naam zelf (VAULTX_PUBLIC_URL) volgt wel de instellingen.
+    host = request.url.hostname
+    standalone = lan_host(host) and host != urlsplit(settings.public_url).hostname
     return {
         "authentik": authentik,
         "password": password,
@@ -562,8 +567,8 @@ async def methods(request: Request, db: DbSession, settings: SettingsDep) -> dic
         "ldap": not external and await ldap_source(db, settings) is not None,
         # De loginpagina stuurt meteen door: eerst stil (prompt=none), en/of naar het aanmelden.
         # Met /login?lokaal=1 doet ze dat nooit (noodtoegang als Authentik plat ligt).
-        "silent": authentik and settings.oidc_silent_login,
-        "auto_redirect": authentik and auto,
+        "silent": authentik and settings.oidc_silent_login and not standalone,
+        "auto_redirect": authentik and auto and not standalone,
         # Wachtwoordlogin kan wel, maar niet op dit adres (van buitenaf): de pagina zegt waarom.
         "lan_only": outside and settings.local_login_enabled,
         # Van buitenaf met je VaultX-wachtwoord: altijd een tweede stap (authenticator-app of sleutel).
@@ -571,22 +576,10 @@ async def methods(request: Request, db: DbSession, settings: SettingsDep) -> dic
         # Op een adres waar Authentik niet kan (bv. het LAN-IP): een knop naar de loginpagina op
         # de publieke naam. Enkel een link die je zelf aanklikt, nooit automatisch doorsturen.
         "authentik_url": None if authentik else _authentik_elsewhere(settings),
-        # Plain http op een IP-adres: de webapp gaat meteen naar dit adres (VAULTX_HTTP_REDIRECT).
-        "redirect_to": _http_redirect(request, settings),
+        # Vroeger (#69) stuurde plain http op een IP-adres door naar de domeinnaam. Nooit meer:
+        # VaultX moet standalone werken op elk adres. Het veld blijft voor oudere webapps.
+        "redirect_to": None,
     }
-
-
-def _http_redirect(request: Request, settings: Settings) -> str | None:
-    """Het https-adres van VaultX als deze pagina over plain http op een IP-adres geladen is."""
-    if not settings.http_redirect or request.url.scheme != "http":
-        return None
-    if not settings.public_url.startswith("https://"):
-        return None
-    try:
-        ipaddress.ip_address((request.url.hostname or "").strip("[]"))
-    except ValueError:
-        return None  # een naam (bv. een bewust gezet http-adres in VAULTX_EXTRA_ORIGINS)
-    return settings.public_origin
 
 
 def _authentik_elsewhere(settings: Settings) -> str | None:
