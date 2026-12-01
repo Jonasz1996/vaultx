@@ -872,6 +872,7 @@ export interface LdapMfa {
   code: boolean;
   push: boolean;
   managed: boolean;
+  leftover: boolean;
   messages: string[];
   plan: string[];
 }

@@ -49,6 +49,9 @@ class MfaStatus:
     device_classes: list[str] = field(default_factory=list)
     mfa_support: bool = False
     managed: bool = False
+    # VaultX maakte een flow, maar de provider staat (met de hand in Authentik) op een andere:
+    # enkel nog opruimen.
+    leftover: bool = False
     messages: list[str] = field(default_factory=list)
 
     @property
@@ -69,6 +72,7 @@ class MfaStatus:
             "code": self.code,
             "push": self.push,
             "managed": self.managed,
+            "leftover": self.leftover,
             "messages": self.messages,
         }
 
@@ -80,6 +84,12 @@ async def read_status(client: AuthentikClient, setup: LdapSetup) -> MfaStatus:
     st = MfaStatus(flow_pk=str(provider.get("authorization_flow") or "") or None)
     st.mfa_support = bool(provider.get("mfa_support"))
     st.managed = bool(setup.mfa_flow_pk) and st.flow_pk == setup.mfa_flow_pk
+    st.leftover = bool(setup.mfa_flow_pk) and not st.managed
+    if st.leftover:
+        st.messages.append(
+            "De provider staat niet meer op de flow van VaultX (met de hand teruggezet?). Ruim die flow "
+            "op; de bindflow zelf blijft dan zoals hij nu is."
+        )
     if setup.mfa_objects and st.managed:
         st.flow_slug = setup.mfa_objects.get("flow_slug")
     if st.flow_pk is None:
@@ -263,7 +273,13 @@ class LdapMfaService:
             raise InvalidOperationError("MFA staat niet verplicht via VaultX.")
         try:
             async with self.outpost.authentik_factory() as client:
+                current = None
                 if setup.provider_pk is not None:
+                    current = str(
+                        (await client.ldap_provider(setup.provider_pk)).get("authorization_flow") or ""
+                    )
+                # Met de hand al op een andere flow gezet (runbook-ldap-login.md): die laten staan.
+                if setup.provider_pk is not None and current == setup.mfa_flow_pk:
                     previous = setup.mfa_previous_flow_pk or await client.flow_pk(
                         self.outpost.settings.authentik_ldap_bind_flow
                     )

@@ -81,3 +81,31 @@ async def test_remove_outpost_cleans_up_mfa_flow(admin, fake_authentik, fake_lda
 async def test_relax_without_enforce_is_refused(admin, fake_authentik, fake_ldap):
     _, base, _ = await _setup(admin, fake_authentik, fake_ldap)
     assert (await admin.post_json(f"{base}/mfa/relax", {})).status_code == 422
+
+
+async def test_manual_revert_in_authentik_then_cleanup(admin, fake_authentik, fake_ldap):
+    """Runbook "LDAP-login lukt niet meer": de bindflow met de hand in Authentik terugzetten, daarna
+    in VaultX enkel nog opruimen. VaultX zet de flow die je koos niet terug."""
+    _, base, _ = await _setup(admin, fake_authentik, fake_ldap)
+    before = _provider(fake_authentik)["authorization_flow"]
+    stages_before = set(fake_authentik.stages)
+    assert (await admin.post_json(f"{base}/mfa", {})).status_code == 200
+
+    # Met de hand terug op een andere flow (hier: een eigen flow die je in Authentik maakte).
+    fake_authentik.flows["mijn-flow"] = "flow-hand"
+    _provider(fake_authentik)["authorization_flow"] = "flow-hand"
+    st = (await admin.get(f"{base}/mfa")).json()
+    assert not st["managed"] and st["leftover"]
+    assert any("met de hand" in m for m in st["messages"])
+    assert (await admin.post_json(f"{base}/mfa", {})).status_code == 422  # eerst opruimen
+
+    r = await admin.post_json(f"{base}/mfa/relax", {})
+    assert r.status_code == 200, r.text
+    assert not r.json()["leftover"] and not r.json()["managed"]
+    assert _provider(fake_authentik)["authorization_flow"] == "flow-hand"
+    assert "vaultx-ldap-mfa-thuis" not in fake_authentik.flows
+    assert set(fake_authentik.stages) == stages_before and not fake_authentik.policies
+
+    # En daarna weer verplicht te maken.
+    _provider(fake_authentik)["authorization_flow"] = before
+    assert (await admin.post_json(f"{base}/mfa", {})).status_code == 200

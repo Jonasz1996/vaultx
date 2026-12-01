@@ -129,13 +129,17 @@ class LdapMfaOut(BaseModel):
     code: bool = Field(description="Code achter het wachtwoord (wachtwoord;123456)")
     push: bool = Field(description="Duo-push")
     managed: bool = Field(description="De bindflow van VaultX staat op de provider")
+    leftover: bool = Field(
+        False,
+        description="VaultX maakte een flow, maar de provider staat met de hand op een andere: opruimen",
+    )
     messages: list[str]
     plan: list[str] = []
 
 
 async def _mfa_out(svc: LdapOutpostService, p, org_id: UUID, data: dict) -> LdapMfaOut:
     org = await svc.orgs.get(org_id)
-    plan = [] if data["managed"] else LdapMfaService(svc).plan(org.slug if org else "")
+    plan = [] if data["managed"] or data["leftover"] else LdapMfaService(svc).plan(org.slug if org else "")
     return LdapMfaOut(**data, plan=plan)
 
 

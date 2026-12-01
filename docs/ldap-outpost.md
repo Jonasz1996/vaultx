@@ -64,7 +64,8 @@ Antwoordt hij niet, dan staat er bovenaan het dashboard een waarschuwing met een
 pagina. Enkel een wissel (werkt naar plat en terug) komt in de auditlog (`ldap.health`). Met
 meerdere nodes controleert er per ronde maar één. Een ander interval:
 `VAULTX_LDAP_CHECK_INTERVAL_MINUTES` (0 zet het uit). Wat je doet als het plat ligt:
-[runbook-authentik-plat.md](runbook-authentik-plat.md).
+[runbook-ldap-login.md](runbook-ldap-login.md) (enkel LDAP) en
+[runbook-authentik-plat.md](runbook-authentik-plat.md) (heel Authentik).
 
 ## Instellingen voor de apps
 
@@ -138,7 +139,9 @@ eerst een authenticator op in Authentik (*Instellingen > MFA-apparaten*). Het br
 van de app blijft werken.
 
 *Vorige flow terugzetten* zet de flow van daarvoor terug en verwijdert de flow, de stappen en het
-beleid van VaultX. *Weghalen* van de outpost ruimt ze ook op.
+beleid van VaultX. *Weghalen* van de outpost ruimt ze ook op. Zette je de bindflow met de hand in
+Authentik terug (bv. omdat VaultX plat lag), dan toont de kaart **Flow van VaultX opruimen**: dat
+ruimt enkel op en laat jouw keuze staan. Zie [runbook-ldap-login.md](runbook-ldap-login.md).
 
 De invuller vult `wachtwoord;code` zelf in (zie [invuller.md](invuller.md), LDAP-apps).
 
