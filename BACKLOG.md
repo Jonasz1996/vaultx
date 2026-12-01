@@ -29,7 +29,7 @@ dan de grote Bitwarden-functies.
     noodtoegang aangevraagd of overgenomen: bovenaan *Mijn kluis*, zonder e-mail.
 45. [x] (#122) **Bulkacties in de webkluis**: meerdere items tegelijk naar een map, de prullenbak of een
     gedeelde kluis.
-46. [ ] **Aan de slag**: checklist voor een nieuwe gebruiker (kluis activeren, extensie koppelen,
+46. [x] (#123) **Aan de slag**: checklist voor een nieuwe gebruiker (kluis activeren, extensie koppelen,
     tweestapsverificatie, noodtoegang) en `docs/aan-de-slag.md`.
 47. [ ] **Docs nalopen**: verouderde "nog niet"-zinnen en fase-verwijzingen weg, een index
     `docs/README.md`.
