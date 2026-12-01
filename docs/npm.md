@@ -296,9 +296,10 @@ Authentik-gebruikers*. Wie geen lid is, krijgt na de aanmelding van Authentik
 
    Precies deze lijst is getest (de e2e-test maakt zo'n account). Gebruik geen
    superuser-token: daarmee kan VaultX alles in Authentik.
-2. **Op de VaultX-server**: `VAULTX_AUTHENTIK_API_TOKEN=<token>` en, als
-   Authentik niet op de host van `VAULTX_OIDC_ISSUER` draait,
-   `VAULTX_AUTHENTIK_API_URL`. Andere flows kies je met
+2. **In VaultX**: *Integraties* (menu links) > *Authentik-API*: URL en token
+   invullen, *Verbinding testen*, *Opslaan* ([integraties.md](integraties.md)).
+   Of op de server: `VAULTX_AUTHENTIK_API_TOKEN=<token>` en, als Authentik niet
+   op de host van `VAULTX_OIDC_ISSUER` draait, `VAULTX_AUTHENTIK_API_URL`. Andere flows kies je met
    `VAULTX_AUTHENTIK_AUTHORIZATION_FLOW` en `VAULTX_AUTHENTIK_INVALIDATION_FLOW`
    (slugs).
 3. **Bij de outpost in Authentik**: vul `authentik_host` in met de publieke URL

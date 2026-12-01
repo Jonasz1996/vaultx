@@ -6,6 +6,15 @@ het PR-nummer en blijven staan; is de lijst op, dan komt er een nieuwe ronde van
 
 Status: `[ ]` open, `[~]` bezig, `[x]` klaar (PR).
 
+## Ronde 6 (1/12, van Jonas, met voorrang)
+
+52. [x] (#127) **Standalone integraties**: Authentik-API-token (en URL), ntfy en HIBP instelbaar in
+    VaultX zelf (Integraties), versleuteld in de database, env-variabele als fallback.
+53. [ ] **Authentik-account koppelen in plaats van een leeg account** (akadmin): keuzescherm,
+    koppelen vanuit je accountpagina.
+54. [ ] **Lokaal inloggen ook van buitenaf** met verplichte MFA, lockout, ntfy-melding en een
+    link "Inloggen zonder Authentik". Principe: Authentik en LDAP zijn een toevoeging.
+
 ## Ronde 5 (1/12, van Jonas, vóór de rest)
 
 50. [x] (#125) **Staan al je apps in de kluis?** ClusterForge geeft zijn selfhosted apps door aan VaultX;

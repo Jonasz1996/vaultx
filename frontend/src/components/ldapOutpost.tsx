@@ -555,8 +555,7 @@ export function LdapOutpostCard({
   else if (!state.data.setup) {
     body = !state.data.configured ? (
       <p className="muted">
-        De Authentik-API is niet ingesteld op de VaultX-server
-        (VAULTX_AUTHENTIK_API_TOKEN).
+        De Authentik-API is niet ingesteld. Zet de URL en het token bij <a href="/instellingen/integraties">Integraties &gt; Authentik-API</a>.
       </p>
     ) : (
       <>

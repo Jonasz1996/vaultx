@@ -215,7 +215,7 @@ export function AutoLoginCard({ orgId, app, manage }: { orgId: string; app: Appl
   else if (!state.data.login) {
     body = !state.data.configured ? (
       <Empty>
-        De Authentik-API is niet ingesteld op de VaultX-server (VAULTX_AUTHENTIK_API_TOKEN). Zie docs/npm.md, sectie 6.
+        De Authentik-API is niet ingesteld. Zet de URL en het token bij <a href="/instellingen/integraties">Integraties &gt; Authentik-API</a>.
       </Empty>
     ) : (
       <div className="form">

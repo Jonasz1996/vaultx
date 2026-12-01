@@ -20,6 +20,7 @@ de nachtelijke `pg_dump` in `/var/backups/vaultx` op 157 is dan van vóór de up
 
 | PR | Wat | Migratie | Bij de update |
 |----|-----|----------|---------------|
+| #127 | Integraties in VaultX zelf: Authentik-API (URL + token), ntfy en HIBP instellen via het menu *Integraties*, versleuteld in de database, met *Verbinding testen*; de env-variabelen blijven fallback ([docs/integraties.md](docs/integraties.md)) | 0041 | Geen; daarna het Authentik-token in VaultX zetten in plaats van in ClusterForge |
 | #126 | Invuller 0.3.0: het item dat je op een site kiest, vult de volgende keer zelf in (met Enter); schakelaars "automatisch invullen" en "zelf op Enter drukken" in het popupvenster ([docs/invuller.md](docs/invuller.md#instellingen-in-het-popupvenster)) | | Extensie herladen (`chrome://extensions` > VaultX Invuller > vernieuwen) |
 | #125 | Apps uit ClusterForge in je kluis: ClusterForge geeft zijn apps door (`PUT /api/v1/inventory/clusterforge`), de webkluis toont welke ontbreken, maakt er een item voor of markeert ze als "geen login" ([docs/clusterforge.md](docs/clusterforge.md#apps-uit-clusterforge-in-je-kluis)) | 0040 | Taak in ClusterForge die de lijst doorstuurt (optioneel) |
 

@@ -182,7 +182,7 @@ function OutpostPicker({
         {outposts.isLoading
           ? "Outposts ophalen uit Authentik…"
           : !data?.configured
-            ? "De Authentik-API is niet ingesteld op de VaultX-server (VAULTX_AUTHENTIK_API_TOKEN)."
+            ? "De Authentik-API is niet ingesteld (Integraties > Authentik-API)."
             : data.error
               ? `Authentik: ${data.error}`
               : "VaultX maakt dan per host een proxy provider (forward auth), een applicatie en de groepsbinding " +
