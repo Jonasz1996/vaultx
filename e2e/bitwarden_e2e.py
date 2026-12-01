@@ -361,6 +361,10 @@ def shared_vault(
         ),
     )
     assert not personal.get("organizationId"), personal
+    # Met een bijlage: bw move versleutelt haar naam en sleutel opnieuw (attachments2).
+    nas_src = Path(appdata) / "nas-backup.cfg"
+    nas_src.write_bytes(b"nas config\n" + os.urandom(1024))
+    bw.json("create", "attachment", "--file", str(nas_src), "--itemid", personal["id"])
     bw.run("move", personal["id"], org["id"], bw.encode([servers]))
     bw.run("sync", "--force")
     org_items = {
@@ -383,6 +387,11 @@ def shared_vault(
     }
     assert set(seen) == {"pve root", "nas admin"}, seen
     assert seen["pve root"]["login"]["password"] == "gedeeld-1"
+    nas_out = Path(bob_dir) / "nas-terug.cfg"
+    bob_bw.run(
+        "get", "attachment", "nas-backup.cfg", "--itemid", seen["nas admin"]["id"], "--output", str(nas_out)
+    )
+    assert nas_out.read_bytes() == nas_src.read_bytes(), "gedeelde bijlage komt niet ongeschonden terug"
     assert [c["name"] for c in bob_bw.json("list", "collections")] == ["Servers"]
     change = {**seen["pve root"], "notes": "mag niet"}
     denied = bob_bw.run(

@@ -25,6 +25,7 @@ import {
   CIPHER_TYPES,
   FIELD_TYPES,
   IDENTITY_FIELDS,
+  attachmentsForOrg,
   decryptAttachment,
   decryptCipher,
   decryptFolder,
@@ -696,12 +697,13 @@ function ShareDialog({
   });
   const share = useMutation({
     mutationFn: async () => {
-      if (item.attachments.length) throw new Error("Items met bijlagen kan je nog niet delen.");
       // Velden opnieuw versleutelen met de organisatiesleutel; een eigen itemsleutel (met je user
       // key versleuteld) valt weg.
       const raw = item.raw ? { ...item.raw, key: null } : null;
       const body = await encryptCipher({ ...item, raw, organizationId: orgId, folderId: null, favorite: false }, userKey);
-      await request("PUT", `/api/ciphers/${item.id}/share`, { cipher: body, collectionIds: cols });
+      // Bijlagen gaan mee: hun naam en sleutel opnieuw versleuteld met de organisatiesleutel.
+      const attachments2 = await attachmentsForOrg(item, userKey, orgId);
+      await request("PUT", `/api/ciphers/${item.id}/share`, { cipher: { ...body, attachments2 }, collectionIds: cols });
       await qc.invalidateQueries({ queryKey: SYNC_KEY });
     },
     onSuccess: onClose,
@@ -1229,8 +1231,7 @@ function ItemDetail({
               ))}
             </div>
           )}
-          {/* Bijlagen bij gedeelde items: nog niet (ook delen weigert items met bijlagen). */}
-          {!item.organizationId && <Attachments item={item} userKey={userKey} />}
+          <Attachments item={item} userKey={userKey} />
           {item.passwordHistory.length > 0 && <PasswordHistory item={item} copy={copy} copied={copied} />}
         </>
       )}
@@ -1338,7 +1339,7 @@ function Attachments({ item, userKey }: { item: ItemView; userKey: UserKey }) {
     <div className="wv-group">
       <div className="wv-group-head">
         Bijlagen
-        {!item.deletedDate && (
+        {!item.deletedDate && item.edit && (
           <>
             <button className="btn-link" onClick={() => input.current?.click()} disabled={upload.isPending}>
               {upload.isPending ? "Versleutelen en uploaden…" : "+ bijlage"}
@@ -1366,7 +1367,7 @@ function Attachments({ item, userKey }: { item: ItemView; userKey: UserKey }) {
             <button className="btn btn-ghost" onClick={() => download.mutate(a)} disabled={download.isPending}>
               Downloaden
             </button>
-            {!item.deletedDate && (
+            {!item.deletedDate && item.edit && (
               <button
                 className="btn btn-ghost btn-danger-text"
                 onClick={() => confirm(`Bijlage "${a.fileName}" verwijderen?`) && remove.mutate(a)}
