@@ -122,15 +122,18 @@ async def test_icon_route(app, make_client, admin):
     assert "max-age" in r.headers["cache-control"]
     assert "sandbox" in r.headers["content-security-policy"]
     assert seen == {"grafana.example.com": False}
-    assert (await c.get("/icons/nothing.example.com/icon.png")).status_code == 404
-    assert (await c.get("/icons/127.0.0.1/icon.png")).status_code == 404
+    # Geen pictogram of een IP-adres: een neutraal bolletje, geen 404 (backlog 1/12).
+    for path in ("/icons/nothing.example.com/icon.png", "/icons/127.0.0.1/icon.png"):
+        r = await c.get(path)
+        assert r.status_code == 200 and r.headers["x-vaultx-icon"] == "fallback", path
+        assert r.content.startswith(b"\x89PNG") and r.headers["content-type"] == "image/png"
     assert "127.0.0.1" not in seen
 
 
 async def test_catalog_domains_may_be_private(app, admin):
     seen: dict[str, bool] = {}
 
-    async def fetcher(domain, allow):
+    async def fetcher(domain, allow, upstreams=()):
         seen[domain] = allow(domain)
         return None
 
@@ -144,3 +147,38 @@ async def test_catalog_domains_may_be_private(app, admin):
     await admin.get("/icons/pve.lab.be/icon.png")
     await admin.get("/icons/other.lab.be/icon.png")
     assert seen == {"pve.lab.be": True, "other.lab.be": False}
+
+
+async def test_own_app_is_fetched_from_its_npm_upstream(local_site):
+    """Achter Authentik (forward-auth) stuurt het domein door; het interne adres uit NPM niet."""
+    got = await icons.fetch_icon("homepage.lab.be", lambda host: False, ("http://10.0.0.5:80/",))
+    assert got == Icon(PNG, "image/png")
+
+
+async def test_route_passes_npm_upstream_and_catalog_port(app, admin, fake_npm):
+    from tests.fake_npm import proxy_host
+
+    seen: dict[str, tuple] = {}
+
+    async def fetcher(domain, allow, upstreams=()):
+        seen[domain] = upstreams
+        return None
+
+    app.state.icon_fetcher = fetcher
+    fake_npm.hosts = [proxy_host(1, ["nas.lab.be"], forward_host="192.168.10.20", forward_port=443)]
+    fake_npm.hosts[0]["forward_scheme"] = "https"
+    org = (await admin.post_json("/api/v1/organizations", {"slug": "acme", "name": "Acme"})).json()
+    body = {"name": "NPM", "base_url": "http://npm.lan:81", "identity": "admin@example.com"}
+    body["secret"] = "npm-secret"
+    conn = (await admin.post_json(f"/api/v1/organizations/{org['id']}/npm-connections", body)).json()
+    nbase = f"/api/v1/organizations/{org['id']}/npm-connections/{conn['id']}"
+    assert (await admin.post_json(f"{nbase}/sync", {})).status_code == 200
+    r = await admin.post_json(
+        f"/api/v1/organizations/{org['id']}/applications",
+        {"name": "Proxmox", "url": "https://pve.lab.be:8006"},
+    )
+    assert r.status_code == 201, r.text
+    await admin.get("/icons/nas.lab.be/icon.png")
+    await admin.get("/icons/pve.lab.be/icon.png")
+    assert "https://192.168.10.20:443/" in seen["nas.lab.be"]
+    assert seen["pve.lab.be"] == ("https://pve.lab.be:8006/",)

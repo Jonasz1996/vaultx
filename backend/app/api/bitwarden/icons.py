@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import struct
 import time
+import zlib
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Request, Response
@@ -21,23 +23,77 @@ ICON_HEADERS = {
 KNOWN_TTL = 60.0
 
 
-async def known_domains(request: Request, db: DbSession) -> set[str]:
-    """Domeinen van je eigen apps (NPM-hosts en catalogus): die mogen een privé-adres hebben."""
+def _fallback_png(size: int = 32) -> bytes:
+    """Een grijs bolletje op een doorzichtige achtergrond, als PNG (zonder afbeeldingsbibliotheek)."""
+    rows = []
+    r = size / 2
+    for y in range(size):
+        row = bytearray([0])  # filter: none
+        for x in range(size):
+            inside = (x + 0.5 - r) ** 2 + (y + 0.5 - r) ** 2 <= (r - 2) ** 2
+            row += bytes((148, 163, 184, 255)) if inside else bytes((0, 0, 0, 0))
+        rows.append(bytes(row))
+
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+    header = struct.pack(">IIBBBBB", size, size, 8, 6, 0, 0, 0)
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", header)
+        + chunk(b"IDAT", zlib.compress(b"".join(rows), 9))
+        + chunk(b"IEND", b"")
+    )
+
+
+FALLBACK_PNG = _fallback_png()
+
+
+def _fallback() -> Response:
+    """Geen pictogram: een neutraal bolletje in plaats van een 404, zodat de apps iets tonen."""
+    return Response(
+        FALLBACK_PNG,
+        media_type="image/png",
+        headers={"Cache-Control": "public, max-age=3600", "X-VaultX-Icon": "fallback", **ICON_HEADERS},
+    )
+
+
+async def known_domains(request: Request, db: DbSession) -> dict[str, tuple[str, ...]]:
+    """Domeinen van je eigen apps (NPM-hosts en catalogus): die mogen een privé-adres hebben. Per
+    domein ook de interne adressen om eerst te proberen (forward host uit NPM, catalogus-URL)."""
     state = request.app.state
     cached = getattr(state, "icon_known_domains", None)
     if cached is not None and cached[0] > time.monotonic():
         return cached[1]
-    domains: set[str] = set()
-    for names in await db.scalars(
-        select(DiscoveredHost.domain_names).where(DiscoveredHost.removed_at.is_(None))
-    ):
-        domains.update(str(n).lower() for n in names or [])
+    domains: dict[str, list[str]] = {}
+    rows = await db.execute(
+        select(
+            DiscoveredHost.domain_names,
+            DiscoveredHost.forward_scheme,
+            DiscoveredHost.forward_host,
+            DiscoveredHost.forward_port,
+        ).where(DiscoveredHost.removed_at.is_(None))
+    )
+    for names, scheme, host, port in rows:
+        upstream = f"{scheme or 'http'}://{host}:{port}/" if host and port else None
+        for n in names or []:
+            ups = domains.setdefault(str(n).lower(), [])
+            if upstream and upstream not in ups:
+                ups.append(upstream)
     for url in await db.scalars(select(Application.url).where(Application.url.is_not(None))):
-        host = urlsplit(url or "").hostname
-        if host:
-            domains.add(host.lower())
-    state.icon_known_domains = (time.monotonic() + KNOWN_TTL, domains)
-    return domains
+        parts = urlsplit(url or "")
+        host = (parts.hostname or "").lower()
+        if not host:
+            continue
+        ups = domains.setdefault(host, [])
+        # Een catalogus-URL met een eigen poort (bv. Proxmox op :8006) of over http: ook proberen.
+        if parts.scheme in ("http", "https") and (parts.port or parts.scheme == "http"):
+            base = f"{parts.scheme}://{parts.netloc}/"
+            if base not in ups:
+                ups.insert(0, base)
+    result = {d: tuple(u) for d, u in domains.items()}
+    state.icon_known_domains = (time.monotonic() + KNOWN_TTL, result)
+    return result
 
 
 def _cache(request: Request) -> IconCache:
@@ -51,12 +107,14 @@ def _cache(request: Request) -> IconCache:
 @router.get("/{domain}/icon.png", summary="Pictogram van een website (voor de Bitwarden-apps)")
 async def icon(domain: str, request: Request, db: DbSession, settings: SettingsDep) -> Response:
     name = normalize_domain(domain)
-    if not settings.vault_enabled or not settings.vault_icons or name is None:
+    if not settings.vault_enabled or not settings.vault_icons:
         return Response(status_code=404, headers={"Cache-Control": "public, max-age=86400"})
+    if name is None:  # bv. een IP-adres: niets ophalen, wel het neutrale bolletje
+        return _fallback()
     known = await known_domains(request, db)
-    found = await _cache(request).get(name, lambda host: host.lower() in known)
+    found = await _cache(request).get(name, lambda host: host.lower() in known, known.get(name, ()))
     if found is None:
-        return Response(status_code=404, headers={"Cache-Control": "public, max-age=86400", **ICON_HEADERS})
+        return _fallback()
     return Response(
         found.data,
         media_type=found.content_type,

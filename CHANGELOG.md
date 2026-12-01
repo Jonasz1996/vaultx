@@ -20,6 +20,7 @@ de nachtelijke `pg_dump` in `/var/backups/vaultx` op 157 is dan van vóór de up
 
 | PR | Wat | Migratie | Bij de update |
 |----|-----|----------|---------------|
+| #137 | Websitepictogrammen: eigen apps achter Authentik krijgen hun pictogram via het interne NPM-adres (of de catalogus-URL met poort); geen pictogram geeft een neutraal bolletje in plaats van een 404 ([docs/bitwarden.md](docs/bitwarden.md#websitepictogrammen)) | | |
 | #136 | Authentik maakt nooit meer zelf een account: *Nieuwe accounts via Authentik* staat standaard uit (Integraties of `VAULTX_OIDC_NEW_ACCOUNTS`), het keuzescherm biedt dan enkel koppelen; een LDAP-login van een onbekend account geeft een duidelijke fout; een leeg account wordt bij het koppelen gedeactiveerd in plaats van verwijderd ([docs/authentik.md](docs/authentik.md)) | | Wie bewust nieuwe accounts via Authentik wil: aanzetten bij *Integraties* |
 | #135 | SSO-migratie: forward-auth telt niet meer als *omgezet* voor een app die zelf OIDC of LDAP kan (bv. Homepage): *Omzetten naar OIDC* en *Instellingen tonen* blijven beschikbaar; Homepage-callback is `/api/auth/oidc/callback` ([docs/sso-migratie.md](docs/sso-migratie.md)) | | |
 | #134 | SSO-migratie: nodes van één Proxmox-cluster (pve1, pve2, … of hetzelfde /24) als één app, met één realm, één breakglass@pve en de redirect-URI van elke node ([docs/sso-migratie.md](docs/sso-migratie.md)) | | |

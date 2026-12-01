@@ -11,6 +11,12 @@ Bescherming tegen misbruik als proxy naar het interne netwerk (SSRF):
 - private, loopback- en link-local adressen enkel voor domeinen die VaultX zelf
   kent uit de NPM-koppelingen of de catalogus (je eigen apps achter NPM);
 - kleine limieten op grootte, redirects en tijd; alleen echte afbeeldingen (geen SVG).
+
+Je eigen apps achter NPM staan vaak achter Authentik (forward-auth): dan stuurt de domeinnaam door
+naar de loginpagina van Authentik. Daarom probeert VaultX voor die apps eerst het adres
+waar NPM naartoe doorstuurt (forward host en poort) of de URL uit de catalogus, rechtstreeks op het
+LAN. Die interne adressen hebben vaak een zelfondertekend certificaat; voor een pictogram
+controleert VaultX daar het certificaat niet (enkel afbeeldingen, nooit iets anders).
 """
 
 from __future__ import annotations
@@ -42,7 +48,8 @@ MAX_REDIRECTS = 3
 TIMEOUT = 5.0
 CACHE_ENTRIES = 1000
 CACHE_SECONDS = 7 * 24 * 3600
-MISS_SECONDS = 24 * 3600
+# Een gemist pictogram (bv. de app lag even plat) niet te lang onthouden.
+MISS_SECONDS = 3600
 USER_AGENT = "Mozilla/5.0 (compatible; VaultX icon fetcher)"
 
 
@@ -157,18 +164,23 @@ class _PinnedBackend(httpcore.AsyncNetworkBackend):
 
 
 class _PinnedTransport(httpx.AsyncHTTPTransport):
-    def __init__(self, allow_private: Callable[[str], bool]) -> None:
+    def __init__(self, allow_private: Callable[[str], bool], *, verify: bool = True) -> None:
         super().__init__()
         # TLS controleert nog steeds de hostnaam (SNI = host uit de URL), enkel de
-        # TCP-verbinding gaat naar het gecontroleerde adres.
+        # TCP-verbinding gaat naar het gecontroleerde adres. verify=False enkel voor het interne
+        # adres van een eigen app (zelfondertekend certificaat), zie hierboven.
+        ctx = ssl.create_default_context()
+        if not verify:
+            ctx.check_hostname = False
+            ctx.verify_mode = ssl.CERT_NONE
         self._pool = httpcore.AsyncConnectionPool(
-            ssl_context=ssl.create_default_context(),
+            ssl_context=ctx,
             max_connections=10,
             network_backend=_PinnedBackend(allow_private),
         )
 
 
-IconFetcher = Callable[[str, Callable[[str], bool]], Awaitable[Icon | None]]
+IconFetcher = Callable[..., Awaitable[Icon | None]]
 
 
 async def _get_limited(client: httpx.AsyncClient, url: str, limit: int) -> tuple[httpx.Response, bytes, str]:
@@ -189,36 +201,63 @@ async def _get_limited(client: httpx.AsyncClient, url: str, limit: int) -> tuple
     raise httpx.TooManyRedirects(url)
 
 
-async def fetch_icon(domain: str, allow_private: Callable[[str], bool]) -> Icon | None:
-    async with httpx.AsyncClient(
-        transport=_PinnedTransport(allow_private),
-        timeout=TIMEOUT,
-        follow_redirects=False,
-        headers={"User-Agent": USER_AGENT, "Accept": "text/html,image/*;q=0.8"},
-    ) as client:
-        page_html, page_url = "", f"https://{domain}/"
-        for start in (f"https://{domain}/", f"http://{domain}/"):
-            try:
-                resp, body, final = await _get_limited(client, start, MAX_PAGE_BYTES)
-            except (httpx.HTTPError, BlockedAddress, OSError):
-                continue
-            page_url = final
-            if "html" in resp.headers.get("content-type", ""):
-                page_html = body.decode(resp.encoding or "utf-8", errors="replace")
-            break
-        else:
-            return None
-        for url in icon_candidates(page_html, page_url):
-            try:
-                resp, body, _ = await _get_limited(client, url, MAX_ICON_BYTES + 1)
-            except (httpx.HTTPError, BlockedAddress, OSError):
-                continue
-            if resp.status_code != 200 or len(body) > MAX_ICON_BYTES:
-                continue
-            content_type = sniff_image(body)
-            if content_type:
-                return Icon(body, content_type)
+async def _icon_from(client: httpx.AsyncClient, starts: list[str], same_host: bool) -> Icon | None:
+    """De pagina op het eerste bereikbare adres, daarna de pictogrammen die ze noemt."""
+    page_html, page_url = "", ""
+    for start in starts:
+        try:
+            resp, body, final = await _get_limited(client, start, MAX_PAGE_BYTES)
+        except (httpx.HTTPError, BlockedAddress, OSError):
+            continue
+        if same_host and urlsplit(final).hostname != urlsplit(start).hostname:
+            # Doorgestuurd naar een andere host (bv. de loginpagina van Authentik): dat
+            # pictogram is niet dat van deze app.
+            continue
+        page_url = final
+        if "html" in resp.headers.get("content-type", ""):
+            page_html = body.decode(resp.encoding or "utf-8", errors="replace")
+        break
+    else:
+        return None
+    for url in icon_candidates(page_html, page_url):
+        try:
+            resp, body, _ = await _get_limited(client, url, MAX_ICON_BYTES + 1)
+        except (httpx.HTTPError, BlockedAddress, OSError):
+            continue
+        if resp.status_code != 200 or len(body) > MAX_ICON_BYTES:
+            continue
+        content_type = sniff_image(body)
+        if content_type:
+            return Icon(body, content_type)
     return None
+
+
+async def fetch_icon(
+    domain: str, allow_private: Callable[[str], bool], upstreams: tuple[str, ...] = ()
+) -> Icon | None:
+    """Pictogram van ``domain``. ``upstreams``: interne adressen van een eigen app (forward host
+    uit NPM of de catalogus-URL), die eerst geprobeerd worden, zonder Authentik ervoor."""
+    timeout = TIMEOUT
+    headers = {"User-Agent": USER_AGENT, "Accept": "text/html,image/*;q=0.8"}
+    if upstreams:
+        hosts = {urlsplit(u).hostname for u in upstreams}
+        async with httpx.AsyncClient(
+            transport=_PinnedTransport(lambda h: h in hosts or allow_private(h), verify=False),
+            timeout=timeout,
+            follow_redirects=False,
+            headers=headers,
+        ) as client:
+            for base in upstreams:
+                icon = await _icon_from(client, [base], same_host=True)
+                if icon is not None:
+                    return icon
+    async with httpx.AsyncClient(
+        transport=_PinnedTransport(allow_private), timeout=timeout, follow_redirects=False, headers=headers
+    ) as client:
+        # Een eigen app (bekend uit NPM of de catalogus) die naar een andere host doorstuurt, stuurt
+        # naar Authentik; een gewone site (example.com -> www.example.com) mag dat wel.
+        own = allow_private(domain)
+        return await _icon_from(client, [f"https://{domain}/", f"http://{domain}/"], same_host=own)
 
 
 class IconCache:
@@ -231,7 +270,9 @@ class IconCache:
         self._inflight: dict[str, asyncio.Future[Icon | None]] = {}
         self._limit = asyncio.Semaphore(4)
 
-    async def get(self, domain: str, allow_private: Callable[[str], bool]) -> Icon | None:
+    async def get(
+        self, domain: str, allow_private: Callable[[str], bool], upstreams: tuple[str, ...] = ()
+    ) -> Icon | None:
         now = time.monotonic()
         hit = self._entries.get(domain)
         if hit is not None and hit[0] > now:
@@ -244,7 +285,8 @@ class IconCache:
         icon: Icon | None = None
         try:
             async with self._limit:
-                icon = await self._fetcher(domain, allow_private)
+                extra = {"upstreams": upstreams} if upstreams else {}
+                icon = await self._fetcher(domain, allow_private, **extra)
         except Exception:  # noqa: BLE001 - een pictogram is nooit belangrijk genoeg voor een 500
             log.debug("Pictogram voor %s ophalen faalde", domain, exc_info=True)
         finally:
