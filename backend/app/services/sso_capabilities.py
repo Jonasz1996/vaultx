@@ -57,7 +57,7 @@ APPS: dict[str, AppInfo] = {
     "proxmox": _i("Proxmox VE", OIDC, LDAP),
     "pbs": _i("Proxmox Backup Server", OIDC, LDAP),
     "opnsense": _i("OPNsense", LDAP),
-    "truenas": _i("TrueNAS", LDAP),
+    "truenas": _i("TrueNAS", LDAP, keywords=("freenas", "truenas-scale")),
     "nginx-proxy-manager": _i("Nginx Proxy Manager"),
     "pentest-dashboard": _i("Pentest-dashboard"),
     "homepage": _i("Homepage", OIDC),
