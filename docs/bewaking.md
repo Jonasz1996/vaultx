@@ -199,3 +199,11 @@ Voorbeelden van alarmen: `vaultx_migrations_ok == 0` (een node draait nog oude c
 
 Na een update in ClusterForge mag een node pas terug in de VIP als hij `200` geeft. `update.sh`
 wacht hier al op.
+
+### Schrijven tijdens een rollende update
+
+Staat de database al op een nieuwere migratie dan de code van een node (`"ahead"`), dan weigert die
+node wijzigingen (`POST`, `PUT`, `PATCH`, `DELETE`) met `503`, `Retry-After: 30` en de melding
+"VaultX wordt bijgewerkt". Lezen blijft werken, net als inloggen en tokens verversen (`/identity`,
+`/auth`), zodat de Bitwarden-apps niet afgemeld worden. Zodra de node zelf bijgewerkt is, verdwijnt
+de weigering vanzelf (de node kijkt elke 15 seconden opnieuw).

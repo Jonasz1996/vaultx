@@ -16,6 +16,7 @@ from app.core.cors import DashboardCORSMiddleware
 from app.core.db import dispose_engine
 from app.core.errors import install_error_handlers
 from app.core.logging import configure_logging
+from app.core.schema_guard import SchemaGuardMiddleware
 from app.services import app_monitor
 from app.services.access_requests import start_expirer, stop_expirer
 from app.services.config_export import start_exporter, stop_exporter
@@ -74,6 +75,7 @@ def create_app() -> FastAPI:
         redoc_url="/api/redoc",
         openapi_url="/api/openapi.json",
     )
+    app.add_middleware(SchemaGuardMiddleware)
     app.add_middleware(VaultGZipMiddleware)
     app.add_middleware(RequestIdMiddleware)
     app.add_middleware(MetricsMiddleware)
