@@ -21,7 +21,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 53. [x] (#128) **Authentik-account koppelen in plaats van een leeg account**: akadmin maakte een
     nieuw, leeg account. Nu een keuzescherm (koppelen of bewust nieuw), koppelen vanuit je
     accountpagina (ruimt het lege account op) en `delete-empty-user`.
-54. [ ] **Lokaal inloggen ook van buitenaf**: verplichte tweede stap, limiet per IP bovenop
+54. [x] (#129) **Lokaal inloggen ook van buitenaf**: verplichte tweede stap, limiet per IP bovenop
     de vergrendeling per account, ntfy-melding bij elke externe lokale login, link "Inloggen
     zonder Authentik" onder de Authentik-knop, aangepaste tekst op de loginpagina.
 

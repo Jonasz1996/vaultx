@@ -21,8 +21,10 @@ interface Methods {
   password: boolean;
   /** FR-606: met je Authentik-account via de LDAP-outpost (naam, wachtwoord, eventueel code). */
   ldap?: boolean;
-  /** Van buitenaf (domeinnaam via NPM): wachtwoord en LDAP enkel op het thuisnetwerk. */
+  /** Strenge modus, van buitenaf: wachtwoord en LDAP enkel op het thuisnetwerk. */
   lan_only?: boolean;
+  /** Van buitenaf met je VaultX-wachtwoord: altijd een tweede stap. */
+  mfa_outside?: boolean;
   /** Eerst stil bij Authentik proberen (prompt=none): wie daar aangemeld is, zit meteen binnen. */
   silent?: boolean;
   /** Zonder Authentik-sessie meteen naar het aanmelden bij Authentik, zonder knop. */
@@ -207,6 +209,8 @@ export function LoginPage() {
   const [help, setHelp] = useState(params.has("herstel"));
   // ?lokaal=1: altijd de gewone loginpagina, nooit doorsturen (noodtoegang als Authentik plat ligt).
   const local = params.has("lokaal");
+  // Authentik is de standaardknop; het formulier voor je VaultX-wachtwoord opent met een link.
+  const [formOpen, setFormOpen] = useState(false);
 
   useEffect(() => {
     api
@@ -246,6 +250,9 @@ export function LoginPage() {
 
   const ldapMode = viaLdap ?? (!!methods.ldap && !methods.password);
   const showForm = methods.password || !!methods.ldap;
+  const authentikButton = methods.authentik;
+  // Na een fout (bv. Authentik onbereikbaar) staat het formulier meteen open.
+  const openForm = showForm && (formOpen || local || !authentikButton || !!error);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -504,8 +511,29 @@ export function LoginPage() {
             </div>
           </form>
         )}
-        {showForm && !step && !change && !help && (
+        {methods.authentik && !step && !change && !help && (
+          <a className="btn btn-primary btn-wide" href={`/auth/login?next=${encodeURIComponent(next)}`}>
+            Inloggen met Authentik
+          </a>
+        )}
+        {showForm && !openForm && !step && !change && !help && (
+          <button type="button" className="btn btn-ghost btn-wide" onClick={() => setFormOpen(true)}>
+            Inloggen zonder Authentik
+          </button>
+        )}
+        {openForm && authentikButton && !step && !change && !help && (
+          <div className="login-divider">
+            <span>of zonder Authentik</span>
+          </div>
+        )}
+        {openForm && !step && !change && !help && (
           <>
+            {methods.mfa_outside && !ldapMode && (
+              <div className="info-box small">
+                Van buitenaf vraagt VaultX na je wachtwoord altijd een tweede stap (authenticator-app of
+                beveiligingssleutel).
+              </div>
+            )}
             <form className="form login-form" onSubmit={submit}>
               {methods.password && methods.ldap && (
                 <div className="segmented" role="tablist" aria-label="Waarmee inloggen">
@@ -579,24 +607,11 @@ export function LoginPage() {
                 </a>
               )}
             </form>
-            {methods.authentik && (
-              <div className="login-divider">
-                <span>of</span>
-              </div>
-            )}
           </>
-        )}
-        {methods.authentik && !step && !change && !help && (
-          <a
-            className={showForm ? "btn btn-wide" : "btn btn-primary btn-wide"}
-            href={`/auth/login?next=${encodeURIComponent(next)}`}
-          >
-            Inloggen met Authentik
-          </a>
         )}
         {!methods.authentik && methods.authentik_url && !step && !change && !help && (
           <>
-            {showForm && (
+            {openForm && (
               <div className="login-divider">
                 <span>of</span>
               </div>

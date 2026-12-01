@@ -8,7 +8,7 @@ import ipaddress
 import json
 import logging
 import re
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import urlencode, urlsplit
 
@@ -16,18 +16,25 @@ from fastapi import APIRouter, Form, Request, Response
 from fastapi.responses import JSONResponse, RedirectResponse
 from itsdangerous import BadSignature, URLSafeTimedSerializer
 from pydantic import BaseModel, Field
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.background import BackgroundTask
 
 from app.api.deps import CSRF_HEADER, DbSession, MetaDep, OIDCDep, SettingsDep
 from app.core.config import Settings
 from app.core.context import RequestMeta
-from app.core.errors import InvalidOperationError, NotFoundError, PermissionDeniedError
-from app.core.network import from_outside
+from app.core.errors import (
+    InvalidOperationError,
+    NotFoundError,
+    PermissionDeniedError,
+    TooManyAttemptsError,
+)
+from app.core.network import from_outside, is_external
 from app.core.security import new_token, pkce_challenge
-from app.models import User
+from app.models import AuditLog, User
 from app.repositories import UserRepository
-from app.services import account_reset
+from app.services import account_reset, ntfy
 from app.services.audit import AuditService
 from app.services.identity import IdentityService, UnknownIdentityError
 from app.services.ldap_login import LdapLoginService, ldap_source
@@ -457,6 +464,70 @@ def _session_cookie(resp: Response, request: Request, settings: Settings, token:
 
 
 OUTSIDE = "Van buitenaf log je in via Authentik. Met een wachtwoord inloggen kan enkel op je thuisnetwerk."
+LDAP_OUTSIDE = (
+    "Inloggen via LDAP kan enkel op je thuisnetwerk. Van buitenaf: Authentik, of je VaultX-wachtwoord "
+    "met een tweede stap (Inloggen zonder Authentik)."
+)
+
+
+async def _deny_outside(db: AsyncSession, meta: RequestMeta, how: str, reason: str, message: str) -> None:
+    await AuditService(db).record(
+        "auth.login", Actor.anonymous(meta), outcome="denied", details={"method": how, "reason": reason}
+    )
+    await db.commit()
+    raise PermissionDeniedError(message)
+
+
+async def _external_guard(
+    request: Request, db: AsyncSession, settings: Settings, meta: RequestMeta, how: str
+) -> bool:
+    """Van buitenaf (Jonas, 1/12): een limiet op mislukte logins per IP, bovenop de vergrendeling
+    per account. Geeft True als de request van buitenaf komt."""
+    if not is_external(request, settings):
+        return False
+    if meta.ip_address:
+        since = datetime.now(UTC) - timedelta(minutes=settings.external_login_window_minutes)
+        failed = await db.scalar(
+            select(func.count())
+            .select_from(AuditLog)
+            .where(
+                AuditLog.action == "auth.login",
+                AuditLog.outcome == "failure",
+                AuditLog.ip_address == meta.ip_address,
+                AuditLog.occurred_at >= since,
+            )
+        )
+        if (failed or 0) >= settings.external_login_max_failed_per_ip:
+            await AuditService(db).record(
+                "auth.login",
+                Actor.anonymous(meta),
+                outcome="denied",
+                details={"method": how, "reason": "van buitenaf: te veel mislukte pogingen vanaf dit IP"},
+            )
+            await db.commit()
+            raise TooManyAttemptsError(
+                "Te veel mislukte pogingen vanaf dit adres. Probeer het over een kwartier opnieuw."
+            )
+    return True
+
+
+def _alert(settings: Settings, user: User, meta: RequestMeta, how: str) -> BackgroundTask | None:
+    """ntfy-melding bij een lokale login van buitenaf (na de response, faalt nooit)."""
+    if not settings.ntfy_url:
+        return None
+    who = user.email or user.username or str(user.id)
+    when = datetime.now(UTC).strftime("%d/%m/%Y %H:%M UTC")
+    agent = (meta.user_agent or "onbekende browser")[:120]
+    ip = meta.ip_address or "onbekend IP"
+    text = f"{who} logde in zonder Authentik ({how}) vanaf {ip} op {when}.\n{agent}"
+    return BackgroundTask(
+        ntfy.notify,
+        settings,
+        "VaultX: login zonder Authentik van buitenaf",
+        text,
+        tags=("warning", "key"),
+        priority=4,
+    )
 
 
 async def _lan_only(
@@ -480,6 +551,7 @@ async def methods(request: Request, db: DbSession, settings: SettingsDep) -> dic
     # Geen verbinding met Authentik nodig: de loginpagina laadt ook als Authentik of NPM plat ligt.
     authentik = _authentik_origin(request, settings) is not None
     outside = from_outside(request, settings)
+    external = is_external(request, settings)
     password = settings.local_login_enabled and not outside
     # Van buitenaf is Authentik de enige weg: dan meteen doorsturen, tenzij dat bewust uit staat.
     auto = settings.oidc_auto_redirect_enabled or (outside and settings.oidc_auto_redirect is None)
@@ -487,13 +559,15 @@ async def methods(request: Request, db: DbSession, settings: SettingsDep) -> dic
         "authentik": authentik,
         "password": password,
         # FR-606: met je Authentik-account via de LDAP-outpost (gebruikersnaam, wachtwoord, code).
-        "ldap": not outside and await ldap_source(db, settings) is not None,
+        "ldap": not external and await ldap_source(db, settings) is not None,
         # De loginpagina stuurt meteen door: eerst stil (prompt=none), en/of naar het aanmelden.
         # Met /login?lokaal=1 doet ze dat nooit (noodtoegang als Authentik plat ligt).
         "silent": authentik and settings.oidc_silent_login,
         "auto_redirect": authentik and auto,
         # Wachtwoordlogin kan wel, maar niet op dit adres (van buitenaf): de pagina zegt waarom.
         "lan_only": outside and settings.local_login_enabled,
+        # Van buitenaf met je VaultX-wachtwoord: altijd een tweede stap (authenticator-app of sleutel).
+        "mfa_outside": password and external and settings.external_login_require_mfa,
         # Op een adres waar Authentik niet kan (bv. het LAN-IP): een knop naar de loginpagina op
         # de publieke naam. Enkel een link die je zelf aanklikt, nooit automatisch doorsturen.
         "authentik_url": None if authentik else _authentik_elsewhere(settings),
@@ -541,7 +615,10 @@ async def password_login(
         # Ook hier: geen login vanuit een formulier op een andere site (login-CSRF).
         raise PermissionDeniedError("CSRF-header ontbreekt")
     await _lan_only(request, db, settings, meta, "password")
-    result = await PasswordLoginService(db, settings).login(data.login, data.password, meta)
+    external = await _external_guard(request, db, settings, meta, "password")
+    result = await PasswordLoginService(db, settings).login(
+        data.login, data.password, meta, external=external
+    )
     if isinstance(result, PasswordChangeRequired):
         # Tijdelijk wachtwoord (accountherstel): eerst een eigen wachtwoord kiezen, nog geen sessie.
         return JSONResponse(
@@ -561,16 +638,30 @@ async def password_login(
                 "totp": result.totp,
             }
         )
-    return await _password_session(request, db, settings, meta, result, data.next)
+    return await _password_session(
+        request, db, settings, meta, result, data.next, external=external, how="wachtwoord"
+    )
 
 
 async def _password_session(
-    request: Request, db: AsyncSession, settings: Settings, meta: RequestMeta, user: User, next: str | None
+    request: Request,
+    db: AsyncSession,
+    settings: Settings,
+    meta: RequestMeta,
+    user: User,
+    next: str | None,
+    *,
+    mfa: bool = False,
+    external: bool = False,
+    how: str = "wachtwoord",
 ) -> Response:
-    token, _ = await SessionService(db, settings).create(user, meta=meta, auth_method="password")
+    token, _ = await SessionService(db, settings).create(user, meta=meta, auth_method="password", mfa=mfa)
     await db.commit()
     # Relatief: wie VaultX op een ander adres opende, blijft daar (de cookie staat ook daar).
-    resp = JSONResponse({"redirect_url": safe_next(next)})
+    resp = JSONResponse(
+        {"redirect_url": safe_next(next)},
+        background=_alert(settings, user, meta, how) if external else None,
+    )
     _session_cookie(resp, request, settings, token)
     return resp
 
@@ -618,6 +709,15 @@ async def password_change_temporary(
     if request.headers.get(CSRF_HEADER) != "1":
         raise PermissionDeniedError("CSRF-header ontbreekt")
     await _lan_only(request, db, settings, meta, "password")
+    if is_external(request, settings):
+        # Na een accountherstel is er nog geen tweede stap: dat kan enkel thuis.
+        await _deny_outside(
+            db,
+            meta,
+            "password",
+            "van buitenaf: tijdelijk wachtwoord",
+            "Een tijdelijk wachtwoord gebruik je op je thuisnetwerk (bv. https://<LAN-IP>/login?lokaal=1).",
+        )
     user = await PasswordLoginService(db, settings).change_temporary(data.ticket, data.new_password, meta)
     # Altijd eerst naar de eigen pagina: daar stel je je beveiligingssleutel opnieuw in.
     return await _password_session(request, db, settings, meta, user, f"/users/{user.id}?hersteld=1")
@@ -644,14 +744,25 @@ async def password_second_step(
     if request.headers.get(CSRF_HEADER) != "1":
         raise PermissionDeniedError("CSRF-header ontbreekt")
     await _lan_only(request, db, settings, meta, "password")
+    external = await _external_guard(request, db, settings, meta, "password")
     user = await PasswordLoginService(db, settings).second_step(
         data.ticket,
         meta,
         security_key=json.dumps(data.security_key) if data.security_key else None,
         recovery_code=data.recovery_code,
         code=data.code,
+        external=external,
     )
-    return await _password_session(request, db, settings, meta, user, data.next)
+    how = (
+        "wachtwoord + sleutel"
+        if data.security_key
+        else "wachtwoord + code"
+        if data.code
+        else "wachtwoord + herstelcode"
+    )
+    return await _password_session(
+        request, db, settings, meta, user, data.next, mfa=True, external=external, how=how
+    )
 
 
 class LdapLogin(BaseModel):
@@ -678,6 +789,8 @@ async def ldap_login(
     if request.headers.get(CSRF_HEADER) != "1":
         raise PermissionDeniedError("CSRF-header ontbreekt")
     await _lan_only(request, db, settings, meta, "ldap")
+    if is_external(request, settings):
+        await _deny_outside(db, meta, "ldap", "van buitenaf: LDAP enkel thuis", LDAP_OUTSIDE)
     factory = getattr(request.app.state, "ldap_connection_factory", None) or default_connection
     user = await LdapLoginService(db, settings, factory).login(data.login, data.password, data.code, meta)
     token, _ = await SessionService(db, settings).create(user, meta=meta, auth_method="ldap")

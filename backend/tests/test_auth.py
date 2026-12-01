@@ -239,6 +239,7 @@ async def test_authentik_login_on_unknown_origin_does_not_jump_to_public_url(mak
         "auto_redirect": False,
         "ldap": False,
         "lan_only": False,
+        "mfa_outside": False,
         "authentik_url": None,  # publieke URL is hier http: geen knop
         "redirect_to": None,
     }

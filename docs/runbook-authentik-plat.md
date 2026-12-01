@@ -15,7 +15,7 @@ Authentik zelf nog antwoordt.
 | Waar | Hoe |
 |---|---|
 | Op het LAN | `https://<VIP of node-IP>/login?lokaal=1`, tab **VaultX-account**, met je VaultX-wachtwoord (en 2FA). Het automatisch doorsturen staat daar uit. |
-| Van buitenaf | Niet: van buiten kan je enkel via Authentik binnen (zie `docs/lan-login.md`). Gebruik VPN naar het LAN. |
+| Van buitenaf | `https://vaultx.jbogaert.be/login?lokaal=1` (of *Inloggen zonder Authentik*), met je VaultX-wachtwoord **en** je tweede stap (authenticator-app of sleutel). Je krijgt een ntfy-melding. Enkel in de strenge modus (`VAULTX_PASSWORD_LOGIN_LAN_ONLY=true`) gaat dit niet; gebruik dan VPN. |
 | Tab "Authentik (LDAP)" | Werkt niet als de outpost Authentik niet bereikt. De loginpagina zegt dan "Log in met je VaultX-wachtwoord". |
 
 Een sessie die al open was via Authentik blijft geldig tot ze verloopt.
@@ -60,4 +60,7 @@ Enkel nodig als Authentik langer wegblijft en je een app via haar domein nodig h
 ## Wat je nooit doet
 
 - Geen lokale login in een app uitzetten zolang Authentik plat ligt.
-- `VAULTX_PASSWORD_LOGIN_LAN_ONLY` niet uitzetten om van buitenaf binnen te raken: gebruik VPN.
+- Van buitenaf kom je ook zonder Authentik in VaultX: *Inloggen zonder Authentik*, je
+  VaultX-wachtwoord en je tweede stap (zie [lan-login.md](lan-login.md)). Je krijgt dan een
+  ntfy-melding. In de strenge modus (`VAULTX_PASSWORD_LOGIN_LAN_ONLY=true`) gaat dat niet: gebruik
+  dan VPN.

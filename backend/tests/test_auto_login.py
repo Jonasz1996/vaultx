@@ -36,6 +36,7 @@ async def test_methods_tell_the_login_page_what_to_do(make_client, monkeypatch):
         "auto_redirect": False,
         "ldap": False,
         "lan_only": False,
+        "mfa_outside": False,
         "authentik_url": None,
         "redirect_to": None,
     }

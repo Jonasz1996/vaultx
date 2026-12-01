@@ -241,6 +241,7 @@ def main() -> None:
             assert r.ok, r.text()
             _, carol = new_page()
             carol.goto(f"{ui}/login")
+            carol.get_by_role("button", name="Inloggen zonder Authentik").click()
             carol.get_by_label("Gebruikersnaam of e-mail").fill("carol")
             carol.get_by_label("Wachtwoord").fill(CAROL_PW)
             carol.get_by_role("button", name="Inloggen", exact=True).click()
@@ -259,6 +260,7 @@ def main() -> None:
 
             step("Opnieuw inloggen: wachtwoord en dan de sleutel")
             carol.get_by_role("button", name="Uitloggen").click()
+            carol.get_by_role("button", name="Inloggen zonder Authentik").click()
             expect(carol.get_by_label("Gebruikersnaam of e-mail")).to_be_visible(timeout=30_000)
             carol.get_by_label("Gebruikersnaam of e-mail").fill("carol")
             carol.get_by_label("Wachtwoord").fill(CAROL_PW)
