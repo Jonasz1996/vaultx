@@ -100,7 +100,7 @@ export function CatalogPage() {
               value={q}
               onChange={(e) => setQ(e.target.value)}
             />
-            <select value={orgFilter} onChange={(e) => setFilter("organization_id", e.target.value)}>
+            <select aria-label="Organisatie" value={orgFilter} onChange={(e) => setFilter("organization_id", e.target.value)}>
               <option value="">Alle organisaties</option>
               {orgs.data?.items.map((o) => (
                 <option key={o.id} value={o.id}>

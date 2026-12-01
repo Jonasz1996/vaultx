@@ -156,7 +156,7 @@ export function LinksPage() {
 
   return (
     <div className="links-app">
-      <aside className="notes-side">
+      <aside className="notes-side" aria-label="Lijsten en filters">
         <input className="search notes-search" placeholder="Zoeken in links" value={q} onChange={(e) => setQ(e.target.value)} />
         <div className="notes-side-actions">
           <button className="btn btn-primary" onClick={() => setEditing("new")}>

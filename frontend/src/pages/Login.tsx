@@ -224,7 +224,7 @@ export function LoginPage() {
 
   if (!methods) {
     return (
-      <div className="login">
+      <main className="login">
         <div className="login-card">
           <img src="/favicon.svg" alt="" width={48} height={48} />
           <h1>VaultX</h1>
@@ -237,7 +237,7 @@ export function LoginPage() {
             </a>
           )}
         </div>
-      </div>
+      </main>
     );
   }
 
@@ -349,7 +349,7 @@ export function LoginPage() {
   };
 
   return (
-    <div className="login">
+    <main className="login">
       <div className="login-card">
         <img src="/favicon.svg" alt="" width={48} height={48} />
         <h1>VaultX</h1>
@@ -607,6 +607,6 @@ export function LoginPage() {
           </>
         )}
       </div>
-    </div>
+    </main>
   );
 }

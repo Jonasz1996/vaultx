@@ -19,6 +19,7 @@ from playwright.sync_api import Page, expect, sync_playwright
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "e2e"))
 
+from a11y import check as a11y_check  # noqa: E402
 from notes_e2e import BACKEND, DB, FRONTEND, free_port, step, wait_http  # noqa: E402
 from shared_vault_e2e import login  # noqa: E402
 
@@ -186,6 +187,7 @@ def main() -> None:
             expect(dialog.get_by_text("Na overnemen werkt je huidige master password niet meer")).to_be_visible()
             dialog.get_by_label("Master password voor noodtoegang").fill(PASSWORD)
             shot(jonas, "05-overnemen-toestaan", dialog)
+            a11y_check(jonas, "noodtoegang geven")
             dialog.get_by_role("button", name="Toegang geven").click()
             expect(dialog.get_by_text("mag overnemen")).to_be_visible(timeout=30_000)
             dialog.get_by_role("button", name="Sluiten").first.click()
@@ -219,6 +221,7 @@ def main() -> None:
             expect(bdialog.get_by_role("button", name="Kluis overnemen", exact=True)).to_be_disabled()
             bdialog.get_by_label("Ik begrijp dat dit niet ongedaan te maken is").check()
             shot(bob, "06-overnemen", bdialog)
+            a11y_check(bob, "noodtoegang overnemen")
             bdialog.get_by_role("button", name="Kluis overnemen", exact=True).click()
             expect(bdialog.get_by_text("Kluis overgenomen.")).to_be_visible(timeout=60_000)
             expect(bdialog.get_by_text("jonas@example.com")).to_be_visible()

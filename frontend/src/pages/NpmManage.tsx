@@ -201,7 +201,7 @@ export function NpmManagePage() {
         config aanvaardt en of de host nog antwoordt zoals verwacht, en zet anders terug. Blokken van VaultX en regels
         met Authentik, <code>sub_filter</code> (CSS-thema) of <code>add_header</code> in Advanced blijven bewaard.
       </div>
-      <nav className="page-tabs manage-tabs">
+      <nav className="page-tabs manage-tabs" aria-label="Onderdelen van NPM">
         {KINDS.map((k) => (
           <a
             key={k.key}

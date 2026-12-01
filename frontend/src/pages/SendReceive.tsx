@@ -76,7 +76,7 @@ export function SendReceivePage() {
   };
 
   return (
-    <div className="login">
+    <main className="login">
       <div className="login-card send-card">
         <img src="/favicon.svg" alt="" width={48} height={48} />
         <h1>{send ? send.name : "Gedeelde Send"}</h1>
@@ -155,6 +155,6 @@ export function SendReceivePage() {
           de server.
         </p>
       </div>
-    </div>
+    </main>
   );
 }

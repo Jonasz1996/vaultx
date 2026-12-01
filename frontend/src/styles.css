@@ -44,6 +44,8 @@
 body { margin: 0; background: var(--bg); }
 a { color: var(--primary); text-decoration: none; }
 a:hover { text-decoration: underline; }
+/* Links midden in tekst: ook zonder kleur herkenbaar (WCAG 1.4.1). Knoppen en eigen stijlen niet. */
+main p a:not([class]), main li a:not([class]) { text-decoration: underline; text-underline-offset: 2px; text-decoration-thickness: 1px; }
 h1 { font-size: 22px; margin: 0; letter-spacing: -0.01em; }
 h2 { font-size: 15px; margin: 0; }
 code, .mono { font-family: ui-monospace, "JetBrains Mono", Menlo, monospace; font-size: 12.5px; }
@@ -545,6 +547,7 @@ details.callout summary { color: inherit; }
 .wv-items button { all: unset; cursor: pointer; display: flex; gap: 10px; align-items: center; width: 100%; box-sizing: border-box; padding: 8px 10px; border-radius: 8px; }
 .wv-items button:hover { background: var(--surface-2); }
 .wv-items button.active { background: var(--info-bg); }
+.wv-items button.active .muted { color: var(--info-fg); }
 .wv-row { display: flex; align-items: center; gap: 2px; }
 .wv-row > button:first-child { flex: 1; min-width: 0; }
 .wv-quick { display: flex; gap: 2px; opacity: 0; transition: opacity 0.1s; }

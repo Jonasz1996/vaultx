@@ -80,6 +80,7 @@ export function AuditPageView() {
         actions={
           <div className="row wrap">
             <select
+              aria-label="Keten"
               value={filters.instance_only ? "__instance" : filters.organization_id}
               onChange={(e) => {
                 const v = e.target.value;
@@ -101,11 +102,12 @@ export function AuditPageView() {
               ))}
             </select>
             <input
+              aria-label="Actie-prefix"
               placeholder="Actie-prefix, bv. auth."
               value={filters.action}
               onChange={(e) => set("action", e.target.value)}
             />
-            <select value={filters.outcome} onChange={(e) => set("outcome", e.target.value)}>
+            <select aria-label="Resultaat" value={filters.outcome} onChange={(e) => set("outcome", e.target.value)}>
               <option value="">Alle resultaten</option>
               <option value="success">success</option>
               <option value="failure">failure</option>
