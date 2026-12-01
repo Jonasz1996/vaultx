@@ -1,7 +1,7 @@
 // Unittests voor de bibliotheken van de extensie: node --test extension/test/
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { uriMatches, matchingItems } = require("../lib/match.js");
+const { uriMatches, matchingItems, autoPick, shouldSubmit } = require("../lib/match.js");
 const { totpCode, parseTotp } = require("../lib/totp.js");
 const bw = require("../lib/bw.js");
 globalThis.hashwasm = require("../lib/vendor/argon2.umd.min.js");
@@ -111,4 +111,26 @@ test("ESSO: LDAP-hosts van VaultX, exact dezelfde host en poort", () => {
   assert.ok(!onLdapHost(null, "https://fw.jbogaert.be/"));
   assert.equal(ldapPassword("geheim", "123456"), "geheim;123456");
   assert.equal(ldapPassword("geheim", undefined), "geheim");
+});
+
+test("automatisch invullen: één item, of het item dat je op deze site koos", () => {
+  const a = { id: "a", autofill: true, reprompt: false };
+  const b = { id: "b", autofill: true, reprompt: false };
+  const nee = { id: "n", autofill: false, reprompt: false };
+  const vraag = { id: "r", autofill: true, reprompt: true };
+  assert.equal(autoPick([a], null, {}), a);
+  assert.equal(autoPick([nee], null, {}), null);
+  assert.equal(autoPick([vraag], null, {}), null);
+  assert.equal(autoPick([a, b], null, {}), null);
+  assert.equal(autoPick([a, b], "b", {}), b);
+  assert.equal(autoPick([a, nee], "n", {}), null);
+  assert.equal(autoPick([a, b], "weg", {}), null);
+  assert.equal(autoPick([a], null, { autofill: false }), null);
+});
+
+test("Enter: vx:enter in het item wint van de instelling", () => {
+  assert.equal(shouldSubmit({ submit: true, enterExplicit: false }, {}), true);
+  assert.equal(shouldSubmit({ submit: true, enterExplicit: false }, { autoEnter: false }), false);
+  assert.equal(shouldSubmit({ submit: true, enterExplicit: true }, { autoEnter: false }), true);
+  assert.equal(shouldSubmit({ submit: false, enterExplicit: true }, { autoEnter: true }), false);
 });

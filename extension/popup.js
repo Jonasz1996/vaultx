@@ -150,7 +150,25 @@
     } catch {
       items = [];
     }
+    let cfg = { autofill: true, autoEnter: true };
+    try {
+      cfg = await call("vx-settings");
+    } catch {
+      /* standaard */
+    }
     const err = errorBox();
+    const toggle = (key, label) =>
+      h(
+        "label",
+        { class: "check small" },
+        h("input", {
+          type: "checkbox",
+          ...(cfg[key] ? { checked: "" } : {}),
+          onchange: (e) => call("vx-set-settings", { settings: { [key]: e.target.checked } }).catch((ex) => showError(err, ex)),
+        }),
+        ` ${label}`,
+      );
+    const hasPreferred = items.some((i) => i.preferred);
     const list = items.length
       ? h(
           "ul",
@@ -159,7 +177,12 @@
             h(
               "li",
               {},
-              h("div", { class: "who" }, h("div", {}, i.name), h("div", { class: "muted small" }, i.username || "")),
+              h(
+                "div",
+                { class: "who" },
+                h("div", {}, i.name),
+                h("div", { class: "muted small" }, [i.username || "", i.preferred ? "standaard op deze site" : ""].filter(Boolean).join(" · ")),
+              ),
               i.reprompt
                 ? h("span", { class: "muted small", title: "Dit item vraagt het master password opnieuw" }, "via de kluis")
                 : h("button", { type: "button", onclick: () => call("vx-fill-tab", { tabId: tab.id, itemId: i.id }).then(() => window.close()) }, "Invullen"),
@@ -177,6 +200,12 @@
           ? h("p", { class: "warn small" }, `Ontgrendelen met Authentik: ${status.authentik.message}`)
           : null,
       list,
+      hasPreferred
+        ? h("button", { type: "button", class: "link small", onclick: () => call("vx-forget-site", { tabId: tab.id }).then(refresh) }, "Keuze voor deze site vergeten")
+        : null,
+      h("fieldset", { class: "settings" }, h("legend", { class: "small" }, "Instellingen"),
+        toggle("autofill", "Automatisch invullen als het adres past"),
+        toggle("autoEnter", "Daarna zelf op Enter drukken")),
       err,
       h(
         "div",

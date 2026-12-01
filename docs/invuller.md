@@ -73,9 +73,22 @@ De extensie verschijnt in VaultX bij **Mijn kluis → Apps, apparaten en beveili
     stap apart, telkens met Enter;
   - een stap met een eenmalige code: de TOTP-code uit het item, dan Enter;
   - één passend item: automatisch. Meerdere: een klein keuzemenu onder het
-    veld (ook met het toetsenbord: pijl omlaag, Enter);
+    veld (ook met het toetsenbord: pijl omlaag, Enter). Het item dat je kiest
+    (in het menu of het popupvenster) wordt de **standaard voor die site**:
+    de volgende keer vult de extensie het zelf in en drukt op Enter, zoals bij
+    single sign-on. Het popupvenster toont "standaard op deze site" en
+    **Keuze voor deze site vergeten**;
   - in het popupvenster staat bij elke passende login een knop **Invullen**.
 - Wat je zelf al typte, wordt niet overschreven.
+
+### Instellingen in het popupvenster
+
+| Instelling | Standaard | Uit |
+|---|---|---|
+| Automatisch invullen als het adres past | aan | nooit vanzelf; enkel via het keuzemenu of **Invullen** in het popupvenster |
+| Daarna zelf op Enter drukken | aan | wel invullen, niet versturen (behalve items met `vx:enter = ja`) |
+
+Een veld `vx:enter` in het item wint altijd van de tweede instelling.
 
 ### Per item
 

@@ -16,10 +16,11 @@ controleert dat de nieuwste migratie hier vermeld staat).
 Een migratie downgraden kan (`alembic downgrade <vorige>`), maar maak eerst een dump:
 de nachtelijke `pg_dump` in `/var/backups/vaultx` op 157 is dan van vóór de update.
 
-## Nog niet op main
+## Nieuw sinds `77b2065`
 
 | PR | Wat | Migratie | Bij de update |
 |----|-----|----------|---------------|
+| #126 | Invuller 0.3.0: het item dat je op een site kiest, vult de volgende keer zelf in (met Enter); schakelaars "automatisch invullen" en "zelf op Enter drukken" in het popupvenster ([docs/invuller.md](docs/invuller.md#instellingen-in-het-popupvenster)) | | Extensie herladen (`chrome://extensions` > VaultX Invuller > vernieuwen) |
 | #125 | Apps uit ClusterForge in je kluis: ClusterForge geeft zijn apps door (`PUT /api/v1/inventory/clusterforge`), de webkluis toont welke ontbreken, maakt er een item voor of markeert ze als "geen login" ([docs/clusterforge.md](docs/clusterforge.md#apps-uit-clusterforge-in-je-kluis)) | 0040 | Taak in ClusterForge die de lijst doorstuurt (optioneel) |
 
 ## Op main sinds 1/12 (merge-commit `77b2065`)

@@ -9,7 +9,8 @@ machine). Gecontroleerd:
 - login in twee stappen (eerst gebruikersnaam, dan wachtwoord);
 - TOTP-stap na het wachtwoord: de code uit het item;
 - een app die enkel op input-events en Enter reageert (zoals React, zonder <form>);
-- meerdere passende items: keuzemenu, pas na een klik ingevuld;
+- meerdere passende items: keuzemenu, pas na een klik ingevuld; daarna is dat item de standaard;
+- de instelling "zelf op Enter drukken" uit: wel invullen, niet versturen;
 - vx:enter = nee: ingevuld, niet verstuurd;
 - een nagemaakt domein (p1ain.localhost), dezelfde pagina in een iframe van een vreemd domein
   en http bij een https-item: niets ingevuld;
@@ -426,6 +427,33 @@ def main() -> None:
             expect(p.locator("#ok")).to_have_text("Ingelogd op multi", timeout=15000)
             assert sites.posted("multi") == [{"username": "multi-b", "password": GOOD["multi"]}]
             p.close()
+
+            step("Tweede bezoek: het gekozen item is de standaard voor de site en vult zichzelf in")
+            p = visit(sites.url("multi"))
+            expect(p.locator("#ok")).to_have_text("Ingelogd op multi", timeout=15000)
+            assert sites.posted("multi")[-1] == {"username": "multi-b", "password": GOOD["multi"]}
+            expect(p.locator("vaultx-invuller")).to_have_count(0)
+            p.close()
+
+            step("Instelling 'zelf op Enter drukken' uit: ingevuld, niet verstuurd; daarna weer aan")
+            popup = ctx.new_page()
+            popup.goto(f"chrome-extension://{ext_id}/popup.html")
+            enter = popup.get_by_label("Daarna zelf op Enter drukken")
+            expect(enter).to_be_checked(timeout=15000)
+            expect(popup.get_by_label("Automatisch invullen als het adres past")).to_be_checked()
+            enter.uncheck()
+            popup.wait_for_timeout(300)
+            shot(popup, "04b-instellingen")
+            before = len(sites.posted("plain"))
+            p = visit(sites.url("plain"))
+            expect(p.locator("input[name=password]")).to_have_value(GOOD["plain"], timeout=15000)
+            p.wait_for_timeout(2000)
+            assert len(sites.posted("plain")) == before, sites.posted("plain")
+            p.close()
+            popup.reload()
+            popup.get_by_label("Daarna zelf op Enter drukken").check()
+            popup.wait_for_timeout(300)
+            popup.close()
 
             step("vx:enter = nee: ingevuld, niet verstuurd")
             p = visit(sites.url("noenter"))

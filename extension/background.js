@@ -268,6 +268,7 @@ async function logout() {
     await local.remove("deviceUnlockInfo");
     await flushFills().catch(() => undefined);
     await local.remove("fillLog");
+    await local.remove("preferred");
     await ext.storage.session.clear();
     await local.remove("auth");
     await local.remove("vault");
@@ -611,6 +612,40 @@ function pageKey(sender, stage) {
   return `${sender.tab.id}|${new URL(sender.url).origin}|${stage}`;
 }
 
+// Instellingen in het popupvenster: automatisch invullen en zelf op Enter drukken (standaard aan).
+const DEFAULT_SETTINGS = { autofill: true, autoEnter: true };
+async function settings() {
+  return { ...DEFAULT_SETTINGS, ...((await local.get("settings")) || {}) };
+}
+
+// Per site het item dat je koos (keuzemenu of popupvenster): volgende keer vult de extensie dat
+// zelf in, ook als er meerdere items passen. Enkel id's, per origin; hoogstens 500 sites.
+const PREFERRED_MAX = 500;
+async function preferredFor(url) {
+  const map = (await local.get("preferred")) || {};
+  return map[VXMatch.originOf(url)] || null;
+}
+async function rememberChoice(url, itemId) {
+  const origin = VXMatch.originOf(url);
+  if (!origin) return;
+  const map = (await local.get("preferred")) || {};
+  delete map[origin];
+  map[origin] = itemId;
+  const keys = Object.keys(map);
+  for (const k of keys.slice(0, Math.max(0, keys.length - PREFERRED_MAX))) delete map[k];
+  await local.set("preferred", map);
+}
+async function forgetSite(tabId) {
+  const tab = await ext.tabs.get(tabId);
+  const origin = tab?.url ? VXMatch.originOf(tab.url) : null;
+  const map = (await local.get("preferred")) || {};
+  if (origin && map[origin]) {
+    delete map[origin];
+    await local.set("preferred", map);
+  }
+  return { ok: true };
+}
+
 function publicItem(i) {
   return { id: i.id, name: i.name || "(zonder naam)", username: i.username };
 }
@@ -699,8 +734,8 @@ async function onForm(msg, sender) {
     return { mode: "failed", item: item ? publicItem(item) : null };
   }
 
-  const auto = candidates.filter((i) => i.autofill && !i.reprompt);
-  if (auto.length === 1 && candidates.length === 1) return fillAnswer(auto[0], stage, sender, false, ldap);
+  const pick = VXMatch.autoPick(candidates, await preferredFor(sender.url), await settings());
+  if (pick) return fillAnswer(pick, stage, sender, false, ldap);
   // Meerdere passende items (of items die niet automatisch mogen): het keuzemenu bij het veld.
   const choices = candidates.filter((i) => !i.reprompt).map(publicItem);
   choices.sort((a, b) => a.name.localeCompare(b.name, "nl") || (a.username || "").localeCompare(b.username || "", "nl"));
@@ -711,7 +746,8 @@ async function fillAnswer(item, stage, sender, chosenByUser, ldap = false) {
   if (item.reprompt) return { mode: "none", reason: "reprompt" };
   const creds = await credentialsFor(item, stage, ldap);
   if (!creds) return { mode: "none" };
-  const submit = item.submit;
+  const submit = VXMatch.shouldSubmit(item, await settings());
+  if (chosenByUser) await rememberChoice(sender.url, item.id);
   if (submit) submits.set(pageKey(sender, stage), { at: Date.now(), itemId: item.id });
   await reportFill(item, sender, "fill");
   return { mode: "fill", item: publicItem(item), creds, submit, chosenByUser };
@@ -757,7 +793,8 @@ async function tabItems(tabId) {
   const all = await items();
   if (!all || !tab?.url) return [];
   const { candidates } = await candidatesFor(all, tab.url, "password");
-  return candidates.map((i) => ({ ...publicItem(i), reprompt: i.reprompt }));
+  const preferred = candidates.length > 1 ? await preferredFor(tab.url) : null;
+  return candidates.map((i) => ({ ...publicItem(i), reprompt: i.reprompt, preferred: i.id === preferred }));
 }
 
 /** Popup: "Invullen" voor een item op het huidige tabblad. */
@@ -788,8 +825,16 @@ const handlers = {
   "vx-check-authentik": () => checkAuthentikUnlock().then(() => ({ ok: true })),
   "vx-tab-items": (m) => tabItems(m.tabId),
   "vx-fill-tab": (m) => fillTab(m.tabId, m.itemId),
+  "vx-settings": () => settings(),
+  "vx-set-settings": async (m) => {
+    const next = { ...(await settings()) };
+    for (const k of Object.keys(DEFAULT_SETTINGS)) if (typeof m.settings?.[k] === "boolean") next[k] = m.settings[k];
+    await local.set("settings", next);
+    return next;
+  },
+  "vx-forget-site": (m) => forgetSite(m.tabId),
 };
-const POPUP_ONLY = new Set(["vx-unlock-authentik", "vx-check-authentik", "vx-status", "vx-login", "vx-unlock", "vx-lock", "vx-logout", "vx-sync", "vx-tab-items", "vx-fill-tab"]);
+const POPUP_ONLY = new Set(["vx-unlock-authentik", "vx-check-authentik", "vx-status", "vx-login", "vx-unlock", "vx-lock", "vx-logout", "vx-sync", "vx-tab-items", "vx-fill-tab", "vx-settings", "vx-set-settings", "vx-forget-site"]);
 
 ext.runtime.onMessage.addListener((msg, sender, reply) => {
   const handler = handlers[msg?.type];

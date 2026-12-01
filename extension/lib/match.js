@@ -93,7 +93,25 @@
     return code ? `${password};${code}` : password;
   }
 
-  const api = { parse, uriMatches, matchingItems, originOf, onLdapHost, ldapPassword, MATCH };
+  /**
+   * Welk item vult de extensie zelf in (zonder keuzemenu)? Eén passend item, of bij meerdere het item
+   * dat je eerder op deze site koos. Nooit met "vx:invullen = nee", "opnieuw vragen" of als
+   * automatisch invullen uit staat.
+   */
+  function autoPick(candidates, preferredId, settings) {
+    if (settings && settings.autofill === false) return null;
+    const ok = candidates.filter((i) => i.autofill && !i.reprompt);
+    if (candidates.length === 1) return ok[0] || null;
+    return (preferredId && ok.find((i) => i.id === preferredId)) || null;
+  }
+
+  /** Zelf op Enter drukken? "vx:enter" in het item wint van de instelling in de extensie. */
+  function shouldSubmit(item, settings) {
+    if (item.enterExplicit) return Boolean(item.submit);
+    return !settings || settings.autoEnter !== false;
+  }
+
+  const api = { parse, uriMatches, matchingItems, originOf, onLdapHost, ldapPassword, autoPick, shouldSubmit, MATCH };
   root.VXMatch = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : self);
