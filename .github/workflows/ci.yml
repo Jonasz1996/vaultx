@@ -453,6 +453,10 @@ jobs:
         env:
           VAULTX_DATABASE_URL: postgresql+psycopg://vaultx:vaultx@localhost:5432/vaultx_e2e
         run: python e2e/web_vault_e2e.py notes-shots/webkluis
+      - name: Rooktest van alle pagina's in Chromium (rechtstreeks en via de zijbalk, met de CSP van productie)
+        env:
+          VAULTX_DATABASE_URL: postgresql+psycopg://vaultx:vaultx@localhost:5432/vaultx_e2e
+        run: python e2e/smoke_pages_e2e.py notes-shots/paginas
       - name: Gedeelde kluizen in Chromium (aanzetten, leden bevestigen, collecties, Bitwarden-client leest mee)
         env:
           VAULTX_DATABASE_URL: postgresql+psycopg://vaultx:vaultx@localhost:5432/vaultx_e2e

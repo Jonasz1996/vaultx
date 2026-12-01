@@ -18,7 +18,7 @@ Volgorde: klein en meteen bruikbaar eerst, daarna de grotere Bitwarden-functies.
     (sleutel per bijlage met de organisatiesleutel).
 18. [x] (#95) **Audit van gedeelde kluizen**: wie maakte, wijzigde, deelde of verwijderde welk gedeeld item,
     en wie bevestigde welk lid (zonder inhoud), zichtbaar in het auditlog van de organisatie.
-19. [ ] **Rooktest van alle pagina's** in Chromium: elke pagina laadt zonder fouten in de console
+19. [x] (#96) **Rooktest van alle pagina's** in Chromium: elke pagina laadt zonder fouten in de console
     (vangt fouten in het lazy laden en in de Content-Security-Policy).
 20. [ ] **Sync sneller bij gedeelde kluizen**: toegang en collecties met een handvol queries in plaats
     van per organisatie; test met 2000 items en 50 collecties.
