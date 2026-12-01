@@ -222,8 +222,8 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
   const [folderDialog, setFolderDialog] = useState<FolderView | "new" | null>(null);
   const [kitOpen, setKitOpen] = useState(false);
 
-  const items = sync.data?.items ?? [];
-  const folders = sync.data?.folders ?? [];
+  const items = useMemo(() => sync.data?.items ?? [], [sync.data]);
+  const folders = useMemo(() => sync.data?.folders ?? [], [sync.data]);
   const health = useMemo(() => analyze(items), [items]);
   const [pwned, setPwned] = useState<Map<string, number> | null>(null);
   const [pwnedBusy, setPwnedBusy] = useState<string | null>(null);
