@@ -99,6 +99,7 @@ Elke stap staat in de auditlog (`sso_migration.*`).
 
 ## Authentik-token
 
-Hetzelfde token als voor *Beschermen met Authentik* en *Automatische login*
-(`VAULTX_AUTHENTIK_API_TOKEN`, rechten in [npm.md](npm.md#6-authentik-kant-automatisch-aanmaken)
+Hetzelfde token als voor *Beschermen met Authentik* en *Automatische login*. Je zet het in
+VaultX zelf: *Integraties* > *Authentik-API* ([integraties.md](integraties.md)), of als
+fallback met `VAULTX_AUTHENTIK_API_TOKEN` (rechten in [npm.md](npm.md#6-authentik-kant-automatisch-aanmaken)
 en [autologin.md](autologin.md)). Zonder token kun je break-glass accounts al klaarzetten.

@@ -45,6 +45,7 @@ const ApplicationDetailPage = page(() => import("./pages/ApplicationDetail"), "A
 const AuditPageView = page(() => import("./pages/Audit"), "AuditPageView");
 const CatalogPage = page(() => import("./pages/Catalog"), "CatalogPage");
 const ConfigExportsPage = page(() => import("./pages/ConfigExports"), "ConfigExportsPage");
+const IntegrationsPage = page(() => import("./pages/Integrations"), "IntegrationsPage");
 const NpmConnectionDetailPage = page(() => import("./pages/NpmConnectionDetail"), "NpmConnectionDetailPage");
 const NpmConnectionsPage = page(() => import("./pages/NpmConnections"), "NpmConnectionsPage");
 const NpmManagePage = page(() => import("./pages/NpmManage"), "NpmManagePage");
@@ -123,6 +124,7 @@ export const router = createBrowserRouter([
           { path: "npm/:orgId/:connId/beheer", element: <NpmManagePage /> },
           { path: "audit", element: <AuditPageView /> },
           { path: "config-exports", element: <ConfigExportsPage /> },
+          { path: "instellingen/integraties", element: <IntegrationsPage /> },
           { path: "toegang", element: <AccessPage /> },
           { path: "mijn-apps", element: <MyAppsPage /> },
         ],

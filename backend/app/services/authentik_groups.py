@@ -126,7 +126,7 @@ class AuthentikGroupService:
         await self.db.commit()  # geen open transactie tijdens het netwerkverkeer
         plan = GroupPlan("team" if team else "organization", name, False, parent_name=parent)
         if not self.settings.authentik_api_enabled:
-            plan.error = "De Authentik-API is niet ingesteld (VAULTX_AUTHENTIK_API_TOKEN)."
+            plan.error = "De Authentik-API is niet ingesteld (zet het token bij Integraties > Authentik-API)."
             return plan
         issuer = self.settings.oidc_issuer.rstrip("/")
         try:

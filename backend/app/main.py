@@ -17,10 +17,11 @@ from app.core.db import dispose_engine
 from app.core.errors import install_error_handlers
 from app.core.logging import configure_logging
 from app.core.schema_guard import SchemaGuardMiddleware
-from app.services import app_monitor
+from app.services import app_monitor, integrations
 from app.services.access_requests import start_expirer, stop_expirer
 from app.services.audit_retention import start_retention, stop_retention
 from app.services.config_export import start_exporter, stop_exporter
+from app.services.integrations import IntegrationRefreshMiddleware
 from app.services.ldap_monitor import start_monitor, stop_monitor
 from app.services.metrics import MetricsMiddleware
 from app.services.npm_scheduler import start_scheduler, stop_scheduler
@@ -39,6 +40,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             log.warning("Onveilige instelling: %s", problem)
     if not hasattr(app.state, "oidc"):
         app.state.oidc = OIDCProvider(settings)
+    # Integratie-instellingen uit de database (Instellingen > Integraties) vóór de achtergrondtaken.
+    await integrations.refresh(settings)
     scheduler = start_scheduler(settings)
     exporter = start_exporter(settings)
     retention = start_retention(settings)
@@ -81,6 +84,7 @@ def create_app() -> FastAPI:
         redoc_url="/api/redoc",
         openapi_url="/api/openapi.json",
     )
+    app.add_middleware(IntegrationRefreshMiddleware)
     app.add_middleware(SchemaGuardMiddleware)
     app.add_middleware(VaultGZipMiddleware)
     app.add_middleware(RequestIdMiddleware)

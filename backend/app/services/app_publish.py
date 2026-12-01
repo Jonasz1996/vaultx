@@ -226,7 +226,7 @@ class PublishService(NpmWriteService):
             plan.block(
                 "authentik_api_missing",
                 "Op de koppeling staat een Authentik-outpost, maar de Authentik-API is niet ingesteld op de "
-                "VaultX-server (VAULTX_AUTHENTIK_API_TOKEN).",
+                "VaultX-server (zet het token bij Integraties > Authentik-API).",
             )
             return
         try:
@@ -642,7 +642,7 @@ class PublishService(NpmWriteService):
                     Check(
                         "authentik_api_missing",
                         "warn",
-                        "De Authentik-API is niet ingesteld (VAULTX_AUTHENTIK_API_TOKEN); VaultX kan "
+                        "De Authentik-API is niet ingesteld (zet het token bij Integraties > Authentik-API); VaultX kan "
                         f"{state.leftovers()} niet opruimen.",
                     )
                 )

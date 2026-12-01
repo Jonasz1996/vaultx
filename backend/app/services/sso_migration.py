@@ -528,7 +528,7 @@ class SsoMigrationService:
         if not self.settings.authentik_api_enabled:
             plan.block(
                 "authentik_api_missing",
-                "De Authentik-API is niet ingesteld op de VaultX-server (VAULTX_AUTHENTIK_API_TOKEN).",
+                "De Authentik-API is niet ingesteld op de VaultX-server (zet het token bij Integraties > Authentik-API).",
             )
             return plan
         if row.target == SsoMethod.oidc.value:

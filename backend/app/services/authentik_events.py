@@ -196,7 +196,7 @@ class AuthentikEventService:
         }
         if not self.settings.authentik_api_enabled:
             return (
-                base | empty | {"error": "De Authentik-API is niet ingesteld (VAULTX_AUTHENTIK_API_TOKEN)."}
+                base | empty | {"error": "De Authentik-API is niet ingesteld (zet het token bij Integraties > Authentik-API)."}
             )
         try:
             async with self.authentik_factory() as client:
