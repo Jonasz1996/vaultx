@@ -16,6 +16,7 @@ kan niet meer inloggen, vraagt op de loginpagina een herstelcode, de beheerder p
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -36,7 +37,12 @@ JONAS_PW = "jonas-zijn-vaultx-wachtwoord"
 
 def password_login(page: Page, ui: str, login: str, password: str) -> None:
     page.goto(f"{ui}/login")
-    page.get_by_role("button", name="Inloggen zonder Authentik").click()
+    # Na /login?lokaal=1 in dit tabblad staat het formulier meteen open (standalone, 1/12).
+    field = page.get_by_label("Gebruikersnaam of e-mail")
+    button = page.get_by_role("button", name="Inloggen zonder Authentik")
+    expect(field.or_(button)).to_be_visible()
+    if not field.is_visible():
+        button.click()
     page.get_by_label("Gebruikersnaam of e-mail").fill(login)
     page.get_by_label("Wachtwoord", exact=True).fill(password)
     page.get_by_role("button", name="Inloggen", exact=True).click()
@@ -240,6 +246,9 @@ def main() -> None:
             expect(carol.get_by_role("heading", name="Carol")).to_be_visible()
             shot(carol, "11-account-hersteld")
             carol.get_by_role("button", name="Uitloggen").click()
+            # Standalone: ?lokaal=1 blijft voor het tabblad, ook na uitloggen geen Authentik-knop vooraan.
+            expect(carol.get_by_label("Gebruikersnaam of e-mail")).to_be_visible()
+            expect(carol).to_have_url(re.compile(r"^http://127\.0\.0\.1:\d+/login"))
             password_login(carol, ui, "carol", CAROL_PW3)
             expect(carol.get_by_role("heading", name="Dashboard")).to_be_visible()
 
