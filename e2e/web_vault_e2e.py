@@ -241,6 +241,14 @@ def main() -> None:
             page.get_by_role("button", name="Genereren").click()
             new_pw = page.get_by_label("Wachtwoord", exact=True).input_value()
             assert len(new_pw) == 20, new_pw
+            # Wachtzin uit de EFF-lijst, daarna terug naar een wachtwoord (de keuze blijft bewaard).
+            page.get_by_role("button", name="Instellingen van de generator").click()
+            page.get_by_label("Soort").select_option("passphrase")
+            phrase = page.get_by_label("Wachtwoord", exact=True).input_value()
+            assert re.fullmatch(r"([A-Z][a-z-]+\d?-){4}[A-Z][a-z-]+\d?", phrase), phrase
+            page.get_by_label("Soort").select_option("password")
+            new_pw = page.get_by_label("Wachtwoord", exact=True).input_value()
+            assert len(new_pw) == 20, new_pw
             shot(page, "02-bewerken")
             page.get_by_role("button", name="Opslaan").click()
             expect(detail.get_by_role("button", name="Bewerken")).to_be_visible(timeout=30_000)

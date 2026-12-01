@@ -8,7 +8,19 @@ import { Badge, Card, Empty, ErrorBox, Loading, Modal } from "../components/ui";
 import { formatDate } from "../format";
 import { AUTO_LOCK_MINUTES } from "../notes/session";
 import { decryptText, encryptText, openOrgKey, openPrivateKey, type UserKey } from "../vault/crypto";
-import { GENERATOR_DEFAULTS, generatePassword, parseTotp, totpCode, type GeneratorOptions } from "../vault/generate";
+import {
+  GENERATOR_DEFAULTS,
+  generatePassword,
+  generateSecret,
+  loadChoice,
+  parseTotp,
+  passphraseBits,
+  saveChoice,
+  totpCode,
+  type GeneratorChoice,
+  type GeneratorOptions,
+  type PassphraseOptions,
+} from "../vault/generate";
 import {
   CIPHER_TYPES,
   FIELD_TYPES,
@@ -1665,17 +1677,22 @@ function ItemEditor({
 
 function PasswordInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const [shown, setShown] = useState(false);
-  const [opts, setOpts] = useState<GeneratorOptions>(GENERATOR_DEFAULTS);
+  const [choice, setChoice] = useState<GeneratorChoice>(loadChoice);
   const [showOpts, setShowOpts] = useState(false);
-  const generate = (o = opts) => {
-    onChange(generatePassword(o));
+  const generate = (c = choice) => {
+    onChange(generateSecret(c));
     setShown(true);
   };
-  const setOpt = (patch: Partial<GeneratorOptions>) => {
-    const next = { ...opts, ...patch };
-    setOpts(next);
+  const update = (next: GeneratorChoice) => {
+    setChoice(next);
+    saveChoice(next);
     generate(next);
   };
+  const setPw = (patch: Partial<GeneratorOptions>) => update({ ...choice, password: { ...choice.password, ...patch } });
+  const setPp = (patch: Partial<PassphraseOptions>) =>
+    update({ ...choice, passphrase: { ...choice.passphrase, ...patch } });
+  const pw = choice.password;
+  const pp = choice.passphrase;
   return (
     <div className="field">
       <span>Wachtwoord</span>
@@ -1694,36 +1711,90 @@ function PasswordInput({ value, onChange }: { value: string; onChange: (v: strin
         <button type="button" className="btn" onClick={() => generate()}>
           Genereren
         </button>
-        <button type="button" className="btn btn-ghost" onClick={() => setShowOpts(!showOpts)} aria-expanded={showOpts}>
+        <button
+          type="button"
+          className="btn btn-ghost"
+          onClick={() => setShowOpts(!showOpts)}
+          aria-expanded={showOpts}
+          aria-label="Instellingen van de generator"
+        >
           ⚙
         </button>
       </div>
       {showOpts && (
         <div className="row wrap wv-gen small">
           <label className="row">
-            Lengte
-            <input
-              type="number"
-              min={8}
-              max={128}
-              value={opts.length}
-              onChange={(e) => setOpt({ length: Number(e.target.value) })}
-              style={{ width: 72 }}
-            />
+            Soort
+            <select
+              aria-label="Soort"
+              value={choice.kind}
+              onChange={(e) => update({ ...choice, kind: e.target.value as GeneratorChoice["kind"] })}
+            >
+              <option value="password">Wachtwoord</option>
+              <option value="passphrase">Wachtzin</option>
+            </select>
           </label>
-          {(
-            [
-              ["upper", "A-Z"],
-              ["lower", "a-z"],
-              ["digits", "0-9"],
-              ["symbols", "!@#$"],
-            ] as const
-          ).map(([k, label]) => (
-            <label key={k} className="check">
-              <input type="checkbox" checked={opts[k]} onChange={(e) => setOpt({ [k]: e.target.checked })} />
-              {label}
-            </label>
-          ))}
+          {choice.kind === "password" ? (
+            <>
+              <label className="row">
+                Lengte
+                <input
+                  type="number"
+                  min={8}
+                  max={128}
+                  value={pw.length}
+                  onChange={(e) => setPw({ length: Number(e.target.value) })}
+                  style={{ width: 72 }}
+                />
+              </label>
+              {(
+                [
+                  ["upper", "A-Z"],
+                  ["lower", "a-z"],
+                  ["digits", "0-9"],
+                  ["symbols", "!@#$"],
+                ] as const
+              ).map(([k, label]) => (
+                <label key={k} className="check">
+                  <input type="checkbox" checked={pw[k]} onChange={(e) => setPw({ [k]: e.target.checked })} />
+                  {label}
+                </label>
+              ))}
+            </>
+          ) : (
+            <>
+              <label className="row">
+                Woorden
+                <input
+                  type="number"
+                  min={3}
+                  max={20}
+                  value={pp.words}
+                  onChange={(e) => setPp({ words: Number(e.target.value) })}
+                  style={{ width: 64 }}
+                />
+              </label>
+              <label className="row">
+                Scheiding
+                <input
+                  aria-label="Scheidingsteken"
+                  value={pp.separator}
+                  maxLength={3}
+                  onChange={(e) => setPp({ separator: e.target.value })}
+                  style={{ width: 48 }}
+                />
+              </label>
+              <label className="check">
+                <input type="checkbox" checked={pp.capitalize} onChange={(e) => setPp({ capitalize: e.target.checked })} />
+                Hoofdletter
+              </label>
+              <label className="check">
+                <input type="checkbox" checked={pp.number} onChange={(e) => setPp({ number: e.target.checked })} />
+                Cijfer
+              </label>
+              <span className="muted">≈ {passphraseBits(pp)} bits</span>
+            </>
+          )}
         </div>
       )}
     </div>
