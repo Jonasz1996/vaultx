@@ -287,6 +287,12 @@ Instellingen (omgevingsvariabelen):
 | `VAULTX_VAULT_MAX_FAILED_LOGINS` | `10` | Foute pogingen voor vergrendeling |
 | `VAULTX_VAULT_LOCKOUT_MINUTES` | `15` | Duur van de vergrendeling |
 
+Daarnaast remt het token-endpoint per IP-adres: na 30 mislukte pogingen (fout wachtwoord, fout
+API-geheim, onbekende of verkeerd beveiligde Send) binnen een kwartier weigert VaultX dat adres een
+kwartier lang, met `Retry-After`. Een tweede stap vragen of een verlopen refresh token telt niet
+mee. De teller zit in het geheugen van de node; achter het VIP van ClusterForge is dat de actieve
+node. Het IP komt van NPM via `set_real_ip_from` (zie #84).
+
 ## Importeren (fase 9)
 
 Importeren werkt vanuit de apps zoals bij Bitwarden: in de browserextensie of

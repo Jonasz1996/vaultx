@@ -22,6 +22,7 @@ Migraties volgen elkaar op: 0019 → 0034. Een PR zonder migratie vraagt na de u
 
 | PR | Wat | Migratie | Bij de update |
 |----|-----|----------|---------------|
+| #104 | Token-endpoint: hoogstens 30 mislukte pogingen per IP-adres per kwartier | | |
 | #103 | Gzip op sync en itemlijsten voor de Bitwarden-apps; backlog ronde 3 | | |
 | #102 | **Noodtoegang**: een vertrouwd persoon kan na een wachttijd je kluis bekijken (enkel lezen) ([docs/bitwarden.md](docs/bitwarden.md#noodtoegang)) | 0034 | |
 | #101 | Deze wijzigingenlijst | | |

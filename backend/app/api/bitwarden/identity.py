@@ -10,6 +10,7 @@ from app.api.bitwarden.deps import BitwardenRoute, vault_enabled
 from app.api.deps import DbSession, MetaDep, SettingsDep
 from app.core.errors import InvalidOperationError
 from app.schemas.bitwarden import PreloginIn, prelogin_json, token_json
+from app.services.login_attempts import IDENTITY_IP, IDENTITY_IP_LIMIT, IDENTITY_IP_WINDOW
 from app.services.vault_auth import IdentityError, TwoFactorInput, VaultAuthService
 from app.services.vault_sends import SendAccessService
 
@@ -38,10 +39,37 @@ def _form_value(form: Any, *names: str) -> str:
     return ""
 
 
+def _counts_as_failure(exc: IdentityError, grant_type: str) -> bool:
+    """Fout wachtwoord, geheim of Send-id; niet: een tweede stap vragen of een verlopen refresh token."""
+    if grant_type == "refresh_token" or exc.error not in ("invalid_grant", "invalid_client"):
+        return False
+    return "TwoFactorProviders2" not in exc.extra and "TwoFactorProviders" not in exc.extra
+
+
 @router.post("/connect/token", summary="Inloggen of token verversen (OAuth2, form-encoded)")
 async def token(request: Request, db: DbSession, settings: SettingsDep, meta: MetaDep) -> dict[str, Any]:
     form = await request.form()
     grant_type = _form_value(form, "grant_type")
+    ip = [f"ip:{meta.ip_address}"] if meta.ip_address else []
+    if (
+        ip
+        and grant_type != "refresh_token"
+        and IDENTITY_IP.blocked(ip, IDENTITY_IP_LIMIT, IDENTITY_IP_WINDOW)
+    ):
+        raise IdentityError(
+            "invalid_grant",
+            "Te veel mislukte pogingen vanaf dit adres. Probeer het over een kwartier opnieuw.",
+            retry_after=IDENTITY_IP_WINDOW,
+        )
+    try:
+        return await _token(form, grant_type, db, settings, meta)
+    except IdentityError as exc:
+        if ip and _counts_as_failure(exc, grant_type):
+            IDENTITY_IP.fail(ip)
+        raise
+
+
+async def _token(form: Any, grant_type: str, db: Any, settings: Any, meta: Any) -> dict[str, Any]:
     client_id = _form_value(form, "client_id") or "web"
     svc = VaultAuthService(db, settings)
 

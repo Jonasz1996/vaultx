@@ -115,9 +115,15 @@ class IdentityError(Exception):
     """Fout in /identity: wordt als OAuth-fout (400) met Bitwarden-ErrorModel teruggegeven."""
 
     def __init__(
-        self, error: str, message: str, description: str | None = None, extra: dict | None = None
+        self,
+        error: str,
+        message: str,
+        description: str | None = None,
+        extra: dict | None = None,
+        retry_after: int | None = None,
     ) -> None:
         super().__init__(message)
+        self.retry_after = retry_after
         self.error = error
         self.message = message
         self.description = description or error

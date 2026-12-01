@@ -39,6 +39,7 @@ class BitwardenRoute(APIRoute):
                 return JSONResponse(
                     {**identity_error_json(exc.error, exc.description, exc.message), **exc.extra},
                     status_code=400,
+                    headers={"Retry-After": str(exc.retry_after)} if exc.retry_after else None,
                 )
             except VaultAuthError as exc:
                 return JSONResponse(
