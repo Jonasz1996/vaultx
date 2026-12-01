@@ -34,6 +34,7 @@ from app.models.vault import (
     VaultDevice,
     VaultFolder,
 )
+from app.models.vault_emergency import VaultEmergencyAccess
 from app.models.vault_org import (
     VaultCipherCollection,
     VaultCollection,
@@ -92,6 +93,7 @@ __all__ = [
     "VaultOrg",
     "VaultOrgKey",
     "VaultSend",
+    "VaultEmergencyAccess",
     "WebAuthnCredential",
     "VaultNote",
     "VaultNoteFile",

@@ -32,7 +32,7 @@ Volgorde: klein en meteen bruikbaar eerst, daarna de grotere Bitwarden-functies.
 23. [x] (#100) **Send**: tekst tijdelijk delen via een link, met vervaldatum, maximum aantal keer openen en
     optioneel wachtwoord; werkt ook vanuit de Bitwarden-apps. Bestanden later.
     Publieke pagina `/send`; migratie 0033.
-24. [ ] **Noodtoegang**: een vertrouwd persoon kan na een wachttijd je kluis bekijken of overnemen,
+24. [x] (#102) **Noodtoegang**: een vertrouwd persoon kan na een wachttijd je kluis bekijken (overnemen later),
     zoals bij Bitwarden.
 25. [x] (#101) **Wijzigingenlijst per versie** (`CHANGELOG.md`): per PR wat er nieuw is, welke migratie en
     wat te testen, zodat een update via ClusterForge voorspelbaar blijft.

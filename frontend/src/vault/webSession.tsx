@@ -8,7 +8,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import type { VaultStatus } from "../api/types";
 import { AUTO_LOCK_MINUTES } from "../notes/session";
-import { deriveLogin, openUserKey, type UnlockParams, type UserKey } from "./crypto";
+import { deriveLogin, openUserKey, wrapUserKeyFor, type UnlockParams, type UserKey } from "./crypto";
 import { forgetOrgKeys } from "./items";
 
 export class VaultApiError extends Error {
@@ -57,6 +57,8 @@ interface WebVaultState {
   lockReason: string | null;
   /** Controleert het master password lokaal (voor items met "master password opnieuw vragen"). */
   verifyMasterPassword: (masterPassword: string) => Promise<boolean>;
+  /** Noodtoegang: de user key versleutelen voor een publieke sleutel (vraagt het master password). */
+  wrapUserKey: (masterPassword: string, publicKeyB64: string) => Promise<string>;
   request: <T>(method: string, path: string, body?: unknown) => Promise<T>;
   /** Ruwe request met het access token (bijlagen). */
   fetchRaw: (path: string, init?: RequestInit) => Promise<Response>;
@@ -238,6 +240,12 @@ export function WebVaultProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const wrapUserKey = useCallback(async (masterPassword: string, publicKeyB64: string) => {
+    const s = sessionRef.current;
+    if (!s) throw new Error("De kluis is vergrendeld");
+    return wrapUserKeyFor(s.params, masterPassword, s.encUserKey, publicKeyB64);
+  }, []);
+
   const refreshAccess = useCallback(async (): Promise<string | null> => {
     const s = sessionRef.current;
     if (!s?.refresh) return null;
@@ -322,6 +330,7 @@ export function WebVaultProvider({ children }: { children: ReactNode }) {
         lock,
         lockReason,
         verifyMasterPassword,
+        wrapUserKey,
         request,
         fetchRaw,
       }}

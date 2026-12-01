@@ -234,6 +234,27 @@ bw send receive 'https://vaultx.jbogaert.be/#/send/<id>/<sleutel>' --password zo
 - Wil je Sends van buitenaf laten openen terwijl VaultX achter Authentik forward auth staat, laat
   dan `/send`, `/assets/`, `/identity/connect/token` en `/api/sends/access` zonder forward auth door.
 
+## Noodtoegang
+
+Voor als jou iets overkomt: een vertrouwd persoon (iemand met een eigen VaultX-kluis) kan na een
+wachttijd je kluis **bekijken**. Alles in de webkluis, *Mijn kluis > Items > Noodtoegang…*:
+
+1. **Toegang geven**: e-mailadres van die persoon, wachttijd (1 tot 30 dagen) en je master
+   password. Je browser versleutelt je user key met de publieke sleutel van die persoon; de
+   vingerafdruk (5 groepen van 4 tekens) kan je samen vergelijken.
+2. **Aanvragen**: de vertrouwde persoon kiest *Toegang aanvragen*. Bovenaan jouw kluis verschijnt
+   een melding met *Weigeren* en *Nu goedkeuren*. Doe je niets, dan gaat de aanvraag na de
+   wachttijd vanzelf door.
+3. **Bekijken**: daarna ziet die persoon je items (naam, gebruikersnaam, wachtwoord, website),
+   ontsleuteld in de eigen browser. Wijzigen kan niet.
+
+Je kan de toegang altijd **dichtzetten** (ook na goedkeuring) of **intrekken**. Elke stap staat in
+de audit (`vault.emergency.grant`, `request`, `approve`, `reject`, `view`, `revoke`). Reset de
+vertrouwde persoon de eigen kluis (nieuw sleutelpaar), dan zie je *opnieuw bevestigen*.
+
+Anders dan bij Bitwarden: geen *overnemen* (master password van de eigenaar vervangen) en geen
+e-mails; de meldingen staan in de webkluis. De Bitwarden-apps tonen noodtoegang niet.
+
 ## Wat de server ziet en bewaart
 
 | Gegeven | Hoe opgeslagen |
@@ -429,8 +450,8 @@ apparaten worden afgemeld.
 Bewust nog niet gebouwd, in deze volgorde voorgesteld:
 
 1. **Send voor bestanden** (tekst-Sends zijn er, zie hierboven).
-2. **Noodtoegang**. Gedeelde kluizen (organisaties en collecties, ook met bijlagen) zijn er,
-   zie hierboven.
+2. **Noodtoegang overnemen** (bekijken is er, zie hierboven). Gedeelde kluizen (organisaties en
+   collecties, ook met bijlagen) zijn er ook.
 3. Sleutelrotatie van de user key (de API-sleutel voor `bw login --apikey` is er, zie hierboven).
 4. Tweestapsverificatie via e-mail, Duo of Yubico OTP (die laatste vraagt de cloud-API van
    Yubico; een YubiKey werkt wel als FIDO2-sleutel, zie hierboven).

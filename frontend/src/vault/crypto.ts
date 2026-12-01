@@ -414,6 +414,33 @@ export async function wrapForPublicKey(publicKeyB64: string, raw: Uint8Array<Arr
   return "4." + toB64(await subtle().encrypt(RSA_OAEP, pub, raw));
 }
 
+/**
+ * De user key versleutelen voor een publieke sleutel (noodtoegang). De WebCrypto-sleutels van een
+ * open kluis zijn niet exporteerbaar, dus de ruwe user key komt opnieuw uit het master password;
+ * hij bestaat enkel even in het geheugen en wordt meteen gewist.
+ */
+export async function wrapUserKeyFor(
+  params: UnlockParams,
+  masterPassword: string,
+  encUserKey: string,
+  publicKeyB64: string,
+): Promise<string> {
+  const { masterKey } = await deriveLogin(params, masterPassword);
+  let raw: Uint8Array<ArrayBuffer> | null = null;
+  try {
+    try {
+      raw = await decryptType2(encUserKey, await stretchKey(masterKey));
+    } catch {
+      throw new Error("Fout master password");
+    }
+    if (raw.length !== 64) throw new Error("Onverwachte user key");
+    return await wrapForPublicKey(publicKeyB64, raw);
+  } finally {
+    masterKey.fill(0);
+    raw?.fill(0);
+  }
+}
+
 /** Een nieuwe organisatiesleutel: de ruwe bytes (om per lid te versleutelen) en de sleutel zelf. */
 export async function newOrgKey(): Promise<{ raw: Uint8Array<ArrayBuffer>; key: UserKey }> {
   const raw = crypto.getRandomValues(new Uint8Array(64));

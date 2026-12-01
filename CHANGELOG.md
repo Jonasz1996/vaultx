@@ -18,10 +18,11 @@ de nachtelijke `pg_dump` in `/var/backups/vaultx` op 157 is dan van vóór de up
 
 ## Nog niet op main (gestapelde PR's, mergen in deze volgorde)
 
-Migraties volgen elkaar op: 0019 → 0033. Een PR zonder migratie vraagt na de update niets extra.
+Migraties volgen elkaar op: 0019 → 0034. Een PR zonder migratie vraagt na de update niets extra.
 
 | PR | Wat | Migratie | Bij de update |
 |----|-----|----------|---------------|
+| #102 | **Noodtoegang**: een vertrouwd persoon kan na een wachttijd je kluis bekijken (enkel lezen) ([docs/bitwarden.md](docs/bitwarden.md#noodtoegang)) | 0034 | |
 | #101 | Deze wijzigingenlijst | | |
 | #100 | **Send**: tekst delen via een link, met wachtwoord, vervaldatum en maximum; publieke pagina `/send` ([docs/bitwarden.md](docs/bitwarden.md#send-tekst-delen-via-een-link)) | 0033 | Staat Authentik forward auth vóór VaultX: `/send`, `/identity/connect/token` en `/api/sends/access` doorlaten |
 | #99 | `bw login --apikey`: persoonlijke API-sleutel voor de Bitwarden-CLI | 0032 | |
