@@ -21,7 +21,7 @@ gebruiksgemak en de grotere functies.
     Bitwarden-app.
 30. [x] (#107) **Kluisoverzicht voor beheerders**: per gebruiker kluis actief, tweestapsverificatie,
     laatste sync, aantal apparaten (geen inhoud), zoals de admin-pagina van Vaultwarden.
-31. [ ] **Back-up controleren**: `python -m app.cli verify-backup <dump>` zet de nachtelijke dump
+31. [x] (#108) **Back-up controleren**: `python -m app.cli verify-backup <dump>` zet de nachtelijke dump
     in een tijdelijke database terug en draait `doctor` erop; geschikt voor een ClusterForge-taak.
 32. [ ] **Audit exporteren** (CSV) en een bewaartermijn instellen.
 33. [ ] **Webkluis sneller bedienen**: sneltoetsen (`/` zoeken, `n` nieuw, Esc) en kopieerknoppen

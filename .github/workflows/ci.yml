@@ -53,6 +53,11 @@ jobs:
           alembic downgrade base
           alembic upgrade head
           alembic check
+      - name: pg_dump/pg_restore in de versie van de server (verify-backup)
+        run: |
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y --no-install-recommends postgresql-client-18
+          pg_dump --version
       - run: pytest -q
 
   npm-e2e:
