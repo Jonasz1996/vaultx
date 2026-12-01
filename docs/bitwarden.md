@@ -392,7 +392,22 @@ kluis staan. Ter bescherming van je netwerk:
 - privé-adressen (192.168.x.x, 10.x, ...) enkel voor domeinen die VaultX kent uit
   je NPM-koppelingen of de catalogus, zodat je eigen apps toch een pictogram krijgen;
 - het adres wordt gecontroleerd vlak voor de verbinding, ook na een redirect;
-- geen SVG, maximaal 256 kB, 5 seconden; resultaten worden een week bewaard.
+- geen SVG, maximaal 256 kB, 5 seconden; resultaten worden een week bewaard (een gemist
+  pictogram een uur).
+
+**Eigen apps achter Authentik.** Staat er forward-auth voor een app, dan stuurt de domeinnaam
+door naar de loginpagina van Authentik. Daarom probeert VaultX voor apps uit NPM eerst het
+interne adres waar NPM naartoe doorstuurt (forward host en poort), en voor catalogus-apps met een
+eigen poort (bv. Proxmox op `:8006`) die URL. Op die interne adressen controleert VaultX het
+certificaat niet (vaak zelfondertekend); het haalt er enkel afbeeldingen op. Een eigen app die
+naar een andere host doorstuurt, krijgt nooit het pictogram van die andere host.
+
+**Geen pictogram** (of een IP-adres): VaultX geeft een neutraal grijs bolletje in plaats van een
+404.
+
+De foutmelding `insertBefore ... NotFoundError` in `bootstrap-autofill-overlay.js` komt uit het
+invulmenu van de Bitwarden-extensie zelf (een pagina die haar DOM vervangt terwijl het menu
+verschijnt); VaultX kan daar niets aan doen en het invullen werkt verder gewoon.
 
 `VAULTX_VAULT_ICONS=false` zet dit uit (de apps tonen dan een standaardicoon en
 VaultX maakt geen uitgaande verbindingen). De backend heeft wel uitgaande toegang
