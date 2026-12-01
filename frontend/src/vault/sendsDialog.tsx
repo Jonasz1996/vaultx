@@ -1,10 +1,11 @@
-/** Sends in de webkluis (backlog 29): tekst delen via een link, zonder Bitwarden-app. */
+/** Sends in de webkluis (backlog 29 en 36): tekst of een bestand delen via een link, zonder Bitwarden-app. */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { Badge, Empty, ErrorBox, Loading, Modal } from "../components/ui";
 import { formatDate } from "../format";
 import type { UserKey } from "./crypto";
-import { decryptSend, encryptNewSend, type RawSend, type SendView } from "./send";
+import { localPath } from "./items";
+import { decryptSend, encryptNewSend, encryptSendFile, type RawSend, type SendView } from "./send";
 import { useWebVault } from "./webSession";
 
 const SENDS_KEY = ["webvault", "sends"];
@@ -52,8 +53,8 @@ export function SendsDialog({ userKey, onClose }: { userKey: UserKey; onClose: (
   return (
     <Modal title="Sends" open onClose={onClose} wide>
       <p className="small muted">
-        Deel een wachtwoord of tekst met iemand zonder VaultX: die opent de link in de browser. De sleutel zit enkel in de
-        link, de server ziet de tekst nooit. Sends verdwijnen vanzelf na de gekozen tijd.
+        Deel een wachtwoord, tekst of bestand met iemand zonder VaultX: die opent de link in de browser. De sleutel zit
+        enkel in de link, de server ziet de inhoud nooit. Sends verdwijnen vanzelf na de gekozen tijd.
       </p>
       <NewSendForm
         userKey={userKey}
@@ -88,7 +89,14 @@ export function SendsDialog({ userKey, onClose }: { userKey: UserKey; onClose: (
             ) : (
             <li key={s.id} className="row wrap">
               <span>
-                <strong>{s.name}</strong> <Badge>{sendStatus(s)}</Badge>
+                <strong>{s.name}</strong>
+                {s.file && (
+                  <span className="muted small">
+                    {" "}
+                    📎 {s.file.name} ({s.file.sizeName})
+                  </span>
+                )}{" "}
+                <Badge>{sendStatus(s)}</Badge>
                 {s.hasPassword && <Badge tone="info">wachtwoord</Badge>}{" "}
                 <span className="muted small">weg op {formatDate(s.deletionDate)}</span>
               </span>
@@ -115,7 +123,9 @@ export function SendsDialog({ userKey, onClose }: { userKey: UserKey; onClose: (
 }
 
 function NewSendForm({ userKey, onCreated }: { userKey: UserKey; onCreated: (link: string) => void }) {
-  const { request } = useWebVault();
+  const { request, fetchRaw } = useWebVault();
+  const [kind, setKind] = useState<"text" | "file">("text");
+  const [file, setFile] = useState<File | null>(null);
   const [name, setName] = useState("");
   const [text, setText] = useState("");
   const [hidden, setHidden] = useState(false);
@@ -124,16 +134,44 @@ function NewSendForm({ userKey, onCreated }: { userKey: UserKey; onCreated: (lin
   const [days, setDays] = useState(7);
   const create = useMutation({
     mutationFn: async () => {
+      const data = kind === "file" && file ? new Uint8Array(await file.arrayBuffer()) : null;
       const body = await encryptNewSend(
-        { name, text, hidden, password, maxAccessCount: max ? Number(max) : null, deleteInDays: days, hideEmail: false },
+        {
+          name,
+          text,
+          hidden,
+          password,
+          maxAccessCount: max ? Number(max) : null,
+          deleteInDays: days,
+          hideEmail: false,
+          file: data && file ? { name: file.name, data } : null,
+        },
         userKey,
       );
-      const raw = await request<RawSend>("POST", "/api/sends", body);
-      return (await decryptSend(raw, userKey, window.location.origin)).link;
+      if (!data) {
+        const raw = await request<RawSend>("POST", "/api/sends", body);
+        return (await decryptSend(raw, userKey, window.location.origin)).link;
+      }
+      const enc = await encryptSendFile(body, userKey, data);
+      const res = await request<{ url: string; sendResponse: RawSend }>("POST", "/api/sends/file/v2", {
+        ...body,
+        fileLength: enc.length,
+      });
+      const form = new FormData();
+      form.append("data", new Blob([enc]), (body.file as { fileName: string }).fileName);
+      const up = await fetchRaw(localPath(res.url), { method: "POST", body: form });
+      if (!up.ok) {
+        // Half aangemaakt: weer weg, zoals de Bitwarden-apps doen.
+        await request("DELETE", `/api/sends/${res.sendResponse.id}`).catch(() => {});
+        const err = await up.json().catch(() => ({}));
+        throw new Error((err as { message?: string }).message ?? "Uploaden mislukt");
+      }
+      return (await decryptSend(res.sendResponse, userKey, window.location.origin)).link;
     },
     onSuccess: (link) => {
       setName("");
       setText("");
+      setFile(null);
       setPassword("");
       setMax("");
       setHidden(false);
@@ -142,7 +180,7 @@ function NewSendForm({ userKey, onCreated }: { userKey: UserKey; onCreated: (lin
   });
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (name && text) create.mutate();
+    if (name && (kind === "file" ? file : text)) create.mutate();
   };
   return (
     <form className="stack send-form" onSubmit={submit}>
@@ -151,10 +189,26 @@ function NewSendForm({ userKey, onCreated }: { userKey: UserKey; onCreated: (lin
         Naam
         <input value={name} onChange={(e) => setName(e.target.value)} maxLength={200} required />
       </label>
-      <label>
-        Tekst
-        <textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} required />
-      </label>
+      <div className="row" role="radiogroup" aria-label="Soort Send">
+        <label className="check">
+          <input type="radio" name="send-kind" checked={kind === "text"} onChange={() => setKind("text")} /> Tekst delen
+        </label>
+        <label className="check">
+          <input type="radio" name="send-kind" checked={kind === "file"} onChange={() => setKind("file")} /> Bestand delen
+        </label>
+      </div>
+      {kind === "text" ? (
+        <label>
+          Tekst
+          <textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} required />
+        </label>
+      ) : (
+        <label>
+          Bestand
+          <input type="file" aria-label="Bestand om te delen" onChange={(e) => setFile(e.target.files?.[0] ?? null)} required />
+          <span className="muted small">Wordt in je browser versleuteld; telt mee in je opslag voor bijlagen.</span>
+        </label>
+      )}
       <div className="row wrap">
         <label>
           Verwijderen na
@@ -175,11 +229,14 @@ function NewSendForm({ userKey, onCreated }: { userKey: UserKey; onCreated: (lin
           <input type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
         </label>
       </div>
-      <label className="row">
-        <input type="checkbox" checked={hidden} onChange={(e) => setHidden(e.target.checked)} /> Tekst pas tonen na een klik
-      </label>
+      {kind === "text" && (
+        <label className="row">
+          <input type="checkbox" checked={hidden} onChange={(e) => setHidden(e.target.checked)} /> Tekst pas tonen na een
+          klik
+        </label>
+      )}
       <div>
-        <button className="btn btn-primary" disabled={create.isPending || !name || !text}>
+        <button className="btn btn-primary" disabled={create.isPending || !name || (kind === "file" ? !file : !text)}>
           {create.isPending ? "Bezig…" : "Send maken"}
         </button>
       </div>

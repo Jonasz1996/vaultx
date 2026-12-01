@@ -226,18 +226,21 @@ tot `bw unlock` met het master password. Foute pogingen tellen mee voor de tijde
 en elke login staat in het auditlog (`vault.login`, methode `api_key`). VaultX bewaart de sleutel
 versleuteld met de serversleutel.
 
-## Send: tekst delen via een link
+## Send: tekst of bestand delen via een link
 
 Een wachtwoord of wifi-code doorgeven aan iemand zonder VaultX-account: maak een **Send** in de
 Bitwarden-extensie, de desktop- of mobiele app, of met de CLI. De ontvanger opent de link in de
 browser (een publieke pagina van VaultX, zonder in te loggen) of met `bw send receive`.
 
 Ook zonder app: in de webkluis (**Mijn kluis > Items**, knop **Sends…** onderaan links) maak je een
-tekst-Send, kopieer je de link en verwijder je Sends. Bestand-Sends kan je daar (nog) niet maken.
+tekst- of bestand-Send, kopieer je de link en verwijder je Sends. Het bestand wordt in je browser
+versleuteld voor het vertrekt.
 
 ```bash
 bw send -n "Wifi gasten" --maxAccessCount 3 --deleteInDays 2 --password zomer "wifi-geheim-2026"
 bw send receive 'https://vaultx.jbogaert.be/#/send/<id>/<sleutel>' --password zomer
+bw send -n "Offerte" --deleteInDays 7 -f offerte.pdf          # bestand delen
+bw send receive '<link>' --output ./offerte.pdf
 ```
 
 - **Versleuteld**: de tekst is versleuteld met een sleutel die enkel in het #-deel van de link
@@ -250,10 +253,19 @@ bw send receive 'https://vaultx.jbogaert.be/#/send/<id>/<sleutel>' --password zo
   ongeldig.
 - **Audit**: `vault.send.create`, `update`, `remove_password`, `delete` en elke opening
   (`vault.send.access`, met IP-adres van de ontvanger).
-- **Niet (nog)**: bestanden via Send (gebruik een bijlage in een gedeelde kluis) en
-  e-mailverificatie van de ontvanger (VaultX verstuurt geen mail).
+- **Bestanden**: zelfde opslag en grenzen als bijlagen (`VAULTX_VAULT_ATTACHMENT_MAX_MB` per
+  bestand; samen met je bijlagen binnen `VAULTX_VAULT_ATTACHMENT_STORAGE_MB`). De server bewaart
+  enkel versleutelde bytes en een versleutelde bestandsnaam. Een Send waarvan het uploaden niet
+  binnen het uur afgerond is, ruimt VaultX op. Elke download telt als een keer openen
+  (`vault.send.access`); de downloadlink zelf is een paar minuten geldig.
+- **Uploadgrootte in nginx**: de meegeleverde nginx-config laat voor `/api/sends/<id>/file/`
+  dezelfde 110 MB toe als voor bijlagen. Draait VaultX via ClusterForge met een eigen
+  nginx-template, zet daar dezelfde regel (zie [clusterforge.md](clusterforge.md)), anders krijg
+  je bij grote bestanden *413*.
+- **Niet (nog)**: e-mailverificatie van de ontvanger (VaultX verstuurt geen mail).
 - Wil je Sends van buitenaf laten openen terwijl VaultX achter Authentik forward auth staat, laat
-  dan `/send`, `/assets/`, `/identity/connect/token` en `/api/sends/access` zonder forward auth door.
+  dan `/send`, `/assets/`, `/identity/connect/token`, `/api/sends/access` en
+  `/api/sends/<id>/<bestand>/download` zonder forward auth door.
 
 ## Noodtoegang
 
@@ -488,14 +500,13 @@ apparaten worden afgemeld.
 
 Bewust nog niet gebouwd, in deze volgorde voorgesteld:
 
-1. **Send voor bestanden** (tekst-Sends zijn er, zie hierboven).
-2. **Noodtoegang overnemen** (bekijken is er, zie hierboven). Gedeelde kluizen (organisaties en
+1. **Noodtoegang overnemen** (bekijken is er, zie hierboven). Gedeelde kluizen (organisaties en
    collecties, ook met bijlagen) zijn er ook.
-3. Sleutelrotatie van de user key (de API-sleutel voor `bw login --apikey` is er, zie hierboven).
-4. Tweestapsverificatie via e-mail, Duo of Yubico OTP (die laatste vraagt de cloud-API van
+2. Sleutelrotatie van de user key (de API-sleutel voor `bw login --apikey` is er, zie hierboven).
+3. Tweestapsverificatie via e-mail, Duo of Yubico OTP (die laatste vraagt de cloud-API van
    Yubico; een YubiKey werkt wel als FIDO2-sleutel, zie hierboven).
-5. Live meldingen op iPhone en Android (vereist de pushrelay van Bitwarden).
-6. Bitwarden-**v2-accounts** (COSE, signing keys, security state): het datamodel
+4. Live meldingen op iPhone en Android (vereist de pushrelay van Bitwarden).
+5. Bitwarden-**v2-accounts** (COSE, signing keys, security state): het datamodel
    heeft er al een kolom voor, de endpoints nog niet.
 
 ## Compatibiliteit bijhouden
@@ -525,7 +536,8 @@ terugzetten, verwijderen, verplaatsen, ook in bulk), `/api/ciphers/import`,
 `/api/ciphers/{id}/attachment/...` (v2, upload, download, renew, verwijderen),
 `/api/folders`, `/api/sends` (lijst, maken, wijzigen, `remove-password`, verwijderen),
 `/api/sends/access` (openen met een token uit `grant_type=send_access`, en het oude
-`/api/sends/access/{id}`), `/icons/{domein}/icon.png` en de WebSocket `/notifications/hub`
+`/api/sends/access/{id}`), bestand-Sends (`/api/sends/file/v2`, uploaden en vernieuwen op
+`/api/sends/{id}/file/{fileId}`, ophalen via `/api/sends/access/file/{fileId}`), `/icons/{domein}/icon.png` en de WebSocket `/notifications/hub`
 (SignalR, MessagePack of JSON; `POST /notifications/hub/negotiate`).
 
 VaultX-eigen API voor de webinterface: `GET/POST /api/v1/me/vault`,

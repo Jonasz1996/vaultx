@@ -218,7 +218,31 @@ def main() -> None:
             expect(row.get_by_text("op", exact=True)).to_be_visible(timeout=30_000)
             row.get_by_role("button", name="Router admin verwijderen").click()
             expect(dialog.get_by_text("Router admin")).to_have_count(0, timeout=30_000)
-            step("OK: Sends openen in de browser werkt, met wachtwoord en maximum")
+
+            step("Jonas deelt een bestand via de webkluis; de bezoeker downloadt het ontsleuteld")
+            dialog.get_by_label("Naam", exact=True).fill("Offerte")
+            dialog.get_by_label("Bestand delen").check()
+            dialog.get_by_label("Bestand om te delen").set_input_files(
+                files=[{"name": "offerte.txt", "mimeType": "text/plain", "buffer": b"offerte 2026: 1234 euro"}]
+            )
+            dialog.get_by_role("button", name="Send maken").click()
+            file_link = dialog.get_by_label("Link van de nieuwe Send").input_value(timeout=30_000)
+            expect(dialog.get_by_text("offerte.txt")).to_be_visible(timeout=30_000)
+            shot(owner_page, "06-bestand-send")
+            page.goto("about:blank")  # nieuwe pagina, geen hash-wissel binnen dezelfde
+            page.goto(file_link)
+            expect(page.get_by_text("offerte.txt")).to_be_visible(timeout=15_000)
+            with page.expect_download() as dl:
+                page.get_by_role("button", name="Downloaden").click()
+            download = dl.value
+            assert download.suggested_filename == "offerte.txt", download.suggested_filename
+            with open(download.path(), "rb") as fh:
+                assert fh.read() == b"offerte 2026: 1234 euro"
+            shot(page, "07-bestand-gedownload")
+            sends = httpx.get(f"{api}/api/sends", headers=jonas.headers).json()["data"]
+            offerte = next(s for s in sends if s["type"] == 1)
+            assert offerte["accessCount"] == 1, offerte
+            step("OK: Sends openen in de browser werkt, met wachtwoord, maximum en bestanden")
             browser.close()
     finally:
         backend.terminate()

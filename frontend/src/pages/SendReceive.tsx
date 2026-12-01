@@ -1,5 +1,16 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { openSend, parseSendHash, SendError, type OpenedSend } from "../vault/send";
+import { downloadSendFile, openSend, parseSendHash, SendError, type OpenedSend } from "../vault/send";
+
+function saveFile(name: string, data: Uint8Array<ArrayBuffer>) {
+  const url = URL.createObjectURL(new Blob([data], { type: "application/octet-stream" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
 
 /** Publieke pagina voor een Send-link (`/#/send/<id>/<sleutel>`): openen zonder account. */
 export function SendReceivePage() {
@@ -11,6 +22,7 @@ export function SendReceivePage() {
   const [pending, setPending] = useState(true);
   const [shown, setShown] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [downloaded, setDownloaded] = useState(false);
 
   const attempt = async (pw: string | null) => {
     if (!link) return;
@@ -41,6 +53,21 @@ export function SendReceivePage() {
     if (password) void attempt(password);
   };
 
+  const download = async () => {
+    if (!send || !link) return;
+    setPending(true);
+    setError(null);
+    try {
+      const file = await downloadSendFile(link, send);
+      saveFile(file.name, file.data);
+      setDownloaded(true);
+    } catch (err) {
+      setError(err instanceof SendError ? err : new SendError("Het bestand kon niet opgehaald worden.", "other"));
+    } finally {
+      setPending(false);
+    }
+  };
+
   const copy = async () => {
     if (!send) return;
     await navigator.clipboard.writeText(send.text);
@@ -52,7 +79,7 @@ export function SendReceivePage() {
     <div className="login">
       <div className="login-card send-card">
         <img src="/favicon.svg" alt="" width={48} height={48} />
-        <h1>{send ? send.name : "Gedeelde tekst"}</h1>
+        <h1>{send ? send.name : "Gedeelde Send"}</h1>
         {!link && <p className="error-box">Deze link is onvolledig. Kopieer de volledige link, met alles na het #-teken.</p>}
         {link && pending && !send && (
           <p className="muted" role="status">
@@ -81,7 +108,24 @@ export function SendReceivePage() {
             </button>
           </form>
         )}
-        {send && (
+        {send?.file && (
+          <>
+            {send.creator && <p className="muted small">Gedeeld door {send.creator}</p>}
+            <p className="send-file">
+              <strong>{send.file.name}</strong> <span className="muted">({send.file.sizeName})</span>
+            </p>
+            <div className="send-actions">
+              <button className="btn btn-primary" disabled={pending} onClick={() => void download()}>
+                {downloaded ? "Opnieuw downloaden" : "Downloaden"}
+              </button>
+            </div>
+            {downloaded && <p className="muted small" role="status">Gedownload en ontsleuteld in je browser.</p>}
+            {send.expirationDate && (
+              <p className="muted small">Verloopt op {new Date(send.expirationDate).toLocaleString("nl-BE")}</p>
+            )}
+          </>
+        )}
+        {send && !send.file && (
           <>
             {send.creator && <p className="muted small">Gedeeld door {send.creator}</p>}
             <textarea
@@ -107,7 +151,8 @@ export function SendReceivePage() {
           </>
         )}
         <p className="muted small">
-          De tekst is versleuteld; de sleutel zit enkel in de link en komt nooit bij de server.
+          {send?.file ? "Het bestand" : "De tekst"} is versleuteld; de sleutel zit enkel in de link en komt nooit bij
+          de server.
         </p>
       </div>
     </div>
