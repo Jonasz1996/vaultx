@@ -1,4 +1,5 @@
-"""SSO stap 4: van buitenaf enkel Authentik; wachtwoord- en LDAP-login enkel op het thuisnetwerk."""
+"""Strenge modus (VAULTX_PASSWORD_LOGIN_LAN_ONLY=true, de oude SSO stap 4): van buitenaf enkel
+Authentik. De standaard (wachtwoord van buitenaf met tweede stap) staat in test_external_login.py."""
 
 from __future__ import annotations
 
@@ -19,6 +20,7 @@ NPM = "192.168.115.10"
 def _public(admin, monkeypatch):
     # Na het aanmelden van admin (dat loopt via het testadres): VaultX staat nu op een domeinnaam.
     monkeypatch.setattr(get_settings(), "public_url", OUTSIDE)
+    monkeypatch.setattr(get_settings(), "password_login_lan_only", True)
     ATTEMPTS.reset()
 
 
@@ -96,12 +98,14 @@ async def test_ldap_login_lan_only(admin, make_client, fake_authentik, fake_ldap
     assert (await _ldap(lan, "jonas", "authentik-wachtwoord")).status_code == 200
 
 
-async def test_can_be_switched_off(admin, make_client, monkeypatch):
+async def test_default_allows_outside_with_second_step_only(admin, make_client, monkeypatch):
     await create(admin)
     monkeypatch.setattr(get_settings(), "password_login_lan_only", False)
     c = await make_client(OUTSIDE)
-    assert (await c.get("/auth/methods")).json()["password"]
-    assert (await pw_login(c, "carol")).status_code == 200
+    m = (await c.get("/auth/methods")).json()
+    assert m["password"] and m["mfa_outside"] and not m["lan_only"] and not m["auto_redirect"]
+    r = await pw_login(c, "carol")
+    assert r.status_code == 403 and "tweede stap" in r.json()["detail"]
 
 
 async def test_extra_origin_domain_is_not_lan(admin, make_client, monkeypatch):

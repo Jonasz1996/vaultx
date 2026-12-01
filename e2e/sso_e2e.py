@@ -236,6 +236,7 @@ def main() -> None:
             page.goto(f"{vx.ui}/vault")
             expect(page).to_have_url(f"{vx.ui}/login?stil=1&next=%2Fvault", timeout=30000)
             expect(page.get_by_role("link", name="Inloggen met Authentik")).to_be_visible()
+            page.get_by_role("button", name="Inloggen zonder Authentik").click()
             expect(page.get_by_label("Gebruikersnaam of e-mail")).to_be_visible()
             assert not stages, f"de stille poging mag geen Authentik-scherm tonen: {stages}"
             page.wait_for_timeout(1500)

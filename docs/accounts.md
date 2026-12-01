@@ -7,7 +7,8 @@ Authentik even niet bereikbaar is.
 ## Hoe het werkt
 
 - **Authentik is een toevoeging, geen omzetting.** Je gewone login (e-mail of gebruikersnaam,
-  wachtwoord en tweede stap) blijft altijd werken, ook als Authentik plat ligt. Een ander
+  wachtwoord en tweede stap) blijft altijd werken, ook als Authentik plat ligt en ook van
+  buitenaf (daar met verplichte tweede stap en een ntfy-melding, zie [lan-login.md](lan-login.md)). Een ander
   Authentik-account (bv. akadmin) koppel je aan je account in plaats van er een nieuw account
   mee te maken ([authentik.md](authentik.md#meerdere-authentik-accounts-één-vaultx-account)).
 

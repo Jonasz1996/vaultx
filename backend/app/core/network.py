@@ -1,7 +1,8 @@
 """Thuisnetwerk of van buitenaf? (SSO stap 4)
 
-Van buitenaf komt VaultX enkel binnen via NPM op een domeinnaam (vaultx.jbogaert.be). Daar kan
-je enkel via Authentik inloggen; een wachtwoord of LDAP-login kan alleen op het thuisnetwerk.
+Van buitenaf komt VaultX enkel binnen via NPM op een domeinnaam (vaultx.jbogaert.be). Daar vraagt
+een wachtwoordlogin altijd een tweede stap; LDAP-login kan alleen op het thuisnetwerk. In de
+strenge modus (VAULTX_PASSWORD_LOGIN_LAN_ONLY=true) kan je van buitenaf enkel via Authentik in.
 
 Een request geldt als thuisnetwerk als:
 
@@ -72,9 +73,13 @@ def real_client_ip(request: Request, settings: Settings) -> IPAddress | None:
 
 
 def from_outside(request: Request, settings: Settings) -> bool:
-    """True als deze request niet van het thuisnetwerk komt (en dat ertoe doet)."""
-    if not settings.password_login_lan_only:
-        return False
+    """True als wachtwoord- en LDAP-login hier geweigerd worden: enkel in de strenge modus
+    (VAULTX_PASSWORD_LOGIN_LAN_ONLY=true) en van buitenaf."""
+    return settings.password_login_lan_only and is_external(request, settings)
+
+
+def is_external(request: Request, settings: Settings) -> bool:
+    """True als deze request niet van het thuisnetwerk komt."""
     if lan_host(request.url.hostname):
         return False
     # Bewust niet VAULTX_EXTRA_ORIGINS: daar kan ook een publiek adres in staan.

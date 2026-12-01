@@ -22,7 +22,13 @@ from starlette.concurrency import run_in_threadpool
 
 from app.core.config import Settings
 from app.core.context import RequestMeta
-from app.core.errors import AuthenticationError, InvalidOperationError, NotFoundError, TooManyAttemptsError
+from app.core.errors import (
+    AuthenticationError,
+    InvalidOperationError,
+    NotFoundError,
+    PermissionDeniedError,
+    TooManyAttemptsError,
+)
 from app.core.security import (
     dummy_password_hash,
     hash_password,
@@ -55,6 +61,12 @@ TEMPORARY_CHANGE_SECONDS = 900
 TEMPORARY_PASSWORD_MINUTES = 60
 # Geen tekens die op elkaar lijken (0/O, 1/l/I): het wachtwoord wordt overgetypt.
 _TEMP_ALPHABET = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+
+
+MFA_REQUIRED_OUTSIDE = (
+    "Van buitenaf vraagt VaultX na je wachtwoord altijd een tweede stap. Stel op je accountpagina een "
+    "authenticator-app of beveiligingssleutel in (thuis, of na een login via Authentik)."
+)
 
 
 @dataclass(slots=True)
@@ -167,7 +179,7 @@ class PasswordLoginService:
         return hash_token(user.password_hash or "")[:16]
 
     async def login(
-        self, login: str, password: str, meta: RequestMeta
+        self, login: str, password: str, meta: RequestMeta, *, external: bool = False
     ) -> User | SecondStep | PasswordChangeRequired:
         """Wachtwoord controleren. Zonder sleutels: de ingelogde gebruiker; met sleutels: een
         tweede stap (nog geen sessie, geen geslaagde login in de auditlog). Met een tijdelijk
@@ -188,7 +200,13 @@ class PasswordLoginService:
         creds = await WebAuthnService(self.db, self.settings).credentials(user.id, SCOPE_LOGIN)
         has_totp = user.login_totp_secret is not None
         if not creds and not has_totp:
-            await self._finish(user, Actor.for_user(user, meta), password)
+            if external and self.settings.external_login_require_mfa:
+                # Van buitenaf nooit met enkel een wachtwoord (Jonas, 1/12).
+                await self._deny(
+                    user, Actor.for_user(user, meta), "denied", "van buitenaf: tweede stap verplicht"
+                )
+                raise PermissionDeniedError(MFA_REQUIRED_OUTSIDE)
+            await self._finish(user, Actor.for_user(user, meta), password, external=external)
             return user
         await self.db.commit()
         ticket = self._tickets().dumps({"u": str(user.id), "p": self._password_mark(user)})
@@ -207,6 +225,7 @@ class PasswordLoginService:
         security_key: str | None = None,
         recovery_code: str | None = None,
         code: str | None = None,
+        external: bool = False,
     ) -> User:
         """Tweede stap na het wachtwoord: een gekoppelde sleutel, een code uit de authenticator-app
         of de herstelcode. Een fout
@@ -267,7 +286,7 @@ class PasswordLoginService:
                 if code
                 else "De herstelcode klopt niet"
             )
-        await self._finish(user, actor, None, second_step=via)
+        await self._finish(user, actor, None, second_step=via, external=external)
         return user
 
     async def change_temporary(self, ticket: str, new_password: str, meta: RequestMeta) -> User:
@@ -351,7 +370,13 @@ class PasswordLoginService:
         return user
 
     async def _finish(
-        self, user: User, actor: Actor, password: str | None, *, second_step: str | None = None
+        self,
+        user: User,
+        actor: Actor,
+        password: str | None,
+        *,
+        second_step: str | None = None,
+        external: bool = False,
     ) -> None:
         user.failed_logins = 0
         user.locked_until = None
@@ -361,6 +386,8 @@ class PasswordLoginService:
         details: dict[str, Any] = {"method": "password", "is_admin": user.is_admin}
         if second_step:
             details["second_step"] = second_step
+        if external:
+            details["van_buitenaf"] = True
         await self.audit.record("auth.login", actor, target_type="user", target_id=user.id, details=details)
 
     async def _deny(

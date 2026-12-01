@@ -97,9 +97,15 @@ class Settings(BaseSettings):
     # Na zoveel foute wachtwoorden na elkaar is wachtwoordlogin voor dat account even vergrendeld.
     local_login_max_failed: int = Field(5, ge=1)
     local_login_lockout_minutes: int = Field(15, ge=1)
-    # SSO stap 4: van buitenaf (via NPM op een domeinnaam) enkel Authentik; inloggen met een
-    # wachtwoord of via LDAP enkel op het thuisnetwerk. Zie docs/lan-login.md.
-    password_login_lan_only: bool = True
+    # Authentik is een toevoeging (Jonas, 1/12): je VaultX-wachtwoord werkt ook van buitenaf, maar
+    # daar altijd met een tweede stap, een limiet per IP en een ntfy-melding. Zie docs/lan-login.md.
+    # true = strenger (oude SSO stap 4): van buitenaf enkel Authentik.
+    password_login_lan_only: bool = False
+    # Van buitenaf: wachtwoordlogin enkel met een tweede stap (authenticator-app of sleutel).
+    external_login_require_mfa: bool = True
+    # Van buitenaf: na zoveel mislukte logins vanaf één IP binnen het venster even geen pogingen.
+    external_login_max_failed_per_ip: int = Field(10, ge=1)
+    external_login_window_minutes: int = Field(15, ge=1)
     # Punt 5 (30/11): een browser die de webapp over plain http op een IP-adres opent (bv.
     # http://192.168.115.160) gaat naar de https-domeinnaam van VAULTX_PUBLIC_URL. Enkel de pagina's;
     # de API en de Bitwarden-apps niet. /login?lokaal=1 blijft over http werken (noodtoegang).
