@@ -28,7 +28,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 62. [ ] **Dataview-lite in Notities**: een ```` ```dataview ```` blok met `LIST`/`TABLE ... FROM #tag
     WHERE ... SORT` wordt in de webinterface getoond (alleen lezen), zodat notities uit Obsidian er ook
     in VaultX bruikbaar uitzien.
-63. [~] (#152 blokverwijzingen) **Obsidian-syntaxis in de webinterface nakijken**: callouts, `![[insluiten]]`, blokverwijzingen
+63. [x] (#152 blokverwijzingen, #161 inline voetnoten, regeleinden, [/] en [-], insluiten zonder eigenschappen) **Obsidian-syntaxis in de webinterface nakijken**: callouts, `![[insluiten]]`, blokverwijzingen
     `^id`, `==markeren==`, `%%commentaar%%`, frontmatter-eigenschappen; wat ontbreekt, toevoegen met tests.
 64. [x] (#73) **Obsidian Tasks-syntaxis**: taken met `📅`, `⏳`, `🔁`, prioriteiten en `✅ datum` in de takenlijst
     van VaultX (#73) lezen en schrijven zoals de Tasks-plugin, zodat beide kanten dezelfde taken tonen.

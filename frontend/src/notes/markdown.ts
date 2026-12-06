@@ -136,7 +136,9 @@ function embedHtml(inner: string, ctx: RenderContext): string {
   if (!note) return linkHtml(inner, ctx);
   const trail = ctx.trail ?? [];
   if ((ctx.depth ?? 0) >= 2 || trail.includes(note.id)) return linkHtml(inner, ctx);
-  const src = heading ? sectionOf(note.body, heading) : note.body;
+  // Eigenschappen (frontmatter) horen niet in de ingesloten tekst, zoals in Obsidian.
+  const own = splitFrontmatter(note.body).content;
+  const src = heading ? sectionOf(own, heading) : own;
   const body = renderBody(src ?? `*Kop "${heading}" niet gevonden.*`, {
     ...ctx,
     depth: (ctx.depth ?? 0) + 1,
@@ -208,7 +210,7 @@ function codeHtml(text: string, lang: string | undefined, ctx: RenderContext): s
 
 function makeMarked(ctx: RenderContext): Marked {
   let task = 0;
-  const m = new Marked({ gfm: true, breaks: false });
+  const m = new Marked({ gfm: true, breaks: true });
   m.use(markedFootnote({ description: "Voetnoten", prefixId: "voetnoot-" }));
   m.use({
     extensions: [
@@ -335,7 +337,7 @@ function makeMarked(ctx: RenderContext): Marked {
       },
       blockquote({ tokens }) {
         const inner = this.parser.parse(tokens);
-        const c = /^<p>\[!([A-Za-z-]+)\]([+-]?)[ \t]*([^\n<]*)(?:\n|<\/p>\n?)/.exec(inner);
+        const c = /^<p>\[!([A-Za-z-]+)\]([+-]?)[ \t]*([^\n<]*)(?:<br>\n?|\n|<\/p>\n?)/.exec(inner);
         if (!c) return `<blockquote>\n${inner}</blockquote>\n`;
         const type = c[1].toLowerCase();
         // c[3] komt uit HTML die marked al ontsnapt heeft: niet nog eens esc() (anders "Q&amp;A").
@@ -370,10 +372,43 @@ function blockAnchors(content: string): string {
     .join("\n");
 }
 
+/**
+ * Inline voetnoten van Obsidian (`tekst^[uitleg]`) worden gewone voetnoten (`[^vx-1]` met de
+ * definitie onderaan), zodat marked-footnote ze nummert. Niet in code.
+ */
+function inlineFootnotes(content: string): string {
+  const masked = maskCode(content);
+  const re = /\^\[([^\]\n]+)\]/g;
+  const defs: string[] = [];
+  let out = "";
+  let last = 0;
+  for (const m of masked.matchAll(re)) {
+    const at = m.index ?? 0;
+    const n = defs.length + 1;
+    defs.push(`[^vx-${n}]: ${content.slice(at + 2, at + m[0].length - 1)}`);
+    out += content.slice(last, at) + `[^vx-${n}]`;
+    last = at + m[0].length;
+  }
+  if (!defs.length) return content;
+  return `${out}${content.slice(last)}\n\n${defs.join("\n")}\n`;
+}
+
+/** Takenstatussen van Obsidian Tasks: `[/]` bezig, `[-]` geannuleerd (alleen weergave). */
+function taskStatuses(html: string): string {
+  return html.replace(/<li>(\s*<p>)?\[([/-])\]\s/g, (_all, p: string | undefined, mark: string) => {
+    const cancelled = mark === "-";
+    const label = cancelled ? "geannuleerd" : "bezig";
+    return (
+      `<li class="task-status ${cancelled ? "task-cancelled" : "task-progress"}">${p ?? ""}` +
+      `<input type="checkbox" disabled${cancelled ? " checked" : ""} aria-label="${label}" title="${label}"> `
+    );
+  });
+}
+
 /** Rendert notitietekst (zonder eigenschappen) naar veilige HTML. */
 export function renderBody(content: string, ctx: RenderContext): string {
-  const withoutComments = blockAnchors(content.replace(/%%[\s\S]*?%%/g, ""));
-  const html = makeMarked(ctx).parse(withoutComments, { async: false }) as string;
+  const withoutComments = inlineFootnotes(blockAnchors(content.replace(/%%[\s\S]*?%%/g, "")));
+  const html = taskStatuses(makeMarked(ctx).parse(withoutComments, { async: false }) as string);
   return DOMPurify.sanitize(html, {
     ADD_ATTR: ["target", "tabindex", "encoding", "displaystyle", "mathvariant", "stretchy", "fence", "separator", "lspace", "rspace", "accent", "columnalign"],
     ADD_TAGS: ["details", "summary"],

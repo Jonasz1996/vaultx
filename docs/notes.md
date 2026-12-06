@@ -46,8 +46,8 @@ sleutel van je kluis.
 | Hernoemen | Een titel wijzigen past `[[links]]` in andere notities automatisch aan |
 | Tags | `#tag`, geneste tags `#infra/proxmox`, of `tags: [a, b]` in de eigenschappen. Klik op een tag om te zoeken. |
 | Eigenschappen | YAML-frontmatter tussen `---`-regels; `aliases` telt mee voor links |
-| Opmaak | GitHub-Markdown (tabellen, ~~doorhalen~~, taken), `==markeren==`, `%%commentaar%%`, callouts `> [!note]`, `> [!warning]-` (dichtgeklapt), voetnoten `[^1]`, wiskunde `$E=mc^2$` en `$$…$$` (KaTeX, als MathML), Mermaid-diagrammen in een ` ```mermaid `-blok, code-kleuren met een kopieerknop |
-| Taken | `- [ ] taak`; afvinken kan in de leesweergave. Datums, prioriteit en herhaling zoals de Obsidian-plugin Tasks, zie [Taken](#taken). |
+| Opmaak | GitHub-Markdown (tabellen, ~~doorhalen~~, taken), `==markeren==`, `%%commentaar%%`, callouts `> [!note]`, `> [!warning]-` (dichtgeklapt), voetnoten `[^1]`, wiskunde `$E=mc^2$` en `$$…$$` (KaTeX, als MathML), Mermaid-diagrammen in een ` ```mermaid `-blok, code-kleuren met een kopieerknop. Inline voetnoten `tekst^[uitleg]`. Een enkel regeleinde blijft een regeleinde, zoals in Obsidian. |
+| Taken | `- [ ] taak`; afvinken kan in de leesweergave. Datums, prioriteit en herhaling zoals de Obsidian-plugin Tasks, zie [Taken](#taken). Statussen `[/]` (bezig) en `[-]` (geannuleerd) worden getoond; afvinken kan enkel bij `[ ]` en `[x]`. |
 | Geheim | `\|\|pincode\|\|` blijft wazig tot je erop klikt (handig bij schermdelen) |
 | Zoeken | Links boven: woorden, `"exacte zin"`, `#tag`, `map:Runbooks`, `-uitsluiten` |
 | Snelkiezer | Ctrl+O of Ctrl+K: notitie openen of aanmaken |
