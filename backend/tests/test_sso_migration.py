@@ -373,3 +373,17 @@ async def test_forward_auth_app_with_native_oidc_still_offers_oidc(admin, fake_n
     rows = {i["kind"]: i for i in (await admin.get("/api/v1/sso-migration")).json()["items"]}
     assert rows["homepage"]["double_login"] == ["homepage.domain.be"]
     assert rows["uptime-kuma"]["double_login"] == []
+
+
+def test_wger_and_rustdesk_are_recognised():
+    """Backlog 80: open punten uit Jonas' SSO-documentatie."""
+    from app.models import Application
+    from app.services.sso_recipes import recipe_for
+
+    wger = Application(name="Wger", url="https://wger.example.org")
+    kind, r = recipe_for(wger)
+    assert kind == "wger" and r.method == "forward_auth"
+    assert any("AUTH_PROXY_HEADER=HTTP_X_AUTHENTIK_USERNAME" in s for s in r.app_steps)
+    desk = Application(name="Remote", url="https://hbbs.example.org")
+    kind, r = recipe_for(desk)
+    assert kind == "rustdesk" and r.method == "keep_local" and "Server Pro" in r.reason

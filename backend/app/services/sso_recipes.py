@@ -76,6 +76,8 @@ KEYWORDS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("homepage", ("homepage",)),
     ("authentik", ("authentik",)),
     ("vaultx", ("vaultx",)),
+    ("wger", ("wger",)),
+    ("rustdesk", ("rustdesk", "hbbs", "hbbr")),
 )
 TOKEN_RE = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 
@@ -267,6 +269,38 @@ RECIPES: dict[str, Recipe] = {
         reason="Afgesproken doelmethode: OpenID Connect.",
         app_steps=OIDC_GENERIC,
         redirect_templates=("{url}/auth/callback",),
+    ),
+    "wger": Recipe(
+        method=SsoMethod.forward_auth.value,
+        reason=(
+            "wger kent geen OIDC, wel een Authentication Proxy: forward-auth via NPM zet Authentik ervoor en "
+            "geeft de gebruikersnaam door in een header, zodat je meteen in wger zit."
+        ),
+        breakglass_hint="Je bestaande wger-beheerder (Django-superuser) is het break-glass account.",
+        app_steps=(
+            "Niets in NPM met de hand: VaultX zet Authentik voor de proxy host.",
+            "In wger (env): AUTH_PROXY_HEADER=HTTP_X_AUTHENTIK_USERNAME, "
+            "AUTH_PROXY_TRUSTED_IPS=<IP van NPM>, AUTH_PROXY_CREATE_UNKNOWN_USER=False "
+            "(enkel bestaande accounts, zoals elders in je homelab).",
+            "Meld je in een privévenster aan via Authentik om te testen, en markeer dan 'SSO actief'.",
+        ),
+        disable_local=(
+            "Laat de lokale login van wger staan voor de beheerder (break-glass); de header werkt enkel "
+            "vanaf het IP van NPM (AUTH_PROXY_TRUSTED_IPS)."
+        ),
+    ),
+    "rustdesk": Recipe(
+        method=SsoMethod.keep_local.value,
+        reason=(
+            "De open-source RustDesk-server (hbbs/hbbr) heeft geen weblogin: toestellen verbinden met de "
+            "sleutel van de server. Enkel RustDesk Server Pro kent OIDC; heb je Pro, kies dan OIDC als doel."
+        ),
+        app_steps=(
+            "Open-source server: niets om te migreren; bewaar de serversleutel (id_ed25519.pub) in je kluis.",
+            "Server Pro: kies OIDC als doel; neem de redirect-URI over die de webconsole van RustDesk toont, "
+            "en vul daar issuer, client ID en secret in uit 'Instellingen tonen'. "
+            "Test met een gewoon account.",
+        ),
     ),
     "authentik": Recipe(
         method=SsoMethod.keep_local.value,
