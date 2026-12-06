@@ -127,12 +127,17 @@ Zoals de Obsidian-plugin **Tasks**: taken blijven gewone Markdown-regels in je n
 
 Alles gebeurt in de browser: de server ziet ook de taken enkel versleuteld.
 
+## Obsidian
+
+Wil je je notities in Obsidian zelf bewerken, met al je community-plugins, gebruik dan de
+Obsidian-plugin VaultX Sync: zie [obsidian.md](obsidian.md).
+
 ## Nog niet
 
 - Notities delen met een team of organisatie (vraagt organisatiesleutels, zie
   "Gedeelde kluizen")
 - Dataview-achtige queries
-- Notities in de Bitwarden-apps of offline op je telefoon
+- Notities in de Bitwarden-apps (offline op je telefoon kan via Obsidian en VaultX Sync)
 
 ## API
 

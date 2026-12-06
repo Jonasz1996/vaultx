@@ -183,7 +183,8 @@ export function AttachmentList({
 }) {
   const [open, setOpen] = useState<string | null>(null);
   if (!files) return <Loading />;
-  const sorted = [...files].sort((a, b) => a.name.localeCompare(b.name, "nl"));
+  // Instellingen en plugindata van Obsidian (VaultX Sync) horen niet in de lijst met bijlagen.
+  const sorted = files.filter((f) => !f.name.startsWith(".obsidian/")).sort((a, b) => a.name.localeCompare(b.name, "nl"));
   return (
     <div className="attachments">
       <p className="muted small pad">
