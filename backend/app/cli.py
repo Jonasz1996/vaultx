@@ -665,6 +665,31 @@ async def media_command(args) -> int:  # type: ignore[no-untyped-def]
         return 0
 
 
+async def preflight(target: str, as_json: bool) -> int:
+    """Backlog 85: wat verandert er bij een update naar de checkout in ``target``?"""
+    from pathlib import Path
+
+    from sqlalchemy import text as sql
+
+    from app.services import preflight as pf
+
+    db_heads: set[str] | None = None
+    try:
+        async with get_sessionmaker()() as db:
+            db_heads = {
+                r[0] for r in (await db.execute(sql("SELECT version_num FROM alembic_version"))).all()
+            }
+    except Exception:  # noqa: BLE001 - zonder database gewoon zonder die regel
+        db_heads = None
+    try:
+        report = await asyncio.to_thread(pf.compare, Path(target), db_heads=db_heads)
+    except pf.PreflightError as exc:
+        print(f"Fout: {exc}", file=sys.stderr)
+        return 1
+    print(json.dumps(report, ensure_ascii=False, indent=2) if as_json else pf.render(report))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli", description="VaultX-accounts beheren")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -783,7 +808,23 @@ def main(argv: list[str] | None = None) -> int:
     )
     mv.add_argument("--id", default="latest", help="Id van de snapshot op media (standaard de nieuwste)")
     mv.add_argument("--json", action="store_true", help="Uitvoer als JSON (zoals doctor --json)")
+    pf = sub.add_parser(
+        "preflight",
+        help="Vóór een update: nieuwe migraties en Python-afhankelijkheden (checkout van de nieuwe commit)",
+    )
+    pf.add_argument("target", help="Map met de nieuwe commit (git worktree of uitgepakte bundel)")
+    pf.add_argument("--json", action="store_true", help="Uitvoer volgens docs/contract/preflight.schema.json")
     args = parser.parse_args(argv)
+
+    if args.command == "preflight":
+
+        async def run_preflight() -> int:
+            try:
+                return await preflight(args.target, args.json)
+            finally:
+                await dispose_engine()
+
+        return asyncio.run(run_preflight())
 
     if args.command in ("media-push", "media-restore", "media-verify"):
 

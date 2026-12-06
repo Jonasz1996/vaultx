@@ -25,7 +25,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 84. [x] (#181) **Runbook: VaultX volledig herstellen vanuit media**: nieuwe cluster met ClusterForge op de
     commit uit de kop, terugzetten, 2FA van de kluis (andere `VAULTX_SECRET_KEY`), Bitwarden-apps en
     VaultX Sync opnieuw aanmelden. In `docs/`, gelinkt vanuit de Integraties-kaart.
-85. [ ] **ClusterForge: preflight vóór een update**: `python -m app.cli preflight --to <commit>` of
+85. [x] (#182, CLI; versie per node staat al in /health/ready) **ClusterForge: preflight vóór een update**: `python -m app.cli preflight --to <commit>` of
     `GET /api/v1/health/preflight` zegt welke migraties er komen, of er nieuwe pip-afhankelijkheden zijn
     (zoals `asyncssh[bcrypt]`) en of de nodes dezelfde versie draaien; contract in `docs/contract/`.
 86. [ ] **Versie van alle clients per apparaat**: naast VaultX Sync ook de Bitwarden-apps

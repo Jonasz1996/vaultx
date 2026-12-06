@@ -64,6 +64,23 @@ dat het schema al nieuwer is en weigert dan wijzigingen met "VaultX wordt bijgew
 apps proberen opnieuw); lezen, inloggen en sync blijven werken. Zie
 [bewaking.md](bewaking.md#schrijven-tijdens-een-rollende-update).
 
+### Preflight: wat brengt de nieuwe commit mee?
+
+Vóór je *Versie van VaultX* wijzigt, op één node (of door ClusterForge zelf):
+
+```
+git -C /opt/vaultx fetch origin && git -C /opt/vaultx worktree add /tmp/vaultx-nieuw <commit>
+cd /opt/vaultx/backend && set -a && . /etc/vaultx/vaultx.env && set +a
+/opt/vaultx/venv/bin/python -m app.cli preflight /tmp/vaultx-nieuw      # of --json
+git -C /opt/vaultx worktree remove /tmp/vaultx-nieuw
+```
+
+Werkt ook met een uitgepakte tarball van die commit in plaats van een worktree. Je ziet de nieuwe
+migraties (met omschrijving), nieuwe of gewijzigde regels in `backend/requirements.txt` (dan hoort
+`pip install` bij de update, bv. `asyncssh[bcrypt]`), en een waarschuwing als het terug naar oudere
+code gaat. `--json` volgt [`contract/preflight.schema.json`](contract/preflight.schema.json).
+Dezelfde versie op alle nodes: `GET /health/ready` geeft per node `version` en `migrations`.
+
 ## Terugdraaien
 
 **Zonder migratie** in de PR's sinds de vorige versie: zet in ClusterForge *Versie van VaultX* terug
