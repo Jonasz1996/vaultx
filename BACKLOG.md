@@ -26,7 +26,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
     lijst (open punten Rustdesk/Wger nakijken), of TrueNAS-hulpscript; met dezelfde installer-afspraken.
 98. [ ] **SSO-plugins: uitrol vanuit ClusterForge testen**: e2e die de bundel (#164) uitpakt en
     `vaultx-install.sh` draait zoals ClusterForge zou doen, zonder VaultX-SSH.
-99. [ ] **Bitwarden-apps: oude client melden**: *Mijn kluis* > apparaten markeert een Bitwarden-client
+99. [x] (#196; drempel = vaste CLI-versie in ci.yml) **Bitwarden-apps: oude client melden**: *Mijn kluis* > apparaten markeert een Bitwarden-client
     die ouder is dan de laatst geteste versie (uit de wekelijkse `bitwarden-latest`-workflow).
 100. [x] (#191) **doctor: `--only <check>`**: één controle draaien (bv. `media-sync`) voor timers en ClusterForge.
 101. [x] (#192) **Notities: Dataview `TASK`-query's**: `TASK FROM #tag WHERE !completed` als takenlijst (alleen lezen).

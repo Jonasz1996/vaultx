@@ -280,6 +280,24 @@ def clean_client_version(value: str | None) -> str | None:
     return value if CLIENT_VERSION.match(value) else None
 
 
+# Bitwarden-versie die CI bij elke PR test (vaste @bitwarden/cli in .github/workflows/ci.yml; een
+# test houdt beide gelijk). De wekelijkse workflow bitwarden-latest test ook de nieuwste. Een app
+# die een oudere versie meldt, krijgt een melding in Mijn kluis > apparaten (backlog 99).
+BITWARDEN_TESTED = "2026.9.1"
+
+
+def _numbers(version: str) -> tuple[int, ...]:
+    return tuple(int(x) for x in version.split("-", 1)[0].split("."))
+
+
+def bitwarden_outdated(version: str | None, client_name: str | None) -> bool:
+    """True als een Bitwarden-app (niet VaultX Sync) een versie ouder dan BITWARDEN_TESTED meldt."""
+    version = clean_client_version(version)
+    if version is None or client_name == "vaultx-sync":
+        return False
+    return _numbers(version) < _numbers(BITWARDEN_TESTED)
+
+
 _CLIENT_NAME = re.compile(r"^[a-z0-9][a-z0-9-]{0,31}$")
 
 

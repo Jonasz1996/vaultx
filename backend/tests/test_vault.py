@@ -449,3 +449,46 @@ async def test_client_version_per_device(make_client):
     assert r.status_code == 200, r.text
     by_name = {d["name"]: d["client_version"] for d in (await c.get("/api/v1/me/vault")).json()["devices"]}
     assert by_name == {"edge": "2026.12.1", "cli": None}
+
+
+def test_tested_bitwarden_version_matches_ci():
+    import re
+    from pathlib import Path
+
+    from app.services.vault_auth import BITWARDEN_TESTED
+
+    ci = (Path(__file__).resolve().parents[2] / ".github" / "workflows" / "ci.yml").read_text()
+    pinned = set(re.findall(r"@bitwarden/cli@([0-9.]+)", ci))
+    assert pinned == {BITWARDEN_TESTED}, "BITWARDEN_TESTED in vault_auth.py gelijk zetten met ci.yml"
+
+
+async def test_old_bitwarden_client_is_flagged(make_client):
+    """Backlog 99: een Bitwarden-app ouder dan de versie die CI test, krijgt een melding."""
+    from app.services.vault_auth import BITWARDEN_TESTED, bitwarden_outdated
+
+    assert bitwarden_outdated("2025.1.0", "browser") and bitwarden_outdated("2026.9.0-beta", "cli")
+    assert not bitwarden_outdated(BITWARDEN_TESTED, "browser")
+    assert not bitwarden_outdated("2027.1.0", "browser") and not bitwarden_outdated(None, "browser")
+    assert not bitwarden_outdated("0.1.0", "vaultx-sync")  # VaultX Sync heeft eigen versies
+
+    c = await make_client()
+    account = await enroll(c, "oud")
+    for ident, version in (("oud-1", "2024.6.0"), ("nieuw-1", "2099.1.0")):
+        r = await c.post(
+            "/identity/connect/token",
+            data={
+                "grant_type": "password",
+                "username": account.email,
+                "password": account.password_hash,
+                "scope": "api offline_access",
+                "client_id": "desktop",
+                "deviceType": "7",
+                "deviceIdentifier": ident,
+                "deviceName": ident,
+            },
+            headers={"Bitwarden-Client-Version": version, "Bitwarden-Client-Name": "desktop"},
+        )
+        assert r.status_code == 200, r.text
+    devices = {d["name"]: d for d in (await c.get("/api/v1/me/vault")).json()["devices"]}
+    assert devices["oud-1"]["outdated"] and devices["oud-1"]["tested_version"] == BITWARDEN_TESTED
+    assert not devices["nieuw-1"]["outdated"] and devices["nieuw-1"]["tested_version"] is None

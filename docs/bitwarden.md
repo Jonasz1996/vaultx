@@ -50,6 +50,9 @@ welke apps uit ClusterForge en de catalogus nog geen item hebben, en maakt er ee
 [clusterforge.md](clusterforge.md#apps-uit-clusterforge-in-je-kluis)). De apps en apparaten,
 tweestapsverificatie en het master password staan op het tabblad
 **Apps, apparaten en beveiliging**.
+De apparatenlijst toont per app de versie die ze meldt (`Bitwarden-Client-Version`). Een app die
+ouder is dan de Bitwarden-versie die VaultX bij elke wijziging test (de vaste `@bitwarden/cli` in
+CI, nu 2026.9.1), krijgt de melding **ouder dan getest**: werk ze bij als er iets niet werkt.
 
 De webkluis logt in zoals een Bitwarden-client (`/identity/connect/token`, client
 `web`): je browser leidt de login-hash af uit je master password, krijgt de

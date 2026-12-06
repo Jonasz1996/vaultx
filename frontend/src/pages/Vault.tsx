@@ -218,7 +218,20 @@ function Enrolled({ s, onChange }: { s: VaultStatus; onChange: () => void }) {
                   <tr key={d.id} className={d.revoked_at ? "dim" : undefined}>
                     <td>{d.name}</td>
                     <td>{d.type_name}</td>
-                    <td>{d.client_version ? <code>{d.client_version}</code> : <span className="muted">-</span>}</td>
+                    <td>
+                      {d.client_version ? <code>{d.client_version}</code> : <span className="muted">-</span>}
+                      {d.outdated && !d.revoked_at && (
+                        <>
+                          {" "}
+                          <Badge
+                            tone="warn"
+                            title={`VaultX wordt getest met Bitwarden ${d.tested_version}. Werk deze app bij als er iets niet werkt.`}
+                          >
+                            ouder dan getest
+                          </Badge>
+                        </>
+                      )}
+                    </td>
                     <td>{formatDate(d.created_at)}</td>
                     <td>{relative(d.last_seen_at)}</td>
                     <td className="right">
