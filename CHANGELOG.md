@@ -20,6 +20,7 @@ de nachtelijke `pg_dump` in `/var/backups/vaultx` op 157 is dan van vóór de up
 
 | PR | Wat | Migratie | Bij de update |
 |----|-----|----------|---------------|
+| #148 | Obsidian: plugin **VaultX Sync** (`obsidian-plugin/`) synchroniseert een Obsidian-kluis end-to-end versleuteld met je VaultX-notities, zodat alle Obsidian-plugins werken; bijlagen, canvas en optioneel `.obsidian`; conflicten als kopie; de notitie-API aanvaardt ook een VaultX-access-token ([docs/obsidian.md](docs/obsidian.md)) | | Plugin installeren: zie docs |
 | #137 | Websitepictogrammen: eigen apps achter Authentik krijgen hun pictogram via het interne NPM-adres (of de catalogus-URL met poort); geen pictogram geeft een neutraal bolletje in plaats van een 404 ([docs/bitwarden.md](docs/bitwarden.md#websitepictogrammen)) | | |
 | #136 | Authentik maakt nooit meer zelf een account: *Nieuwe accounts via Authentik* staat standaard uit (Integraties of `VAULTX_OIDC_NEW_ACCOUNTS`), het keuzescherm biedt dan enkel koppelen; een LDAP-login van een onbekend account geeft een duidelijke fout; een leeg account wordt bij het koppelen gedeactiveerd in plaats van verwijderd ([docs/authentik.md](docs/authentik.md)) | | Wie bewust nieuwe accounts via Authentik wil: aanzetten bij *Integraties* |
 | #135 | SSO-migratie: forward-auth telt niet meer als *omgezet* voor een app die zelf OIDC of LDAP kan (bv. Homepage): *Omzetten naar OIDC* en *Instellingen tonen* blijven beschikbaar; Homepage-callback is `/api/auth/oidc/callback` ([docs/sso-migratie.md](docs/sso-migratie.md)) | | |
