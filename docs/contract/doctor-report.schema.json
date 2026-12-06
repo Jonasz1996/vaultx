@@ -4,40 +4,116 @@
   "title": "VaultX: controles van een node",
   "description": "Uitvoer van `python -m app.cli doctor --json`, `python -m app.cli verify-backup --json` en `GET /api/v1/health/details`. Nieuwe velden mogen erbij komen; bestaande velden verdwijnen of veranderen niet zonder nieuwe major-versie van dit contract. Als de instellingen zelf ontbreken, geeft doctor enkel status, ready en findings.",
   "type": "object",
-  "required": ["status", "ready", "findings"],
+  "required": [
+    "status",
+    "ready",
+    "findings"
+  ],
   "properties": {
-    "status": {"enum": ["ok", "warn", "fail"], "description": "fail als er minstens één fout is, warn als er minstens één waarschuwing is."},
-    "ready": {"type": "boolean", "description": "true als er geen enkele fout is: deze node mag verkeer krijgen (waarschuwingen mogen)."},
-    "version": {"type": "string", "minLength": 1, "description": "Versie van VaultX op deze node."},
-    "node": {"type": "string", "description": "Hostnaam van de node."},
+    "status": {
+      "enum": [
+        "ok",
+        "warn",
+        "fail"
+      ],
+      "description": "fail als er minstens één fout is, warn als er minstens één waarschuwing is."
+    },
+    "ready": {
+      "type": "boolean",
+      "description": "true als er geen enkele fout is: deze node mag verkeer krijgen (waarschuwingen mogen)."
+    },
+    "version": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Versie van VaultX op deze node."
+    },
+    "node": {
+      "type": "string",
+      "description": "Hostnaam van de node."
+    },
     "migrations": {
       "type": "object",
-      "required": ["expected"],
+      "required": [
+        "expected"
+      ],
       "properties": {
-        "expected": {"type": "array", "items": {"type": "string", "minLength": 1}, "minItems": 1, "description": "Alembic-head(s) van deze code."}
+        "expected": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1,
+          "description": "Alembic-head(s) van deze code."
+        }
       }
     },
     "counts": {
       "type": "object",
-      "required": ["ok", "warn", "fail", "info"],
+      "required": [
+        "ok",
+        "warn",
+        "fail",
+        "info"
+      ],
       "properties": {
-        "ok": {"type": "integer", "minimum": 0},
-        "warn": {"type": "integer", "minimum": 0},
-        "fail": {"type": "integer", "minimum": 0},
-        "info": {"type": "integer", "minimum": 0}
+        "ok": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "warn": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "fail": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "info": {
+          "type": "integer",
+          "minimum": 0
+        }
       }
     },
     "findings": {
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["check", "level", "message"],
+        "required": [
+          "check",
+          "level",
+          "message"
+        ],
         "properties": {
-          "check": {"type": "string", "minLength": 1, "description": "Naam van de controle, bv. database, migraties, geheime sleutel."},
-          "level": {"enum": ["ok", "warn", "fail", "info"]},
-          "message": {"type": "string", "description": "Uitleg voor mensen (Nederlands); niet op matchen."}
+          "check": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Naam van de controle; zie x-vaultx-checks voor de bekende namen. Er kunnen er later bijkomen: beslis op level en ready, niet op de naam."
+          },
+          "level": {
+            "enum": [
+              "ok",
+              "warn",
+              "fail",
+              "info"
+            ]
+          },
+          "message": {
+            "type": "string",
+            "description": "Uitleg voor mensen (Nederlands); niet op matchen."
+          }
         }
       }
     }
+  },
+  "x-vaultx-checks": {
+    "database": "Database bereikbaar. fail = node niet klaar.",
+    "migraties": "Schema op de migratie van deze code. fail of warn (database voor op de code).",
+    "instellingen": "Instellingen die enkel bij testen horen. warn.",
+    "authentik": "Authentik-API: token geldig, outposts leesbaar. fail als het token ingesteld is maar niet werkt.",
+    "npm <koppeling>": "Per actieve NPM-koppeling: wachtwoord te ontsleutelen, aanmelden, versie; fail ook bij forward-auth vóór VaultX zelf.",
+    "api-sleutels": "Sleutels zonder vervaldatum, verlopen of ongebruikt. Enkel warn.",
+    "plugins": "Uitgeschakelde plugins en plugins die op een andere wachten. Enkel info (of ok).",
+    "media-sync": "Sync met media: laatste snapshot mislukt of te oud. Enkel warn (of ok/info); geen finding als de plugin uit staat of media niet ingesteld is."
   }
 }

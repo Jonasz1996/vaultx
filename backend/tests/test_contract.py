@@ -124,3 +124,18 @@ def test_verify_backup_json_matches_contract(tmp_path, capsys, content):
     out = json.loads(capsys.readouterr().out)
     assert out["status"] == "fail"
     _valid(DOCTOR, out)
+
+
+def test_every_doctor_check_is_documented_in_the_contract():
+    """Backlog 77: ClusterForge leest de namen uit x-vaultx-checks; elke controle staat erin."""
+    import json
+    import re
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[2]
+    schema = json.loads((root / "docs/contract/doctor-report.schema.json").read_text())
+    documented = {k.split(" ")[0] for k in schema["x-vaultx-checks"]}
+    source = (root / "backend/app/services/doctor.py").read_text()
+    used = set(re.findall(r'Finding\(\s*"([a-z-]+)"', source))
+    assert {"database", "plugins", "media-sync", "npm"} <= used
+    assert used <= documented, used - documented
