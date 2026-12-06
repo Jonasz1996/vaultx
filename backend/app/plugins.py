@@ -92,6 +92,14 @@ PLUGINS: tuple[Plugin, ...] = (
         requires=("npm", "authentik"),
     ),
     Plugin(
+        "sso-plugins",
+        "SSO-plugins",
+        "Eigen SSO-scripts per app (bv. de Authentik-knop voor OPNsense) bijhouden en via SSH uitrollen; "
+        "het SSH-wachtwoord typ je per uitrol in en wordt nooit bewaard.",
+        "integratie",
+        pages=("/sso-plugins",),
+    ),
+    Plugin(
         "app-inventaris",
         "Apps in de kluis",
         "Welke selfhosted apps (bv. doorgegeven door ClusterForge) nog geen kluisitem hebben.",

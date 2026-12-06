@@ -1,0 +1,258 @@
+"""SSO-plugins: register, host key, uitrol via een echte SSH-server (asyncssh in dit proces).
+
+De SSH-server voert de commando's lokaal uit met PREFIX naar een tijdelijke map, zodat de echte
+installer (app/sso_plugins/opnsense-authentik/vaultx-install.sh) draait zonder iets aan het
+systeem te veranderen. De loginpagina van het toestel is een httpx.MockTransport.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import os
+from pathlib import Path
+
+import asyncssh
+import httpx
+import pytest
+from sqlalchemy import select
+
+from app.core.db import get_sessionmaker
+from app.models import AuditLog, SsoPluginTarget
+from app.services import sso_plugins as sp
+
+PASSWORD = "geheim-ssh-wachtwoord-1234"
+
+
+def _h(c) -> dict:
+    return c.mutating_headers()
+
+
+class _Server(asyncssh.SSHServer):
+    def begin_auth(self, username: str) -> bool:
+        return True
+
+    def password_auth_supported(self) -> bool:
+        return True
+
+    def validate_password(self, username: str, password: str) -> bool:
+        return username == "root" and password == PASSWORD
+
+
+@pytest.fixture
+async def ssh_box(tmp_path, monkeypatch):
+    """Een SSH-server op 127.0.0.1 die commando's met PREFIX=<tmp>/fs uitvoert."""
+    fs = tmp_path / "fs"
+    fs.mkdir()
+    monkeypatch.setattr(sp, "REMOTE_BASE", str(tmp_path / "root" / "vaultx-sso"))
+    commands: list[str] = []
+
+    async def handle(process: asyncssh.SSHServerProcess) -> None:
+        cmd = process.command or ""
+        commands.append(cmd)
+        data = await process.stdin.read()
+        proc = await asyncio.create_subprocess_exec(
+            "/bin/sh",
+            "-c",
+            cmd,
+            stdin=asyncio.subprocess.PIPE,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+            env={**os.environ, "PREFIX": str(fs)},
+        )
+        out, err = await proc.communicate(data or b"")
+        process.stdout.write(out)
+        process.stderr.write(err)
+        process.exit(proc.returncode or 0)
+
+    key = asyncssh.generate_private_key("ssh-ed25519")
+    server = await asyncssh.create_server(
+        _Server, "127.0.0.1", 0, server_host_keys=[key], process_factory=handle, encoding=None
+    )
+    port = server.sockets[0].getsockname()[1]
+    yield {
+        "port": port,
+        "fs": fs,
+        "host_key": key.export_public_key("openssh").decode().strip(),
+        "commands": commands,
+    }
+    server.close()
+    await server.wait_closed()
+
+
+def _web(local_login: bool = True, sso: bool = True):
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/authentik-sso/login.php":
+            if sso:
+                return httpx.Response(
+                    302, headers={"location": "https://authentik.example.org/application/o/authorize/?x=1"}
+                )
+            return httpx.Response(500, text="SSO is niet ingeschakeld")
+        form = '<form><input type="password" name="passwordfld"></form>' if local_login else "<p>kapot</p>"
+        return httpx.Response(200, text=f"<html>{form}</html>")
+
+    return httpx.MockTransport(handler)
+
+
+async def _confirm(admin, tid: str, host_key: str):
+    return await admin.put(
+        f"/api/v1/sso-plugins/targets/{tid}/host-key", json={"host_key": host_key}, headers=_h(admin)
+    )
+
+
+async def _create(admin, port: int, **extra) -> dict:
+    body = {
+        "plugin_key": "opnsense-authentik",
+        "name": "Firewall",
+        "host": "127.0.0.1",
+        "ssh_port": port,
+        "web_url": "https://fw.example.lan",
+        "settings": {
+            "client_id": "opnsense-fw2",
+            "user_map": "jonas=root",
+            "issuer": "https://authentik.example.org/application/o/opnsense-fw2/",
+            "resolve": "authentik.example.org:443:192.0.2.10",
+        },
+        **extra,
+    }
+    r = await admin.post("/api/v1/sso-plugins/targets", json=body, headers=_h(admin))
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+async def test_register_lists_opnsense_plugin_and_validates_settings(admin):
+    r = await admin.get("/api/v1/sso-plugins")
+    assert r.status_code == 200, r.text
+    plugin = next(p for p in r.json()["plugins"] if p["key"] == "opnsense-authentik")
+    assert plugin["version"] and plugin["platform"] == "opnsense"
+    bad = {
+        "plugin_key": "opnsense-authentik",
+        "name": "x",
+        "host": "10.0.0.1",
+        "web_url": "https://10.0.0.1",
+        "settings": {"client_id": "Fout Met Spaties", "user_map": "jonas=root"},
+    }
+    r = await admin.post("/api/v1/sso-plugins/targets", json=bad, headers=_h(admin))
+    assert r.status_code == 422
+    bad["settings"] = {"client_id": "fw", "user_map": ""}
+    r = await admin.post("/api/v1/sso-plugins/targets", json=bad, headers=_h(admin))
+    assert r.status_code == 422 and "koppeling" in r.text
+
+
+async def test_non_admin_is_refused(make_client):
+    c = await make_client()
+    await c.login("gewone-gebruiker")
+    r = await c.get("/api/v1/sso-plugins")
+    assert r.status_code == 403
+
+
+async def test_bundle_has_no_private_details():
+    for plugin in sp.registry().values():
+        for rel, data in sp.bundle(plugin):
+            text = data.decode("utf-8", "replace").lower()
+            for bad in ("jbogaert", "192.168.", 'client_secret":', 'password":'):
+                assert bad not in text, f"{plugin.key}/{rel} bevat {bad}"
+
+
+async def test_rollout_over_ssh_installs_checks_and_uninstalls(admin, ssh_box, monkeypatch):
+    monkeypatch.setattr(sp, "HTTP_TRANSPORT", _web())
+    t = await _create(admin, ssh_box["port"])
+    assert t["status"] == "nieuw" and t["authentik"]["redirect_uri"].endswith("/authentik-sso/callback.php")
+    tid = t["id"]
+
+    # Zonder bevestigde host key geen uitrol.
+    r = await admin.post(
+        f"/api/v1/sso-plugins/targets/{tid}/rollout",
+        json={"password": PASSWORD, "breakglass_confirmed": True},
+        headers=_h(admin),
+    )
+    assert r.status_code == 200 and not r.json()["ok"] and "host key" in r.json()["error"]
+
+    r = await admin.post(f"/api/v1/sso-plugins/targets/{tid}/host-key", headers=_h(admin))
+    assert r.status_code == 200, r.text
+    assert r.json()["host_key"] == ssh_box["host_key"] and r.json()["fingerprint"].startswith("SHA256:")
+    r = await _confirm(admin, tid, r.json()["host_key"])
+    assert r.status_code == 200 and r.json()["host_key_fingerprint"].startswith("SHA256:")
+
+    # Break-glass bevestigen is verplicht.
+    r = await admin.post(
+        f"/api/v1/sso-plugins/targets/{tid}/rollout", json={"password": PASSWORD}, headers=_h(admin)
+    )
+    assert r.status_code == 422 and "break-glass" in r.text
+
+    # Fout wachtwoord: duidelijke fout, niets geïnstalleerd.
+    r = await admin.post(
+        f"/api/v1/sso-plugins/targets/{tid}/rollout",
+        json={"password": "fout", "breakglass_confirmed": True},
+        headers=_h(admin),
+    )
+    assert r.status_code == 200 and not r.json()["ok"] and "geweigerd" in r.json()["error"]
+
+    r = await admin.post(
+        f"/api/v1/sso-plugins/targets/{tid}/rollout",
+        json={"password": PASSWORD, "breakglass_confirmed": True},
+        headers=_h(admin),
+    )
+    body = r.json()
+    assert r.status_code == 200 and body["ok"], body
+    assert body["target"]["status"] == "geinstalleerd"
+    assert body["target"]["installed_version"] == body["target"]["available_version"]
+    fs: Path = ssh_box["fs"]
+    assert (fs / "usr/local/www/authentik-sso/login.php").is_file()
+    assert (fs / "usr/local/opnsense/mvc/app/library/OPNsense/Auth/SSOProviders/AuthentikOIDC.php").is_file()
+    cfg = (fs / "usr/local/etc/authentik-sso.json").read_text()
+    assert '"client_id": "opnsense-fw2"' in cfg and '"jonas": "root"' in cfg
+    assert "/application/o/opnsense-fw2/" in cfg
+    assert "authentik.example.org:443:192.0.2.10" in cfg
+
+    # Controle zonder SSH.
+    r = await admin.post(f"/api/v1/sso-plugins/targets/{tid}/check", headers=_h(admin))
+    assert r.status_code == 200 and r.json()["web"]["local_login"] and r.json()["web"]["sso_redirect"]
+
+    r = await admin.post(
+        f"/api/v1/sso-plugins/targets/{tid}/rollout",
+        json={"password": PASSWORD, "action": "uninstall"},
+        headers=_h(admin),
+    )
+    assert r.status_code == 200 and r.json()["ok"] and r.json()["target"]["status"] == "verwijderd"
+    assert not (fs / "usr/local/www/authentik-sso").exists()
+    assert (fs / "usr/local/etc/authentik-sso.json").exists()  # config blijft staan
+
+    # Het wachtwoord staat nergens: niet in de database, niet in de audit, niet in het logboek.
+    async with get_sessionmaker()() as db:
+        row = await db.get(SsoPluginTarget, __import__("uuid").UUID(tid))
+        assert PASSWORD not in (row.last_log or "") and PASSWORD not in str(row.settings)
+        q = select(AuditLog).where(AuditLog.action.like("sso_plugin.%"))
+        logs = (await db.execute(q)).scalars().all()
+        assert {a.action for a in logs} >= {"sso_plugin.install", "sso_plugin.uninstall"}
+        assert all(PASSWORD not in str(a.details) for a in logs)
+    assert all(PASSWORD not in c for c in ssh_box["commands"])
+
+
+async def test_rollout_rolls_back_when_local_login_disappears(admin, ssh_box, monkeypatch):
+    monkeypatch.setattr(sp, "HTTP_TRANSPORT", _web(local_login=False))
+    t = await _create(admin, ssh_box["port"])
+    r = await _confirm(admin, t["id"], ssh_box["host_key"])
+    assert r.status_code == 200
+    r = await admin.post(
+        f"/api/v1/sso-plugins/targets/{t['id']}/rollout",
+        json={"password": PASSWORD, "breakglass_confirmed": True},
+        headers=_h(admin),
+    )
+    body = r.json()
+    assert not body["ok"] and body["target"]["status"] == "fout"
+    assert "teruggedraaid" in body["target"]["last_error"]
+    assert not (ssh_box["fs"] / "usr/local/www/authentik-sso").exists()
+
+
+async def test_changed_host_key_is_refused(admin, ssh_box, monkeypatch):
+    monkeypatch.setattr(sp, "HTTP_TRANSPORT", _web())
+    t = await _create(admin, ssh_box["port"])
+    other = asyncssh.generate_private_key("ssh-ed25519").export_public_key("openssh").decode().strip()
+    await _confirm(admin, t["id"], other)
+    r = await admin.post(
+        f"/api/v1/sso-plugins/targets/{t['id']}/rollout",
+        json={"password": PASSWORD, "breakglass_confirmed": True},
+        headers=_h(admin),
+    )
+    assert not r.json()["ok"] and "host key" in r.json()["error"]
+    assert not (ssh_box["fs"] / "usr/local/www/authentik-sso").exists()

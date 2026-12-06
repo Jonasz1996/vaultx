@@ -1,0 +1,83 @@
+# SSO-plugins: eigen SSO-scripts per app, uitgerold via SSH
+
+Sommige apps hebben geen eigen OIDC- of LDAP-login die genoeg is, of je wil er een knop
+*Inloggen met Authentik* bij. Daarvoor schrijf je een klein script of een plugin voor die app.
+VaultX houdt die bij (register met versies) en rolt ze uit via SSH (menu **SSO-plugins**,
+enkel voor instantiebeheerders; plugin *SSO-plugins* bij *Instellingen > Plugins*).
+
+De eerste plugin: **OPNsense: knop Inloggen met Authentik** (bron: aiverslag
+`opnsense-authentik-sso`, installer `513c2be`). Ze voegt op de loginpagina van OPNsense een knop
+toe via de SSO-haak van de community-editie: OIDC met PKCE als *public client* (geen client secret
+op de firewall), koppelt enkel expliciet aan bestaande lokale gebruikers (`jonas=root`), weigert
+uitgeschakelde gebruikers, en MFA gebeurt in Authentik. **Het gewone loginformulier blijft staan.**
+
+## Zo gaat een uitrol
+
+1. **Toestel toevoegen**: naam, SSH-adres, poort, gebruiker (`root`), adres van de webinterface,
+   `client_id` (slug van de app in Authentik), de koppeling `authentik-gebruiker=lokale-gebruiker`
+   en de verplichte groep (standaard `firewall-admins`). De issuer volgt uit Authentik bij
+   *Integraties*, of je vult hem zelf in.
+2. **Host key**: *Uitrollen…* > *Host key ophalen*. Vergelijk de vingerafdruk met de console van
+   het toestel (`ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`) en bevestig. Daarna controleert
+   VaultX die sleutel bij elke verbinding; verandert hij, dan weigert VaultX tot je hem opnieuw
+   bevestigt.
+3. **Authentik**: het venster toont wat de provider nodig heeft (client type *Public*, grant type
+   *authorization_code*, redirect URI `https://<toestel>/authentik-sso/callback.php`, scopes) en
+   de applicatie (slug = `client_id`, binding op de groep).
+4. **SSH-wachtwoord** intypen en bevestigen dat je met een lokaal (break-glass) account op het
+   toestel binnenkomt. Is het toestel gekoppeld aan een app op de SSO-migratiepagina, dan moet
+   daar het break-glass account getest zijn.
+5. VaultX kopieert de plugin naar `/root/vaultx-sso/<plugin>/`, draait
+   `sh vaultx-install.sh install` (controleert elk PHP-bestand met `php -l`, plaatst de bestanden,
+   maakt `/usr/local/etc/authentik-sso.json` enkel aan als die er nog niet is) en controleert:
+   - staat het gewone loginformulier er nog? Zo niet, dan haalt VaultX de plugin meteen weer weg
+     (status *fout*, "teruggedraaid");
+   - stuurt `/authentik-sso/login.php` door naar Authentik? Zo niet, dan blijft de plugin staan
+     (de gewone login werkt) en zie je wat er mis is, meestal de provider in Authentik.
+
+Het logboek van de laatste uitrol staat bij *Logboek*; de audit bewaart wie wat uitrolde
+(`sso_plugin.install`, `sso_plugin.uninstall`, `sso_plugin.host_key_confirmed`).
+
+## Het SSH-wachtwoord
+
+Je typt het bij elke uitrol in. Het gaat enkel mee met die ene aanvraag naar SSH en staat nooit in
+de database, de audit, het logboek of een foutmelding. VaultX bewaart enkel het adres, de
+gebruiker en de bevestigde host key. (Sleutels in plaats van een wachtwoord kunnen later.)
+
+## Status
+
+| Status | Betekenis |
+|---|---|
+| nog niet uitgerold | toegevoegd, nog nooit geïnstalleerd |
+| geïnstalleerd | de versie uit het register staat erop en de knop stuurt door naar Authentik |
+| verouderd | er staat een oudere versie op dan in het register: *Bijwerken…* |
+| fout | installatie, SSH of controle mislukt (zie de foutmelding en het logboek) |
+| verwijderd | van het toestel gehaald; de config blijft staan voor een volgende keer |
+
+*Controleren* kijkt zonder SSH (en zonder wachtwoord) naar de loginpagina en de knop.
+
+## Verwijderen
+
+*Van toestel halen…* draait `sh vaultx-install.sh uninstall`: de knop en de bestanden gaan weg,
+`/usr/local/etc/authentik-sso.json` blijft staan. De gewone login werkt zoals voorheen. Met de hand
+kan het ook op de firewall: `sh /root/vaultx-sso/opnsense-authentik/vaultx-install.sh uninstall`.
+
+## Een plugin toevoegen of bijwerken
+
+Een plugin is een map in `backend/app/sso_plugins/<key>/` met:
+
+- `plugin.json`: naam, `version`, bron, platform, bestanden en paden;
+- `vaultx-install.sh`: `install`, `status` (één regel JSON) en `uninstall`, zonder interactie;
+- `files/`: wat er op het toestel komt.
+
+Een nieuwe versie = de bestanden vervangen en `version` ophogen; elk toestel met een oudere versie
+staat dan op *verouderd*. **De VaultX-repo is publiek:** nooit tokens, wachtwoorden, client
+secrets of interne adressen in een plugin (de test `test_bundle_has_no_private_details` bewaakt
+dat).
+
+## VaultX of ClusterForge als uitroller
+
+VaultX is het register en rolt zelf uit via SSH: zo werkt het standalone, ook zonder ClusterForge,
+en blijft het wachtwoord bij jou. ClusterForge rolt VaultX zelf uit; als ClusterForge later ook
+SSO-plugins wil plaatsen, kan het dezelfde map uit de VaultX-repo gebruiken met hetzelfde
+`vaultx-install.sh`.

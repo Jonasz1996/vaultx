@@ -1,0 +1,23 @@
+{
+  "key": "opnsense-authentik",
+  "name": "OPNsense: knop Inloggen met Authentik",
+  "description": "Voegt op de loginpagina van OPNsense een knop 'Inloggen met Authentik' toe (OIDC, public client met PKCE, geen client secret op de firewall). Koppelt enkel expliciet aan bestaande lokale gebruikers; het gewone loginformulier blijft ongewijzigd.",
+  "version": "1.0.0",
+  "source": "Jonasz1996/aiverslag opnsense-authentik-sso @ e9c05bb (installer 513c2be)",
+  "platform": "opnsense",
+  "files": [
+    {"name": "authentik_sso.inc", "dest": "/usr/local/etc/inc/authentik_sso.inc"},
+    {"name": "login.php", "dest": "/usr/local/www/authentik-sso/login.php"},
+    {"name": "callback.php", "dest": "/usr/local/www/authentik-sso/callback.php"},
+    {"name": "AuthentikOIDC.php", "dest": "/usr/local/opnsense/mvc/app/library/OPNsense/Auth/SSOProviders/AuthentikOIDC.php"}
+  ],
+  "config_path": "/usr/local/etc/authentik-sso.json",
+  "sso_path": "/authentik-sso/login.php",
+  "redirect_path": "/authentik-sso/callback.php",
+  "authentik": {
+    "client_type": "public",
+    "grant_types": ["authorization_code"],
+    "scopes": ["openid", "profile", "email"],
+    "group": "firewall-admins"
+  }
+}

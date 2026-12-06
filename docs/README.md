@@ -38,6 +38,7 @@ Nieuw? Begin met [aan-de-slag.md](aan-de-slag.md). Wat elke versie bracht: [../C
 | [publish.md](publish.md) | Een app publiceren in één stap |
 | [autologin.md](autologin.md) | Automatische login via een OIDC-provider in Authentik |
 | [sso-migratie.md](sso-migratie.md) | Het homelab app per app naar Authentik, met break-glass account |
+| [sso-plugins.md](sso-plugins.md) | Eigen SSO-scripts per app (OPNsense-knop) bijhouden en via SSH uitrollen |
 | [ldap-outpost.md](ldap-outpost.md) | LDAP-outpost van Authentik voor apps zonder OIDC |
 | [teams-authentik.md](teams-authentik.md) | Teams als groepen in Authentik |
 | [netwerkwissel.md](netwerkwissel.md) | NPM-forwards in één keer naar een nieuw subnet |
