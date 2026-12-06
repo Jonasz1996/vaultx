@@ -35,7 +35,8 @@ async def test_switch_off_gives_404_and_back_on(admin):
     async with get_sessionmaker()() as db:
         row = await db.get(PluginState, "links")
         assert row is not None and row.enabled is False
-        audit = (await db.execute(select(AuditLog).where(AuditLog.action == "plugin.updated"))).scalars().all()
+        q = select(AuditLog).where(AuditLog.action == "plugin.updated")
+        audit = (await db.execute(q)).scalars().all()
         assert len(audit) == 1
     # null = terug naar de standaard (aan)
     r = await _put(admin, {"links": None})
