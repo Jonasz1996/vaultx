@@ -36,7 +36,16 @@ router = APIRouter(prefix="/me/vault", tags=["vault"])
 
 
 def _device_out(d) -> VaultDeviceOut:
-    return VaultDeviceOut.model_validate(d).model_copy(update={"type_name": device_type_name(d.type)})
+    from app.services.vault_auth import BITWARDEN_TESTED, bitwarden_outdated
+
+    outdated = bitwarden_outdated(d.client_version, d.client_name)
+    return VaultDeviceOut.model_validate(d).model_copy(
+        update={
+            "type_name": device_type_name(d.type),
+            "outdated": outdated,
+            "tested_version": BITWARDEN_TESTED if outdated else None,
+        }
+    )
 
 
 async def _status(p: CurrentPrincipal, db: DbSession, settings: SettingsDep) -> VaultStatusOut:

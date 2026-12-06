@@ -20,6 +20,7 @@ de nachtelijke `pg_dump` in `/var/backups/vaultx` op 157 is dan van vóór de up
 
 | PR | Wat | Migratie | Bij de update |
 |----|-----|----------|---------------|
+| #196 | *Mijn kluis* > apparaten: melding **ouder dan getest** bij een Bitwarden-app die ouder is dan de geteste versie (`BITWARDEN_TESTED`, gelijk aan de vaste CLI in CI, test houdt ze gelijk) | | |
 | #195 | Docs: plugintabel in `docs/plugins.md` met achtergrondtaken en env-variabelen per plugin, gegenereerd uit `app/plugins.py` (`python -m app.cli plugins-docs --write`) en getest | | |
 | #194 | VaultX Sync: limiet per toestel op de notitie-API met kluistokens (`VAULTX_NOTES_SYNC_RATE_PER_MINUTE`, standaard 600): 429 + `Retry-After`, melding in *Je toestellen*; VaultX Sync 0.2.1 wacht en probeert opnieuw | | Nieuwe plugin downloaden (0.2.1) |
 | #193 | ClusterForge: `POST /api/v1/health/preflight` met een tar(.gz) van de nieuwe commit (API-sleutel van een beheerder): zelfde antwoord als `preflight --json`, migraties gelezen zonder ze uit te voeren, veilig uitgepakt | | |

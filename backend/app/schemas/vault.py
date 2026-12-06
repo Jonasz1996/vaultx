@@ -114,6 +114,9 @@ class VaultDeviceOut(ORMModel):
     # Versie die de client meldde (Bitwarden-Client-Version of X-VaultX-Sync-Version).
     client_version: str | None = None
     client_name: str | None = None
+    # Bitwarden-app ouder dan de versie die CI test (backlog 99); tested_version zegt welke.
+    outdated: bool = False
+    tested_version: str | None = None
 
 
 class VaultStatusOut(BaseModel):

@@ -508,6 +508,9 @@ export interface VaultDevice {
   revoked_at: string | null;
   /** Versie die de app meldde (Bitwarden-Client-Version, VaultX Sync); null bij oudere clients. */
   client_version?: string | null;
+  /** Bitwarden-app ouder dan de versie die VaultX test; tested_version zegt welke. */
+  outdated?: boolean;
+  tested_version?: string | null;
 }
 
 export interface VaultStatus {
