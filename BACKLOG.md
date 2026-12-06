@@ -16,7 +16,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 
 ## Ronde 9 (7/12, zelfde focus: bugfixes, media, ClusterForge; nieuwe functies als plugin)
 
-82. [ ] **Media: kop van de snapshot tonen vóór terugzetten**: datum, instantie, schema en aantallen
+82. [x] (#179) **Media: kop van de snapshot tonen vóór terugzetten**: datum, instantie, schema en aantallen
     (gebruikers, items, notities) uit de onversleutelde kop, zodat je de juiste snapshot kiest;
     waarschuwing als het schema niet past, vóór je TERUGZETTEN typt.
 83. [ ] **Media: `media-verify`**: CLI + systemd-timer (zoals `verify-backup`) die de nieuwste snapshot

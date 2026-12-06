@@ -326,6 +326,11 @@ def main() -> None:
             expect(restore.get_by_role("combobox", name="Snapshot")).to_have_value(
                 next(iter(media.snapshots))
             )
+            # Backlog 82: de kop van de snapshot staat er vóór je bevestigt.
+            expect(restore.locator(".media-snapshot-head")).to_contain_text(
+                "1 kluis(en), 1 item(s), 1 notitie(s)", timeout=30_000
+            )
+            expect(restore.get_by_role("alert")).to_have_count(0)  # schema past
             button = restore.get_by_role("button", name="Terugzetten")
             expect(button).to_be_disabled()
             restore.get_by_role(

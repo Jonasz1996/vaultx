@@ -406,6 +406,19 @@ function MediaHealth({ h }: { h: NonNullable<MediaStatus["health"]> }) {
 }
 
 /** Terugzetten vanuit media: enkel in een lege VaultX, met TERUGZETTEN als bevestiging. */
+interface SnapshotHeader {
+  created_at: string | null;
+  instance: string | null;
+  vaultx_version: string | null;
+  schema: string | null;
+  users: number | null;
+  items: number | null;
+  notes: number | null;
+  size: number;
+  current_schema: string;
+  schema_ok: boolean;
+}
+
 function MediaRestored({ r }: { r: Record<string, number> }) {
   return (
     <p className="small" role="status">
@@ -425,6 +438,14 @@ function MediaRestore({
   const qc = useQueryClient();
   const [snapshot, setSnapshot] = useState(snapshots[0]?.id ?? "latest");
   const [confirm, setConfirm] = useState("");
+  const head = useQuery({
+    queryKey: ["media-sync", "header", snapshot],
+    queryFn: () => api.get<SnapshotHeader>(`/api/v1/media-sync/snapshots/${encodeURIComponent(snapshot)}/header`),
+    enabled: snapshot !== "latest",
+    retry: false,
+    staleTime: 300_000,
+  });
+  const wrongSchema = head.data?.schema_ok === false;
   const restore = useMutation({
     mutationFn: () =>
       api.post<{ restored: Record<string, number> }>("/api/v1/media-sync/restore", { snapshot, confirm }),
@@ -452,6 +473,24 @@ function MediaRestore({
           ))}
         </select>
       </label>
+      {head.isLoading && <p className="muted small">Kop van de snapshot ophalen…</p>}
+      <ErrorBox error={head.error} />
+      {head.data && (
+        <div className="small media-snapshot-head">
+          <p>
+            Gemaakt {formatDate(head.data.created_at)} op <code>{head.data.instance ?? "?"}</code> (VaultX{" "}
+            {head.data.vaultx_version ?? "?"}, schema <code>{head.data.schema ?? "?"}</code>):{" "}
+            {head.data.users ?? 0} kluis(en), {head.data.items ?? 0} item(s), {head.data.notes ?? 0} notitie(s).
+          </p>
+          {wrongSchema && (
+            <div className="warn-box" role="alert">
+              Deze snapshot heeft databaseschema <code>{head.data.schema}</code>, deze VaultX{" "}
+              <code>{head.data.current_schema}</code>. Zet eerst met ClusterForge de VaultX-versie{" "}
+              {head.data.vaultx_version} neer en zet dan terug.
+            </div>
+          )}
+        </div>
+      )}
       <label className="field">
         <span>Typ TERUGZETTEN om te bevestigen</span>
         <input value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="off" />
@@ -459,7 +498,7 @@ function MediaRestore({
       <ErrorBox error={restore.error} />
       <button
         className="btn btn-danger"
-        disabled={confirm !== "TERUGZETTEN" || restore.isPending}
+        disabled={confirm !== "TERUGZETTEN" || wrongSchema || restore.isPending}
         onClick={() => restore.mutate()}
       >
         {restore.isPending ? "Bezig…" : "Terugzetten"}
