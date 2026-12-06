@@ -16,7 +16,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 
 ## Ronde 8 (6/12 avond, focus van Jonas deze week: bugfixes, media, ClusterForge; nieuwe functies als plugin)
 
-69. [ ] **SSO-plugin-bundel voor ClusterForge**: `GET /api/v1/sso-plugins/<key>/bundle` (API-sleutel van een
+69. [x] (#164) **SSO-plugin-bundel voor ClusterForge**: `GET /api/v1/sso-plugins/<key>/bundle` (API-sleutel van een
     beheerder) geeft dezelfde tar met `plugin.json`, installer en bestanden, met de SHA-256 in een header,
     zodat ClusterForge later dezelfde uitrol kan doen (keuze van 6/12: VaultX register + SSH, ClusterForge mag volgen).
 70. [ ] **SSO-plugins: SSH-sleutel per uitrol**: naast het wachtwoord een private key plakken (met

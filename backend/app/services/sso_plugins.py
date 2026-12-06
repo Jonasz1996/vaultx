@@ -92,6 +92,27 @@ def bundle(plugin: PluginDef) -> list[tuple[str, bytes]]:
     return files
 
 
+def bundle_tar(plugin: PluginDef, config: bytes | None = None) -> bytes:
+    """De bundel als tar.gz onder ``<key>/`` (met vaste tijdstempels, dus dezelfde bytes voor dezelfde
+    versie), voor ClusterForge of een uitrol met de hand: ``tar xzf`` en ``sh <key>/vaultx-install.sh
+    install``. Met ``config`` staat ook ``config.json`` voor één toestel erin (zonder geheimen)."""
+    import gzip
+    import io
+    import tarfile
+
+    raw = io.BytesIO()
+    with tarfile.open(fileobj=raw, mode="w", format=tarfile.PAX_FORMAT) as tar:
+        entries = bundle(plugin) + ([("config.json", config)] if config is not None else [])
+        for name, data in entries:
+            info = tarfile.TarInfo(f"{plugin.key}/{name}")
+            info.size = len(data)
+            info.mtime = 0
+            info.mode = 0o755 if name.endswith(".sh") else 0o644
+            info.uname = info.gname = "root"
+            tar.addfile(info, io.BytesIO(data))
+    return gzip.compress(raw.getvalue(), mtime=0)
+
+
 # ---------------------------------------------------------------- instellingen per plugin
 
 

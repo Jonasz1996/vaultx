@@ -20,6 +20,7 @@ de nachtelijke `pg_dump` in `/var/backups/vaultx` op 157 is dan van vóór de up
 
 | PR | Wat | Migratie | Bij de update |
 |----|-----|----------|---------------|
+| #164 | SSO-plugins: bundel als tar.gz voor ClusterForge of een uitrol met de hand (`GET /api/v1/sso-plugins/<key>/bundle`, per toestel met `config.json`), met API-sleutel van een beheerder en SHA-256 in een header ([docs/sso-plugins.md](docs/sso-plugins.md)) | | |
 | #163 | Documentatie: README en `docs/README.md` met plugins, Obsidian, sync met media en SSO-plugins, plus een schermafbeelding van *Instellingen > Plugins* | | |
 | #162 | Dataview-lite: ```` ```dataview ````-blokken uit Obsidian (LIST en TABLE met FROM, WHERE, SORT, LIMIT) alleen-lezen in Notities; eigen plugin *Dataview-lite* ([docs/notes.md](docs/notes.md#dataview-lite)) | | |
 | #161 | Notities lezen zoals Obsidian: inline voetnoten `^[…]`, een enkel regeleinde is een regeleinde (Obsidian-standaard), takenstatussen `[/]` (bezig) en `[-]` (geannuleerd), en `![[notitie]]` toont geen eigenschappen meer ([docs/notes.md](docs/notes.md)) | | |

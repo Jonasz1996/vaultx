@@ -256,3 +256,45 @@ async def test_changed_host_key_is_refused(admin, ssh_box, monkeypatch):
     )
     assert not r.json()["ok"] and "host key" in r.json()["error"]
     assert not (ssh_box["fs"] / "usr/local/www/authentik-sso").exists()
+
+
+async def test_bundle_download_for_clusterforge(admin, make_client):
+    """Backlog 69: dezelfde bundel als tar.gz, met een API-sleutel van een beheerder."""
+    import gzip
+    import hashlib
+    import io
+    import json
+    import tarfile
+
+    token = (await admin.post_json("/api/v1/me/api-keys", {"name": "ClusterForge"})).json()["token"]
+    anon = await make_client()
+    key = {"Authorization": f"Bearer {token}"}
+    r = await anon.get("/api/v1/sso-plugins/opnsense-authentik/bundle", headers=key)
+    assert r.status_code == 200, r.text
+    assert r.headers["x-vaultx-bundle-sha256"] == hashlib.sha256(r.content).hexdigest()
+    plugin = sp.get_plugin("opnsense-authentik")
+    assert r.headers["x-vaultx-plugin-version"] == plugin.version
+    # Zelfde versie = dezelfde bytes (ClusterForge kan de hash vastpinnen).
+    again = await anon.get("/api/v1/sso-plugins/opnsense-authentik/bundle", headers=key)
+    assert again.content == r.content
+    with tarfile.open(fileobj=io.BytesIO(gzip.decompress(r.content))) as tar:
+        names = tar.getnames()
+        assert "opnsense-authentik/vaultx-install.sh" in names and "opnsense-authentik/plugin.json" in names
+        assert not any(n.endswith("config.json") for n in names)
+        assert tar.getmember("opnsense-authentik/vaultx-install.sh").mode == 0o755
+
+    target = await _create(admin, 22)
+    r = await anon.get(f"/api/v1/sso-plugins/targets/{target['id']}/bundle", headers=key)
+    assert r.status_code == 200, r.text
+    assert "Firewall" in r.headers["content-disposition"]
+    with tarfile.open(fileobj=io.BytesIO(gzip.decompress(r.content))) as tar:
+        cfg = json.loads(tar.extractfile("opnsense-authentik/config.json").read())
+    assert cfg["client_id"] == "opnsense-fw2" and cfg["user_map"] == {"jonas": "root"}
+    assert "secret" not in json.dumps(cfg).lower()
+
+    # Zonder sleutel of als gewone gebruiker niets.
+    assert (await anon.get("/api/v1/sso-plugins/opnsense-authentik/bundle")).status_code == 401
+    bob = await make_client()
+    await bob.login("bob")
+    assert (await bob.get("/api/v1/sso-plugins/opnsense-authentik/bundle")).status_code == 403
+    assert (await anon.get("/api/v1/sso-plugins/bestaat-niet/bundle", headers=key)).status_code == 404

@@ -5,15 +5,17 @@ Enkel instantiebeheerders. Het SSH-wachtwoord zit enkel in de aanvraag van één
 
 from __future__ import annotations
 
+import hashlib
 from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Response, status
 from pydantic import BaseModel, Field, SecretStr, field_validator
 from sqlalchemy import select
 
 from app.api.deps import CurrentPrincipal, DbSession, SettingsDep
+from app.api.v1.stats import StatsPrincipal
 from app.core.config import Settings
 from app.core.errors import InvalidOperationError, NotFoundError, UpstreamError
 from app.models import SsoMigration, SsoPluginTarget
@@ -104,6 +106,58 @@ async def overview(p: CurrentPrincipal, db: DbSession, settings: SettingsDep) ->
         "plugins": [_plugin_out(x) for x in sp.registry().values()],
         "targets": [_target_out(t, settings) for t in rows],
     }
+
+
+def _safe(name: str) -> str:
+    import re
+
+    return re.sub(r"[^A-Za-z0-9_.-]+", "-", name).strip("-")[:60] or "toestel"
+
+
+def _tar_response(plugin: sp.PluginDef, data: bytes, name: str) -> Response:
+    return Response(
+        data,
+        media_type="application/gzip",
+        headers={
+            "Content-Disposition": f'attachment; filename="{name}"',
+            "X-VaultX-Plugin": plugin.key,
+            "X-VaultX-Plugin-Version": plugin.version,
+            "X-VaultX-Bundle-SHA256": hashlib.sha256(data).hexdigest(),
+            "Cache-Control": "no-store",
+        },
+    )
+
+
+@router.get(
+    "/{key}/bundle",
+    summary="De bundel van een SSO-plugin als tar.gz (voor ClusterForge of een uitrol met de hand)",
+    description=(
+        "Met een API-sleutel van een instantiebeheerder (`Authorization: Bearer vxk_...`) of de "
+        "webinterface. Dezelfde bestanden die VaultX zelf via SSH uitrolt; uitpakken en "
+        "`sh <key>/vaultx-install.sh install`. De SHA-256 staat in `X-VaultX-Bundle-SHA256`."
+    ),
+    response_class=Response,
+)
+async def plugin_bundle(key: str, p: StatsPrincipal, db: DbSession) -> Response:
+    await _admin(p, db, "bundle")
+    plugin = sp.get_plugin(key)
+    return _tar_response(plugin, sp.bundle_tar(plugin), f"{plugin.key}-{plugin.version}.tar.gz")
+
+
+@router.get(
+    "/targets/{target_id}/bundle",
+    summary="Bundel plus config.json voor één toestel (zonder geheimen)",
+    response_class=Response,
+)
+async def target_bundle(target_id: UUID, p: StatsPrincipal, db: DbSession, settings: SettingsDep) -> Response:
+    await _admin(p, db, "bundle")
+    target = await db.get(SsoPluginTarget, target_id)
+    if target is None:
+        raise NotFoundError("Toestel niet gevonden")
+    plugin = sp.get_plugin(target.plugin_key)
+    cfg = sp.config_json(plugin, sp.clean_settings(plugin, target.settings or {}, settings))
+    name = f"{plugin.key}-{plugin.version}-{_safe(target.name)}.tar.gz"
+    return _tar_response(plugin, sp.bundle_tar(plugin, cfg), name)
 
 
 @router.post("/targets", status_code=status.HTTP_201_CREATED, summary="Toestel toevoegen")
