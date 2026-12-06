@@ -71,7 +71,7 @@ export function DeviceUnlockCard() {
                 <th>Apparaat</th>
                 <th>Gekoppeld</th>
                 <th>Laatst geopend</th>
-                <th />
+                <th><span className="sr-only">Acties</span></th>
               </tr>
             </thead>
             <tbody>

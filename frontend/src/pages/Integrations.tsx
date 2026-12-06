@@ -341,7 +341,7 @@ function NpmCard() {
                   <th>Beheer-URL</th>
                   <th>NPM-account</th>
                   <th>Status</th>
-                  <th />
+                  <th><span className="sr-only">Acties</span></th>
                 </tr>
               </thead>
               <tbody>

@@ -96,7 +96,7 @@ export function NetworkChangeCard({ base, onDone }: { base: string; onDone: () =
             <table>
               <thead>
                 <tr>
-                  <th />
+                  <th><span className="sr-only">Acties</span></th>
                   <th>Object</th>
                   <th>Wijziging</th>
                 </tr>

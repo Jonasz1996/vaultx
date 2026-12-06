@@ -59,7 +59,7 @@ function Counts({
           <table>
             <thead>
               <tr>
-                <th></th>
+                <th><span className="sr-only">Acties</span></th>
                 <th>Aantal</th>
                 <th>Laatst</th>
                 <th>{others}</th>

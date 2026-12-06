@@ -179,7 +179,7 @@ export function NpmConnectionsPage() {
                       <th>NPM</th>
                       <th>Hosts</th>
                       <th>Laatste sync</th>
-                      <th />
+                      <th><span className="sr-only">Acties</span></th>
                     </tr>
                   </thead>
                   <tbody>

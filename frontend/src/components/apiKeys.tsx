@@ -127,7 +127,7 @@ export function ApiKeys({ isAdmin }: { isAdmin: boolean }) {
                 <th>Aangemaakt</th>
                 <th>Verloopt</th>
                 <th>Laatst gebruikt</th>
-                <th />
+                <th><span className="sr-only">Acties</span></th>
               </tr>
             </thead>
             <tbody>

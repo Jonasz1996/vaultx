@@ -88,7 +88,7 @@ export function LoginSecurityKeys() {
                 <th>Naam</th>
                 <th>Gekoppeld</th>
                 <th>Laatst gebruikt</th>
-                <th />
+                <th><span className="sr-only">Acties</span></th>
               </tr>
             </thead>
             <tbody>
