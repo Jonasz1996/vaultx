@@ -195,3 +195,23 @@ met een access token van dezelfde provider (audience = client ID, of
 `VAULTX_OIDC_API_AUDIENCE`). De gebruiker moet minstens één keer via de
 browser ingelogd hebben. Service accounts (client credentials) volgen in een
 latere fase.
+
+## Nooit forward-auth voor VaultX zelf
+
+VaultX meldt zelf aan via Authentik (OIDC). Zet in NPM **geen** Authentik forward-auth
+(`auth_request /outpost.goauthentik.io/...`) op de proxy host van VaultX. Anders stuurt de outpost
+ook de aanvragen van de Bitwarden-extensie, de apps en het ontgrendelen van de webkluis
+(`/identity/connect/token`, `/api/...`) door naar Authentik: de browser blokkeert dat
+(CSP `connect-src 'self'`) en je ziet **"Failed to fetch"**, terwijl inloggen in VaultX zelf nog
+lukt.
+
+- VaultX weigert sinds #154 om zijn eigen host (VAULTX_PUBLIC_URL, VAULTX_EXTRA_ORIGINS) met
+  Authentik te beschermen, en `python -m app.cli doctor` meldt het als het toch zo staat.
+- Oplossen: NPM > *Proxy Hosts* > de host van VaultX > *Advanced* (en elke custom location):
+  haal de regels `auth_request`, `error_page 401 = @goauthentik_proxy_signin`, de
+  `auth_request_set`/`proxy_set_header X-authentik-*`-regels en de blokken
+  `location /outpost.goauthentik.io` en `location @goauthentik_proxy_signin` weg. Zette VaultX
+  die bescherming (blok dat begint met `# >>> vaultx:authentik`), dan kan het ook in VaultX:
+  *NPM* > de koppeling > die host > *Bescherming weghalen*.
+- In Authentik mag de proxy provider en de applicatie voor VaultX weg (of de outpost-koppeling
+  ervan), zodat niemand ze per ongeluk terugzet.

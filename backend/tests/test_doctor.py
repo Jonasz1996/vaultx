@@ -144,3 +144,45 @@ def test_doctor_cli_json(monkeypatch, capsys):
     out = json.loads(capsys.readouterr().out)
     assert out["status"] == "warn" and out["ready"] is True and out["counts"]["warn"] == 1
     assert [f["check"] for f in out["findings"]] == ["database", "instellingen"]
+
+
+async def test_doctor_flags_forward_auth_in_front_of_vaultx(admin, fake_npm, fake_authentik):
+    """Forward-auth voor VaultX zelf breekt de extensie en het ontgrendelen ('Failed to fetch')."""
+    from tests.fake_npm import proxy_host
+
+    org = (await admin.post_json("/api/v1/organizations", {"slug": "fa", "name": "FA"})).json()
+    body = {
+        "name": "NPM",
+        "base_url": "http://npm.lan:81",
+        "identity": "admin@example.com",
+        "secret": "npm-secret",
+    }
+    await admin.post_json(f"/api/v1/organizations/{org['id']}/npm-connections", body)
+    fake_npm.hosts.append(
+        proxy_host(
+            50,
+            ["testserver"],
+            advanced_config="location / {\n  auth_request /outpost.goauthentik.io/auth/nginx;\n}\n",
+        )
+    )
+    fake_npm.hosts.append(
+        proxy_host(
+            51, ["grafana.example.com"], advanced_config="auth_request /outpost.goauthentik.io/auth/nginx;"
+        )
+    )
+    by, found = await _checks(fake_npm, fake_authentik)
+    f = by["npm NPM forward-auth"]
+    assert f.level == FAIL and "testserver" in f.message and "grafana" not in f.message
+    assert exit_code(found) == 1
+
+
+def test_protect_refuses_vaultx_itself():
+    from app.services.npm_protect import make_plan, own_hosts
+    from tests.fake_npm import proxy_host
+
+    own = own_hosts(get_settings())
+    assert "testserver" in own
+    plan = make_plan("protect", proxy_host(7, ["testserver"]), "http://outpost:9000", own)
+    assert plan.blocked and any(c.code == "vaultx_self" for c in plan.checks)
+    other = make_plan("protect", proxy_host(8, ["grafana.example.com"]), "http://outpost:9000", own)
+    assert not any(c.code == "vaultx_self" for c in other.checks)
