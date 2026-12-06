@@ -18,6 +18,7 @@ const nav = [
   { to: "/organizations", label: "Organisaties" },
   { to: "/teams", label: "Teams" },
   { to: "/catalog", label: "Catalogus" },
+  { to: "/sso-beheer", label: "SSO-beheer" },
   { to: "/sso", label: "SSO-migratie" },
   { to: "/sso-plugins", label: "SSO-plugins", adminOnly: true },
   { to: "/toegang", label: "Toegang" },

@@ -174,6 +174,7 @@ def main() -> None:
                 f"/catalog/{org}/{app_id}",
                 "/sso",
                 "/sso-plugins",
+                "/sso-beheer",
                 "/npm",
                 "/audit",
                 "/config-exports",

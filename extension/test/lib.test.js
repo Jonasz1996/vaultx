@@ -134,3 +134,17 @@ test("Enter: vx:enter in het item wint van de instelling", () => {
   assert.equal(shouldSubmit({ submit: true, enterExplicit: true }, { autoEnter: false }), true);
   assert.equal(shouldSubmit({ submit: false, enterExplicit: true }, { autoEnter: true }), false);
 });
+
+test("SSO-beheer: autofill-account per app op host (en poort)", () => {
+  const { accountFor } = require("../lib/match.js");
+  const accounts = [
+    { app: "NPM", cipher_id: "c-npm", hosts: ["npm.jbogaert.be"] },
+    { app: "PVE", cipher_id: "c-pve", hosts: ["pve.jbogaert.be:8006"] },
+  ];
+  assert.equal(accountFor(accounts, "https://npm.jbogaert.be/login"), "c-npm");
+  assert.equal(accountFor(accounts, "https://npm.jbogaert.be:8443/"), null);
+  assert.equal(accountFor(accounts, "https://pve.jbogaert.be:8006/"), "c-pve");
+  assert.equal(accountFor(accounts, "https://pve.jbogaert.be/"), null);
+  assert.equal(accountFor(accounts, "https://evil.example/npm.jbogaert.be"), null);
+  assert.equal(accountFor(null, "https://npm.jbogaert.be/"), null);
+});

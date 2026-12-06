@@ -123,6 +123,13 @@ enterprise-SSO-agent:
 De gewone veiligheidsregels gelden: exact dezelfde host (en poort als die in de lijst staat), geen
 vreemde iframes, `vx:invullen = nee` en "opnieuw vragen" worden gerespecteerd.
 
+## Account per app uit SSO-beheer (0.4.0)
+
+Op **SSO-beheer** kies je per app welk kluisitem de Invuller invult (zie [sso-beheer.md](sso-beheer.md)).
+De extensie haalt die lijst (enkel hosts en item-ids) op bij elke synchronisatie. Op de hosts van die
+app wint het gekozen item van een eerdere keuze in de extensie, en het wordt ook ingevuld als geen
+enkel item op adres past. Zonder de plugin `sso-beheer` is de lijst leeg.
+
 ## Overzicht op Mijn kluis
 
 Bij **Mijn kluis → Apps, apparaten en beveiliging** staat de kaart

@@ -20,6 +20,7 @@ de nachtelijke `pg_dump` in `/var/backups/vaultx` op 157 is dan van vóór de up
 
 | PR | Wat | Migratie | Bij de update |
 |----|-----|----------|---------------|
+| #205 | SSO-beheer (plugin `sso-beheer`, menu *SSO-beheer*): één overzicht van alle apps met SSO-methode, Authentik-app (slug + link), autofill-account en noodlogin; per app een kluisitem kiezen dat VaultX Invuller 0.4.0 invult, ook voor apps zonder SSO zoals NPM (enkel het item-id op de server). Aan Authentik, NPM en de apps verandert niets ([docs/sso-beheer.md](docs/sso-beheer.md)) | 0047 | Invuller 0.4.0 opnieuw laden voor het autofill-account |
 | #204 | VaultX Sync: de Obsidian-dialoog noemt de limiet per minuut; `doctor` (plugins) meldt toestellen die de laatste 24 uur begrensd werden | | |
 | #203 | `/health/ready` noemt de `commit` die de node draait (git-checkout of `VAULTX_COMMIT`), zodat ClusterForge na een update per node kan nagaan of de juiste commit draait | | |
 | #202 | doctor: laatste `media-verify` ouder dan 2 dagen = *let op* (timer stilgevallen) | | |

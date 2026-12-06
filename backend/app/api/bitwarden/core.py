@@ -46,6 +46,7 @@ from app.services.attachments import (
 )
 from app.services.fill_events import FillEventService, valid_host
 from app.services.ldap_esso import ldap_hosts
+from app.services.sso_beheer import autofill_accounts
 from app.services.vault import VaultService
 from app.services.vault_org_ciphers import OrgCipherService
 from app.services.vault_orgs import access_for, visible_org_ciphers
@@ -605,6 +606,17 @@ async def ldap_hosts_for_invuller(c: Caller, db: DbSession) -> dict[str, Any]:
     if not plugins.is_enabled("ldap"):
         return {"username": c.user.username, "apps": []}
     return await ldap_hosts(db, c.user)
+
+
+@router.get(
+    "/vaultx/autofill-accounts",
+    summary="VaultX Invuller: per app de hosts en het kluisitem dat daar ingevuld wordt (enkel ids)",
+)
+async def autofill_accounts_for_invuller(c: Caller, db: DbSession) -> dict[str, Any]:
+    # Plugin SSO-beheer uit: een lege lijst (geen 404), zodat de Invuller zijn oude lijst wist.
+    if not plugins.is_enabled("sso-beheer"):
+        return {"accounts": []}
+    return await autofill_accounts(db, c.user)
 
 
 @router.post(

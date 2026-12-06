@@ -26,6 +26,7 @@ from app.models.notes import VaultNote, VaultNoteFile, VaultNoteVersion
 from app.models.organization import Organization, Team
 from app.models.plugin import PluginState
 from app.models.session import OidcLogoutToken, UserSession
+from app.models.sso_beheer import SsoAppSetting, SsoAutofillAccount
 from app.models.sso_migration import SsoMethod, SsoMigration, SsoStatus
 from app.models.sso_plugin import SsoPluginTarget
 from app.models.user import User
@@ -84,6 +85,8 @@ __all__ = [
     "SsoMethod",
     "SsoMigration",
     "SsoPluginTarget",
+    "SsoAppSetting",
+    "SsoAutofillAccount",
     "SsoStatus",
     "Team",
     "TeamRole",
