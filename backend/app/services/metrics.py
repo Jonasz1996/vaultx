@@ -155,6 +155,24 @@ async def render(db: AsyncSession) -> str:
         await db.scalar(select(func.count()).select_from(VaultOrg)) or 0,
     )
 
+    from app.core.config import get_settings
+    from app.services import media_sync
+
+    media = await media_sync.health(db, get_settings())
+    if media["enabled"] and media["configured"]:
+        out.metric(
+            "vaultx_media_sync_ok",
+            "gauge",
+            "1 als de laatste snapshot naar media lukte (-1: nog geen poging)",
+            -1 if media["last_ok"] is None else int(media["last_ok"]),
+        )
+        out.metric(
+            "vaultx_media_sync_last_success_timestamp_seconds",
+            "gauge",
+            "Laatste gelukte snapshot naar media",
+            _ts(media["last_success_at"]),
+        )
+
     for cn in (await db.scalars(select(NpmConnection).order_by(NpmConnection.name))).all():
         labels = {"connection": cn.name}
         out.metric(

@@ -220,6 +220,23 @@ async def _api_keys(db: AsyncSession) -> list[Finding]:
     return out
 
 
+async def _media(db: AsyncSession, settings: Settings) -> list[Finding]:
+    """Sync met media: enkel "let op", nooit een fout (de node mag gewoon verkeer krijgen)."""
+    from app.services import media_sync
+
+    h = await media_sync.health(db, settings)
+    if not h["enabled"] or not h["configured"]:
+        return []
+    if h["last_ok"] is False:
+        return [Finding("media-sync", WARN, f"Laatste snapshot naar media mislukt: {h['last_error']}")]
+    if h["stale"]:
+        when = "nog nooit" if h["age_hours"] is None else f"{h['age_hours']:.0f} uur geleden"
+        return [Finding("media-sync", WARN, f"Laatste gelukte snapshot naar media: {when}")]
+    if h["age_hours"] is None:
+        return [Finding("media-sync", INFO, "Nog geen snapshot naar media (geen interval ingesteld)")]
+    return [Finding("media-sync", OK, f"Laatste snapshot naar media {h['age_hours']:.0f} uur geleden")]
+
+
 async def run_checks(
     db: AsyncSession,
     settings: Settings,
@@ -235,6 +252,7 @@ async def run_checks(
     findings += await _authentik(settings, authentik_factory)
     findings += await _npm(db, settings, npm_factory)
     findings += await _api_keys(db)
+    findings += await _media(db, settings)
     return findings
 
 

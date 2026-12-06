@@ -145,3 +145,55 @@ def test_viewer_is_self_contained():
     assert "<script>/*__ARGON2__*/</script>" not in html
     assert "vaultx-snapshot-url" in html
     assert json.dumps("VXSNAP1")[1:-1] in html
+
+
+async def test_failed_scheduled_push_warns_everywhere(admin, media, monkeypatch):
+    """Item 60: een mislukte geplande push geeft een ntfy-melding, een waarschuwing op het
+    dashboard, "let op" in doctor en een metric; daarna herstelt alles na een gelukte push."""
+    from app.core.config import get_settings
+    from app.core.db import get_sessionmaker
+    from app.services import doctor, ntfy
+    from app.services.metrics import render
+
+    sent: list[tuple[str, str]] = []
+
+    async def fake_notify(settings, title, message, **kw):
+        sent.append((title, message))
+        return True
+
+    monkeypatch.setattr(ntfy, "notify", fake_notify)
+    good = media.handler
+
+    def broken(request):
+        if request.method == "PUT":
+            return httpx.Response(507, text="schijf vol")
+        return good(request)
+
+    media.handler = broken
+    settings = get_settings().model_copy(update={"media_sync_interval_hours": 24})
+    with pytest.raises(media_sync.MediaSyncError):
+        await media_sync.scheduled_round(settings)
+    assert len(sent) == 1 and "mislukt" in sent[0][0] and "507" in sent[0][1]
+
+    async with get_sessionmaker()() as db:
+        h = await media_sync.health(db, settings)
+        assert h["last_ok"] is False and h["stale"] and "507" in h["last_error"]
+        found = [f for f in await doctor.run_checks(db, settings, heads=set()) if f.check == "media-sync"]
+        assert found == [] or found[0].level == doctor.WARN
+        assert [f.level for f in await doctor._media(db, settings)] == [doctor.WARN]
+        assert "vaultx_media_sync_ok -0" not in await render(db)
+        assert "vaultx_media_sync_ok 0" in await render(db)
+    dash = (await admin.get("/api/v1/dashboard")).json()
+    assert any(w["kind"] == "media_sync" and "507" in w["message"] for w in dash["warnings"])
+    status = (await admin.get("/api/v1/media-sync/status?remote=false")).json()
+    assert status["health"]["last_ok"] is False and status["snapshots"] is None
+
+    media.handler = good
+    assert (await admin.post_json("/api/v1/media-sync/push", {})).status_code == 200
+    async with get_sessionmaker()() as db:
+        h = await media_sync.health(db, settings)
+        assert h["last_ok"] and not h["stale"] and h["age_hours"] is not None
+        assert [f.level for f in await doctor._media(db, settings)] == [doctor.OK]
+        assert "vaultx_media_sync_ok 1" in await render(db)
+    dash = (await admin.get("/api/v1/dashboard")).json()
+    assert not any(w["kind"] == "media_sync" for w in dash["warnings"])

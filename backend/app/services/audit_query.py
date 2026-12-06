@@ -165,6 +165,7 @@ class AuditQueryService:
                 )
             )
         if org_ids is None:  # enkel instantiebeheerders
+            out += await self._media_warning()
             last = await self.db.scalar(
                 select(ConfigExport)
                 .where(ConfigExport.trigger == "nightly", ConfigExport.status != "running")
@@ -182,6 +183,29 @@ class AuditQueryService:
                     )
                 )
         return out
+
+    async def _media_warning(self) -> list[DashboardWarning]:
+        from app.core.config import get_settings
+        from app.services import media_sync
+
+        h = await media_sync.health(self.db, get_settings())
+        if not h["enabled"] or not h["configured"]:
+            return []
+        if h["last_ok"] is False:
+            msg = f"De laatste snapshot naar media lukte niet: {h['last_error']}"
+        elif h["stale"]:
+            when = "nog nooit" if h["age_hours"] is None else f"{h['age_hours']:.0f} uur geleden"
+            msg = f"De sync met media loopt achter: laatste gelukte snapshot {when}."
+        else:
+            return []
+        return [
+            DashboardWarning(
+                kind="media_sync",
+                message=msg,
+                since=h["last_success_at"],
+                link="/instellingen/integraties",
+            )
+        ]
 
     async def _host_warnings(self, org_ids: list[UUID] | None) -> list[DashboardWarning]:
         out: list[DashboardWarning] = []

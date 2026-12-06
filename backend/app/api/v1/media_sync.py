@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from fastapi import APIRouter
+from fastapi.encoders import jsonable_encoder
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
@@ -22,7 +23,7 @@ def _admin(p: Principal) -> None:
 
 
 @router.get("/status", summary="Ingesteld?, laatste push en de snapshots op media")
-async def status(p: CurrentPrincipal, db: DbSession, settings: SettingsDep) -> dict:
+async def status(p: CurrentPrincipal, db: DbSession, settings: SettingsDep, remote: bool = True) -> dict:
     from sqlalchemy import select
 
     _admin(p)
@@ -47,8 +48,10 @@ async def status(p: CurrentPrincipal, db: DbSession, settings: SettingsDep) -> d
         },
         "snapshots": None,
         "error": None,
+        # Zonder media te contacteren: laatste gelukte snapshot, leeftijd, achterstand.
+        "health": jsonable_encoder(await media_sync.health(db, settings)),
     }
-    if out["configured"]:
+    if out["configured"] and remote:
         try:
             client = media_sync.client_from(settings)
             out["snapshots"] = (await within(client.list_snapshots(), client.url))[:20]
