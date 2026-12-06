@@ -46,11 +46,12 @@ async def notes_caller(
 
 
 SYNC_VERSION_HEADER = "X-VaultX-Sync-Version"
+SYNC_CLIENT_NAME = "vaultx-sync"
 
 
 async def _note_client_version(db, caller: VaultCaller, version: str | None) -> None:
     """VaultX Sync meldt zijn versie bij elke aanvraag; enkel een wijziging wordt bewaard."""
-    if note_client_version(caller.device, version):
+    if note_client_version(caller.device, version, SYNC_CLIENT_NAME):
         await db.commit()
 
 
@@ -114,6 +115,7 @@ async def sync_devices(p: CurrentPrincipal, db: DbSession, settings: SettingsDep
             VaultDevice.user_id == p.user.id,
             VaultDevice.revoked_at.is_(None),
             VaultDevice.client_version.is_not(None),
+            VaultDevice.client_name == SYNC_CLIENT_NAME,
         )
         .order_by(VaultDevice.last_seen_at.desc())
     )

@@ -365,6 +365,25 @@ async def test_sync_devices_show_vaultx_sync_version(admin, make_client):
     r = await app.get("/api/v1/me/notes/sync-devices", headers=v2)
     assert [d["client_version"] for d in r.json()] == ["0.2.0"]
 
+    # Een Bitwarden-app met een versie (Bitwarden-Client-Version) is geen VaultX Sync-toestel.
+    r = await app.post(
+        "/identity/connect/token",
+        data={
+            "grant_type": "password",
+            "username": account.email,
+            "password": account.password_hash,
+            "scope": "api offline_access",
+            "client_id": "browser",
+            "deviceType": "8",
+            "deviceIdentifier": "edge-x",
+            "deviceName": "edge",
+        },
+        headers={"Bitwarden-Client-Version": "2026.11.0", "Bitwarden-Client-Name": "vaultx-sync"},
+    )
+    assert r.status_code == 200, r.text
+    r = await web.get("/api/v1/me/notes/sync-devices")
+    assert [d["client_version"] for d in r.json()] == ["0.2.0"]
+
     # Een ander account ziet dit toestel niet.
     other = await make_client()
     await enroll(other, "obs-ander")

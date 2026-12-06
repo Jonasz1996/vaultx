@@ -422,11 +422,15 @@ async def test_client_version_per_device(make_client):
         "deviceIdentifier": "edge-1",
         "deviceName": "edge",
     }
-    r = await c.post("/identity/connect/token", data=form, headers={"Bitwarden-Client-Version": "2026.11.0"})
+    r = await c.post(
+        "/identity/connect/token",
+        data=form,
+        headers={"Bitwarden-Client-Version": "2026.11.0", "Bitwarden-Client-Name": "browser"},
+    )
     assert r.status_code == 200, r.text
     refresh = r.json()["refresh_token"]
     devices = (await c.get("/api/v1/me/vault")).json()["devices"]
-    assert [d["client_version"] for d in devices] == ["2026.11.0"]
+    assert [(d["client_version"], d["client_name"]) for d in devices] == [("2026.11.0", "browser")]
 
     # Bijgewerkte extensie: verversen zet de nieuwe versie; rommel verandert niets.
     data = {"grant_type": "refresh_token", "client_id": "browser", "refresh_token": refresh}
@@ -435,7 +439,8 @@ async def test_client_version_per_device(make_client):
     assert (await c.get("/api/v1/me/vault")).json()["devices"][0]["client_version"] == "2026.11.0"
     r = await c.post("/identity/connect/token", data=data, headers={"Bitwarden-Client-Version": "2026.12.1"})
     assert r.status_code == 200, r.text
-    assert (await c.get("/api/v1/me/vault")).json()["devices"][0]["client_version"] == "2026.12.1"
+    dev = (await c.get("/api/v1/me/vault")).json()["devices"][0]
+    assert (dev["client_version"], dev["client_name"]) == ("2026.12.1", "browser")
 
     # Zonder header (oude client): geen versie, geen fout.
     r = await c.post(

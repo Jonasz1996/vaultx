@@ -280,18 +280,28 @@ def clean_client_version(value: str | None) -> str | None:
     return value if CLIENT_VERSION.match(value) else None
 
 
-def note_client_version(device: VaultDevice, version: str | None) -> bool:
-    """Versie op het apparaat zetten als ze geldig en anders is; True als er iets veranderde."""
+_CLIENT_NAME = re.compile(r"^[a-z0-9][a-z0-9-]{0,31}$")
+
+
+def note_client_version(device: VaultDevice, version: str | None, name: str | None = None) -> bool:
+    """Versie (en welke client: ``vaultx-sync``, of de Bitwarden-Client-Name zoals ``browser``)
+    op het apparaat zetten als ze geldig en anders is; True als er iets veranderde."""
     version = clean_client_version(version)
-    if version is None or device.client_version == version:
+    # Zonder naam (bv. verversen zonder header): de bekende naam houden.
+    name = (name or device.client_name or "bitwarden").strip().lower()
+    if version is None or not _CLIENT_NAME.match(name):
+        return False
+    if device.client_version == version and device.client_name == name:
         return False
     device.client_version = version
+    device.client_name = name
     return True
 
 
 class VaultAuthService:
-    # Door de identity-route gezet uit de header Bitwarden-Client-Version (geen geheim).
+    # Door de identity-route gezet uit Bitwarden-Client-Version en -Name (geen geheim).
     client_version: str | None = None
+    client_name: str | None = None
 
     async def _count_failure(self, account: VaultAccount, now: datetime) -> bool:
         return await count_failure(
@@ -477,7 +487,7 @@ class VaultAuthService:
         if remember_token is not None:
             device.remember_token_hash = hash_token(remember_token)
             device.remember_until = now + timedelta(days=REMEMBER_DAYS)
-        note_client_version(device, self.client_version)
+        note_client_version(device, self.client_version, self.client_name)
         await self.db.flush()
         await self.audit.record(
             "vault.login",
@@ -674,7 +684,7 @@ class VaultAuthService:
         if account is None or user is None or not user.is_active:
             raise invalid
         device.last_seen_at = now
-        note_client_version(device, self.client_version)
+        note_client_version(device, self.client_version, self.client_name)
         await self.db.commit()
         access_token, expires_in = self.tokens.issue(user, account, device, client_id)
         return TokenGrant(access_token, expires_in, refresh_token, account)
