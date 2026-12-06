@@ -186,3 +186,23 @@ def test_protect_refuses_vaultx_itself():
     assert plan.blocked and any(c.code == "vaultx_self" for c in plan.checks)
     other = make_plan("protect", proxy_host(8, ["grafana.example.com"]), "http://outpost:9000", own)
     assert not any(c.code == "vaultx_self" for c in other.checks)
+
+
+async def test_doctor_lists_disabled_and_waiting_plugins(admin):
+    from app.core.config import get_settings
+    from app.core.db import get_sessionmaker
+    from app.services import doctor
+
+    async with get_sessionmaker()() as db:
+        found = await doctor._plugins(db, get_settings())
+    assert [f.level for f in found] == [doctor.OK]
+    r = await admin.request(
+        "PUT", "/api/v1/plugins", json={"changes": {"authentik": False}}, headers=admin.mutating_headers()
+    )
+    assert r.status_code == 200, r.text
+    async with get_sessionmaker()() as db:
+        found = await doctor._plugins(db, get_settings())
+    assert all(f.level == doctor.INFO for f in found)
+    text = " | ".join(f.message for f in found)
+    assert "LDAP-outpost staat aan maar werkt niet: wacht op authentik" in text
+    assert "Uitgeschakeld: authentik" in text

@@ -64,6 +64,12 @@ async def test_export_npm_and_authentik_without_secrets(admin, fake_npm, fake_au
     assert npm["proxy_hosts"][0]["advanced_config"].startswith("# eigen config")
     assert npm["access_lists"][0]["items"] == [{"username": "jonas"}]
     assert data["authentik"]["providers_oauth2"][0]["name"] == "Proxmox"
+    assert data["vaultx"]["plugins"]["disabled"] == []
+    assert data["vaultx"]["plugins"]["states"]["links"] == {
+        "enabled": True,
+        "switched_on": True,
+        "source": "standaard",
+    }
     actions = [e["action"] for e in (await admin.get("/api/v1/audit")).json()["items"]]
     assert "config_export.create" in actions and "config_export.download" in actions
 
@@ -108,3 +114,16 @@ async def test_failed_nightly_export_warns_on_dashboard(admin, fake_npm, fake_au
     assert row is not None and row.status == "failed", row.errors
     [w] = (await admin.get("/api/v1/dashboard")).json()["warnings"]
     assert w["kind"] == "config_export" and w["link"] == "/config-exports"
+
+
+async def test_export_keeps_disabled_plugins(admin, fake_npm, fake_authentik):
+    r = await admin.request(
+        "PUT", "/api/v1/plugins", json={"changes": {"authentik": False}}, headers=admin.mutating_headers()
+    )
+    assert r.status_code == 200, r.text
+    out = (await admin.post_json("/api/v1/config-exports", {})).json()
+    data = json.loads((await admin.get(f"/api/v1/config-exports/{out['id']}/download")).text)
+    plugins = data["vaultx"]["plugins"]
+    assert {"authentik", "ldap", "sso-migratie"} <= set(plugins["disabled"])
+    assert plugins["states"]["authentik"]["source"] == "vaultx"
+    assert plugins["states"]["ldap"] == {"enabled": False, "switched_on": True, "source": "standaard"}

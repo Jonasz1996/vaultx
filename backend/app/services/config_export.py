@@ -176,6 +176,19 @@ class ConfigExportService:
             errors.append(f"Authentik: {type(exc).__name__}: {exc}")
         return out, counts
 
+    async def _plugins(self) -> dict[str, Any]:
+        from app import plugins
+
+        await plugins.load(self.db)
+        rows = plugins.overview(self.settings)
+        return {
+            "disabled": [r["key"] for r in rows if not r["enabled"]],
+            "states": {
+                r["key"]: {"enabled": r["enabled"], "switched_on": r["switched_on"], "source": r["source"]}
+                for r in rows
+            },
+        }
+
     async def run(self, export_id: UUID) -> ConfigExport:
         """Vult een export (status running) en zet de status."""
         errors: list[str] = []
@@ -189,6 +202,8 @@ class ConfigExportService:
             "created_at": row.created_at.isoformat(),
             "npm": npm,
             "authentik": authentik,
+            # Welke plugins aan of uit staan (en waarom), zodat een herbouwde VaultX dezelfde krijgt.
+            "vaultx": {"plugins": await self._plugins()},
         }
         row.summary = {
             "npm_connections": len(npm),

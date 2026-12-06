@@ -220,6 +220,35 @@ async def _api_keys(db: AsyncSession) -> list[Finding]:
     return out
 
 
+async def _plugins(db: AsyncSession, settings: Settings) -> list[Finding]:
+    """Welke plugins uit staan en welke aan staan maar wachten op een andere: enkel info, want
+    uitzetten is een bewuste keuze."""
+    from app import plugins
+
+    try:
+        await plugins.load(db)
+    except Exception:  # noqa: BLE001 - tabel nog niet gemigreerd: dan geldt env/standaard
+        await db.rollback()
+    rows = plugins.overview(settings)
+    out: list[Finding] = []
+    for r in rows:
+        if r["switched_on"] and r["blocked_by"]:
+            out.append(
+                Finding(
+                    "plugins",
+                    INFO,
+                    f"{r['name']} staat aan maar werkt niet: wacht op {', '.join(r['blocked_by'])} "
+                    "(Instellingen > Plugins)",
+                )
+            )
+    off = [r["key"] for r in rows if not r["switched_on"]]
+    if off:
+        out.append(Finding("plugins", INFO, f"Uitgeschakeld: {', '.join(off)}"))
+    if not out:
+        out.append(Finding("plugins", OK, f"Alle {len(rows)} plugins staan aan"))
+    return out
+
+
 async def _media(db: AsyncSession, settings: Settings) -> list[Finding]:
     """Sync met media: enkel "let op", nooit een fout (de node mag gewoon verkeer krijgen)."""
     from app.services import media_sync
@@ -252,6 +281,7 @@ async def run_checks(
     findings += await _authentik(settings, authentik_factory)
     findings += await _npm(db, settings, npm_factory)
     findings += await _api_keys(db)
+    findings += await _plugins(db, settings)
     findings += await _media(db, settings)
     return findings
 

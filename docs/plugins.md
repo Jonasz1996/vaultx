@@ -51,6 +51,10 @@ Een plugin waarvan een vereiste plugin uit staat, staat ook uit (de pagina zegt 
 - Fallback zonder database-instelling: `VAULTX_PLUGINS_DISABLED=links,rotatie` (kommagescheiden
   sleutels). Een keuze in VaultX wint altijd.
 - Elke wijziging komt in de audit (`plugin.updated`).
+- `python -m app.cli doctor` toont welke plugins uit staan en welke aan staan maar op een andere
+  wachten (enkel *INFO*, nooit een fout).
+- De nachtelijke config-export (*Config-back-up*) bewaart de stand onder `vaultx.plugins`
+  (`disabled` en per plugin `enabled`, `switched_on`, `source`).
 
 ## Voor ontwikkelaars
 

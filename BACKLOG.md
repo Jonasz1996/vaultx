@@ -34,7 +34,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
     van VaultX (#73) lezen en schrijven zoals de Tasks-plugin, zodat beide kanten dezelfde taken tonen.
 65. [ ] **Noodkit met notities**: de versleutelde noodkit (#77) neemt optioneel ook de notities mee
     (Markdown in een zip, met dezelfde wachtzin).
-66. [ ] **Plugins in config-backup en doctor**: de nachtelijke configuratie-export (#57) bewaart welke
+66. [x] (#158) **Plugins in config-backup en doctor**: de nachtelijke configuratie-export (#57) bewaart welke
     plugins uit staan; `doctor` meldt uitgezette plugins en plugins die wachten op een andere.
 67. [ ] **CI sneller**: de grote notes-e2e-job opsplitsen in parallelle jobs (kluis, notities, beheer,
     Obsidian/media), zodat een PR sneller groen is en een fout sneller zichtbaar.
