@@ -250,6 +250,9 @@ async def _plugins(db: AsyncSession, settings: Settings) -> list[Finding]:
     return out
 
 
+VERIFY_MAX_AGE_HOURS = 48
+
+
 async def _media(db: AsyncSession, settings: Settings) -> list[Finding]:
     """Sync met media: enkel "let op", nooit een fout (de node mag gewoon verkeer krijgen)."""
     from app.services import media_sync
@@ -289,9 +292,22 @@ async def _media(db: AsyncSession, settings: Settings) -> list[Finding]:
         )
     else:
         age = (datetime.now(UTC) - h["last_verify_at"]).total_seconds() / 3600
-        out.append(
-            Finding("media-sync", OK, f"Snapshot gecontroleerd {age:.0f} uur geleden (geopend en vergeleken)")
-        )
+        if age > VERIFY_MAX_AGE_HOURS:
+            # Backlog 107: de timer (vaultx-media-verify.timer) draait dagelijks; stilgevallen?
+            out.append(
+                Finding(
+                    "media-sync",
+                    WARN,
+                    f"Laatste controle van de snapshot is {age / 24:.0f} dagen oud: draait "
+                    "vaultx-media-verify.timer nog? (systemctl list-timers)",
+                )
+            )
+        else:
+            out.append(
+                Finding(
+                    "media-sync", OK, f"Snapshot gecontroleerd {age:.0f} uur geleden (geopend en vergeleken)"
+                )
+            )
     return out
 
 

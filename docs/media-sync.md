@@ -63,6 +63,9 @@ systemctl daemon-reload && systemctl enable --now vaultx-media-verify.timer
 systemctl start vaultx-media-verify.service && journalctl -u vaultx-media-verify -n 20
 ```
 
+Is de laatste gelukte controle ouder dan 2 dagen, dan zegt `doctor` *let op* (de timer is
+stilgevallen of draait op geen enkele node).
+
 ## Bekijken als VaultX plat ligt
 
 Open de viewer op media (bv. `https://media.jbogaert.be/vaultx/`), *Laatste snapshot van media
