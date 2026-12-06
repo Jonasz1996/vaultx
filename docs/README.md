@@ -20,8 +20,6 @@ Nieuw? Begin met [aan-de-slag.md](aan-de-slag.md). Wat elke versie bracht: [../C
 | Handleiding | Waarover |
 |-------------|----------|
 | [authentik.md](authentik.md) | Authentik koppelen (OIDC) en de kluis openen met Authentik |
-| [media-sync.md](media-sync.md) | Versleutelde snapshot van kluizen en notities op media, viewer en terugzetten |
-| [plugins.md](plugins.md) | Onderdelen van VaultX aan- of uitzetten (Instellingen > Plugins) |
 | [integraties.md](integraties.md) | Authentik-API, ntfy en HIBP instellen in VaultX zelf (zonder env-bestand) |
 | [accounts.md](accounts.md) | Gewone accounts met een VaultX-wachtwoord, accountherstel |
 | [lan-login.md](lan-login.md) | Van buitenaf enkel Authentik, wachtwoord- en LDAP-login op het LAN |
@@ -48,6 +46,8 @@ Nieuw? Begin met [aan-de-slag.md](aan-de-slag.md). Wat elke versie bracht: [../C
 
 | Handleiding | Waarover |
 |-------------|----------|
+| [plugins.md](plugins.md) | Onderdelen van VaultX aan- of uitzetten (Instellingen > Plugins), met schermafbeelding |
+| [media-sync.md](media-sync.md) | Versleutelde snapshot van kluizen en notities op media: viewer, bewaking, terugzetten |
 | [clusterforge.md](clusterforge.md) | VaultX op het cluster via ClusterForge: updaten, nginx, problemen |
 | [debian-ct.md](debian-ct.md) | Eén Debian-container zonder Docker |
 | [backup.md](backup.md) | Back-up, terugzetten en `verify-backup` |

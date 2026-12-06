@@ -20,6 +20,7 @@ de nachtelijke `pg_dump` in `/var/backups/vaultx` op 157 is dan van vóór de up
 
 | PR | Wat | Migratie | Bij de update |
 |----|-----|----------|---------------|
+| #163 | Documentatie: README en `docs/README.md` met plugins, Obsidian, sync met media en SSO-plugins, plus een schermafbeelding van *Instellingen > Plugins* | | |
 | #162 | Dataview-lite: ```` ```dataview ````-blokken uit Obsidian (LIST en TABLE met FROM, WHERE, SORT, LIMIT) alleen-lezen in Notities; eigen plugin *Dataview-lite* ([docs/notes.md](docs/notes.md#dataview-lite)) | | |
 | #161 | Notities lezen zoals Obsidian: inline voetnoten `^[…]`, een enkel regeleinde is een regeleinde (Obsidian-standaard), takenstatussen `[/]` (bezig) en `[-]` (geannuleerd), en `![[notitie]]` toont geen eigenschappen meer ([docs/notes.md](docs/notes.md)) | | |
 | #160 | Noodkit met notities: optioneel gaan je notities mee in de versleutelde export, als beveiligde notities in de map *Notities (VaultX)* (lange in delen), leesbaar in Bitwarden, Vaultwarden en VaultX ([docs/bitwarden.md](docs/bitwarden.md)) | | |

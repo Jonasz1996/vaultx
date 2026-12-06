@@ -14,6 +14,34 @@ de standaardknop; lokaal inloggen kan altijd via "Inloggen zonder Authentik". Ge
 zonder bevestiging voor een onbekende Authentik-identiteit. En standalone: elke integratie is in
 VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 
+## Ronde 8 (6/12 avond, focus van Jonas deze week: bugfixes, media, ClusterForge; nieuwe functies als plugin)
+
+69. [ ] **SSO-plugin-bundel voor ClusterForge**: `GET /api/v1/sso-plugins/<key>/bundle` (API-sleutel van een
+    beheerder) geeft dezelfde tar met `plugin.json`, installer en bestanden, met de SHA-256 in een header,
+    zodat ClusterForge later dezelfde uitrol kan doen (keuze van 6/12: VaultX register + SSH, ClusterForge mag volgen).
+70. [ ] **SSO-plugins: SSH-sleutel per uitrol**: naast het wachtwoord een private key plakken (met
+    passphrase), net als het wachtwoord enkel in het geheugen voor die ene uitrol, nooit bewaard.
+71. [ ] **SSO-migratie: dubbele login herkennen**: een app met eigen SAML/OIDC in Authentik én nog
+    forward-auth in NPM (Zabbix, open punt uit Jonas' SSO-documentatie) als waarschuwing met
+    "forward-auth weghalen" (dry-run, journaal).
+72. [ ] **Media-sync in de Integraties-kaart**: leeftijd van de laatste snapshot met een badge
+    (op tijd / achter / mislukt) uit de nieuwe `health`, en de laatste fout voluit.
+73. [ ] **E2E voor terugzetten vanuit media**: nep-media in het e2e-script, terugzetten via de
+    webinterface in een lege VaultX, daarna inloggen in de kluis.
+74. [ ] **Plugins-pagina linkt naar instellingen**: bij een plugin met een groep op *Integraties*
+    (media, HIBP, Authentik) een link "Instellen", en bij een plugin met een pagina een link "Openen".
+75. [ ] **Dataview: inline velden**: `sleutel:: waarde` in de tekst telt als veld (zoals Dataview),
+    ook in `WHERE`, `SORT` en `TABLE`.
+76. [ ] **VaultX Sync: versie in VaultX tonen**: de Obsidian-plugin stuurt zijn versie mee; *Notities* >
+    *Obsidian* toont per toestel welke versie het heeft en of er een nieuwere is.
+77. [ ] **Contract van `doctor --json` bijwerken**: de checks `plugins` en `media-sync` in
+    `docs/contract/` en in de contracttest, zodat ClusterForge erop kan rekenen.
+78. [ ] **A11y-ronde op de nieuwe schermen**: axe op *SSO-plugins*, het terugzetblok en Dataview-tabellen
+    in de e2e, fouten oplossen.
+79. [ ] **Dependabot-updates** die groen zijn mergen (#150 e.a.), één per PR, met de vaste testronde.
+80. [ ] **Rustdesk en Wger op de SSO-migratiepagina**: herkennen in de catalogus met de aanbevolen
+    methode (open punten uit Jonas' SSO-documentatie), met de instellingen die de app nodig heeft.
+
 ## Ronde 7 (6/12, planning van Jonas: plugins, Obsidian, media, dan deze lijst)
 
 56. [x] (#147) **Plugins**: kern altijd aan, 14 plugins aan/uit bij *Instellingen > Plugins*.
@@ -38,7 +66,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
     plugins uit staan; `doctor` meldt uitgezette plugins en plugins die wachten op een andere.
 67. [x] (#159) **CI sneller**: de grote notes-e2e-job opsplitsen in parallelle jobs (kluis, notities, beheer,
     Obsidian/media), zodat een PR sneller groen is en een fout sneller zichtbaar.
-68. [ ] **Documentatie bijwerken**: README en `docs/README.md` met plugins, Obsidian en media-sync,
+68. [x] (#163) **Documentatie bijwerken**: README en `docs/README.md` met plugins, Obsidian en media-sync,
     plus een schermafbeelding van *Instellingen > Plugins*.
 
 ## Ronde 6 (1/12, van Jonas, met voorrang)
