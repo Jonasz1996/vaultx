@@ -38,7 +38,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
     `docs/contract/` en in de contracttest, zodat ClusterForge erop kan rekenen.
 78. [ ] **A11y-ronde op de nieuwe schermen**: axe op *SSO-plugins*, het terugzetblok en Dataview-tabellen
     in de e2e, fouten oplossen.
-79. [ ] **Dependabot-updates** die groen zijn mergen (#150 e.a.), één per PR, met de vaste testronde.
+79. [x] (#170 voor #150) **Dependabot-updates** die groen zijn mergen (#150 e.a.), één per PR, met de vaste testronde.
 80. [ ] **Rustdesk en Wger op de SSO-migratiepagina**: herkennen in de catalogus met de aanbevolen
     methode (open punten uit Jonas' SSO-documentatie), met de instellingen die de app nodig heeft.
 

@@ -795,6 +795,8 @@ function cleanArticle(content: string): string {
     FORBID_ATTR: ["style", "srcset"],
     RETURN_DOM_FRAGMENT: true,
   });
+  // DOMPurify 3.5.1+: null als het niet lukt (bv. geen DOM); dan niets tonen.
+  if (!frag) return "";
   frag.querySelectorAll("img").forEach((img) => {
     if (!img.getAttribute("src")?.startsWith("data:image/")) img.remove();
   });
