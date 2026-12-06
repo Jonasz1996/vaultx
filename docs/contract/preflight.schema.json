@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Jonasz1996/vaultx/docs/contract/preflight.schema.json",
+  "title": "VaultX: preflight vóór een update",
+  "description": "Uitvoer van `python -m app.cli preflight <map-met-nieuwe-commit> --json` op een node. Leest enkel bestanden en alembic_version; verandert niets. Nieuwe velden mogen erbij komen.",
+  "type": "object",
+  "required": ["current", "target", "migrations", "requirements", "pip_install", "downgrade", "notes"],
+  "$defs": {
+    "code": {
+      "type": "object",
+      "required": ["version", "migrations"],
+      "properties": {
+        "version": {"type": ["string", "null"]},
+        "migrations": {"type": "array", "items": {"type": "string"}, "minItems": 1}
+      }
+    },
+    "migration": {
+      "type": "object",
+      "required": ["id", "description"],
+      "properties": {"id": {"type": "string", "minLength": 1}, "description": {"type": "string"}}
+    }
+  },
+  "properties": {
+    "current": {"$ref": "#/$defs/code", "description": "De code die nu op deze node draait."},
+    "target": {"$ref": "#/$defs/code", "description": "De code in de opgegeven map."},
+    "migrations": {
+      "type": "object",
+      "required": ["added", "removed"],
+      "properties": {
+        "added": {"type": "array", "items": {"$ref": "#/$defs/migration"}, "description": "Van oud naar nieuw; de eerste node die start voert ze uit onder de lock."},
+        "removed": {"type": "array", "items": {"$ref": "#/$defs/migration"}, "description": "Niet leeg = terug naar oudere code; de database blijft nieuwer (schrijven geweigerd)."}
+      }
+    },
+    "requirements": {
+      "type": "object",
+      "required": ["added", "removed", "changed"],
+      "properties": {
+        "added": {"type": "array", "items": {"type": "string"}},
+        "removed": {"type": "array", "items": {"type": "string"}},
+        "changed": {"type": "array", "items": {"type": "string"}, "description": "\"oude regel -> nieuwe regel\""}
+      }
+    },
+    "pip_install": {"type": "boolean", "description": "true = pip install -r backend/requirements.txt hoort bij de update."},
+    "downgrade": {"type": "boolean"},
+    "notes": {"type": "array", "items": {"type": "string"}, "minItems": 1},
+    "database": {
+      "type": "object",
+      "description": "Enkel als de database bereikbaar was.",
+      "required": ["migrations", "matches_current", "matches_target"],
+      "properties": {
+        "migrations": {"type": "array", "items": {"type": "string"}},
+        "matches_current": {"type": "boolean"},
+        "matches_target": {"type": "boolean"}
+      }
+    }
+  }
+}
