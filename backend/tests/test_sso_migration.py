@@ -363,3 +363,13 @@ async def test_forward_auth_app_with_native_oidc_still_offers_oidc(admin, fake_n
     plan = (await admin.post_json(f"{base}/preview", req)).json()
     assert "already_sso" not in _codes(plan)
     assert _codes(plan)["forward_auth_stays"] == "warn"
+    # Backlog 71: zolang de app nog lokaal aanmeldt, is er geen dubbele login.
+    assert home["double_login"] == [] and rows["uptime-kuma"]["double_login"] == []
+    await admin.post_json(f"{base}/breakglass/tested", {})
+    assert (await admin.post_json(f"{base}/preview", req)).json()["can_apply"]
+    r = await admin.post_json(f"{base}/apply", req)
+    assert r.status_code == 200, r.text
+    # Nu meldt Homepage zelf via Authentik aan én staat forward-auth er nog: dubbele login.
+    rows = {i["kind"]: i for i in (await admin.get("/api/v1/sso-migration")).json()["items"]}
+    assert rows["homepage"]["double_login"] == ["homepage.domain.be"]
+    assert rows["uptime-kuma"]["double_login"] == []

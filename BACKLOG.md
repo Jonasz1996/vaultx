@@ -21,7 +21,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
     zodat ClusterForge later dezelfde uitrol kan doen (keuze van 6/12: VaultX register + SSH, ClusterForge mag volgen).
 70. [ ] **SSO-plugins: SSH-sleutel per uitrol**: naast het wachtwoord een private key plakken (met
     passphrase), net als het wachtwoord enkel in het geheugen voor die ene uitrol, nooit bewaard.
-71. [ ] **SSO-migratie: dubbele login herkennen**: een app met eigen SAML/OIDC in Authentik én nog
+71. [x] (#169, enkel melding: weghalen via de bestaande NPM-knoppen) **SSO-migratie: dubbele login herkennen**: een app met eigen SAML/OIDC in Authentik én nog
     forward-auth in NPM (Zabbix, open punt uit Jonas' SSO-documentatie) als waarschuwing met
     "forward-auth weghalen" (dry-run, journaal).
 72. [x] (#166) **Media-sync in de Integraties-kaart**: leeftijd van de laatste snapshot met een badge

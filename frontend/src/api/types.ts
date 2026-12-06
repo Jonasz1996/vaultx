@@ -734,6 +734,8 @@ export interface SsoMigration {
   stale_since: string | null;
   /** Forward-auth staat er al, maar het doel is native OIDC of LDAP: nog om te zetten. */
   upgrade_pending: boolean;
+  /** Hosts met forward-auth terwijl de app zelf via Authentik aanmeldt (dubbele login). */
+  double_login?: string[];
   /** Andere nodes van hetzelfde Proxmox-cluster: één realm en één break-glass voor allemaal. */
   cluster: { application_id: string; name: string; url: string | null }[];
   cluster_of: string | null;
