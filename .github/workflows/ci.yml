@@ -560,6 +560,8 @@ jobs:
       - run: npm run build
       - name: Grootte van de download bewaken (eerste download, Notities, kluis)
         run: npm run budget
+      - name: Markdown van de media-viewer actueel (npm run viewer-md)
+        run: npm run viewer-md:check
 
   docker:
     runs-on: ubuntu-latest

@@ -10,7 +10,9 @@
     "preview": "vite preview",
     "test": "vitest run",
     "lint": "oxlint src",
-    "budget": "node scripts/bundle-budget.mjs"
+    "budget": "node scripts/bundle-budget.mjs",
+    "viewer-md": "node scripts/build-viewer-md.mjs",
+    "viewer-md:check": "node scripts/build-viewer-md.mjs --check"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.108.4",

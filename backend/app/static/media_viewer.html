@@ -34,6 +34,22 @@
   pre { white-space:pre-wrap; word-break:break-word; background:var(--bg); padding:12px; border-radius:8px; border:1px solid var(--border); }
   .mono { font-family: ui-monospace, monospace; }
   [hidden] { display:none !important; }
+  /* Notities: dezelfde opmaak als in VaultX (callouts, taken, voetnoten, tabellen). */
+  .md { overflow-wrap:anywhere; } .md h1, .md h2, .md h3 { margin:1em 0 .4em; } .md img { max-width:100%; }
+  .md table { border-collapse:collapse; } .md th, .md td { border:1px solid var(--border); padding:4px 8px; }
+  .md blockquote { margin:.6em 0; padding:.2em 12px; border-left:3px solid var(--border); color:var(--muted); }
+  .md code { font-family: ui-monospace, monospace; background:var(--bg); padding:1px 4px; border-radius:4px; }
+  .md pre code { background:none; padding:0; }
+  .md .callout { border:1px solid var(--border); border-left:4px solid var(--accent); border-radius:8px; padding:8px 12px; margin:.6em 0; color:var(--text); }
+  .md .callout-title { font-weight:600; } .md .callout-warning, .md .callout-danger { border-left-color:var(--bad); }
+  .md ul.contains-task-list, .md .task-list { list-style:none; padding-left:1.2em; }
+  .md li:has(> input[type=checkbox]) { list-style:none; margin-left:-1.2em; }
+  .md .task-list-item input { margin-right:6px; } .md mark { background:#ffe58a; color:#1d2129; }
+  .md .footnotes { border-top:1px solid var(--border); margin-top:1.5em; font-size:13px; }
+  .md a.wikilink, .md a.tag { color:var(--accent); cursor:pointer; text-decoration:underline; }
+  .md a.unresolved { opacity:.6; } .md .secret { filter:blur(4px); } .md .muted { color:var(--muted); }
+  .md .code-copy, .md .code-lang { display:none; }
+  .md .props { font-size:13px; color:var(--muted); margin-bottom:8px; }
 </style>
 </head>
 <body>
@@ -79,6 +95,7 @@
   </section>
 </main>
 <script>/*__ARGON2__*/</script>
+<script>/*__MARKDOWN__*/</script>
 <script>
 "use strict";
 (() => {
@@ -89,7 +106,7 @@
   const concat = (...parts) => { const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0)); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out; };
   const el = (tag, props = {}, ...kids) => { const e = document.createElement(tag); Object.assign(e, props); for (const k of kids) e.append(k); return e; };
 
-  let blob = null, snapshot = null, keys = null, current = "items";
+  let blob = null, snapshot = null, keys = null, current = "items", noteIndex = null;
 
   // ------------------------------------------------------------ snapshot (envelop)
   function header(bytes) {
@@ -249,6 +266,8 @@
       } catch { /* overslaan */ }
     }
     notes.sort((a, b) => (a.folder + "/" + a.title).localeCompare(b.folder + "/" + b.title, "nl"));
+    noteIndex = null;
+    try { if (window.VaultXMarkdown) noteIndex = VaultXMarkdown.prepare(notes); } catch { /* dan platte tekst */ }
     files = [];
     for (const f of t.vault_note_files || []) if (f.user_id === uid) files.push({ id: f.id, name: await decText(f.name, keys.user), size: f.size, data: f.data });
     for (const a of t.vault_attachments || []) {
@@ -294,7 +313,26 @@
       const n = notes.find((x) => x.id === id);
       d.append(el("h2", { textContent: n.title }), el("p", { className: "muted small", textContent: `${n.folder || "hoofdmap"} · gewijzigd ${new Date(n.updated).toLocaleString("nl-BE")}` }));
       const c = el("button", { className: "ghost", type: "button", textContent: "Tekst kopiëren" }); c.onclick = () => copy(n.body);
-      d.append(c, el("pre", { textContent: n.body }));
+      const src = el("pre", { textContent: n.body });
+      let view = src;
+      if (noteIndex && n.kind !== "canvas") {
+        try {
+          const r = VaultXMarkdown.render(noteIndex, n.body);
+          // De HTML komt uit DOMPurify (zelfde renderer als Notities in VaultX).
+          view = el("div", { className: "md", innerHTML: r.html });
+          const props = Object.entries(r.props || {});
+          if (props.length) view.prepend(el("div", { className: "props", textContent: props.map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(", ") : v}`).join(" · ") }));
+          view.addEventListener("click", (e) => {
+            const a = e.target.closest("a[data-note]");
+            if (a) { e.preventDefault(); show(a.dataset.note); return; }
+            const s = e.target.closest(".secret"); if (s) s.classList.toggle("secret");
+          });
+          for (const box of view.querySelectorAll("input[type=checkbox]")) box.disabled = true; // alleen lezen
+        } catch { view = src; }
+      }
+      const t = el("button", { className: "ghost", type: "button", textContent: "Broncode" });
+      t.onclick = () => { const showSrc = view.isConnected; (showSrc ? view : src).replaceWith(showSrc ? src : view); t.textContent = showSrc ? "Weergave" : "Broncode"; };
+      d.append(el("div", { className: "row" }, c, ...(view === src ? [] : [t])), view);
     } else {
       const f = files.find((x) => x.id === id);
       d.append(el("h2", { textContent: f.name }), el("p", { className: "muted small", textContent: `${Math.round(f.size / 1024)} kB` }));

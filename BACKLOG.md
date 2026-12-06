@@ -20,7 +20,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
     upload van de tarball, zodat ClusterForge niet op de node hoeft te SSH'en; zelfde contract als #182.
 95. [ ] **Media: snapshots opruimen op media**: VaultX vraagt media om enkel de laatste N (instelbaar)
     en één per week/maand te bewaren (protocol uitbreiden, brief voor het media-project).
-96. [ ] **Media: viewer toont ook Dataview en callouts**: de alleen-lezen viewer rendert notities met
+96. [x] (#198; zonder KaTeX/highlight.js) **Media: viewer toont ook Dataview en callouts**: de alleen-lezen viewer rendert notities met
     dezelfde markdown als de webinterface (callouts, taken, voetnoten).
 97. [ ] **SSO-plugins: tweede plugin**: een SSO-knop voor een andere app zonder eigen OIDC uit Jonas'
     lijst (open punten Rustdesk/Wger nakijken), of TrueNAS-hulpscript; met dezelfde installer-afspraken.

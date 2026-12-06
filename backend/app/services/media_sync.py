@@ -85,6 +85,8 @@ TABLES: tuple[str, ...] = (
 
 VIEWER = Path(__file__).resolve().parent.parent / "static" / "media_viewer.html"
 ARGON2 = Path(__file__).resolve().parent.parent / "static" / "vendor" / "hash-wasm-argon2.umd.min.js"
+# Zelfde Markdown als Notities (backlog 96); gebouwd met `npm run viewer-md` in frontend/.
+MARKDOWN = Path(__file__).resolve().parent.parent / "static" / "vendor" / "vaultx-markdown.iife.js"
 
 
 class MediaSyncError(InvalidOperationError):
@@ -301,7 +303,10 @@ def configured(settings: Settings) -> bool:
 def viewer_html() -> str:
     """De viewer als één HTML-bestand (met Argon2id voor kluizen die dat gebruiken)."""
     html = VIEWER.read_text(encoding="utf-8")
-    return html.replace("/*__ARGON2__*/", ARGON2.read_text(encoding="utf-8"))
+    html = html.replace("/*__ARGON2__*/", ARGON2.read_text(encoding="utf-8"))
+    # "</script" in de bundel zou het scriptblok afsluiten.
+    md = MARKDOWN.read_text(encoding="utf-8").replace("</script", "<\\/script")
+    return html.replace("/*__MARKDOWN__*/", md)
 
 
 def snapshot_id(now: datetime | None = None) -> str:

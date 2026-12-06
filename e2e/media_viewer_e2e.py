@@ -69,17 +69,27 @@ def snapshot() -> bytes:
             "fields": [],
         },
     }
-    note = {
-        "id": str(uuid.uuid4()),
-        "user_id": uid,
-        "content": account.enc(
-            json.dumps({"v": 1, "title": "Herstelplan", "folder": "Runbooks", "body": "# Stap 1\nVaultX terugzetten", "pinned": False})
-        ),
-        "revision": 1,
-        "created_at": "2026-12-06T10:00:00+00:00",
-        "updated_at": "2026-12-06T10:00:00+00:00",
-        "deleted_at": None,
-    }
+    # Backlog 96: de viewer rendert zoals Notities (callouts, taken, voetnoten, links, Dataview).
+    plan = (
+        "# Stap 1\nVaultX terugzetten\n\n> [!warning] Let op\n> Eerst de back-up.\n\n"
+        "- [ ] DNS nakijken\n- [x] Cluster bouwen\n\nZie [[Contacten]].[^1]\n\n[^1]: Bel eerst.\n\n"
+        '```dataview\nLIST FROM "Runbooks"\n```\n'
+    )
+
+    def note_row(title: str, body: str) -> dict:
+        return {
+            "id": str(uuid.uuid4()),
+            "user_id": uid,
+            "content": account.enc(
+                json.dumps({"v": 1, "title": title, "folder": "Runbooks", "body": body, "pinned": False})
+            ),
+            "revision": 1,
+            "created_at": "2026-12-06T10:00:00+00:00",
+            "updated_at": "2026-12-06T10:00:00+00:00",
+            "deleted_at": None,
+        }
+
+    notes = [note_row("Herstelplan", plan), note_row("Contacten", "Telefoon van de hoster: 0400 00 00 00")]
     file = {
         "id": str(uuid.uuid4()),
         "user_id": uid,
@@ -110,7 +120,7 @@ def snapshot() -> bytes:
                 }
             ],
             "vault_ciphers": [cipher],
-            "vault_notes": [note],
+            "vault_notes": notes,
             "vault_note_files": [file],
         },
     }
@@ -160,7 +170,7 @@ def main() -> None:
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.goto(url)
         page.get_by_role("button", name="Laatste snapshot van media laden").click()
-        expect(page.locator("#snap-info")).to_contain_text("1 kluis(sen), 1 items, 1 notities")
+        expect(page.locator("#snap-info")).to_contain_text("1 kluis(sen), 1 items, 2 notities")
         page.get_by_label("Wachtzin van de snapshot").fill("verkeerd-wachtwoord-123")
         page.get_by_role("button", name="Openen").click()
         expect(page.locator("#open-err")).to_contain_text("Verkeerde wachtzin", timeout=30_000)
@@ -184,13 +194,28 @@ def main() -> None:
         page.get_by_role("tab", name="Notities").click()
         page.get_by_role("button", name="Herstelplan").click()
         expect(detail).to_contain_text("VaultX terugzetten")
+        md = detail.locator(".md")
+        expect(md.locator("h1")).to_have_text("Stap 1")
+        expect(md.locator(".callout")).to_contain_text("Eerst de back-up.")
+        expect(md.locator("input[type=checkbox]")).to_have_count(2)
+        expect(md.locator("input[type=checkbox]:checked")).to_have_count(1)
+        expect(md.locator("input[type=checkbox]").first).to_be_disabled()
+        expect(md.locator(".footnotes")).to_contain_text("Bel eerst.")
+        expect(md.locator(".dataview li")).to_have_count(2)
+        detail.get_by_role("button", name="Broncode").click()
+        expect(detail.locator("pre")).to_contain_text("> [!warning] Let op")
+        detail.get_by_role("button", name="Weergave").click()
+        if shots:
+            page.screenshot(path=str(shots / "02-notitie.png"))
+        md.locator("a.wikilink", has_text="Contacten").first.click()
+        expect(detail).to_contain_text("Telefoon van de hoster")
         page.get_by_role("tab", name="Bijlagen").click()
         page.get_by_role("button", name="Runbooks/schema.txt").click()
         with page.expect_download() as dl:
             detail.get_by_role("button", name="Ontsleutelen en downloaden").click()
         assert Path(dl.value.path()).read_bytes() == b"inhoud van de bijlage"
         if shots:
-            page.screenshot(path=str(shots / "02-bijlagen.png"))
+            page.screenshot(path=str(shots / "03-bijlagen.png"))
         browser.close()
     server.shutdown()
     bad = [e for e in errors if "Verkeerd" not in e]
