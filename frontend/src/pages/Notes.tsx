@@ -50,6 +50,7 @@ import { AUTO_LOCK_MINUTES, useVaultKey } from "../notes/session";
 import { useNotesStore, type NoteVersion } from "../notes/store";
 import { allTasks, appendTask, runQuery, taskLine, toggleTaskAt, type Task } from "../notes/tasks";
 import { TasksView } from "../notes/TasksView";
+import { ObsidianDialog } from "../notes/ObsidianDialog";
 import type { UserKey } from "../vault/crypto";
 
 type Mode = "edit" | "split" | "read";
@@ -193,6 +194,7 @@ function Workspace({ userKey }: { userKey: UserKey }) {
   const [switcher, setSwitcher] = useState(false);
   const [history, setHistory] = useState(false);
   const [menu, setMenu] = useState(false);
+  const [obsidian, setObsidian] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [importPlan, setImportPlan] = useState<ImportPlan | null>(null);
@@ -736,8 +738,12 @@ function Workspace({ userKey }: { userKey: UserKey }) {
                 <button className="menu-item" onClick={() => (setMenu(false), setSwitcher(true))}>
                   Snelkiezer <span className="muted small">Ctrl+O</span>
                 </button>
+                <button className="menu-item" onClick={() => (setMenu(false), setObsidian(true))}>
+                  Obsidian (VaultX Sync)…
+                </button>
               </div>
             )}
+            <ObsidianDialog open={obsidian} onClose={() => setObsidian(false)} />
           </div>
         </div>
         <input

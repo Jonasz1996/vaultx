@@ -1,5 +1,46 @@
-import { defineConfig } from "vite";
+import { copyFile, mkdir } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import { resolve } from "node:path";
+import { type Plugin, build, defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+
+const here = fileURLToPath(new URL(".", import.meta.url));
+
+// De Obsidian-plugin VaultX Sync (../obsidian-plugin) wordt mee gebouwd met de webinterface en
+// staat daarna in dist/obsidian/vaultx-sync/ (main.js + manifest.json), zodat je hem uit VaultX
+// zelf kan downloaden (Notities > ⋯ > Obsidian). Een plugin in plaats van een tweede commando,
+// zodat `npm run build -- --outDir dist.new` (update.sh) beide op dezelfde plaats zet.
+function obsidianPlugin(): Plugin {
+  let outDir = "dist";
+  return {
+    name: "vaultx-obsidian-sync",
+    apply: "build",
+    configResolved(c) {
+      outDir = resolve(c.root, c.build.outDir);
+    },
+    async closeBundle() {
+      const src = resolve(here, "../obsidian-plugin");
+      const out = resolve(outDir, "obsidian/vaultx-sync");
+      await build({
+        configFile: false,
+        publicDir: false,
+        logLevel: "warn",
+        resolve: { alias: { "hash-wasm": resolve(here, "node_modules/hash-wasm") } },
+        build: {
+          outDir: out,
+          emptyOutDir: true,
+          minify: true,
+          sourcemap: false,
+          target: "es2022",
+          lib: { entry: resolve(src, "src/main.ts"), formats: ["cjs"], fileName: () => "main.js" },
+          rollupOptions: { external: ["obsidian", "electron"], output: { exports: "default", codeSplitting: false } },
+        },
+      });
+      await mkdir(out, { recursive: true });
+      await copyFile(resolve(src, "manifest.json"), resolve(out, "manifest.json"));
+    },
+  };
+}
 
 // In ontwikkeling proxyt Vite de backend, zodat cookies first-party blijven
 // (zelfde situatie als in productie achter nginx/NPM).
@@ -13,7 +54,7 @@ const proxy = {
 };
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), obsidianPlugin()],
   server: {
     port: 5173,
     proxy,

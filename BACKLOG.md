@@ -19,7 +19,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 56. [x] (#147) **Plugins**: kern altijd aan, 14 plugins aan/uit bij *Instellingen > Plugins*.
 57. [x] (#148) **Obsidian**: plugin VaultX Sync, notities end-to-end gesynchroniseerd met een Obsidian-kluis.
 58. [~] (#149) **Sync met media**: versleutelde read-only snapshot naar het media-project, viewer, terugzetten.
-59. [ ] **VaultX Sync downloaden uit VaultX zelf**: de plugin wordt mee gebouwd met de webinterface;
+59. [~] **VaultX Sync downloaden uit VaultX zelf**: de plugin wordt mee gebouwd met de webinterface;
     *Notities* > *Obsidian* geeft `main.js` + `manifest.json` (zip) en de stappen, geen CI-artefact meer nodig.
 60. [ ] **Media-sync bewaken**: laatste push op het dashboard, ntfy-melding na een mislukte push,
     `doctor` en `/api/v1/metrics` tonen de leeftijd van de laatste snapshot.

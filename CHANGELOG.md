@@ -20,6 +20,7 @@ de nachtelijke `pg_dump` in `/var/backups/vaultx` op 157 is dan van vóór de up
 
 | PR | Wat | Migratie | Bij de update |
 |----|-----|----------|---------------|
+| #150 | Obsidian: VaultX Sync downloaden uit VaultX zelf (*Notities* > ⋯ > *Obsidian (VaultX Sync)…*); de plugin wordt mee gebouwd met de webinterface naar `/obsidian/vaultx-sync/` ([docs/obsidian.md](docs/obsidian.md)) | | |
 | #147 | Plugins: VaultX opgedeeld in een kern (kluis, lokale login, Bitwarden-API, gebruikers, audit, integraties) en 14 plugins (NPM, Authentik, LDAP, SSO-migratie, notities, links, Send, noodtoegang, ...) die een beheerder aan- of uitzet bij *Instellingen > Plugins*; uit = 404 op de routes, weg uit het menu, achtergrondtaak slaat over, niets gewist ([docs/plugins.md](docs/plugins.md)) | 0043 | Niets: alles staat standaard aan |
 | #148 | Obsidian: plugin **VaultX Sync** (`obsidian-plugin/`) synchroniseert een Obsidian-kluis end-to-end versleuteld met je VaultX-notities, zodat alle Obsidian-plugins werken; bijlagen, canvas en optioneel `.obsidian`; conflicten als kopie; de notitie-API aanvaardt ook een VaultX-access-token ([docs/obsidian.md](docs/obsidian.md)) | | Plugin installeren: zie docs |
 | #137 | Websitepictogrammen: eigen apps achter Authentik krijgen hun pictogram via het interne NPM-adres (of de catalogus-URL met poort); geen pictogram geeft een neutraal bolletje in plaats van een 404 ([docs/bitwarden.md](docs/bitwarden.md#websitepictogrammen)) | | |

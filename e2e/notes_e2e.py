@@ -401,6 +401,21 @@ def main() -> None:
             shot(page, "06-geschiedenis")
             page.keyboard.press("Escape")
 
+            step("Obsidian: VaultX Sync downloaden uit VaultX zelf")
+            page.locator("button[aria-label=Meer]").click()
+            page.get_by_role("button", name="Obsidian (VaultX Sync)…").click()
+            dialog = page.get_by_role("dialog")
+            expect(dialog.get_by_text("versie 0.")).to_be_visible()
+            expect(dialog).to_contain_text(ui)
+            with page.expect_download() as dl:
+                dialog.get_by_role("link", name="main.js", exact=True).click()
+            assert dl.value.suggested_filename == "main.js"
+            assert "module.exports" in Path(dl.value.path()).read_text()
+            manifest = page.request.get(f"{ui}/obsidian/vaultx-sync/manifest.json").json()
+            assert manifest["id"] == "vaultx-sync", manifest
+            shot(page, "06b-obsidian")
+            page.keyboard.press("Escape")
+
             step("Prullenbak: verwijderen en terugzetten")
             open_note(page, "Boodschappen")
             page.get_by_role("button", name="Verwijderen").click()
