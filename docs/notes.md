@@ -148,7 +148,9 @@ LIMIT 20
   `!` ervoor, `and`/`or`, haakjes; waarden `"tekst"`, getallen, `true`/`false`, `date(2026-12-06)`
 - `SORT veld [ASC|DESC], …` en `LIMIT n`
 - velden: de eigenschappen (frontmatter) en `file.name`, `file.folder`, `file.path`,
-  `file.ctime`, `file.mtime`, `file.cday`, `file.mday`, `file.tags`
+  `file.ctime`, `file.mtime`, `file.cday`, `file.mday`, `file.tags`, en inline velden zoals in
+  Dataview: `sleutel:: waarde` op een eigen regel (ook in een lijst of vet) of `[sleutel:: waarde]`
+  in een zin; komt een veld meer keer voor, dan is het een lijst
 
 `TASK` en DataviewJS worden niet ondersteund: gebruik voor taken een ```` ```tasks ````-blok.
 Staat de plugin uit, dan zie je de broncode van het blok, zoals in Obsidian zonder Dataview.
