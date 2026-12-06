@@ -172,6 +172,18 @@ async def render(db: AsyncSession) -> str:
             "Laatste gelukte snapshot naar media",
             _ts(media["last_success_at"]),
         )
+        out.metric(
+            "vaultx_media_sync_verify_ok",
+            "gauge",
+            "1 als de laatste controle van de snapshot (media-verify) lukte (-1: nog nooit)",
+            -1 if media["last_verify_ok"] is None else int(media["last_verify_ok"]),
+        )
+        out.metric(
+            "vaultx_media_sync_last_verify_timestamp_seconds",
+            "gauge",
+            "Laatste controle van de snapshot op media",
+            _ts(media["last_verify_at"]),
+        )
 
     for cn in (await db.scalars(select(NpmConnection).order_by(NpmConnection.name))).all():
         labels = {"connection": cn.name}

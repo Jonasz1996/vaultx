@@ -610,7 +610,7 @@ def verify_backup(args: argparse.Namespace) -> int:
 
 
 async def media_command(args) -> int:  # type: ignore[no-untyped-def]
-    """media-push / media-restore: ook bruikbaar als de webinterface niet werkt."""
+    """media-push / media-restore / media-verify: ook bruikbaar als de webinterface niet werkt."""
     from pathlib import Path
 
     from app.services import integrations, media_sync
@@ -620,6 +620,14 @@ async def media_command(args) -> int:  # type: ignore[no-untyped-def]
     actor = Actor.system("cli")
     async with get_sessionmaker()() as db:
         await integrations.load(db, settings)
+        if args.command == "media-verify":
+            from app.services.doctor import exit_code, render, report
+
+            findings = await media_sync.verify(db, settings, actor, args.id)
+            print(
+                json.dumps(report(findings), ensure_ascii=False, indent=2) if args.json else render(findings)
+            )
+            return exit_code(findings)
         passphrase = (
             settings.media_sync_passphrase.get_secret_value() if settings.media_sync_passphrase else ""
         ) or getpass.getpass("Wachtzin van de snapshot: ")
@@ -769,9 +777,15 @@ def main(argv: list[str] | None = None) -> int:
     mr.add_argument("--file", help="Snapshotbestand in plaats van media")
     mr.add_argument("--id", default="latest", help="Id van de snapshot op media (standaard de nieuwste)")
     mr.add_argument("--yes", action="store_true", help="Niet om bevestiging vragen")
+    mv = sub.add_parser(
+        "media-verify",
+        help="Snapshot van media halen, openen en naast de live database leggen (wijzigt niets)",
+    )
+    mv.add_argument("--id", default="latest", help="Id van de snapshot op media (standaard de nieuwste)")
+    mv.add_argument("--json", action="store_true", help="Uitvoer als JSON (zoals doctor --json)")
     args = parser.parse_args(argv)
 
-    if args.command in ("media-push", "media-restore"):
+    if args.command in ("media-push", "media-restore", "media-verify"):
 
         async def run_media() -> int:
             try:

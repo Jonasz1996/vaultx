@@ -196,6 +196,8 @@ class AuditQueryService:
         elif h["stale"]:
             when = "nog nooit" if h["age_hours"] is None else f"{h['age_hours']:.0f} uur geleden"
             msg = f"De sync met media loopt achter: laatste gelukte snapshot {when}."
+        elif h["last_verify_level"] == "fail":
+            msg = f"De snapshot op media kon niet geopend of gecontroleerd worden: {h['last_verify_error']}"
         else:
             return []
         return [

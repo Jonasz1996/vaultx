@@ -39,6 +39,26 @@ Formaat: `VXSNAP1\n<kop als JSON>\n<AES-GCM(gzip(JSON))>`, met de kop als additi
   `vaultx_media_sync_last_success_timestamp_seconds`.
 - `GET /api/v1/media-sync/status?remote=false` geeft dezelfde stand zonder media te contacteren.
 
+### Werkt de snapshot echt? `media-verify`
+
+`python -m app.cli media-verify [--id <id>] [--json]` haalt de nieuwste (of gekozen) snapshot van
+media, opent hem met de wachtzin van deze VaultX, controleert of kop en inhoud overeenkomen en legt
+schema en aantallen (kluizen, items, notities) naast de live database. Er verandert niets; de uitkomst
+komt in de audit (`media_sync.verify`) en daarmee in:
+
+- `doctor`: *OK* "Snapshot gecontroleerd … geleden", *LET OP* als de controle mislukte of iets vond
+  (ander schema, veel minder items dan live, te oud), *INFO* als er nog nooit gecontroleerd is;
+- het dashboard (waarschuwing als de snapshot niet te openen was);
+- de metrics `vaultx_media_sync_verify_ok` (1/0/-1) en `vaultx_media_sync_last_verify_timestamp_seconds`.
+
+Dagelijks met de timer (op één node volstaat):
+
+```
+cp /opt/vaultx/deploy/debian/vaultx-media-verify.service /opt/vaultx/deploy/debian/vaultx-media-verify.timer /etc/systemd/system/
+systemctl daemon-reload && systemctl enable --now vaultx-media-verify.timer
+systemctl start vaultx-media-verify.service && journalctl -u vaultx-media-verify -n 20
+```
+
 ## Bekijken als VaultX plat ligt
 
 Open de viewer op media (bv. `https://media.jbogaert.be/vaultx/`), *Laatste snapshot van media

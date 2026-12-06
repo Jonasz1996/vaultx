@@ -182,7 +182,7 @@ async def test_failed_scheduled_push_warns_everywhere(admin, media, monkeypatch)
         assert h["last_ok"] is False and h["stale"] and "507" in h["last_error"]
         found = [f for f in await doctor.run_checks(db, settings, heads=set()) if f.check == "media-sync"]
         assert found == [] or found[0].level == doctor.WARN
-        assert [f.level for f in await doctor._media(db, settings)] == [doctor.WARN]
+        assert [f.level for f in await doctor._media(db, settings)][0] == doctor.WARN
         assert "vaultx_media_sync_ok -0" not in await render(db)
         assert "vaultx_media_sync_ok 0" in await render(db)
     dash = (await admin.get("/api/v1/dashboard")).json()
@@ -195,7 +195,7 @@ async def test_failed_scheduled_push_warns_everywhere(admin, media, monkeypatch)
     async with get_sessionmaker()() as db:
         h = await media_sync.health(db, settings)
         assert h["last_ok"] and not h["stale"] and h["age_hours"] is not None
-        assert [f.level for f in await doctor._media(db, settings)] == [doctor.OK]
+        assert [f.level for f in await doctor._media(db, settings)][0] == doctor.OK
         assert "vaultx_media_sync_ok 1" in await render(db)
     dash = (await admin.get("/api/v1/dashboard")).json()
     assert not any(w["kind"] == "media_sync" for w in dash["warnings"])
@@ -233,3 +233,52 @@ async def test_snapshot_header_before_restore(admin, make_client, media):
     assert (await admin.get("/api/v1/media-sync/snapshots/rommel/header")).status_code == 422
     assert (await admin.get("/api/v1/media-sync/snapshots/a%2Fb/header")).status_code in (404, 422)
     assert (await c.get(f"/api/v1/media-sync/snapshots/{sid}/header")).status_code == 403
+
+
+async def test_media_verify_opens_snapshot_and_reports_everywhere(admin, make_client, media, monkeypatch):
+    """Backlog 83: media-verify haalt de snapshot, opent hem en vergelijkt; doctor en metrics tonen het."""
+    from app.core.config import get_settings
+    from app.core.db import get_sessionmaker
+    from app.services import doctor
+    from app.services.principal import Actor
+
+    c = await make_client()
+    account = await enroll(c, "verify")
+    headers = await bearer(c, account)
+    r = await c.post("/api/ciphers", json=login_item(account, "Grafana", "admin", "x"), headers=headers)
+    assert r.status_code == 200, r.text
+    assert (await admin.post_json("/api/v1/media-sync/push", {})).status_code == 200
+
+    settings = get_settings()
+    async with get_sessionmaker()() as db:
+        from app.services import integrations
+
+        await integrations.load(db, settings)
+        findings = await media_sync.verify(db, settings, Actor.system("test"))
+    levels = {f.level for f in findings}
+    assert doctor.FAIL not in levels, [f.message for f in findings]
+    assert any("Geopend met de wachtzin" in f.message for f in findings)
+    assert any("items 1 (live 1)" in f.message for f in findings)
+
+    async with get_sessionmaker()() as db:
+        h = await media_sync.health(db, settings)
+        assert h["last_verify_ok"] is True and h["last_verify_at"] is not None
+        found = await doctor._media(db, settings)
+    assert any(f.level == doctor.OK and "gecontroleerd" in f.message for f in found)
+    token = (await admin.post_json("/api/v1/me/api-keys", {"name": "metrics"})).json()["token"]
+    m = (await admin.get("/api/v1/metrics", headers={"Authorization": f"Bearer {token}"})).text
+    assert "vaultx_media_sync_verify_ok 1" in m
+
+    # Beschadigde snapshot (kop klopt niet met de inhoud) en verkeerde wachtzin: FAIL en overal zichtbaar.
+    sid = max(media.snapshots)
+    blob = media.snapshots[sid]
+    end = blob.index(b"\n", len(media_sync.MAGIC))
+    media.snapshots["zzz-rommel"] = blob[:end] + blob[end : end + 5] + b"x" + blob[end + 6 :]
+    async with get_sessionmaker()() as db:
+        await integrations.load(db, settings)
+        findings = await media_sync.verify(db, settings, Actor.system("test"))
+        assert any(f.level == doctor.FAIL and "wachtzin" in f.message for f in findings)
+        found = await doctor._media(db, settings)
+    assert any(f.level == doctor.WARN and "mislukt" in f.message for f in found)
+    m = (await admin.get("/api/v1/metrics", headers={"Authorization": f"Bearer {token}"})).text
+    assert "vaultx_media_sync_verify_ok 0" in m
