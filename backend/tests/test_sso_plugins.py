@@ -110,6 +110,7 @@ async def _create(admin, port: int, **extra) -> dict:
             "client_id": "opnsense-fw2",
             "user_map": "jonas=root",
             "issuer": "https://authentik.example.org/application/o/opnsense-fw2/",
+            "resolve": "authentik.example.org:443:192.0.2.10",
         },
         **extra,
     }
@@ -201,6 +202,7 @@ async def test_rollout_over_ssh_installs_checks_and_uninstalls(admin, ssh_box, m
     cfg = (fs / "usr/local/etc/authentik-sso.json").read_text()
     assert '"client_id": "opnsense-fw2"' in cfg and '"jonas": "root"' in cfg
     assert "/application/o/opnsense-fw2/" in cfg
+    assert "authentik.example.org:443:192.0.2.10" in cfg
 
     # Controle zonder SSH.
     r = await admin.post(f"/api/v1/sso-plugins/targets/{tid}/check", headers=_h(admin))

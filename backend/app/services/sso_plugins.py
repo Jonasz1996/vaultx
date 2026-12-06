@@ -126,7 +126,22 @@ def clean_settings(plugin: PluginDef, raw: dict[str, Any], settings: Settings) -
         issuer = f"{settings.authentik_public_base}/application/o/{client_id}/"
     if urlsplit(issuer).scheme != "https":
         raise InvalidOperationError("De issuer moet een https-adres zijn")
-    return {"client_id": client_id, "user_map": user_map, "required_group": group, "issuer": issuer}
+    # Vaste adressen voor curl (host:poort:ip), voor als de DNS van het toestel niet klopt.
+    resolve_raw = raw.get("resolve") or []
+    if isinstance(resolve_raw, str):
+        resolve_raw = [r.strip() for r in re.split(r"[,\n]", resolve_raw) if r.strip()]
+    resolve: list[str] = []
+    for entry in resolve_raw:
+        entry = str(entry).strip()
+        if not re.match(r"^[A-Za-z0-9.-]+:\d{1,5}:[0-9A-Fa-f.:\[\]]+$", entry):
+            raise InvalidOperationError(
+                "Vaste adressen: host:poort:ip, bv. authentik.example.org:443:192.0.2.10"
+            )
+        resolve.append(entry)
+    out = {"client_id": client_id, "user_map": user_map, "required_group": group, "issuer": issuer}
+    if resolve:
+        out["resolve"] = resolve
+    return out
 
 
 def config_json(plugin: PluginDef, cfg: dict[str, Any]) -> bytes:
@@ -142,6 +157,8 @@ def config_json(plugin: PluginDef, cfg: dict[str, Any]) -> bytes:
         "button_label": "Inloggen met Authentik",
         "user_map": cfg["user_map"],
     }
+    if cfg.get("resolve"):
+        data["resolve"] = cfg["resolve"]
     return (json.dumps(data, indent=2) + "\n").encode()
 
 

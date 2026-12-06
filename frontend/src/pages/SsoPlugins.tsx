@@ -35,7 +35,13 @@ interface Target {
   web_url: string;
   application_id: string | null;
   host_key_fingerprint: string | null;
-  settings: { client_id?: string; user_map?: Record<string, string>; required_group?: string; issuer?: string };
+  settings: {
+    client_id?: string;
+    user_map?: Record<string, string>;
+    required_group?: string;
+    issuer?: string;
+    resolve?: string[];
+  };
   installed_version: string | null;
   available_version: string | null;
   status: "nieuw" | "geinstalleerd" | "verouderd" | "fout" | "verwijderd";
@@ -232,6 +238,7 @@ function TargetForm({ plugins, target, onClose }: { plugins: PluginDef[]; target
     user_map: mapText(target?.settings.user_map),
     required_group: target?.settings.required_group ?? "firewall-admins",
     issuer: target?.settings.issuer ?? "",
+    resolve: (target?.settings.resolve ?? []).join(", "),
   });
   const save = useMutation({
     mutationFn: () => {
@@ -243,7 +250,13 @@ function TargetForm({ plugins, target, onClose }: { plugins: PluginDef[]; target
         ssh_user: f.ssh_user.trim(),
         web_url: f.web_url.trim() || `https://${f.host.trim()}`,
         application_id: target?.application_id ?? null,
-        settings: { client_id: f.client_id, user_map: f.user_map, required_group: f.required_group, issuer: f.issuer },
+        settings: {
+          client_id: f.client_id,
+          user_map: f.user_map,
+          required_group: f.required_group,
+          issuer: f.issuer,
+          resolve: f.resolve,
+        },
       };
       return target ? api.put(`/api/v1/sso-plugins/targets/${target.id}`, body) : api.post("/api/v1/sso-plugins/targets", body);
     },
@@ -311,6 +324,11 @@ function TargetForm({ plugins, target, onClose }: { plugins: PluginDef[]; target
         <label className="field">
           Issuer (leeg = Authentik uit Integraties)
           <input value={f.issuer} onChange={set("issuer")} placeholder="https://authentik.voorbeeld/application/o/opnsense-fw/" />
+        </label>
+        <label className="field">
+          Vaste adressen (optioneel)
+          <input value={f.resolve} onChange={set("resolve")} placeholder="authentik.voorbeeld:443:192.0.2.10" />
+          <small className="muted">Enkel als de DNS van het toestel Authentik verkeerd oplost: host:poort:ip.</small>
         </label>
         {save.error && <ErrorBox error={save.error} />}
         <div className="row">
