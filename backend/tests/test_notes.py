@@ -287,3 +287,42 @@ async def test_client_chosen_note_id(make_client):
     assert r.status_code in (200, 201), r.text
     assert [n["id"] for n in r.json()] == [other]
     assert len((await a.get("/api/v1/me/notes")).json()) == 2
+
+
+async def test_vault_token_reads_and_writes_own_notes(make_client):
+    """VaultX Sync (Obsidian) logt in zoals een Bitwarden-client en gebruikt de notitie-API met dat token."""
+    web = await make_client()
+    account = await enroll(web, "obs")
+    r = await web.post_json("/api/v1/me/notes", note(account, "Uit de web", "hallo"))
+    assert r.status_code == 201, r.text
+
+    app = await make_client()  # geen cookies: enkel het token
+    headers = await bearer(app, account, "obsidian-1")
+    r = await app.get("/api/v1/me/notes", headers=headers)
+    assert r.status_code == 200, r.text
+    assert [read(account, n)["title"] for n in r.json()] == ["Uit de web"]
+
+    # Schrijven met een token vraagt geen CSRF-header (geen cookie).
+    r = await app.post("/api/v1/me/notes", json=note(account, "Uit Obsidian", "x", "Map"), headers=headers)
+    assert r.status_code == 201, r.text
+    nid, rev = r.json()["id"], r.json()["revision"]
+    r = await app.put(
+        f"/api/v1/me/notes/{nid}",
+        json={**note(account, "Uit Obsidian", "y", "Map"), "base_revision": rev},
+        headers=headers,
+    )
+    assert r.status_code == 200, r.text
+    blob = enc_file(account, b"png-bytes")
+    r = await app.post(
+        "/api/v1/me/notes/files",
+        content=blob,
+        headers={**headers, "X-VaultX-File-Name": account.enc("Map/plaatje.png")},
+    )
+    assert r.status_code == 201, r.text
+
+    # Een ander account ziet niets; een vals token valt terug op 401.
+    other = await make_client()
+    other_account = await enroll(other, "ander")
+    other_headers = await bearer(other, other_account, "obsidian-2")
+    assert (await other.get("/api/v1/me/notes", headers=other_headers)).json() == []
+    assert (await app.get("/api/v1/me/notes", headers={"Authorization": "Bearer nep"})).status_code == 401

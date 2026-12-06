@@ -10,6 +10,7 @@ Nieuw? Begin met [aan-de-slag.md](aan-de-slag.md). Wat elke versie bracht: [../C
 | [bitwarden.md](bitwarden.md) | De kluis: Bitwarden-apps, webkluis, gedeelde kluizen, Sends, noodtoegang, import, beperkingen |
 | [invuller.md](invuller.md) | VaultX Invuller: de eigen browserextensie die overal invult |
 | [notes.md](notes.md) | Versleutelde notities, zoals Obsidian |
+| [obsidian.md](obsidian.md) | Obsidian met al zijn plugins op je VaultX-notities (plugin VaultX Sync) |
 | [links.md](links.md) | Links bewaren en archiveren, zoals Linkwarden |
 | [toegang.md](toegang.md) | Mijn apps en de toegangsmatrix: wie kan waar in |
 | [dashboard-api.md](dashboard-api.md) | Lees-API met een persoonlijke sleutel, voor je dashboard |

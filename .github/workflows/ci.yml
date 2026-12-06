@@ -480,6 +480,20 @@ jobs:
         run: python e2e/webauthn_e2e.py notes-shots/webauthn
       - name: Viewer van de media-snapshot in Chromium (wachtzin, master password, item, notitie, bijlage)
         run: python e2e/media_viewer_e2e.py notes-shots/media
+      - name: Obsidian-plugin VaultX Sync (unit-tests en bouwen)
+        working-directory: obsidian-plugin
+        run: npm ci && npm test && npm run build
+      - name: Obsidian-plugin tegen VaultX (twee toestellen, conflict, bijlagen, plugindata)
+        env:
+          VAULTX_DATABASE_URL: postgresql+psycopg://vaultx:vaultx@localhost:5432/vaultx_e2e
+        run: python e2e/obsidian_sync_e2e.py
+      - name: Obsidian-plugin bewaren (main.js + manifest.json)
+        uses: actions/upload-artifact@v7
+        with:
+          name: vaultx-sync-obsidian
+          path: |
+            obsidian-plugin/main.js
+            obsidian-plugin/manifest.json
       - name: Links in Chromium (Linkwarden-import, collecties, zoeken, archieven)
         env:
           VAULTX_DATABASE_URL: postgresql+psycopg://vaultx:vaultx@localhost:5432/vaultx_e2e
