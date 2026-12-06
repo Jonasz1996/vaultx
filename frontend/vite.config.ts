@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { copyFile, mkdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
@@ -20,6 +21,10 @@ function obsidianPlugin(): Plugin {
     },
     async closeBundle() {
       const src = resolve(here, "../obsidian-plugin");
+      if (!existsSync(resolve(src, "src/main.ts"))) {
+        this.warn("obsidian-plugin/ ontbreekt: VaultX Sync wordt niet mee gebouwd");
+        return;
+      }
       const out = resolve(outDir, "obsidian/vaultx-sync");
       await build({
         configFile: false,

@@ -5,6 +5,8 @@ WORKDIR /src
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
 COPY frontend/ ./
+# VaultX Sync (Obsidian) wordt mee gebouwd, zie vite.config.ts
+COPY obsidian-plugin/ /obsidian-plugin/
 RUN npm run build
 
 FROM nginxinc/nginx-unprivileged:1.31-alpine
