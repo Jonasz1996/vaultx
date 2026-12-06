@@ -14,6 +14,29 @@ de standaardknop; lokaal inloggen kan altijd via "Inloggen zonder Authentik". Ge
 zonder bevestiging voor een onbekende Authentik-identiteit. En standalone: elke integratie is in
 VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 
+## Ronde 10 (7/12, zelfde focus: bugfixes, media, ClusterForge; nieuwe functies als plugin)
+
+94. [ ] **ClusterForge: preflight via de API**: `GET /api/v1/health/preflight?bundle=<url>` of een
+    upload van de tarball, zodat ClusterForge niet op de node hoeft te SSH'en; zelfde contract als #182.
+95. [ ] **Media: snapshots opruimen op media**: VaultX vraagt media om enkel de laatste N (instelbaar)
+    en één per week/maand te bewaren (protocol uitbreiden, brief voor het media-project).
+96. [ ] **Media: viewer toont ook Dataview en callouts**: de alleen-lezen viewer rendert notities met
+    dezelfde markdown als de webinterface (callouts, taken, voetnoten).
+97. [ ] **SSO-plugins: tweede plugin**: een SSO-knop voor een andere app zonder eigen OIDC uit Jonas'
+    lijst (open punten Rustdesk/Wger nakijken), of TrueNAS-hulpscript; met dezelfde installer-afspraken.
+98. [ ] **SSO-plugins: uitrol vanuit ClusterForge testen**: e2e die de bundel (#164) uitpakt en
+    `vaultx-install.sh` draait zoals ClusterForge zou doen, zonder VaultX-SSH.
+99. [ ] **Bitwarden-apps: oude client melden**: *Mijn kluis* > apparaten markeert een Bitwarden-client
+    die ouder is dan de laatst geteste versie (uit de wekelijkse `bitwarden-latest`-workflow).
+100. [ ] **doctor: `--only <check>`**: één controle draaien (bv. `media-sync`) voor timers en ClusterForge.
+101. [ ] **Notities: Dataview `TASK`-query's**: `TASK FROM #tag WHERE !completed` als takenlijst (alleen lezen).
+102. [ ] **Security: rate limit op `/api/v1/me/notes` met kluistokens**: per apparaat, zodat een
+    verkeerd ingestelde VaultX Sync de server niet overspoelt; melding in de Obsidian-dialoog.
+103. [ ] **E2E: preflight en media-verify in CI**: CLI-tests tegen een echte checkout van de vorige
+    release-commit (git worktree) in de CI-job.
+104. [ ] **Docs: plugins-overzicht met achtergrondtaken en env-variabelen** per plugin, gegenereerd uit
+    `app/plugins.py` en getest zodat het niet veroudert.
+
 ## Ronde 9 (7/12, zelfde focus: bugfixes, media, ClusterForge; nieuwe functies als plugin)
 
 82. [x] (#179) **Media: kop van de snapshot tonen vóór terugzetten**: datum, instantie, schema en aantallen
@@ -44,7 +67,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
     meldingen (landmarks, kopniveaus) opruimen.
 92. [x] (#189) **Media: grootte bewaken**: snapshotgrootte in de metrics en de Integraties-kaart, waarschuwing
     boven een drempel (bijlagen groeien), test met 5000 items voor geheugen en tijd.
-93. [ ] **Dependabot-updates** die groen zijn mergen, één per PR, met de vaste testronde.
+93. [x] (7/12: geen open dependabot-PR's) **Dependabot-updates** die groen zijn mergen, één per PR, met de vaste testronde.
 
 ## Ronde 8 (6/12 avond, focus van Jonas deze week: bugfixes, media, ClusterForge; nieuwe functies als plugin)
 
