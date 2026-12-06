@@ -20,6 +20,7 @@ de nachtelijke `pg_dump` in `/var/backups/vaultx` op 157 is dan van vóór de up
 
 | PR | Wat | Migratie | Bij de update |
 |----|-----|----------|---------------|
+| #189 | Sync met media: grootte van de laatste snapshot in de Integraties-kaart en de metrics (`vaultx_media_sync_last_size_bytes`); waarschuwing op het dashboard en in `doctor` boven `VAULTX_MEDIA_SYNC_WARN_MB` (200); test met 5000 items | | |
 | #188 | Toegankelijkheid: lege tabelkoppen (kolom met knoppen) hebben nu een verborgen kop *Acties*; de rooktest met `E2E_AXE_REPORT=1` vindt geen enkele axe-melding meer | | |
 | #187 | Toegankelijkheid: axe ook in de e2e van gedeelde kluizen (beheren, collectie, activiteit) en de webkluis (apparaten, tweestapsverificatie); geen nieuwe fouten | | |
 | #186 | E2E voor SSO-plugins in Chromium: toestel toevoegen, host key bevestigen, uitrollen met een private key, controleren (kapot en weer goed), logboek, van het toestel halen (`e2e/sso_plugins_e2e.py`) | | |

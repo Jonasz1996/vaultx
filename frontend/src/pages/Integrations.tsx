@@ -378,6 +378,8 @@ interface MediaStatus {
     last_success_at: string | null;
     age_hours: number | null;
     stale: boolean;
+    size_bytes?: number | null;
+    too_big?: boolean;
   };
 }
 
@@ -397,9 +399,17 @@ function MediaHealth({ h }: { h: NonNullable<MediaStatus["health"]> }) {
     ) : h.last_ok ? (
       <Badge tone="good">op tijd</Badge>
     ) : null;
+  const size =
+    h.size_bytes == null
+      ? null
+      : h.size_bytes >= 1024 * 1024
+        ? `${(h.size_bytes / 1024 / 1024).toFixed(1)} MB`
+        : `${Math.max(1, Math.round(h.size_bytes / 1024))} kB`;
   return (
     <div className="small">
-      {badge} {age}.
+      {badge} {age}
+      {size && <> ({size})</>}.{" "}
+      {h.too_big && <Badge tone="warn">groot: kijk naar grote bijlagen</Badge>}
       {h.last_ok === false && h.last_error && <div className="muted">Laatste fout: {h.last_error}</div>}
     </div>
   );
