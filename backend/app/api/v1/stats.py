@@ -154,6 +154,46 @@ async def health_details(
     )
 
 
+@router.post(
+    "/health/preflight",
+    summary="Preflight vóór een update met een bundel van de nieuwe commit (enkel instantiebeheerders)",
+    description=(
+        "Zoals `python -m app.cli preflight <map> --json`, maar zonder SSH naar een node: stuur een "
+        "tar of tar.gz van de nieuwe commit als body (`Content-Type: application/gzip`). Genoeg is "
+        "`git archive <commit> backend/requirements.txt backend/app/__init__.py backend/alembic/versions`. "
+        "Migraties worden gelezen, niet uitgevoerd. Antwoord volgt `docs/contract/preflight.schema.json`; "
+        "422 als het geen VaultX-bundel is. Wijzigt niets."
+    ),
+)
+async def health_preflight(p: StatsPrincipal, db: DbSession, request: Request) -> JSONResponse:
+    import asyncio
+
+    from sqlalchemy import text as sql
+
+    from app.services import preflight as pf
+
+    if not p.is_admin:
+        raise PermissionDeniedError("Enkel instantiebeheerders mogen een preflight vragen.")
+    data = bytearray()
+    async for chunk in request.stream():
+        data += chunk
+        if len(data) > pf.MAX_BUNDLE:
+            raise InvalidOperationError("Bundel te groot (max. 50 MB): stuur enkel backend/ (zie de uitleg).")
+    if not data:
+        raise InvalidOperationError("Lege body: stuur een tar(.gz) van de nieuwe commit.")
+    heads = {r[0] for r in (await db.execute(sql("SELECT version_num FROM alembic_version"))).all()}
+
+    def run() -> dict[str, Any]:
+        with pf.unpack_bundle(bytes(data)) as root:
+            return pf.compare(root, db_heads=heads, static=True)
+
+    try:
+        body = await asyncio.to_thread(run)
+    except pf.PreflightError as exc:
+        raise InvalidOperationError(str(exc)) from exc
+    return JSONResponse(body, headers={"Cache-Control": "no-store"})
+
+
 @router.get(
     "/metrics",
     summary="Metrics in Prometheus-formaat (enkel instantiebeheerders)",

@@ -85,3 +85,75 @@ async def test_cli_json(tmp_path, capsys):
     assert out["database"]["migrations"]  # de testdatabase staat op de huidige migratie
     assert await cli.preflight(str(tmp_path / "bestaat-niet"), False) == 1
     assert (CONTRACT / "preflight.schema.json").is_file()
+
+
+def _tarball(root: Path, prefix: str = "vaultx-nieuw/") -> bytes:
+    import io
+    import tarfile
+
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w:gz") as tar:
+        for path in sorted(root.rglob("*")):
+            if path.is_file() and "__pycache__" not in path.parts:
+                tar.add(path, arcname=prefix + path.relative_to(root).as_posix())
+    return buf.getvalue()
+
+
+def test_static_migrations_match_alembic(tmp_path):
+    """Backlog 94: een geüploade bundel wordt niet uitgevoerd, maar geeft hetzelfde resultaat."""
+    assert pf.static_migrations(REPO) == pf.migrations(REPO)
+    target = _checkout(tmp_path, migration=True)
+    assert pf.compare(target, static=True) == pf.compare(target)
+
+
+def test_unpack_bundle_is_safe(tmp_path):
+    import io
+    import tarfile
+
+    target = _checkout(tmp_path, migration=True, extra_req="pyyaml>=6")
+    for prefix in ("vaultx-abc123/", "", "./"):
+        with pf.unpack_bundle(_tarball(target, prefix)) as root:
+            r = pf.compare(root, static=True)
+            assert [m["id"] for m in r["migrations"]["added"]] == ["9999"] and r["pip_install"]
+            kept = root
+        assert not kept.exists()  # tijdelijke map gewist
+
+    def evil(name: str) -> bytes:
+        buf = io.BytesIO()
+        with tarfile.open(fileobj=buf, mode="w") as tar:
+            info = tarfile.TarInfo(name)
+            info.size = 1
+            tar.addfile(info, io.BytesIO(b"x"))
+        return buf.getvalue()
+
+    for bad in (evil("../backend/requirements.txt"), evil("a/../../backend/requirements.txt"), b"geen tar"):
+        with pytest.raises(pf.PreflightError), pf.unpack_bundle(bad):
+            pass
+    with pytest.raises(pf.PreflightError), pf.unpack_bundle(evil("README.md")):
+        pass
+
+
+async def test_preflight_api(tmp_path, admin, make_client):
+    target = _checkout(tmp_path, migration=True, extra_req="pyyaml>=6")
+    token = (await admin.post_json("/api/v1/me/api-keys", {"name": "ClusterForge"})).json()["token"]
+    bot = await make_client()
+    auth = {"Authorization": f"Bearer {token}", "Content-Type": "application/gzip"}
+    r = await bot.post("/api/v1/health/preflight", content=_tarball(target), headers=auth)
+    assert r.status_code == 200, r.text
+    out = r.json()
+    _valid(PREFLIGHT, out)
+    assert [m["id"] for m in out["migrations"]["added"]] == ["9999"] and out["pip_install"]
+    assert out["database"]["matches_current"] and r.headers["cache-control"] == "no-store"
+
+    assert (await bot.post("/api/v1/health/preflight", content=b"x", headers=auth)).status_code == 422
+    assert (await bot.post("/api/v1/health/preflight", content=b"", headers=auth)).status_code == 422
+    assert (await (await make_client()).post("/api/v1/health/preflight", content=b"x")).status_code == 401
+    user = await make_client()
+    await user.login("bob")
+    bob_key = (await user.post_json("/api/v1/me/api-keys", {"name": "x"})).json()["token"]
+    r = await bot.post(
+        "/api/v1/health/preflight",
+        content=_tarball(target),
+        headers={**auth, "Authorization": f"Bearer {bob_key}"},
+    )
+    assert r.status_code == 403

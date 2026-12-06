@@ -81,6 +81,21 @@ migraties (met omschrijving), nieuwe of gewijzigde regels in `backend/requiremen
 code gaat. `--json` volgt [`contract/preflight.schema.json`](contract/preflight.schema.json).
 Dezelfde versie op alle nodes: `GET /health/ready` geeft per node `version` en `migrations`.
 
+**Zonder SSH, via de API** (voor ClusterForge): stuur een kleine tarball van de nieuwe commit naar
+een node, met een API-sleutel van een instantiebeheerder. De migraties worden gelezen, niet
+uitgevoerd; het antwoord is hetzelfde JSON-object als `preflight --json` (422 als het geen
+VaultX-bundel is).
+
+```
+git -C /pad/naar/vaultx archive <commit> backend/requirements.txt backend/app/__init__.py \
+    backend/alembic/versions | gzip > /tmp/preflight.tar.gz
+curl -fsS -X POST -H "Authorization: Bearer vxk_..." -H "Content-Type: application/gzip" \
+    --data-binary @/tmp/preflight.tar.gz https://vaultx.jbogaert.be/api/v1/health/preflight
+```
+
+Een volledige `git archive` (met of zonder `--prefix`) werkt ook, tot 50 MB; let dan op
+`client_max_body_size` in nginx (standaard 1 MB), de kleine tarball hierboven blijft eronder.
+
 ## Terugdraaien
 
 **Zonder migratie** in de PR's sinds de vorige versie: zet in ClusterForge *Versie van VaultX* terug
