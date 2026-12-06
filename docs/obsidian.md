@@ -30,6 +30,14 @@ een Obsidian-kluis met de notities in VaultX, op desktop en mobiel.
 Je kluis moet geactiveerd zijn (VaultX > *Mijn kluis*). Het toestel verschijnt bij je
 apparaten als "Obsidian (<naam van de kluis>)" en kan je daar afmelden.
 
+### Versie per toestel
+
+Vanaf VaultX Sync 0.2.0 stuurt de plugin zijn versie mee (header `X-VaultX-Sync-Version`).
+*Notities* > ⋯ > *Obsidian (VaultX Sync)…* > *Je toestellen* toont per toestel de versie, wanneer
+het laatst synchroniseerde en of er een nieuwere versie klaarstaat (dan: de twee bestanden opnieuw
+downloaden en vervangen). Afgemelde toestellen staan er niet bij. API:
+`GET /api/v1/me/notes/sync-devices` (enkel met de plugin *Obsidian (VaultX Sync)* aan).
+
 ## Hoe synchroniseert het
 
 - Elke 5 minuten (instelbaar) en 10 seconden na een wijziging; of met het commando

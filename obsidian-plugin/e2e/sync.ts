@@ -47,8 +47,8 @@ const opt = { syncConfig: true, maxFileBytes: 25 * 1024 * 1024, pluginDir: ".obs
 
 async function device(id: string) {
   const session = await login(http, server, email, password, { deviceId: id }, `Obsidian e2e ${id}`, 8);
-  const remote = new VaultXRemote(http, server, session, (s) => refreshSession(http, server, s));
-  return { fs: new MemFs(), remote, state: emptyState() as SyncState };
+  const remote = new VaultXRemote(http, server, session, (s) => refreshSession(http, server, s), `0.0.0-${id}`);
+  return { fs: new MemFs(), remote, state: emptyState() as SyncState, token: session.accessToken };
 }
 
 const a = await device("obsidian-a");
@@ -97,4 +97,17 @@ await sync(b);
 assert(!b.fs.files.has("Bord.canvas"), "canvas niet weg bij B");
 const notes = await a.remote.listNotes();
 assert(notes.some((n) => n.doc.title === "Bord" && n.deleted), "canvas niet in de prullenbak");
+
+console.log("VaultX kent de versie van VaultX Sync per toestel");
+const dv = await http({
+  url: `${server.replace(/\/+$/, "")}/api/v1/me/notes/sync-devices`,
+  method: "GET",
+  headers: { Authorization: `Bearer ${a.token}` },
+});
+assert(dv.status === 200, `sync-devices ${dv.status}`);
+const versions = (JSON.parse(dv.text) as { client_version: string }[]).map((d) => d.client_version).sort();
+assert(
+  JSON.stringify(versions) === JSON.stringify(["0.0.0-obsidian-a", "0.0.0-obsidian-b"]),
+  `versies ${JSON.stringify(versions)}`,
+);
 console.log("OK");

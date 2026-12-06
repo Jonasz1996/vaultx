@@ -406,6 +406,7 @@ def main() -> None:
             page.get_by_role("button", name="Obsidian (VaultX Sync)…").click()
             dialog = page.get_by_role("dialog")
             expect(dialog.get_by_text("versie 0.")).to_be_visible()
+            expect(dialog.get_by_role("heading", name="Je toestellen")).to_be_visible()
             expect(dialog).to_contain_text(ui)
             with page.expect_download() as dl:
                 dialog.get_by_role("link", name="main.js", exact=True).click()

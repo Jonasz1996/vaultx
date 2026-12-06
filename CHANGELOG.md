@@ -20,6 +20,8 @@ de nachtelijke `pg_dump` in `/var/backups/vaultx` op 157 is dan van vóór de up
 
 | PR | Wat | Migratie | Bij de update |
 |----|-----|----------|---------------|
+| #174 | VaultX Sync meldt zijn versie (header `X-VaultX-Sync-Version`); *Notities* > ⋯ > *Obsidian* toont per toestel welke versie het heeft en of er een nieuwere is (`GET /api/v1/me/notes/sync-devices`). VaultX Sync 0.2.0 ([docs/obsidian.md](docs/obsidian.md)) | 0045 | Niets; VaultX Sync opnieuw downloaden voor de versiemelding |
+| #173 | SSO-plugins: bij een uitrol een private key (OpenSSH of PEM, met passphrase) in plaats van een wachtwoord; net als het wachtwoord enkel voor die ene uitrol, nooit bewaard ([docs/sso-plugins.md](docs/sso-plugins.md)) | | Nieuwe pip-afhankelijkheid `asyncssh[bcrypt]` (komt mee met de update) |
 | #172 | SSO-migratie herkent wger (forward-auth met de Authentication Proxy-header van wger) en RustDesk (open-source server: lokaal laten; Server Pro: OIDC) | | |
 | #170 | Frontend-updates (dependabot #150: dompurify 3.5.1, @vitejs/plugin-react 6.3.1); leesbare versie bij Links vangt een lege DOMPurify-uitvoer op | | |
 | #169 | SSO-migratie: *dubbele login* herkennen: de app meldt zelf aan via Authentik en er staat nog forward-auth op haar NPM-host (bv. Zabbix met SAML); badge in de lijst en uitleg in de app ([docs/sso-migratie.md](docs/sso-migratie.md#dubbele-login)) | | |
