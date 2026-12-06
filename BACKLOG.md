@@ -29,7 +29,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 99. [ ] **Bitwarden-apps: oude client melden**: *Mijn kluis* > apparaten markeert een Bitwarden-client
     die ouder is dan de laatst geteste versie (uit de wekelijkse `bitwarden-latest`-workflow).
 100. [x] (#191) **doctor: `--only <check>`**: één controle draaien (bv. `media-sync`) voor timers en ClusterForge.
-101. [ ] **Notities: Dataview `TASK`-query's**: `TASK FROM #tag WHERE !completed` als takenlijst (alleen lezen).
+101. [x] (#192) **Notities: Dataview `TASK`-query's**: `TASK FROM #tag WHERE !completed` als takenlijst (alleen lezen).
 102. [ ] **Security: rate limit op `/api/v1/me/notes` met kluistokens**: per apparaat, zodat een
     verkeerd ingestelde VaultX Sync de server niet overspoelt; melding in de Obsidian-dialoog.
 103. [ ] **E2E: preflight en media-verify in CI**: CLI-tests tegen een echte checkout van de vorige

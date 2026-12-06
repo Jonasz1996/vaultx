@@ -275,6 +275,7 @@ fieldset.form-group legend { font-weight: 600; padding: 0 4px; }
 .task-done .task-desc { text-decoration: line-through; opacity: 0.6; }
 li.task-cancelled { text-decoration: line-through; opacity: 0.6; }
 .dataview { margin: 0.6em 0; }
+.dv-task-note > ul { margin: 0.2em 0 0.5em; }
 .task-meta { font-size: 0.85em; opacity: 0.8; }
 .task-source { font-size: 0.85em; margin-left: auto; cursor: pointer; }
 .task-query { border: 1px solid var(--border); border-radius: 8px; padding: 6px 12px; margin: 0.6em 0; }

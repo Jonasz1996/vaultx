@@ -20,6 +20,7 @@ de nachtelijke `pg_dump` in `/var/backups/vaultx` op 157 is dan van vóór de up
 
 | PR | Wat | Migratie | Bij de update |
 |----|-----|----------|---------------|
+| #192 | Notities: Dataview `TASK`-query's (`TASK FROM #tag WHERE !completed SORT due`), taken per notitie, alleen lezen; taakvelden in WHERE/SORT | | |
 | #191 | `doctor --only <controle>` (bv. `media-sync`, `npm,authentik`) en `GET /api/v1/health/details?only=`: enkel die controles, exitcode/503 telt enkel die; namen = `x-vaultx-checks` in het contract | | |
 | #189 | Sync met media: grootte van de laatste snapshot in de Integraties-kaart en de metrics (`vaultx_media_sync_last_size_bytes`); waarschuwing op het dashboard en in `doctor` boven `VAULTX_MEDIA_SYNC_WARN_MB` (200); test met 5000 items | | |
 | #188 | Toegankelijkheid: lege tabelkoppen (kolom met knoppen) hebben nu een verborgen kop *Acties*; de rooktest met `E2E_AXE_REPORT=1` vindt geen enkele axe-melding meer | | |

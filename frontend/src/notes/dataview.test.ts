@@ -27,7 +27,9 @@ const names = (src: string) => runDataview(src, index).rows.map((r) => r.note.ti
 
 describe("dataview-lite", () => {
   it("leest LIST, TABLE, FROM, WHERE, SORT en LIMIT", () => {
-    const q = parseQuery('TABLE status AS "Stand", prioriteit\nFROM "Infra"\nWHERE status != "klaar"\nSORT prioriteit DESC\nLIMIT 5');
+    const q = parseQuery(
+      'TABLE status AS "Stand", prioriteit\nFROM "Infra"\nWHERE status != "klaar"\nSORT prioriteit DESC\nLIMIT 5',
+    );
     expect(q).toMatchObject({ kind: "table", from: '"Infra"', where: 'status != "klaar"', limit: 5 });
     expect(q.columns).toEqual([
       { field: "status", label: "Stand" },
@@ -51,8 +53,9 @@ describe("dataview-lite", () => {
     expect(names('LIST FROM "Infra" SORT file.name DESC LIMIT 1')).toEqual(["Proxmox"]);
   });
 
-  it("geeft een duidelijke fout bij TASK of onbekende syntaxis", () => {
-    expect(runDataview("TASK FROM #infra", index).error).toContain("```tasks");
+  it("geeft een duidelijke fout bij onbekende syntaxis", () => {
+    expect(runDataview("TASK status FROM #infra", index).error).toContain("TASK toont geen velden");
+    expect(runDataview("CALENDAR file.ctime", index).error).toContain("LIST, TABLE of TASK");
     expect(runDataview("LIST FROM infra", index).error).toContain("FROM begrijpt");
   });
 
@@ -70,7 +73,11 @@ describe("dataview-lite", () => {
 
 describe("dataview-lite: inline velden", () => {
   const idx = buildIndex([
-    note("Server A", "Infra", "# A\nrol:: hypervisor\n- **ram**:: 64\nTekst met [eigenaar:: Jonas] erin.\n`code:: niet`"),
+    note(
+      "Server A",
+      "Infra",
+      "# A\nrol:: hypervisor\n- **ram**:: 64\nTekst met [eigenaar:: Jonas] erin.\n`code:: niet`",
+    ),
     note("Server B", "Infra", "rol:: firewall\nram:: 8\nrol:: router"),
   ]);
   const run = (src: string) => runDataview(src, idx);
@@ -87,5 +94,44 @@ describe("dataview-lite: inline velden", () => {
     expect(run("LIST WHERE ram > 16").rows.map((x) => x.note.title)).toEqual(["Server A"]);
     expect(run("LIST SORT ram ASC").rows.map((x) => x.note.title)).toEqual(["Server B", "Server A"]);
     expect(run("LIST WHERE code").rows).toEqual([]);
+  });
+});
+
+describe("dataview-lite: TASK (backlog 101)", () => {
+  const idx = buildIndex([
+    note(
+      "Werk",
+      "Infra",
+      "#werk\n- [ ] Backup testen 📅 2026-12-10\n- [x] Proxmox updaten ✅ 2026-12-01\n- [/] OPNsense #dringend\n```\n- [ ] in code\n```",
+    ),
+    note("Thuis", "", "- [ ] Lampen\n- [-] Oude taak"),
+    note("Lijst", "", "```dataview\nTASK FROM #werk WHERE !completed\n```"),
+  ]);
+  const texts = (src: string) =>
+    (runDataview(src, idx).tasks ?? []).map((g) => `${g.note.title}: ${g.tasks.map((t) => t.description).join(" | ")}`);
+
+  it("toont open taken per notitie, met WHERE op taakvelden", () => {
+    expect(texts("TASK FROM #werk WHERE !completed")).toEqual(["Werk: Backup testen | OPNsense #dringend"]);
+    expect(texts("TASK WHERE completed")).toEqual(["Werk: Proxmox updaten"]);
+    expect(texts('TASK WHERE status = "-"')).toEqual(["Thuis: Oude taak"]);
+    expect(texts('TASK WHERE contains(tags, "dringend")')).toEqual(["Werk: OPNsense #dringend"]);
+    expect(texts("TASK WHERE due")).toEqual(["Werk: Backup testen"]);
+    expect(texts('TASK WHERE file.folder = "Infra" and !completed LIMIT 1')).toEqual(["Werk: Backup testen"]);
+    expect(texts("TASK WHERE !checked SORT text DESC")).toEqual(["Thuis: Lampen", "Werk: Backup testen"]);
+  });
+
+  it("rendert alleen lezen, enkel als de plugin aan staat", () => {
+    const html = renderBody(idx.notes.find((n) => n.title === "Lijst")!.body, {
+      index: idx,
+      apps: [],
+      dataview: (s) => runDataview(s, idx),
+    });
+    expect(html).toContain('data-note="Werk"');
+    expect(html).toContain("Backup testen");
+    expect(html).toContain("📅 2026-12-10");
+    expect(html).toContain("2 taken");
+    expect(html).toMatch(/<input type="checkbox" disabled="" aria-label="Taak \(alleen lezen\)">/);
+    expect(html).not.toContain("data-task=");
+    expect(html).not.toContain("Lampen");
   });
 });
