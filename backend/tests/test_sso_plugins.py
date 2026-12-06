@@ -409,3 +409,73 @@ async def test_daily_check_notices_breakage_and_recovery(admin, ssh_box, monkeyp
     async with get_sessionmaker()() as db:
         q = select(AuditLog.action).where(AuditLog.action == "sso_plugin.status")
         assert len((await db.execute(q)).all()) == 2
+
+
+async def test_clusterforge_style_install_from_bundle(admin, make_client, tmp_path):
+    """Backlog 98: de bundel van een toestel uitpakken en installeren zoals ClusterForge zou doen
+    (deploy/sso-plugin-install.sh), zonder SSH vanuit VaultX."""
+    token = (await admin.post_json("/api/v1/me/api-keys", {"name": "ClusterForge"})).json()["token"]
+    target = await _create(admin, 22)
+    anon = await make_client()
+    r = await anon.get(
+        f"/api/v1/sso-plugins/targets/{target['id']}/bundle", headers={"Authorization": f"Bearer {token}"}
+    )
+    assert r.status_code == 200, r.text
+    _install_like_clusterforge(target["id"], r.content, r.headers["x-vaultx-bundle-sha256"], tmp_path)
+
+
+def _install_like_clusterforge(target_id: str, content: bytes, sha: str, tmp_path) -> None:
+    import hashlib
+    import json
+    import os
+    import subprocess
+    from pathlib import Path
+
+    script = Path(__file__).resolve().parents[2] / "deploy" / "sso-plugin-install.sh"
+    bundle = tmp_path / "bundle.tar.gz"
+    bundle.write_bytes(content)
+    fs, dest = tmp_path / "fs", tmp_path / "vaultx-sso"
+    env = {
+        **os.environ,
+        "PREFIX": str(fs),
+        "VAULTX_SSO_DIR": str(dest),
+        "VAULTX_BUNDLE_FILE": str(bundle),
+        "VAULTX_BUNDLE_SHA256": sha,
+    }
+
+    def run(action: str, **extra: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            ["sh", str(script), target_id, action],
+            env={**env, **extra},
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+
+    out = run("install")
+    assert out.returncode == 0, out.stderr
+    assert "config aangemaakt" in out.stdout
+    plugin = sp.get_plugin("opnsense-authentik")
+    status = json.loads(run("status").stdout)
+    assert status == {"installed": True, "config": True, "version": plugin.version, "bundle": plugin.version}
+    cfg = json.loads((fs / "usr/local/etc/authentik-sso.json").read_text())
+    assert cfg["client_id"] == "opnsense-fw2"
+    assert (fs / "usr/local/www/authentik-sso/login.php").is_file()
+
+    # Tweede keer: config blijft (eigen aanpassingen op het toestel gaan niet verloren).
+    (fs / "usr/local/etc/authentik-sso.json").write_text('{"client_id": "met-de-hand"}')
+    again = run("install")
+    assert again.returncode == 0 and "bestaande config behouden" in again.stdout
+    assert "met-de-hand" in (fs / "usr/local/etc/authentik-sso.json").read_text()
+
+    # Verkeerde hash: niets uitgerold.
+    bad = run("uninstall", VAULTX_BUNDLE_SHA256=hashlib.sha256(b"x").hexdigest())
+    assert bad.returncode == 1 and "SHA-256 klopt niet" in bad.stderr
+    assert (fs / "usr/local/www/authentik-sso/login.php").is_file()
+    assert run("rommel").returncode == 2
+
+    gone = run("uninstall")
+    assert gone.returncode == 0, gone.stderr
+    assert json.loads(run("status").stdout)["installed"] is False
+    assert (fs / "usr/local/etc/authentik-sso.json").is_file()  # config blijft staan

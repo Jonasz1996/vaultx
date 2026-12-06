@@ -1,0 +1,61 @@
+#!/bin/sh
+# Een SSO-plugin van VaultX uitrollen zonder dat VaultX zelf SSH doet (backlog 98), bv. door
+# ClusterForge of met de hand. Draait OP HET TOESTEL (bv. de firewall) als root:
+#
+#   VAULTX_URL=https://vaultx.jbogaert.be VAULTX_API_KEY=vxk_... \
+#     sh sso-plugin-install.sh <doel-id> [install|status|uninstall]
+#
+# Haalt GET /api/v1/sso-plugins/targets/<doel-id>/bundle (bundel + config.json van dat toestel,
+# zonder geheimen), controleert de SHA-256 uit X-VaultX-Bundle-SHA256, pakt uit in
+# /root/vaultx-sso/ en draait <plugin>/vaultx-install.sh. Zelfde afspraken als de uitrol vanuit
+# VaultX: bestaande config blijft, de gewone login van het toestel blijft werken.
+#
+# Zonder netwerk (tests, offline): VAULTX_BUNDLE_FILE=<tar.gz> en VAULTX_BUNDLE_SHA256=<hash>.
+# VAULTX_SSO_DIR verandert de map (standaard /root/vaultx-sso).
+set -eu
+TARGET=${1:?gebruik: sh sso-plugin-install.sh <doel-id> [install|status|uninstall]}
+ACTION=${2:-install}
+DEST=${VAULTX_SSO_DIR:-/root/vaultx-sso}
+case "$ACTION" in install | status | uninstall) ;; *)
+    echo "onbekende actie: $ACTION" >&2
+    exit 2
+    ;;
+esac
+TMP=$(mktemp -d)
+trap 'rm -rf "$TMP"' EXIT INT TERM
+
+if [ -n "${VAULTX_BUNDLE_FILE:-}" ]; then
+    cp "$VAULTX_BUNDLE_FILE" "$TMP/bundle.tar.gz"
+    EXPECT=${VAULTX_BUNDLE_SHA256:-}
+else
+    : "${VAULTX_URL:?zet VAULTX_URL}" "${VAULTX_API_KEY:?zet VAULTX_API_KEY}"
+    # De sleutel via een bestand aan curl, zodat hij niet in de proceslijst staat.
+    printf 'header = "Authorization: Bearer %s"\n' "$VAULTX_API_KEY" > "$TMP/curl.cfg"
+    curl -fsS -K "$TMP/curl.cfg" -D "$TMP/headers" -o "$TMP/bundle.tar.gz" \
+        "${VAULTX_URL%/}/api/v1/sso-plugins/targets/$TARGET/bundle"
+    EXPECT=$(tr -d '\r' < "$TMP/headers" | sed -n 's/^[Xx]-[Vv][Aa][Uu][Ll][Tt][Xx]-[Bb][Uu][Nn][Dd][Ll][Ee]-[Ss][Hh][Aa]256: *//p' | head -n 1)
+fi
+if command -v sha256sum >/dev/null 2>&1; then
+    GOT=$(sha256sum "$TMP/bundle.tar.gz" | cut -d' ' -f1)
+else
+    GOT=$(sha256 -q "$TMP/bundle.tar.gz") # FreeBSD/OPNsense
+fi
+if [ -z "$EXPECT" ] || [ "$GOT" != "$EXPECT" ]; then
+    echo "SHA-256 klopt niet (verwacht ${EXPECT:-niets}, gekregen $GOT): niets uitgerold" >&2
+    exit 1
+fi
+KEY=$(tar -tzf "$TMP/bundle.tar.gz" | head -n 1 | cut -d/ -f1)
+case "$KEY" in '' | . | .. | */* | -*)
+    echo "onverwachte inhoud in de bundel" >&2
+    exit 1
+    ;;
+esac
+if tar -tzf "$TMP/bundle.tar.gz" | grep -v "^$KEY/" | grep -q .; then
+    echo "bundel bevat bestanden buiten $KEY/" >&2
+    exit 1
+fi
+umask 077
+mkdir -p "$DEST"
+tar -xzf "$TMP/bundle.tar.gz" -C "$DEST"
+cd "$DEST/$KEY"
+exec sh ./vaultx-install.sh "$ACTION"
