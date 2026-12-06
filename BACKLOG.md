@@ -34,7 +34,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
     ook in `WHERE`, `SORT` en `TABLE`.
 76. [ ] **VaultX Sync: versie in VaultX tonen**: de Obsidian-plugin stuurt zijn versie mee; *Notities* >
     *Obsidian* toont per toestel welke versie het heeft en of er een nieuwere is.
-77. [ ] **Contract van `doctor --json` bijwerken**: de checks `plugins` en `media-sync` in
+77. [x] (#165) **Contract van `doctor --json` bijwerken**: de checks `plugins` en `media-sync` in
     `docs/contract/` en in de contracttest, zodat ClusterForge erop kan rekenen.
 78. [ ] **A11y-ronde op de nieuwe schermen**: axe op *SSO-plugins*, het terugzetblok en Dataview-tabellen
     in de e2e, fouten oplossen.
