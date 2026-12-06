@@ -20,6 +20,7 @@ import functools
 import socket
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -257,13 +258,30 @@ async def _media(db: AsyncSession, settings: Settings) -> list[Finding]:
     if not h["enabled"] or not h["configured"]:
         return []
     if h["last_ok"] is False:
-        return [Finding("media-sync", WARN, f"Laatste snapshot naar media mislukt: {h['last_error']}")]
-    if h["stale"]:
+        out = [Finding("media-sync", WARN, f"Laatste snapshot naar media mislukt: {h['last_error']}")]
+    elif h["stale"]:
         when = "nog nooit" if h["age_hours"] is None else f"{h['age_hours']:.0f} uur geleden"
-        return [Finding("media-sync", WARN, f"Laatste gelukte snapshot naar media: {when}")]
-    if h["age_hours"] is None:
-        return [Finding("media-sync", INFO, "Nog geen snapshot naar media (geen interval ingesteld)")]
-    return [Finding("media-sync", OK, f"Laatste snapshot naar media {h['age_hours']:.0f} uur geleden")]
+        out = [Finding("media-sync", WARN, f"Laatste gelukte snapshot naar media: {when}")]
+    elif h["age_hours"] is None:
+        out = [Finding("media-sync", INFO, "Nog geen snapshot naar media (geen interval ingesteld)")]
+    else:
+        out = [Finding("media-sync", OK, f"Laatste snapshot naar media {h['age_hours']:.0f} uur geleden")]
+    # Backlog 83: werkt de snapshot echt? (python -m app.cli media-verify, timer)
+    if h["last_verify_at"] is None:
+        out.append(
+            Finding("media-sync", INFO, "Snapshot nog nooit gecontroleerd (python -m app.cli media-verify)")
+        )
+    elif h["last_verify_level"] in ("fail", "warn"):
+        what = "mislukt" if h["last_verify_level"] == "fail" else "met opmerkingen"
+        out.append(
+            Finding("media-sync", WARN, f"Laatste controle van de snapshot {what}: {h['last_verify_error']}")
+        )
+    else:
+        age = (datetime.now(UTC) - h["last_verify_at"]).total_seconds() / 3600
+        out.append(
+            Finding("media-sync", OK, f"Snapshot gecontroleerd {age:.0f} uur geleden (geopend en vergeleken)")
+        )
+    return out
 
 
 async def run_checks(

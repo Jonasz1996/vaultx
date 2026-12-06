@@ -1,0 +1,10 @@
+# /etc/systemd/system/vaultx-media-verify.service — zie docs/media-sync.md
+[Unit]
+Description=VaultX snapshot op media controleren (halen, openen, vergelijken)
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/vaultx/deploy/debian/media-verify.sh
+UMask=0077

@@ -19,7 +19,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 82. [x] (#179) **Media: kop van de snapshot tonen vóór terugzetten**: datum, instantie, schema en aantallen
     (gebruikers, items, notities) uit de onversleutelde kop, zodat je de juiste snapshot kiest;
     waarschuwing als het schema niet past, vóór je TERUGZETTEN typt.
-83. [ ] **Media: `media-verify`**: CLI + systemd-timer (zoals `verify-backup`) die de nieuwste snapshot
+83. [x] (#180) **Media: `media-verify`**: CLI + systemd-timer (zoals `verify-backup`) die de nieuwste snapshot
     van media haalt, met de wachtzin opent en schema en aantallen naast de live database legt;
     resultaat in `doctor` en de metrics. Zo weet je dat de noodkopie echt werkt.
 84. [ ] **Runbook: VaultX volledig herstellen vanuit media**: nieuwe cluster met ClusterForge op de

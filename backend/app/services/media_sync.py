@@ -427,6 +427,92 @@ async def restore(db: AsyncSession, settings: Settings, payload: dict[str, Any],
     return counts
 
 
+# --------------------------------------------------------------------------- controle
+
+
+async def verify(db: AsyncSession, settings: Settings, actor, snap_id: str = "latest") -> list[Any]:  # type: ignore[no-untyped-def]
+    """Haalt een snapshot van media, opent hem met de wachtzin en legt schema en aantallen naast
+    de live database (backlog 83). Verandert niets aan de data; bewaart de uitkomst in de audit
+    (``media_sync.verify``) voor doctor, dashboard en metrics. Geeft doctor-Findings terug."""
+    from app.services.audit import AuditService
+    from app.services.doctor import FAIL, INFO, OK, WARN, Finding
+
+    name = "media-verify"
+    findings: list[Any] = []
+    details: dict[str, Any] = {"snapshot": snap_id}
+    try:
+        if not configured(settings):
+            raise MediaSyncError("Sync met media is niet ingesteld (URL, token en wachtzin)")
+        blob = await client_from(settings).get_snapshot(snap_id)
+        header, _, _ = read_header(blob)
+        details.update(created_at=header.get("created_at"), size=len(blob))
+        findings.append(Finding(name, OK, f"Snapshot {header.get('created_at')} gehaald ({len(blob)} bytes)"))
+        payload = open_blob(blob, settings.media_sync_passphrase.get_secret_value())  # type: ignore[union-attr]
+        findings.append(Finding(name, OK, "Geopend met de wachtzin van deze VaultX"))
+        tables = payload.get("tables") or {}
+        counts = {t: len(tables.get(t) or []) for t in ("vault_accounts", "vault_ciphers", "vault_notes")}
+        details["counts"] = counts
+        claimed = {"vault_accounts": "users", "vault_ciphers": "items", "vault_notes": "notes"}
+        wrong = [t for t, k in claimed.items() if header.get(k) != counts[t]]
+        if wrong:
+            raise MediaSyncError(f"Kop en inhoud verschillen ({', '.join(wrong)}): snapshot beschadigd")
+        head = _schema_head()
+        if payload.get("schema") == head:
+            findings.append(Finding(name, OK, f"Databaseschema {head}, zoals deze VaultX"))
+        else:
+            findings.append(
+                Finding(
+                    name,
+                    WARN,
+                    f"Snapshot heeft schema {payload.get('schema')}, deze VaultX {head}: terugzetten "
+                    f"vraagt VaultX {payload.get('vaultx_version')}",
+                )
+            )
+        live = {
+            t: int(await db.scalar(select(func.count()).select_from(Base.metadata.tables[t])) or 0)
+            for t in counts
+        }
+        details["live"] = live
+        label = {"vault_accounts": "kluizen", "vault_ciphers": "items", "vault_notes": "notities"}
+        summary = ", ".join(f"{label[t]} {counts[t]} (live {live[t]})" for t in counts)
+        # Een snapshot met (veel) minder dan nu live staat: iets ging verloren of hij is oud.
+        lost = [t for t in counts if live[t] and counts[t] < live[t] * 0.5]
+        findings.append(
+            Finding(name, WARN, f"Veel minder dan live: {summary}") if lost else Finding(name, OK, summary)
+        )
+        created = header.get("created_at")
+        if created:
+            age = (datetime.now(UTC) - datetime.fromisoformat(created)).total_seconds() / 3600
+            details["age_hours"] = round(age, 1)
+            interval = settings.media_sync_interval_hours
+            if interval > 0 and age > 2 * interval + 1:
+                findings.append(Finding(name, WARN, f"Snapshot is {age:.0f} uur oud"))
+            else:
+                findings.append(Finding(name, INFO, f"Snapshot is {age:.1f} uur oud"))
+    except Exception as exc:  # noqa: BLE001 - elke fout is een uitkomst van de controle
+        findings.append(Finding(name, FAIL, getattr(exc, "message", None) or str(exc) or type(exc).__name__))
+    worst = (
+        FAIL
+        if any(f.level == FAIL for f in findings)
+        else WARN
+        if any(f.level == WARN for f in findings)
+        else OK
+    )
+    details["level"] = worst
+    if worst != OK:
+        details["error"] = next(f.message for f in findings if f.level == worst)
+    await AuditService(db).record(
+        "media_sync.verify",
+        actor,
+        outcome="failure" if worst == FAIL else "success",
+        target_type="media_sync",
+        target_id=str(details.get("created_at") or snap_id)[:64],
+        details=details,
+    )
+    await db.commit()
+    return findings
+
+
 # --------------------------------------------------------------------------- bewaking
 
 
@@ -447,6 +533,11 @@ async def health(db: AsyncSession, settings: Settings) -> dict[str, Any]:
         "last_success_at": None,
         "age_hours": None,
         "stale": False,
+        # Laatste media-verify (backlog 83): snapshot gehaald, geopend en vergeleken.
+        "last_verify_at": None,
+        "last_verify_ok": None,
+        "last_verify_level": None,
+        "last_verify_error": None,
     }
     last = await db.scalar(
         select(AuditLog)
@@ -467,6 +558,18 @@ async def health(db: AsyncSession, settings: Settings) -> dict[str, Any]:
     out["last_success_at"] = ok_at
     if ok_at is not None:
         out["age_hours"] = round((datetime.now(UTC) - ok_at).total_seconds() / 3600, 1)
+    check = await db.scalar(
+        select(AuditLog)
+        .where(AuditLog.action == "media_sync.verify")
+        .order_by(AuditLog.occurred_at.desc())
+        .limit(1)
+    )
+    if check is not None:
+        level = (check.details or {}).get("level") or ("ok" if check.outcome == "success" else "fail")
+        out["last_verify_at"] = check.occurred_at
+        out["last_verify_ok"] = level != "fail"
+        out["last_verify_level"] = level
+        out["last_verify_error"] = (check.details or {}).get("error")
     interval = settings.media_sync_interval_hours
     if out["enabled"] and out["configured"] and interval > 0:
         out["stale"] = out["age_hours"] is None or out["age_hours"] > 2 * interval + 1
