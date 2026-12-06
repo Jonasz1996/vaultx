@@ -609,6 +609,54 @@ def verify_backup(args: argparse.Namespace) -> int:
     return exit_code(findings)
 
 
+async def media_command(args) -> int:  # type: ignore[no-untyped-def]
+    """media-push / media-restore: ook bruikbaar als de webinterface niet werkt."""
+    from pathlib import Path
+
+    from app.services import integrations, media_sync
+    from app.services.principal import Actor
+
+    settings = get_settings()
+    actor = Actor.system("cli")
+    async with get_sessionmaker()() as db:
+        await integrations.load(db, settings)
+        passphrase = (
+            settings.media_sync_passphrase.get_secret_value() if settings.media_sync_passphrase else ""
+        ) or getpass.getpass("Wachtzin van de snapshot: ")
+        if args.command == "media-push":
+            if args.no_upload:
+                payload = await media_sync.build_payload(db, settings)
+                blob, header = media_sync.seal(payload, passphrase)
+            else:
+                result = await media_sync.push(db, settings, actor)
+                print(f"Naar media: {result['id']} ({result['size']} bytes)")
+                blob = None
+            if args.out:
+                if blob is None:
+                    blob, header = media_sync.seal(await media_sync.build_payload(db, settings), passphrase)
+                await asyncio.to_thread(Path(args.out).write_bytes, blob)
+                print(f"Bewaard: {args.out} ({len(blob)} bytes)")
+            return 0
+        if args.file:
+            blob = await asyncio.to_thread(Path(args.file).read_bytes)
+        else:
+            blob = await media_sync.client_from(settings).get_snapshot(args.id)
+        header, _, _ = media_sync.read_header(blob)
+        print(
+            f"Snapshot van {header['created_at']} ({header['instance']}): {header['users']} kluis(sen), "
+            f"{header['items']} items, {header['notes']} notities."
+        )
+        question = "Terugzetten? Typ TERUGZETTEN: "
+        answer = "TERUGZETTEN" if args.yes else await asyncio.to_thread(input, question)
+        if answer.strip() != "TERUGZETTEN":
+            print("Niets gedaan.")
+            return 1
+        counts = await media_sync.restore(db, settings, media_sync.open_blob(blob, passphrase), actor)
+        for name, n in counts.items():
+            print(f"{name}\t{n}")
+        return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli", description="VaultX-accounts beheren")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -712,7 +760,30 @@ def main(argv: list[str] | None = None) -> int:
     vb.add_argument("--admin-url", help="Andere databasegebruiker om de tijdelijke database te maken")
     vb.add_argument("--max-age-hours", type=int, default=48, help="Waarschuwen als de dump ouder is")
     vb.add_argument("--json", action="store_true", help="Uitvoer als JSON")
+    mp = sub.add_parser("media-push", help="Snapshot naar media sturen (docs/media-sync.md)")
+    mp.add_argument("--out", help="Ook (of enkel, met --no-upload) als bestand bewaren")
+    mp.add_argument("--no-upload", action="store_true", help="Niet naar media sturen, enkel --out")
+    mr = sub.add_parser(
+        "media-restore", help="Snapshot van media (of uit een bestand) terugzetten in deze lege VaultX"
+    )
+    mr.add_argument("--file", help="Snapshotbestand in plaats van media")
+    mr.add_argument("--id", default="latest", help="Id van de snapshot op media (standaard de nieuwste)")
+    mr.add_argument("--yes", action="store_true", help="Niet om bevestiging vragen")
     args = parser.parse_args(argv)
+
+    if args.command in ("media-push", "media-restore"):
+
+        async def run_media() -> int:
+            try:
+                return await media_command(args)
+            finally:
+                await dispose_engine()
+
+        try:
+            return asyncio.run(run_media())
+        except (VaultXError, OSError, ValueError) as exc:
+            print(f"Fout: {getattr(exc, 'message', exc)}", file=sys.stderr)
+            return 1
 
     if args.command == "doctor":
         return asyncio.run(doctor(args.json))

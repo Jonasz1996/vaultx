@@ -151,6 +151,15 @@ PLUGINS: tuple[Plugin, ...] = (
         background=("nachtelijke config-export",),
     ),
     Plugin(
+        "media-sync",
+        "Sync met media",
+        "Af en toe een versleutelde, alleen-lezen snapshot van kluizen en notities naar media; "
+        "met viewer en terugzetten als VaultX kapot is.",
+        "beheer",
+        integration_groups=("media",),
+        background=("snapshot naar media",),
+    ),
+    Plugin(
         "dashboard-api",
         "Dashboard-API",
         "Leesbare cijfers voor je eigen dashboard (GET /api/v1/stats met een API-sleutel).",

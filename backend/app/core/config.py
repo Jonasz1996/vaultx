@@ -120,6 +120,12 @@ class Settings(BaseSettings):
     # een access token. Ook in te stellen via Instellingen > Integraties.
     ntfy_url: str | None = None
     ntfy_token: SecretStr | None = None
+    # Sync met media (docs/media-sync.md): URL, token en wachtzin ook via Integraties.
+    media_sync_url: str | None = None
+    media_sync_token: SecretStr | None = None
+    media_sync_passphrase: SecretStr | None = None
+    # Om de hoeveel uur een nieuwe snapshot naar media gaat; 0 = enkel met de knop.
+    media_sync_interval_hours: float = Field(6.0, ge=0)
     # Hoe vaak elke node de integratie-instellingen uit de database opnieuw leest (seconden).
     integration_refresh_seconds: float = Field(15.0, ge=0)
     # Plugins die uit staan zolang een beheerder ze niet zelf aanzet (Instellingen > Plugins),
