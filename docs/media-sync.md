@@ -72,6 +72,11 @@ je browser; *Vergrendelen* wist de sleutels.
 
 De viewer is één HTML-bestand dat VaultX bij elke push meestuurt; je kan hem ook downloaden bij
 *Integraties* (*Viewer downloaden*) en lokaal openen met een snapshotbestand.
+Notities toont hij met dezelfde opmaak als *Notities* in VaultX (callouts, taken, voetnoten,
+links tussen notities, ```` ```tasks ```` en ```` ```dataview ````), alleen lezen; *Broncode* toont de
+platte tekst. Wiskunde en code-kleuren blijven broncode (KaTeX en highlight.js zijn te groot voor
+elke snapshot). De renderer staat in `backend/app/static/vendor/vaultx-markdown.iife.js`, gebouwd
+met `npm run viewer-md` in `frontend/`; CI controleert dat hij bij de code past.
 
 ## Terugzetten in een nieuwe VaultX
 

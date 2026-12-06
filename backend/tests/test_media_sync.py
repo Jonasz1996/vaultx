@@ -147,6 +147,10 @@ def test_viewer_is_self_contained():
     assert "<script>/*__ARGON2__*/</script>" not in html
     assert "vaultx-snapshot-url" in html
     assert json.dumps("VXSNAP1")[1:-1] in html
+    # Backlog 96: dezelfde Markdown als Notities zit erin, zonder dat een "</script" het blok afsluit.
+    assert "/*__MARKDOWN__*/" not in html and "var VaultXMarkdown=" in html
+    scripts = html.split("<script>")
+    assert all(part.count("</script") <= 1 for part in scripts)
 
 
 async def test_failed_scheduled_push_warns_everywhere(admin, media, monkeypatch):
