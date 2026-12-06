@@ -33,7 +33,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
     apparaten toont het, met een melding bij een oude client.
 87. [x] (#184) **VaultX Sync-toestellen afmelden vanuit de Obsidian-dialoog**: knop *Afmelden* per toestel
     (zelfde als bij de kluisapparaten), met audit.
-88. [ ] **SSO-plugins: dagelijkse controle als plugin-achtergrondtaak**: elke dag *Controleren* op alle
+88. [x] (#185) **SSO-plugins: dagelijkse controle als plugin-achtergrondtaak**: elke dag *Controleren* op alle
     doelen (gewone login aanwezig, SSO-knop werkt, versie verouderd); ntfy bij een verandering,
     dashboardwaarschuwing; slaat over als de plugin uit staat.
 89. [ ] **E2E voor SSO-plugins in de webinterface**: asyncssh-server in het e2e-script, doel aanmaken,

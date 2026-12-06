@@ -73,6 +73,19 @@ instantiebeheerder zijn. In de webinterface staat de link *Bundel downloaden* bi
 
 *Controleren* kijkt zonder SSH (en zonder wachtwoord) naar de loginpagina en de knop.
 
+### Dagelijkse controle
+
+Elke `VAULTX_SSO_PLUGINS_CHECK_HOURS` (standaard 24, `0` = uit) controleert één node alle
+uitgerolde doelen, net als de knop *Controleren*: staat het gewone loginformulier er nog en stuurt
+de SSO-knop door naar Authentik? Zonder SSH, dus zonder wachtwoord. Verandert de status (kapot,
+weer goed, nieuwere versie klaar), dan:
+
+- komt er een regel `sso_plugin.status` in de audit;
+- stuurt VaultX een ntfy-melding (als ntfy ingesteld is bij *Integraties*);
+- toont het dashboard een waarschuwing zolang een plugin kapot is.
+
+Staat de plugin *SSO-plugins* uit, dan slaat de controle over.
+
 ## Verwijderen
 
 *Van toestel halen…* draait `sh vaultx-install.sh uninstall`: de knop en de bestanden gaan weg,

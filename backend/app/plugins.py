@@ -98,6 +98,7 @@ PLUGINS: tuple[Plugin, ...] = (
         "het SSH-wachtwoord typ je per uitrol in en wordt nooit bewaard.",
         "integratie",
         pages=("/sso-plugins",),
+        background=("dagelijkse controle van de uitgerolde SSO-plugins",),
     ),
     Plugin(
         "app-inventaris",

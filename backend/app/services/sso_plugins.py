@@ -20,6 +20,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
+import logging
 import re
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -32,6 +33,8 @@ import httpx
 
 from app.core.config import Settings
 from app.core.errors import InvalidOperationError, NotFoundError, UpstreamError
+
+log = logging.getLogger(__name__)
 
 ROOT = Path(__file__).resolve().parents[1] / "sso_plugins"
 # Map op het toestel; de tests zetten hier een tijdelijke map.
@@ -510,3 +513,109 @@ async def check(target: Any, plugin: PluginDef) -> dict[str, Any]:
             target.status = "verouderd" if target.installed_version != plugin.version else "geinstalleerd"
             target.last_error = None
     return web
+
+
+# ---------------------------------------------------------------- dagelijkse controle (backlog 88)
+
+CHECK_LOCK_KEY = 7_302_413  # pg_advisory_xact_lock: één node controleert per ronde
+CHECKED = ("geinstalleerd", "verouderd", "fout")
+
+
+async def scheduled_round(settings: Settings) -> list[dict[str, Any]] | None:
+    """Alle uitgerolde doelen controleren (zoals de knop *Controleren*, zonder SSH). Eén node per
+    interval (lock + audit ``sso_plugin.daily``). Een wijziging van status (kapot, weer goed, nieuwe
+    versie klaar) komt in de audit en als ntfy-melding. None als het (nog) niet aan de beurt was."""
+    from sqlalchemy import func, select, text
+
+    from app.core.db import get_sessionmaker
+    from app.models import AuditLog, SsoPluginTarget
+    from app.services import ntfy
+    from app.services.audit import AuditService
+    from app.services.principal import Actor
+
+    hours = settings.sso_plugins_check_hours
+    if hours <= 0:
+        return None
+    actor = Actor.system("sso-plugins")
+    changes: list[dict[str, Any]] = []
+    async with get_sessionmaker()() as db:
+        async with db.begin():
+            await db.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": CHECK_LOCK_KEY})
+            last = await db.scalar(
+                select(func.max(AuditLog.occurred_at)).where(AuditLog.action == "sso_plugin.daily")
+            )
+            if last and (datetime.now(UTC) - last).total_seconds() < hours * 3600:
+                return None
+            await AuditService(db).record("sso_plugin.daily", actor, target_type="sso_plugin_target")
+        targets = (await db.scalars(select(SsoPluginTarget).where(SsoPluginTarget.status.in_(CHECKED)))).all()
+        known = registry()
+        for t in targets:
+            plugin = known.get(t.plugin_key)
+            if plugin is None:
+                continue
+            before = t.status
+            try:
+                await check(t, plugin)
+            except Exception as exc:  # noqa: BLE001 - één doel mag de ronde niet stoppen
+                log.warning("SSO-plugin-controle %s mislukt: %s", t.name, exc)
+                continue
+            if t.status != before:
+                change = {
+                    "name": t.name,
+                    "host": t.host,
+                    "before": before,
+                    "after": t.status,
+                    "error": t.last_error,
+                }
+                changes.append(change)
+                await AuditService(db).record(
+                    "sso_plugin.status",
+                    actor,
+                    outcome="failure" if t.status == "fout" else "success",
+                    target_type="sso_plugin_target",
+                    target_id=t.id,
+                    details={**change, "plugin": plugin.key},
+                )
+        await db.commit()
+    if changes:
+        lines = []
+        for c in changes:
+            if c["after"] == "fout":
+                lines.append(f"{c['name']} ({c['host']}): KAPOT: {c['error']}")
+            elif c["after"] == "verouderd":
+                lines.append(f"{c['name']} ({c['host']}): nieuwere versie klaar om uit te rollen")
+            else:
+                lines.append(f"{c['name']} ({c['host']}): werkt weer")
+        await ntfy.notify(
+            settings,
+            "VaultX: SSO-plugins gewijzigd",
+            "\n".join(lines)
+            + "\nDe gewone login van het toestel blijft altijd werken. Zie SSO-plugins in VaultX.",
+            tags=("warning",) if any(c["after"] == "fout" for c in changes) else ("information_source",),
+        )
+    return changes
+
+
+async def run_scheduler(settings: Settings) -> None:
+    await asyncio.sleep(180)  # laat de app eerst opstarten
+    while True:
+        try:
+            from app import plugins
+
+            if not await plugins.skip_round("sso-plugins", settings):
+                await scheduled_round(settings)
+        except Exception as exc:  # noqa: BLE001
+            log.warning("Controle van de SSO-plugins mislukt: %s", exc)
+        await asyncio.sleep(30 * 60)
+
+
+def start_scheduler(settings: Settings) -> asyncio.Task | None:
+    return asyncio.create_task(run_scheduler(settings), name="sso-plugins-check")
+
+
+async def stop_scheduler(task: asyncio.Task | None) -> None:
+    if task is None:
+        return
+    task.cancel()
+    with contextlib.suppress(asyncio.CancelledError):
+        await task
