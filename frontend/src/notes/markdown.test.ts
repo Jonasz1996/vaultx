@@ -37,3 +37,49 @@ describe("markdown: XSS", () => {
     expect(html).toContain("<code>code</code>");
   });
 });
+
+describe("markdown: blok-ID's (Obsidian ^id)", () => {
+  const note = (title: string, body: string) => ({
+    v: 1 as const,
+    title,
+    folder: "",
+    body,
+    pinned: false,
+    id: title,
+    revision: 1,
+    created_at: "",
+    updated_at: "",
+    deleted_at: null,
+  });
+  const bron = note(
+    "Bron",
+    ["# Bron", "", "Eerste alinea.", "Tweede regel van de alinea. ^kern", "", "- punt een", "- punt twee ^lijst", "", "| a | b |", "|---|---|", "| 1 | 2 |", "", "^tabel", "", "```", "code ^niet", "```"].join("\n"),
+  );
+  const idx = buildIndex([bron]);
+  const c = { index: idx, apps: [] };
+
+  it("verbergt het ID en zet een anker", () => {
+    const html = renderBody(bron.body, c);
+    expect(html).not.toContain("^kern");
+    expect(html).toContain('data-heading="kern"');
+    expect(html).toContain('data-heading="lijst"');
+    expect(html).toContain("code ^niet");
+  });
+
+  it("sluit een alinea, lijstitem en tabel in", () => {
+    const alinea = renderBody("![[Bron#^kern]]", c);
+    expect(alinea).toContain("Eerste alinea.");
+    expect(alinea).toContain("Tweede regel");
+    expect(alinea).not.toContain("punt een");
+    const lijst = renderBody("![[Bron#^lijst]]", c);
+    expect(lijst).toContain("punt twee");
+    expect(lijst).not.toContain("punt een");
+    const tabel = renderBody("![[Bron#^tabel]]", c);
+    expect(tabel).toContain("<table");
+    expect(renderBody("![[Bron#^weg]]", c)).toContain("niet gevonden");
+  });
+
+  it("linkt naar het blok", () => {
+    expect(renderBody("[[Bron#^kern]]", c)).toContain('data-heading="kern"');
+  });
+});
