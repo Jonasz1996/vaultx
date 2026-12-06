@@ -14,6 +14,38 @@ de standaardknop; lokaal inloggen kan altijd via "Inloggen zonder Authentik". Ge
 zonder bevestiging voor een onbekende Authentik-identiteit. En standalone: elke integratie is in
 VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 
+## Ronde 9 (7/12, zelfde focus: bugfixes, media, ClusterForge; nieuwe functies als plugin)
+
+82. [ ] **Media: kop van de snapshot tonen vóór terugzetten**: datum, instantie, schema en aantallen
+    (gebruikers, items, notities) uit de onversleutelde kop, zodat je de juiste snapshot kiest;
+    waarschuwing als het schema niet past, vóór je TERUGZETTEN typt.
+83. [ ] **Media: `media-verify`**: CLI + systemd-timer (zoals `verify-backup`) die de nieuwste snapshot
+    van media haalt, met de wachtzin opent en schema en aantallen naast de live database legt;
+    resultaat in `doctor` en de metrics. Zo weet je dat de noodkopie echt werkt.
+84. [ ] **Runbook: VaultX volledig herstellen vanuit media**: nieuwe cluster met ClusterForge op de
+    commit uit de kop, terugzetten, 2FA van de kluis (andere `VAULTX_SECRET_KEY`), Bitwarden-apps en
+    VaultX Sync opnieuw aanmelden. In `docs/`, gelinkt vanuit de Integraties-kaart.
+85. [ ] **ClusterForge: preflight vóór een update**: `python -m app.cli preflight --to <commit>` of
+    `GET /api/v1/health/preflight` zegt welke migraties er komen, of er nieuwe pip-afhankelijkheden zijn
+    (zoals `asyncssh[bcrypt]`) en of de nodes dezelfde versie draaien; contract in `docs/contract/`.
+86. [ ] **Versie van alle clients per apparaat**: naast VaultX Sync ook de Bitwarden-apps
+    (`Bitwarden-Client-Version`) en de Invuller in `vault_devices.client_version`; *Mijn kluis* >
+    apparaten toont het, met een melding bij een oude client.
+87. [ ] **VaultX Sync-toestellen afmelden vanuit de Obsidian-dialoog**: knop *Afmelden* per toestel
+    (zelfde als bij de kluisapparaten), met audit.
+88. [ ] **SSO-plugins: dagelijkse controle als plugin-achtergrondtaak**: elke dag *Controleren* op alle
+    doelen (gewone login aanwezig, SSO-knop werkt, versie verouderd); ntfy bij een verandering,
+    dashboardwaarschuwing; slaat over als de plugin uit staat.
+89. [ ] **E2E voor SSO-plugins in de webinterface**: asyncssh-server in het e2e-script, doel aanmaken,
+    host key bevestigen, uitrollen met private key, logboek en status zien.
+90. [ ] **A11y: axe ook in de kluis-e2e's**: itemvenster, Send-venster, noodtoegang en gedeelde kluizen;
+    gevonden fouten oplossen.
+91. [ ] **A11y: minder ernstige axe-meldingen**: `E2E_AXE_REPORT=1` op de rooktest, de *moderate*-
+    meldingen (landmarks, kopniveaus) opruimen.
+92. [ ] **Media: grootte bewaken**: snapshotgrootte in de metrics en de Integraties-kaart, waarschuwing
+    boven een drempel (bijlagen groeien), test met 5000 items voor geheugen en tijd.
+93. [ ] **Dependabot-updates** die groen zijn mergen, één per PR, met de vaste testronde.
+
 ## Ronde 8 (6/12 avond, focus van Jonas deze week: bugfixes, media, ClusterForge; nieuwe functies als plugin)
 
 69. [x] (#164) **SSO-plugin-bundel voor ClusterForge**: `GET /api/v1/sso-plugins/<key>/bundle` (API-sleutel van een
