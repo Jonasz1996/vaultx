@@ -10,6 +10,7 @@
     "database": {"enum": ["up", "down"]},
     "migrations": {"enum": ["ok", "ahead", "behind", "none"], "description": "ahead = de database is al nieuwer (rollende update, andere node al bijgewerkt): nog 200."},
     "version": {"type": "string", "minLength": 1},
+    "commit": {"type": "string", "pattern": "^[0-9a-f]{7,40}$", "description": "Git-commit die deze node draait (VAULTX_COMMIT of de checkout); ontbreekt als onbekend. ClusterForge vergelijkt het begin met de commit uit *Versie van VaultX*."},
     "schema": {"type": "array", "items": {"type": "string"}, "description": "Enkel bij behind/none: huidige migratie(s) in de database."},
     "expected": {"type": "array", "items": {"type": "string"}, "description": "Enkel bij behind/none: migratie(s) van deze code."}
   },

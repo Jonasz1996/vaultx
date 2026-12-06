@@ -4,6 +4,7 @@ from sqlalchemy import text
 
 from app import __version__
 from app.api.deps import DbSession
+from app.core.build import commit
 from app.services.doctor import known_migrations, migration_state
 
 router = APIRouter(tags=["health"])
@@ -30,6 +31,8 @@ async def ready(db: DbSession) -> JSONResponse:
         current = set()
     state = migration_state(current)
     body = {"status": "ok", "database": "up", "migrations": state, "version": __version__}
+    if sha := commit():
+        body["commit"] = sha
     if state in ("behind", "none"):
         heads, _ = known_migrations()
         body |= {"status": "unavailable", "schema": sorted(current), "expected": sorted(heads)}

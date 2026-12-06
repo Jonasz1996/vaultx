@@ -79,7 +79,10 @@ Werkt ook met een uitgepakte tarball van die commit in plaats van een worktree. 
 migraties (met omschrijving), nieuwe of gewijzigde regels in `backend/requirements.txt` (dan hoort
 `pip install` bij de update, bv. `asyncssh[bcrypt]`), en een waarschuwing als het terug naar oudere
 code gaat. `--json` volgt [`contract/preflight.schema.json`](contract/preflight.schema.json).
-Dezelfde versie op alle nodes: `GET /health/ready` geeft per node `version` en `migrations`.
+Dezelfde versie op alle nodes: `GET /health/ready` geeft per node `version`, `migrations` en
+`commit` (uit de git-checkout in `/opt/vaultx`, of `VAULTX_COMMIT` als ClusterForge de code zonder
+`.git` neerzet). Na een update hoort `commit` op elke node te beginnen met de commit uit *Versie van
+VaultX*.
 
 **Zonder SSH, via de API** (voor ClusterForge): stuur een kleine tarball van de nieuwe commit naar
 een node, met een API-sleutel van een instantiebeheerder. De migraties worden gelezen, niet
