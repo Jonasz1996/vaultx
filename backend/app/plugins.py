@@ -52,6 +52,8 @@ class Plugin:
     requires: tuple[str, ...] = ()
     background: tuple[str, ...] = ()
     default_enabled: bool = True
+    # Instellingen (velden van Settings, als env VAULTX_<NAAM>) die enkel voor deze plugin dienen.
+    env: tuple[str, ...] = ()
 
 
 PLUGINS: tuple[Plugin, ...] = (
@@ -63,6 +65,11 @@ PLUGINS: tuple[Plugin, ...] = (
         "integratie",
         pages=("/npm", "/catalog"),
         background=("NPM-synchronisatie", "bewaking van de apps"),
+        env=(
+            "npm_sync_interval_minutes",
+            "app_check_interval_minutes",
+            "npm_http_timeout_seconds",
+        ),
     ),
     Plugin(
         "authentik",
@@ -74,6 +81,16 @@ PLUGINS: tuple[Plugin, ...] = (
         pages=("/toegang", "/mijn-apps"),
         integration_groups=("authentik",),
         background=("tijdelijke toegang laten verlopen",),
+        env=(
+            "authentik_api_url",
+            "authentik_api_token",
+            "authentik_verify_tls",
+            "authentik_http_timeout_seconds",
+            "authentik_public_url",
+            "authentik_authorization_flow",
+            "authentik_invalidation_flow",
+            "authentik_signing_key",
+        ),
     ),
     Plugin(
         "ldap",
@@ -82,6 +99,16 @@ PLUGINS: tuple[Plugin, ...] = (
         "integratie",
         requires=("authentik",),
         background=("bewaking van de LDAP-outpost",),
+        env=(
+            "ldap_check_interval_minutes",
+            "ldap_login_enabled",
+            "ldap_url",
+            "ldap_base_dn",
+            "ldap_verify_tls",
+            "ldap_login_max_failed",
+            "ldap_login_lockout_minutes",
+            "authentik_ldap_bind_flow",
+        ),
     ),
     Plugin(
         "sso-migratie",
@@ -99,6 +126,7 @@ PLUGINS: tuple[Plugin, ...] = (
         "integratie",
         pages=("/sso-plugins",),
         background=("dagelijkse controle van de uitgerolde SSO-plugins",),
+        env=("sso_plugins_check_hours",),
     ),
     Plugin(
         "app-inventaris",
@@ -111,6 +139,11 @@ PLUGINS: tuple[Plugin, ...] = (
         "VaultX Invuller",
         "Ontgrendelen met Authentik op een gekoppeld apparaat en inzicht in het automatisch invullen.",
         "kluis",
+        env=(
+            "device_unlock",
+            "device_unlock_require_mfa",
+            "device_unlock_max_auth_age_hours",
+        ),
     ),
     Plugin(
         "gedeelde-kluizen",
@@ -137,6 +170,7 @@ PLUGINS: tuple[Plugin, ...] = (
         "Zwakke, hergebruikte en gelekte wachtwoorden (Have I Been Pwned met k-anonimiteit).",
         "kluis",
         integration_groups=("hibp",),
+        env=("hibp_enabled",),
     ),
     Plugin(
         "rotatie",
@@ -150,6 +184,10 @@ PLUGINS: tuple[Plugin, ...] = (
         "Versleutelde notities zoals Obsidian: links, backlinks, grafiek, canvas, taken, bijlagen.",
         "kennis",
         pages=("/notes",),
+        env=(
+            "vault_note_file_max_mb",
+            "vault_note_storage_mb",
+        ),
     ),
     Plugin(
         "obsidian-sync",
@@ -158,11 +196,12 @@ PLUGINS: tuple[Plugin, ...] = (
         "met een Obsidian-kluis. Uit = de notitie-API aanvaardt geen tokens van VaultX Sync meer.",
         "kennis",
         requires=("notities",),
+        env=("notes_sync_rate_per_minute",),
     ),
     Plugin(
         "dataview",
         "Dataview-lite",
-        "Dataview-blokken uit Obsidian (LIST en TABLE met FROM, WHERE, SORT, LIMIT) alleen-lezen tonen "
+        "Dataview-blokken uit Obsidian (LIST, TABLE en TASK met FROM, WHERE, SORT, LIMIT) alleen-lezen tonen "
         "in Notities. Uit = je ziet de broncode, zoals in Obsidian zonder de plugin.",
         "kennis",
         requires=("notities",),
@@ -181,6 +220,11 @@ PLUGINS: tuple[Plugin, ...] = (
         "beheer",
         pages=("/config-exports",),
         background=("nachtelijke config-export",),
+        env=(
+            "config_export_enabled",
+            "config_export_hour",
+            "config_export_keep",
+        ),
     ),
     Plugin(
         "media-sync",
@@ -190,16 +234,66 @@ PLUGINS: tuple[Plugin, ...] = (
         "beheer",
         integration_groups=("media",),
         background=("snapshot naar media",),
+        env=(
+            "media_sync_url",
+            "media_sync_token",
+            "media_sync_passphrase",
+            "media_sync_interval_hours",
+            "media_sync_warn_mb",
+        ),
     ),
     Plugin(
         "dashboard-api",
         "Dashboard-API",
         "Leesbare cijfers voor je eigen dashboard (GET /api/v1/stats met een API-sleutel).",
         "beheer",
+        env=("dashboard_origins",),
     ),
 )
 
 BY_KEY: dict[str, Plugin] = {p.key: p for p in PLUGINS}
+
+DOCS_BEGIN = "<!-- plugins:begin (gegenereerd: python -m app.cli plugins-docs --write) -->"
+DOCS_END = "<!-- plugins:end -->"
+
+
+def docs_table() -> str:
+    """De tabel in docs/plugins.md, gegenereerd uit PLUGINS (backlog 104; een test houdt ze gelijk)."""
+
+    def cell(text: str) -> str:
+        return text.replace("|", "\\|").replace("\n", " ")
+
+    rows = [
+        "| Sleutel | Naam | Wat | Hangt af van | Achtergrondtaken | Instellingen (env) |",
+        "|---------|------|-----|--------------|------------------|--------------------|",
+    ]
+    for p in PLUGINS:
+        env = [f"`VAULTX_{name.upper()}`" for name in p.env]
+        env += [f"Integraties: *{g}*" for g in p.integration_groups]
+        rows.append(
+            "| "
+            + " | ".join(
+                [
+                    f"`{p.key}`",
+                    cell(p.name),
+                    cell(p.description),
+                    ", ".join(f"`{r}`" for r in p.requires),
+                    cell(", ".join(p.background)),
+                    ", ".join(env),
+                ]
+            )
+            + " |"
+        )
+    return "\n".join(rows)
+
+
+def docs_replace(markdown: str) -> str:
+    """``markdown`` met de tabel tussen DOCS_BEGIN en DOCS_END vervangen."""
+    start = markdown.index(DOCS_BEGIN) + len(DOCS_BEGIN)
+    end = markdown.index(DOCS_END)
+    return markdown[:start] + "\n" + docs_table() + "\n" + markdown[end:]
+
+
 CATEGORIES: dict[str, str] = {
     "kluis": "Kluis",
     "kennis": "Notities en links",

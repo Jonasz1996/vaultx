@@ -826,7 +826,22 @@ def main(argv: list[str] | None = None) -> int:
     )
     pf.add_argument("target", help="Map met de nieuwe commit (git worktree of uitgepakte bundel)")
     pf.add_argument("--json", action="store_true", help="Uitvoer volgens docs/contract/preflight.schema.json")
+    pd = sub.add_parser("plugins-docs", help="Tabel met plugins voor docs/plugins.md (uit app/plugins.py)")
+    pd.add_argument("--write", action="store_true", help="docs/plugins.md meteen bijwerken")
     args = parser.parse_args(argv)
+
+    if args.command == "plugins-docs":
+        from pathlib import Path
+
+        from app import plugins as plugin_registry
+
+        if not args.write:
+            print(plugin_registry.docs_table())
+            return 0
+        doc = Path(__file__).resolve().parents[2] / "docs" / "plugins.md"
+        doc.write_text(plugin_registry.docs_replace(doc.read_text()))
+        print(f"Bijgewerkt: {doc}")
+        return 0
 
     if args.command == "preflight":
 

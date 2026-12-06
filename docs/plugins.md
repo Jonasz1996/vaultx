@@ -15,27 +15,29 @@ uitzet bij *Instellingen > Plugins* (menu *Plugins*, enkel voor instantiebeheerd
 
 ## Plugins
 
-| Sleutel | Naam | Wat | Hangt af van |
-|---------|------|-----|--------------|
-| `npm` | Nginx Proxy Manager | NPM-koppelingen, beheren, catalogus, header-login, netwerkwissel, app-bewaking | |
-| `authentik` | Authentik-automatisering | Beschermen met Authentik, automatisch inloggen per app, teams als groepen, toegangsaanvragen, Toegang, Mijn apps, Authentik-gebeurtenissen | |
-| `ldap` | LDAP-outpost | Outpost inrichten en bewaken, LDAP-login, MFA op de outpost | `authentik` |
-| `sso-migratie` | SSO-migratie | Apps naar Authentik omzetten met break-glass | `npm`, `authentik` |
-| `app-inventaris` | Apps in de kluis | Welke apps (bv. van ClusterForge) nog geen kluisitem hebben | |
-| `invuller` | VaultX Invuller | Ontgrendelen met Authentik, inzicht in invullen | |
-| `gedeelde-kluizen` | Gedeelde kluizen | Bitwarden-organisaties: collecties, rechten per persoon of team. Uit = enkel je eigen items in apps en webkluis | |
-| `sends` | Send | Tekst en bestanden delen (ook vanuit de Bitwarden-apps) | |
-| `noodtoegang` | Noodtoegang | Vertrouwde persoon met wachttijd | |
-| `wachtwoordgezondheid` | Wachtwoordgezondheid | Zwak, hergebruikt, gelekt (HIBP) | |
-| `rotatie` | Wachtwoorden roteren | Via de API van Proxmox, NPM, OPNsense | |
-| `notities` | Notities | Versleutelde notities zoals Obsidian | |
-| `dataview` | Dataview-lite | ```` ```dataview ````-blokken (LIST, TABLE) alleen-lezen in Notities | `notities` |
-| `links` | Links | Bladwijzers en archief zoals Linkwarden | |
-| `obsidian-sync` | Obsidian (VaultX Sync) | Plugin downloaden, VaultX Sync-tokens op de notitie-API | `notities` |
-| `config-backup` | Config-back-up | Nachtelijke export van NPM- en Authentik-config | |
-| `sso-plugins` | SSO-plugins | Eigen SSO-scripts per app uitrollen via SSH | |
-| `media-sync` | Sync met media | Versleutelde snapshot naar media | |
-| `dashboard-api` | Dashboard-API | `GET /api/v1/stats` met een API-sleutel | |
+<!-- plugins:begin (gegenereerd: python -m app.cli plugins-docs --write) -->
+| Sleutel | Naam | Wat | Hangt af van | Achtergrondtaken | Instellingen (env) |
+|---------|------|-----|--------------|------------------|--------------------|
+| `npm` | Nginx Proxy Manager | NPM-koppelingen, proxy hosts uitlezen en beheren, catalogus, header-login en de netwerkwissel-assistent. |  | NPM-synchronisatie, bewaking van de apps | `VAULTX_NPM_SYNC_INTERVAL_MINUTES`, `VAULTX_APP_CHECK_INTERVAL_MINUTES`, `VAULTX_NPM_HTTP_TIMEOUT_SECONDS` |
+| `authentik` | Authentik-automatisering | Apps beschermen met Authentik, automatisch inloggen (OIDC per app), teams als Authentik-groepen, toegangsaanvragen, Toegang-matrix, Mijn apps en Authentik-gebeurtenissen. Inloggen in VaultX via Authentik staat hier los van. |  | tijdelijke toegang laten verlopen | `VAULTX_AUTHENTIK_API_URL`, `VAULTX_AUTHENTIK_API_TOKEN`, `VAULTX_AUTHENTIK_VERIFY_TLS`, `VAULTX_AUTHENTIK_HTTP_TIMEOUT_SECONDS`, `VAULTX_AUTHENTIK_PUBLIC_URL`, `VAULTX_AUTHENTIK_AUTHORIZATION_FLOW`, `VAULTX_AUTHENTIK_INVALIDATION_FLOW`, `VAULTX_AUTHENTIK_SIGNING_KEY`, Integraties: *authentik* |
+| `ldap` | LDAP-outpost | De Authentik-LDAP-outpost inrichten en bewaken, LDAP-login en de MFA-stap op de outpost. | `authentik` | bewaking van de LDAP-outpost | `VAULTX_LDAP_CHECK_INTERVAL_MINUTES`, `VAULTX_LDAP_LOGIN_ENABLED`, `VAULTX_LDAP_URL`, `VAULTX_LDAP_BASE_DN`, `VAULTX_LDAP_VERIFY_TLS`, `VAULTX_LDAP_LOGIN_MAX_FAILED`, `VAULTX_LDAP_LOGIN_LOCKOUT_MINUTES`, `VAULTX_AUTHENTIK_LDAP_BIND_FLOW` |
+| `sso-migratie` | SSO-migratie | Je apps één voor één naar Authentik omzetten, met break-glass accounts, dry-run en terugdraaien. | `npm`, `authentik` |  |  |
+| `sso-plugins` | SSO-plugins | Eigen SSO-scripts per app (bv. de Authentik-knop voor OPNsense) bijhouden en via SSH uitrollen; het SSH-wachtwoord typ je per uitrol in en wordt nooit bewaard. |  | dagelijkse controle van de uitgerolde SSO-plugins | `VAULTX_SSO_PLUGINS_CHECK_HOURS` |
+| `app-inventaris` | Apps in de kluis | Welke selfhosted apps (bv. doorgegeven door ClusterForge) nog geen kluisitem hebben. |  |  |  |
+| `invuller` | VaultX Invuller | Ontgrendelen met Authentik op een gekoppeld apparaat en inzicht in het automatisch invullen. |  |  | `VAULTX_DEVICE_UNLOCK`, `VAULTX_DEVICE_UNLOCK_REQUIRE_MFA`, `VAULTX_DEVICE_UNLOCK_MAX_AUTH_AGE_HOURS` |
+| `gedeelde-kluizen` | Gedeelde kluizen | Kluizen delen met je organisatie zoals Bitwarden-organisaties (collecties, rechten per persoon of team). Uit = de Bitwarden-apps en de webkluis zien enkel je eigen items; niets wordt gewist. |  |  |  |
+| `sends` | Send | Tekst en bestanden veilig delen met een link (ook vanuit de Bitwarden-apps). |  |  |  |
+| `noodtoegang` | Noodtoegang | Een vertrouwde persoon krijgt na een wachttijd toegang tot je kluis. |  |  |  |
+| `wachtwoordgezondheid` | Wachtwoordgezondheid | Zwakke, hergebruikte en gelekte wachtwoorden (Have I Been Pwned met k-anonimiteit). |  |  | `VAULTX_HIBP_ENABLED`, Integraties: *hibp* |
+| `rotatie` | Wachtwoorden roteren | Wachtwoorden vervangen via de API van de app (Proxmox, NPM, OPNsense). |  |  |  |
+| `notities` | Notities | Versleutelde notities zoals Obsidian: links, backlinks, grafiek, canvas, taken, bijlagen. |  |  | `VAULTX_VAULT_NOTE_FILE_MAX_MB`, `VAULTX_VAULT_NOTE_STORAGE_MB` |
+| `obsidian-sync` | Obsidian (VaultX Sync) | De Obsidian-plugin VaultX Sync downloaden en je notities end-to-end versleuteld synchroniseren met een Obsidian-kluis. Uit = de notitie-API aanvaardt geen tokens van VaultX Sync meer. | `notities` |  | `VAULTX_NOTES_SYNC_RATE_PER_MINUTE` |
+| `dataview` | Dataview-lite | Dataview-blokken uit Obsidian (LIST, TABLE en TASK met FROM, WHERE, SORT, LIMIT) alleen-lezen tonen in Notities. Uit = je ziet de broncode, zoals in Obsidian zonder de plugin. | `notities` |  |  |
+| `links` | Links | Bladwijzers en archief zoals Linkwarden (collecties, tags, leesbare versie, import). |  |  |  |
+| `config-backup` | Config-back-up | Nachtelijke export van de configuratie van NPM en Authentik. |  | nachtelijke config-export | `VAULTX_CONFIG_EXPORT_ENABLED`, `VAULTX_CONFIG_EXPORT_HOUR`, `VAULTX_CONFIG_EXPORT_KEEP` |
+| `media-sync` | Sync met media | Af en toe een versleutelde, alleen-lezen snapshot van kluizen en notities naar media; met viewer en terugzetten als VaultX kapot is. |  | snapshot naar media | `VAULTX_MEDIA_SYNC_URL`, `VAULTX_MEDIA_SYNC_TOKEN`, `VAULTX_MEDIA_SYNC_PASSPHRASE`, `VAULTX_MEDIA_SYNC_INTERVAL_HOURS`, `VAULTX_MEDIA_SYNC_WARN_MB`, Integraties: *media* |
+| `dashboard-api` | Dashboard-API | Leesbare cijfers voor je eigen dashboard (GET /api/v1/stats met een API-sleutel). |  |  | `VAULTX_DASHBOARD_ORIGINS` |
+<!-- plugins:end -->
 
 Alles staat standaard aan. Een plugin die uit staat:
 
@@ -68,4 +70,7 @@ De lijst staat in `backend/app/plugins.py` (`PLUGINS`). Een nieuwe plugin:
    (`backend/app/api/v1/__init__.py`).
 3. Laat een achtergrondlus elke ronde `await plugins.skip_round("<sleutel>", settings)` vragen.
 4. Zet de menupaden in `PAGE_PLUGIN` (`frontend/src/api/hooks.ts`).
-5. Lokale login en de kluis mogen nooit van een plugin afhangen.
+5. Zet de instellingen die enkel voor de plugin dienen in `env=(...)` (veldnamen van `Settings`).
+6. Werk de tabel hierboven bij met `python -m app.cli plugins-docs --write` (een test faalt als
+   ze niet meer klopt met `PLUGINS`, of als een instelling niet bestaat).
+7. Lokale login en de kluis mogen nooit van een plugin afhangen.

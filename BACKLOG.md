@@ -34,7 +34,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
     verkeerd ingestelde VaultX Sync de server niet overspoelt; melding in de Obsidian-dialoog.
 103. [ ] **E2E: preflight en media-verify in CI**: CLI-tests tegen een echte checkout van de vorige
     release-commit (git worktree) in de CI-job.
-104. [ ] **Docs: plugins-overzicht met achtergrondtaken en env-variabelen** per plugin, gegenereerd uit
+104. [x] (#195) **Docs: plugins-overzicht met achtergrondtaken en env-variabelen** per plugin, gegenereerd uit
     `app/plugins.py` en getest zodat het niet veroudert.
 
 ## Ronde 9 (7/12, zelfde focus: bugfixes, media, ClusterForge; nieuwe functies als plugin)
