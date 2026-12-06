@@ -43,7 +43,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
     de browser bij de leesbare versie "Executing inline event handler … blocked" vanuit purify.es (de CSP
     blokkeert het, dus geen risico); in CI (Playwright 1.56) niet. Uitzoeken welke stap van DOMPurify dat
     doet (ook met sanitize naar tekst + DOMParser blijft het) en oplossen of gericht negeren.
-80. [ ] **Rustdesk en Wger op de SSO-migratiepagina**: herkennen in de catalogus met de aanbevolen
+80. [x] (#172) **Rustdesk en Wger op de SSO-migratiepagina**: herkennen in de catalogus met de aanbevolen
     methode (open punten uit Jonas' SSO-documentatie), met de instellingen die de app nodig heeft.
 
 ## Ronde 7 (6/12, planning van Jonas: plugins, Obsidian, media, dan deze lijst)

@@ -64,6 +64,13 @@ APPS: dict[str, AppInfo] = {
     "cssthema": _i("cssthema", OIDC),
     "authentik": _i("Authentik", note="Is zelf de identiteitsbron."),
     "vaultx": _i("VaultX", OIDC),
+    "wger": _i("wger", HEADER, note="Authentication Proxy (header, AUTH_PROXY_HEADER); geen OIDC."),
+    "rustdesk": _i(
+        "RustDesk",
+        OIDC,
+        keywords=("hbbs", "hbbr"),
+        note="OIDC enkel in RustDesk Server Pro; de open-source server heeft geen webconsole.",
+    ),
     # Monitoring
     "grafana": _i("Grafana", OIDC, LDAP, HEADER, redirect="{url}/login/generic_oauth"),
     "prometheus": _i("Prometheus", NONE),
