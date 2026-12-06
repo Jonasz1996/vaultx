@@ -212,7 +212,39 @@ export function slug(text: string): string {
 }
 
 /** Het stuk van een notitie onder een kop, tot de volgende kop van hetzelfde of hoger niveau. */
+/** Blok-ID van Obsidian: een regel die eindigt op ` ^id` (of een eigen regel `^id` na een blok). */
+export const BLOCK_ID_RE = /(^|[ \t])\^([A-Za-z0-9-]+)[ \t]*$/;
+
+/**
+ * De tekst van blok `^id`: de alinea of het lijstitem met dat ID, zonder het ID zelf. Staat `^id` op
+ * een eigen regel (na een tabel, citaat of alinea), dan het blok erboven.
+ */
+export function blockOf(body: string, id: string): string | null {
+  const lines = maskCode(body).split("\n");
+  const real = body.split("\n");
+  const i = lines.findIndex((l) => {
+    const m = BLOCK_ID_RE.exec(l);
+    return m !== null && m[2].toLowerCase() === id.toLowerCase();
+  });
+  if (i < 0) return null;
+  const strip = (l: string) => l.replace(BLOCK_ID_RE, "").trimEnd();
+  if (/^\s*[-*+]\s|^\s*\d+[.)]\s/.test(real[i])) return strip(real[i]).replace(/^\s+/, "");
+  let start = i;
+  let end = i;
+  if (real[i].trim().startsWith("^")) {
+    end = i - 1;
+    while (end >= 0 && real[end].trim() === "") end--;
+    if (end < 0) return null;
+    start = end;
+  }
+  while (start > 0 && real[start - 1].trim() !== "" && !/^#{1,6}\s/.test(real[start])) start--;
+  const out = real.slice(start, end + 1);
+  out[out.length - 1] = strip(out[out.length - 1]);
+  return out.join("\n");
+}
+
 export function sectionOf(body: string, heading: string): string | null {
+  if (heading.startsWith("^")) return blockOf(body, heading.slice(1));
   const lines = body.split("\n");
   const hs = extractHeadings(body);
   const start = hs.findIndex((h) => slug(h.text) === slug(heading));

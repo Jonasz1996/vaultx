@@ -11,7 +11,9 @@ import { loadedExtras, loadExtras } from "./extras";
 import type { QueryResult, Task } from "./tasks";
 import {
   appLinkName,
+  BLOCK_ID_RE,
   isAppLink,
+  maskCode,
   parseLinkInner,
   sectionOf,
   slug,
@@ -351,9 +353,26 @@ function makeMarked(ctx: RenderContext): Marked {
   return m;
 }
 
+/**
+ * Blok-ID's (` ^id` op het einde van een regel) verdwijnen uit de weergave en worden een onzichtbaar
+ * anker, zodat [[notitie#^id]] er naartoe springt. Niet in codeblokken.
+ */
+function blockAnchors(content: string): string {
+  const masked = maskCode(content).split("\n");
+  return content
+    .split("\n")
+    .map((line, i) => {
+      const m = BLOCK_ID_RE.exec(masked[i] ?? "");
+      if (!m) return line;
+      const anchor = `<span class="block-id" data-heading="${esc(slug(`^${m[2]}`))}"></span>`;
+      return line.replace(BLOCK_ID_RE, (_all, lead: string) => `${lead}${anchor}`);
+    })
+    .join("\n");
+}
+
 /** Rendert notitietekst (zonder eigenschappen) naar veilige HTML. */
 export function renderBody(content: string, ctx: RenderContext): string {
-  const withoutComments = content.replace(/%%[\s\S]*?%%/g, "");
+  const withoutComments = blockAnchors(content.replace(/%%[\s\S]*?%%/g, ""));
   const html = makeMarked(ctx).parse(withoutComments, { async: false }) as string;
   return DOMPurify.sanitize(html, {
     ADD_ATTR: ["target", "tabindex", "encoding", "displaystyle", "mathvariant", "stretchy", "fence", "separator", "lspace", "rspace", "accent", "columnalign"],

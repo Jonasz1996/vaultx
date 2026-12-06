@@ -38,6 +38,7 @@ sleutel van je kluis.
 | --- | --- |
 | Links | `[[Titel]]`, `[[Map/Titel]]`, `[[Titel#Kop]]`, `[[Titel\|eigen tekst]]`. Een link naar een notitie die nog niet bestaat, maakt haar aan bij een klik. `[[` in de editor geeft suggesties. |
 | Ingesloten notitie | `![[Titel]]` of `![[Titel#Kop]]` (twee niveaus diep) |
+| Blokverwijzing | Zet ` ^id` achter een alinea of lijstitem (of `^id` op een eigen regel na een tabel of citaat), zoals in Obsidian. `[[Titel#^id]]` springt ernaartoe, `![[Titel#^id]]` sluit enkel dat blok in. Het ID zelf zie je niet in de weergave. |
 | Bijlagen | Plak (Ctrl+V) of sleep een afbeelding of bestand in de editor, of gebruik "Bijlage" in de werkbalk. Dat zet `![[naam.png]]` in de tekst. Afbeeldingen worden getoond, andere bestanden worden een 📎-link die ontsleutelt en downloadt. `![[foto.png\|300]]` zet de breedte, `![](foto.png)` werkt ook. Het tabblad "Bijlagen" links toont alles met gebruik en opslag. |
 | Canvas | Menu ⋯ → "Nieuw canvas": een oneindig bord met tekstkaarten (Markdown), notities, bijlagen, weblinks en groepen. Dubbelklik maakt een kaart, sleep vanaf een bolletje op de rand om te verbinden (dubbelklik op een pijl voor een label), kleuren, Ctrl+Z, Ctrl+scroll zoomt. Formaat is JSON Canvas van Obsidian: `.canvas`-bestanden importeren en exporteren gaat gewoon. Notities op een canvas krijgen het canvas als backlink. |
 | Catalogus-app | `[[app:Grafana]]` linkt naar de app in de VaultX-catalogus |
