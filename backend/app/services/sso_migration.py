@@ -138,6 +138,25 @@ class Row:
         )
 
     @property
+    def double_login(self) -> list[str]:
+        """Dubbele login (backlog 71, Zabbix): de app meldt zelf aan via Authentik (OIDC, SAML of LDAP)
+        en er staat nog forward-auth op haar proxy host. Dan meld je twee keer aan. Geeft de hosts."""
+        m = self.migration
+        native = (
+            (m is not None and m.applied_method in (SsoMethod.oidc.value, SsoMethod.ldap.value))
+            or self.login is not None
+            or (self.app.auth_method or "") in ("oidc", "saml")
+            or (
+                m is not None
+                and m.status in (SsoStatus.sso_active.value, SsoStatus.local_disabled.value)
+                and self.target in (SsoMethod.oidc.value, SsoMethod.ldap.value)
+            )
+        )
+        if not native:
+            return []
+        return [h.primary_domain for h in live_hosts(self.app) if h.forward_auth]
+
+    @property
     def stale(self) -> bool:
         """Verouderd: de app kwam uit NPM, maar geen van haar proxy hosts bestaat daar nog (bv. Plex)."""
         hosts = list(self.app.hosts)
@@ -414,6 +433,7 @@ class SsoMigrationService:
             "last": r.recipe.last,
             "stale": r.stale,
             "upgrade_pending": r.upgrade_pending,
+            "double_login": r.double_login,
             "stale_since": max((h.removed_at for h in r.app.hosts), default=None) if r.stale else None,
             "hosts": [h.primary_domain for h in live_hosts(r.app)],
             "auto_login": r.login is not None,

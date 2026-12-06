@@ -621,6 +621,15 @@ function DetailDialog({
             {w}
           </div>
         ))}
+        {(row.double_login?.length ?? 0) > 0 && (
+          <div className="warn-box small">
+            <strong>Dubbele login.</strong> {row.name} meldt zelf aan via Authentik, maar op{" "}
+            {row.double_login!.join(", ")} staat ook nog forward-auth in NPM. Je meldt dan twee keer aan. Haal
+            de forward-auth weg: bij een host die VaultX beschermde met <em>Bescherming weghalen</em> op de
+            NPM-pagina, anders in <em>NPM beheren</em> &gt; de host &gt; <em>Advanced</em> (VaultX vraagt een
+            bevestiging en toont eerst een voorbeeld). De login van de app zelf blijft via Authentik lopen.
+          </div>
+        )}
         {row.status === "local" && <Checks checks={row.blockers} />}
         <TargetStep row={row} onChange={onChange} />
         <BreakglassStep row={row} onChange={onChange} />
@@ -772,6 +781,11 @@ export function SsoMigrationPage() {
                       {r.last && (
                         <Badge tone="warn" title="Altijd als laatste omzetten">
                           laatste
+                        </Badge>
+                      )}
+                      {(r.double_login?.length ?? 0) > 0 && (
+                        <Badge tone="warn" title={`Ook forward-auth op ${r.double_login!.join(", ")}: twee keer aanmelden`}>
+                          dubbele login
                         </Badge>
                       )}
                       {r.stale && (

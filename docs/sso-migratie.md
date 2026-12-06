@@ -129,3 +129,11 @@ Hetzelfde token als voor *Beschermen met Authentik* en *Automatische login*. Je 
 VaultX zelf: *Integraties* > *Authentik-API* ([integraties.md](integraties.md)), of als
 fallback met `VAULTX_AUTHENTIK_API_TOKEN` (rechten in [npm.md](npm.md#6-authentik-kant-automatisch-aanmaken)
 en [autologin.md](autologin.md)). Zonder token kun je break-glass accounts al klaarzetten.
+
+## Dubbele login
+
+Meldt een app zelf aan via Authentik (OIDC, SAML of LDAP, omgezet via VaultX, met een automatische
+login, of door jou op *SSO actief* gezet) en staat er op haar proxy host nog forward-auth in NPM,
+dan meld je twee keer aan (zoals bij Zabbix met SAML). De migratiepagina toont dan de badge
+*dubbele login* en in de app de hosts waar de forward-auth nog staat. Haal die weg in NPM; de
+login van de app zelf blijft via Authentik lopen.
