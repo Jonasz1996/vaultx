@@ -32,7 +32,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 101. [x] (#192) **Notities: Dataview `TASK`-query's**: `TASK FROM #tag WHERE !completed` als takenlijst (alleen lezen).
 102. [x] (#194) **Security: rate limit op `/api/v1/me/notes` met kluistokens**: per apparaat, zodat een
     verkeerd ingestelde VaultX Sync de server niet overspoelt; melding in de Obsidian-dialoog.
-103. [ ] **E2E: preflight en media-verify in CI**: CLI-tests tegen een echte checkout van de vorige
+103. [x] (#199) **E2E: preflight en media-verify in CI**: CLI-tests tegen een echte checkout van de vorige
     release-commit (git worktree) in de CI-job.
 104. [x] (#195) **Docs: plugins-overzicht met achtergrondtaken en env-variabelen** per plugin, gegenereerd uit
     `app/plugins.py` en getest zodat het niet veroudert.
