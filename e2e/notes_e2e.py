@@ -37,6 +37,7 @@ BACKEND = ROOT / "backend"
 FRONTEND = ROOT / "frontend"
 sys.path.insert(0, str(BACKEND))
 
+from a11y import check as a11y_check
 from tests.fake_oidc import FakeOIDCProvider  # noqa: E402
 
 DB = os.environ.get("VAULTX_DATABASE_URL", "postgresql+psycopg://vaultx:vaultx@localhost:5432/vaultx_e2e")
@@ -377,6 +378,15 @@ def main() -> None:
             preview.locator(".code-block").last.hover()
             shot(page, "08-opmaak")
 
+            step("Dataview-tabel en toegankelijkheid (axe) van de notitieweergave")
+            editor.fill(
+                editor.input_value()
+                + '\n\n```dataview\nTABLE file.folder AS "Map"\nSORT file.name\nLIMIT 3\n```\n'
+            )
+            saved(page)
+            expect(preview.locator(".dataview table tbody tr")).to_have_count(3, timeout=10_000)
+            a11y_check(page, "notities (opmaak + dataview)")
+
             step("Versiegeschiedenis")
             open_note(page, "Proxmox herstel")
             page.get_by_role("button", name="Geschiedenis").click()
@@ -414,6 +424,7 @@ def main() -> None:
             assert "module.exports" in Path(dl.value.path()).read_text()
             manifest = page.request.get(f"{ui}/obsidian/vaultx-sync/manifest.json").json()
             assert manifest["id"] == "vaultx-sync", manifest
+            a11y_check(page, "notities (Obsidian-dialoog)")
             shot(page, "06b-obsidian")
             page.keyboard.press("Escape")
 
