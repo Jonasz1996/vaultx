@@ -139,3 +139,15 @@ def test_every_doctor_check_is_documented_in_the_contract():
     used = set(re.findall(r'Finding\(\s*"([a-z-]+)"', source))
     assert {"database", "plugins", "media-sync", "npm"} <= used
     assert used <= documented, used - documented
+
+
+def test_doctor_only_names_match_the_contract():
+    """Backlog 100: de namen voor `doctor --only` zijn precies de gedocumenteerde controles."""
+    import json
+    from pathlib import Path
+
+    from app.services.doctor import CHECKS
+
+    root = Path(__file__).resolve().parents[2]
+    schema = json.loads((root / "docs/contract/doctor-report.schema.json").read_text())
+    assert set(CHECKS) == {k.split(" ")[0] for k in schema["x-vaultx-checks"]}

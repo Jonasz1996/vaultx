@@ -492,10 +492,16 @@ async def export_config(out: str | None) -> int:
         return 0 if row.status != "failed" else 1
 
 
-async def doctor(as_json: bool) -> int:
+async def doctor(as_json: bool, only: list[str] | None = None) -> int:
     from pydantic import ValidationError
 
-    from app.services.doctor import exit_code, render, report, run_checks
+    from app.services.doctor import exit_code, parse_only, render, report, run_checks
+
+    try:
+        wanted = parse_only(only)
+    except ValueError as exc:
+        print(f"Fout: {exc}", file=sys.stderr)
+        return 2
 
     try:
         settings = get_settings()
@@ -518,7 +524,7 @@ async def doctor(as_json: bool) -> int:
         return 1
     try:
         async with get_sessionmaker()() as db:
-            findings = await run_checks(db, settings)
+            findings = await run_checks(db, settings, only=wanted)
     finally:
         await dispose_engine()
     if as_json:
@@ -770,6 +776,12 @@ def main(argv: list[str] | None = None) -> int:
         "doctor", help="Controleren of database, migraties, Authentik en NPM in orde zijn (wijzigt niets)"
     )
     dr.add_argument("--json", action="store_true", help="Uitvoer als JSON")
+    dr.add_argument(
+        "--only",
+        action="append",
+        metavar="CONTROLE",
+        help="Enkel deze controle(s), bv. media-sync of npm,authentik (herhaalbaar)",
+    )
     ap = sub.add_parser("audit-prune", help="Auditregels ouder dan de bewaartermijn opruimen (min. 90 dagen)")
     ap.add_argument("--days", type=int, help="Standaard VAULTX_AUDIT_RETENTION_DAYS")
     ap.add_argument("--dry-run", action="store_true", help="Enkel tellen")
@@ -841,7 +853,7 @@ def main(argv: list[str] | None = None) -> int:
             return 1
 
     if args.command == "doctor":
-        return asyncio.run(doctor(args.json))
+        return asyncio.run(doctor(args.json, args.only))
 
     if args.command == "audit-prune":
 
