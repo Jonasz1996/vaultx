@@ -406,3 +406,41 @@ async def test_enroll_needs_verified_email(admin, make_client):
     # Zodra Authentik het adres als geverifieerd meldt, lukt het wel.
     await c.login("mallory", email="jonas@example.com")
     assert (await c.post_json("/api/v1/me/vault", payload)).status_code == 201
+
+
+async def test_client_version_per_device(make_client):
+    """Backlog 86: de Bitwarden-apps melden hun versie (Bitwarden-Client-Version) bij login en verversen."""
+    c = await make_client()
+    account = await enroll(c, "versie")
+    form = {
+        "grant_type": "password",
+        "username": account.email,
+        "password": account.password_hash,
+        "scope": "api offline_access",
+        "client_id": "browser",
+        "deviceType": "8",
+        "deviceIdentifier": "edge-1",
+        "deviceName": "edge",
+    }
+    r = await c.post("/identity/connect/token", data=form, headers={"Bitwarden-Client-Version": "2026.11.0"})
+    assert r.status_code == 200, r.text
+    refresh = r.json()["refresh_token"]
+    devices = (await c.get("/api/v1/me/vault")).json()["devices"]
+    assert [d["client_version"] for d in devices] == ["2026.11.0"]
+
+    # Bijgewerkte extensie: verversen zet de nieuwe versie; rommel verandert niets.
+    data = {"grant_type": "refresh_token", "client_id": "browser", "refresh_token": refresh}
+    r = await c.post("/identity/connect/token", data=data, headers={"Bitwarden-Client-Version": "<b>"})
+    assert r.status_code == 200, r.text
+    assert (await c.get("/api/v1/me/vault")).json()["devices"][0]["client_version"] == "2026.11.0"
+    r = await c.post("/identity/connect/token", data=data, headers={"Bitwarden-Client-Version": "2026.12.1"})
+    assert r.status_code == 200, r.text
+    assert (await c.get("/api/v1/me/vault")).json()["devices"][0]["client_version"] == "2026.12.1"
+
+    # Zonder header (oude client): geen versie, geen fout.
+    r = await c.post(
+        "/identity/connect/token", data={**form, "deviceIdentifier": "cli-1", "deviceName": "cli"}
+    )
+    assert r.status_code == 200, r.text
+    by_name = {d["name"]: d["client_version"] for d in (await c.get("/api/v1/me/vault")).json()["devices"]}
+    assert by_name == {"edge": "2026.12.1", "cli": None}

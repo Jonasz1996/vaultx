@@ -15,6 +15,7 @@ Flow (zoals de officiële clients het doen):
 from __future__ import annotations
 
 import hmac
+import re
 import time
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -270,7 +271,28 @@ class VaultTokens:
         return decoded.claims
 
 
+# Versie die een client meldt (Bitwarden-Client-Version, X-VaultX-Sync-Version): strikt formaat.
+CLIENT_VERSION = re.compile(r"^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[0-9A-Za-z.-]{1,16})?$")
+
+
+def clean_client_version(value: str | None) -> str | None:
+    value = (value or "").strip()
+    return value if CLIENT_VERSION.match(value) else None
+
+
+def note_client_version(device: VaultDevice, version: str | None) -> bool:
+    """Versie op het apparaat zetten als ze geldig en anders is; True als er iets veranderde."""
+    version = clean_client_version(version)
+    if version is None or device.client_version == version:
+        return False
+    device.client_version = version
+    return True
+
+
 class VaultAuthService:
+    # Door de identity-route gezet uit de header Bitwarden-Client-Version (geen geheim).
+    client_version: str | None = None
+
     async def _count_failure(self, account: VaultAccount, now: datetime) -> bool:
         return await count_failure(
             self.db,
@@ -455,6 +477,7 @@ class VaultAuthService:
         if remember_token is not None:
             device.remember_token_hash = hash_token(remember_token)
             device.remember_until = now + timedelta(days=REMEMBER_DAYS)
+        note_client_version(device, self.client_version)
         await self.db.flush()
         await self.audit.record(
             "vault.login",
@@ -651,6 +674,7 @@ class VaultAuthService:
         if account is None or user is None or not user.is_active:
             raise invalid
         device.last_seen_at = now
+        note_client_version(device, self.client_version)
         await self.db.commit()
         access_token, expires_in = self.tokens.issue(user, account, device, client_id)
         return TokenGrant(access_token, expires_in, refresh_token, account)

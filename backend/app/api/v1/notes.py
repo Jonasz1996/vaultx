@@ -1,4 +1,3 @@
-import re
 from typing import Annotated
 from uuid import UUID
 
@@ -23,7 +22,7 @@ from app.schemas.notes import (
 )
 from app.services.notes import ENC_FILE_HEADER, NotesService, StaleNoteError
 from app.services.principal import Principal
-from app.services.vault_auth import VaultAuthError, VaultAuthService, VaultCaller
+from app.services.vault_auth import VaultAuthError, VaultAuthService, VaultCaller, note_client_version
 
 router = APIRouter(prefix="/me/notes", tags=["notes"])
 
@@ -47,15 +46,12 @@ async def notes_caller(
 
 
 SYNC_VERSION_HEADER = "X-VaultX-Sync-Version"
-_VERSION = re.compile(r"^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[0-9A-Za-z.-]{1,16})?$")
 
 
 async def _note_client_version(db, caller: VaultCaller, version: str | None) -> None:
     """VaultX Sync meldt zijn versie bij elke aanvraag; enkel een wijziging wordt bewaard."""
-    if not version or not _VERSION.match(version) or caller.device.client_version == version:
-        return
-    caller.device.client_version = version
-    await db.commit()
+    if note_client_version(caller.device, version):
+        await db.commit()
 
 
 CurrentPrincipal = Annotated[Principal | VaultCaller, Depends(notes_caller)]
