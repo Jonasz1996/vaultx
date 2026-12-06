@@ -430,6 +430,7 @@ def main() -> None:
             step("De webkluis staat in de apparatenlijst")
             page.get_by_role("link", name="Apps, apparaten en beveiliging").click()
             expect(page.get_by_text("VaultX-webkluis (Chrome)", exact=True)).to_be_visible()
+            a11y_check(page, "webkluis: apps, apparaten en beveiliging")
 
             step("API-sleutel voor bw login --apikey tonen en ermee inloggen")
             card = page.locator(".card", has=page.get_by_role("heading", name="API-sleutel voor de Bitwarden-CLI"))
@@ -491,6 +492,7 @@ def main() -> None:
             card.get_by_label("Code uit de app").fill(totp.code_at(secret))
             card.get_by_role("button", name="Aanzetten").click()
             expect(card.locator(".recovery-code")).to_be_visible()
+            a11y_check(page, "webkluis: tweestapsverificatie aangezet")
 
             page.get_by_role("link", name="Items", exact=True).click()
             page.get_by_role("button", name="Vergrendelen").click()
@@ -498,6 +500,7 @@ def main() -> None:
             page.get_by_role("button", name="Ontgrendelen").click()
             code_field = page.get_by_label(re.compile("Code uit je authenticator-app"))
             expect(code_field).to_be_visible(timeout=30_000)
+            a11y_check(page, "webkluis: code bij ontgrendelen")
             shot(page, "05-tweestap-bij-ontgrendelen")
             code_field.fill(totp.code_at(secret, time.time() + 30))
             page.get_by_role("button", name="Ontgrendelen").click()
