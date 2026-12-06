@@ -101,8 +101,9 @@ export function SendsDialog({ userKey, onClose }: { userKey: UserKey; onClose: (
                 <span className="muted small">weg op {formatDate(s.deletionDate)}</span>
               </span>
               <span className="row">
-                <button className="btn" onClick={() => void copy(s.link)} aria-label={`Link van ${s.name} kopiëren`}>
+                <button className="btn" onClick={() => void copy(s.link)}>
                   {copied === s.link ? "Gekopieerd" : "Link kopiëren"}
+                  <span className="sr-only">: {s.name}</span>
                 </button>
                 <button
                   className="btn btn-ghost"
