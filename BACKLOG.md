@@ -14,6 +14,38 @@ de standaardknop; lokaal inloggen kan altijd via "Inloggen zonder Authentik". Ge
 zonder bevestiging voor een onbekende Authentik-identiteit. En standalone: elke integratie is in
 VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 
+## Ronde 12 (Jonas 7/12 00:44): zeven functies, elk als plugin, na de update naar SSO-beheer (`0af3ce0`)
+
+Een deel bestaat al; per punt staat wat er is en wat ontbreekt. Enkel het ontbrekende wordt gebouwd,
+als plugin (aan/uit, niets in de kern als hij uit staat).
+
+115. [ ] **Notities als Obsidian-vault op schijf**: Markdown, `[[wikilinks]]`, tags en frontmatter in
+     een gewone map die de echte Obsidian-app rechtstreeks opent, zonder Obsidian-plugin. Er is al:
+     notities in Obsidian-stijl en VaultX Sync (#148, heeft de Obsidian-plugin nodig). Ontbreekt: een
+     map-sync zonder plugin (CLI `vaultx-notes sync <map>` die ontsleutelt op het toestel; de server
+     blijft end-to-end versleuteld) en een zip-export van de vault met `.obsidian/`-basisinstellingen.
+116. [ ] **Passkeys (FIDO2) in de kluis en invullen door VaultX Invuller**: de server bewaart
+     `fido2Credentials` van Bitwarden-apps al versleuteld. Ontbreekt: tonen/beheren in de webkluis en
+     WebAuthn-aanmelden via de Invuller (navigator.credentials afvangen, ondertekenen met de sleutel uit
+     de kluis), eerst voor sites die een passkey in de kluis hebben.
+117. [ ] **Wachtwoordgezondheid**: zwak, hergebruikt en gelekt (HIBP k-anonymity) bestaat al als plugin
+     `wachtwoordgezondheid` (#76). Nagaan tegen zijn omschrijving; ontbreekt hoogstens: overzicht per
+     app uit SSO-beheer en een melding bij een nieuw gelekt wachtwoord.
+118. [ ] **SSH-kluis**: SSH-sleutels als items (Bitwarden-type 5 bestaat in de webkluis), te koppelen
+     aan een login uit de gewone kluis, plus een SSH-agent zonder sleutels op schijf (agent op het
+     toestel die de sleutels uit de ontgrendelde kluis enkel in het geheugen houdt; `SSH_AUTH_SOCK`).
+     Ontbreekt: koppeling item-login, de agent, docs.
+119. [ ] **Delen met vervaldatum via eenmalige link**: Send (#100/#113) heeft vervaldatum en maximaal
+     aantal keer openen. Ontbreekt: "eenmalig" als één klik (max 1, daarna weg), een kluisitem rechtstreeks
+     delen als Send, en een overzicht van open links.
+120. [ ] **Noodtoegang na X dagen wachten**: bestaat als plugin `noodtoegang` (#102/#114, wachttijd in
+     dagen, bekijken of overnemen). Nagaan tegen zijn omschrijving; ontbreekt hoogstens: herinneringen
+     tijdens de wachttijd via het meldingscentrum (punt 121).
+121. [ ] **Verloopoverzicht + meldingscentrum**: certificaten (NPM, #62), API-sleutels (#70), tokens
+     (Authentik-API-token, media-token, VaultX Sync-toestellen) en vervaldata in kluisitems (veld
+     `vx:verloopt`) op één pagina, met een meldingscentrum in VaultX (lijst + ntfy) dat waarschuwt
+     30/7/1 dagen vooraf.
+
 ## Ronde 11 (7/12 avond, zelfde focus: bugfixes, media, ClusterForge; nieuwe functies als plugin)
 
 105. [ ] **Media: snapshot-lijst toont wat opgeruimd werd**: Integraties-kaart *Snapshots op media* met
