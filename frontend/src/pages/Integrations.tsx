@@ -5,6 +5,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { api } from "../api/client";
+import { usePluginOn } from "../api/hooks";
 import { Link } from "react-router";
 import { NpmAccountHint, QuickNpmSetup } from "../components/quickNpm";
 import {
@@ -425,6 +426,7 @@ export function IntegrationsPage() {
     queryKey: ["integrations"],
     queryFn: () => api.get<{ groups: Group[] }>("/api/v1/integrations"),
   });
+  const mediaOn = usePluginOn("media-sync");
   return (
     <>
       <PageHeader
@@ -436,7 +438,7 @@ export function IntegrationsPage() {
       {q.data?.groups.map((g) => (
         <GroupCard key={g.id} group={g} />
       ))}
-      <MediaSyncCard />
+      {mediaOn && <MediaSyncCard />}
       <NpmCard />
       <Card title="Andere koppelingen">
         <p className="muted small">
