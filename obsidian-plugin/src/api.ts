@@ -165,6 +165,7 @@ export class VaultXRemote implements Remote {
     private session: Session,
     private refresh: (s: Session) => Promise<Session>,
     private clientVersion?: string,
+    private sleep: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms)),
   ) {
     this.base = `${server.replace(/\/+$/, "")}/api/v1/me/notes`;
   }
@@ -185,6 +186,18 @@ export class VaultXRemote implements Remote {
     let r = await send();
     if (r.status === 401) {
       this.session = await this.refresh(this.session);
+      r = await send();
+    }
+    // Te veel aanvragen (VaultX limiteert per toestel): wachten zoals de server vraagt, hoogstens
+    // een minuut per keer, en een paar keer opnieuw proberen. Een grote eerste sync gaat dan trager.
+    for (let tries = 0; r.status === 429 && tries < 5; tries++) {
+      let wait = 5;
+      try {
+        wait = Number(json(r).retry_after) || 5;
+      } catch {
+        // geen JSON: standaardwachttijd
+      }
+      await this.sleep(Math.min(60, Math.max(1, wait)) * 1000);
       r = await send();
     }
     if (r.status >= 400 && r.status !== 409) throw new VaultXError(errorText(r), r.status);

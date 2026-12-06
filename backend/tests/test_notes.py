@@ -395,3 +395,52 @@ async def test_sync_devices_show_vaultx_sync_version(admin, make_client):
     )
     assert r.status_code == 200, r.text
     assert (await web.get("/api/v1/me/notes/sync-devices")).status_code == 404
+
+
+async def test_vaultx_sync_rate_limit_per_device(admin, make_client, monkeypatch):
+    """Backlog 102: een toestel met te veel aanvragen krijgt 429 met Retry-After; de webinterface
+    niet, een ander toestel niet, en Notities > Obsidian toont wanneer het gebeurde."""
+    from app.core.config import get_settings
+    from app.services.sync_limit import DeviceLimiter
+
+    lim = DeviceLimiter()
+    assert lim.check("a", 2, now=0) is None and lim.check("a", 2, now=1) is None
+    assert lim.check("a", 2, now=2) == 58 and lim.check("b", 2, now=2) is None
+    assert lim.check("a", 2, now=60.5) is None  # eerste hit valt uit het venster
+    assert lim.check("a", 0, now=61) is None  # 0 = geen limiet
+    assert lim.should_audit("a", now=0) and not lim.should_audit("a", now=100)
+    assert lim.should_audit("a", now=700)
+
+    monkeypatch.setattr(get_settings(), "notes_sync_rate_per_minute", 3)
+    web = await make_client()
+    account = await enroll(web, "obs-limiet")
+    app = await make_client()
+    headers = {**await bearer(app, account, "obsidian-laptop"), "X-VaultX-Sync-Version": "0.2.0"}
+    for _ in range(3):
+        assert (await app.get("/api/v1/me/notes", headers=headers)).status_code == 200
+    r = await app.get("/api/v1/me/notes", headers=headers)
+    assert r.status_code == 429, r.text
+    assert int(r.headers["retry-after"]) >= 1 and r.json()["retry_after"] >= 1
+    assert "sync-interval" in r.json()["detail"]
+    assert (await app.get("/api/v1/me/notes", headers=headers)).status_code == 429
+
+    # De webinterface en een tweede toestel hebben er geen last van.
+    for _ in range(5):
+        assert (await web.get("/api/v1/me/notes")).status_code == 200
+    other = await make_client()
+    h2 = await bearer(other, account, "obsidian-gsm")
+    assert (await other.get("/api/v1/me/notes", headers=h2)).status_code == 200
+
+    devices = (await web.get("/api/v1/me/notes/sync-devices")).json()
+    assert len(devices) == 1 and devices[0]["throttled_at"]
+    # Eén auditregel, ook na twee keer 429.
+    from sqlalchemy import func, select
+
+    from app.core.db import get_sessionmaker
+    from app.models import AuditLog
+
+    async with get_sessionmaker()() as db:
+        n = await db.scalar(
+            select(func.count()).select_from(AuditLog).where(AuditLog.action == "notes.sync_throttled")
+        )
+    assert n == 1

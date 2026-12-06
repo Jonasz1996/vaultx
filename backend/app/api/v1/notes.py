@@ -1,15 +1,16 @@
+from datetime import UTC, datetime, timedelta
 from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Request, Response, status
 from fastapi.responses import JSONResponse
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app import plugins
 from app.api.deps import DbSession, MetaDep, OIDCDep, SettingsDep, current_principal
 from app.core.config import Settings
-from app.core.errors import InvalidOperationError, NotFoundError, VaultXError
-from app.models import VaultDevice
+from app.core.errors import InvalidOperationError, NotFoundError, TooManyAttemptsError, VaultXError
+from app.models import AuditLog, VaultDevice
 from app.schemas.notes import (
     NoteCreate,
     NoteFileOut,
@@ -40,6 +41,7 @@ async def notes_caller(
         except VaultAuthError:
             pass  # geen kluistoken: dan een Authentik-token (of fout) via de gewone weg
         else:
+            await _throttle(db, settings, caller)
             await _note_client_version(db, caller, request.headers.get(SYNC_VERSION_HEADER))
             return caller
     return await current_principal(request, db, settings, oidc, meta)
@@ -47,6 +49,35 @@ async def notes_caller(
 
 SYNC_VERSION_HEADER = "X-VaultX-Sync-Version"
 SYNC_CLIENT_NAME = "vaultx-sync"
+
+
+SYNC_THROTTLED = "notes.sync_throttled"
+
+
+async def _throttle(db, settings: Settings, caller: VaultCaller) -> None:
+    """Backlog 102: te veel aanvragen van één toestel geeft 429 met Retry-After."""
+    from app.services.audit import AuditService
+    from app.services.sync_limit import limiter
+
+    key = str(caller.device.id)
+    wait = limiter.check(key, settings.notes_sync_rate_per_minute)
+    if wait is None:
+        return
+    if limiter.should_audit(key):
+        await AuditService(db).record(
+            SYNC_THROTTLED,
+            caller.actor,
+            outcome="failure",
+            target_type="vault_device",
+            target_id=key,
+            details={"per_minute": settings.notes_sync_rate_per_minute, "name": caller.device.name},
+        )
+        await db.commit()
+    raise TooManyAttemptsError(
+        f"Te veel aanvragen van dit toestel (max. {settings.notes_sync_rate_per_minute} per minuut). "
+        "Kijk het sync-interval van VaultX Sync na.",
+        retry_after=wait,
+    )
 
 
 async def _note_client_version(db, caller: VaultCaller, version: str | None) -> None:
@@ -119,7 +150,25 @@ async def sync_devices(p: CurrentPrincipal, db: DbSession, settings: SettingsDep
         )
         .order_by(VaultDevice.last_seen_at.desc())
     )
-    return [SyncDeviceOut.model_validate(d) for d in (await db.execute(q)).scalars()]
+    devices = list((await db.execute(q)).scalars())
+    # Backlog 102: wanneer een toestel de limiet raakte (laatste 24 uur), voor een melding.
+    since = datetime.now(UTC) - timedelta(hours=24)
+    rows = await db.execute(
+        select(AuditLog.target_id, func.max(AuditLog.occurred_at))
+        .where(
+            AuditLog.action == SYNC_THROTTLED,
+            AuditLog.occurred_at >= since,
+            AuditLog.target_id.in_([str(d.id) for d in devices] or [""]),
+        )
+        .group_by(AuditLog.target_id)
+    )
+    throttled = {tid: at for tid, at in rows.all()}
+    out = []
+    for d in devices:
+        item = SyncDeviceOut.model_validate(d)
+        item.throttled_at = throttled.get(str(d.id))
+        out.append(item)
+    return out
 
 
 @router.get("/files", response_model=NoteFilesOut, summary="Mijn bijlagen (namen versleuteld, zonder inhoud)")

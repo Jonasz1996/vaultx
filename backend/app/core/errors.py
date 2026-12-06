@@ -37,6 +37,10 @@ class TooManyAttemptsError(VaultXError):
     status_code = 429
     code = "too_many_attempts"
 
+    def __init__(self, message: str | None = None, retry_after: int | None = None) -> None:
+        super().__init__(message)
+        self.retry_after = retry_after
+
 
 class InvalidOperationError(VaultXError):
     status_code = 422
@@ -53,9 +57,14 @@ class UpstreamError(VaultXError):
 def install_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(VaultXError)
     async def _handle(request: Request, exc: VaultXError) -> JSONResponse:
-        headers = {"WWW-Authenticate": "Bearer"} if exc.status_code == 401 else None
+        headers = {"WWW-Authenticate": "Bearer"} if exc.status_code == 401 else {}
+        content: dict[str, object] = {"error": exc.code, "detail": exc.message}
+        retry = getattr(exc, "retry_after", None)
+        if retry is not None:
+            headers["Retry-After"] = str(retry)
+            content["retry_after"] = retry
         return JSONResponse(
             status_code=exc.status_code,
-            content={"error": exc.code, "detail": exc.message},
-            headers=headers,
+            content=content,
+            headers=headers or None,
         )
