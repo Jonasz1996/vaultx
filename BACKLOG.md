@@ -14,6 +14,25 @@ de standaardknop; lokaal inloggen kan altijd via "Inloggen zonder Authentik". Ge
 zonder bevestiging voor een onbekende Authentik-identiteit. En standalone: elke integratie is in
 VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 
+## Ronde 11 (7/12 avond, zelfde focus: bugfixes, media, ClusterForge; nieuwe functies als plugin)
+
+105. [ ] **Media: snapshot-lijst toont wat opgeruimd werd**: Integraties-kaart *Snapshots op media* met
+     "bewaard: laatste/week/maand" per snapshot en het aantal opgeruimde bij de laatste push.
+106. [ ] **Media: viewer zoekt ook in notitie-inhoud** (nu enkel titels) en toont bijlagen inline (afbeeldingen).
+107. [ ] **doctor: `media-verify` ouder dan 2 dagen = let op**, zodat een stilgevallen timer opvalt.
+108. [ ] **ClusterForge: `GET /api/v1/health/version`** zonder sleutel (enkel versie en schema), zodat
+     ClusterForge na een update per node kan nagaan of de juiste commit draait.
+109. [ ] **SSO-plugins: bundel ondertekenen**: SHA-256 van de bundel ook in `plugin.json` van het register
+     en in de audit bij elke uitrol, zodat je later ziet welke bundel op een toestel staat.
+110. [ ] **VaultX Sync: dialoog toont de limiet** (aanvragen per minuut) en een knop *Limiet testen*? Nee:
+     enkel tonen, plus `doctor --only plugins` meldt toestellen die de laatste 24 uur begrensd werden.
+111. [ ] **Notities: Dataview `TASK` afvinken in de weergave** (zoals ```tasks), met de juiste regel in de juiste notitie.
+112. [ ] **Bitwarden-latest workflow: `BITWARDEN_TESTED` mee laten bewegen**: als de nieuwste CLI slaagt,
+     opent de workflow een PR die de vaste versie in ci.yml en `vault_auth.py` samen ophoogt.
+113. [ ] **E2E: VaultX Sync 429** in de Obsidian-e2e (limiet laag zetten, sync moet toch afgerond raken).
+114. [ ] **Docs: runbook update met preflight-API** in `docs/clusterforge.md` als vaste stap vóór elke update,
+     met wat te doen bij `pip_install: true` en `downgrade: true`.
+
 ## Ronde 10 (7/12, zelfde focus: bugfixes, media, ClusterForge; nieuwe functies als plugin)
 
 94. [x] (#193, upload; geen URL om SSRF te vermijden) **ClusterForge: preflight via de API**: `GET /api/v1/health/preflight?bundle=<url>` of een
