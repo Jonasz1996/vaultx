@@ -1,5 +1,5 @@
 // SSO-plugins: eigen SSO-scripts per app (bv. de Authentik-knop voor OPNsense) bijhouden en via SSH
-// uitrollen. Het SSH-wachtwoord typ je per uitrol in; het gaat enkel mee met die ene aanvraag.
+// uitrollen. Het SSH-wachtwoord of de private key geef je per uitrol in; ze gaan enkel mee met die ene aanvraag.
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
@@ -79,7 +79,7 @@ export function SsoPluginsPage() {
     <>
       <PageHeader
         title="SSO-plugins"
-        subtitle="Eigen SSO-scripts per app bijhouden en via SSH uitrollen. Het SSH-wachtwoord typ je per uitrol in en wordt nooit bewaard. De gewone login van het toestel blijft altijd werken."
+        subtitle="Eigen SSO-scripts per app bijhouden en via SSH uitrollen. Het SSH-wachtwoord of de private key geef je per uitrol in en wordt nooit bewaard. De gewone login van het toestel blijft altijd werken."
         actions={
           <button className="btn btn-primary" onClick={() => setEdit("new")}>
             Toestel toevoegen
@@ -357,7 +357,10 @@ interface RolloutResult {
 
 function RolloutDialog({ target, action, onClose }: { target: Target; action: "install" | "uninstall"; onClose: () => void }) {
   const qc = useQueryClient();
+  const [method, setMethod] = useState<"password" | "key">("password");
   const [password, setPassword] = useState("");
+  const [privateKey, setPrivateKey] = useState("");
+  const [passphrase, setPassphrase] = useState("");
   const [breakglass, setBreakglass] = useState(false);
   const [scanned, setScanned] = useState<{ host_key: string; fingerprint: string; known: boolean } | null>(null);
   const [fp, setFp] = useState(target.host_key_fingerprint);
@@ -378,11 +381,13 @@ function RolloutDialog({ target, action, onClose }: { target: Target; action: "i
     mutationFn: () =>
       api.post<RolloutResult>(`/api/v1/sso-plugins/targets/${target.id}/rollout`, {
         action,
-        password,
+        ...(method === "password" ? { password } : { private_key: privateKey, passphrase: passphrase || null }),
         breakglass_confirmed: breakglass,
       }),
     onSettled: () => {
       setPassword("");
+      setPrivateKey("");
+      setPassphrase("");
       void qc.invalidateQueries({ queryKey: KEY });
     },
   });
@@ -446,18 +451,53 @@ function RolloutDialog({ target, action, onClose }: { target: Target; action: "i
             run.mutate();
           }}
         >
-          <h3>{action === "install" ? "3." : "2."} SSH-wachtwoord</h3>
-          <label className="field">
-            Wachtwoord van {target.ssh_user}@{target.host}
-            <input
-              type="password"
-              autoComplete="off"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-            />
-            <small className="muted">Enkel voor deze uitrol; VaultX bewaart het nergens.</small>
-          </label>
+          <h3>{action === "install" ? "3." : "2."} SSH-login</h3>
+          <div className="row small" role="radiogroup" aria-label="SSH-login met">
+            <label className="row">
+              <input type="radio" name="ssh-method" checked={method === "password"} onChange={() => setMethod("password")} />
+              Wachtwoord
+            </label>
+            <label className="row">
+              <input type="radio" name="ssh-method" checked={method === "key"} onChange={() => setMethod("key")} />
+              Private key
+            </label>
+          </div>
+          {method === "password" ? (
+            <label className="field">
+              Wachtwoord van {target.ssh_user}@{target.host}
+              <input
+                type="password"
+                autoComplete="off"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+              />
+              <small className="muted">Enkel voor deze uitrol; VaultX bewaart het nergens.</small>
+            </label>
+          ) : (
+            <>
+              <label className="field">
+                Private key voor {target.ssh_user}@{target.host}
+                <textarea
+                  className="mono"
+                  rows={6}
+                  autoComplete="off"
+                  spellCheck={false}
+                  placeholder="-----BEGIN OPENSSH PRIVATE KEY-----"
+                  value={privateKey}
+                  onChange={(e) => setPrivateKey(e.target.value)}
+                  required
+                />
+                <small className="muted">
+                  Plak de sleutel (OpenSSH- of PEM-formaat). Enkel voor deze uitrol; VaultX bewaart hem nergens.
+                </small>
+              </label>
+              <label className="field">
+                Passphrase (als de sleutel versleuteld is)
+                <input type="password" autoComplete="off" value={passphrase} onChange={(e) => setPassphrase(e.target.value)} />
+              </label>
+            </>
+          )}
           {action === "install" && (
             <label className="row small">
               <input type="checkbox" checked={breakglass} onChange={(e) => setBreakglass(e.target.checked)} />
@@ -465,7 +505,7 @@ function RolloutDialog({ target, action, onClose }: { target: Target; action: "i
             </label>
           )}
           <div className="row">
-            <button className="btn btn-primary" disabled={!fp || !password || run.isPending}>
+            <button className="btn btn-primary" disabled={!fp || !(method === "password" ? password : privateKey.trim()) || run.isPending}>
               {run.isPending ? "Bezig…" : action === "install" ? "Uitrollen" : "Van toestel halen"}
             </button>
           </div>

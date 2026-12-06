@@ -15,4 +15,4 @@ argon2-cffi>=25.1,<26
 msgpack>=1.1,<2
 webauthn>=3.0.1,<4
 ldap3>=2.9.1,<3
-asyncssh>=2.24,<3
+asyncssh[bcrypt]>=2.24,<3

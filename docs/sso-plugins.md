@@ -24,7 +24,7 @@ uitgeschakelde gebruikers, en MFA gebeurt in Authentik. **Het gewone loginformul
 3. **Authentik**: het venster toont wat de provider nodig heeft (client type *Public*, grant type
    *authorization_code*, redirect URI `https://<toestel>/authentik-sso/callback.php`, scopes) en
    de applicatie (slug = `client_id`, binding op de groep).
-4. **SSH-wachtwoord** intypen en bevestigen dat je met een lokaal (break-glass) account op het
+4. **SSH-login**: wachtwoord intypen of een private key plakken, en bevestigen dat je met een lokaal (break-glass) account op het
    toestel binnenkomt. Is het toestel gekoppeld aan een app op de SSO-migratiepagina, dan moet
    daar het break-glass account getest zijn.
 5. VaultX kopieert de plugin naar `/root/vaultx-sso/<plugin>/`, draait
@@ -38,11 +38,14 @@ uitgeschakelde gebruikers, en MFA gebeurt in Authentik. **Het gewone loginformul
 Het logboek van de laatste uitrol staat bij *Logboek*; de audit bewaart wie wat uitrolde
 (`sso_plugin.install`, `sso_plugin.uninstall`, `sso_plugin.host_key_confirmed`).
 
-## Het SSH-wachtwoord
+## Het SSH-wachtwoord of de private key
 
-Je typt het bij elke uitrol in. Het gaat enkel mee met die ene aanvraag naar SSH en staat nooit in
-de database, de audit, het logboek of een foutmelding. VaultX bewaart enkel het adres, de
-gebruiker en de bevestigde host key. (Sleutels in plaats van een wachtwoord kunnen later.)
+Je geeft het bij elke uitrol in: een wachtwoord, of een private key (OpenSSH- of PEM-formaat,
+ed25519/ECDSA/RSA) met de passphrase als de sleutel versleuteld is. Het gaat enkel mee met die ene
+aanvraag naar SSH en staat nooit in de database, de audit, het logboek of een foutmelding. VaultX
+bewaart enkel het adres, de gebruiker en de bevestigde host key. Met een sleutel probeert VaultX
+enkel `publickey`; met een wachtwoord enkel `password` en `keyboard-interactive`. Versleutelde
+OpenSSH-sleutels hebben `bcrypt` nodig (zit in `requirements.txt` via `asyncssh[bcrypt]`).
 
 ## Bundel voor ClusterForge of met de hand
 
