@@ -110,3 +110,27 @@ async def test_ldap_and_invuller_off_also_outside_api_v1(admin, make_client):
     assert r.status_code == 200 and r.json()["apps"] == []
     r = await c.post("/api/vaultx/fill-events", json={"events": []}, headers=bw)
     assert r.status_code == 404
+
+
+def test_plugin_docs_table_is_generated_and_current(capsys):
+    """Backlog 104: de tabel in docs/plugins.md komt uit PLUGINS en veroudert niet."""
+    from pathlib import Path
+
+    from app import cli
+    from app import plugins as reg
+    from app.core.config import Settings
+
+    doc = (Path(__file__).resolve().parents[2] / "docs" / "plugins.md").read_text()
+    assert reg.docs_replace(doc) == doc, "python -m app.cli plugins-docs --write"
+    fields = set(Settings.model_fields)
+    for p in reg.PLUGINS:
+        assert f"`{p.key}`" in doc
+        unknown = set(p.env) - fields
+        assert not unknown, (p.key, unknown)
+        assert len(set(p.env)) == len(p.env)
+    # Een instelling hoort bij hoogstens één plugin.
+    owned = [e for p in reg.PLUGINS for e in p.env]
+    assert len(owned) == len(set(owned))
+    assert "`VAULTX_NOTES_SYNC_RATE_PER_MINUTE`" in reg.docs_table()
+    assert cli.main(["plugins-docs"]) == 0
+    assert capsys.readouterr().out.strip() == reg.docs_table()
