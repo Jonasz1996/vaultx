@@ -24,6 +24,7 @@ from uuid import UUID
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app import plugins
 from app.core.errors import InvalidOperationError, NotFoundError, PermissionDeniedError
 from app.models import (
     Membership,
@@ -100,6 +101,10 @@ class Access:
 
 
 async def access_for(db: AsyncSession, user_id: UUID) -> Access:
+    # Plugin uit: geen enkele gedeelde kluis zichtbaar of bruikbaar (sync, delen, collecties);
+    # de gegevens blijven staan.
+    if not plugins.is_enabled("gedeelde-kluizen"):
+        return Access()
     memberships = await MembershipRepository(db).for_user(user_id)
     org_roles = {m.organization_id: m for m in memberships if m.team_id is None}
     team_ids = {m.team_id for m in memberships if m.team_id is not None}

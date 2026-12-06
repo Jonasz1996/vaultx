@@ -277,6 +277,7 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
   const inventoryOn = usePluginOn("app-inventaris");
   const sendsOn = usePluginOn("sends");
   const emergencyOn = usePluginOn("noodtoegang");
+  const sharedOn = usePluginOn("gedeelde-kluizen");
   const { request, lock } = useWebVault();
   const qc = useQueryClient();
   const sync = useQuery({
@@ -295,7 +296,7 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
   const [folderDialog, setFolderDialog] = useState<FolderView | "new" | null>(null);
   const [manageOrgs, setManageOrgs] = useState(false);
   const me = useMe();
-  const hasOrgs = (me.data?.memberships.length ?? 0) > 0;
+  const hasOrgs = sharedOn && (me.data?.memberships.length ?? 0) > 0;
   const [kitOpen, setKitOpen] = useState(false);
   const [emergencyOpen, setEmergencyOpen] = useState(false);
   const [sendsOpen, setSendsOpen] = useState(false);

@@ -8,7 +8,7 @@ uitzet bij *Instellingen > Plugins* (menu *Plugins*, enkel voor instantiebeheerd
 - Inloggen: e-mail + master password + tweede stap, ook zonder Authentik ("Inloggen zonder
   Authentik") en van buitenaf. Inloggen via Authentik (OIDC) hoort ook bij de kern en hangt af
   van *Integraties*, niet van een plugin.
-- De kluis en de Bitwarden-compatibele API (extensies, apps, CLI), gedeelde kluizen.
+- De kluis en de Bitwarden-compatibele API (extensies, apps, CLI).
 - Gebruikers, organisaties, teams, audit, *Integraties*, *Plugins*.
 
 ## Plugins
@@ -21,13 +21,17 @@ uitzet bij *Instellingen > Plugins* (menu *Plugins*, enkel voor instantiebeheerd
 | `sso-migratie` | SSO-migratie | Apps naar Authentik omzetten met break-glass | `npm`, `authentik` |
 | `app-inventaris` | Apps in de kluis | Welke apps (bv. van ClusterForge) nog geen kluisitem hebben | |
 | `invuller` | VaultX Invuller | Ontgrendelen met Authentik, inzicht in invullen | |
+| `gedeelde-kluizen` | Gedeelde kluizen | Bitwarden-organisaties: collecties, rechten per persoon of team. Uit = enkel je eigen items in apps en webkluis | |
 | `sends` | Send | Tekst en bestanden delen (ook vanuit de Bitwarden-apps) | |
 | `noodtoegang` | Noodtoegang | Vertrouwde persoon met wachttijd | |
 | `wachtwoordgezondheid` | Wachtwoordgezondheid | Zwak, hergebruikt, gelekt (HIBP) | |
 | `rotatie` | Wachtwoorden roteren | Via de API van Proxmox, NPM, OPNsense | |
 | `notities` | Notities | Versleutelde notities zoals Obsidian | |
 | `links` | Links | Bladwijzers en archief zoals Linkwarden | |
+| `obsidian-sync` | Obsidian (VaultX Sync) | Plugin downloaden, VaultX Sync-tokens op de notitie-API | `notities` |
 | `config-backup` | Config-back-up | Nachtelijke export van NPM- en Authentik-config | |
+| `sso-plugins` | SSO-plugins | Eigen SSO-scripts per app uitrollen via SSH | |
+| `media-sync` | Sync met media | Versleutelde snapshot naar media | |
 | `dashboard-api` | Dashboard-API | `GET /api/v1/stats` met een API-sleutel | |
 
 Alles staat standaard aan. Een plugin die uit staat:
