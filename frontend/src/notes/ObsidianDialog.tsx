@@ -20,6 +20,7 @@ interface SyncDevice {
   last_seen_at: string;
   /** Laatste keer (24 uur) dat dit toestel te veel aanvragen stuurde. */
   throttled_at?: string | null;
+  rate_per_minute?: number;
 }
 
 /** -1, 0 of 1 voor versies als 0.2.0 (een achtervoegsel zoals -beta telt als ouder dan zonder). */
@@ -163,6 +164,12 @@ export function ObsidianDialog({ open, onClose }: { open: boolean; onClose: () =
               ))}
             </tbody>
           </table>
+          {!!devices.data[0]?.rate_per_minute && (
+            <p className="muted small">
+              Elk toestel mag hoogstens {devices.data[0].rate_per_minute} aanvragen per minuut sturen; daarboven wacht
+              VaultX Sync even en probeert opnieuw.
+            </p>
+          )}
           <ErrorBox error={revoke.error} />
         </div>
       ) : (

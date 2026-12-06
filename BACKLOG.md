@@ -24,7 +24,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
      ClusterForge na een update per node kan nagaan of de juiste commit draait.
 109. [ ] **SSO-plugins: bundel ondertekenen**: SHA-256 van de bundel ook in `plugin.json` van het register
      en in de audit bij elke uitrol, zodat je later ziet welke bundel op een toestel staat.
-110. [ ] **VaultX Sync: dialoog toont de limiet** (aanvragen per minuut), en `doctor --only plugins` meldt
+110. [x] (#204) **VaultX Sync: dialoog toont de limiet** (aanvragen per minuut), en `doctor --only plugins` meldt
      toestellen die de laatste 24 uur begrensd werden.
 111. [ ] **Notities: Dataview `TASK` afvinken in de weergave** (zoals ```tasks), met de juiste regel in de juiste notitie.
 112. [ ] **Bitwarden-latest workflow: `BITWARDEN_TESTED` mee laten bewegen**: als de nieuwste CLI slaagt,

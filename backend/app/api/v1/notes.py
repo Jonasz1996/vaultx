@@ -167,6 +167,7 @@ async def sync_devices(p: CurrentPrincipal, db: DbSession, settings: SettingsDep
     for d in devices:
         item = SyncDeviceOut.model_validate(d)
         item.throttled_at = throttled.get(str(d.id))
+        item.rate_per_minute = settings.notes_sync_rate_per_minute
         out.append(item)
     return out
 

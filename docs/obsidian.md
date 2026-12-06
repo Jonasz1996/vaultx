@@ -69,6 +69,7 @@ downloaden en vervangen). Afgemelde toestellen staan er niet bij. API:
   server niet overspoelt. Daarboven antwoordt VaultX `429` met `Retry-After`; VaultX Sync 0.2.1
   wacht dan en probeert opnieuw (een grote eerste sync duurt dan wat langer). *Je toestellen* toont
   een melding "te veel aanvragen" als het de laatste 24 uur gebeurde; de webinterface heeft geen limiet.
+  De dialoog noemt de limiet; `doctor` meldt (als info) hoeveel toestellen er de laatste 24 uur tegenaan liepen.
 
 ## Voor ontwikkelaars
 
