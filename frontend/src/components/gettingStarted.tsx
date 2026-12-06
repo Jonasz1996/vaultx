@@ -1,3 +1,4 @@
+import { usePluginOn } from "../api/hooks";
 /** Backlog 46: "Aan de slag", een checklist voor wie net een kluis heeft. Verdwijnt als alles klaar is. */
 import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
@@ -58,15 +59,18 @@ export function gettingStartedSteps(s: VaultStatus, emergencyGranted: number | n
 
 export function GettingStarted({ status }: { status: VaultStatus }) {
   const [isHidden, setHidden] = useState(hidden);
+  const emergencyOn = usePluginOn("noodtoegang");
   const emergency = useQuery({
     queryKey: EMERGENCY_KEY,
     queryFn: () => api.get<{ granted: unknown[] }>("/api/v1/me/vault/emergency"),
-    enabled: status.enrolled && !isHidden,
+    enabled: status.enrolled && !isHidden && emergencyOn,
   });
   if (isHidden || !status.enrolled) return null;
-  const steps = gettingStartedSteps(status, emergency.data ? emergency.data.granted.length : null);
+  const steps = gettingStartedSteps(status, emergency.data ? emergency.data.granted.length : null).filter(
+    (x) => emergencyOn || x.id !== "emergency",
+  );
   const done = steps.filter((x) => x.done).length;
-  if (done === steps.length || emergency.isLoading) return null;
+  if (done === steps.length || (emergencyOn && emergency.isLoading)) return null;
   const hide = () => {
     try {
       window.localStorage.setItem(HIDE_KEY, "1");

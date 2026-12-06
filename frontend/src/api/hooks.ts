@@ -53,3 +53,9 @@ export const PAGE_PLUGIN: Record<string, string> = {
 export function pluginOn(enabled: string[] | undefined, key: string | undefined): boolean {
   return !key || !enabled || enabled.includes(key);
 }
+
+/** Staat deze plugin aan? Zolang het niet geweten is: ja (geen flikkerende knoppen). */
+export function usePluginOn(key: string): boolean {
+  const { data } = usePlugins();
+  return pluginOn(data?.enabled, key);
+}

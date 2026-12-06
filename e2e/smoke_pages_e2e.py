@@ -200,6 +200,25 @@ def main() -> None:
                 expect(page.locator("main h1").first).to_be_visible(timeout=30_000)
                 page.wait_for_load_state("networkidle")
 
+            step("Plugins: alles uit via Instellingen > Plugins, kern blijft zonder fouten")
+            where["url"] = "/instellingen/plugins"
+            page.goto(f"{ui}/instellingen/plugins")
+            for box in page.locator(".plugin-row input[type=checkbox]").all():
+                if box.is_checked():
+                    box.uncheck()
+                    page.wait_for_load_state("networkidle")
+            expect(page.locator(".plugin-row input[type=checkbox]:checked")).to_have_count(0)
+            for route in ["/", "/vault", "/instellingen/integraties", "/audit"]:
+                where["url"] = f"plugins uit {route}"
+                page.goto(f"{ui}{route}")
+                expect(page.locator("main h1").first).to_be_visible(timeout=30_000)
+                page.wait_for_load_state("networkidle")
+            expect(page.locator("aside nav a[href='/notes']")).to_have_count(0)
+            expect(page.locator("aside nav a[href='/npm']")).to_have_count(0)
+            expect(page.locator("aside nav a[href='/instellingen/plugins']")).to_have_count(1)
+            if shots:
+                page.screenshot(path=str(shots / "plugins-uit.png"), full_page=True)
+
             assert not problems, "\n".join(problems)
             if report:
                 print("\n".join(a11y) or "Geen overtredingen")

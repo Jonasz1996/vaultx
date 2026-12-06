@@ -58,7 +58,7 @@ import { EmergencyBanner, EmergencyDialog } from "../vault/emergency";
 import { SendsDialog } from "../vault/sendsDialog";
 import { SHORTCUT_HELP, isTyping, shortcutFor, step } from "../vault/shortcuts";
 import { PendingMembersBanner, SharedVaultsDialog } from "../vault/sharedVaults";
-import { useMe } from "../api/hooks";
+import { useMe, usePluginOn } from "../api/hooks";
 
 export function WebVault({ status }: { status: VaultStatus }) {
   const { key } = useWebVault();
@@ -273,6 +273,10 @@ function sameFilter(a: Filter, b: Filter): boolean {
 }
 
 function VaultBrowser({ userKey }: { userKey: UserKey }) {
+  const healthOn = usePluginOn("wachtwoordgezondheid");
+  const inventoryOn = usePluginOn("app-inventaris");
+  const sendsOn = usePluginOn("sends");
+  const emergencyOn = usePluginOn("noodtoegang");
   const { request, lock } = useWebVault();
   const qc = useQueryClient();
   const sync = useQuery({
@@ -442,7 +446,7 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
 
   return (
     <>
-    <EmergencyBanner onOpen={() => setEmergencyOpen(true)} />
+    {emergencyOn && <EmergencyBanner onOpen={() => setEmergencyOpen(true)} />}
     {hasOrgs && (
       <PendingMembersBanner
         userKey={userKey}
@@ -508,29 +512,37 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
             ))}
           </div>
         )}
+        {healthOn && (
         <div className="wv-nav">
           <div className="wv-nav-head">Gezondheid</div>
           {nav({ kind: "health", which: "weak" }, "Zwakke wachtwoorden", health.weak.size)}
           {nav({ kind: "health", which: "reused" }, "Dubbele wachtwoorden", health.reused.size)}
           {nav({ kind: "health", which: "pwned" }, "Gelekte wachtwoorden", pwned?.size)}
         </div>
+        )}
         <div className="wv-nav">{nav({ kind: "trash" }, "Prullenbak", counts.trash)}</div>
         <div className="wv-side-foot">
           <button className="btn btn-ghost" onClick={() => void refresh()} disabled={sync.isFetching}>
             {sync.isFetching ? "Synchroniseren…" : "Synchroniseren"}
           </button>
-          <button className="btn btn-ghost" onClick={() => setAppsOpen(true)}>
-            Apps controleren…
-          </button>
+          {inventoryOn && (
+            <button className="btn btn-ghost" onClick={() => setAppsOpen(true)}>
+              Apps controleren…
+            </button>
+          )}
           <button className="btn btn-ghost" onClick={() => setKitOpen(true)}>
             Noodkit…
           </button>
-          <button className="btn btn-ghost" onClick={() => setSendsOpen(true)}>
-            Sends…
-          </button>
-          <button className="btn btn-ghost" onClick={() => setEmergencyOpen(true)}>
-            Noodtoegang…
-          </button>
+          {sendsOn && (
+            <button className="btn btn-ghost" onClick={() => setSendsOpen(true)}>
+              Sends…
+            </button>
+          )}
+          {emergencyOn && (
+            <button className="btn btn-ghost" onClick={() => setEmergencyOpen(true)}>
+              Noodtoegang…
+            </button>
+          )}
           <button className="btn btn-ghost" onClick={() => lock()}>
             Vergrendelen
           </button>
@@ -1353,6 +1365,7 @@ function ItemDetail({
   onEdit: () => void;
   onGone: () => void;
 }) {
+  const rotateOn = usePluginOn("rotatie");
   const { request, verifyMasterPassword } = useWebVault();
   const qc = useQueryClient();
   const { copied, copy } = useCopy();
@@ -1436,7 +1449,7 @@ function ItemDetail({
               <button className="btn" onClick={onEdit} disabled={!unlocked || item.broken}>
                 Bewerken
               </button>
-              {item.type === 1 && item.login.password && (
+              {rotateOn && item.type === 1 && item.login.password && (
                 <button className="btn btn-ghost" onClick={() => setRotating(true)} disabled={!unlocked || item.broken}>
                   Roteren…
                 </button>
