@@ -36,7 +36,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 88. [x] (#185) **SSO-plugins: dagelijkse controle als plugin-achtergrondtaak**: elke dag *Controleren* op alle
     doelen (gewone login aanwezig, SSO-knop werkt, versie verouderd); ntfy bij een verandering,
     dashboardwaarschuwing; slaat over als de plugin uit staat.
-89. [ ] **E2E voor SSO-plugins in de webinterface**: asyncssh-server in het e2e-script, doel aanmaken,
+89. [x] (#186) **E2E voor SSO-plugins in de webinterface**: asyncssh-server in het e2e-script, doel aanmaken,
     host key bevestigen, uitrollen met private key, logboek en status zien.
 90. [ ] **A11y: axe ook in de kluis-e2e's**: itemvenster, Send-venster, noodtoegang en gedeelde kluizen;
     gevonden fouten oplossen.
