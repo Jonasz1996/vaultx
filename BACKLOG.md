@@ -32,7 +32,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
     `^id`, `==markeren==`, `%%commentaar%%`, frontmatter-eigenschappen; wat ontbreekt, toevoegen met tests.
 64. [x] (#73) **Obsidian Tasks-syntaxis**: taken met `📅`, `⏳`, `🔁`, prioriteiten en `✅ datum` in de takenlijst
     van VaultX (#73) lezen en schrijven zoals de Tasks-plugin, zodat beide kanten dezelfde taken tonen.
-65. [ ] **Noodkit met notities**: de versleutelde noodkit (#77) neemt optioneel ook de notities mee
+65. [x] (#160, als beveiligde notities in plaats van een zip: zo leesbaar in elke Bitwarden-app) **Noodkit met notities**: de versleutelde noodkit (#77) neemt optioneel ook de notities mee
     (Markdown in een zip, met dezelfde wachtzin).
 66. [x] (#158) **Plugins in config-backup en doctor**: de nachtelijke configuratie-export (#57) bewaart welke
     plugins uit staan; `doctor` meldt uitgezette plugins en plugins die wachten op een andere.
