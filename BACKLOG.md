@@ -22,7 +22,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 83. [x] (#180) **Media: `media-verify`**: CLI + systemd-timer (zoals `verify-backup`) die de nieuwste snapshot
     van media haalt, met de wachtzin opent en schema en aantallen naast de live database legt;
     resultaat in `doctor` en de metrics. Zo weet je dat de noodkopie echt werkt.
-84. [ ] **Runbook: VaultX volledig herstellen vanuit media**: nieuwe cluster met ClusterForge op de
+84. [x] (#181) **Runbook: VaultX volledig herstellen vanuit media**: nieuwe cluster met ClusterForge op de
     commit uit de kop, terugzetten, 2FA van de kluis (andere `VAULTX_SECRET_KEY`), Bitwarden-apps en
     VaultX Sync opnieuw aanmelden. In `docs/`, gelinkt vanuit de Integraties-kaart.
 85. [ ] **ClusterForge: preflight vóór een update**: `python -m app.cli preflight --to <commit>` of

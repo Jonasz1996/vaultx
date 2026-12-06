@@ -558,6 +558,9 @@ function MediaSyncCard() {
               Viewer downloaden
             </a>
           </div>
+          <p className="muted small">
+            VaultX helemaal kwijt? Stappen om alles terug te zetten: <code>docs/runbook-herstel-media.md</code>.
+          </p>
         </>
       )}
     </Card>

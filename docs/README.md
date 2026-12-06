@@ -26,6 +26,7 @@ Nieuw? Begin met [aan-de-slag.md](aan-de-slag.md). Wat elke versie bracht: [../C
 | [header-login.md](header-login.md) | Inloggen via een header achter Authentik |
 | [runbook-ldap-login.md](runbook-ldap-login.md) | Runbook: LDAP-login lukt niet meer |
 | [runbook-authentik-plat.md](runbook-authentik-plat.md) | Runbook: Authentik ligt plat |
+| [runbook-herstel-media.md](runbook-herstel-media.md) | Runbook: VaultX volledig herstellen vanuit media |
 
 ## Homelab: NPM en Authentik
 
