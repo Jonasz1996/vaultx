@@ -67,3 +67,25 @@ describe("dataview-lite", () => {
     expect(off).not.toContain("<table>");
   });
 });
+
+describe("dataview-lite: inline velden", () => {
+  const idx = buildIndex([
+    note("Server A", "Infra", "# A\nrol:: hypervisor\n- **ram**:: 64\nTekst met [eigenaar:: Jonas] erin.\n`code:: niet`"),
+    note("Server B", "Infra", "rol:: firewall\nram:: 8\nrol:: router"),
+  ]);
+  const run = (src: string) => runDataview(src, idx);
+
+  it("leest sleutel:: waarde, ook vet, in lijsten en tussen haakjes", () => {
+    const r = run('TABLE rol, ram, eigenaar FROM "Infra"');
+    expect(r.rows.map((x) => x.values)).toEqual([
+      ["hypervisor", "64", "Jonas"],
+      [["firewall", "router"], "8", null],
+    ]);
+  });
+
+  it("werkt in WHERE en SORT, en niet in code", () => {
+    expect(run("LIST WHERE ram > 16").rows.map((x) => x.note.title)).toEqual(["Server A"]);
+    expect(run("LIST SORT ram ASC").rows.map((x) => x.note.title)).toEqual(["Server B", "Server A"]);
+    expect(run("LIST WHERE code").rows).toEqual([]);
+  });
+});

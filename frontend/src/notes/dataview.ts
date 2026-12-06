@@ -3,9 +3,9 @@
 // [[notitie]] (notities die ernaar linken), met and/or en - of ! ervoor; WHERE met = != < > <= >=,
 // contains(veld, "x"), een kaal veld (waar) en and/or; SORT veld [ASC|DESC], ...; LIMIT n.
 // Velden: eigenschappen uit de frontmatter en file.name, file.folder, file.path, file.ctime,
-// file.mtime, file.tags. TASK en DataviewJS bewust niet (gebruik ```tasks).
+// file.mtime, file.tags, en inline velden `sleutel:: waarde`. TASK en DataviewJS bewust niet (gebruik ```tasks).
 
-import { splitFrontmatter, type Note, type NoteIndex } from "./model";
+import { maskCode, splitFrontmatter, type Note, type NoteIndex } from "./model";
 
 export type DvValue = string | number | boolean | null | string[];
 
@@ -126,10 +126,31 @@ function fieldOf(note: Note, index: NoteIndex, field: string): DvValue {
     case "file.tags":
       return (index.tagsOf.get(note.id) ?? []).map((t) => `#${t}`);
   }
-  const props = splitFrontmatter(note.body).props;
+  const { props, content } = splitFrontmatter(note.body);
   const key = Object.keys(props).find((k) => k.toLowerCase() === f.toLowerCase());
-  if (key === undefined) return null;
-  return props[key];
+  if (key !== undefined) return props[key];
+  return inlineField(content, f);
+}
+
+const escRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * Inline velden zoals Dataview: `sleutel:: waarde` op een eigen regel (ook in een lijst), of
+ * `[sleutel:: waarde]` / `(sleutel:: waarde)` midden in een zin. Meerdere = een lijst. Niet in code.
+ */
+function inlineField(content: string, field: string): DvValue {
+  const masked = maskCode(content);
+  const k = escRe(field);
+  const found: string[] = [];
+  const line = new RegExp(`^[ \\t]*(?:[-*+][ \\t]+)?\\**${k}\\**::[ \\t]*(.*)$`, "gim");
+  const inline = new RegExp(`[[(]${k}::[ \\t]*([^\\])]*)[\\])]`, "gi");
+  for (const re of [line, inline])
+    for (const m of masked.matchAll(re)) {
+      const at = (m.index ?? 0) + m[0].indexOf(m[1], m[0].indexOf("::"));
+      found.push(content.slice(at, at + m[1].length).trim());
+    }
+  if (!found.length) return null;
+  return found.length === 1 ? found[0] : found;
 }
 
 function literal(src: string): DvValue | undefined {

@@ -30,7 +30,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
     webinterface in een lege VaultX, daarna inloggen in de kluis.
 74. [x] (#167) **Plugins-pagina linkt naar instellingen**: bij een plugin met een groep op *Integraties*
     (media, HIBP, Authentik) een link "Instellen", en bij een plugin met een pagina een link "Openen".
-75. [ ] **Dataview: inline velden**: `sleutel:: waarde` in de tekst telt als veld (zoals Dataview),
+75. [x] (#168) **Dataview: inline velden**: `sleutel:: waarde` in de tekst telt als veld (zoals Dataview),
     ook in `WHERE`, `SORT` en `TABLE`.
 76. [ ] **VaultX Sync: versie in VaultX tonen**: de Obsidian-plugin stuurt zijn versie mee; *Notities* >
     *Obsidian* toont per toestel welke versie het heeft en of er een nieuwere is.
