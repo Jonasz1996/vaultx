@@ -96,7 +96,12 @@ export function SsoPluginsPage() {
                 <span className="muted small">{p.platform}</span>
               </div>
               <p className="muted small">{p.description}</p>
-              <p className="muted small">Bron: {p.source}</p>
+              <p className="muted small">
+                Bron: {p.source} ·{" "}
+                <a href={`/api/v1/sso-plugins/${encodeURIComponent(p.key)}/bundle`} download>
+                  Bundel downloaden (tar.gz)
+                </a>
+              </p>
             </li>
           ))}
         </ul>

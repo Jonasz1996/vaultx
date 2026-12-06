@@ -44,6 +44,20 @@ Je typt het bij elke uitrol in. Het gaat enkel mee met die ene aanvraag naar SSH
 de database, de audit, het logboek of een foutmelding. VaultX bewaart enkel het adres, de
 gebruiker en de bevestigde host key. (Sleutels in plaats van een wachtwoord kunnen later.)
 
+## Bundel voor ClusterForge of met de hand
+
+Dezelfde bestanden die VaultX via SSH uitrolt, als tar.gz (vaste tijdstempels: dezelfde versie
+geeft dezelfde bytes, de SHA-256 staat in `X-VaultX-Bundle-SHA256`):
+
+```
+curl -fsS -H "Authorization: Bearer vxk_..." -OJ https://<vaultx>/api/v1/sso-plugins/opnsense-authentik/bundle
+curl -fsS -H "Authorization: Bearer vxk_..." -OJ https://<vaultx>/api/v1/sso-plugins/targets/<id>/bundle
+```
+
+De tweede bevat ook `config.json` voor dat toestel (zonder geheimen). Op het toestel:
+`tar xzf …tar.gz && sh opnsense-authentik/vaultx-install.sh install`. De API-sleutel moet van een
+instantiebeheerder zijn. In de webinterface staat de link *Bundel downloaden* bij het register.
+
 ## Status
 
 | Status | Betekenis |
