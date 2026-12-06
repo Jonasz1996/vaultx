@@ -1,0 +1,202 @@
+"""Viewer van de media-snapshot in Chromium: snapshot laden (zoals media hem serveert),
+wachtzin, master password, item met wachtwoord en TOTP-code, notitie en bijlage.
+
+Geen VaultX-server nodig: de snapshot wordt hier gemaakt met dezelfde code als de push
+(app.services.media_sync.seal) en met kluisdata in het Bitwarden-formaat (tests/bw_crypto).
+
+    python e2e/media_viewer_e2e.py [map-voor-screenshots]
+"""
+
+from __future__ import annotations
+
+import base64
+import http.server
+import json
+import os
+import sys
+import threading
+import uuid
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "backend"))
+
+from playwright.sync_api import expect, sync_playwright  # noqa: E402
+
+from app.services import media_sync  # noqa: E402
+from tests.bw_crypto import new_enrollment  # noqa: E402
+
+PASSPHRASE = "lange-wachtzin-voor-media-42"
+PASSWORD = "een-heel-lang-master-password-42"
+
+
+def enc_file(user_key: bytes, data: bytes) -> bytes:
+    """EncArrayBuffer zoals de browser: [2][iv][mac][ct]."""
+    import hashlib
+    import hmac
+
+    from cryptography.hazmat.primitives import padding
+    from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+
+    iv = os.urandom(16)
+    padder = padding.PKCS7(128).padder()
+    ct = Cipher(algorithms.AES(user_key[:32]), modes.CBC(iv)).encryptor()
+    body = ct.update(padder.update(data) + padder.finalize()) + ct.finalize()
+    mac = hmac.new(user_key[32:], iv + body, hashlib.sha256).digest()
+    return bytes([2]) + iv + mac + body
+
+
+def snapshot() -> bytes:
+    account, enroll = new_enrollment("jonas@example.com", PASSWORD)
+    uid = str(uuid.uuid4())
+    cipher = {
+        "id": str(uuid.uuid4()),
+        "user_id": uid,
+        "organization_id": None,
+        "folder_id": None,
+        "type": 1,
+        "favorite": False,
+        "deleted_at": None,
+        "data": {
+            "name": account.enc("Proxmox"),
+            "notes": account.enc("breakglass@pve"),
+            "login": {
+                "username": account.enc("root@pam"),
+                "password": account.enc("super-geheim-wachtwoord"),
+                "uris": [{"uri": account.enc("https://pve1.lan:8006")}],
+                "totp": account.enc("JBSWY3DPEHPK3PXP"),
+            },
+            "fields": [],
+        },
+    }
+    note = {
+        "id": str(uuid.uuid4()),
+        "user_id": uid,
+        "content": account.enc(
+            json.dumps({"v": 1, "title": "Herstelplan", "folder": "Runbooks", "body": "# Stap 1\nVaultX terugzetten", "pinned": False})
+        ),
+        "revision": 1,
+        "created_at": "2026-12-06T10:00:00+00:00",
+        "updated_at": "2026-12-06T10:00:00+00:00",
+        "deleted_at": None,
+    }
+    file = {
+        "id": str(uuid.uuid4()),
+        "user_id": uid,
+        "name": account.enc("Runbooks/schema.txt"),
+        "size": 10,
+        "data": {"$b64": base64.b64encode(enc_file(account.user_key, b"inhoud van de bijlage")).decode()},
+    }
+    payload = {
+        "format": "vaultx-snapshot",
+        "version": 1,
+        "created_at": "2026-12-06T12:00:00+00:00",
+        "instance": "https://vaultx.example.org",
+        "vaultx_version": "0.7.0",
+        "schema": "0043",
+        "tables": {
+            "users": [{"id": uid, "email": "jonas@example.com", "display_name": "Jonas"}],
+            "vault_accounts": [
+                {
+                    "user_id": uid,
+                    "email": "jonas@example.com",
+                    "kdf_salt": enroll["salt"],
+                    "kdf_type": 0,
+                    "kdf_iterations": enroll["kdf_iterations"],
+                    "kdf_memory": None,
+                    "kdf_parallelism": None,
+                    "user_key": enroll["user_key"],
+                    "private_key": enroll["private_key"],
+                }
+            ],
+            "vault_ciphers": [cipher],
+            "vault_notes": [note],
+            "vault_note_files": [file],
+        },
+    }
+    blob, _ = media_sync.seal(payload, PASSPHRASE)
+    return blob
+
+
+def main() -> None:
+    shots = Path(sys.argv[1]) if len(sys.argv) > 1 else None
+    if shots:
+        shots.mkdir(parents=True, exist_ok=True)
+    blob = snapshot()
+    html = media_sync.viewer_html().encode()
+
+    class Media(http.server.BaseHTTPRequestHandler):
+        def do_GET(self) -> None:  # noqa: N802
+            if self.path == "/vaultx/":
+                body, ctype = html, "text/html; charset=utf-8"
+            elif self.path == "/api/vaultx-sync/v1/snapshots/latest":
+                body, ctype = blob, "application/octet-stream"
+            else:
+                self.send_error(404)
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            # De CSP die media voor de viewer zet (docs/media-sync.md).
+            self.send_header(
+                "Content-Security-Policy",
+                "default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; "
+                "connect-src 'self'; img-src 'self' data: blob:; form-action 'none'; frame-ancestors 'none'",
+            )
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args: object) -> None:
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Media)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{server.server_address[1]}/vaultx/"
+    errors: list[str] = []
+    with sync_playwright() as p:
+        exe = os.environ.get("CHROMIUM_PATH")
+        browser = p.chromium.launch(executable_path=exe) if exe else p.chromium.launch()
+        page = browser.new_page(viewport={"width": 1200, "height": 800})
+        page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.goto(url)
+        page.get_by_role("button", name="Laatste snapshot van media laden").click()
+        expect(page.locator("#snap-info")).to_contain_text("1 kluis(sen), 1 items, 1 notities")
+        page.get_by_label("Wachtzin van de snapshot").fill("verkeerd-wachtwoord-123")
+        page.get_by_role("button", name="Openen").click()
+        expect(page.locator("#open-err")).to_contain_text("Verkeerde wachtzin", timeout=30_000)
+        page.get_by_label("Wachtzin van de snapshot").fill(PASSPHRASE)
+        page.get_by_role("button", name="Openen").click()
+        page.get_by_label("Master password").fill("fout")
+        page.get_by_role("button", name="Ontgrendelen").click()
+        expect(page.locator("#unlock-err")).to_contain_text("Verkeerd master password", timeout=60_000)
+        page.get_by_label("Master password").fill(PASSWORD)
+        page.get_by_role("button", name="Ontgrendelen").click()
+        page.get_by_role("button", name="Proxmox").click()
+        detail = page.locator("#detail")
+        expect(detail).to_contain_text("root@pam")
+        expect(detail).to_contain_text("https://pve1.lan:8006")
+        expect(detail).not_to_contain_text("super-geheim-wachtwoord")
+        detail.get_by_role("button", name="Tonen").first.click()
+        expect(detail).to_contain_text("super-geheim-wachtwoord")
+        expect(detail.get_by_role("button", name="Code ")).to_have_count(1)
+        if shots:
+            page.screenshot(path=str(shots / "01-item.png"))
+        page.get_by_role("tab", name="Notities").click()
+        page.get_by_role("button", name="Herstelplan").click()
+        expect(detail).to_contain_text("VaultX terugzetten")
+        page.get_by_role("tab", name="Bijlagen").click()
+        page.get_by_role("button", name="Runbooks/schema.txt").click()
+        with page.expect_download() as dl:
+            detail.get_by_role("button", name="Ontsleutelen en downloaden").click()
+        assert Path(dl.value.path()).read_bytes() == b"inhoud van de bijlage"
+        if shots:
+            page.screenshot(path=str(shots / "02-bijlagen.png"))
+        browser.close()
+    server.shutdown()
+    bad = [e for e in errors if "Verkeerd" not in e]
+    assert not bad, bad
+    print("OK")
+
+
+if __name__ == "__main__":
+    main()

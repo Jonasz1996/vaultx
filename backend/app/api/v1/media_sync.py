@@ -1,0 +1,89 @@
+"""Sync met media (docs/media-sync.md): nu pushen, status en terugzetten. Enkel instantiebeheerders."""
+
+from __future__ import annotations
+
+from fastapi import APIRouter
+from fastapi.responses import HTMLResponse
+from pydantic import BaseModel, Field
+
+from app.api.deps import CurrentPrincipal, DbSession, SettingsDep
+from app.core.deadline import within
+from app.core.errors import InvalidOperationError, PermissionDeniedError
+from app.models import AuditLog
+from app.services import media_sync
+from app.services.principal import Principal
+
+router = APIRouter(prefix="/media-sync", tags=["media-sync"])
+
+
+def _admin(p: Principal) -> None:
+    if not p.is_admin:
+        raise PermissionDeniedError("Enkel een instantiebeheerder beheert de sync met media")
+
+
+@router.get("/status", summary="Ingesteld?, laatste push en de snapshots op media")
+async def status(p: CurrentPrincipal, db: DbSession, settings: SettingsDep) -> dict:
+    from sqlalchemy import select
+
+    _admin(p)
+    last = (
+        await db.execute(
+            select(AuditLog)
+            .where(AuditLog.action == "media_sync.push")
+            .order_by(AuditLog.occurred_at.desc())
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+    out: dict = {
+        "configured": media_sync.configured(settings),
+        "interval_hours": settings.media_sync_interval_hours,
+        "last": None
+        if last is None
+        else {
+            "at": last.occurred_at.isoformat(),
+            "outcome": last.outcome,
+            "id": last.target_id,
+            "details": last.details,
+        },
+        "snapshots": None,
+        "error": None,
+    }
+    if out["configured"]:
+        try:
+            client = media_sync.client_from(settings)
+            out["snapshots"] = (await within(client.list_snapshots(), client.url))[:20]
+        except Exception as exc:  # noqa: BLE001 - media plat of fout: tonen, niet falen
+            out["error"] = getattr(exc, "message", None) or str(exc) or type(exc).__name__
+    return out
+
+
+@router.post("/push", summary="Nu een snapshot naar media sturen")
+async def push(p: CurrentPrincipal, db: DbSession, settings: SettingsDep) -> dict:
+    _admin(p)
+    return await media_sync.push(db, settings, p.actor)
+
+
+class RestoreIn(BaseModel):
+    snapshot: str = Field("latest", max_length=64, description="Id van de snapshot op media, of 'latest'")
+    confirm: str = Field(description="Typ TERUGZETTEN")
+
+
+@router.post("/restore", summary="Snapshot van media terugzetten in deze (lege) VaultX")
+async def restore(body: RestoreIn, p: CurrentPrincipal, db: DbSession, settings: SettingsDep) -> dict:
+    _admin(p)
+    if body.confirm != "TERUGZETTEN":
+        raise InvalidOperationError("Typ TERUGZETTEN om te bevestigen")
+    blob = await media_sync.client_from(settings).get_snapshot(body.snapshot)
+    payload = media_sync.open_blob(blob, settings.media_sync_passphrase.get_secret_value())  # type: ignore[union-attr]
+    return {"restored": await media_sync.restore(db, settings, payload, p.actor)}
+
+
+@router.get("/viewer", response_class=HTMLResponse, summary="De viewer die op media staat (om te testen)")
+async def viewer(p: CurrentPrincipal) -> HTMLResponse:
+    _admin(p)
+    return HTMLResponse(
+        media_sync.viewer_html(),
+        headers={
+            "Content-Disposition": 'attachment; filename="vaultx-viewer.html"',
+        },
+    )

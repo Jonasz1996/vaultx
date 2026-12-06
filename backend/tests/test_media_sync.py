@@ -1,0 +1,147 @@
+"""Sync met media: versleutelde snapshot, push naar (nep-)media, viewer en terugzetten."""
+
+from __future__ import annotations
+
+import json
+
+import httpx
+import pytest
+from sqlalchemy import text
+
+from app.core.db import get_engine
+from app.services import media_sync
+from tests.test_notes import note, read
+from tests.test_vault import bearer, enroll, login_item
+
+PASSPHRASE = "lange-wachtzin-voor-media-42"
+
+
+class FakeMedia:
+    """Wat het media-project bouwt (docs/media-sync.md), in het geheugen."""
+
+    def __init__(self) -> None:
+        self.snapshots: dict[str, bytes] = {}
+        self.viewer: str | None = None
+        self.token = "media-token-1234567890"
+
+    def handler(self, request: httpx.Request) -> httpx.Response:
+        if request.headers.get("authorization") != f"Bearer {self.token}":
+            return httpx.Response(401, json={"detail": "token"})
+        path = request.url.path.removeprefix("/api/vaultx-sync/v1")
+        if request.method == "PUT" and path.startswith("/snapshots/"):
+            self.snapshots[path.split("/")[-1]] = request.content
+            return httpx.Response(201, json={"id": path.split("/")[-1], "size": len(request.content)})
+        if request.method == "PUT" and path == "/viewer":
+            self.viewer = request.content.decode()
+            return httpx.Response(204)
+        if request.method == "GET" and path == "/snapshots":
+            listing = [{"id": k, "size": len(v)} for k, v in sorted(self.snapshots.items())]
+            return httpx.Response(200, json={"snapshots": listing[::-1]})
+        if request.method == "GET" and path.startswith("/snapshots/"):
+            sid = path.split("/")[-1]
+            if sid == "latest":
+                sid = max(self.snapshots)
+            return httpx.Response(200, content=self.snapshots[sid])
+        return httpx.Response(404)
+
+
+@pytest.fixture
+async def media(monkeypatch, admin):
+    fake = FakeMedia()
+    values = {
+        "media_sync_url": "https://media.example.org",
+        "media_sync_token": fake.token,
+        "media_sync_passphrase": PASSPHRASE,
+    }
+    r = await admin.request(
+        "PUT", "/api/v1/integrations", json={"values": values}, headers=admin.mutating_headers()
+    )
+    assert r.status_code == 200, r.text
+    original = media_sync.client_from
+    monkeypatch.setattr(
+        media_sync, "client_from", lambda s, transport=None: original(s, httpx.MockTransport(fake.handler))
+    )
+    return fake
+
+
+def test_seal_and_open_roundtrip_and_wrong_passphrase():
+    payload = {
+        "format": "vaultx-snapshot",
+        "created_at": "2026-12-06T12:00:00+00:00",
+        "instance": "https://vaultx.example.org",
+        "vaultx_version": "0.7.0",
+        "schema": "0043",
+        "tables": {"vault_accounts": [{"x": 1}], "vault_notes": []},
+    }
+    blob, header = media_sync.seal(payload, PASSPHRASE)
+    assert blob.startswith(b"VXSNAP1\n") and header["users"] == 1
+    assert b"vaultx.example.org" in blob  # kop is leesbaar (metadata), de rest niet
+    assert media_sync.open_blob(blob, PASSPHRASE)["tables"] == payload["tables"]
+    with pytest.raises(media_sync.MediaSyncError):
+        media_sync.open_blob(blob, "verkeerde-wachtzin-123")
+    # De kop is additional data: wie hem wijzigt, breekt de snapshot.
+    tampered = blob.replace(b'"users":1', b'"users":9')
+    with pytest.raises(media_sync.MediaSyncError):
+        media_sync.open_blob(tampered, PASSPHRASE)
+    with pytest.raises(media_sync.MediaSyncError):
+        media_sync.seal(payload, "kort")
+
+
+async def test_push_status_and_restore_into_empty_vault(admin, make_client, media):
+    c = await make_client()
+    account = await enroll(c, "jonas")
+    headers = await bearer(c, account)
+    item = login_item(account, "Grafana", "admin", "geheim-123")
+    r = await c.post("/api/ciphers", json=item, headers=headers)
+    assert r.status_code == 200, r.text
+    r = await c.post_json("/api/v1/me/notes", note(account, "Runbook", "# Herstel"))
+    assert r.status_code == 201, r.text
+
+    r = await admin.post_json("/api/v1/media-sync/push", {})
+    assert r.status_code == 200, r.text
+    assert r.json()["items"] == 1 and r.json()["notes"] == 1
+    assert len(media.snapshots) == 1
+    blob = next(iter(media.snapshots.values()))
+    assert b"geheim-123" not in blob and b"Runbook" not in blob
+    assert media.viewer and "/*__ARGON2__*/" not in media.viewer and "hashwasm" in media.viewer
+
+    r = await admin.get("/api/v1/media-sync/status")
+    assert r.json()["configured"] and r.json()["last"]["outcome"] == "success"
+    assert len(r.json()["snapshots"]) == 1
+
+    # Terugzetten weigert zolang er kluizen zijn.
+    r = await admin.post_json("/api/v1/media-sync/restore", {"confirm": "TERUGZETTEN"})
+    assert r.status_code == 422 and "lege kluis" in r.text
+
+    # "Nieuwe" VaultX: kluizen weg (gebruikers blijven, zoals na een eerste login via Authentik).
+    async with get_engine().begin() as conn:
+        await conn.execute(text("SET LOCAL session_replication_role = replica"))
+        await conn.execute(text("TRUNCATE vault_accounts, vault_ciphers, vault_notes, vault_folders CASCADE"))
+    r = await admin.post_json("/api/v1/media-sync/restore", {"confirm": "nee"})
+    assert r.status_code == 422
+    r = await admin.post_json("/api/v1/media-sync/restore", {"confirm": "TERUGZETTEN"})
+    assert r.status_code == 200, r.text
+    assert r.json()["restored"]["vault_ciphers"] == 1
+
+    # Dezelfde master password opent alles weer, ook in de Bitwarden-API.
+    app = await make_client()
+    headers = await bearer(app, account, "na-herstel")
+    sync = (await app.get("/api/sync", headers=headers)).json()
+    assert [account.dec(x["name"]) for x in sync["ciphers"]] == ["Grafana"]
+    notes = (await c.get("/api/v1/me/notes")).json()
+    assert [read(account, n)["title"] for n in notes] == ["Runbook"]
+
+
+async def test_not_configured_and_admin_only(admin, make_client):
+    r = await admin.post_json("/api/v1/media-sync/push", {})
+    assert r.status_code == 422 and "niet ingesteld" in r.text
+    c = await make_client()
+    await c.login("bob")
+    assert (await c.post_json("/api/v1/media-sync/push", {})).status_code == 403
+
+
+def test_viewer_is_self_contained():
+    html = media_sync.viewer_html()
+    assert "<script>/*__ARGON2__*/</script>" not in html
+    assert "vaultx-snapshot-url" in html
+    assert json.dumps("VXSNAP1")[1:-1] in html
