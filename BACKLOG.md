@@ -26,7 +26,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
     "forward-auth weghalen" (dry-run, journaal).
 72. [x] (#166) **Media-sync in de Integraties-kaart**: leeftijd van de laatste snapshot met een badge
     (op tijd / achter / mislukt) uit de nieuwe `health`, en de laatste fout voluit.
-73. [ ] **E2E voor terugzetten vanuit media**: nep-media in het e2e-script, terugzetten via de
+73. [x] (#175, vond ook een bug: de bevestiging na het terugzetten verdween meteen) **E2E voor terugzetten vanuit media**: nep-media in het e2e-script, terugzetten via de
     webinterface in een lege VaultX, daarna inloggen in de kluis.
 74. [x] (#167) **Plugins-pagina linkt naar instellingen**: bij een plugin met een groep op *Integraties*
     (media, HIBP, Authentik) een link "Instellen", en bij een plugin met een pagina een link "Openen".

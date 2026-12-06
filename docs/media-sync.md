@@ -66,6 +66,9 @@ Daarna log je in met hetzelfde e-mailadres en master password; de Bitwarden-apps
 opnieuw. Tweestapsverificatie van de kluis werkt enkel als de nieuwe VaultX dezelfde
 `VAULTX_SECRET_KEY` heeft; anders eerst `python -m app.cli reset-vault-2fa <e-mail>`.
 
+De hele weg (snapshot van VaultX A, lege VaultX B, terugzetten in de webinterface, kluis weer open)
+draait in CI als `e2e/media_restore_e2e.py`, met een nep-media die het protocol hieronder volgt.
+
 Een snapshot als bestand bewaren zonder media: `python -m app.cli media-push --no-upload --out
 /root/vaultx.vxsnap`.
 

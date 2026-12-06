@@ -496,6 +496,11 @@ jobs:
       - name: Viewer van de media-snapshot in Chromium (wachtzin, master password, item, notitie, bijlage)
         if: matrix.group == 'notities'
         run: e2e/run.sh e2e/media_viewer_e2e.py notes-shots/media
+      - name: Terugzetten vanuit media in Chromium (snapshot van VaultX A, lege VaultX B, kluis weer open)
+        if: matrix.group == 'notities'
+        env:
+          VAULTX_DATABASE_URL: postgresql+psycopg://vaultx:vaultx@localhost:5432/vaultx_e2e
+        run: e2e/run.sh e2e/media_restore_e2e.py notes-shots/media-restore
       - name: Obsidian-plugin VaultX Sync (unit-tests en bouwen)
         if: matrix.group == 'notities'
         working-directory: obsidian-plugin

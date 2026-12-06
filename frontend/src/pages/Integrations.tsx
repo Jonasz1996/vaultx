@@ -406,24 +406,35 @@ function MediaHealth({ h }: { h: NonNullable<MediaStatus["health"]> }) {
 }
 
 /** Terugzetten vanuit media: enkel in een lege VaultX, met TERUGZETTEN als bevestiging. */
-function MediaRestore({ snapshots }: { snapshots: { id: string; size: number }[] }) {
+function MediaRestored({ r }: { r: Record<string, number> }) {
+  return (
+    <p className="small" role="status">
+      <Badge tone="good">teruggezet</Badge> {r.vault_accounts ?? 0} kluis(en), {r.vault_ciphers ?? 0} item(s),{" "}
+      {r.vault_notes ?? 0} notitie(s). Log opnieuw in op je kluis met je master password.
+    </p>
+  );
+}
+
+function MediaRestore({
+  snapshots,
+  onDone,
+}: {
+  snapshots: { id: string; size: number }[];
+  onDone: (restored: Record<string, number>) => void;
+}) {
   const qc = useQueryClient();
   const [snapshot, setSnapshot] = useState(snapshots[0]?.id ?? "latest");
   const [confirm, setConfirm] = useState("");
   const restore = useMutation({
     mutationFn: () =>
       api.post<{ restored: Record<string, number> }>("/api/v1/media-sync/restore", { snapshot, confirm }),
-    onSuccess: () => void qc.invalidateQueries(),
+    // Eerst het resultaat bewaren in de kaart: na het verversen is de VaultX niet meer leeg en
+    // verdwijnt dit blok (anders zag je de bevestiging nooit).
+    onSuccess: (d) => {
+      onDone(d.restored);
+      void qc.invalidateQueries();
+    },
   });
-  if (restore.data) {
-    const r = restore.data.restored;
-    return (
-      <p className="small">
-        <Badge tone="good">teruggezet</Badge> {r.vault_accounts ?? 0} kluis(en), {r.vault_ciphers ?? 0} item(s),{" "}
-        {r.vault_notes ?? 0} notitie(s). Log opnieuw in op je kluis met je master password.
-      </p>
-    );
-  }
   return (
     <details className="media-restore">
       <summary>Terugzetten in deze VaultX…</summary>
@@ -460,6 +471,7 @@ function MediaRestore({ snapshots }: { snapshots: { id: string; size: number }[]
 /** Sync met media: laatste snapshot, nu versturen en de viewer om te testen. */
 function MediaSyncCard() {
   const qc = useQueryClient();
+  const [restored, setRestored] = useState<Record<string, number> | null>(null);
   const q = useQuery({
     queryKey: ["media-sync"],
     queryFn: () => api.get<MediaStatus>("/api/v1/media-sync/status"),
@@ -491,7 +503,13 @@ function MediaSyncCard() {
           {s.health && <MediaHealth h={s.health} />}
           {s.error && <p className="small"><Badge tone="warn">media</Badge> {s.error}</p>}
           {s.snapshots && <p className="muted small">{s.snapshots.length} snapshot(s) op media, nieuwste {s.snapshots[0]?.id ?? "-"}.</p>}
-          {s.restorable && s.snapshots && s.snapshots.length > 0 && <MediaRestore snapshots={s.snapshots} />}
+          {restored ? (
+            <MediaRestored r={restored} />
+          ) : (
+            s.restorable &&
+            s.snapshots &&
+            s.snapshots.length > 0 && <MediaRestore snapshots={s.snapshots} onDone={setRestored} />
+          )}
           <ErrorBox error={push.error} />
           <div className="row">
             <button className="btn" disabled={push.isPending} onClick={() => push.mutate()}>
