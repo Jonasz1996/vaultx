@@ -6,6 +6,7 @@ import { api } from "../api/client";
 import type { VaultStatus, WebAuthnOptions } from "../api/types";
 import { Badge, Card, Empty, ErrorBox, Loading, PageHeader, Stat } from "../components/ui";
 import { DeviceUnlockCard } from "../components/deviceUnlock";
+import { usePluginOn } from "../api/hooks";
 import { FillInsightCard } from "../components/fillInsights";
 import { LogoutEverywhereCard } from "../components/logoutEverywhere";
 import { VaultNotices } from "../components/vaultNotices";
@@ -139,6 +140,7 @@ function Enroll({ s, onDone }: { s: VaultStatus; onDone: () => void }) {
 }
 
 function Enrolled({ s, onChange }: { s: VaultStatus; onChange: () => void }) {
+  const invullerOn = usePluginOn("invuller");
   const [showRevoked, setShowRevoked] = useState(false);
   const revoke = useMutation({
     mutationFn: (id: string) => api.post(`${BASE}/devices/${id}/revoke`),
@@ -240,7 +242,7 @@ function Enrolled({ s, onChange }: { s: VaultStatus; onChange: () => void }) {
       <DeviceUnlockCard />
       <LogoutEverywhereCard />
       <ApiKeyCard s={s} />
-      <FillInsightCard />
+      {invullerOn && <FillInsightCard />}
       <Card title="Details">
         <dl className="kv">
           <dt>Login</dt>

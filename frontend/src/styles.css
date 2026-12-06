@@ -706,3 +706,8 @@ textarea.mono { width: 100%; box-sizing: border-box; }
 .wv-app-list { list-style: none; margin: 0 0 12px; padding: 0; }
 .wv-app-row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--border); }
 .wv-app-row > div:first-child { min-width: 0; overflow-wrap: anywhere; }
+
+/* Instellingen > Plugins */
+.plugin-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.75rem; }
+.plugin-row { border-bottom: 1px solid var(--border, #e5e7eb); padding-bottom: 0.5rem; }
+.plugin-row p { margin: 0.25rem 0 0 1.75rem; }

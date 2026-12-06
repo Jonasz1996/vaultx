@@ -291,7 +291,10 @@ class IntegrationRefreshMiddleware:
 
     async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
         if scope["type"] == "http":
+            from app import plugins
             from app.core.config import get_settings
 
-            await refresh(get_settings())
+            settings = get_settings()
+            await refresh(settings)
+            await plugins.refresh(settings)
         await self.app(scope, receive, send)

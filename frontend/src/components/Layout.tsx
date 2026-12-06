@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { Link, NavLink, Outlet } from "react-router";
 import { logout } from "../api/client";
-import { useMe } from "../api/hooks";
+import { PAGE_PLUGIN, pluginOn, useMe, usePlugins } from "../api/hooks";
 import { userLabel } from "../format";
 import { VaultKeyProvider } from "../notes/session";
 import { WebVaultProvider } from "../vault/webSession";
@@ -24,10 +24,12 @@ const nav = [
   { to: "/audit", label: "Audit" },
   { to: "/config-exports", label: "Config-back-up", adminOnly: true },
   { to: "/instellingen/integraties", label: "Integraties", adminOnly: true },
+  { to: "/instellingen/plugins", label: "Plugins", adminOnly: true },
 ];
 
 export function Layout() {
   const { data: me } = useMe();
+  const { data: plugins } = usePlugins();
   return (
     <div className="shell">
       <aside className="sidebar" aria-label="Hoofdmenu">
@@ -38,7 +40,7 @@ export function Layout() {
         </div>
         <nav aria-label="Pagina's">
           {nav
-            .filter((n) => !n.adminOnly || me?.is_admin)
+            .filter((n) => (!n.adminOnly || me?.is_admin) && pluginOn(plugins?.enabled, PAGE_PLUGIN[n.to]))
             .map((n) => (
               <NavLink key={n.to} to={n.to} end={n.end}>
                 {n.label}

@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, Request, Response
 from pydantic import Field
 from starlette.datastructures import UploadFile as StarletteUploadFile
 
+from app import plugins
 from app.api.bitwarden.deps import BitwardenRoute, Caller, vault_enabled
 from app.api.deps import DbSession, MetaDep, SettingsDep
 from app.core.errors import InvalidOperationError
@@ -34,7 +35,7 @@ router = APIRouter(
     prefix="/api",
     tags=["bitwarden-sends"],
     route_class=BitwardenRoute,
-    dependencies=[Depends(vault_enabled)],
+    dependencies=[Depends(vault_enabled), Depends(plugins.require("sends"))],
 )
 
 

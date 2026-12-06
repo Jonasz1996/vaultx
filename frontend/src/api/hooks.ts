@@ -27,3 +27,40 @@ export function canManageTeam(me: Me | undefined, orgId: string, teamId: string)
     !!me?.memberships.some((m) => m.team_id === teamId && m.role === "maintainer")
   );
 }
+
+/** Welke plugins aan staan (Instellingen > Plugins). Zolang het antwoord er niet is: alles aan. */
+export function usePlugins() {
+  return useQuery({
+    queryKey: ["plugins"],
+    queryFn: () => api.get<{ enabled: string[] }>("/api/v1/plugins"),
+    retry: false,
+    staleTime: 60_000,
+  });
+}
+
+/** Menu-pad naar plugin; een pad zonder plugin hoort bij de kern. */
+export const PAGE_PLUGIN: Record<string, string> = {
+  "/notes": "notities",
+  "/links": "links",
+  "/catalog": "npm",
+  "/npm": "npm",
+  "/sso": "sso-migratie",
+  "/toegang": "authentik",
+  "/mijn-apps": "authentik",
+  "/config-exports": "config-backup",
+};
+
+export function pluginOn(enabled: string[] | undefined, key: string | undefined): boolean {
+  return !key || !enabled || enabled.includes(key);
+}
+
+/**
+ * Staat deze plugin aan? Pas "ja" als de lijst geladen is, zodat een uitgezette plugin geen
+ * aanvraag naar zijn API doet (die antwoordt dan 404). Kan de lijst niet laden (oudere server),
+ * dan geldt alles als aan.
+ */
+export function usePluginOn(key: string): boolean {
+  const { data, isError } = usePlugins();
+  if (isError) return true;
+  return data !== undefined && pluginOn(data.enabled, key);
+}

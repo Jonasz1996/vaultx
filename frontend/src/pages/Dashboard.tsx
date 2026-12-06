@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { api } from "../api/client";
-import { useMe } from "../api/hooks";
+import { useMe, usePluginOn } from "../api/hooks";
 import type { Application, Dashboard } from "../api/types";
 import { AuditTable } from "../components/AuditTable";
 import { AuthentikEventsCard } from "../components/authentikEvents";
@@ -15,7 +15,13 @@ export function DashboardPage() {
     queryKey: ["dashboard"],
     queryFn: () => api.get<Dashboard>("/api/v1/dashboard"),
   });
-  const catalog = useQuery({ queryKey: ["catalog", "", ""], queryFn: () => api.get<Application[]>("/api/v1/catalog") });
+  const npmOn = usePluginOn("npm");
+  const authentikOn = usePluginOn("authentik");
+  const catalog = useQuery({
+    queryKey: ["catalog", "", ""],
+    queryFn: () => api.get<Application[]>("/api/v1/catalog"),
+    enabled: npmOn,
+  });
   if (isLoading) return <Loading />;
   if (error || !data) return <ErrorBox error={error} />;
   const orgs = me?.memberships.filter((m) => m.team_id === null) ?? [];
@@ -62,7 +68,7 @@ export function DashboardPage() {
           ))}
         </div>
       )}
-      {me?.is_admin && <AuthentikEventsCard />}
+      {me?.is_admin && authentikOn && <AuthentikEventsCard />}
       {apps.length > 0 && (
         <Card
           title={`Catalogus: aandacht nodig (${attention.length})`}

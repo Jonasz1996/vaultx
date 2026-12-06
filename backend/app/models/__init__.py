@@ -24,6 +24,7 @@ from app.models.links import Link, LinkArchive, LinkCollection, LinkTag, link_ta
 from app.models.membership import Membership, MembershipSource, OrgRole, TeamRole
 from app.models.notes import VaultNote, VaultNoteFile, VaultNoteVersion
 from app.models.organization import Organization, Team
+from app.models.plugin import PluginState
 from app.models.session import OidcLogoutToken, UserSession
 from app.models.sso_migration import SsoMethod, SsoMigration, SsoStatus
 from app.models.user import User
@@ -49,6 +50,7 @@ from app.models.vault_send import VaultSend
 from app.models.webauthn import WebAuthnCredential
 
 __all__ = [
+    "PluginState",
     "IntegrationSetting",
     "VaultAppMark",
     "AccountResetRequest",

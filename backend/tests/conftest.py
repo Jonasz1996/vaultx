@@ -66,7 +66,7 @@ from app.services.oidc import OIDCProvider  # noqa: E402
 
 TABLES = (
     "access_requests, config_exports, ldap_setups, sso_migrations, app_logins, authentik_protections, "
-    "npm_changes, inventory_apps, user_identities, integration_settings, "
+    "npm_changes, inventory_apps, user_identities, integration_settings, plugin_states, "
     "vault_ciphers, vault_folders, vault_devices, vault_accounts, "
     "npm_hosts, npm_connections, applications, "
     "user_sessions, memberships, teams, organizations, users, audit_logs, audit_checkpoints"
@@ -97,6 +97,9 @@ async def clean_db(migrated_db: None):
     from app.services import integrations
 
     integrations._apply(get_settings(), {})
+    from app import plugins
+
+    plugins.reset_cache()
 
 
 @pytest.fixture(scope="session")

@@ -122,7 +122,10 @@ async def run_monitor(settings: Settings, factory: ConnectionFactory | None = No
     await asyncio.sleep(min(45, period))  # laat de app eerst opstarten
     while True:
         try:
-            await check_due_outposts(settings, factory)
+            from app import plugins
+
+            if not await plugins.skip_round("ldap", settings):
+                await check_due_outposts(settings, factory)
         except Exception:
             log.exception("LDAP-bewaking: ronde mislukt")
         await asyncio.sleep(period)
