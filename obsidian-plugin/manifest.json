@@ -1,0 +1,9 @@
+{
+  "id": "vaultx-sync",
+  "name": "VaultX Sync",
+  "version": "0.1.0",
+  "minAppVersion": "1.5.0",
+  "description": "Synchroniseert deze Obsidian-kluis end-to-end versleuteld met de notities in je eigen VaultX-server.",
+  "author": "VaultX",
+  "isDesktopOnly": false
+}

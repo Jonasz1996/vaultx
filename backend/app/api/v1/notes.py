@@ -1,9 +1,10 @@
+from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Header, Request, Response, status
+from fastapi import APIRouter, Depends, Header, Request, Response, status
 from fastapi.responses import JSONResponse
 
-from app.api.deps import CurrentPrincipal, DbSession, SettingsDep
+from app.api.deps import DbSession, MetaDep, OIDCDep, SettingsDep, current_principal
 from app.core.config import Settings
 from app.core.errors import InvalidOperationError, NotFoundError, VaultXError
 from app.schemas.notes import (
@@ -16,8 +17,28 @@ from app.schemas.notes import (
     NoteVersionOut,
 )
 from app.services.notes import ENC_FILE_HEADER, NotesService, StaleNoteError
+from app.services.principal import Principal
+from app.services.vault_auth import VaultAuthError, VaultAuthService, VaultCaller
 
 router = APIRouter(prefix="/me/notes", tags=["notes"])
+
+
+async def notes_caller(
+    request: Request, db: DbSession, settings: SettingsDep, oidc: OIDCDep, meta: MetaDep
+) -> Principal | VaultCaller:
+    """De webinterface (sessie of Authentik-token) of een kluisclient met een VaultX-access-token
+    van /identity/connect/token, zoals de Obsidian-plugin VaultX Sync. Die laatste logt in zoals de
+    Bitwarden-apps (master password, tweede stap, apparaat) en ziet hier enkel zijn eigen notities."""
+    authz = request.headers.get("authorization", "")
+    if authz.lower().startswith("bearer "):
+        try:
+            return await VaultAuthService(db, settings).authenticate(authz[7:].strip(), meta)
+        except VaultAuthError:
+            pass  # geen kluistoken: dan een Authentik-token (of fout) via de gewone weg
+    return await current_principal(request, db, settings, oidc, meta)
+
+
+CurrentPrincipal = Annotated[Principal | VaultCaller, Depends(notes_caller)]
 
 
 def _enabled(settings: Settings) -> None:
