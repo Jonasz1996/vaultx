@@ -49,6 +49,7 @@ import {
 } from "../notes/panels";
 import { AUTO_LOCK_MINUTES, useVaultKey } from "../notes/session";
 import { useNotesStore, type NoteVersion } from "../notes/store";
+import { runDataview } from "../notes/dataview";
 import { allTasks, appendTask, runQuery, taskLine, toggleTaskAt, type Task } from "../notes/tasks";
 import { TasksView } from "../notes/TasksView";
 import { ObsidianDialog } from "../notes/ObsidianDialog";
@@ -197,6 +198,7 @@ function Workspace({ userKey }: { userKey: UserKey }) {
   const [menu, setMenu] = useState(false);
   const [obsidian, setObsidian] = useState(false);
   const obsidianOn = usePluginOn("obsidian-sync");
+  const dataviewOn = usePluginOn("dataview");
   const [toast, setToast] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [importPlan, setImportPlan] = useState<ImportPlan | null>(null);
@@ -232,10 +234,11 @@ function Workspace({ userKey }: { userKey: UserKey }) {
       files: { find: findFile, dataUrl, request: requestFile, broken: brokenFile },
       diagrams: { get: getDiagram, request: requestDiagram },
       tasks: (source: string) => runQuery(tasksRef.current, source, isoDate()),
+      dataview: dataviewOn ? (source: string) => runDataview(source, index) : undefined,
     }),
     // filesLoaded, diagramsDrawn en extrasReady: opnieuw renderen zodra een afbeelding, diagram of
     // wiskunde en code-kleuren klaar zijn
-    [index, apps, findFile, dataUrl, requestFile, brokenFile, filesLoaded, getDiagram, requestDiagram, diagramsDrawn, extrasReady],
+    [index, apps, findFile, dataUrl, requestFile, brokenFile, filesLoaded, getDiagram, requestDiagram, diagramsDrawn, extrasReady, dataviewOn],
   );
 
   const flash = useCallback((msg: string) => {

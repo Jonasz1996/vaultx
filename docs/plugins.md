@@ -27,6 +27,7 @@ uitzet bij *Instellingen > Plugins* (menu *Plugins*, enkel voor instantiebeheerd
 | `wachtwoordgezondheid` | Wachtwoordgezondheid | Zwak, hergebruikt, gelekt (HIBP) | |
 | `rotatie` | Wachtwoorden roteren | Via de API van Proxmox, NPM, OPNsense | |
 | `notities` | Notities | Versleutelde notities zoals Obsidian | |
+| `dataview` | Dataview-lite | ```` ```dataview ````-blokken (LIST, TABLE) alleen-lezen in Notities | `notities` |
 | `links` | Links | Bladwijzers en archief zoals Linkwarden | |
 | `obsidian-sync` | Obsidian (VaultX Sync) | Plugin downloaden, VaultX Sync-tokens op de notitie-API | `notities` |
 | `config-backup` | Config-back-up | Nachtelijke export van NPM- en Authentik-config | |
