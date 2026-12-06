@@ -2,13 +2,43 @@
 // webinterface, zie vite.config.ts) en de stappen om hem in een Obsidian-kluis te zetten.
 
 import { useQuery } from "@tanstack/react-query";
-import { Modal } from "../components/ui";
+import { api } from "../api/client";
+import { Badge, Modal } from "../components/ui";
+import { relative } from "../format";
 
 const BASE = "/obsidian/vaultx-sync";
 
 interface Manifest {
   version: string;
   minAppVersion?: string;
+}
+
+interface SyncDevice {
+  id: string;
+  name: string;
+  client_version: string;
+  last_seen_at: string;
+}
+
+/** -1, 0 of 1 voor versies als 0.2.0 (een achtervoegsel zoals -beta telt als ouder dan zonder). */
+export function compareVersions(a: string, b: string): number {
+  const parse = (v: string) => {
+    const [core, pre = ""] = v.split(/-(.*)/s, 2);
+    return {
+      nums: core.split(".").map((n) => Number.parseInt(n, 10) || 0),
+      pre,
+    };
+  };
+  const x = parse(a);
+  const y = parse(b);
+  for (let i = 0; i < Math.max(x.nums.length, y.nums.length); i++) {
+    const d = (x.nums[i] ?? 0) - (y.nums[i] ?? 0);
+    if (d) return d < 0 ? -1 : 1;
+  }
+  if (x.pre === y.pre) return 0;
+  if (!x.pre) return 1;
+  if (!y.pre) return -1;
+  return x.pre < y.pre ? -1 : 1;
 }
 
 export function ObsidianDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -25,6 +55,13 @@ export function ObsidianDialog({ open, onClose }: { open: boolean; onClose: () =
     retry: false,
     staleTime: 300_000,
   });
+  const devices = useQuery({
+    queryKey: ["obsidian-sync-devices"],
+    queryFn: () => api.get<SyncDevice[]>("/api/v1/me/notes/sync-devices"),
+    enabled: open,
+    retry: false,
+  });
+  const latest = manifest.data?.version;
   return (
     <Modal title="Obsidian: VaultX Sync" open={open} onClose={onClose}>
       <p>
@@ -58,6 +95,45 @@ export function ObsidianDialog({ open, onClose }: { open: boolean; onClose: () =
         </li>
         <li>Ontgrendelen met je master password (en je authenticator-code als je kluis die vraagt).</li>
       </ol>
+      <h3>Je toestellen</h3>
+      {devices.data && devices.data.length > 0 ? (
+        <div className="table-wrap">
+          <table className="small">
+            <thead>
+              <tr>
+                <th scope="col">Toestel</th>
+                <th scope="col">Versie</th>
+                <th scope="col">Laatst gezien</th>
+              </tr>
+            </thead>
+            <tbody>
+              {devices.data.map((d) => (
+                <tr key={d.id}>
+                  <td>{d.name}</td>
+                  <td>
+                    <code>{d.client_version}</code>{" "}
+                    {latest &&
+                      (compareVersions(d.client_version, latest) < 0 ? (
+                        <Badge tone="warn" title={`Versie ${latest} staat klaar om te downloaden`}>
+                          nieuwere versie: {latest}
+                        </Badge>
+                      ) : (
+                        <Badge tone="good">bijgewerkt</Badge>
+                      ))}
+                  </td>
+                  <td>{relative(d.last_seen_at)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p className="muted small">
+          {devices.isError
+            ? "Kon de toestellen niet ophalen."
+            : "Nog geen toestel met VaultX Sync 0.2.0 of nieuwer gezien. Oudere versies melden hun versie niet."}
+        </p>
+      )}
       <p className="muted small">
         Meer uitleg: <code>docs/obsidian.md</code>. Een nieuwe versie installeer je door de twee bestanden te vervangen.
       </p>

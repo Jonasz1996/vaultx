@@ -341,3 +341,38 @@ async def test_obsidian_plugin_off_refuses_vault_tokens(admin, make_client):
     assert r.status_code == 200, r.text
     assert (await app.get("/api/v1/me/notes", headers=headers)).status_code == 401
     assert (await web.get("/api/v1/me/notes")).status_code == 200
+
+
+async def test_sync_devices_show_vaultx_sync_version(admin, make_client):
+    """Backlog 76: VaultX Sync meldt zijn versie; Notities > Obsidian toont per toestel welke versie."""
+    web = await make_client()
+    account = await enroll(web, "obs-versie")
+    app = await make_client()
+    headers = await bearer(app, account, "obsidian-laptop")
+    # Zonder header (of met rommel) wordt niets bewaard.
+    assert (await app.get("/api/v1/me/notes", headers=headers)).status_code == 200
+    bad = {**headers, "X-VaultX-Sync-Version": "<script>"}
+    assert (await app.get("/api/v1/me/notes", headers=bad)).status_code == 200
+    assert (await web.get("/api/v1/me/notes/sync-devices")).json() == []
+
+    v1 = {**headers, "X-VaultX-Sync-Version": "0.1.0"}
+    assert (await app.get("/api/v1/me/notes", headers=v1)).status_code == 200
+    r = await web.get("/api/v1/me/notes/sync-devices")
+    assert r.status_code == 200, r.text
+    assert [(d["name"], d["client_version"]) for d in r.json()] == [("linux", "0.1.0")]
+    # Nieuwere versie overschrijft; het token zelf mag de lijst ook lezen.
+    v2 = {**headers, "X-VaultX-Sync-Version": "0.2.0"}
+    r = await app.get("/api/v1/me/notes/sync-devices", headers=v2)
+    assert [d["client_version"] for d in r.json()] == ["0.2.0"]
+
+    # Een ander account ziet dit toestel niet.
+    other = await make_client()
+    await enroll(other, "obs-ander")
+    assert (await other.get("/api/v1/me/notes/sync-devices")).json() == []
+
+    # Plugin uit: 404.
+    r = await admin.request(
+        "PUT", "/api/v1/plugins", json={"changes": {"obsidian-sync": False}}, headers=admin.mutating_headers()
+    )
+    assert r.status_code == 200, r.text
+    assert (await web.get("/api/v1/me/notes/sync-devices")).status_code == 404

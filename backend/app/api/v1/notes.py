@@ -1,13 +1,16 @@
+import re
 from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Request, Response, status
 from fastapi.responses import JSONResponse
+from sqlalchemy import select
 
 from app import plugins
 from app.api.deps import DbSession, MetaDep, OIDCDep, SettingsDep, current_principal
 from app.core.config import Settings
 from app.core.errors import InvalidOperationError, NotFoundError, VaultXError
+from app.models import VaultDevice
 from app.schemas.notes import (
     NoteCreate,
     NoteFileOut,
@@ -16,6 +19,7 @@ from app.schemas.notes import (
     NoteOut,
     NoteUpdate,
     NoteVersionOut,
+    SyncDeviceOut,
 )
 from app.services.notes import ENC_FILE_HEADER, NotesService, StaleNoteError
 from app.services.principal import Principal
@@ -33,10 +37,25 @@ async def notes_caller(
     authz = request.headers.get("authorization", "")
     if authz.lower().startswith("bearer ") and plugins.is_enabled("obsidian-sync", settings):
         try:
-            return await VaultAuthService(db, settings).authenticate(authz[7:].strip(), meta)
+            caller = await VaultAuthService(db, settings).authenticate(authz[7:].strip(), meta)
         except VaultAuthError:
             pass  # geen kluistoken: dan een Authentik-token (of fout) via de gewone weg
+        else:
+            await _note_client_version(db, caller, request.headers.get(SYNC_VERSION_HEADER))
+            return caller
     return await current_principal(request, db, settings, oidc, meta)
+
+
+SYNC_VERSION_HEADER = "X-VaultX-Sync-Version"
+_VERSION = re.compile(r"^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[0-9A-Za-z.-]{1,16})?$")
+
+
+async def _note_client_version(db, caller: VaultCaller, version: str | None) -> None:
+    """VaultX Sync meldt zijn versie bij elke aanvraag; enkel een wijziging wordt bewaard."""
+    if not version or not _VERSION.match(version) or caller.device.client_version == version:
+        return
+    caller.device.client_version = version
+    await db.commit()
 
 
 CurrentPrincipal = Annotated[Principal | VaultCaller, Depends(notes_caller)]
@@ -83,6 +102,26 @@ class FileTooLargeError(VaultXError):
 def _max_blob(settings: Settings) -> int:
     # Versleuteling voegt een kop en hoogstens één blok padding toe.
     return settings.vault_note_file_max_mb * MiB + ENC_FILE_HEADER + 16
+
+
+@router.get(
+    "/sync-devices",
+    response_model=list[SyncDeviceOut],
+    summary="Mijn toestellen met VaultX Sync (Obsidian) en hun versie",
+    dependencies=[Depends(plugins.require("obsidian-sync"))],
+)
+async def sync_devices(p: CurrentPrincipal, db: DbSession, settings: SettingsDep) -> list[SyncDeviceOut]:
+    _enabled(settings)
+    q = (
+        select(VaultDevice)
+        .where(
+            VaultDevice.user_id == p.user.id,
+            VaultDevice.revoked_at.is_(None),
+            VaultDevice.client_version.is_not(None),
+        )
+        .order_by(VaultDevice.last_seen_at.desc())
+    )
+    return [SyncDeviceOut.model_validate(d) for d in (await db.execute(q)).scalars()]
 
 
 @router.get("/files", response_model=NoteFilesOut, summary="Mijn bijlagen (namen versleuteld, zonder inhoud)")

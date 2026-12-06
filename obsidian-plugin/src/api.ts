@@ -164,6 +164,7 @@ export class VaultXRemote implements Remote {
     server: string,
     private session: Session,
     private refresh: (s: Session) => Promise<Session>,
+    private clientVersion?: string,
   ) {
     this.base = `${server.replace(/\/+$/, "")}/api/v1/me/notes`;
   }
@@ -173,7 +174,12 @@ export class VaultXRemote implements Remote {
       this.http({
         url: `${this.base}${path}`,
         method,
-        headers: { Authorization: `Bearer ${this.session.accessToken}`, ...headers },
+        headers: {
+          Authorization: `Bearer ${this.session.accessToken}`,
+          // VaultX toont per toestel welke versie van VaultX Sync het heeft.
+          ...(this.clientVersion ? { "X-VaultX-Sync-Version": this.clientVersion } : {}),
+          ...headers,
+        },
         body,
       });
     let r = await send();

@@ -234,7 +234,7 @@ export default class VaultXSync extends Plugin {
         this.session = fresh;
         this.settings.refreshToken = fresh.credentials.refreshToken;
         return fresh;
-      });
+      }, this.manifest.version);
       const pluginDir = `${this.app.vault.configDir}/plugins/${this.manifest.id}`;
       const { state, report } = await syncOnce(new ObsidianFs(this.app), remote, this.settings.state, {
         syncConfig: this.settings.syncConfig,

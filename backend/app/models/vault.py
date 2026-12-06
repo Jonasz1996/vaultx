@@ -131,6 +131,8 @@ class VaultDevice(Base):
     # "Onthoud mij" bij tweestapsverificatie: SHA-256 van het token dat de client bewaart.
     remember_token_hash: Mapped[str | None] = mapped_column(String(64))
     remember_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Versie van de client zoals die zich meldt (VaultX Sync: header X-VaultX-Sync-Version).
+    client_version: Mapped[str | None] = mapped_column(String(32))
 
 
 class VaultFolder(Base):

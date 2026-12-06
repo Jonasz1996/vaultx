@@ -67,3 +67,13 @@ class NoteFilesOut(BaseModel):
     used_bytes: int
     quota_bytes: int
     max_file_bytes: int
+
+
+class SyncDeviceOut(ORMModel):
+    """Een toestel met VaultX Sync: naam, versie van de plugin en laatst gezien."""
+
+    id: UUID
+    name: str
+    client_version: str
+    created_at: datetime
+    last_seen_at: datetime
