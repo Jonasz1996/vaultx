@@ -208,6 +208,20 @@ function dvCell(v: DvValue, ctx: RenderContext): string {
 function dataviewHtml(r: DvResult, ctx: RenderContext): string {
   if (r.error) return `<div class="dataview"><div class="small task-error">Dataview: ${esc(r.error)}</div></div>`;
   const link = (id: string, title: string) => `<a class="wikilink" data-note="${esc(id)}">${esc(title)}</a>`;
+  if (r.kind === "task") {
+    const groups = r.tasks ?? [];
+    const n = groups.reduce((a, g) => a + g.tasks.length, 0);
+    const item = (t: Task) => {
+      const done = t.status === "done" || t.status === "cancelled";
+      const due = t.due ? ` <span class="small muted">📅 ${esc(t.due)}</span>` : "";
+      const cls = t.status === "cancelled" ? " task-cancelled" : "";
+      return `<li class="task-list-item${cls}"><input type="checkbox" disabled${done ? " checked" : ""} aria-label="Taak (alleen lezen)"> ${esc(t.description)}${due}</li>`;
+    };
+    const body = groups
+      .map((g) => `<div class="dv-task-note">${link(g.note.id, g.note.title)}<ul class="contains-task-list">${g.tasks.map(item).join("")}</ul></div>`)
+      .join("");
+    return `<div class="dataview">${body}<div class="small muted">${n} ${n === 1 ? "taak" : "taken"}</div></div>`;
+  }
   const count = `<div class="small muted">${r.rows.length} ${r.rows.length === 1 ? "resultaat" : "resultaten"}</div>`;
   if (r.kind === "list") {
     const items = r.rows

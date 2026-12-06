@@ -3,9 +3,12 @@
 // [[notitie]] (notities die ernaar linken), met and/or en - of ! ervoor; WHERE met = != < > <= >=,
 // contains(veld, "x"), een kaal veld (waar) en and/or; SORT veld [ASC|DESC], ...; LIMIT n.
 // Velden: eigenschappen uit de frontmatter en file.name, file.folder, file.path, file.ctime,
-// file.mtime, file.tags, en inline velden `sleutel:: waarde`. TASK en DataviewJS bewust niet (gebruik ```tasks).
+// file.mtime, file.tags, en inline velden `sleutel:: waarde`. TASK (backlog 101) toont taken per
+// notitie, alleen lezen, met taakvelden completed, status, text, due, scheduled, start, completion,
+// created, priority en tags in WHERE en SORT (andere velden komen van de notitie). DataviewJS niet.
 
 import { maskCode, splitFrontmatter, type Note, type NoteIndex } from "./model";
+import { parseTasks, type Task } from "./tasks";
 
 export type DvValue = string | number | boolean | null | string[];
 
@@ -15,15 +18,17 @@ export interface DvColumn {
 }
 
 export interface DvResult {
-  kind: "list" | "table";
+  kind: "list" | "table" | "task";
   withoutId: boolean;
   columns: DvColumn[];
   rows: { note: Note; values: DvValue[] }[];
+  /** Enkel bij TASK: taken gegroepeerd per notitie, in de volgorde van SORT. */
+  tasks?: { note: Note; tasks: Task[] }[];
   error?: string;
 }
 
 interface Query {
-  kind: "list" | "table";
+  kind: "list" | "table" | "task";
   withoutId: boolean;
   columns: DvColumn[];
   from: string | null;
@@ -57,13 +62,10 @@ function splitTop(src: string, sep: string): string[] {
 export function parseQuery(source: string): Query {
   // Clausules mogen op één regel of op aparte regels staan.
   const text = source.replace(/\r/g, "").trim();
-  const head = /^(LIST|TABLE)\b\s*(WITHOUT\s+ID\b)?/i.exec(text);
-  if (!head) {
-    if (/^TASK\b/i.test(text)) throw new Error("TASK wordt niet ondersteund: gebruik een ```tasks-blok.");
-    throw new Error("Begin met LIST of TABLE.");
-  }
+  const head = /^(LIST|TABLE|TASK)\b\s*(WITHOUT\s+ID\b)?/i.exec(text);
+  if (!head) throw new Error("Begin met LIST, TABLE of TASK.");
   const q: Query = {
-    kind: head[1].toUpperCase() === "LIST" ? "list" : "table",
+    kind: head[1].toLowerCase() as Query["kind"],
     withoutId: Boolean(head[2]),
     columns: [],
     from: null,
@@ -89,6 +91,7 @@ export function parseQuery(source: string): Query {
         return m ? { field: m[1].trim(), label: m[2] } : { field: c, label: c };
       });
       if (q.kind === "list" && q.columns.length > 1) throw new Error("LIST toont hoogstens één veld.");
+      if (q.kind === "task" && q.columns.length) throw new Error("TASK toont geen velden: zet ze in WHERE of SORT.");
     } else if (key === "FROM") q.from = b;
     else if (key === "WHERE") q.where = b;
     else if (key === "SORT")
@@ -107,8 +110,42 @@ export function parseQuery(source: string): Query {
 
 // ---------------------------------------------------------------- velden
 
-function fieldOf(note: Note, index: NoteIndex, field: string): DvValue {
+const TASK_CHAR: Record<Task["status"], string> = { todo: " ", done: "x", doing: "/", cancelled: "-" };
+
+/** Taakvelden zoals Dataview ze noemt; undefined = geen taakveld (dan het veld van de notitie). */
+function taskField(t: Task, field: string): DvValue | undefined {
+  switch (field.toLowerCase()) {
+    case "completed":
+    case "checked":
+    case "fullycompleted":
+      return field.toLowerCase() === "checked" ? t.status !== "todo" : t.status === "done";
+    case "status":
+      return TASK_CHAR[t.status];
+    case "text":
+      return t.description;
+    case "due":
+    case "scheduled":
+    case "start":
+    case "created":
+      return t[field.toLowerCase() as "due"] ?? null;
+    case "completion":
+      return t.done ?? null;
+    case "priority":
+      return t.priority;
+    case "tags":
+      return t.tags.map((x) => `#${x}`);
+    case "line":
+      return t.line;
+  }
+  return undefined;
+}
+
+function fieldOf(note: Note, index: NoteIndex, field: string, task?: Task): DvValue {
   const f = field.trim();
+  if (task) {
+    const v = taskField(task, f);
+    if (v !== undefined) return v;
+  }
   const path = (note.folder ? `${note.folder}/` : "") + note.title;
   switch (f.toLowerCase()) {
     case "file.name":
@@ -166,9 +203,9 @@ function literal(src: string): DvValue | undefined {
   return undefined;
 }
 
-function valueOf(src: string, note: Note, index: NoteIndex): DvValue {
+function valueOf(src: string, note: Note, index: NoteIndex, task?: Task): DvValue {
   const lit = literal(src);
-  return lit === undefined ? fieldOf(note, index, src) : lit;
+  return lit === undefined ? fieldOf(note, index, src, task) : lit;
 }
 
 function compare(a: DvValue, b: DvValue): number {
@@ -187,13 +224,13 @@ function truthy(v: DvValue): boolean {
   return v !== null && v !== false && v !== "" && v !== 0;
 }
 
-function evalCond(src: string, note: Note, index: NoteIndex): boolean {
+function evalCond(src: string, note: Note, index: NoteIndex, task?: Task): boolean {
   const ors = splitWords(src, "or");
-  if (ors.length > 1) return ors.some((p) => evalCond(p, note, index));
+  if (ors.length > 1) return ors.some((p) => evalCond(p, note, index, task));
   const ands = splitWords(src, "and");
-  if (ands.length > 1) return ands.every((p) => evalCond(p, note, index));
+  if (ands.length > 1) return ands.every((p) => evalCond(p, note, index, task));
   let s = src.trim();
-  if (/^\(.*\)$/.test(s)) return evalCond(s.slice(1, -1), note, index);
+  if (/^\(.*\)$/.test(s)) return evalCond(s.slice(1, -1), note, index, task);
   let neg = false;
   if (s.startsWith("!")) {
     neg = true;
@@ -203,14 +240,16 @@ function evalCond(src: string, note: Note, index: NoteIndex): boolean {
   const fn = /^contains\(\s*(.+?)\s*,\s*(.+)\)$/i.exec(s);
   const op = /^(.+?)\s*(!=|>=|<=|=|>|<)\s*(.+)$/.exec(s);
   if (fn) {
-    const hay = valueOf(fn[1], note, index);
-    const needle = String(valueOf(fn[2], note, index) ?? "").toLowerCase();
+    const hay = valueOf(fn[1], note, index, task);
+    const needle = String(valueOf(fn[2], note, index, task) ?? "").toLowerCase();
     result = Array.isArray(hay)
       ? hay.some((x) => x.toLowerCase() === needle || x.toLowerCase() === `#${needle}`.replace(/^##/, "#"))
-      : String(hay ?? "").toLowerCase().includes(needle);
+      : String(hay ?? "")
+          .toLowerCase()
+          .includes(needle);
   } else if (op) {
-    const left = valueOf(op[1], note, index);
-    const right = valueOf(op[3], note, index);
+    const left = valueOf(op[1], note, index, task);
+    const right = valueOf(op[3], note, index, task);
     const c = compare(left, right);
     // Een ontbrekend veld is nooit groter of kleiner dan iets (enkel = null of != iets).
     const ordered = op[2] !== "=" && op[2] !== "!=";
@@ -218,7 +257,7 @@ function evalCond(src: string, note: Note, index: NoteIndex): boolean {
       ordered && (left === null || right === null)
         ? false
         : { "=": c === 0, "!=": c !== 0, ">": c > 0, "<": c < 0, ">=": c >= 0, "<=": c <= 0 }[op[2]]!;
-  } else result = truthy(valueOf(s, note, index));
+  } else result = truthy(valueOf(s, note, index, task));
   return neg ? !result : result;
 }
 
@@ -261,7 +300,9 @@ function inSource(src: string, note: Note, index: NoteIndex): boolean {
   let hit: boolean;
   if (s.startsWith("#")) {
     const tag = s.slice(1).toLowerCase();
-    hit = (index.tagsOf.get(note.id) ?? []).some((t) => t.toLowerCase() === tag || t.toLowerCase().startsWith(`${tag}/`));
+    hit = (index.tagsOf.get(note.id) ?? []).some(
+      (t) => t.toLowerCase() === tag || t.toLowerCase().startsWith(`${tag}/`),
+    );
   } else if (/^".*"$/.test(s)) {
     const folder = s.slice(1, -1).replace(/\/+$/, "").toLowerCase();
     const own = note.folder.toLowerCase();
@@ -274,6 +315,30 @@ function inSource(src: string, note: Note, index: NoteIndex): boolean {
   return neg ? !hit : hit;
 }
 
+/** TASK: alle taken van de gekozen notities, gefilterd per taak, gegroepeerd per notitie. */
+function runTasks(q: Query, notes: Note[], index: NoteIndex): { note: Note; tasks: Task[] }[] {
+  let all = notes.flatMap((note) => parseTasks(note).map((task) => ({ note, task })));
+  if (q.where) all = all.filter(({ note, task }) => evalCond(q.where!, note, index, task));
+  const sort = q.sort.length ? q.sort : [{ field: "file.name", desc: false }];
+  all = all
+    .map((x, i) => ({ ...x, i }))
+    .sort((a, b) => {
+      for (const s of sort) {
+        const c = compare(fieldOf(a.note, index, s.field, a.task), fieldOf(b.note, index, s.field, b.task));
+        if (c) return s.desc ? -c : c;
+      }
+      return a.i - b.i;
+    });
+  if (q.limit !== null) all = all.slice(0, q.limit);
+  const groups = new Map<string, { note: Note; tasks: Task[] }>();
+  for (const { note, task } of all) {
+    const g = groups.get(note.id) ?? { note, tasks: [] };
+    g.tasks.push(task);
+    groups.set(note.id, g);
+  }
+  return [...groups.values()];
+}
+
 export function runDataview(source: string, index: NoteIndex): DvResult {
   let q: Query;
   try {
@@ -284,6 +349,8 @@ export function runDataview(source: string, index: NoteIndex): DvResult {
   try {
     let notes = index.notes.filter((n) => n.kind !== "canvas");
     if (q.from) notes = notes.filter((n) => inSource(q.from!, n, index));
+    if (q.kind === "task")
+      return { kind: "task", withoutId: false, columns: [], rows: [], tasks: runTasks(q, notes, index) };
     if (q.where) notes = notes.filter((n) => evalCond(q.where!, n, index));
     const sort = q.sort.length ? q.sort : [{ field: "file.name", desc: false }];
     notes = [...notes].sort((a, b) => {

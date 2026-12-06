@@ -152,7 +152,11 @@ LIMIT 20
   Dataview: `sleutel:: waarde` op een eigen regel (ook in een lijst of vet) of `[sleutel:: waarde]`
   in een zin; komt een veld meer keer voor, dan is het een lijst
 
-`TASK` en DataviewJS worden niet ondersteund: gebruik voor taken een ```` ```tasks ````-blok.
+`TASK` toont de taken van de gekozen notities, gegroepeerd per notitie en alleen lezen (afvinken doe je
+in de notitie zelf of in een ```` ```tasks ````-blok). In `WHERE` en `SORT` gelden de taakvelden
+`completed`, `checked`, `status` (`" "`, `x`, `/`, `-`), `text`, `due`, `scheduled`, `start`,
+`completion`, `created`, `priority` en `tags`; andere velden komen van de notitie. Bijvoorbeeld
+`TASK FROM #werk WHERE !completed SORT due`. DataviewJS wordt niet ondersteund.
 Staat de plugin uit, dan zie je de broncode van het blok, zoals in Obsidian zonder Dataview.
 
 ## Obsidian
