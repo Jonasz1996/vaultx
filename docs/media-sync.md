@@ -1,0 +1,72 @@
+# Sync met media
+
+VaultX zet af en toe een **versleutelde, alleen-lezen snapshot** van alle kluizen en notities
+op **media** (Jonas' media-project). Is VaultX kapot, dan blijft media draaien: daar open je de
+snapshot in de viewer (in je browser ontsleuteld), en een nieuwe VaultX kan hem terugzetten.
+De Bitwarden-apps en -extensies werken niet met de snapshot; dat hoeft ook niet.
+
+## Instellen
+
+1. In media: een token voor VaultX aanmaken (zie de opdracht voor media).
+2. VaultX > *Integraties* > **Sync met media**: URL van media, token en een **wachtzin** (minstens
+   12 tekens). Bewaar de wachtzin ook buiten VaultX (bv. in je noodkit of op papier): zonder
+   wachtzin kan niemand de snapshot openen, ook jij niet.
+3. *Nu naar media sturen* (zelfde kaart) of wachten: elke `VAULTX_MEDIA_SYNC_INTERVAL_HOURS`
+   (standaard 6) gaat er een nieuwe snapshot heen, door één node tegelijk. `0` = enkel met de knop.
+4. De plugin *Sync met media* (Instellingen > Plugins) zet alles uit zonder iets te wissen.
+
+## Wat zit erin, en wat niet
+
+- Gebruikers, organisaties, teams, lidmaatschappen, kluisaccounts (met de **versleutelde** user
+  key en KDF-instellingen), mappen, items met versies en bijlagen, gedeelde kluizen, notities met
+  versies en bijlagen, noodtoegang, beveiligingssleutels.
+- Niet: Sends, aangemelde apparaten, sessies, NPM/Authentik-configuratie (daarvoor is er de
+  config-back-up), audit.
+- De kluisinhoud is al end-to-end versleuteld; daarbovenop gaat de hele snapshot door
+  AES-256-GCM met een sleutel uit de wachtzin (PBKDF2-SHA256, 600 000 iteraties). Media ziet
+  enkel de kop: tijdstip, instantie, VaultX-versie, schema en aantallen.
+
+Formaat: `VXSNAP1\n<kop als JSON>\n<AES-GCM(gzip(JSON))>`, met de kop als additional data.
+
+## Bekijken als VaultX plat ligt
+
+Open de viewer op media (bv. `https://media.jbogaert.be/vaultx/`), *Laatste snapshot van media
+laden* (of een snapshotbestand kiezen), wachtzin, kies je account, master password. Je ziet je
+items (wachtwoord tonen/kopiëren, TOTP-code), notities en bijlagen (downloaden). Alles gebeurt in
+je browser; *Vergrendelen* wist de sleutels.
+
+De viewer is één HTML-bestand dat VaultX bij elke push meestuurt; je kan hem ook downloaden bij
+*Integraties* (*Viewer downloaden*) en lokaal openen met een snapshotbestand.
+
+## Terugzetten in een nieuwe VaultX
+
+Enkel in een **lege** kluis (nog geen kluisaccounts): VaultX overschrijft nooit iets.
+Gebruikers, organisaties en teams die er al zijn (zelfde e-mailadres of slug) worden hergebruikt.
+De nieuwe VaultX moet hetzelfde databaseschema hebben als de snapshot (staat in de kop); zet dus
+eerst die versie neer met ClusterForge.
+
+- Webinterface: nog geen knop (bewust); gebruik de API `POST /api/v1/media-sync/restore`
+  met `{"confirm": "TERUGZETTEN"}`, of
+- CLI op een node: `python -m app.cli media-restore` (nieuwste op media), `--id <id>`, of
+  `--file snapshot.vxsnap` als media niet bereikbaar is.
+
+Daarna log je in met hetzelfde e-mailadres en master password; de Bitwarden-apps synchroniseren
+opnieuw. Tweestapsverificatie van de kluis werkt enkel als de nieuwe VaultX dezelfde
+`VAULTX_SECRET_KEY` heeft; anders eerst `python -m app.cli reset-vault-2fa <e-mail>`.
+
+Een snapshot als bestand bewaren zonder media: `python -m app.cli media-push --no-upload --out
+/root/vaultx.vxsnap`.
+
+## Protocol met media
+
+Alles onder `<media>/api/vaultx-sync/v1`, met `Authorization: Bearer <token>`:
+
+| Methode | Pad | Wat |
+|---------|-----|-----|
+| `PUT` | `/snapshots/{id}` | Snapshot opladen (`application/octet-stream`); `id` = `JJJJMMDDTHHMMSSZ`; headers `X-VaultX-Sha256`, `X-VaultX-Created-At`, `X-VaultX-Instance`. Antwoord `201` |
+| `GET` | `/snapshots` | `{"snapshots": [{"id", "size", "sha256", "created_at", "instance"}]}`, nieuwste eerst |
+| `GET` | `/snapshots/{id}` of `/snapshots/latest` | De blob |
+| `PUT` | `/viewer` | De viewer (`text/html`); media serveert hem voor ingelogde gebruikers |
+
+De volledige opdracht voor media staat in het projectbestand
+`vaultx/media-sync/opdracht-voor-media.md`.

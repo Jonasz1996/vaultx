@@ -49,6 +49,7 @@ GROUPS: dict[str, str] = {
     "login": "Inloggen via Authentik",
     "ntfy": "Meldingen via ntfy",
     "hibp": "Have I Been Pwned",
+    "media": "Sync met media",
 }
 
 FIELDS: tuple[FieldDef, ...] = (
@@ -97,6 +98,23 @@ FIELDS: tuple[FieldDef, ...] = (
         "Gelekte wachtwoorden opzoeken",
         "bool",
         "Wachtwoordgezondheid vraagt api.pwnedpasswords.com (enkel 5 tekens van de hash).",
+    ),
+    FieldDef(
+        "media_sync_url",
+        "media",
+        "URL van media",
+        "url",
+        "Bv. https://media.jbogaert.be. VaultX zet daar af en toe een versleutelde, alleen-lezen "
+        "snapshot van je kluizen en notities (docs/media-sync.md).",
+    ),
+    FieldDef("media_sync_token", "media", "Token van media", "secret", "Aangemaakt in media voor VaultX."),
+    FieldDef(
+        "media_sync_passphrase",
+        "media",
+        "Wachtzin voor de snapshot",
+        "secret",
+        "Versleutelt de hele snapshot (bovenop de kluisversleuteling). Bewaar ze ook buiten VaultX "
+        "(bv. in je noodkit): zonder kan niemand de snapshot openen, ook jij niet.",
     ),
 )
 BY_KEY = {f.key: f for f in FIELDS}

@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Waar de laatste snapshot staat (media mag dit aanpassen). -->
+<meta name="vaultx-snapshot-url" content="/api/vaultx-sync/v1/snapshots/latest">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="data:,">
+<title>VaultX-snapshot (alleen lezen)</title>
+<style>
+  :root { --bg:#0f1115; --card:#181b22; --text:#e6e8ee; --muted:#9aa1ad; --accent:#6ea8fe; --border:#2a2f3a; --bad:#ff8080; }
+  @media (prefers-color-scheme: light) { :root { --bg:#f6f7f9; --card:#fff; --text:#1d2129; --muted:#5d6573; --accent:#2457c5; --border:#dde1e7; --bad:#b3261e; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.45 system-ui, sans-serif; background:var(--bg); color:var(--text); }
+  header { padding:14px 20px; border-bottom:1px solid var(--border); display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+  header h1 { font-size:18px; margin:0; } header .muted { flex:1; }
+  main { padding:20px; max-width:1100px; margin:0 auto; }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:16px; margin-bottom:16px; }
+  label { display:block; margin:8px 0 4px; color:var(--muted); font-size:13px; }
+  input[type=password], input[type=text], input[type=search], select { width:100%; padding:8px 10px; border-radius:8px; border:1px solid var(--border); background:var(--bg); color:var(--text); font:inherit; }
+  button { padding:8px 14px; border-radius:8px; border:1px solid var(--border); background:var(--accent); color:#fff; font:inherit; cursor:pointer; }
+  button.ghost { background:transparent; color:var(--text); padding:4px 8px; }
+  .muted { color:var(--muted); } .small { font-size:13px; } .bad { color:var(--bad); }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .tabs button { background:transparent; color:var(--text); } .tabs button[aria-selected=true] { background:var(--accent); color:#fff; }
+  .layout { display:grid; grid-template-columns: 320px 1fr; gap:16px; }
+  @media (max-width: 800px) { .layout { grid-template-columns: 1fr; } }
+  ul.list { list-style:none; margin:0; padding:0; max-height:70vh; overflow:auto; }
+  ul.list li button { width:100%; text-align:left; background:transparent; color:var(--text); border:0; border-bottom:1px solid var(--border); border-radius:0; }
+  ul.list li button[aria-current=true] { background:var(--border); }
+  dl { display:grid; grid-template-columns: 140px 1fr; gap:6px 12px; margin:0; }
+  dt { color:var(--muted); } dd { margin:0; word-break:break-all; }
+  pre { white-space:pre-wrap; word-break:break-word; background:var(--bg); padding:12px; border-radius:8px; border:1px solid var(--border); }
+  .mono { font-family: ui-monospace, monospace; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>VaultX-snapshot</h1>
+  <span class="muted small" id="meta">Alleen lezen. Alles wordt in deze browser ontsleuteld; niets gaat terug naar een server.</span>
+  <button class="ghost" id="lock" hidden>Vergrendelen</button>
+</header>
+<main>
+  <section class="card" id="step-open">
+    <h2>1. Snapshot openen</h2>
+    <div class="row">
+      <button id="load-latest">Laatste snapshot van media laden</button>
+      <span class="muted small">of</span>
+      <input type="file" id="file" aria-label="Snapshotbestand kiezen" accept=".vxsnap,application/octet-stream">
+    </div>
+    <p class="small muted" id="snap-info"></p>
+    <label for="passphrase">Wachtzin van de snapshot (Integraties &gt; Sync met media)</label>
+    <input type="password" id="passphrase" autocomplete="off">
+    <p><button id="open">Openen</button> <span class="bad small" id="open-err" role="alert"></span></p>
+  </section>
+
+  <section class="card" id="step-unlock" hidden>
+    <h2>2. Kluis ontgrendelen</h2>
+    <label for="account">Account</label>
+    <select id="account"></select>
+    <label for="master">Master password</label>
+    <input type="password" id="master" autocomplete="off">
+    <p><button id="unlock">Ontgrendelen</button> <span class="bad small" id="unlock-err" role="alert"></span></p>
+  </section>
+
+  <section id="view" hidden>
+    <div class="row tabs" role="tablist">
+      <button role="tab" aria-selected="true" data-tab="items">Kluis</button>
+      <button role="tab" aria-selected="false" data-tab="notes">Notities</button>
+      <button role="tab" aria-selected="false" data-tab="files">Bijlagen</button>
+      <input type="search" id="search" placeholder="Zoeken" aria-label="Zoeken" style="max-width:280px;margin-left:auto">
+    </div>
+    <div class="layout" style="margin-top:12px">
+      <div class="card"><ul class="list" id="list"></ul></div>
+      <div class="card" id="detail"><p class="muted">Kies links een item.</p></div>
+    </div>
+  </section>
+</main>
+<script>/*__ARGON2__*/</script>
+<script>
+"use strict";
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const enc = new TextEncoder(), dec = new TextDecoder();
+  const subtle = crypto.subtle;
+  const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  const concat = (...parts) => { const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0)); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out; };
+  const el = (tag, props = {}, ...kids) => { const e = document.createElement(tag); Object.assign(e, props); for (const k of kids) e.append(k); return e; };
+
+  let blob = null, snapshot = null, keys = null, current = "items";
+
+  // ------------------------------------------------------------ snapshot (envelop)
+  function header(bytes) {
+    const magic = enc.encode("VXSNAP1\n");
+    if (!magic.every((b, i) => bytes[i] === b)) throw new Error("Dit is geen VaultX-snapshot");
+    const rest = bytes.subarray(magic.length);
+    const nl = rest.indexOf(10);
+    const head = rest.subarray(0, nl);
+    return { meta: JSON.parse(dec.decode(head)), head, ct: rest.subarray(nl + 1) };
+  }
+  function showInfo() {
+    const { meta } = header(blob);
+    $("snap-info").textContent = `Snapshot van ${new Date(meta.created_at).toLocaleString("nl-BE")} (${meta.instance}, VaultX ${meta.vaultx_version}, schema ${meta.schema}): ${meta.users} kluis(sen), ${meta.items} items, ${meta.notes} notities.`;
+  }
+  async function pbkdf2(pass, salt, iterations) {
+    const k = await subtle.importKey("raw", pass, "PBKDF2", false, ["deriveBits"]);
+    return new Uint8Array(await subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations }, k, 256));
+  }
+  async function gunzip(bytes) {
+    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  }
+  async function openSnapshot(passphrase) {
+    const { meta, head, ct } = header(blob);
+    const raw = await pbkdf2(enc.encode(passphrase), b64(meta.kdf.salt), meta.kdf.iterations);
+    const key = await subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt"]);
+    let plain;
+    try { plain = new Uint8Array(await subtle.decrypt({ name: "AES-GCM", iv: b64(meta.cipher.nonce), additionalData: head }, key, ct)); }
+    catch { throw new Error("Verkeerde wachtzin of beschadigde snapshot"); }
+    return JSON.parse(dec.decode(await gunzip(plain)));
+  }
+
+  // ------------------------------------------------------------ kluissleutels (zoals de Bitwarden-clients)
+  async function hmac(key, data) {
+    const k = await subtle.importKey("raw", key, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+    return new Uint8Array(await subtle.sign("HMAC", k, data));
+  }
+  async function masterKey(account, password) {
+    const salt = enc.encode(account.kdf_salt);
+    const pass = enc.encode(password);
+    if (Number(account.kdf_type) === 1 || account.kdf_type === "argon2id") {
+      if (!globalThis.hashwasm) throw new Error("Argon2id niet beschikbaar");
+      const hashedSalt = new Uint8Array(await subtle.digest("SHA-256", salt));
+      return new Uint8Array(await hashwasm.argon2id({ password: pass, salt: hashedSalt, iterations: account.kdf_iterations, memorySize: account.kdf_memory * 1024, parallelism: account.kdf_parallelism, hashLength: 32, outputType: "binary" }));
+    }
+    return pbkdf2(pass, salt, account.kdf_iterations);
+  }
+  async function stretch(mk) {
+    const e = (await hmac(mk, concat(enc.encode("enc"), new Uint8Array([1])))).slice(0, 32);
+    const m = (await hmac(mk, concat(enc.encode("mac"), new Uint8Array([1])))).slice(0, 32);
+    return { enc: e, mac: m };
+  }
+  const split64 = (raw) => ({ enc: raw.slice(0, 32), mac: raw.slice(32, 64) });
+  async function aesCbcHmac(key, iv, ct, mac) {
+    const want = await hmac(key.mac, concat(iv, ct));
+    if (want.length !== mac.length || want.some((b, i) => b !== mac[i])) throw new Error("MAC klopt niet");
+    const k = await subtle.importKey("raw", key.enc, "AES-CBC", false, ["decrypt"]);
+    return new Uint8Array(await subtle.decrypt({ name: "AES-CBC", iv }, k, ct));
+  }
+  async function decBytes(s, key) {
+    if (!s) return null;
+    const dot = s.indexOf(".");
+    const type = Number(s.slice(0, dot));
+    const parts = s.slice(dot + 1).split("|").map(b64);
+    if (type === 2) return aesCbcHmac(key, parts[0], parts[1], parts[2]);
+    if (type === 4 || type === 3) {
+      if (!keys.rsa) throw new Error("Geen private key");
+      return new Uint8Array(await subtle.decrypt({ name: "RSA-OAEP" }, keys.rsa, parts[0]));
+    }
+    throw new Error(`EncString type ${type} niet ondersteund`);
+  }
+  const decText = async (s, key) => { try { const b = await decBytes(s, key); return b === null ? null : dec.decode(b); } catch { return "⚠ niet te ontsleutelen"; } };
+  async function decFile(buf, key) { // EncArrayBuffer: [2][iv 16][mac 32][ct]
+    if (buf[0] !== 2) throw new Error("Onbekend bestandsformaat");
+    return aesCbcHmac(key, buf.subarray(1, 17), buf.subarray(49), buf.subarray(17, 49));
+  }
+
+  async function unlock(account, password) {
+    const sk = await stretch(await masterKey(account, password));
+    let userKey;
+    try { userKey = split64(await decBytes(account.user_key, sk)); }
+    catch { throw new Error("Verkeerd master password"); }
+    keys = { user: userKey, rsa: null, orgs: {} };
+    if (account.private_key) {
+      try {
+        const pkcs8 = await decBytes(account.private_key, userKey);
+        keys.rsa = await subtle.importKey("pkcs8", pkcs8, { name: "RSA-OAEP", hash: "SHA-1" }, false, ["decrypt"]);
+      } catch { /* geen gedeelde kluizen te openen */ }
+    }
+    for (const ok of snapshot.tables.vault_org_keys || []) {
+      if (ok.user_id !== account.user_id || !keys.rsa) continue;
+      try { keys.orgs[ok.organization_id] = split64(await decBytes(ok.key, null)); } catch { /* niet bevestigd */ }
+    }
+  }
+
+  // ------------------------------------------------------------ inhoud
+  const TYPES = { 1: "Login", 2: "Notitie", 3: "Kaart", 4: "Identiteit", 5: "SSH-sleutel" };
+  let items = [], notes = [], files = [];
+
+  async function totpCode(secret) {
+    try {
+      let s = secret.trim();
+      if (s.startsWith("otpauth://")) s = new URL(s).searchParams.get("secret") || "";
+      const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+      let bits = "";
+      for (const c of s.replace(/[\s=]/g, "").toUpperCase()) { const v = alphabet.indexOf(c); if (v < 0) return null; bits += v.toString(2).padStart(5, "0"); }
+      const key = new Uint8Array(Math.floor(bits.length / 8)).map((_, i) => parseInt(bits.slice(i * 8, i * 8 + 8), 2));
+      const counter = Math.floor(Date.now() / 30000);
+      const msg = new Uint8Array(8); new DataView(msg.buffer).setUint32(4, counter);
+      const k = await subtle.importKey("raw", key, { name: "HMAC", hash: "SHA-1" }, false, ["sign"]);
+      const h = new Uint8Array(await subtle.sign("HMAC", k, msg));
+      const o = h[19] & 15;
+      const n = ((h[o] & 127) << 24 | h[o + 1] << 16 | h[o + 2] << 8 | h[o + 3]) % 1e6;
+      return String(n).padStart(6, "0");
+    } catch { return null; }
+  }
+
+  async function load(account) {
+    const uid = account.user_id;
+    const t = snapshot.tables;
+    const folders = {};
+    for (const f of t.vault_folders || []) if (f.user_id === uid) folders[f.id] = await decText(f.name, keys.user);
+    const myOrgCiphers = new Set();
+    for (const c of t.vault_ciphers || []) if (c.organization_id && keys.orgs[c.organization_id]) myOrgCiphers.add(c.id);
+    items = [];
+    for (const c of t.vault_ciphers || []) {
+      if (c.deleted_at) continue;
+      if (c.user_id !== uid && !myOrgCiphers.has(c.id)) continue;
+      let key = c.organization_id ? keys.orgs[c.organization_id] : keys.user;
+      if (!key) continue;
+      const d = c.data || {};
+      if (d.key) { try { key = split64(await decBytes(d.key, key)); } catch { continue; } }
+      const D = (s) => decText(s, key);
+      const item = { id: c.id, type: c.type, name: await D(d.name) || "(naamloos)", folder: c.folder_id ? folders[c.folder_id] || "" : "", shared: !!c.organization_id, fields: [] };
+      const add = async (label, s, secret = false) => { const v = await D(s); if (v) item.fields.push({ label, value: v, secret }); };
+      if (d.login) {
+        await add("Gebruikersnaam", d.login.username);
+        await add("Wachtwoord", d.login.password, true);
+        for (const u of d.login.uris || []) await add("Adres", u.uri);
+        const totp = await D(d.login.totp);
+        if (totp) item.fields.push({ label: "TOTP", value: totp, secret: true, totp: true });
+      }
+      if (d.card) for (const [k, l] of [["cardholderName", "Naam"], ["number", "Nummer"], ["expMonth", "Maand"], ["expYear", "Jaar"], ["code", "Code"]]) await add(l, d.card[k], k === "code" || k === "number");
+      if (d.identity) for (const [k, v] of Object.entries(d.identity)) if (typeof v === "string" && v.startsWith("2.")) await add(k, v);
+      if (d.sshKey) { await add("Publieke sleutel", d.sshKey.publicKey); await add("Private key", d.sshKey.privateKey, true); await add("Vingerafdruk", d.sshKey.keyFingerprint); }
+      for (const f of d.fields || []) { const n = await D(f.name); const v = await D(f.value); if (n || v) item.fields.push({ label: n || "Veld", value: v || "", secret: f.type === 1 }); }
+      await add("Notities", d.notes);
+      items.push(item);
+    }
+    items.sort((a, b) => a.name.localeCompare(b.name, "nl"));
+    notes = [];
+    for (const n of t.vault_notes || []) {
+      if (n.user_id !== uid || n.deleted_at) continue;
+      try {
+        const doc = JSON.parse(await decText(n.content, keys.user));
+        notes.push({ id: n.id, title: doc.title || "Naamloos", folder: doc.folder || "", body: doc.body || "", kind: doc.kind, updated: n.updated_at });
+      } catch { /* overslaan */ }
+    }
+    notes.sort((a, b) => (a.folder + "/" + a.title).localeCompare(b.folder + "/" + b.title, "nl"));
+    files = [];
+    for (const f of t.vault_note_files || []) if (f.user_id === uid) files.push({ id: f.id, name: await decText(f.name, keys.user), size: f.size, data: f.data });
+    for (const a of t.vault_attachments || []) {
+      const owner = a.organization_id ? keys.orgs[a.organization_id] : a.user_id === uid ? keys.user : null;
+      if (!owner || !a.data) continue;
+      files.push({ id: a.id, name: `📎 ${await decText(a.file_name, owner)}`, size: a.size, data: a.data, attachmentKey: a.key, owner });
+    }
+    files.sort((a, b) => a.name.localeCompare(b.name, "nl"));
+  }
+
+  function renderList() {
+    const q = $("search").value.trim().toLowerCase();
+    const list = $("list"); list.replaceChildren();
+    const rows = current === "items" ? items.map((i) => ({ id: i.id, label: i.name, sub: [TYPES[i.type], i.folder, i.shared ? "gedeeld" : ""].filter(Boolean).join(" · "), hay: i.name + " " + i.fields.filter((f) => !f.secret).map((f) => f.value).join(" ") }))
+      : current === "notes" ? notes.map((n) => ({ id: n.id, label: n.title, sub: n.folder, hay: n.folder + " " + n.title + " " + n.body }))
+      : files.map((f) => ({ id: f.id, label: f.name, sub: `${Math.round(f.size / 1024)} kB`, hay: f.name }));
+    for (const r of rows.filter((r) => !q || r.hay.toLowerCase().includes(q))) {
+      const b = el("button", { type: "button" }, el("div", { textContent: r.label }), el("div", { className: "muted small", textContent: r.sub || "" }));
+      b.addEventListener("click", () => { for (const x of list.querySelectorAll("button")) x.removeAttribute("aria-current"); b.setAttribute("aria-current", "true"); show(r.id); });
+      list.append(el("li", {}, b));
+    }
+    if (!list.children.length) list.append(el("li", { className: "muted small", textContent: "Niets gevonden." }));
+  }
+
+  async function copy(text) { try { await navigator.clipboard.writeText(text); } catch { /* geen klembord */ } }
+
+  async function show(id) {
+    const d = $("detail"); d.replaceChildren();
+    if (current === "items") {
+      const i = items.find((x) => x.id === id);
+      d.append(el("h2", { textContent: i.name }), el("p", { className: "muted small", textContent: [TYPES[i.type], i.folder, i.shared ? "gedeelde kluis" : ""].filter(Boolean).join(" · ") }));
+      const dl = el("dl");
+      for (const f of i.fields) {
+        const value = el("span", { className: "mono", textContent: f.secret ? "••••••••" : f.value });
+        const dd = el("dd", {}, value, " ");
+        if (f.secret) { const t = el("button", { className: "ghost", type: "button", textContent: "Tonen" }); t.onclick = () => { value.textContent = value.textContent === f.value ? "••••••••" : f.value; }; dd.append(t); }
+        const c = el("button", { className: "ghost", type: "button", textContent: "Kopiëren" }); c.onclick = () => copy(f.value); dd.append(c);
+        if (f.totp) { const code = await totpCode(f.value); if (code) { const cc = el("button", { className: "ghost", type: "button", textContent: `Code ${code}` }); cc.onclick = () => copy(code); dd.append(cc); } }
+        dl.append(el("dt", { textContent: f.label }), dd);
+      }
+      d.append(dl);
+    } else if (current === "notes") {
+      const n = notes.find((x) => x.id === id);
+      d.append(el("h2", { textContent: n.title }), el("p", { className: "muted small", textContent: `${n.folder || "hoofdmap"} · gewijzigd ${new Date(n.updated).toLocaleString("nl-BE")}` }));
+      const c = el("button", { className: "ghost", type: "button", textContent: "Tekst kopiëren" }); c.onclick = () => copy(n.body);
+      d.append(c, el("pre", { textContent: n.body }));
+    } else {
+      const f = files.find((x) => x.id === id);
+      d.append(el("h2", { textContent: f.name }), el("p", { className: "muted small", textContent: `${Math.round(f.size / 1024)} kB` }));
+      const b = el("button", { type: "button", textContent: "Ontsleutelen en downloaden" });
+      b.onclick = async () => {
+        try {
+          let key = keys.user;
+          if (f.attachmentKey) key = split64(await decBytes(f.attachmentKey, f.owner));
+          const plain = await decFile(b64(f.data.$b64), key);
+          const a = el("a", { href: URL.createObjectURL(new Blob([plain])), download: f.name.replace(/^📎 /, "").split("/").pop() });
+          document.body.append(a); a.click(); a.remove();
+        } catch (e) { d.append(el("p", { className: "bad", textContent: String(e.message || e) })); }
+      };
+      d.append(b);
+    }
+  }
+
+  // ------------------------------------------------------------ bediening
+  $("load-latest").onclick = async () => {
+    $("open-err").textContent = "";
+    try {
+      const url = document.querySelector('meta[name="vaultx-snapshot-url"]').content;
+      const r = await fetch(url, { credentials: "same-origin" });
+      if (!r.ok) throw new Error(`Media antwoordde ${r.status}`);
+      blob = new Uint8Array(await r.arrayBuffer());
+      showInfo();
+    } catch (e) { $("open-err").textContent = String(e.message || e); }
+  };
+  $("file").onchange = async (e) => {
+    $("open-err").textContent = "";
+    try { blob = new Uint8Array(await e.target.files[0].arrayBuffer()); showInfo(); } catch (err) { $("open-err").textContent = String(err.message || err); }
+  };
+  $("open").onclick = async () => {
+    $("open-err").textContent = "";
+    if (!blob) { $("open-err").textContent = "Laad eerst een snapshot"; return; }
+    try {
+      snapshot = await openSnapshot($("passphrase").value);
+      $("passphrase").value = "";
+      const users = Object.fromEntries((snapshot.tables.users || []).map((u) => [u.id, u]));
+      const sel = $("account"); sel.replaceChildren();
+      for (const a of snapshot.tables.vault_accounts || []) sel.append(el("option", { value: a.user_id, textContent: `${a.email}${users[a.user_id]?.display_name ? ` (${users[a.user_id].display_name})` : ""}` }));
+      $("step-open").hidden = true; $("step-unlock").hidden = false; $("master").focus();
+    } catch (e) { $("open-err").textContent = String(e.message || e); }
+  };
+  $("unlock").onclick = async () => {
+    $("unlock-err").textContent = "Bezig…";
+    try {
+      const account = snapshot.tables.vault_accounts.find((a) => a.user_id === $("account").value);
+      await unlock(account, $("master").value);
+      $("master").value = "";
+      await load(account);
+      $("unlock-err").textContent = "";
+      $("step-unlock").hidden = true; $("view").hidden = false; $("lock").hidden = false;
+      $("meta").textContent = `${account.email}: ${items.length} items, ${notes.length} notities, ${files.length} bijlagen. Alleen lezen.`;
+      renderList();
+    } catch (e) { $("unlock-err").textContent = String(e.message || e); }
+  };
+  for (const id of ["passphrase", "master"]) $(id).addEventListener("keydown", (e) => { if (e.key === "Enter") $(id === "passphrase" ? "open" : "unlock").click(); });
+  for (const t of document.querySelectorAll("[data-tab]")) t.onclick = () => {
+    current = t.dataset.tab;
+    for (const x of document.querySelectorAll("[data-tab]")) x.setAttribute("aria-selected", String(x === t));
+    $("detail").replaceChildren(el("p", { className: "muted", textContent: "Kies links een item." }));
+    renderList();
+  };
+  $("search").oninput = renderList;
+  $("lock").onclick = () => location.reload(); // sleutels weg uit het geheugen
+})();
+</script>
+</body>
+</html>

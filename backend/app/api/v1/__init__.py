@@ -20,6 +20,7 @@ from app.api.v1 import (
     ldap,
     links,
     me,
+    media_sync,
     network_change,
     notes,
     npm,
@@ -46,6 +47,7 @@ api_router.include_router(vault_admin.router)
 api_router.include_router(inventory.router, dependencies=[Depends(_plugins.require("app-inventaris"))])
 api_router.include_router(integrations.router)
 api_router.include_router(plugins.router)
+api_router.include_router(media_sync.router, dependencies=[Depends(_plugins.require("media-sync"))])
 api_router.include_router(vault.router)
 api_router.include_router(vault_orgs.router)
 api_router.include_router(device_unlock.router, dependencies=[Depends(_plugins.require("invuller"))])
