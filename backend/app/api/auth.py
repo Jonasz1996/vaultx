@@ -12,7 +12,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import urlencode, urlsplit
 
-from fastapi import APIRouter, Form, Request, Response
+from fastapi import APIRouter, Depends, Form, Request, Response
 from fastapi.responses import JSONResponse, RedirectResponse
 from itsdangerous import BadSignature, URLSafeTimedSerializer
 from pydantic import BaseModel, Field
@@ -21,6 +21,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.background import BackgroundTask
 
+from app import plugins
 from app.api.deps import CSRF_HEADER, DbSession, MetaDep, OIDCDep, SettingsDep
 from app.core.config import Settings
 from app.core.context import RequestMeta
@@ -571,7 +572,9 @@ async def methods(request: Request, db: DbSession, settings: SettingsDep) -> dic
         "authentik": authentik,
         "password": password,
         # FR-606: met je Authentik-account via de LDAP-outpost (gebruikersnaam, wachtwoord, code).
-        "ldap": not external and await ldap_source(db, settings) is not None,
+        "ldap": plugins.is_enabled("ldap", settings)
+        and not external
+        and await ldap_source(db, settings) is not None,
         # De loginpagina stuurt meteen door: eerst stil (prompt=none), en/of naar het aanmelden.
         # Met /login?lokaal=1 doet ze dat nooit (noodtoegang als Authentik plat ligt).
         "silent": authentik and settings.oidc_silent_login and not standalone,
@@ -777,6 +780,7 @@ class LdapLogin(BaseModel):
 @router.post(
     "/ldap",
     summary="Inloggen met je Authentik-account via een LDAP-bind op de LDAP-outpost (FR-606)",
+    dependencies=[Depends(plugins.require("ldap"))],
     responses={
         401: {"description": "Onjuiste gegevens"},
         429: {"description": "Tijdelijk vergrendeld"},

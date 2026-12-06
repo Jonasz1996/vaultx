@@ -90,3 +90,23 @@ async def test_non_admin_sees_enabled_list_only_and_cannot_change(make_client):
 
 async def test_unknown_plugin_rejected(admin):
     assert (await _put(admin, {"bestaat-niet": False})).status_code in (400, 422)
+
+
+async def test_ldap_and_invuller_off_also_outside_api_v1(admin, make_client):
+    """Plugin uit = ook de routes buiten /api/v1: LDAP-login, ESSO-lijst en invulmeldingen."""
+    from tests.test_vault import bearer, enroll
+
+    c = await make_client()
+    account = await enroll(c, "jonas")
+    bw = await bearer(c, account)
+    assert (await c.get("/api/vaultx/ldap-hosts", headers=bw)).status_code == 200
+
+    await _put(admin, {"ldap": False, "invuller": False})
+    r = await c.post("/auth/ldap", json={"login": "jonas", "password": "x"}, headers={"X-VaultX-CSRF": "1"})
+    assert r.status_code == 404 and "staat uit" in r.text
+    assert (await c.get("/auth/methods")).json()["ldap"] is False
+    # Lege lijst in plaats van 404: zo wist de Invuller zijn oude ESSO-hosts.
+    r = await c.get("/api/vaultx/ldap-hosts", headers=bw)
+    assert r.status_code == 200 and r.json()["apps"] == []
+    r = await c.post("/api/vaultx/fill-events", json={"events": []}, headers=bw)
+    assert r.status_code == 404
