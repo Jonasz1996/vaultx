@@ -20,7 +20,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
      "bewaard: laatste/week/maand" per snapshot en het aantal opgeruimde bij de laatste push.
 106. [ ] **Media: viewer zoekt ook in notitie-inhoud** (nu enkel titels) en toont bijlagen inline (afbeeldingen).
 107. [x] (#202) **doctor: `media-verify` ouder dan 2 dagen = let op**, zodat een stilgevallen timer opvalt.
-108. [ ] **ClusterForge: `GET /api/v1/health/version`** zonder sleutel (enkel versie en schema), zodat
+108. [x] (#203, als veld `commit` in /health/ready) **ClusterForge: `GET /api/v1/health/version`** zonder sleutel (enkel versie en schema), zodat
      ClusterForge na een update per node kan nagaan of de juiste commit draait.
 109. [ ] **SSO-plugins: bundel ondertekenen**: SHA-256 van de bundel ook in `plugin.json` van het register
      en in de audit bij elke uitrol, zodat je later ziet welke bundel op een toestel staat.
