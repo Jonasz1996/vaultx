@@ -122,9 +122,22 @@ def main() -> None:
             ctx = browser.new_context(viewport={"width": 1400, "height": 900}, locale="nl-BE")
             page = ctx.new_page()
             page.on("pageerror", lambda e: errors.append(str(e)))
-            page.on(
-                "console", lambda m: errors.append(m.text) if "Content Security Policy" in m.text else None
-            )
+
+            def on_console(m) -> None:
+                if "Content Security Policy" not in m.text:
+                    return
+                # Backlog 81: nieuwere Chromium (158+) meldt dit al bij het *parsen* van een
+                # on*-attribuut in een inert document (DOMParser, <template>, createHTMLDocument),
+                # ook zonder DOMPurify; er draait niets (CSP blokkeert, DOMPurify haalt het weg).
+                # Enkel tijdens de leesbare versie, en daar controleren we dat er niets uitvoert.
+                if phase["readable"] and m.text.startswith("Executing inline event handler violates"):
+                    ignored.append(m.text)
+                    return
+                errors.append(m.text)
+
+            phase = {"readable": False}
+            ignored: list[str] = []
+            page.on("console", on_console)
             answers: list[str] = []  # antwoorden voor prompt(), anders gewoon OK
             page.on("dialog", lambda d: d.accept(answers.pop(0)) if answers else d.accept())
 
@@ -206,11 +219,17 @@ def main() -> None:
             step("Leesbare versie: gesaneerd, zonder scripts of externe afbeeldingen")
             side.get_by_text("Alle links").click()
             row = page.locator(".link-row", has_text="Portainer")
+            phase["readable"] = True
+            seen: list[str] = []
+            page.on("dialog", lambda d: seen.append(d.message))
             row.get_by_role("button", name="Leesbaar").click()
             reader = page.locator("dialog[open] .link-readable")
             expect(reader.get_by_role("heading", name="Containers beheren")).to_be_visible()
             assert reader.locator("script, [onclick]").count() == 0
-            assert page.evaluate("window.hacked") is None
+            reader.get_by_text("Klik").click()  # de weggehaalde onclick mag niets doen
+            page.wait_for_timeout(300)
+            assert page.evaluate("window.hacked") is None and not seen, seen
+            phase["readable"] = False
             shot(page, "03-leesbaar", page.locator("dialog[open]"))
             page.locator("dialog[open]").get_by_role("button", name="Sluiten").click()
 

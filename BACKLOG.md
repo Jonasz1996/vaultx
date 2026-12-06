@@ -39,10 +39,11 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 78. [x] (#176; terugzetblok al in #175) **A11y-ronde op de nieuwe schermen**: axe op *SSO-plugins*, het terugzetblok en Dataview-tabellen
     in de e2e, fouten oplossen.
 79. [x] (#170 voor #150) **Dependabot-updates** die groen zijn mergen (#150 e.a.), één per PR, met de vaste testronde.
-81. [ ] **Links-e2e: CSP-melding uit DOMPurify in een nieuwere Chromium**: lokaal (Chromium 1243) meldt
-    de browser bij de leesbare versie "Executing inline event handler … blocked" vanuit purify.es (de CSP
-    blokkeert het, dus geen risico); in CI (Playwright 1.56) niet. Uitzoeken welke stap van DOMPurify dat
-    doet (ook met sanitize naar tekst + DOMParser blijft het) en oplossen of gericht negeren.
+81. [x] (#177) **Links-e2e: CSP-melding uit DOMPurify in een nieuwere Chromium**: uitgezocht: niet
+    DOMPurify maar Chromium zelf (158) meldt "Executing inline event handler … blocked" al bij het parsen
+    van een `on*`-attribuut in een inert document (`DOMParser`, `<template>`, `createHTMLDocument`),
+    ook zonder DOMPurify. Er draait niets. De e2e negeert die ene melding nu enkel tijdens de leesbare
+    versie en klikt het gesaneerde element aan om te bewijzen dat er niets uitvoert.
 80. [x] (#172) **Rustdesk en Wger op de SSO-migratiepagina**: herkennen in de catalogus met de aanbevolen
     methode (open punten uit Jonas' SSO-documentatie), met de instellingen die de app nodig heeft.
 
