@@ -1,0 +1,435 @@
+"""SSO-plugins: register van eigen SSO-scripts per app en uitrol via SSH.
+
+Het register staat in ``app/sso_plugins/<key>/``: ``plugin.json`` (naam, versie, bestanden),
+``vaultx-install.sh`` (install | status | uninstall) en ``files/``. VaultX kopieert die map met
+``config.json`` (de instellingen van het doel) naar ``/root/vaultx-sso/<key>/`` op het toestel,
+draait de installer en controleert daarna de loginpagina:
+
+- het gewone loginformulier moet er nog zijn (lokale login blijft altijd werken); is het weg, dan
+  draait VaultX de plugin meteen terug;
+- de SSO-knop moet naar Authentik doorsturen.
+
+Het SSH-wachtwoord komt enkel als argument binnen, gaat naar asyncssh en verdwijnt met de aanvraag:
+het staat nooit in de database, de audit, het uitrollogboek of een foutmelding. De host key wordt
+eerst getoond en bevestigd (trust on first use) en daarna strikt gecontroleerd.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import json
+import re
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from functools import cache
+from pathlib import Path
+from typing import Any, Protocol
+from urllib.parse import urljoin, urlsplit
+
+import httpx
+
+from app.core.config import Settings
+from app.core.errors import InvalidOperationError, NotFoundError, UpstreamError
+
+ROOT = Path(__file__).resolve().parents[1] / "sso_plugins"
+# Map op het toestel; de tests zetten hier een tijdelijke map.
+REMOTE_BASE = "/root/vaultx-sso"
+SSH_TIMEOUT = 20.0
+HTTP_TIMEOUT = 10.0
+# Testen gebruiken een eigen transport (httpx.MockTransport).
+HTTP_TRANSPORT: httpx.AsyncBaseTransport | None = None
+
+_SLUG = re.compile(r"^[a-z0-9][a-z0-9_.-]{0,63}$")
+_USER = re.compile(r"^[A-Za-z0-9_.@-]{1,64}$")
+
+
+@dataclass(frozen=True)
+class PluginDef:
+    key: str
+    name: str
+    description: str
+    version: str
+    source: str
+    platform: str
+    manifest: dict[str, Any]
+
+    @property
+    def dir(self) -> Path:
+        return ROOT / self.key
+
+
+@cache
+def registry() -> dict[str, PluginDef]:
+    out: dict[str, PluginDef] = {}
+    for manifest_path in sorted(ROOT.glob("*/plugin.json")):
+        m = json.loads(manifest_path.read_text())
+        out[m["key"]] = PluginDef(
+            key=m["key"],
+            name=m["name"],
+            description=m.get("description", ""),
+            version=m["version"],
+            source=m.get("source", ""),
+            platform=m.get("platform", ""),
+            manifest=m,
+        )
+    return out
+
+
+def get_plugin(key: str) -> PluginDef:
+    plugin = registry().get(key)
+    if plugin is None:
+        raise NotFoundError(f"SSO-plugin '{key}' bestaat niet")
+    return plugin
+
+
+def bundle(plugin: PluginDef) -> list[tuple[str, bytes]]:
+    """Alle bestanden van de plugin, relatief pad -> inhoud (zonder config.json)."""
+    files = [("plugin.json", (plugin.dir / "plugin.json").read_bytes())]
+    files.append(("vaultx-install.sh", (plugin.dir / "vaultx-install.sh").read_bytes()))
+    for f in plugin.manifest.get("files", []):
+        files.append((f"files/{f['name']}", (plugin.dir / "files" / f["name"]).read_bytes()))
+    return files
+
+
+# ---------------------------------------------------------------- instellingen per plugin
+
+
+def clean_settings(plugin: PluginDef, raw: dict[str, Any], settings: Settings) -> dict[str, Any]:
+    """Controleert de instellingen van een doel. Geen geheimen: alles hier mag in de database."""
+    if plugin.key != "opnsense-authentik":
+        return {}
+    client_id = str(raw.get("client_id") or "").strip()
+    if not _SLUG.match(client_id):
+        raise InvalidOperationError(
+            "client_id: kleine letters, cijfers en - _ . (de slug van de Authentik-app)"
+        )
+    user_map_raw = raw.get("user_map") or {}
+    if isinstance(user_map_raw, str):
+        pairs = [p.strip() for p in re.split(r"[,\n]", user_map_raw) if p.strip()]
+        user_map_raw = dict(p.split("=", 1) if "=" in p else (p, "") for p in pairs)
+    user_map: dict[str, str] = {}
+    for a, local in dict(user_map_raw).items():
+        a, local = str(a).strip(), str(local).strip()
+        if not _USER.match(a) or not _USER.match(local):
+            raise InvalidOperationError(
+                "Koppeling: <authentik-gebruiker>=<lokale gebruiker>, bv. jonas=root (geen spaties)"
+            )
+        user_map[a] = local
+    if not user_map:
+        raise InvalidOperationError("Geef minstens één koppeling, bv. jonas=root")
+    group = str(raw.get("required_group") or plugin.manifest["authentik"]["group"]).strip()
+    if group and not re.match(r"^[\w .:/-]{1,128}$", group):
+        raise InvalidOperationError("Ongeldige groepsnaam")
+    issuer = str(raw.get("issuer") or "").strip()
+    if not issuer:
+        issuer = f"{settings.authentik_public_base}/application/o/{client_id}/"
+    if urlsplit(issuer).scheme != "https":
+        raise InvalidOperationError("De issuer moet een https-adres zijn")
+    return {"client_id": client_id, "user_map": user_map, "required_group": group, "issuer": issuer}
+
+
+def config_json(plugin: PluginDef, cfg: dict[str, Any]) -> bytes:
+    if plugin.key != "opnsense-authentik":
+        return b"{}\n"
+    data = {
+        "enabled": True,
+        "issuer": cfg["issuer"],
+        "client_id": cfg["client_id"],
+        "scope": "openid profile email",
+        "username_claim": "preferred_username",
+        "required_group": cfg.get("required_group", ""),
+        "button_label": "Inloggen met Authentik",
+        "user_map": cfg["user_map"],
+    }
+    return (json.dumps(data, indent=2) + "\n").encode()
+
+
+def authentik_hint(plugin: PluginDef, web_url: str, cfg: dict[str, Any]) -> dict[str, Any]:
+    """Wat er in Authentik moet staan (provider en applicatie), om over te nemen."""
+    a = plugin.manifest.get("authentik", {})
+    return {
+        "client_type": a.get("client_type", "public"),
+        "grant_types": a.get("grant_types", []),
+        "scopes": a.get("scopes", []),
+        "redirect_uri": urljoin(web_url.rstrip("/") + "/", plugin.manifest["redirect_path"].lstrip("/")),
+        "slug": cfg.get("client_id"),
+        "group": cfg.get("required_group"),
+    }
+
+
+# ---------------------------------------------------------------- SSH
+
+
+class Remote(Protocol):
+    async def run(self, command: str, stdin: bytes | None = None) -> tuple[int, str, str]: ...
+
+    async def close(self) -> None: ...
+
+
+class AsyncsshRemote:
+    def __init__(self, conn: Any) -> None:
+        self._conn = conn
+
+    async def run(self, command: str, stdin: bytes | None = None) -> tuple[int, str, str]:
+        import asyncssh
+
+        # Zonder invoer stdin meteen sluiten (DEVNULL), anders blijft een commando dat leest wachten.
+        if stdin:
+            r = await self._conn.run(command, input=stdin, encoding=None, check=False, timeout=120)
+        else:
+            r = await self._conn.run(command, stdin=asyncssh.DEVNULL, encoding=None, check=False, timeout=120)
+        out = (r.stdout or b"").decode("utf-8", "replace")
+        err = (r.stderr or b"").decode("utf-8", "replace")
+        return int(r.exit_status if r.exit_status is not None else 255), out, err
+
+    async def close(self) -> None:
+        self._conn.close()
+        await self._conn.wait_closed()
+
+
+async def fetch_host_key(host: str, port: int) -> dict[str, str]:
+    import asyncssh
+
+    try:
+        key = await asyncio.wait_for(asyncssh.get_server_host_key(host, port), SSH_TIMEOUT)
+    except (OSError, asyncssh.Error, TimeoutError) as exc:
+        raise UpstreamError(f"SSH op {host}:{port} niet bereikbaar: {exc}") from exc
+    if key is None:
+        raise UpstreamError(f"{host}:{port} gaf geen host key")
+    return {
+        "host_key": key.export_public_key("openssh").decode().strip(),
+        "fingerprint": key.get_fingerprint("sha256"),
+    }
+
+
+def fingerprint(host_key: str) -> str:
+    import asyncssh
+
+    return asyncssh.import_public_key(host_key).get_fingerprint("sha256")
+
+
+async def connect(host: str, port: int, user: str, password: str, host_key: str) -> Remote:
+    import asyncssh
+
+    known = asyncssh.import_known_hosts(f"[{host}]:{port} {host_key}\n{host} {host_key}\n")
+    try:
+        conn = await asyncssh.connect(
+            host,
+            port,
+            username=user,
+            password=password,
+            known_hosts=known,
+            client_keys=None,
+            agent_path=None,
+            preferred_auth=("password", "keyboard-interactive"),
+            connect_timeout=SSH_TIMEOUT,
+        )
+    except asyncssh.HostKeyNotVerifiable as exc:
+        raise UpstreamError(
+            "De host key van het toestel is veranderd. Controleer het toestel en bevestig de nieuwe sleutel."
+        ) from exc
+    except asyncssh.PermissionDenied as exc:
+        raise UpstreamError(f"SSH-login als {user} geweigerd (wachtwoord?)") from exc
+    except (OSError, asyncssh.Error, TimeoutError) as exc:
+        # Het wachtwoord staat nooit in een asyncssh-foutmelding; toch enkel het type en de tekst.
+        raise UpstreamError(f"SSH naar {host}:{port} mislukt: {exc}") from exc
+    return AsyncsshRemote(conn)
+
+
+# ---------------------------------------------------------------- controle van de loginpagina
+
+
+async def check_web(plugin: PluginDef, web_url: str) -> dict[str, Any]:
+    """Gewone login aanwezig? SSO-knop stuurt door naar Authentik? Zonder SSH, zonder wachtwoord."""
+    base = web_url.rstrip("/") + "/"
+    result: dict[str, Any] = {"local_login": None, "sso_redirect": None, "error": None}
+    # Interne apparaten hebben vaak een eigen certificaat; hier wordt niets geheims verstuurd.
+    async with httpx.AsyncClient(
+        verify=False,  # noqa: S501
+        timeout=HTTP_TIMEOUT,
+        follow_redirects=False,
+        transport=HTTP_TRANSPORT,
+    ) as client:
+        try:
+            r = await client.get(base, follow_redirects=True)
+            body = r.text.lower()
+            result["local_login"] = r.status_code == 200 and 'type="password"' in body.replace("'", '"')
+        except httpx.HTTPError as exc:
+            result["error"] = f"loginpagina niet bereikbaar: {exc}"
+            return result
+        try:
+            r = await client.get(urljoin(base, plugin.manifest["sso_path"].lstrip("/")))
+            loc = r.headers.get("location", "")
+            result["sso_redirect"] = r.status_code in (301, 302, 303, 307) and "/authorize" in loc
+            if not result["sso_redirect"]:
+                result["sso_detail"] = f"HTTP {r.status_code}" + (f" naar {loc[:120]}" if loc else "")
+        except httpx.HTTPError as exc:
+            result["sso_redirect"] = False
+            result["sso_detail"] = str(exc)
+    return result
+
+
+# ---------------------------------------------------------------- uitrollen
+
+
+def _remote_dir(plugin: PluginDef) -> str:
+    return f"{REMOTE_BASE}/{plugin.key}"
+
+
+def _parse_status(out: str) -> dict[str, Any]:
+    for line in reversed(out.strip().splitlines()):
+        line = line.strip()
+        if line.startswith("{"):
+            try:
+                return json.loads(line)
+            except ValueError:
+                break
+    return {}
+
+
+class Log:
+    def __init__(self) -> None:
+        self.lines: list[str] = []
+
+    def add(self, text: str) -> None:
+        stamp = datetime.now(UTC).strftime("%H:%M:%S")
+        for line in text.rstrip().splitlines() or [""]:
+            self.lines.append(f"{stamp} {line}"[:500])
+
+    def text(self) -> str:
+        return "\n".join(self.lines[-400:])
+
+
+async def upload(remote: Remote, plugin: PluginDef, cfg: bytes, log: Log) -> None:
+    d = _remote_dir(plugin)
+    code, _, err = await remote.run(f"mkdir -p {d}/files")
+    if code != 0:
+        raise UpstreamError(f"mkdir {d} mislukt: {err.strip()[:200]}")
+    for rel, data in [*bundle(plugin), ("config.json", cfg)]:
+        code, _, err = await remote.run(f"cat > {d}/{rel}", stdin=data)
+        if code != 0:
+            raise UpstreamError(f"kopiëren van {rel} mislukt: {err.strip()[:200]}")
+    log.add(f"Bestanden gekopieerd naar {d} ({len(bundle(plugin)) + 1} bestanden)")
+
+
+async def run_installer(remote: Remote, plugin: PluginDef, action: str, log: Log) -> tuple[int, str]:
+    code, out, err = await remote.run(f"sh {_remote_dir(plugin)}/vaultx-install.sh {action}")
+    log.add(f"$ sh vaultx-install.sh {action} (exit {code})")
+    if out.strip():
+        log.add(out)
+    if err.strip():
+        log.add(err)
+    return code, out
+
+
+# ---------------------------------------------------------------- doelen (database)
+
+
+def status_of(target: Any, plugin: PluginDef) -> str:
+    if target.status in ("geinstalleerd", "verouderd") and target.installed_version:
+        return "verouderd" if target.installed_version != plugin.version else "geinstalleerd"
+    return target.status
+
+
+async def rollout(
+    target: Any,
+    plugin: PluginDef,
+    settings: Settings,
+    password: str,
+    action: str,
+    *,
+    connector: Any = None,
+) -> dict[str, Any]:
+    """Installeert, werkt bij of verwijdert de plugin op het doel. Past ``target`` aan (de caller
+    commit en schrijft de audit). Geeft het resultaat terug; het wachtwoord gaat enkel naar SSH."""
+    if action not in ("install", "uninstall"):
+        raise InvalidOperationError("Actie: install of uninstall")
+    if not target.host_key:
+        raise InvalidOperationError("Bevestig eerst de host key van het toestel")
+    log = Log()
+    now = datetime.now(UTC)
+    target.last_action_at = now
+    remote: Remote | None = None
+    ok = False
+    try:
+        who = f"{target.ssh_user}@{target.host}:{target.ssh_port}"
+        log.add(f"SSH naar {who} ({fingerprint(target.host_key)})")
+        remote = await (connector or connect)(
+            target.host, target.ssh_port, target.ssh_user, password, target.host_key
+        )
+        if action == "install":
+            cfg = config_json(plugin, clean_settings(plugin, target.settings or {}, settings))
+            await upload(remote, plugin, cfg, log)
+            code, _ = await run_installer(remote, plugin, "install", log)
+            if code != 0:
+                raise UpstreamError(
+                    "De installer gaf een fout (zie logboek); de gewone login is niet aangeraakt"
+                )
+        else:
+            code, _ = await run_installer(remote, plugin, "uninstall", log)
+            if code != 0:
+                raise UpstreamError("Verwijderen gaf een fout (zie logboek)")
+        code, out = await run_installer(remote, plugin, "status", log)
+        status = _parse_status(out) if code == 0 else {}
+        web = await check_web(plugin, target.web_url)
+        log.add(
+            "Controle: gewone login "
+            + ("aanwezig" if web["local_login"] else "NIET gevonden")
+            + ", SSO-knop "
+            + ("stuurt door naar Authentik" if web["sso_redirect"] else "werkt nog niet")
+            + (f" ({web['error']})" if web.get("error") else "")
+        )
+        if action == "install":
+            if web["local_login"] is False:
+                log.add("Gewone loginpagina niet meer gevonden: plugin wordt meteen teruggedraaid")
+                await run_installer(remote, plugin, "uninstall", log)
+                target.status = "fout"
+                target.installed_version = None
+                target.last_error = "Na de installatie was het gewone loginformulier weg; teruggedraaid"
+            else:
+                target.installed_version = status.get("version") or plugin.version
+                target.status = "geinstalleerd" if web["sso_redirect"] else "fout"
+                target.last_error = (
+                    None
+                    if web["sso_redirect"]
+                    else "Geïnstalleerd, maar de knop stuurt (nog) niet door naar Authentik: "
+                    + str(web.get("sso_detail") or web.get("error") or "controleer de provider in Authentik")
+                )
+                ok = bool(web["sso_redirect"])
+        else:
+            target.installed_version = None
+            target.status = "verwijderd"
+            target.last_error = None
+            ok = True
+        target.last_checked_at = datetime.now(UTC)
+        return {"ok": ok, "status": status, "web": web}
+    except (UpstreamError, InvalidOperationError) as exc:
+        log.add(f"FOUT: {exc}")
+        target.status = "fout" if action == "install" and not target.installed_version else target.status
+        target.last_error = str(exc)
+        raise
+    finally:
+        target.last_log = log.text()
+        if remote is not None:
+            # Sluiten mag nooit de uitkomst verbergen.
+            with contextlib.suppress(Exception):
+                await remote.close()
+
+
+async def check(target: Any, plugin: PluginDef) -> dict[str, Any]:
+    """Controle zonder SSH: loginpagina en SSO-knop. Werkt de status bij."""
+    web = await check_web(plugin, target.web_url)
+    target.last_checked_at = datetime.now(UTC)
+    if target.status in ("geinstalleerd", "verouderd", "fout") and target.installed_version:
+        if web.get("error"):
+            target.status, target.last_error = "fout", web["error"]
+        elif not web["local_login"]:
+            target.status, target.last_error = "fout", "Gewoon loginformulier niet gevonden"
+        elif not web["sso_redirect"]:
+            target.status = "fout"
+            target.last_error = "SSO-knop stuurt niet door naar Authentik: " + str(web.get("sso_detail", ""))
+        else:
+            target.status = "verouderd" if target.installed_version != plugin.version else "geinstalleerd"
+            target.last_error = None
+    return web

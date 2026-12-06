@@ -27,6 +27,7 @@ from app.models.organization import Organization, Team
 from app.models.plugin import PluginState
 from app.models.session import OidcLogoutToken, UserSession
 from app.models.sso_migration import SsoMethod, SsoMigration, SsoStatus
+from app.models.sso_plugin import SsoPluginTarget
 from app.models.user import User
 from app.models.user_identity import UserIdentity
 from app.models.vault import (
@@ -82,6 +83,7 @@ __all__ = [
     "Organization",
     "SsoMethod",
     "SsoMigration",
+    "SsoPluginTarget",
     "SsoStatus",
     "Team",
     "TeamRole",

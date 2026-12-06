@@ -45,6 +45,7 @@ export const PAGE_PLUGIN: Record<string, string> = {
   "/catalog": "npm",
   "/npm": "npm",
   "/sso": "sso-migratie",
+  "/sso-plugins": "sso-plugins",
   "/toegang": "authentik",
   "/mijn-apps": "authentik",
   "/config-exports": "config-backup",

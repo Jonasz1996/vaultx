@@ -1,0 +1,276 @@
+"""SSO-plugins: register van eigen SSO-scripts per app en uitrol via SSH (zie app.services.sso_plugins).
+
+Enkel instantiebeheerders. Het SSH-wachtwoord zit enkel in de aanvraag van één uitrol.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Any
+from uuid import UUID
+
+from fastapi import APIRouter, status
+from pydantic import BaseModel, Field, SecretStr, field_validator
+from sqlalchemy import select
+
+from app.api.deps import CurrentPrincipal, DbSession, SettingsDep
+from app.core.config import Settings
+from app.core.errors import InvalidOperationError, NotFoundError, UpstreamError
+from app.models import SsoMigration, SsoPluginTarget
+from app.services import sso_plugins as sp
+from app.services.audit import AuditService
+from app.services.principal import Principal
+
+router = APIRouter(prefix="/sso-plugins", tags=["sso-plugins"])
+
+
+async def _admin(p: Principal, db, action: str) -> None:
+    if not p.is_admin:
+        raise await AuditService(db).deny(f"sso_plugin.{action}", p.actor)
+
+
+def _plugin_out(plugin: sp.PluginDef) -> dict[str, Any]:
+    return {
+        "key": plugin.key,
+        "name": plugin.name,
+        "description": plugin.description,
+        "version": plugin.version,
+        "source": plugin.source,
+        "platform": plugin.platform,
+    }
+
+
+def _target_out(t: SsoPluginTarget, settings: Settings) -> dict[str, Any]:
+    plugin = sp.registry().get(t.plugin_key)
+    fp = None
+    if t.host_key:
+        try:
+            fp = sp.fingerprint(t.host_key)
+        except Exception:  # noqa: BLE001 - een kapotte sleutel toont gewoon geen vingerafdruk
+            fp = None
+    return {
+        "id": str(t.id),
+        "plugin_key": t.plugin_key,
+        "name": t.name,
+        "host": t.host,
+        "ssh_port": t.ssh_port,
+        "ssh_user": t.ssh_user,
+        "web_url": t.web_url,
+        "application_id": str(t.application_id) if t.application_id else None,
+        "host_key_fingerprint": fp,
+        "settings": t.settings or {},
+        "installed_version": t.installed_version,
+        "available_version": plugin.version if plugin else None,
+        "status": sp.status_of(t, plugin) if plugin else t.status,
+        "last_action_at": t.last_action_at,
+        "last_checked_at": t.last_checked_at,
+        "last_error": t.last_error,
+        "last_log": t.last_log,
+        "authentik": sp.authentik_hint(plugin, t.web_url, t.settings or {}) if plugin else None,
+    }
+
+
+class TargetIn(BaseModel):
+    plugin_key: str
+    name: str = Field(min_length=1, max_length=128)
+    host: str = Field(min_length=1, max_length=255, pattern=r"^[A-Za-z0-9.:\-\[\]]+$")
+    ssh_port: int = Field(22, ge=1, le=65535)
+    ssh_user: str = Field("root", min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_.\-]+$")
+    web_url: str = Field(min_length=1, max_length=512)
+    application_id: UUID | None = None
+    settings: dict[str, Any] = Field(default_factory=dict)
+
+    @field_validator("web_url")
+    @classmethod
+    def _url(cls, v: str) -> str:
+        v = v.strip().rstrip("/")
+        if not v.startswith(("https://", "http://")):
+            raise ValueError("begin met https://")
+        return v
+
+
+async def _get(db, target_id: UUID) -> SsoPluginTarget:
+    t = await db.get(SsoPluginTarget, target_id)
+    if t is None:
+        raise NotFoundError("Doel niet gevonden")
+    return t
+
+
+@router.get("", summary="Register van SSO-plugins en de toestellen waarop ze staan")
+async def overview(p: CurrentPrincipal, db: DbSession, settings: SettingsDep) -> dict:
+    await _admin(p, db, "list")
+    rows = (await db.execute(select(SsoPluginTarget).order_by(SsoPluginTarget.name))).scalars().all()
+    return {
+        "plugins": [_plugin_out(x) for x in sp.registry().values()],
+        "targets": [_target_out(t, settings) for t in rows],
+    }
+
+
+@router.post("/targets", status_code=status.HTTP_201_CREATED, summary="Toestel toevoegen")
+async def create_target(body: TargetIn, p: CurrentPrincipal, db: DbSession, settings: SettingsDep) -> dict:
+    await _admin(p, db, "create")
+    plugin = sp.get_plugin(body.plugin_key)
+    t = SsoPluginTarget(
+        plugin_key=plugin.key,
+        name=body.name.strip(),
+        host=body.host,
+        ssh_port=body.ssh_port,
+        ssh_user=body.ssh_user,
+        web_url=body.web_url,
+        application_id=body.application_id,
+        settings=sp.clean_settings(plugin, body.settings, settings),
+        status="nieuw",
+        created_by_user_id=p.user.id,
+    )
+    db.add(t)
+    await db.flush()
+    await AuditService(db).record(
+        "sso_plugin.target_created",
+        p.actor,
+        target_type="sso_plugin_target",
+        target_id=t.id,
+        details={"plugin": plugin.key, "host": t.host, "name": t.name},
+    )
+    await db.commit()
+    return _target_out(t, settings)
+
+
+@router.put("/targets/{target_id}", summary="Toestel wijzigen (een ander adres vraagt de host key opnieuw)")
+async def update_target(
+    target_id: UUID, body: TargetIn, p: CurrentPrincipal, db: DbSession, settings: SettingsDep
+) -> dict:
+    await _admin(p, db, "update")
+    t = await _get(db, target_id)
+    plugin = sp.get_plugin(t.plugin_key)
+    if (body.host, body.ssh_port) != (t.host, t.ssh_port):
+        t.host_key = None
+    t.name, t.host, t.ssh_port, t.ssh_user = body.name.strip(), body.host, body.ssh_port, body.ssh_user
+    t.web_url, t.application_id = body.web_url, body.application_id
+    t.settings = sp.clean_settings(plugin, body.settings, settings)
+    await AuditService(db).record(
+        "sso_plugin.target_updated", p.actor, target_type="sso_plugin_target", target_id=t.id
+    )
+    await db.commit()
+    return _target_out(t, settings)
+
+
+@router.delete("/targets/{target_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Uit de lijst halen")
+async def delete_target(target_id: UUID, p: CurrentPrincipal, db: DbSession) -> None:
+    await _admin(p, db, "delete")
+    t = await _get(db, target_id)
+    await AuditService(db).record(
+        "sso_plugin.target_deleted",
+        p.actor,
+        target_type="sso_plugin_target",
+        target_id=t.id,
+        details={"host": t.host, "name": t.name, "installed_version": t.installed_version},
+    )
+    await db.delete(t)
+    await db.commit()
+
+
+@router.post("/targets/{target_id}/host-key", summary="Host key van het toestel ophalen (nog niet bewaren)")
+async def scan_host_key(target_id: UUID, p: CurrentPrincipal, db: DbSession) -> dict:
+    await _admin(p, db, "host_key")
+    t = await _get(db, target_id)
+    found = await sp.fetch_host_key(t.host, t.ssh_port)
+    return {**found, "known": t.host_key == found["host_key"]}
+
+
+class HostKeyIn(BaseModel):
+    host_key: str = Field(min_length=20, max_length=8192)
+
+
+@router.put("/targets/{target_id}/host-key", summary="Host key bevestigen")
+async def confirm_host_key(
+    target_id: UUID, body: HostKeyIn, p: CurrentPrincipal, db: DbSession, settings: SettingsDep
+) -> dict:
+    await _admin(p, db, "host_key")
+    t = await _get(db, target_id)
+    try:
+        fp = sp.fingerprint(body.host_key.strip())
+    except Exception as exc:  # noqa: BLE001
+        raise InvalidOperationError("Geen geldige publieke sleutel") from exc
+    t.host_key = body.host_key.strip()
+    await AuditService(db).record(
+        "sso_plugin.host_key_confirmed",
+        p.actor,
+        target_type="sso_plugin_target",
+        target_id=t.id,
+        details={"host": t.host, "fingerprint": fp},
+    )
+    await db.commit()
+    return _target_out(t, settings)
+
+
+class RolloutIn(BaseModel):
+    action: str = Field("install", pattern="^(install|uninstall)$")
+    password: SecretStr = Field(min_length=1, max_length=1024)
+    breakglass_confirmed: bool = False
+
+    def __repr__(self) -> str:  # nooit het wachtwoord, ook niet in een traceback
+        return f"RolloutIn(action={self.action!r})"
+
+
+async def _breakglass_ok(db, t: SsoPluginTarget, confirmed: bool) -> None:
+    if t.application_id:
+        mig = (
+            await db.execute(select(SsoMigration).where(SsoMigration.application_id == t.application_id))
+        ).scalar_one_or_none()
+        if mig is not None:
+            if mig.breakglass_tested_at is None:
+                raise InvalidOperationError(
+                    "Test eerst het break-glass account van deze app op de SSO-migratiepagina"
+                )
+            return
+    if not confirmed:
+        raise InvalidOperationError(
+            "Bevestig dat je met een lokaal (break-glass) account op het toestel binnenkomt"
+        )
+
+
+@router.post("/targets/{target_id}/rollout", summary="Plugin uitrollen of verwijderen via SSH")
+async def rollout(
+    target_id: UUID, body: RolloutIn, p: CurrentPrincipal, db: DbSession, settings: SettingsDep
+) -> dict:
+    await _admin(p, db, "rollout")
+    t = await _get(db, target_id)
+    plugin = sp.get_plugin(t.plugin_key)
+    if body.action == "install":
+        await _breakglass_ok(db, t, body.breakglass_confirmed)
+    error: str | None = None
+    result: dict[str, Any] = {"ok": False}
+    try:
+        result = await sp.rollout(t, plugin, settings, body.password.get_secret_value(), body.action)
+    except (UpstreamError, InvalidOperationError) as exc:
+        error = str(exc)
+    await AuditService(db).record(
+        f"sso_plugin.{body.action}",
+        p.actor,
+        outcome="success" if result.get("ok") else "failure",
+        target_type="sso_plugin_target",
+        target_id=t.id,
+        details={
+            "plugin": plugin.key,
+            "version": plugin.version,
+            "host": t.host,
+            "status": t.status,
+            "error": error or t.last_error,
+        },
+    )
+    await db.commit()
+    return {
+        "ok": bool(result.get("ok")),
+        "error": error,
+        "web": result.get("web"),
+        "target": _target_out(t, settings),
+    }
+
+
+@router.post("/targets/{target_id}/check", summary="Loginpagina en SSO-knop controleren (zonder SSH)")
+async def check_target(target_id: UUID, p: CurrentPrincipal, db: DbSession, settings: SettingsDep) -> dict:
+    await _admin(p, db, "check")
+    t = await _get(db, target_id)
+    web = await sp.check(t, sp.get_plugin(t.plugin_key))
+    await db.commit()
+    return {"web": web, "target": _target_out(t, settings), "checked_at": datetime.now().isoformat()}

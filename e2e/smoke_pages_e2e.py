@@ -140,6 +140,22 @@ def main() -> None:
             assert r.status == 201, r.text()
             app_id = r.json()["id"]
             me = ctx.request.get(f"{ui}/api/v1/me").json()["id"]
+            r = ctx.request.post(
+                f"{ui}/api/v1/sso-plugins/targets",
+                data={
+                    "plugin_key": "opnsense-authentik",
+                    "name": "Firewall",
+                    "host": "192.0.2.1",
+                    "web_url": "https://192.0.2.1",
+                    "settings": {
+                        "client_id": "opnsense-fw",
+                        "user_map": "jonas=root",
+                        "issuer": "https://authentik.example.org/application/o/opnsense-fw/",
+                    },
+                },
+                headers=CSRF,
+            )
+            assert r.status == 201, r.text()
 
             routes = [
                 "/",
@@ -157,6 +173,7 @@ def main() -> None:
                 "/catalog",
                 f"/catalog/{org}/{app_id}",
                 "/sso",
+                "/sso-plugins",
                 "/npm",
                 "/audit",
                 "/config-exports",

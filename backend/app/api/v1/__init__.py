@@ -30,6 +30,7 @@ from app.api.v1 import (
     rotation,
     setup,
     sso_migration,
+    sso_plugins,
     stats,
     users,
     vault,
@@ -61,6 +62,7 @@ api_router.include_router(authentik.router, dependencies=[Depends(_plugins.requi
 api_router.include_router(authentik_groups.router, dependencies=[Depends(_plugins.require("authentik"))])
 api_router.include_router(app_login.router, dependencies=[Depends(_plugins.require("authentik"))])
 api_router.include_router(sso_migration.router, dependencies=[Depends(_plugins.require("sso-migratie"))])
+api_router.include_router(sso_plugins.router, dependencies=[Depends(_plugins.require("sso-plugins"))])
 api_router.include_router(ldap.router, dependencies=[Depends(_plugins.require("ldap"))])
 api_router.include_router(config_exports.router, dependencies=[Depends(_plugins.require("config-backup"))])
 api_router.include_router(access_overview.router, dependencies=[Depends(_plugins.require("authentik"))])
