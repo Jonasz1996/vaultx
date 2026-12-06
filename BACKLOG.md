@@ -28,7 +28,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
     (op tijd / achter / mislukt) uit de nieuwe `health`, en de laatste fout voluit.
 73. [ ] **E2E voor terugzetten vanuit media**: nep-media in het e2e-script, terugzetten via de
     webinterface in een lege VaultX, daarna inloggen in de kluis.
-74. [ ] **Plugins-pagina linkt naar instellingen**: bij een plugin met een groep op *Integraties*
+74. [x] (#167) **Plugins-pagina linkt naar instellingen**: bij een plugin met een groep op *Integraties*
     (media, HIBP, Authentik) een link "Instellen", en bij een plugin met een pagina een link "Openen".
 75. [ ] **Dataview: inline velden**: `sleutel:: waarde` in de tekst telt als veld (zoals Dataview),
     ook in `WHERE`, `SORT` en `TABLE`.
