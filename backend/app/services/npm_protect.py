@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import copy
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import Any, Literal
 from urllib.parse import urlsplit
@@ -256,11 +257,42 @@ def _common_checks(plan: Plan, host: dict[str, Any]) -> None:
         )
 
 
-def plan_protect(host: dict[str, Any], outpost_url: str | None) -> Plan:
+def own_hosts(settings: Any) -> frozenset[str]:
+    """De domeinnamen van VaultX zelf (VAULTX_PUBLIC_URL en VAULTX_EXTRA_ORIGINS)."""
+    out = set()
+    for url in (settings.public_url, *settings.extra_origins):
+        name = urlsplit(url).hostname if "://" in url else url
+        if name:
+            out.add(name.lower())
+    return frozenset(out)
+
+
+def serves_vaultx(host: dict[str, Any], own: Iterable[str]) -> bool:
+    own = {o.lower() for o in own}
+    return any(str(d).lower() in own for d in host.get("domain_names") or [])
+
+
+def has_forward_auth(host: dict[str, Any]) -> bool:
+    locs = (loc.get("advanced_config") or "" for loc in _locations(host))
+    cfgs = (host.get("advanced_config") or "", *locs)
+    return any(AUTH_REQUEST_RE.search(cfg) for cfg in cfgs)
+
+
+SELF_MESSAGE = (
+    "Dit is VaultX zelf. Met Authentik forward-auth ervoor werken de Bitwarden-extensie, de apps en het "
+    "ontgrendelen van de webkluis niet meer (hun aanvragen worden naar Authentik omgeleid). VaultX meldt "
+    "zelf aan via Authentik (OIDC); zet geen forward-auth voor VaultX."
+)
+
+
+def plan_protect(host: dict[str, Any], outpost_url: str | None, own: Iterable[str] = ()) -> Plan:
     plan = Plan(action="protect", npm_id=int(host["id"]), modified_on=host.get("modified_on"))
     plan.before = _snapshot(host)
     plan.after = _snapshot(host)
     _common_checks(plan, host)
+    if serves_vaultx(host, own):
+        plan.block("vaultx_self", SELF_MESSAGE)
+        return plan
     if not outpost_url:
         plan.block(
             "no_outpost_url",
@@ -423,8 +455,8 @@ def _check_syntax(plan: Plan) -> None:
         plan.after = copy.deepcopy(plan.before)
 
 
-def make_plan(action: Action, host: dict[str, Any], outpost_url: str | None) -> Plan:
-    return plan_protect(host, outpost_url) if action == "protect" else plan_unprotect(host)
+def make_plan(action: Action, host: dict[str, Any], outpost_url: str | None, own: Iterable[str] = ()) -> Plan:
+    return plan_protect(host, outpost_url, own) if action == "protect" else plan_unprotect(host)
 
 
 def applied(plan: Plan, host: dict[str, Any]) -> bool:

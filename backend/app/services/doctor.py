@@ -35,6 +35,7 @@ from app.models import NpmConnection, User
 from app.services.api_keys import ApiKeyService
 from app.services.authentik_client import AuthentikClient
 from app.services.npm import ClientFactory, default_client_factory
+from app.services.npm_protect import has_forward_auth, own_hosts, serves_vaultx
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 OK, WARN, FAIL, INFO = "ok", "warn", "fail", "info"
@@ -178,11 +179,25 @@ async def _npm(db: AsyncSession, settings: Settings, factory: ClientFactory | No
             async with factory(conn) as client:
                 await client.login(conn.identity, secret)
                 version = await client.version()
+                hosts = await client.proxy_hosts()
         except Exception as exc:  # noqa: BLE001
             msg = getattr(exc, "message", None) or type(exc).__name__
             out.append(Finding(name, FAIL, f"{conn.base_url}: {msg}"))
             continue
         out.append(Finding(name, OK, f"{conn.base_url} aangemeld (NPM {version or 'onbekende versie'})"))
+        own = own_hosts(settings)
+        for h in hosts:
+            if serves_vaultx(h, own) and has_forward_auth(h):
+                domains = ", ".join(h.get("domain_names") or [])
+                out.append(
+                    Finding(
+                        f"{name} forward-auth",
+                        FAIL,
+                        f"Proxy host {domains} (NPM-id {h.get('id')}) zet Authentik forward-auth voor VaultX "
+                        "zelf: de Bitwarden-extensie en het ontgrendelen van de kluis geven dan 'Failed to "
+                        "fetch'. Haal de auth_request-regels weg bij die host in NPM (zie docs/npm.md).",
+                    )
+                )
     return out
 
 
