@@ -20,6 +20,7 @@ de nachtelijke `pg_dump` in `/var/backups/vaultx` op 157 is dan van vóór de up
 
 | PR | Wat | Migratie | Bij de update |
 |----|-----|----------|---------------|
+| #170 | Frontend-updates (dependabot #150: dompurify 3.5.1, @vitejs/plugin-react 6.3.1); leesbare versie bij Links vangt een lege DOMPurify-uitvoer op | | |
 | #169 | SSO-migratie: *dubbele login* herkennen: de app meldt zelf aan via Authentik en er staat nog forward-auth op haar NPM-host (bv. Zabbix met SAML); badge in de lijst en uitleg in de app ([docs/sso-migratie.md](docs/sso-migratie.md#dubbele-login)) | | |
 | #168 | Dataview-lite: inline velden `sleutel:: waarde` en `[sleutel:: waarde]` tellen mee in TABLE, WHERE en SORT ([docs/notes.md](docs/notes.md#dataview-lite)) | | |
 | #167 | Instellingen > Plugins: per plugin die aan staat een link *Openen* (naar zijn pagina) en *Instellen bij Integraties* (media, HIBP, Authentik) | | |

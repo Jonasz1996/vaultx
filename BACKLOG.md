@@ -38,7 +38,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
     `docs/contract/` en in de contracttest, zodat ClusterForge erop kan rekenen.
 78. [ ] **A11y-ronde op de nieuwe schermen**: axe op *SSO-plugins*, het terugzetblok en Dataview-tabellen
     in de e2e, fouten oplossen.
-79. [ ] **Dependabot-updates** die groen zijn mergen (#150 e.a.), één per PR, met de vaste testronde.
+79. [x] (#170 voor #150) **Dependabot-updates** die groen zijn mergen (#150 e.a.), één per PR, met de vaste testronde.
 81. [ ] **Links-e2e: CSP-melding uit DOMPurify in een nieuwere Chromium**: lokaal (Chromium 1243) meldt
     de browser bij de leesbare versie "Executing inline event handler … blocked" vanuit purify.es (de CSP
     blokkeert het, dus geen risico); in CI (Playwright 1.56) niet. Uitzoeken welke stap van DOMPurify dat
