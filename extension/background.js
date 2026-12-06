@@ -269,6 +269,7 @@ async function logout() {
     await flushFills().catch(() => undefined);
     await local.remove("fillLog");
     await local.remove("preferred");
+    await local.remove("autofillAccounts");
     await ext.storage.session.clear();
     await local.remove("auth");
     await local.remove("vault");
@@ -469,6 +470,7 @@ async function sync() {
     if (key && auth && key !== auth.encUserKey) await local.set("auth", { ...auth, encUserKey: key });
     cache = null;
     await refreshLdapHosts();
+    await refreshAutofillAccounts();
     return { count: ciphers.length };
   })();
   try {
@@ -488,13 +490,31 @@ async function refreshLdapHosts() {
   }
 }
 
+/** SSO-beheer: per app het kluisitem dat je in VaultX koos (enkel hosts en ids). */
+async function refreshAutofillAccounts() {
+  try {
+    const data = await api("GET", "/api/vaultx/autofill-accounts");
+    await local.set("autofillAccounts", data.accounts || []);
+  } catch {
+    /* oudere VaultX zonder deze route */
+  }
+}
+
+/** Het kluisitem dat VaultX (SSO-beheer) voor deze pagina vastlegde, of null. */
+async function accountFor(url) {
+  return VXMatch.accountFor(await local.get("autofillAccounts"), url);
+}
+
 /**
- * Items voor deze pagina. Eerst de gewone regels (URI van het item); past er geen en is dit een
- * LDAP-app, dan je Authentik-login (items met "vx:ldap").
+ * Items voor deze pagina. Eerst de gewone regels (URI van het item); past er geen, dan het
+ * autofill-account uit SSO-beheer, en is dit een LDAP-app, je Authentik-login (items met "vx:ldap").
  */
 async function candidatesFor(all, url, stage) {
   const direct = VXMatch.matchingItems(all, url);
-  if (direct.length || stage === "totp") return { candidates: direct, ldap: false };
+  if (direct.length) return { candidates: direct, ldap: false };
+  const account = await accountFor(url);
+  const chosen = account ? all.filter((i) => i.id === account) : [];
+  if (chosen.length || stage === "totp") return { candidates: chosen, ldap: false };
   if (!VXMatch.onLdapHost(await local.get("ldapHosts"), url)) return { candidates: [], ldap: false };
   return { candidates: all.filter((i) => i.ldap), ldap: true };
 }
@@ -622,6 +642,9 @@ async function settings() {
 // zelf in, ook als er meerdere items passen. Enkel id's, per origin; hoogstens 500 sites.
 const PREFERRED_MAX = 500;
 async function preferredFor(url) {
+  // Het account dat je in VaultX (SSO-beheer) voor deze app instelde, wint van een keuze hier.
+  const account = await accountFor(url);
+  if (account) return account;
   const map = (await local.get("preferred")) || {};
   return map[VXMatch.originOf(url)] || null;
 }

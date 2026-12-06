@@ -88,6 +88,17 @@
     });
   }
 
+  /**
+   * SSO-beheer in VaultX: het kluisitem dat je voor deze app koos (autofill-account), of null.
+   * Hosts zoals bij onLdapHost. Zo vult de extensie ook in als de URI van het item niet past
+   * (bv. een NPM-item met het IP-adres terwijl je via de domeinnaam surft).
+   */
+  function accountFor(accounts, pageUrl) {
+    if (!Array.isArray(accounts)) return null;
+    const hit = accounts.find((a) => a && typeof a.cipher_id === "string" && onLdapHost(a.hosts, pageUrl));
+    return hit ? hit.cipher_id : null;
+  }
+
   /** De LDAP-outpost van Authentik met MFA verwacht "wachtwoord;code". */
   function ldapPassword(password, code) {
     return code ? `${password};${code}` : password;
@@ -111,7 +122,7 @@
     return !settings || settings.autoEnter !== false;
   }
 
-  const api = { parse, uriMatches, matchingItems, originOf, onLdapHost, ldapPassword, autoPick, shouldSubmit, MATCH };
+  const api = { parse, uriMatches, matchingItems, originOf, onLdapHost, accountFor, ldapPassword, autoPick, shouldSubmit, MATCH };
   root.VXMatch = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : self);

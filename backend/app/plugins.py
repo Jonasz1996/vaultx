@@ -119,6 +119,16 @@ PLUGINS: tuple[Plugin, ...] = (
         requires=("npm", "authentik"),
     ),
     Plugin(
+        "sso-beheer",
+        "SSO-beheer",
+        "Eén overzicht van alle apps: SSO-methode, bijbehorende Authentik-app, het account dat VaultX "
+        "Invuller invult (ook voor apps zonder SSO, zoals NPM) en de noodlogin. Authentik doet de SSO "
+        "zelf; aan Authentik, NPM en de apps verandert niets.",
+        "integratie",
+        pages=("/sso-beheer",),
+        requires=("sso-migratie",),
+    ),
+    Plugin(
         "sso-plugins",
         "SSO-plugins",
         "Eigen SSO-scripts per app (bv. de Authentik-knop voor OPNsense) bijhouden en via SSH uitrollen; "

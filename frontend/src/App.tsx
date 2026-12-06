@@ -48,6 +48,7 @@ const ConfigExportsPage = page(() => import("./pages/ConfigExports"), "ConfigExp
 const IntegrationsPage = page(() => import("./pages/Integrations"), "IntegrationsPage");
 const PluginsPage = page(() => import("./pages/Plugins"), "PluginsPage");
 const SsoPluginsPage = page(() => import("./pages/SsoPlugins"), "SsoPluginsPage");
+const SsoBeheerPage = page(() => import("./pages/SsoBeheer"), "SsoBeheerPage");
 const NpmConnectionDetailPage = page(() => import("./pages/NpmConnectionDetail"), "NpmConnectionDetailPage");
 const NpmConnectionsPage = page(() => import("./pages/NpmConnections"), "NpmConnectionsPage");
 const NpmManagePage = page(() => import("./pages/NpmManage"), "NpmManagePage");
@@ -131,6 +132,7 @@ export const router = createBrowserRouter([
           { path: "instellingen/integraties", element: <IntegrationsPage /> },
           { path: "instellingen/plugins", element: <PluginsPage /> },
           { path: "sso-plugins", element: <SsoPluginsPage /> },
+          { path: "sso-beheer", element: <SsoBeheerPage /> },
           { path: "toegang", element: <AccessPage /> },
           { path: "mijn-apps", element: <MyAppsPage /> },
         ],
