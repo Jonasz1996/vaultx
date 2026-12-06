@@ -36,7 +36,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
     *Obsidian* toont per toestel welke versie het heeft en of er een nieuwere is.
 77. [x] (#165) **Contract van `doctor --json` bijwerken**: de checks `plugins` en `media-sync` in
     `docs/contract/` en in de contracttest, zodat ClusterForge erop kan rekenen.
-78. [ ] **A11y-ronde op de nieuwe schermen**: axe op *SSO-plugins*, het terugzetblok en Dataview-tabellen
+78. [x] (#176; terugzetblok al in #175) **A11y-ronde op de nieuwe schermen**: axe op *SSO-plugins*, het terugzetblok en Dataview-tabellen
     in de e2e, fouten oplossen.
 79. [x] (#170 voor #150) **Dependabot-updates** die groen zijn mergen (#150 e.a.), één per PR, met de vaste testronde.
 81. [ ] **Links-e2e: CSP-melding uit DOMPurify in een nieuwere Chromium**: lokaal (Chromium 1243) meldt

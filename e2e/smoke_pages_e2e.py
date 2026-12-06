@@ -194,6 +194,20 @@ def main() -> None:
                     name = route.strip("/").replace("/", "_")[:60] or "dashboard"
                     page.screenshot(path=str(shots / f"{name}.png"))
 
+            step("SSO-plugins: uitrolvenster met wachtwoord en met private key (axe)")
+            where["url"] = "/sso-plugins (uitrollen)"
+            page.goto(f"{ui}/sso-plugins")
+            page.get_by_role("button", name="Uitrollen…").first.click()
+            dialog = page.get_by_role("dialog")
+            expect(dialog.get_by_label("Wachtwoord van root@192.0.2.1")).to_be_visible()
+            a11y += a11y_problems(page, "/sso-plugins (uitrollen, wachtwoord)")
+            dialog.get_by_role("radio", name="Private key").check()
+            expect(dialog.get_by_label("Private key voor root@192.0.2.1")).to_be_visible()
+            a11y += a11y_problems(page, "/sso-plugins (uitrollen, private key)")
+            if shots:
+                page.screenshot(path=str(shots / "sso-plugins-uitrollen.png"))
+            page.keyboard.press("Escape")
+
             step("Integraties: Authentik-token in VaultX zelf zetten")
             where["url"] = "/instellingen/integraties"
             page.goto(f"{ui}/instellingen/integraties")

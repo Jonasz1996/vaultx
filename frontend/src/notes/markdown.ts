@@ -177,7 +177,7 @@ function tasksHtml(r: QueryResult): string {
       t.done ? `✅ ${t.done}` : "",
     ].filter(Boolean);
     return (
-      `<li class="task-item${done ? " task-done" : ""}"><input type="checkbox" data-task-ref="${esc(t.noteId)}:${t.line}"${done ? " checked" : ""}> ` +
+      `<li class="task-item${done ? " task-done" : ""}"><input type="checkbox" aria-label="Taak afvinken" data-task-ref="${esc(t.noteId)}:${t.line}"${done ? " checked" : ""}> ` +
       `<span class="task-desc">${esc(t.description)}</span>` +
       (meta.length ? ` <span class="task-meta">${meta.join(" ")}</span>` : "") +
       ` <a class="wikilink task-source" data-note="${esc(t.noteId)}">${esc(t.noteTitle)}</a></li>`
@@ -353,7 +353,7 @@ function makeMarked(ctx: RenderContext): Marked {
         return `<h${depth} data-heading="${esc(slug(text))}">${this.parser.parseInline(tokens)}</h${depth}>\n`;
       },
       checkbox({ checked }) {
-        return `<input type="checkbox" data-task="${task++}"${checked ? " checked" : ""}>`;
+        return `<input type="checkbox" aria-label="Taak afvinken" data-task="${task++}"${checked ? " checked" : ""}>`;
       },
       link({ href, title, tokens }) {
         const text = this.parser.parseInline(tokens);
