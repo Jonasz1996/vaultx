@@ -24,7 +24,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 71. [ ] **SSO-migratie: dubbele login herkennen**: een app met eigen SAML/OIDC in Authentik én nog
     forward-auth in NPM (Zabbix, open punt uit Jonas' SSO-documentatie) als waarschuwing met
     "forward-auth weghalen" (dry-run, journaal).
-72. [ ] **Media-sync in de Integraties-kaart**: leeftijd van de laatste snapshot met een badge
+72. [x] (#166) **Media-sync in de Integraties-kaart**: leeftijd van de laatste snapshot met een badge
     (op tijd / achter / mislukt) uit de nieuwe `health`, en de laatste fout voluit.
 73. [ ] **E2E voor terugzetten vanuit media**: nep-media in het e2e-script, terugzetten via de
     webinterface in een lege VaultX, daarna inloggen in de kluis.

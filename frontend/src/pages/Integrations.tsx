@@ -372,6 +372,37 @@ interface MediaStatus {
   snapshots: { id: string; size: number }[] | null;
   error: string | null;
   restorable?: boolean;
+  health?: {
+    last_ok: boolean | null;
+    last_error: string | null;
+    last_success_at: string | null;
+    age_hours: number | null;
+    stale: boolean;
+  };
+}
+
+/** Op tijd, achter of mislukt, uit de stand die VaultX zelf bijhoudt (zonder media te vragen). */
+function MediaHealth({ h }: { h: NonNullable<MediaStatus["health"]> }) {
+  const age =
+    h.age_hours === null
+      ? "nog geen gelukte snapshot"
+      : h.age_hours < 1
+        ? "laatste gelukte snapshot minder dan een uur geleden"
+        : `laatste gelukte snapshot ${Math.round(h.age_hours)} uur geleden`;
+  const badge =
+    h.last_ok === false ? (
+      <Badge tone="bad">mislukt</Badge>
+    ) : h.stale ? (
+      <Badge tone="warn">achter</Badge>
+    ) : h.last_ok ? (
+      <Badge tone="good">op tijd</Badge>
+    ) : null;
+  return (
+    <div className="small">
+      {badge} {age}.
+      {h.last_ok === false && h.last_error && <div className="muted">Laatste fout: {h.last_error}</div>}
+    </div>
+  );
 }
 
 /** Terugzetten vanuit media: enkel in een lege VaultX, met TERUGZETTEN als bevestiging. */
@@ -457,6 +488,7 @@ function MediaSyncCard() {
             )}{" "}
             {s.interval_hours > 0 ? `Automatisch om de ${s.interval_hours} uur.` : "Enkel met de knop."}
           </p>
+          {s.health && <MediaHealth h={s.health} />}
           {s.error && <p className="small"><Badge tone="warn">media</Badge> {s.error}</p>}
           {s.snapshots && <p className="muted small">{s.snapshots.length} snapshot(s) op media, nieuwste {s.snapshots[0]?.id ?? "-"}.</p>}
           {s.restorable && s.snapshots && s.snapshots.length > 0 && <MediaRestore snapshots={s.snapshots} />}
