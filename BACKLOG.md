@@ -28,7 +28,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 85. [x] (#182, CLI; versie per node staat al in /health/ready) **ClusterForge: preflight vóór een update**: `python -m app.cli preflight --to <commit>` of
     `GET /api/v1/health/preflight` zegt welke migraties er komen, of er nieuwe pip-afhankelijkheden zijn
     (zoals `asyncssh[bcrypt]`) en of de nodes dezelfde versie draaien; contract in `docs/contract/`.
-86. [ ] **Versie van alle clients per apparaat**: naast VaultX Sync ook de Bitwarden-apps
+86. [x] (#183; de Invuller logt niet via /identity in en heeft eigen versiebeheer, melding "oud" enkel voor VaultX Sync in #174) **Versie van alle clients per apparaat**: naast VaultX Sync ook de Bitwarden-apps
     (`Bitwarden-Client-Version`) en de Invuller in `vault_devices.client_version`; *Mijn kluis* >
     apparaten toont het, met een melding bij een oude client.
 87. [ ] **VaultX Sync-toestellen afmelden vanuit de Obsidian-dialoog**: knop *Afmelden* per toestel

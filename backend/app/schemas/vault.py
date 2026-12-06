@@ -111,6 +111,8 @@ class VaultDeviceOut(ORMModel):
     created_at: datetime
     last_seen_at: datetime
     revoked_at: datetime | None
+    # Versie die de client meldde (Bitwarden-Client-Version of X-VaultX-Sync-Version).
+    client_version: str | None = None
 
 
 class VaultStatusOut(BaseModel):

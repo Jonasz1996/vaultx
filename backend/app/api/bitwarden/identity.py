@@ -62,16 +62,21 @@ async def token(request: Request, db: DbSession, settings: SettingsDep, meta: Me
             retry_after=IDENTITY_IP_WINDOW,
         )
     try:
-        return await _token(form, grant_type, db, settings, meta)
+        return await _token(
+            form, grant_type, db, settings, meta, request.headers.get("Bitwarden-Client-Version")
+        )
     except IdentityError as exc:
         if ip and _counts_as_failure(exc, grant_type):
             IDENTITY_IP.fail(ip)
         raise
 
 
-async def _token(form: Any, grant_type: str, db: Any, settings: Any, meta: Any) -> dict[str, Any]:
+async def _token(
+    form: Any, grant_type: str, db: Any, settings: Any, meta: Any, client_version: str | None = None
+) -> dict[str, Any]:
     client_id = _form_value(form, "client_id") or "web"
     svc = VaultAuthService(db, settings)
+    svc.client_version = client_version
 
     if grant_type == "refresh_token":
         refresh = _form_value(form, "refresh_token")

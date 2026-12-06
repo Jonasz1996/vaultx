@@ -487,6 +487,9 @@ def main() -> None:
         assert bw.session, "geen sessiesleutel"
         status = bw.json("status")
         assert status["status"] == "unlocked" and status["userEmail"] == email, status
+        # Backlog 86: de echte CLI meldt zijn versie (Bitwarden-Client-Version) bij het apparaat.
+        versions = [d.get("client_version") for d in user.get("/api/v1/me/vault").json()["devices"]]
+        assert version in versions, (version, versions)
 
         step("Sync, map en login-item aanmaken")
         bw.run("sync")

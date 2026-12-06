@@ -20,6 +20,7 @@ de nachtelijke `pg_dump` in `/var/backups/vaultx` op 157 is dan van vóór de up
 
 | PR | Wat | Migratie | Bij de update |
 |----|-----|----------|---------------|
+| #183 | *Mijn kluis* > *Apps, apparaten en beveiliging*: kolom *Versie* per apparaat; de Bitwarden-apps melden die bij aanmelden en verversen (`Bitwarden-Client-Version`), VaultX Sync via zijn eigen header | | |
 | #182 | ClusterForge: `python -m app.cli preflight <map-met-nieuwe-commit> [--json]` toont vóór een update de nieuwe migraties, gewijzigde Python-afhankelijkheden (pip install nodig) en een waarschuwing bij terug naar oudere code; contract `docs/contract/preflight.schema.json` ([docs/clusterforge.md](docs/clusterforge.md#preflight-wat-brengt-de-nieuwe-commit-mee)) | | |
 | #181 | Runbook *VaultX volledig herstellen vanuit media* ([docs/runbook-herstel-media.md](docs/runbook-herstel-media.md)), gelinkt vanuit *Integraties* > *Snapshots op media* | | |
 | #180 | Sync met media: `python -m app.cli media-verify` haalt de snapshot, opent hem met de wachtzin en legt schema en aantallen naast de live database; uitkomst in `doctor`, dashboard en metrics; dagelijkse timer `vaultx-media-verify` ([docs/media-sync.md](docs/media-sync.md#werkt-de-snapshot-echt-media-verify)) | | Optioneel op één node: `vaultx-media-verify.timer` inschakelen |
