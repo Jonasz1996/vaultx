@@ -61,6 +61,19 @@ De tweede bevat ook `config.json` voor dat toestel (zonder geheimen). Op het toe
 `tar xzf …tar.gz && sh opnsense-authentik/vaultx-install.sh install`. De API-sleutel moet van een
 instantiebeheerder zijn. In de webinterface staat de link *Bundel downloaden* bij het register.
 
+In één stap, met controle van de SHA-256 (bv. vanuit ClusterForge, op het toestel als root):
+[`deploy/sso-plugin-install.sh`](../deploy/sso-plugin-install.sh).
+
+```
+VAULTX_URL=https://<vaultx> VAULTX_API_KEY=vxk_... sh sso-plugin-install.sh <doel-id> install
+```
+
+Het script haalt de bundel van dat toestel, weigert bij een andere hash of bestanden buiten de
+pluginmap, pakt uit in `/root/vaultx-sso/` en draait `vaultx-install.sh` (`install`, `status` of
+`uninstall`). De API-sleutel gaat via een tijdelijk bestand naar curl, niet via de proceslijst.
+Een test (`test_clusterforge_style_install_from_bundle`) installeert zo, met dezelfde afspraken
+als de SSH-uitrol: bestaande config blijft, *uninstall* laat de config staan.
+
 ## Status
 
 | Status | Betekenis |
