@@ -23,7 +23,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
     *Notities* > *Obsidian* geeft `main.js` + `manifest.json` (zip) en de stappen, geen CI-artefact meer nodig.
 60. [x] (#156) **Media-sync bewaken**: laatste push op het dashboard, ntfy-melding na een mislukte push,
     `doctor` en `/api/v1/metrics` tonen de leeftijd van de laatste snapshot.
-61. [ ] **Terugzetten vanuit media in de webinterface**: in een lege, nieuwe VaultX (beheerder) een
+61. [x] (#157) **Terugzetten vanuit media in de webinterface**: in een lege, nieuwe VaultX (beheerder) een
     snapshot kiezen, wachtzin, bevestigen; nu kan dat enkel via API of CLI.
 62. [ ] **Dataview-lite in Notities**: een ```` ```dataview ```` blok met `LIST`/`TABLE ... FROM #tag
     WHERE ... SORT` wordt in de webinterface getoond (alleen lezen), zodat notities uit Obsidian er ook

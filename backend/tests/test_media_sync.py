@@ -108,6 +108,7 @@ async def test_push_status_and_restore_into_empty_vault(admin, make_client, medi
     r = await admin.get("/api/v1/media-sync/status")
     assert r.json()["configured"] and r.json()["last"]["outcome"] == "success"
     assert len(r.json()["snapshots"]) == 1
+    assert r.json()["restorable"] is False
 
     # Terugzetten weigert zolang er kluizen zijn.
     r = await admin.post_json("/api/v1/media-sync/restore", {"confirm": "TERUGZETTEN"})
@@ -117,6 +118,7 @@ async def test_push_status_and_restore_into_empty_vault(admin, make_client, medi
     async with get_engine().begin() as conn:
         await conn.execute(text("SET LOCAL session_replication_role = replica"))
         await conn.execute(text("TRUNCATE vault_accounts, vault_ciphers, vault_notes, vault_folders CASCADE"))
+    assert (await admin.get("/api/v1/media-sync/status?remote=false")).json()["restorable"] is True
     r = await admin.post_json("/api/v1/media-sync/restore", {"confirm": "nee"})
     assert r.status_code == 422
     r = await admin.post_json("/api/v1/media-sync/restore", {"confirm": "TERUGZETTEN"})

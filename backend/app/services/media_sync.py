@@ -324,6 +324,10 @@ async def push(db: AsyncSession, settings: Settings, actor, transport=None) -> d
     return {**result, **{k: header[k] for k in ("created_at", "users", "items", "notes")}}
 
 
+async def restorable(db: AsyncSession) -> bool:
+    return not await db.scalar(select(func.count()).select_from(Base.metadata.tables["vault_accounts"]))
+
+
 async def restore(db: AsyncSession, settings: Settings, payload: dict[str, Any], actor) -> dict[str, int]:  # type: ignore[no-untyped-def]
     """Een snapshot in deze VaultX terugzetten. Enkel in een lege kluis (nog geen kluisaccounts):
     nooit iets overschrijven. Gebruikers, organisaties en teams die hier al bestaan (zelfde
@@ -335,7 +339,7 @@ async def restore(db: AsyncSession, settings: Settings, payload: dict[str, Any],
             f"Snapshot is van databaseschema {payload.get('schema')}, deze VaultX heeft {_schema_head()}. "
             "Zet eerst een VaultX-versie met hetzelfde schema neer (zie de kop van de snapshot)."
         )
-    if await db.scalar(select(func.count()).select_from(Base.metadata.tables["vault_accounts"])):
+    if not await restorable(db):
         raise MediaSyncError("Deze VaultX heeft al kluizen: terugzetten kan enkel in een lege kluis")
 
     data: dict[str, list[dict[str, Any]]] = payload["tables"]

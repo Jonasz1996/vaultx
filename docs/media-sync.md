@@ -56,8 +56,9 @@ Gebruikers, organisaties en teams die er al zijn (zelfde e-mailadres of slug) wo
 De nieuwe VaultX moet hetzelfde databaseschema hebben als de snapshot (staat in de kop); zet dus
 eerst die versie neer met ClusterForge.
 
-- Webinterface: nog geen knop (bewust); gebruik de API `POST /api/v1/media-sync/restore`
-  met `{"confirm": "TERUGZETTEN"}`, of
+- Webinterface (beheerder): *Integraties* > *Snapshots op media* > *Terugzetten in deze VaultX…*,
+  kies een snapshot en typ `TERUGZETTEN`. Dat blok verschijnt enkel zolang er nog geen enkele kluis
+  is. Of via de API: `POST /api/v1/media-sync/restore` met `{"snapshot": "<id>", "confirm": "TERUGZETTEN"}`.
 - CLI op een node: `python -m app.cli media-restore` (nieuwste op media), `--id <id>`, of
   `--file snapshot.vxsnap` als media niet bereikbaar is.
 

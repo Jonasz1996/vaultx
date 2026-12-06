@@ -50,6 +50,8 @@ async def status(p: CurrentPrincipal, db: DbSession, settings: SettingsDep, remo
         "error": None,
         # Zonder media te contacteren: laatste gelukte snapshot, leeftijd, achterstand.
         "health": jsonable_encoder(await media_sync.health(db, settings)),
+        # Terugzetten kan enkel in een lege VaultX (nog geen enkele kluis).
+        "restorable": await media_sync.restorable(db),
     }
     if out["configured"] and remote:
         try:

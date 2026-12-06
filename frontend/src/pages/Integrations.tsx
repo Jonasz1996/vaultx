@@ -371,6 +371,59 @@ interface MediaStatus {
   last: { at: string; outcome: string; id: string | null; details: Record<string, unknown> } | null;
   snapshots: { id: string; size: number }[] | null;
   error: string | null;
+  restorable?: boolean;
+}
+
+/** Terugzetten vanuit media: enkel in een lege VaultX, met TERUGZETTEN als bevestiging. */
+function MediaRestore({ snapshots }: { snapshots: { id: string; size: number }[] }) {
+  const qc = useQueryClient();
+  const [snapshot, setSnapshot] = useState(snapshots[0]?.id ?? "latest");
+  const [confirm, setConfirm] = useState("");
+  const restore = useMutation({
+    mutationFn: () =>
+      api.post<{ restored: Record<string, number> }>("/api/v1/media-sync/restore", { snapshot, confirm }),
+    onSuccess: () => void qc.invalidateQueries(),
+  });
+  if (restore.data) {
+    const r = restore.data.restored;
+    return (
+      <p className="small">
+        <Badge tone="good">teruggezet</Badge> {r.vault_accounts ?? 0} kluis(en), {r.vault_ciphers ?? 0} item(s),{" "}
+        {r.vault_notes ?? 0} notitie(s). Log opnieuw in op je kluis met je master password.
+      </p>
+    );
+  }
+  return (
+    <details className="media-restore">
+      <summary>Terugzetten in deze VaultX…</summary>
+      <p className="muted small">
+        Deze VaultX heeft nog geen enkele kluis, dus je kan hier een snapshot van media terugzetten. Je opent
+        daarna alles met hetzelfde master password als voordien.
+      </p>
+      <label className="field">
+        <span>Snapshot</span>
+        <select value={snapshot} onChange={(e) => setSnapshot(e.target.value)}>
+          {snapshots.map((x) => (
+            <option key={x.id} value={x.id}>
+              {x.id} ({Math.round(x.size / 1024)} kB)
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="field">
+        <span>Typ TERUGZETTEN om te bevestigen</span>
+        <input value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="off" />
+      </label>
+      <ErrorBox error={restore.error} />
+      <button
+        className="btn btn-danger"
+        disabled={confirm !== "TERUGZETTEN" || restore.isPending}
+        onClick={() => restore.mutate()}
+      >
+        {restore.isPending ? "Bezig…" : "Terugzetten"}
+      </button>
+    </details>
+  );
 }
 
 /** Sync met media: laatste snapshot, nu versturen en de viewer om te testen. */
@@ -406,6 +459,7 @@ function MediaSyncCard() {
           </p>
           {s.error && <p className="small"><Badge tone="warn">media</Badge> {s.error}</p>}
           {s.snapshots && <p className="muted small">{s.snapshots.length} snapshot(s) op media, nieuwste {s.snapshots[0]?.id ?? "-"}.</p>}
+          {s.restorable && s.snapshots && s.snapshots.length > 0 && <MediaRestore snapshots={s.snapshots} />}
           <ErrorBox error={push.error} />
           <div className="row">
             <button className="btn" disabled={push.isPending} onClick={() => push.mutate()}>
