@@ -71,6 +71,9 @@ De viewer is één HTML-bestand dat VaultX bij elke push meestuurt; je kan hem o
 
 ## Terugzetten in een nieuwe VaultX
 
+Het hele verhaal (cluster opnieuw, beheerder, terugzetten, apps opnieuw aanmelden) staat in
+[runbook-herstel-media.md](runbook-herstel-media.md).
+
 Enkel in een **lege** kluis (nog geen kluisaccounts): VaultX overschrijft nooit iets.
 Gebruikers, organisaties en teams die er al zijn (zelfde e-mailadres of slug) worden hergebruikt.
 De nieuwe VaultX moet hetzelfde databaseschema hebben als de snapshot (staat in de kop); zet dus
