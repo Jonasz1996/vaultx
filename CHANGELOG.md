@@ -20,6 +20,7 @@ de nachtelijke `pg_dump` in `/var/backups/vaultx` op 157 is dan van vóór de up
 
 | PR | Wat | Migratie | Bij de update |
 |----|-----|----------|---------------|
+| #167 | Instellingen > Plugins: per plugin die aan staat een link *Openen* (naar zijn pagina) en *Instellen bij Integraties* (media, HIBP, Authentik) | | |
 | #166 | Integraties > Sync met media: badge *op tijd* / *achter* / *mislukt* met de leeftijd van de laatste gelukte snapshot en de laatste fout voluit | | |
 | #165 | Contract `doctor --json`: alle controles (ook `plugins` en `media-sync`) met hun mogelijke niveaus in `x-vaultx-checks` van `docs/contract/doctor-report.schema.json`; een test houdt de lijst bij | | |
 | #164 | SSO-plugins: bundel als tar.gz voor ClusterForge of een uitrol met de hand (`GET /api/v1/sso-plugins/<key>/bundle`, per toestel met `config.json`), met API-sleutel van een beheerder en SHA-256 in een header ([docs/sso-plugins.md](docs/sso-plugins.md)) | | |
