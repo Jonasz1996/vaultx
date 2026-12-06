@@ -240,6 +240,9 @@ PLUGINS: tuple[Plugin, ...] = (
             "media_sync_passphrase",
             "media_sync_interval_hours",
             "media_sync_warn_mb",
+            "media_sync_keep_last",
+            "media_sync_keep_weekly",
+            "media_sync_keep_monthly",
         ),
     ),
     Plugin(

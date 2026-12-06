@@ -35,7 +35,7 @@ uitzet bij *Instellingen > Plugins* (menu *Plugins*, enkel voor instantiebeheerd
 | `dataview` | Dataview-lite | Dataview-blokken uit Obsidian (LIST, TABLE en TASK met FROM, WHERE, SORT, LIMIT) alleen-lezen tonen in Notities. Uit = je ziet de broncode, zoals in Obsidian zonder de plugin. | `notities` |  |  |
 | `links` | Links | Bladwijzers en archief zoals Linkwarden (collecties, tags, leesbare versie, import). |  |  |  |
 | `config-backup` | Config-back-up | Nachtelijke export van de configuratie van NPM en Authentik. |  | nachtelijke config-export | `VAULTX_CONFIG_EXPORT_ENABLED`, `VAULTX_CONFIG_EXPORT_HOUR`, `VAULTX_CONFIG_EXPORT_KEEP` |
-| `media-sync` | Sync met media | Af en toe een versleutelde, alleen-lezen snapshot van kluizen en notities naar media; met viewer en terugzetten als VaultX kapot is. |  | snapshot naar media | `VAULTX_MEDIA_SYNC_URL`, `VAULTX_MEDIA_SYNC_TOKEN`, `VAULTX_MEDIA_SYNC_PASSPHRASE`, `VAULTX_MEDIA_SYNC_INTERVAL_HOURS`, `VAULTX_MEDIA_SYNC_WARN_MB`, Integraties: *media* |
+| `media-sync` | Sync met media | Af en toe een versleutelde, alleen-lezen snapshot van kluizen en notities naar media; met viewer en terugzetten als VaultX kapot is. |  | snapshot naar media | `VAULTX_MEDIA_SYNC_URL`, `VAULTX_MEDIA_SYNC_TOKEN`, `VAULTX_MEDIA_SYNC_PASSPHRASE`, `VAULTX_MEDIA_SYNC_INTERVAL_HOURS`, `VAULTX_MEDIA_SYNC_WARN_MB`, `VAULTX_MEDIA_SYNC_KEEP_LAST`, `VAULTX_MEDIA_SYNC_KEEP_WEEKLY`, `VAULTX_MEDIA_SYNC_KEEP_MONTHLY`, Integraties: *media* |
 | `dashboard-api` | Dashboard-API | Leesbare cijfers voor je eigen dashboard (GET /api/v1/stats met een API-sleutel). |  |  | `VAULTX_DASHBOARD_ORIGINS` |
 <!-- plugins:end -->
 

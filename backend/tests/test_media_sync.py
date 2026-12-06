@@ -23,6 +23,7 @@ class FakeMedia:
         self.snapshots: dict[str, bytes] = {}
         self.viewer: str | None = None
         self.token = "media-token-1234567890"
+        self.delete_supported = True
 
     def handler(self, request: httpx.Request) -> httpx.Response:
         if request.headers.get("authorization") != f"Bearer {self.token}":
@@ -37,6 +38,14 @@ class FakeMedia:
         if request.method == "GET" and path == "/snapshots":
             listing = [{"id": k, "size": len(v)} for k, v in sorted(self.snapshots.items())]
             return httpx.Response(200, json={"snapshots": listing[::-1]})
+        if request.method == "DELETE" and path.startswith("/snapshots/"):
+            if not self.delete_supported:
+                return httpx.Response(405, json={"detail": "method"})
+            sid = path.split("/")[-1]
+            if self.snapshots and sid == max(self.snapshots):
+                return httpx.Response(409, json={"detail": "nooit de nieuwste"})
+            self.snapshots.pop(sid, None)
+            return httpx.Response(204)
         if request.method == "GET" and path.startswith("/snapshots/"):
             sid = path.split("/")[-1]
             if sid == "latest":
@@ -337,3 +346,55 @@ async def test_snapshot_size_is_watched_and_5000_items_stay_fast(admin, make_cli
     assert any(f.level == doctor.WARN and "MB" in f.message for f in found)
     warnings = (await admin.get("/api/v1/dashboard")).json()["warnings"]
     assert any(w["kind"] == "media_sync" and "grote bijlagen" in w["message"] for w in warnings)
+
+
+def test_prune_plan_keeps_last_weekly_monthly():
+    """Backlog 95: de laatste N, de nieuwste per week en per maand; nooit de nieuwste."""
+    from datetime import UTC, datetime, timedelta
+
+    start = datetime(2026, 1, 1, 3, 0, tzinfo=UTC)
+    ids = [(start + timedelta(hours=6 * i)).strftime("%Y%m%dT%H%M%SZ") for i in range(4 * 365)]  # 1 jaar
+    gone = set(media_sync.prune_plan(ids, 14, 12, 12))
+    kept = sorted(set(ids) - gone, reverse=True)
+    assert ids[-1] in kept and kept[:14] == sorted(ids, reverse=True)[:14]
+    weeks = {datetime.strptime(i, "%Y%m%dT%H%M%SZ").isocalendar()[:2] for i in kept}
+    months = {i[:6] for i in kept}
+    assert len(weeks) >= 12 and len(months) == 12
+    assert len(kept) <= 14 + 12 + 12
+    # Uit, rommel en een enkele snapshot: niets weg.
+    assert media_sync.prune_plan(ids, 0, 12, 12) == []
+    assert media_sync.prune_plan(["latest", "x"], 1, 0, 0) == []
+    assert media_sync.prune_plan(ids[:1], 1, 0, 0) == []
+    assert media_sync.prune_plan(ids[:3], 1, 0, 0) == [ids[1], ids[0]]
+
+
+async def test_push_prunes_old_snapshots_on_media(admin, media, monkeypatch):
+    from app.core.config import get_settings
+
+    old = {f"202601{d:02d}T030000Z": b"oud" for d in range(1, 21)}
+    media.snapshots.update(old)
+    monkeypatch.setattr(get_settings(), "media_sync_keep_last", 3)
+    monkeypatch.setattr(get_settings(), "media_sync_keep_weekly", 0)
+    monkeypatch.setattr(get_settings(), "media_sync_keep_monthly", 1)
+    r = await admin.post_json("/api/v1/media-sync/push", {})
+    assert r.status_code == 200, r.text
+    out = r.json()
+    assert len(out["pruned"]) == 18 and out["id"] in media.snapshots
+    assert sorted(media.snapshots) == ["20260119T030000Z", "20260120T030000Z", out["id"]]
+
+    # Media zonder DELETE: de push lukt, opruimen wordt overgeslagen en staat in de audit.
+    media.delete_supported = False
+    media.snapshots.update(old)
+    r = await admin.post_json("/api/v1/media-sync/push", {})
+    assert r.status_code == 200 and r.json()["pruned"] == []
+    assert set(old) <= set(media.snapshots)  # niets verwijderd
+    from sqlalchemy import select
+
+    from app.core.db import get_sessionmaker
+    from app.models import AuditLog
+
+    async with get_sessionmaker()() as db:
+        row = await db.scalar(
+            select(AuditLog).where(AuditLog.action == "media_sync.push").order_by(AuditLog.occurred_at.desc())
+        )
+    assert row.details["prune_unsupported"] is True and row.details["pruned"] == 0

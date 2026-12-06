@@ -115,6 +115,17 @@ Alles onder `<media>/api/vaultx-sync/v1`, met `Authorization: Bearer <token>`:
 | `GET` | `/snapshots` | `{"snapshots": [{"id", "size", "sha256", "created_at", "instance"}]}`, nieuwste eerst |
 | `GET` | `/snapshots/{id}` of `/snapshots/latest` | De blob |
 | `PUT` | `/viewer` | De viewer (`text/html`); media serveert hem voor ingelogde gebruikers |
+| `DELETE` | `/snapshots/{id}` | Oude snapshot weg (bewaarbeleid van VaultX, zie hieronder); `204`, `404` als hij al weg is, `409` voor de nieuwste. Kent media dit nog niet (`405`/`501`), dan slaat VaultX het opruimen over |
 
 De volledige opdracht voor media staat in het projectbestand
 `vaultx/media-sync/opdracht-voor-media.md`.
+
+## Bewaren op media
+
+Na elke gelukte push ruimt VaultX op media op (backlog 95): het houdt de laatste
+`VAULTX_MEDIA_SYNC_KEEP_LAST` (14) snapshots, plus de nieuwste van elke week voor
+`VAULTX_MEDIA_SYNC_KEEP_WEEKLY` (12) weken en van elke maand voor `VAULTX_MEDIA_SYNC_KEEP_MONTHLY`
+(12) maanden, en verwijdert de rest met `DELETE /snapshots/{id}`. De nieuwste blijft altijd staan.
+`KEEP_LAST=0` zet het opruimen uit. Een fout bij het opruimen laat de push gewoon slagen; de audit
+(`media_sync.push`) zegt hoeveel er weg zijn (`pruned`) of dat media `DELETE` nog niet kent
+(`prune_unsupported`).

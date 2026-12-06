@@ -30,6 +30,7 @@ import gzip
 import hashlib
 import json
 import logging
+import re
 import secrets
 import uuid
 from dataclasses import dataclass
@@ -277,6 +278,17 @@ class MediaClient:
             data = r.json()
         return data["snapshots"] if isinstance(data, dict) else data
 
+    async def delete_snapshot(self, snap_id: str) -> bool:
+        """True als media hem verwijderde (of hij al weg was); False als media DELETE nog niet kent."""
+        async with self._client() as c:
+            r = await c.delete(f"/snapshots/{snap_id}")
+        if r.status_code in (404, 200, 204):
+            return True
+        if r.status_code in (405, 501):
+            return False
+        self._check(r, f"het verwijderen van {snap_id}")
+        return True
+
     async def get_snapshot(self, snap_id: str = "latest") -> bytes:
         async with self._client() as c:
             r = await c.get(f"/snapshots/{snap_id}")
@@ -316,6 +328,48 @@ def snapshot_id(now: datetime | None = None) -> str:
 # --------------------------------------------------------------------------- push en terugzetten
 
 
+_SNAP_ID = re.compile(r"^\d{8}T\d{6}Z$")
+
+
+def prune_plan(ids: list[str], keep_last: int, weekly: int, monthly: int) -> list[str]:
+    """Welke snapshots weg mogen: alles buiten de laatste ``keep_last``, de nieuwste per week
+    (``weekly`` weken) en de nieuwste per maand (``monthly`` maanden). Nooit de nieuwste, nooit
+    een id in een onbekend formaat. ``keep_last`` 0 = niets."""
+    if keep_last <= 0:
+        return []
+    stamps = sorted(
+        ((datetime.strptime(i, "%Y%m%dT%H%M%SZ"), i) for i in ids if _SNAP_ID.match(i)), reverse=True
+    )
+    keep = {i for _, i in stamps[: max(1, keep_last)]}
+    for limit, bucket in ((weekly, lambda d: d.isocalendar()[:2]), (monthly, lambda d: (d.year, d.month))):
+        seen: set[Any] = set()
+        for when, i in stamps:
+            b = bucket(when)
+            if b in seen:
+                continue
+            if len(seen) >= limit:
+                break
+            seen.add(b)
+            keep.add(i)
+    return [i for _, i in stamps if i not in keep]
+
+
+async def prune(settings: Settings, client: MediaClient) -> dict[str, Any]:
+    """Oude snapshots op media verwijderen volgens het bewaarbeleid; nooit een fout naar de push."""
+    plan = prune_plan(
+        [s.get("id", "") for s in await client.list_snapshots()],
+        settings.media_sync_keep_last,
+        settings.media_sync_keep_weekly,
+        settings.media_sync_keep_monthly,
+    )
+    deleted: list[str] = []
+    for snap_id in plan:
+        if not await client.delete_snapshot(snap_id):
+            return {"deleted": deleted, "supported": False}
+        deleted.append(snap_id)
+    return {"deleted": deleted, "supported": True}
+
+
 async def push(db: AsyncSession, settings: Settings, actor, transport=None) -> dict[str, Any]:  # type: ignore[no-untyped-def]
     from app.services.audit import AuditService
 
@@ -327,6 +381,14 @@ async def push(db: AsyncSession, settings: Settings, actor, transport=None) -> d
         await client.put_viewer(viewer_html())
     except MediaSyncError as exc:  # de snapshot staat er; een oude viewer werkt nog
         log.warning("Media: viewer niet bijgewerkt: %s", exc)
+    pruned: dict[str, Any] = {"deleted": [], "supported": True}
+    try:
+        pruned = await prune(settings, client)
+    except (MediaSyncError, httpx.HTTPError, ValueError, KeyError) as exc:  # de snapshot staat er
+        log.warning("Media: oude snapshots niet opgeruimd: %s", exc)
+        pruned = {"deleted": [], "supported": True, "error": str(exc)[:200]}
+    if not pruned["supported"]:
+        log.info("Media kent DELETE /snapshots/{id} nog niet: opruimen overgeslagen")
     await AuditService(db).record(
         "media_sync.push",
         actor,
@@ -337,10 +399,17 @@ async def push(db: AsyncSession, settings: Settings, actor, transport=None) -> d
             "users": header["users"],
             "items": header["items"],
             "notes": header["notes"],
+            "pruned": len(pruned["deleted"]),
+            **({"prune_unsupported": True} if not pruned["supported"] else {}),
+            **({"prune_error": pruned["error"]} if "error" in pruned else {}),
         },
     )
     await db.commit()
-    return {**result, **{k: header[k] for k in ("created_at", "users", "items", "notes")}}
+    return {
+        **result,
+        **{k: header[k] for k in ("created_at", "users", "items", "notes")},
+        "pruned": pruned["deleted"],
+    }
 
 
 async def restorable(db: AsyncSession) -> bool:
