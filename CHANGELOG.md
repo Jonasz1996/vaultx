@@ -20,6 +20,7 @@ de nachtelijke `pg_dump` in `/var/backups/vaultx` op 157 is dan van vóór de up
 
 | PR | Wat | Migratie | Bij de update |
 |----|-----|----------|---------------|
+| #179 | Sync met media: vóór *Terugzetten* toont VaultX de kop van de gekozen snapshot (datum, instantie, VaultX-versie, schema, aantallen) en blokkeert hij bij een ander databaseschema (`GET /api/v1/media-sync/snapshots/<id>/header`) | | |
 | #177 | Links-e2e: de CSP-melding bij de leesbare versie komt van Chromium zelf (parsen van `on*`-attributen in een inert document, ook zonder DOMPurify); gericht genegeerd, met een controle dat er niets uitvoert | | |
 | #176 | Toegankelijkheid: axe ook op het uitrolvenster van SSO-plugins (wachtwoord en private key), de notitieweergave met Dataview-tabel en de Obsidian-dialoog. Opgelost: takenvakjes in notities hebben een naam, de taalnaam bij codeblokken heeft genoeg contrast, terugverwijzingen in voetnoten zijn onderlijnd | | |
 | #175 | Sync met media: na *Terugzetten* blijft de bevestiging (aantal kluizen, items, notities) staan; voordien verdween ze meteen omdat de VaultX niet meer leeg was. Nieuwe e2e `e2e/media_restore_e2e.py`: snapshot van VaultX A naar een nep-media, lege VaultX B, terugzetten in de webinterface, kluis open met hetzelfde master password | | |

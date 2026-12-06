@@ -195,6 +195,20 @@ def read_header(blob: bytes) -> tuple[dict[str, Any], bytes, bytes]:
     return json.loads(head), head, rest[nl + 1 :]
 
 
+def describe(blob: bytes) -> dict[str, Any]:
+    """De onversleutelde kop van een snapshot, zonder wachtzin: om de juiste te kiezen vóór
+    het terugzetten. Met ``schema_ok``: past het databaseschema bij deze VaultX?"""
+    header, _, _ = read_header(blob)
+    if header.get("format") != FORMAT:
+        raise MediaSyncError("Onbekend snapshotformaat")
+    keys = ("created_at", "instance", "vaultx_version", "schema", "users", "items", "notes")
+    out: dict[str, Any] = {k: header.get(k) for k in keys}
+    out["size"] = len(blob)
+    out["current_schema"] = _schema_head()
+    out["schema_ok"] = header.get("schema") == out["current_schema"]
+    return out
+
+
 def open_blob(blob: bytes, passphrase: str) -> dict[str, Any]:
     header, head, ct = read_header(blob)
     salt = base64.b64decode(header["kdf"]["salt"])

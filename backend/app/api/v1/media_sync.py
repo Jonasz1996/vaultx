@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter
+from typing import Annotated
+
+from fastapi import APIRouter, Path
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
@@ -66,6 +68,22 @@ async def status(p: CurrentPrincipal, db: DbSession, settings: SettingsDep, remo
 async def push(p: CurrentPrincipal, db: DbSession, settings: SettingsDep) -> dict:
     _admin(p)
     return await media_sync.push(db, settings, p.actor)
+
+
+@router.get(
+    "/snapshots/{snap_id}/header",
+    summary="Kop van een snapshot op media (datum, instantie, schema, aantallen) vóór het terugzetten",
+)
+async def snapshot_header(
+    snap_id: Annotated[str, Path(pattern=r"^[A-Za-z0-9._-]{1,64}$")],
+    p: CurrentPrincipal,
+    settings: SettingsDep,
+) -> dict:
+    _admin(p)
+    if not media_sync.configured(settings):
+        raise InvalidOperationError("Sync met media is niet ingesteld")
+    client = media_sync.client_from(settings)
+    return media_sync.describe(await within(client.get_snapshot(snap_id), client.url))
 
 
 class RestoreIn(BaseModel):

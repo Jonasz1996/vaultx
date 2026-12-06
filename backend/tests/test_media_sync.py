@@ -199,3 +199,37 @@ async def test_failed_scheduled_push_warns_everywhere(admin, media, monkeypatch)
         assert "vaultx_media_sync_ok 1" in await render(db)
     dash = (await admin.get("/api/v1/dashboard")).json()
     assert not any(w["kind"] == "media_sync" for w in dash["warnings"])
+
+
+async def test_snapshot_header_before_restore(admin, make_client, media):
+    """Backlog 82: de onversleutelde kop van een snapshot, om de juiste te kiezen vóór terugzetten."""
+    c = await make_client()
+    account = await enroll(c, "kop")
+    headers = await bearer(c, account)
+    r = await c.post("/api/ciphers", json=login_item(account, "Grafana", "admin", "x"), headers=headers)
+    assert r.status_code == 200, r.text
+    assert (await admin.post_json("/api/v1/media-sync/push", {})).status_code == 200
+    sid = next(iter(media.snapshots))
+
+    r = await admin.get(f"/api/v1/media-sync/snapshots/{sid}/header")
+    assert r.status_code == 200, r.text
+    h = r.json()
+    assert h["items"] == 1 and h["users"] >= 1 and h["notes"] == 0
+    assert h["schema_ok"] is True and h["schema"] == h["current_schema"]
+    assert h["created_at"] and h["size"] == len(media.snapshots[sid])
+    assert "kdf" not in h and "cipher" not in h
+
+    # Ander schema: schema_ok onwaar (terugzetten zou geweigerd worden).
+    blob = media.snapshots[sid]
+    head_end = blob.index(b"\n", len(media_sync.MAGIC))
+    head = json.loads(blob[len(media_sync.MAGIC) : head_end])
+    head["schema"] = "0001"
+    media.snapshots["oud"] = media_sync.MAGIC + json.dumps(head).encode() + blob[head_end:]
+    r = await admin.get("/api/v1/media-sync/snapshots/oud/header")
+    assert r.status_code == 200 and r.json()["schema_ok"] is False
+
+    # Geen snapshot, rare id, geen beheerder.
+    media.snapshots["rommel"] = b"geen snapshot"
+    assert (await admin.get("/api/v1/media-sync/snapshots/rommel/header")).status_code == 422
+    assert (await admin.get("/api/v1/media-sync/snapshots/a%2Fb/header")).status_code in (404, 422)
+    assert (await c.get(f"/api/v1/media-sync/snapshots/{sid}/header")).status_code == 403
