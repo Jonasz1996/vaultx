@@ -20,6 +20,7 @@ de nachtelijke `pg_dump` in `/var/backups/vaultx` op 157 is dan van vóór de up
 
 | PR | Wat | Migratie | Bij de update |
 |----|-----|----------|---------------|
+| #158 | Plugins in `doctor` (uitgeschakeld of wachtend op een andere plugin, als *INFO*) en in de config-export (`vaultx.plugins`) ([docs/plugins.md](docs/plugins.md)) | | |
 | #157 | Sync met media: terugzetten in de webinterface (*Integraties* > *Snapshots op media* > *Terugzetten in deze VaultX…*), enkel zichtbaar in een VaultX zonder kluizen, met snapshotkeuze en `TERUGZETTEN` als bevestiging | | |
 | #156 | Sync met media bewaken: ntfy-melding bij een mislukte geplande snapshot, waarschuwing op het dashboard (mislukt of achter), `doctor` *LET OP* `media-sync`, metrics `vaultx_media_sync_ok` en `vaultx_media_sync_last_success_timestamp_seconds` ([docs/media-sync.md](docs/media-sync.md)) | | |
 | #155 | Plugins: ook de routes buiten `/api/v1` volgen de plugins: LDAP-login (`/auth/ldap`, en de knop op de loginpagina) hoort bij *LDAP-outpost*, invulmeldingen bij *VaultX Invuller*; met LDAP uit krijgt de Invuller een lege ESSO-lijst. Nieuwe plugin *Gedeelde kluizen* (Bitwarden-organisaties): uit = apps en webkluis tonen enkel je eigen items, niets gewist | | |
