@@ -538,6 +538,9 @@ async def health(db: AsyncSession, settings: Settings) -> dict[str, Any]:
         "last_verify_ok": None,
         "last_verify_level": None,
         "last_verify_error": None,
+        "size_bytes": None,
+        "size_warn_bytes": None,
+        "too_big": False,
     }
     last = await db.scalar(
         select(AuditLog)
@@ -550,12 +553,21 @@ async def health(db: AsyncSession, settings: Settings) -> dict[str, Any]:
         out["last_ok"] = last.outcome == "success"
         if not out["last_ok"]:
             out["last_error"] = str((last.details or {}).get("error") or "onbekende fout")
-    ok_at = await db.scalar(
-        select(func.max(AuditLog.occurred_at)).where(
-            AuditLog.action == "media_sync.push", AuditLog.outcome == "success"
-        )
+    ok = await db.scalar(
+        select(AuditLog)
+        .where(AuditLog.action == "media_sync.push", AuditLog.outcome == "success")
+        .order_by(AuditLog.occurred_at.desc())
+        .limit(1)
     )
+    ok_at = ok.occurred_at if ok is not None else None
     out["last_success_at"] = ok_at
+    # Grootte van de laatste gelukte snapshot (backlog 92): bijlagen laten hem groeien.
+    size = (ok.details or {}).get("size") if ok is not None else None
+    out["size_bytes"] = int(size) if isinstance(size, int | float) else None
+    out["size_warn_bytes"] = int(settings.media_sync_warn_mb * 1024 * 1024)
+    out["too_big"] = bool(
+        out["size_bytes"] and settings.media_sync_warn_mb > 0 and out["size_bytes"] > out["size_warn_bytes"]
+    )
     if ok_at is not None:
         out["age_hours"] = round((datetime.now(UTC) - ok_at).total_seconds() / 3600, 1)
     check = await db.scalar(

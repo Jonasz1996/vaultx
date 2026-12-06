@@ -282,3 +282,54 @@ async def test_media_verify_opens_snapshot_and_reports_everywhere(admin, make_cl
     assert any(f.level == doctor.WARN and "mislukt" in f.message for f in found)
     m = (await admin.get("/api/v1/metrics", headers={"Authorization": f"Bearer {token}"})).text
     assert "vaultx_media_sync_verify_ok 0" in m
+
+
+async def test_snapshot_size_is_watched_and_5000_items_stay_fast(admin, make_client, media, monkeypatch):
+    """Backlog 92: grootte in health, metrics en doctor; 5000 items in een snapshot blijft snel."""
+    import time
+
+    from app.core.config import get_settings
+    from app.core.db import get_sessionmaker
+    from app.services import doctor
+
+    c = await make_client()
+    account = await enroll(c, "groot")
+    headers = await bearer(c, account)
+    item = login_item(account, "Grafana", "admin", "x" * 40)
+    r = await c.post("/api/ciphers", json=item, headers=headers)
+    assert r.status_code == 200, r.text
+    # 4999 kopieën rechtstreeks in de database (zelfde versleutelde data, andere id).
+    from app.models import Base
+
+    cols = ", ".join(c.name for c in Base.metadata.tables["vault_ciphers"].columns if c.name != "id")
+    async with get_engine().begin() as conn:
+        await conn.execute(
+            text(
+                f"INSERT INTO vault_ciphers (id, {cols}) SELECT gen_random_uuid(), {cols}"  # noqa: S608
+                " FROM vault_ciphers, generate_series(1, 4999)"
+            )
+        )
+    started = time.monotonic()
+    r = await admin.post_json("/api/v1/media-sync/push", {})
+    took = time.monotonic() - started
+    assert r.status_code == 200, r.text
+    assert r.json()["items"] == 5000
+    assert took < 30, f"snapshot van 5000 items duurde {took:.1f} s"
+    size = r.json()["size"]
+
+    settings = get_settings()
+    async with get_sessionmaker()() as db:
+        h = await media_sync.health(db, settings)
+    assert h["size_bytes"] == size and h["too_big"] is False
+    token = (await admin.post_json("/api/v1/me/api-keys", {"name": "m"})).json()["token"]
+    m = (await admin.get("/api/v1/metrics", headers={"Authorization": f"Bearer {token}"})).text
+    assert f"vaultx_media_sync_last_size_bytes {size}" in m
+
+    # Kleine grens: doctor en dashboard waarschuwen.
+    monkeypatch.setattr(settings, "media_sync_warn_mb", 0.01)
+    async with get_sessionmaker()() as db:
+        assert (await media_sync.health(db, settings))["too_big"] is True
+        found = await doctor._media(db, settings)
+    assert any(f.level == doctor.WARN and "MB" in f.message for f in found)
+    warnings = (await admin.get("/api/v1/dashboard")).json()["warnings"]
+    assert any(w["kind"] == "media_sync" and "grote bijlagen" in w["message"] for w in warnings)

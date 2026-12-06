@@ -266,6 +266,17 @@ async def _media(db: AsyncSession, settings: Settings) -> list[Finding]:
         out = [Finding("media-sync", INFO, "Nog geen snapshot naar media (geen interval ingesteld)")]
     else:
         out = [Finding("media-sync", OK, f"Laatste snapshot naar media {h['age_hours']:.0f} uur geleden")]
+    if h["too_big"]:
+        mb = h["size_bytes"] / 1024 / 1024
+        out.append(
+            Finding(
+                "media-sync",
+                WARN,
+                f"Snapshot is {mb:.0f} MB (grens VAULTX_MEDIA_SYNC_WARN_MB = "
+                f"{h['size_warn_bytes'] // 1048576}); "
+                "kijk naar grote bijlagen",
+            )
+        )
     # Backlog 83: werkt de snapshot echt? (python -m app.cli media-verify, timer)
     if h["last_verify_at"] is None:
         out.append(

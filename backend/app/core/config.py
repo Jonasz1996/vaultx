@@ -129,6 +129,8 @@ class Settings(BaseSettings):
     sso_plugins_check_hours: float = Field(24.0, ge=0)
     # Om de hoeveel uur een nieuwe snapshot naar media gaat; 0 = enkel met de knop.
     media_sync_interval_hours: float = Field(6.0, ge=0)
+    # Waarschuwen (dashboard, doctor) als een snapshot groter is dan dit (MB); 0 = nooit.
+    media_sync_warn_mb: float = Field(200.0, ge=0)
     # Hoe vaak elke node de integratie-instellingen uit de database opnieuw leest (seconden).
     integration_refresh_seconds: float = Field(15.0, ge=0)
     # Plugins die uit staan zolang een beheerder ze niet zelf aanzet (Instellingen > Plugins),

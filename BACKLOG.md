@@ -42,7 +42,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
     gevonden fouten oplossen.
 91. [x] (#188; enkel 2 *minor* gevonden, geen *moderate*: lege tabelkoppen, nu overal een verborgen kop "Acties") **A11y: minder ernstige axe-meldingen**: `E2E_AXE_REPORT=1` op de rooktest, de *moderate*-
     meldingen (landmarks, kopniveaus) opruimen.
-92. [ ] **Media: grootte bewaken**: snapshotgrootte in de metrics en de Integraties-kaart, waarschuwing
+92. [x] (#189) **Media: grootte bewaken**: snapshotgrootte in de metrics en de Integraties-kaart, waarschuwing
     boven een drempel (bijlagen groeien), test met 5000 items voor geheugen en tijd.
 93. [ ] **Dependabot-updates** die groen zijn mergen, één per PR, met de vaste testronde.
 

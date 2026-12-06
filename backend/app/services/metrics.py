@@ -172,6 +172,13 @@ async def render(db: AsyncSession) -> str:
             "Laatste gelukte snapshot naar media",
             _ts(media["last_success_at"]),
         )
+        if media["size_bytes"] is not None:
+            out.metric(
+                "vaultx_media_sync_last_size_bytes",
+                "gauge",
+                "Grootte van de laatste gelukte snapshot naar media",
+                media["size_bytes"],
+            )
         out.metric(
             "vaultx_media_sync_verify_ok",
             "gauge",

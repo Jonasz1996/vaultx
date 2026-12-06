@@ -38,6 +38,10 @@ Formaat: `VXSNAP1\n<kop als JSON>\n<AES-GCM(gzip(JSON))>`, met de kop als additi
 - `/api/v1/metrics`: `vaultx_media_sync_ok` (1 gelukt, 0 mislukt, -1 nog geen poging) en
   `vaultx_media_sync_last_success_timestamp_seconds`.
 - `GET /api/v1/media-sync/status?remote=false` geeft dezelfde stand zonder media te contacteren.
+- Grootte: de Integraties-kaart toont de grootte van de laatste snapshot, de metrics
+  `vaultx_media_sync_last_size_bytes`. Boven `VAULTX_MEDIA_SYNC_WARN_MB` (standaard 200, 0 = nooit)
+  geven het dashboard en `doctor` een waarschuwing: meestal groeien de bijlagen. Een snapshot met
+  5000 items duurt in de tests enkele seconden.
 
 ### Werkt de snapshot echt? `media-verify`
 
