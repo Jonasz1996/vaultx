@@ -16,7 +16,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 
 ## Ronde 10 (7/12, zelfde focus: bugfixes, media, ClusterForge; nieuwe functies als plugin)
 
-94. [ ] **ClusterForge: preflight via de API**: `GET /api/v1/health/preflight?bundle=<url>` of een
+94. [x] (#193, upload; geen URL om SSRF te vermijden) **ClusterForge: preflight via de API**: `GET /api/v1/health/preflight?bundle=<url>` of een
     upload van de tarball, zodat ClusterForge niet op de node hoeft te SSH'en; zelfde contract als #182.
 95. [ ] **Media: snapshots opruimen op media**: VaultX vraagt media om enkel de laatste N (instelbaar)
     en één per week/maand te bewaren (protocol uitbreiden, brief voor het media-project).
