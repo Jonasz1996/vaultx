@@ -1290,7 +1290,11 @@ function FieldRow({
               {shown ? "Verbergen" : "Tonen"}
             </button>
           )}
-          <button className="btn btn-ghost" onClick={() => void copy(label, value)} aria-label={`${label} kopiëren`}>
+          <button
+            className="btn btn-ghost"
+            onClick={() => void copy(label, value)}
+            aria-label={`${copied === label ? "Gekopieerd" : "Kopiëren"}: ${label}`}
+          >
             {copied === label ? "Gekopieerd" : "Kopiëren"}
           </button>
         </span>
