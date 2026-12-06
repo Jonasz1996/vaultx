@@ -73,7 +73,7 @@ export function ConfigExportsPage() {
                 <th>Soort</th>
                 <th>Status</th>
                 <th>Inhoud</th>
-                <th />
+                <th><span className="sr-only">Acties</span></th>
               </tr>
             </thead>
             <tbody>

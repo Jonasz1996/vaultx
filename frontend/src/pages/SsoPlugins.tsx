@@ -119,7 +119,7 @@ export function SsoPluginsPage() {
                 <th>Status</th>
                 <th>Versie</th>
                 <th>Laatst</th>
-                <th />
+                <th><span className="sr-only">Acties</span></th>
               </tr>
             </thead>
             <tbody>

@@ -72,7 +72,7 @@ export function Members({
                 <th>Gebruiker</th>
                 <th>Rol</th>
                 <th>Bron</th>
-                {canManage && <th />}
+                {canManage && <th><span className="sr-only">Acties</span></th>}
               </tr>
             </thead>
             <tbody>

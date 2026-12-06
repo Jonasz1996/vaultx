@@ -40,7 +40,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
     host key bevestigen, uitrollen met private key, logboek en status zien.
 90. [x] (#187; item-, Send- en noodtoegangvensters hadden al axe, geen nieuwe fouten) **A11y: axe ook in de kluis-e2e's**: itemvenster, Send-venster, noodtoegang en gedeelde kluizen;
     gevonden fouten oplossen.
-91. [ ] **A11y: minder ernstige axe-meldingen**: `E2E_AXE_REPORT=1` op de rooktest, de *moderate*-
+91. [x] (#188; enkel 2 *minor* gevonden, geen *moderate*: lege tabelkoppen, nu overal een verborgen kop "Acties") **A11y: minder ernstige axe-meldingen**: `E2E_AXE_REPORT=1` op de rooktest, de *moderate*-
     meldingen (landmarks, kopniveaus) opruimen.
 92. [ ] **Media: grootte bewaken**: snapshotgrootte in de metrics en de Integraties-kaart, waarschuwing
     boven een drempel (bijlagen groeien), test met 5000 items voor geheugen en tijd.

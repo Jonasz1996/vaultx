@@ -68,7 +68,7 @@ export function AuthentikIdentities({ justLinked }: { justLinked: string | null 
                 <th>Authentik-account</th>
                 <th>Gekoppeld</th>
                 <th>Laatst gebruikt</th>
-                <th />
+                <th><span className="sr-only">Acties</span></th>
               </tr>
             </thead>
             <tbody>

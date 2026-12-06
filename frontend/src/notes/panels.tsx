@@ -617,7 +617,7 @@ export function TrashView({
             <tr>
               <th>Notitie</th>
               <th>Verwijderd</th>
-              <th />
+              <th><span className="sr-only">Acties</span></th>
             </tr>
           </thead>
           <tbody>

@@ -20,6 +20,7 @@ de nachtelijke `pg_dump` in `/var/backups/vaultx` op 157 is dan van vóór de up
 
 | PR | Wat | Migratie | Bij de update |
 |----|-----|----------|---------------|
+| #188 | Toegankelijkheid: lege tabelkoppen (kolom met knoppen) hebben nu een verborgen kop *Acties*; de rooktest met `E2E_AXE_REPORT=1` vindt geen enkele axe-melding meer | | |
 | #187 | Toegankelijkheid: axe ook in de e2e van gedeelde kluizen (beheren, collectie, activiteit) en de webkluis (apparaten, tweestapsverificatie); geen nieuwe fouten | | |
 | #186 | E2E voor SSO-plugins in Chromium: toestel toevoegen, host key bevestigen, uitrollen met een private key, controleren (kapot en weer goed), logboek, van het toestel halen (`e2e/sso_plugins_e2e.py`) | | |
 | #185 | SSO-plugins: dagelijkse controle van alle uitgerolde doelen (gewone login + SSO-knop, zonder SSH); bij een statuswijziging audit, ntfy-melding en dashboardwaarschuwing. `VAULTX_SSO_PLUGINS_CHECK_HOURS` (standaard 24, 0 = uit) ([docs/sso-plugins.md](docs/sso-plugins.md#dagelijkse-controle)) | | |
