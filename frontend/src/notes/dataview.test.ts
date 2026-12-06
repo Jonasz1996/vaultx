@@ -1,0 +1,69 @@
+// @vitest-environment jsdom
+import { describe, expect, it } from "vitest";
+import { parseQuery, runDataview } from "./dataview";
+import { renderBody } from "./markdown";
+import { buildIndex } from "./model";
+
+const note = (title: string, folder: string, body: string, updated = "2026-12-01T10:00:00Z") => ({
+  v: 1 as const,
+  title,
+  folder,
+  body,
+  pinned: false,
+  id: title,
+  revision: 1,
+  created_at: "2026-11-01T10:00:00Z",
+  updated_at: updated,
+  deleted_at: null,
+});
+
+const index = buildIndex([
+  note("Proxmox", "Infra", "---\nstatus: klaar\nprioriteit: 2\ntags: [server]\n---\n# Proxmox\n#infra/hypervisor"),
+  note("OPNsense", "Infra", "---\nstatus: bezig\nprioriteit: 1\n---\nZie [[Proxmox]] #infra"),
+  note("Boodschappen", "", "melk #privé"),
+  note("Index", "", "```dataview\nLIST FROM #infra\n```"),
+]);
+const names = (src: string) => runDataview(src, index).rows.map((r) => r.note.title);
+
+describe("dataview-lite", () => {
+  it("leest LIST, TABLE, FROM, WHERE, SORT en LIMIT", () => {
+    const q = parseQuery('TABLE status AS "Stand", prioriteit\nFROM "Infra"\nWHERE status != "klaar"\nSORT prioriteit DESC\nLIMIT 5');
+    expect(q).toMatchObject({ kind: "table", from: '"Infra"', where: 'status != "klaar"', limit: 5 });
+    expect(q.columns).toEqual([
+      { field: "status", label: "Stand" },
+      { field: "prioriteit", label: "prioriteit" },
+    ]);
+    expect(q.sort).toEqual([{ field: "prioriteit", desc: true }]);
+  });
+
+  it("FROM met tags (ook geneste), mappen, links en uitsluiten", () => {
+    expect(names("LIST FROM #infra")).toEqual(["OPNsense", "Proxmox"]);
+    expect(names('LIST FROM "Infra" and -#infra/hypervisor')).toEqual(["OPNsense"]);
+    expect(names("LIST FROM [[Proxmox]]")).toEqual(["OPNsense"]);
+    expect(names('LIST FROM #privé or "Infra"')).toEqual(["Boodschappen", "OPNsense", "Proxmox"]);
+  });
+
+  it("WHERE, SORT en LIMIT", () => {
+    expect(names('LIST WHERE status = "klaar"')).toEqual(["Proxmox"]);
+    expect(names("LIST WHERE prioriteit < 2")).toEqual(["OPNsense"]);
+    expect(names('LIST WHERE contains(file.tags, "#infra") and !contains(status, "klaar")')).toEqual(["OPNsense"]);
+    expect(names("LIST WHERE status SORT prioriteit ASC")).toEqual(["OPNsense", "Proxmox"]);
+    expect(names('LIST FROM "Infra" SORT file.name DESC LIMIT 1')).toEqual(["Proxmox"]);
+  });
+
+  it("geeft een duidelijke fout bij TASK of onbekende syntaxis", () => {
+    expect(runDataview("TASK FROM #infra", index).error).toContain("```tasks");
+    expect(runDataview("LIST FROM infra", index).error).toContain("FROM begrijpt");
+  });
+
+  it("rendert een tabel met links, enkel als de plugin aan staat", () => {
+    const src = '```dataview\nTABLE status FROM "Infra"\n```';
+    const on = renderBody(src, { index, apps: [], dataview: (s) => runDataview(s, index) });
+    expect(on).toContain("<th>Bestand</th><th>status</th>");
+    expect(on).toContain('data-note="OPNsense"');
+    expect(on).toContain("2 resultaten");
+    const off = renderBody(src, { index, apps: [] });
+    expect(off).toContain("TABLE status");
+    expect(off).not.toContain("<table>");
+  });
+});

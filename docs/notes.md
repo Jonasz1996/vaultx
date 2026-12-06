@@ -128,6 +128,31 @@ Zoals de Obsidian-plugin **Tasks**: taken blijven gewone Markdown-regels in je n
 
 Alles gebeurt in de browser: de server ziet ook de taken enkel versleuteld.
 
+## Dataview-lite
+
+Met de plugin *Dataview-lite* (*Instellingen > Plugins*, standaard aan) toont VaultX
+```` ```dataview ````-blokken uit Obsidian, alleen-lezen:
+
+```
+TABLE status AS "Stand", prioriteit
+FROM "Infra" and -#archief
+WHERE status != "klaar" and contains(file.tags, "#server")
+SORT prioriteit DESC
+LIMIT 20
+```
+
+- `LIST [veld]` of `TABLE [WITHOUT ID] veld [AS "naam"], …`
+- `FROM`: `#tag` (ook geneste tags), `"map"`, `[[notitie]]` (notities die ernaar linken),
+  gecombineerd met `and`/`or`, met `-` of `!` ervoor om uit te sluiten
+- `WHERE`: `=`, `!=`, `<`, `>`, `<=`, `>=`, `contains(veld, "x")`, een veld op zich (ingevuld),
+  `!` ervoor, `and`/`or`, haakjes; waarden `"tekst"`, getallen, `true`/`false`, `date(2026-12-06)`
+- `SORT veld [ASC|DESC], …` en `LIMIT n`
+- velden: de eigenschappen (frontmatter) en `file.name`, `file.folder`, `file.path`,
+  `file.ctime`, `file.mtime`, `file.cday`, `file.mday`, `file.tags`
+
+`TASK` en DataviewJS worden niet ondersteund: gebruik voor taken een ```` ```tasks ````-blok.
+Staat de plugin uit, dan zie je de broncode van het blok, zoals in Obsidian zonder Dataview.
+
 ## Obsidian
 
 Wil je je notities in Obsidian zelf bewerken, met al je community-plugins, gebruik dan de
@@ -137,7 +162,6 @@ Obsidian-plugin VaultX Sync: zie [obsidian.md](obsidian.md).
 
 - Notities delen met een team of organisatie (vraagt organisatiesleutels, zie
   "Gedeelde kluizen")
-- Dataview-achtige queries
 - Notities in de Bitwarden-apps (offline op je telefoon kan via Obsidian en VaultX Sync)
 
 ## API

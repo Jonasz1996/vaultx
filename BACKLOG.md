@@ -25,7 +25,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
     `doctor` en `/api/v1/metrics` tonen de leeftijd van de laatste snapshot.
 61. [x] (#157) **Terugzetten vanuit media in de webinterface**: in een lege, nieuwe VaultX (beheerder) een
     snapshot kiezen, wachtzin, bevestigen; nu kan dat enkel via API of CLI.
-62. [ ] **Dataview-lite in Notities**: een ```` ```dataview ```` blok met `LIST`/`TABLE ... FROM #tag
+62. [x] (#162, eigen plugin) **Dataview-lite in Notities**: een ```` ```dataview ```` blok met `LIST`/`TABLE ... FROM #tag
     WHERE ... SORT` wordt in de webinterface getoond (alleen lezen), zodat notities uit Obsidian er ook
     in VaultX bruikbaar uitzien.
 63. [x] (#152 blokverwijzingen, #161 inline voetnoten, regeleinden, [/] en [-], insluiten zonder eigenschappen) **Obsidian-syntaxis in de webinterface nakijken**: callouts, `![[insluiten]]`, blokverwijzingen

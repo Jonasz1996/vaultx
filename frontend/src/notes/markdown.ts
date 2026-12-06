@@ -8,6 +8,7 @@ import { Marked, type Tokens } from "marked";
 import markedFootnote from "marked-footnote";
 import type { DiagramResolver } from "./diagrams";
 import { loadedExtras, loadExtras } from "./extras";
+import type { DvResult, DvValue } from "./dataview";
 import type { QueryResult, Task } from "./tasks";
 import {
   appLinkName,
@@ -38,6 +39,8 @@ export interface RenderContext {
   diagrams?: DiagramResolver;
   /** ```tasks-zoekopdrachten over alle notities; zonder wordt de broncode getoond. */
   tasks?: (source: string) => QueryResult;
+  /** ```dataview-blokken (plugin Dataview-lite); zonder wordt de broncode getoond. */
+  dataview?: (source: string) => DvResult;
   /** Diepte van ingesloten notities; stopt bij 2 (en bij lussen). */
   depth?: number;
   trail?: string[];
@@ -188,6 +191,43 @@ function tasksHtml(r: QueryResult): string {
   return `<div class="task-query">${errors}${groups}${count}</div>`;
 }
 
+function dvCell(v: DvValue, ctx: RenderContext): string {
+  if (v === null || v === undefined) return '<span class="muted">-</span>';
+  if (Array.isArray(v)) return v.map((x) => dvCell(x, ctx)).join(", ");
+  const s = String(v);
+  const link = /^\[\[([^\]]+)\]\]$/.exec(s);
+  if (link) {
+    const target = link[1].split("|");
+    const note = ctx.index.resolve(target[0]);
+    if (note) return `<a class="wikilink" data-note="${esc(note.id)}">${esc(target[1] ?? note.title)}</a>`;
+  }
+  return esc(s);
+}
+
+/** Resultaat van een ```dataview-blok (alleen lezen). */
+function dataviewHtml(r: DvResult, ctx: RenderContext): string {
+  if (r.error) return `<div class="dataview"><div class="small task-error">Dataview: ${esc(r.error)}</div></div>`;
+  const link = (id: string, title: string) => `<a class="wikilink" data-note="${esc(id)}">${esc(title)}</a>`;
+  const count = `<div class="small muted">${r.rows.length} ${r.rows.length === 1 ? "resultaat" : "resultaten"}</div>`;
+  if (r.kind === "list") {
+    const items = r.rows
+      .map(({ note, values }) => {
+        const extra = r.columns.length ? `: ${dvCell(values[0], ctx)}` : "";
+        return `<li>${r.withoutId && r.columns.length ? dvCell(values[0], ctx) : link(note.id, note.title) + extra}</li>`;
+      })
+      .join("");
+    return `<div class="dataview"><ul>${items}</ul>${count}</div>`;
+  }
+  const head = [...(r.withoutId ? [] : ["Bestand"]), ...r.columns.map((c) => c.label)];
+  const rows = r.rows
+    .map(
+      ({ note, values }) =>
+        `<tr>${r.withoutId ? "" : `<td>${link(note.id, note.title)}</td>`}${values.map((v) => `<td>${dvCell(v, ctx)}</td>`).join("")}</tr>`,
+    )
+    .join("");
+  return `<div class="dataview"><table><thead><tr>${head.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table>${count}</div>`;
+}
+
 function codeHtml(text: string, lang: string | undefined, ctx: RenderContext): string {
   const l = (lang ?? "").trim().split(/\s+/)[0] ?? "";
   if (l.toLowerCase() === "mermaid" && ctx.diagrams) {
@@ -200,6 +240,7 @@ function codeHtml(text: string, lang: string | undefined, ctx: RenderContext): s
     return `<div class="diagram diagram-error"><div class="small">Mermaid: ${esc(d.error)}</div><pre><code>${esc(text)}</code></pre></div>`;
   }
   if (l.toLowerCase() === "tasks" && ctx.tasks) return tasksHtml(ctx.tasks(text));
+  if (l.toLowerCase() === "dataview" && ctx.dataview) return dataviewHtml(ctx.dataview(text), ctx);
   if (l.toLowerCase() === "math" || l.toLowerCase() === "latex") return `<div class="math-block">${mathHtml(text, true)}</div>`;
   const { highlight } = loadedExtras();
   if (!highlight) void loadExtras().catch(() => {});
