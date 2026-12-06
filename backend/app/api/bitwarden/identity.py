@@ -63,7 +63,13 @@ async def token(request: Request, db: DbSession, settings: SettingsDep, meta: Me
         )
     try:
         return await _token(
-            form, grant_type, db, settings, meta, request.headers.get("Bitwarden-Client-Version")
+            form,
+            grant_type,
+            db,
+            settings,
+            meta,
+            request.headers.get("Bitwarden-Client-Version"),
+            request.headers.get("Bitwarden-Client-Name"),
         )
     except IdentityError as exc:
         if ip and _counts_as_failure(exc, grant_type):
@@ -72,11 +78,20 @@ async def token(request: Request, db: DbSession, settings: SettingsDep, meta: Me
 
 
 async def _token(
-    form: Any, grant_type: str, db: Any, settings: Any, meta: Any, client_version: str | None = None
+    form: Any,
+    grant_type: str,
+    db: Any,
+    settings: Any,
+    meta: Any,
+    client_version: str | None = None,
+    client_name: str | None = None,
 ) -> dict[str, Any]:
     client_id = _form_value(form, "client_id") or "web"
     svc = VaultAuthService(db, settings)
     svc.client_version = client_version
+    # "vaultx-sync" is voorbehouden aan de notitie-API (X-VaultX-Sync-Version).
+    if client_name:
+        svc.client_name = "bitwarden" if client_name.strip().lower() == "vaultx-sync" else client_name[:32]
 
     if grant_type == "refresh_token":
         refresh = _form_value(form, "refresh_token")

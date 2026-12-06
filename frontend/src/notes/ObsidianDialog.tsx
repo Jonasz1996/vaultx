@@ -1,9 +1,9 @@
 // Notities > ⋯ > Obsidian: de plugin VaultX Sync downloaden uit VaultX zelf (gebouwd samen met de
 // webinterface, zie vite.config.ts) en de stappen om hem in een Obsidian-kluis te zetten.
 
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api/client";
-import { Badge, Modal } from "../components/ui";
+import { Badge, ErrorBox, Modal } from "../components/ui";
 import { relative } from "../format";
 
 const BASE = "/obsidian/vaultx-sync";
@@ -61,6 +61,15 @@ export function ObsidianDialog({ open, onClose }: { open: boolean; onClose: () =
     enabled: open,
     retry: false,
   });
+  const qc = useQueryClient();
+  // Afmelden = hetzelfde als bij Mijn kluis > apparaten (refresh token vervalt, met audit).
+  const revoke = useMutation({
+    mutationFn: (id: string) => api.post(`/api/v1/me/vault/devices/${id}/revoke`),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["obsidian-sync-devices"] });
+      void qc.invalidateQueries({ queryKey: ["vault"] });
+    },
+  });
   const latest = manifest.data?.version;
   return (
     <Modal title="Obsidian: VaultX Sync" open={open} onClose={onClose}>
@@ -104,6 +113,9 @@ export function ObsidianDialog({ open, onClose }: { open: boolean; onClose: () =
                 <th scope="col">Toestel</th>
                 <th scope="col">Versie</th>
                 <th scope="col">Laatst gezien</th>
+                <th scope="col">
+                  <span className="sr-only">Acties</span>
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -122,10 +134,21 @@ export function ObsidianDialog({ open, onClose }: { open: boolean; onClose: () =
                       ))}
                   </td>
                   <td>{relative(d.last_seen_at)}</td>
+                  <td className="right">
+                    <button
+                      className="btn btn-ghost btn-danger-text"
+                      onClick={() => revoke.mutate(d.id)}
+                      disabled={revoke.isPending}
+                      aria-label={`Afmelden: ${d.name}`}
+                    >
+                      Afmelden
+                    </button>
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
+          <ErrorBox error={revoke.error} />
         </div>
       ) : (
         <p className="muted small">

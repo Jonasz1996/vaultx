@@ -133,6 +133,8 @@ class VaultDevice(Base):
     remember_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Versie van de client zoals die zich meldt (VaultX Sync: header X-VaultX-Sync-Version).
     client_version: Mapped[str | None] = mapped_column(String(32))
+    # Welke client die versie meldde: "vaultx-sync" of de Bitwarden-Client-Name (browser, cli, ...).
+    client_name: Mapped[str | None] = mapped_column(String(32))
 
 
 class VaultFolder(Base):

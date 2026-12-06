@@ -31,7 +31,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 86. [x] (#183; de Invuller logt niet via /identity in en heeft eigen versiebeheer, melding "oud" enkel voor VaultX Sync in #174) **Versie van alle clients per apparaat**: naast VaultX Sync ook de Bitwarden-apps
     (`Bitwarden-Client-Version`) en de Invuller in `vault_devices.client_version`; *Mijn kluis* >
     apparaten toont het, met een melding bij een oude client.
-87. [ ] **VaultX Sync-toestellen afmelden vanuit de Obsidian-dialoog**: knop *Afmelden* per toestel
+87. [x] (#184) **VaultX Sync-toestellen afmelden vanuit de Obsidian-dialoog**: knop *Afmelden* per toestel
     (zelfde als bij de kluisapparaten), met audit.
 88. [ ] **SSO-plugins: dagelijkse controle als plugin-achtergrondtaak**: elke dag *Controleren* op alle
     doelen (gewone login aanwezig, SSO-knop werkt, versie verouderd); ntfy bij een verandering,
