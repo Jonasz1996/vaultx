@@ -295,6 +295,31 @@ async def _media(db: AsyncSession, settings: Settings) -> list[Finding]:
     return out
 
 
+CHECKS = (
+    "database",
+    "migraties",
+    "instellingen",
+    "authentik",
+    "npm",
+    "api-sleutels",
+    "plugins",
+    "media-sync",
+)
+"""Namen voor ``doctor --only`` en ``/health/details?only=``; ``npm`` dekt alle ``npm <koppeling>``."""
+
+
+def parse_only(values: list[str] | str | None) -> set[str] | None:
+    """``--only media-sync --only npm`` of ``media-sync,npm``; None = alles. Onbekend geeft ValueError."""
+    if not values:
+        return None
+    raw = [values] if isinstance(values, str) else values
+    names = {n.strip() for v in raw for n in v.split(",") if n.strip()}
+    unknown = sorted(names - set(CHECKS))
+    if unknown:
+        raise ValueError(f"Onbekende controle: {', '.join(unknown)} (kies uit {', '.join(CHECKS)})")
+    return names or None
+
+
 async def run_checks(
     db: AsyncSession,
     settings: Settings,
@@ -302,20 +327,36 @@ async def run_checks(
     authentik_factory: Callable[[], AuthentikClient] | None = None,
     npm_factory: ClientFactory | None = None,
     heads: set[str] | None = None,
+    only: set[str] | None = None,
 ) -> list[Finding]:
-    findings = await _database(db, heads if heads is not None else migration_heads())
-    if findings[0].level == FAIL:
-        return findings + _settings(settings)
-    findings += _settings(settings)
-    findings += await _authentik(settings, authentik_factory)
-    findings += await _npm(db, settings, npm_factory)
-    findings += await _api_keys(db)
-    findings += await _plugins(db, settings)
-    findings += await _media(db, settings)
+    """Alle controles, of enkel die in ``only``. De database wordt altijd geprobeerd (de rest heeft
+    hem nodig); is hij onbereikbaar, dan staat die fout er altijd bij, ook met ``only``."""
+
+    def want(name: str) -> bool:
+        return only is None or name in only
+
+    base = await _database(db, heads if heads is not None else migration_heads())
+    if base[0].level == FAIL:
+        return base + (_settings(settings) if want("instellingen") else [])
+    findings = [f for f in base if want(f.check)]
+    if want("instellingen"):
+        findings += _settings(settings)
+    if want("authentik"):
+        findings += await _authentik(settings, authentik_factory)
+    if want("npm"):
+        findings += await _npm(db, settings, npm_factory)
+    if want("api-sleutels"):
+        findings += await _api_keys(db)
+    if want("plugins"):
+        findings += await _plugins(db, settings)
+    if want("media-sync"):
+        findings += await _media(db, settings)
     return findings
 
 
 def render(findings: list[Finding]) -> str:
+    if not findings:
+        return "Geen meldingen voor deze controle(s)."
     width = max(len(f.check) for f in findings)
     return "\n".join(f"{LABELS[f.level]:<7} {f.check:<{width}}  {f.message}" for f in findings)
 

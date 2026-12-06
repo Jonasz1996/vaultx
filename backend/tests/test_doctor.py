@@ -206,3 +206,55 @@ async def test_doctor_lists_disabled_and_waiting_plugins(admin):
     text = " | ".join(f.message for f in found)
     assert "LDAP-outpost staat aan maar werkt niet: wacht op authentik" in text
     assert "Uitgeschakeld: authentik" in text
+
+
+async def test_doctor_only_runs_the_chosen_checks(admin, make_client, fake_npm, fake_authentik):
+    """Backlog 100: `doctor --only media-sync` voor een timer of ClusterForge; NPM plat telt dan niet."""
+    from app.services.doctor import CHECKS, parse_only
+
+    assert parse_only(None) is None and parse_only([]) is None
+    assert parse_only(["npm,authentik", " plugins "]) == {"npm", "authentik", "plugins"}
+    try:
+        parse_only("bestaat-niet")
+    except ValueError as exc:
+        assert "bestaat-niet" in str(exc) and "media-sync" in str(exc)
+    else:
+        raise AssertionError("onbekende controle aanvaard")
+    assert "npm" in CHECKS and "media-sync" in CHECKS
+
+    org = (await admin.post_json("/api/v1/organizations", {"slug": "thuis", "name": "Thuis"})).json()
+    body = {"name": "NPM", "base_url": "http://npm.lan:81", "identity": "a@example.com", "secret": "s"}
+    await admin.post_json(f"/api/v1/organizations/{org['id']}/npm-connections", body)
+    fake_npm.down = True
+
+    by, found = await _checks(fake_npm, fake_authentik, only={"authentik"})
+    assert set(by) == {"authentik"} and exit_code(found) == 0
+    by, found = await _checks(fake_npm, fake_authentik, only={"npm", "migraties"})
+    assert set(by) == {"npm NPM", "migraties"} and exit_code(found) == 1
+    assert render([]) and "Geen meldingen" in render([])
+
+    token = (await admin.post_json("/api/v1/me/api-keys", {"name": "CF"})).json()["token"]
+    bot = await make_client()
+    auth = {"Authorization": f"Bearer {token}"}
+    r = await bot.get("/api/v1/health/details?only=authentik,plugins", headers=auth)
+    assert r.status_code == 200, r.text
+    assert {f["check"] for f in r.json()["findings"]} <= {"authentik", "plugins"}
+    assert (await bot.get("/api/v1/health/details?only=npm", headers=auth)).status_code == 503
+    assert (await bot.get("/api/v1/health/details?only=xyz", headers=auth)).status_code == 422
+
+
+def test_doctor_cli_only(monkeypatch, capsys):
+    from app import cli
+    from app.services import doctor as doc
+
+    seen = {}
+
+    async def fake_run(db, settings, **kw):
+        seen.update(kw)
+        return [doc.Finding("media-sync", OK, "Snapshot gecontroleerd")]
+
+    monkeypatch.setattr(doc, "run_checks", fake_run)
+    assert cli.main(["doctor", "--only", "media-sync", "--only", "plugins"]) == 0
+    assert seen["only"] == {"media-sync", "plugins"} and "media-sync" in capsys.readouterr().out
+    assert cli.main(["doctor", "--only", "geen"]) == 2
+    assert "Onbekende controle" in capsys.readouterr().err

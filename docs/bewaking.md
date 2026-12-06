@@ -111,6 +111,13 @@ OK      npm NPM       http://192.168.10.x:81 aangemeld (NPM 2.16.0)
 Elke `FOUT` geeft exitcode 1, dus een script kan erop stoppen. Geheimen (wachtwoorden, tokens)
 komen nooit in de uitvoer.
 
+**Eén controle draaien** (voor een timer, een monitor of ClusterForge): `doctor --only media-sync`,
+of meerdere met komma's of een herhaalde `--only` (`--only npm,authentik`). Namen: `database`,
+`migraties`, `instellingen`, `authentik`, `npm` (alle koppelingen), `api-sleutels`, `plugins`,
+`media-sync`; dezelfde als `x-vaultx-checks` in het contract. De exitcode telt dan enkel die
+controles, behalve een onbereikbare database (die staat er altijd bij). Een onbekende naam geeft
+exitcode 2. Via de API: `GET /api/v1/health/details?only=media-sync` (onbekend: 422).
+
 ### Voor ClusterForge: `--json` en `/api/v1/health/details`
 
 `doctor --json` en `GET /api/v1/health/details` geven hetzelfde object:

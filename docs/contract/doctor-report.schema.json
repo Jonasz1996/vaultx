@@ -106,6 +106,7 @@
       }
     }
   },
+  "x-vaultx-checks-note": "Deze namen (zonder <koppeling>) zijn ook de waarden voor doctor --only en /api/v1/health/details?only=.",
   "x-vaultx-checks": {
     "database": "Database bereikbaar. fail = node niet klaar.",
     "migraties": "Schema op de migratie van deze code. fail of warn (database voor op de code).",
