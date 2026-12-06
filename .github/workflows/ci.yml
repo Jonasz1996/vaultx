@@ -413,8 +413,14 @@ jobs:
         run: python ../e2e/bitwarden_e2e.py
 
   notes-e2e:
-    # Fase 7: notities in een echte browser, plus controle dat de database enkel versleutelde tekst bevat
+    # Fase 7: notities in een echte browser, plus controle dat de database enkel versleutelde tekst bevat.
+    # In drie parallelle groepen (backlog 67), zodat een PR sneller groen is en een fout sneller zichtbaar.
+    name: notes-e2e (${{ matrix.group }})
     runs-on: ubuntu-24.04  # zie hierboven
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [kluis, notities, beheer]
     services:
       postgres:
         image: postgres:18-alpine
@@ -443,51 +449,64 @@ jobs:
         working-directory: frontend
         run: npm ci && npm run build
       - name: Notities in Chromium
+        if: matrix.group == 'notities'
         env:
           VAULTX_DATABASE_URL: postgresql+psycopg://vaultx:vaultx@localhost:5432/vaultx_e2e
-        run: python e2e/notes_e2e.py notes-shots
+        run: e2e/run.sh e2e/notes_e2e.py notes-shots
       - name: Gewone login in Chromium
+        if: matrix.group == 'kluis'
         env:
           VAULTX_DATABASE_URL: postgresql+psycopg://vaultx:vaultx@localhost:5432/vaultx_e2e
-        run: python e2e/password_login_e2e.py notes-shots/login
+        run: e2e/run.sh e2e/password_login_e2e.py notes-shots/login
       - name: Mijn kluis in Chromium (tweestapsverificatie, master password naar Argon2id)
+        if: matrix.group == 'kluis'
         env:
           VAULTX_DATABASE_URL: postgresql+psycopg://vaultx:vaultx@localhost:5432/vaultx_e2e
-        run: python e2e/vault_ui_e2e.py notes-shots/kluis
+        run: e2e/run.sh e2e/vault_ui_e2e.py notes-shots/kluis
       - name: Webkluis in Chromium (items bekijken en bewerken)
+        if: matrix.group == 'kluis'
         env:
           VAULTX_DATABASE_URL: postgresql+psycopg://vaultx:vaultx@localhost:5432/vaultx_e2e
-        run: python e2e/web_vault_e2e.py notes-shots/webkluis
+        run: e2e/run.sh e2e/web_vault_e2e.py notes-shots/webkluis
       - name: Rooktest van alle pagina's in Chromium (rechtstreeks en via de zijbalk, met de CSP van productie)
+        if: matrix.group == 'beheer'
         env:
           VAULTX_DATABASE_URL: postgresql+psycopg://vaultx:vaultx@localhost:5432/vaultx_e2e
-        run: python e2e/smoke_pages_e2e.py notes-shots/paginas
+        run: e2e/run.sh e2e/smoke_pages_e2e.py notes-shots/paginas
       - name: Gedeelde kluizen in Chromium (aanzetten, leden bevestigen, collecties, Bitwarden-client leest mee)
+        if: matrix.group == 'kluis'
         env:
           VAULTX_DATABASE_URL: postgresql+psycopg://vaultx:vaultx@localhost:5432/vaultx_e2e
-        run: python e2e/shared_vault_e2e.py notes-shots/gedeelde-kluis
+        run: e2e/run.sh e2e/shared_vault_e2e.py notes-shots/gedeelde-kluis
       - name: Send openen in Chromium zonder account (wachtwoord, verborgen tekst, maximum, bestanden)
+        if: matrix.group == 'kluis'
         env:
           VAULTX_DATABASE_URL: postgresql+psycopg://vaultx:vaultx@localhost:5432/vaultx_e2e
-        run: python e2e/send_e2e.py notes-shots/send
+        run: e2e/run.sh e2e/send_e2e.py notes-shots/send
       - name: Noodtoegang in Chromium (geven, aanvragen, goedkeuren, bekijken, dichtzetten, overnemen)
+        if: matrix.group == 'kluis'
         env:
           VAULTX_DATABASE_URL: postgresql+psycopg://vaultx:vaultx@localhost:5432/vaultx_e2e
-        run: python e2e/emergency_e2e.py notes-shots/noodtoegang
+        run: e2e/run.sh e2e/emergency_e2e.py notes-shots/noodtoegang
       - name: YubiKey en passkeys in Chromium (virtuele FIDO2-sleutel, Bitwarden-connector)
+        if: matrix.group == 'kluis'
         env:
           VAULTX_DATABASE_URL: postgresql+psycopg://vaultx:vaultx@localhost:5432/vaultx_e2e
-        run: python e2e/webauthn_e2e.py notes-shots/webauthn
+        run: e2e/run.sh e2e/webauthn_e2e.py notes-shots/webauthn
       - name: Viewer van de media-snapshot in Chromium (wachtzin, master password, item, notitie, bijlage)
-        run: python e2e/media_viewer_e2e.py notes-shots/media
+        if: matrix.group == 'notities'
+        run: e2e/run.sh e2e/media_viewer_e2e.py notes-shots/media
       - name: Obsidian-plugin VaultX Sync (unit-tests en bouwen)
+        if: matrix.group == 'notities'
         working-directory: obsidian-plugin
         run: npm ci && npm test && npm run build
       - name: Obsidian-plugin tegen VaultX (twee toestellen, conflict, bijlagen, plugindata)
+        if: matrix.group == 'notities'
         env:
           VAULTX_DATABASE_URL: postgresql+psycopg://vaultx:vaultx@localhost:5432/vaultx_e2e
-        run: python e2e/obsidian_sync_e2e.py
+        run: e2e/run.sh e2e/obsidian_sync_e2e.py
       - name: Obsidian-plugin bewaren (main.js + manifest.json)
+        if: matrix.group == 'notities'
         uses: actions/upload-artifact@v7
         with:
           name: vaultx-sync-obsidian
@@ -495,17 +514,19 @@ jobs:
             obsidian-plugin/main.js
             obsidian-plugin/manifest.json
       - name: Links in Chromium (Linkwarden-import, collecties, zoeken, archieven)
+        if: matrix.group == 'notities'
         env:
           VAULTX_DATABASE_URL: postgresql+psycopg://vaultx:vaultx@localhost:5432/vaultx_e2e
-        run: python e2e/links_e2e.py notes-shots/links
+        run: e2e/run.sh e2e/links_e2e.py notes-shots/links
       - name: SSO-migratie in Chromium (break-glass wachtwoord in de kluis, dry-run)
+        if: matrix.group == 'beheer'
         env:
           VAULTX_DATABASE_URL: postgresql+psycopg://vaultx:vaultx@localhost:5432/vaultx_e2e
-        run: python e2e/sso_migration_e2e.py notes-shots/sso-migratie
+        run: e2e/run.sh e2e/sso_migration_e2e.py notes-shots/sso-migratie
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: notes-screenshots
+          name: notes-screenshots-${{ matrix.group }}
           path: notes-shots
           if-no-files-found: ignore
 
