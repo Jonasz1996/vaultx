@@ -4,6 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Header, Request, Response, status
 from fastapi.responses import JSONResponse
 
+from app import plugins
 from app.api.deps import DbSession, MetaDep, OIDCDep, SettingsDep, current_principal
 from app.core.config import Settings
 from app.core.errors import InvalidOperationError, NotFoundError, VaultXError
@@ -30,7 +31,7 @@ async def notes_caller(
     van /identity/connect/token, zoals de Obsidian-plugin VaultX Sync. Die laatste logt in zoals de
     Bitwarden-apps (master password, tweede stap, apparaat) en ziet hier enkel zijn eigen notities."""
     authz = request.headers.get("authorization", "")
-    if authz.lower().startswith("bearer "):
+    if authz.lower().startswith("bearer ") and plugins.is_enabled("obsidian-sync", settings):
         try:
             return await VaultAuthService(db, settings).authenticate(authz[7:].strip(), meta)
         except VaultAuthError:

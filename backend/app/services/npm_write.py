@@ -60,7 +60,7 @@ from app.services.authentik_protect import AkPlan, AkState, AuthentikProtector, 
 from app.services.npm import ClientFactory, NpmService
 from app.services.npm_client import NPMClient, NPMError
 from app.services.npm_probe import Prober, ProbeResult, ProbeTarget, judge, make_prober
-from app.services.npm_protect import Action, Plan, applied, make_plan
+from app.services.npm_protect import Action, Plan, applied, make_plan, own_hosts
 from app.services.principal import Actor, Principal
 
 log = logging.getLogger(__name__)
@@ -257,7 +257,7 @@ class NpmWriteService:
                 raw = await client.proxy_host(host.npm_id)
         except NPMError as exc:
             raise UpstreamError(exc.message) from exc
-        plan = make_plan(action, raw, conn.authentik_outpost_url)
+        plan = make_plan(action, raw, conn.authentik_outpost_url, own_hosts(self.settings))
         self._connection_checks(plan, conn)
         target = probe_target(conn, raw)
         if target is None and not plan.blocked:
@@ -405,7 +405,7 @@ class NpmWriteService:
         raw = await client.proxy_host(npm_id)
         if expected_modified_on and raw.get("modified_on") != expected_modified_on:
             raise _Abort("De host werd in NPM gewijzigd sinds het voorbeeld. Bekijk het voorbeeld opnieuw.")
-        plan = make_plan(action, raw, conn.authentik_outpost_url)
+        plan = make_plan(action, raw, conn.authentik_outpost_url, own_hosts(self.settings))
         result["before"] = plan.before
         if plan.blocked:
             raise _Abort(" ".join(c.message for c in plan.checks if c.level == "block"))

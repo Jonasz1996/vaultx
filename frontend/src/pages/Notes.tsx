@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { api } from "../api/client";
+import { usePluginOn } from "../api/hooks";
 import type { Application, VaultStatus } from "../api/types";
 import { Card, ErrorBox, Loading, PageHeader } from "../components/ui";
 import { CanvasView } from "../notes/Canvas";
@@ -50,6 +51,7 @@ import { AUTO_LOCK_MINUTES, useVaultKey } from "../notes/session";
 import { useNotesStore, type NoteVersion } from "../notes/store";
 import { allTasks, appendTask, runQuery, taskLine, toggleTaskAt, type Task } from "../notes/tasks";
 import { TasksView } from "../notes/TasksView";
+import { ObsidianDialog } from "../notes/ObsidianDialog";
 import type { UserKey } from "../vault/crypto";
 
 type Mode = "edit" | "split" | "read";
@@ -193,6 +195,8 @@ function Workspace({ userKey }: { userKey: UserKey }) {
   const [switcher, setSwitcher] = useState(false);
   const [history, setHistory] = useState(false);
   const [menu, setMenu] = useState(false);
+  const [obsidian, setObsidian] = useState(false);
+  const obsidianOn = usePluginOn("obsidian-sync");
   const [toast, setToast] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [importPlan, setImportPlan] = useState<ImportPlan | null>(null);
@@ -736,8 +740,14 @@ function Workspace({ userKey }: { userKey: UserKey }) {
                 <button className="menu-item" onClick={() => (setMenu(false), setSwitcher(true))}>
                   Snelkiezer <span className="muted small">Ctrl+O</span>
                 </button>
+                {obsidianOn && (
+                  <button className="menu-item" onClick={() => (setMenu(false), setObsidian(true))}>
+                    Obsidian (VaultX Sync)…
+                  </button>
+                )}
               </div>
             )}
+            <ObsidianDialog open={obsidian} onClose={() => setObsidian(false)} />
           </div>
         </div>
         <input

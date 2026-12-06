@@ -17,8 +17,9 @@ een Obsidian-kluis met de notities in VaultX, op desktop en mobiel.
 
 ## Installeren
 
-1. Download `vaultx-sync-obsidian` uit de laatste geslaagde CI-run op `main` (GitHub > Actions >
-   CI > Artifacts), of bouw zelf: `cd obsidian-plugin && npm ci && npm run build`.
+1. Download de plugin uit VaultX zelf: *Notities* > ⋯ > *Obsidian (VaultX Sync)…* > `main.js` en
+   `manifest.json`. De plugin wordt mee gebouwd met de webinterface (`frontend/vite.config.ts`) en
+   staat op `/obsidian/vaultx-sync/`. Zelf bouwen kan ook: `cd obsidian-plugin && npm ci && npm run build`.
 2. Zet `main.js` en `manifest.json` in `<je kluis>/.obsidian/plugins/vaultx-sync/`.
 3. Obsidian > Instellingen > Community-plugins > *VaultX Sync* aanzetten.
 4. Instellingen van VaultX Sync: server (bv. `https://vaultx.jbogaert.be`, of thuis

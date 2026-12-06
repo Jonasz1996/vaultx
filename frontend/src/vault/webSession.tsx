@@ -127,13 +127,26 @@ function errorMessage(data: Record<string, unknown>, fallback: string): string {
   return fallback;
 }
 
+const UNREACHABLE =
+  "VaultX kreeg geen antwoord op het ontgrendelen (/identity/connect/token): de aanvraag werd onderweg " +
+  "omgeleid of geblokkeerd. Staat er Authentik forward-auth in NPM voor VaultX? Haal die weg; VaultX " +
+  "meldt zelf aan via Authentik. De Bitwarden-extensie heeft hetzelfde probleem.";
+
 async function tokenRequest(form: Record<string, string>): Promise<Record<string, unknown>> {
-  const res = await fetch("/identity/connect/token", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
-    body: new URLSearchParams(form).toString(),
-    credentials: "omit",
-  });
+  let res: Response;
+  try {
+    res = await fetch("/identity/connect/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
+      body: new URLSearchParams(form).toString(),
+      credentials: "omit",
+      // Een omleiding (bv. Authentik forward-auth in NPM) is hier altijd fout: niet volgen.
+      redirect: "manual",
+    });
+  } catch {
+    throw new Error(UNREACHABLE);
+  }
+  if (res.type === "opaqueredirect") throw new Error(UNREACHABLE);
   const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
   if (res.ok) return data;
   const providers = (data.TwoFactorProviders2 ?? data.twoFactorProviders2) as Record<string, unknown> | undefined;
