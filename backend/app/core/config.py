@@ -124,6 +124,9 @@ class Settings(BaseSettings):
     media_sync_url: str | None = None
     media_sync_token: SecretStr | None = None
     media_sync_passphrase: SecretStr | None = None
+    # Om de hoeveel uur VaultX de uitgerolde SSO-plugins controleert (loginpagina + SSO-knop,
+    # zonder SSH); 0 = enkel met de knop *Controleren*.
+    sso_plugins_check_hours: float = Field(24.0, ge=0)
     # Om de hoeveel uur een nieuwe snapshot naar media gaat; 0 = enkel met de knop.
     media_sync_interval_hours: float = Field(6.0, ge=0)
     # Hoe vaak elke node de integratie-instellingen uit de database opnieuw leest (seconden).

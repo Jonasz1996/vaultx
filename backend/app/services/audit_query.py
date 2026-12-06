@@ -166,6 +166,7 @@ class AuditQueryService:
             )
         if org_ids is None:  # enkel instantiebeheerders
             out += await self._media_warning()
+            out += await self._sso_plugin_warning()
             last = await self.db.scalar(
                 select(ConfigExport)
                 .where(ConfigExport.trigger == "nightly", ConfigExport.status != "running")
@@ -183,6 +184,34 @@ class AuditQueryService:
                     )
                 )
         return out
+
+    async def _sso_plugin_warning(self) -> list[DashboardWarning]:
+        """Uitgerolde SSO-plugins die kapot zijn (dagelijkse controle of de knop Controleren)."""
+        from app import plugins
+        from app.core.config import get_settings
+        from app.models import SsoPluginTarget
+
+        if not plugins.is_enabled("sso-plugins", get_settings()):
+            return []
+        broken = (
+            await self.db.execute(
+                select(SsoPluginTarget.name, SsoPluginTarget.last_checked_at).where(
+                    SsoPluginTarget.status == "fout", SsoPluginTarget.installed_version.is_not(None)
+                )
+            )
+        ).all()
+        if not broken:
+            return []
+        names = ", ".join(sorted(n for n, _ in broken))
+        since = min((at for _, at in broken if at is not None), default=None)
+        return [
+            DashboardWarning(
+                kind="sso_plugins",
+                message=f"SSO-plugin werkt niet op {names}; de gewone login van het toestel blijft werken.",
+                since=since,
+                link="/sso-plugins",
+            )
+        ]
 
     async def _media_warning(self) -> list[DashboardWarning]:
         from app.core.config import get_settings

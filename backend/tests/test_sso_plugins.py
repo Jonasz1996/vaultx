@@ -359,3 +359,53 @@ async def test_rollout_with_private_key_and_passphrase(admin, ssh_box, monkeypat
         assert not any(s in str(a.details) for a in logs for s in secret_bits)
     assert not any(s in c for c in ssh_box["commands"] for s in secret_bits)
     assert "PRIVATE KEY" not in repr(sp.SshLogin(private_key=CLIENT_KEY_PEM, passphrase=PASSPHRASE))
+
+
+async def test_daily_check_notices_breakage_and_recovery(admin, ssh_box, monkeypatch):
+    """Backlog 88: dagelijkse controle zonder SSH; statuswijziging in audit, ntfy en dashboard."""
+    from app.core.config import get_settings
+    from app.services import ntfy
+
+    monkeypatch.setattr(sp, "HTTP_TRANSPORT", _web())
+    t = await _create(admin, ssh_box["port"])
+    assert (await _confirm(admin, t["id"], ssh_box["host_key"])).status_code == 200
+    r = await admin.post(
+        f"/api/v1/sso-plugins/targets/{t['id']}/rollout",
+        json={"password": PASSWORD, "breakglass_confirmed": True},
+        headers=_h(admin),
+    )
+    assert r.json()["ok"], r.json()
+    sent: list[tuple[str, str]] = []
+
+    async def fake_notify(settings, title, message, **kw):
+        sent.append((title, message))
+        return True
+
+    monkeypatch.setattr(ntfy, "notify", fake_notify)
+    settings = get_settings()
+
+    # Alles werkt: geen melding.
+    assert await sp.scheduled_round(settings) == []
+    assert sent == []
+    # Binnen het interval niets.
+    assert await sp.scheduled_round(settings) is None
+
+    # SSO-knop kapot (bv. provider in Authentik weg): melding, audit, dashboard.
+    monkeypatch.setattr(settings, "sso_plugins_check_hours", 1e-9)  # volgende ronde meteen
+    monkeypatch.setattr(sp, "HTTP_TRANSPORT", _web(sso=False))
+    changes = await sp.scheduled_round(settings)
+    assert [(c["before"], c["after"]) for c in changes] == [("geinstalleerd", "fout")]
+    assert "KAPOT" in sent[-1][1] and "Firewall" in sent[-1][1]
+    warnings = (await admin.get("/api/v1/dashboard")).json()["warnings"]
+    assert any(w["kind"] == "sso_plugins" and "Firewall" in w["message"] for w in warnings)
+
+    # Weer goed: melding "werkt weer", waarschuwing weg.
+    monkeypatch.setattr(sp, "HTTP_TRANSPORT", _web())
+    changes = await sp.scheduled_round(settings)
+    assert [(c["before"], c["after"]) for c in changes] == [("fout", "geinstalleerd")]
+    assert "werkt weer" in sent[-1][1]
+    warnings = (await admin.get("/api/v1/dashboard")).json()["warnings"]
+    assert not any(w["kind"] == "sso_plugins" for w in warnings)
+    async with get_sessionmaker()() as db:
+        q = select(AuditLog.action).where(AuditLog.action == "sso_plugin.status")
+        assert len((await db.execute(q)).all()) == 2

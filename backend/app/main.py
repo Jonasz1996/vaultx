@@ -17,7 +17,7 @@ from app.core.db import dispose_engine
 from app.core.errors import install_error_handlers
 from app.core.logging import configure_logging
 from app.core.schema_guard import SchemaGuardMiddleware
-from app.services import app_monitor, integrations, media_sync
+from app.services import app_monitor, integrations, media_sync, sso_plugins
 from app.services.access_requests import start_expirer, stop_expirer
 from app.services.audit_retention import start_retention, stop_retention
 from app.services.config_export import start_exporter, stop_exporter
@@ -50,6 +50,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     apps_monitor = app_monitor.start_monitor(settings, getattr(app.state, "npm_prober", None))
     ldap_monitor = start_monitor(settings, getattr(app.state, "ldap_connection_factory", None))
     media = media_sync.start_scheduler(settings)
+    sso_check = sso_plugins.start_scheduler(settings)
     expirer = start_expirer(settings, getattr(app.state, "authentik_client_factory", None))
     if settings.vault_enabled and not hasattr(app.state, "vault_hub"):
         app.state.vault_hub = NotificationHub(settings.database_url)
@@ -67,6 +68,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await app_monitor.stop_monitor(apps_monitor)
         await stop_expirer(expirer)
         await media_sync.stop_scheduler(media)
+        await sso_plugins.stop_scheduler(sso_check)
         await app.state.oidc.aclose()
         await dispose_engine()
 

@@ -20,6 +20,7 @@ de nachtelijke `pg_dump` in `/var/backups/vaultx` op 157 is dan van vóór de up
 
 | PR | Wat | Migratie | Bij de update |
 |----|-----|----------|---------------|
+| #185 | SSO-plugins: dagelijkse controle van alle uitgerolde doelen (gewone login + SSO-knop, zonder SSH); bij een statuswijziging audit, ntfy-melding en dashboardwaarschuwing. `VAULTX_SSO_PLUGINS_CHECK_HOURS` (standaard 24, 0 = uit) ([docs/sso-plugins.md](docs/sso-plugins.md#dagelijkse-controle)) | | |
 | #184 | Obsidian-dialoog: VaultX Sync-toestellen afmelden met één knop. Bugfix na #183: de lijst *Je toestellen* toonde ook Bitwarden-apps met een versie; VaultX onthoudt nu welke client de versie meldde (`vault_devices.client_name`) | 0046 | Niets |
 | #183 | *Mijn kluis* > *Apps, apparaten en beveiliging*: kolom *Versie* per apparaat; de Bitwarden-apps melden die bij aanmelden en verversen (`Bitwarden-Client-Version`), VaultX Sync via zijn eigen header | | |
 | #182 | ClusterForge: `python -m app.cli preflight <map-met-nieuwe-commit> [--json]` toont vóór een update de nieuwe migraties, gewijzigde Python-afhankelijkheden (pip install nodig) en een waarschuwing bij terug naar oudere code; contract `docs/contract/preflight.schema.json` ([docs/clusterforge.md](docs/clusterforge.md#preflight-wat-brengt-de-nieuwe-commit-mee)) | | |
