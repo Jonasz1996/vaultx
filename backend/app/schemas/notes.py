@@ -77,3 +77,5 @@ class SyncDeviceOut(ORMModel):
     client_version: str
     created_at: datetime
     last_seen_at: datetime
+    # Laatste keer (24 uur) dat dit toestel de limiet per minuut raakte (backlog 102).
+    throttled_at: datetime | None = None

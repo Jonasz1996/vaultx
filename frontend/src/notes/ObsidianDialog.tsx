@@ -18,6 +18,8 @@ interface SyncDevice {
   name: string;
   client_version: string;
   last_seen_at: string;
+  /** Laatste keer (24 uur) dat dit toestel te veel aanvragen stuurde. */
+  throttled_at?: string | null;
 }
 
 /** -1, 0 of 1 voor versies als 0.2.0 (een achtervoegsel zoals -beta telt als ouder dan zonder). */
@@ -133,7 +135,20 @@ export function ObsidianDialog({ open, onClose }: { open: boolean; onClose: () =
                         <Badge tone="good">bijgewerkt</Badge>
                       ))}
                   </td>
-                  <td>{relative(d.last_seen_at)}</td>
+                  <td>
+                    {relative(d.last_seen_at)}
+                    {d.throttled_at && (
+                      <>
+                        {" "}
+                        <Badge
+                          tone="warn"
+                          title="Dit toestel stuurde te veel aanvragen per minuut en moest wachten. Kijk het sync-interval in VaultX Sync na."
+                        >
+                          te veel aanvragen {relative(d.throttled_at)}
+                        </Badge>
+                      </>
+                    )}
+                  </td>
                   <td className="right">
                     <button
                       className="btn btn-ghost btn-danger-text"

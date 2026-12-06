@@ -225,6 +225,10 @@ class Settings(BaseSettings):
     # Hou client_max_body_size in nginx voor /api/v1/me/notes minstens even groot.
     vault_note_file_max_mb: int = Field(25, ge=1, le=512)
     vault_note_storage_mb: int = Field(1024, ge=1)
+    # VaultX Sync (Obsidian) met een kluistoken: aanvragen per minuut per toestel (backlog 102).
+    # Een eerste sync van duizenden notities mag even duren; de plugin wacht en probeert opnieuw.
+    # 0 = geen limiet. Per node (in het geheugen).
+    notes_sync_rate_per_minute: int = Field(600, ge=0)
 
     # Ontgrendelen met Authentik (VaultX Invuller, docs/invuller.md): de extensie bewaart een
     # apparaatsleutel, VaultX de user key versleuteld daarmee. Openen kan enkel met een

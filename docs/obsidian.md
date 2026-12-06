@@ -64,6 +64,11 @@ downloaden en vervangen). Afgemelde toestellen staan er niet bij. API:
   Gebruik schijfversleuteling op je laptop en telefoon.
 - Met *Afmelden* in de instellingen van de plugin, of door het apparaat in VaultX af te melden,
   stopt de toegang meteen.
+- **Limiet per toestel**: hoogstens 600 aanvragen per minuut per toestel
+  (`VAULTX_NOTES_SYNC_RATE_PER_MINUTE`, 0 = geen limiet), zodat een verkeerd ingestelde plugin de
+  server niet overspoelt. Daarboven antwoordt VaultX `429` met `Retry-After`; VaultX Sync 0.2.1
+  wacht dan en probeert opnieuw (een grote eerste sync duurt dan wat langer). *Je toestellen* toont
+  een melding "te veel aanvragen" als het de laatste 24 uur gebeurde; de webinterface heeft geen limiet.
 
 ## Voor ontwikkelaars
 
