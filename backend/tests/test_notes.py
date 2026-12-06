@@ -326,3 +326,18 @@ async def test_vault_token_reads_and_writes_own_notes(make_client):
     other_headers = await bearer(other, other_account, "obsidian-2")
     assert (await other.get("/api/v1/me/notes", headers=other_headers)).json() == []
     assert (await app.get("/api/v1/me/notes", headers={"Authorization": "Bearer nep"})).status_code == 401
+
+
+async def test_obsidian_plugin_off_refuses_vault_tokens(admin, make_client):
+    """Plugin 'obsidian-sync' uit: de notitie-API aanvaardt geen kluistokens meer (wel de webinterface)."""
+    web = await make_client()
+    account = await enroll(web, "obs-uit")
+    app = await make_client()
+    headers = await bearer(app, account, "obsidian-uit")
+    assert (await app.get("/api/v1/me/notes", headers=headers)).status_code == 200
+    r = await admin.request(
+        "PUT", "/api/v1/plugins", json={"changes": {"obsidian-sync": False}}, headers=admin.mutating_headers()
+    )
+    assert r.status_code == 200, r.text
+    assert (await app.get("/api/v1/me/notes", headers=headers)).status_code == 401
+    assert (await web.get("/api/v1/me/notes")).status_code == 200
