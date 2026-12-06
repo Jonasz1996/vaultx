@@ -8,6 +8,24 @@ en het beheer van NPM en Authentik voor je homelab vanuit één plek.
 Alle handleidingen: [docs/README.md](docs/README.md). Nieuw? Begin met
 [docs/aan-de-slag.md](docs/aan-de-slag.md).
 
+**Plugins**
+
+- Een kleine kern (kluis, lokale login, Bitwarden-API, gebruikers, organisaties, audit, integraties) die altijd aan staat, en elke andere functie als plugin die je aan- of uitzet bij *Instellingen > Plugins*: NPM, Authentik, LDAP, SSO-migratie, SSO-plugins, gedeelde kluizen, Send, noodtoegang, notities, Obsidian, Dataview-lite, links, sync met media, ...
+- Een plugin die uit staat, verdwijnt uit het menu, geeft 404 op zijn routes en slaat zijn achtergrondtaak over; er wordt niets gewist. `doctor` en de config-export tonen welke plugins uit staan. Zie [docs/plugins.md](docs/plugins.md)
+
+![Instellingen > Plugins](docs/img/plugins.png)
+
+**Obsidian en sync met media**
+
+- Obsidian-plugin *VaultX Sync*: je Obsidian-kluis end-to-end versleuteld gesynchroniseerd met je VaultX-notities, zodat al je Obsidian-plugins werken; downloaden via *Notities* > ⋯ ([docs/obsidian.md](docs/obsidian.md))
+- In VaultX zelf: blokverwijzingen `^id`, inline voetnoten, takenstatussen en ```` ```dataview ````-blokken (Dataview-lite) zoals in Obsidian ([docs/notes.md](docs/notes.md))
+- Sync met media: af en toe een versleutelde, alleen-lezen snapshot van kluizen en notities naar je media-server, met een viewer in de browser, bewaking (dashboard, ntfy, `doctor`, metrics) en terugzetten in een lege VaultX vanuit de webinterface ([docs/media-sync.md](docs/media-sync.md))
+- Noodkit: een versleutelde Bitwarden-export, optioneel met je notities, plus een blad om af te drukken ([docs/bitwarden.md](docs/bitwarden.md#noodkit))
+
+**SSO-plugins**
+
+- Eigen SSO-scripts per app (de eerste: een knop *Inloggen met Authentik* op OPNsense) bijhouden met versie en status, en uitrollen via SSH met een wachtwoord dat je per uitrol intypt en dat nergens bewaard wordt; de gewone login van de app blijft altijd werken ([docs/sso-plugins.md](docs/sso-plugins.md))
+
 **SSO-migratie (homelab naar Authentik)**
 
 - "SSO-migratie" in het menu: per app uit de catalogus hoe ze nu aanmeldt (lokaal, OIDC, LDAP, forward-auth), de aanbevolen methode en de status (lokaal, SSO actief, lokaal uitgezet)

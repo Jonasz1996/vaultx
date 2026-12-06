@@ -3,6 +3,8 @@
 VaultX bestaat uit een **kern** die altijd aan staat en **plugins** die een beheerder aan- of
 uitzet bij *Instellingen > Plugins* (menu *Plugins*, enkel voor instantiebeheerders).
 
+![Instellingen > Plugins](img/plugins.png)
+
 ## Kern (altijd aan)
 
 - Inloggen: e-mail + master password + tweede stap, ook zonder Authentik ("Inloggen zonder

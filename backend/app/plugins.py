@@ -161,7 +161,7 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         "dataview",
         "Dataview-lite",
-        "```dataview-blokken uit Obsidian (LIST en TABLE met FROM, WHERE, SORT, LIMIT) alleen-lezen tonen "
+        "Dataview-blokken uit Obsidian (LIST en TABLE met FROM, WHERE, SORT, LIMIT) alleen-lezen tonen "
         "in Notities. Uit = je ziet de broncode, zoals in Obsidian zonder de plugin.",
         "kennis",
         requires=("notities",),
