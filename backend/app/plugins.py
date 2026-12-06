@@ -136,6 +136,14 @@ PLUGINS: tuple[Plugin, ...] = (
         pages=("/notes",),
     ),
     Plugin(
+        "obsidian-sync",
+        "Obsidian (VaultX Sync)",
+        "De Obsidian-plugin VaultX Sync downloaden en je notities end-to-end versleuteld synchroniseren "
+        "met een Obsidian-kluis. Uit = de notitie-API aanvaardt geen tokens van VaultX Sync meer.",
+        "kennis",
+        requires=("notities",),
+    ),
+    Plugin(
         "links",
         "Links",
         "Bladwijzers en archief zoals Linkwarden (collecties, tags, leesbare versie, import).",
