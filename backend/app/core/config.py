@@ -131,6 +131,12 @@ class Settings(BaseSettings):
     media_sync_interval_hours: float = Field(6.0, ge=0)
     # Waarschuwen (dashboard, doctor) als een snapshot groter is dan dit (MB); 0 = nooit.
     media_sync_warn_mb: float = Field(200.0, ge=0)
+    # Bewaren op media (backlog 95): VaultX ruimt na elke push op met DELETE. De laatste N, plus de
+    # nieuwste van elke week en elke maand voor zoveel weken/maanden. KEEP_LAST 0 = niets opruimen.
+    # De nieuwste snapshot blijft altijd staan.
+    media_sync_keep_last: int = Field(14, ge=0)
+    media_sync_keep_weekly: int = Field(12, ge=0)
+    media_sync_keep_monthly: int = Field(12, ge=0)
     # Hoe vaak elke node de integratie-instellingen uit de database opnieuw leest (seconden).
     integration_refresh_seconds: float = Field(15.0, ge=0)
     # Plugins die uit staan zolang een beheerder ze niet zelf aanzet (Instellingen > Plugins),
