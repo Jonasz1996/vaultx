@@ -83,3 +83,52 @@ describe("markdown: blok-ID's (Obsidian ^id)", () => {
     expect(renderBody("[[Bron#^kern]]", c)).toContain('data-heading="kern"');
   });
 });
+
+describe("markdown: Obsidian-syntaxis (backlog 63)", () => {
+  const note = (title: string, body: string) => ({
+    v: 1 as const,
+    title,
+    folder: "",
+    body,
+    pinned: false,
+    id: title,
+    revision: 1,
+    created_at: "",
+    updated_at: "",
+    deleted_at: null,
+  });
+  const c = { index: buildIndex([note("Met", "---\nstatus: klaar\n---\n# Met\n\ninhoud")]), apps: [] };
+
+  it("inline voetnoot ^[...] wordt een genummerde voetnoot, niet in code", () => {
+    const html = renderBody("Tekst.^[uitleg hier] en `code^[niet]`", c);
+    expect(html).toContain("uitleg hier");
+    expect(html).toMatch(/<sup>.*1<\/a><\/sup>/);
+    expect(html).toContain("<code>code^[niet]</code>");
+  });
+
+  it("enkele regeleinde is een <br> zoals in Obsidian", () => {
+    expect(renderBody("een\ntwee", c)).toContain("een<br>twee");
+  });
+
+  it("takenstatussen [/] en [-] zonder dat de nummering van gewone taken verschuift", () => {
+    const html = renderBody("- [/] bezig\n- [-] weg\n- [ ] open", c);
+    expect(html).toContain('class="task-status task-progress"');
+    expect(html).toContain('class="task-status task-cancelled"');
+    expect(html).toContain('data-task="0"');
+    expect(html).not.toContain('data-task="1"');
+  });
+
+  it("insluiten toont geen eigenschappen", () => {
+    const html = renderBody("![[Met]]", c);
+    expect(html).toContain("inhoud");
+    expect(html).not.toContain("status: klaar");
+  });
+});
+
+describe("markdown: callouts met regeleinden", () => {
+  it("titel en inhoud blijven gescheiden nu een regeleinde een <br> is", () => {
+    const html = renderBody("> [!info]- Callouts\n> eerste regel\n> tweede regel", ctx);
+    expect(html).toContain('<summary class="callout-title">Callouts</summary>');
+    expect(html).toContain("<p>eerste regel<br>tweede regel</p>");
+  });
+});
