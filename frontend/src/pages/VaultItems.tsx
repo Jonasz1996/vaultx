@@ -46,7 +46,7 @@ import {
   type RawCipher,
   type SyncResponse,
 } from "../vault/items";
-import { download, kitSheet, makeKit } from "../vault/exportKit";
+import { download, type KitNote, kitSheet, makeKit } from "../vault/exportKit";
 import { analyze, checkPwned } from "../vault/health";
 import { itemForApp } from "../vault/appCoverage";
 import { AppsDialog } from "../vault/appsDialog";
@@ -738,7 +738,12 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
       </section>
 
       {kitOpen && (
-        <KitDialog items={items.filter((i) => !i.organizationId)} folders={folders} onClose={() => setKitOpen(false)} />
+        <KitDialog
+          items={items.filter((i) => !i.organizationId)}
+          folders={folders}
+          userKey={userKey}
+          onClose={() => setKitOpen(false)}
+        />
       )}
       {sendsOpen && <SendsDialog userKey={userKey} onClose={() => setSendsOpen(false)} />}
       {appsOpen && (
@@ -778,8 +783,20 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
 }
 
 // Noodkit: versleutelde export (Bitwarden-formaat) voor een USB-stick plus een blad om af te drukken.
-function KitDialog({ items, folders, onClose }: { items: ItemView[]; folders: FolderView[]; onClose: () => void }) {
+function KitDialog({
+  items,
+  folders,
+  userKey,
+  onClose,
+}: {
+  items: ItemView[];
+  folders: FolderView[];
+  userKey: UserKey;
+  onClose: () => void;
+}) {
   const { email, verifyMasterPassword } = useWebVault();
+  const notesOn = usePluginOn("notities");
+  const [withNotes, setWithNotes] = useState(true);
   const [master, setMaster] = useState("");
   const [pw, setPw] = useState("");
   const [pw2, setPw2] = useState("");
@@ -795,13 +812,20 @@ function KitDialog({ items, folders, onClose }: { items: ItemView[]; folders: Fo
     try {
       if (!(await verifyMasterPassword(master))) throw new Error("Verkeerd master password.");
       const today = new Date().toISOString().slice(0, 10);
-      const kit = await makeKit(items, folders, pw, today);
+      let notes: KitNote[] = [];
+      let unreadable = 0;
+      if (notesOn && withNotes) {
+        const { loadAllNotes } = await import("../notes/store");
+        ({ notes, unreadable } = await loadAllNotes(userKey));
+      }
+      const kit = await makeKit(items, folders, pw, today, notes);
       download(kit.fileName, kit.file);
       const sheet = await kitSheet(kit, { email: email ?? "", url: window.location.origin, today });
       download(`vaultx-noodkit-blad-${today}.html`, sheet, "text/html");
       setDone(
-        `${kit.items} items in ${kit.fileName}.` +
-          (kit.attachments ? ` Bijlagen (${kit.attachments}) zitten er niet in.` : ""),
+        `${kit.items} items${kit.notes ? ` en ${kit.notes} notities` : ""} in ${kit.fileName}.` +
+          (kit.attachments ? ` Bijlagen (${kit.attachments}) zitten er niet in.` : "") +
+          (unreadable ? ` ${unreadable} notitie(s) kon deze browser niet openen; die zitten er niet in.` : ""),
       );
     } catch (err) {
       setError(err);
@@ -843,6 +867,12 @@ function KitDialog({ items, folders, onClose }: { items: ItemView[]; folders: Fo
             Nog eens
             <input type="password" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} required />
           </label>
+          {notesOn && (
+            <label className="check">
+              <input type="checkbox" checked={withNotes} onChange={(e) => setWithNotes(e.target.checked)} /> Ook mijn
+              notities (als beveiligde notities in de map "Notities (VaultX)", met hetzelfde wachtwoord)
+            </label>
+          )}
           <ErrorBox error={error} />
           <div className="form-actions row">
             <button type="button" className="btn" onClick={onClose}>

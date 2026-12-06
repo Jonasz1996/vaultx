@@ -132,6 +132,10 @@ Uitzetten: `VAULTX_HIBP_ENABLED=false` (de knop geeft dan een melding). De serve
   van Bitwarden *JSON, met wachtwoord beveiligd*, versleuteld met een apart exportwachtwoord
   (AES-256, PBKDF2-SHA256 600.000 iteraties). De browser opent het bestand meteen nog eens
   ter controle. Zet het op een USB-stick.
+  Met *Ook mijn notities* (standaard aan als de plugin *Notities* aan staat) gaan ook je
+  notities mee: elke notitie als beveiligde notitie `map/titel.md` in de map *Notities (VaultX)*,
+  lange notities in delen van maximaal 5.000 tekens (`… (deel 1/3)`), zodat Bitwarden ze
+  aanvaardt. Zo lees je ze ook zonder VaultX.
 - `vaultx-noodkit-blad-<datum>.html`: een blad om af te drukken met de stappen om terug te
   zetten, de SHA-256 van het bestand en lege regels voor het exportwachtwoord (met de hand).
   Er staan geen geheimen op.

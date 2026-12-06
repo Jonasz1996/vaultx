@@ -51,12 +51,77 @@ export function toExportItem(i: ItemView): Record<string, unknown> {
   return out;
 }
 
+/** Een notitie uit VaultX zoals ze in de noodkit gaat. */
+export interface KitNote {
+  title: string;
+  folder: string;
+  body: string;
+  kind?: "canvas";
+  updated_at?: string;
+}
+
+/** Bitwarden weigert lange notities bij het importeren; ruim onder die grens blijven. */
+export const NOTE_CHUNK = 5000;
+
+function chunks(text: string, size = NOTE_CHUNK): string[] {
+  if (text.length <= size) return [text];
+  const out: string[] = [];
+  let rest = text;
+  while (rest.length > size) {
+    // Bij voorkeur op een regeleinde knippen, zodat Markdown leesbaar blijft.
+    let cut = rest.lastIndexOf("\n", size);
+    if (cut < size / 2) cut = size;
+    out.push(rest.slice(0, cut));
+    rest = rest.slice(cut);
+  }
+  if (rest) out.push(rest);
+  return out;
+}
+
+/**
+ * Notities als beveiligde notities (type 2) in een eigen map, zodat ze met de rest van de kluis
+ * in Bitwarden, Vaultwarden of een nieuwe VaultX leesbaar zijn. Lange notities worden in delen
+ * gesplitst ("Titel (deel 2/3)").
+ */
+export function notesAsItems(notes: KitNote[], folderId: string): Record<string, unknown>[] {
+  const out: Record<string, unknown>[] = [];
+  const now = new Date().toISOString();
+  for (const n of notes) {
+    const name = (n.folder ? `${n.folder}/` : "") + (n.title || "Zonder titel") + (n.kind === "canvas" ? ".canvas" : ".md");
+    const parts = chunks(n.body);
+    parts.forEach((body, i) => {
+      out.push({
+        id: globalThis.crypto.randomUUID(),
+        organizationId: null,
+        folderId,
+        type: 2,
+        reprompt: 0,
+        name: parts.length > 1 ? `${name} (deel ${i + 1}/${parts.length})` : name,
+        notes: body || null,
+        favorite: false,
+        fields: null,
+        passwordHistory: null,
+        revisionDate: n.updated_at ?? now,
+        creationDate: n.updated_at ?? now,
+        deletedDate: null,
+        collectionIds: null,
+        secureNote: { type: 0 },
+      });
+    });
+  }
+  return out;
+}
+
 /** De onversleutelde JSON-export (enkel in het geheugen; komt nooit onversleuteld op schijf). */
-export function exportJson(items: ItemView[], folders: FolderView[]): string {
+export function exportJson(items: ItemView[], folders: FolderView[], notes: KitNote[] = []): string {
+  const notesFolder = notes.length ? { id: globalThis.crypto.randomUUID(), name: "Notities (VaultX)" } : null;
   return JSON.stringify({
     encrypted: false,
-    folders: folders.map((f) => ({ id: f.id, name: f.name })),
-    items: items.filter((i) => !i.deletedDate && !i.broken).map(toExportItem),
+    folders: [...folders.map((f) => ({ id: f.id, name: f.name })), ...(notesFolder ? [notesFolder] : [])],
+    items: [
+      ...items.filter((i) => !i.deletedDate && !i.broken).map(toExportItem),
+      ...(notesFolder ? notesAsItems(notes, notesFolder.id) : []),
+    ],
   });
 }
 
@@ -65,10 +130,17 @@ export interface Kit {
   fileName: string;
   items: number;
   attachments: number;
+  notes: number;
 }
 
-export async function makeKit(items: ItemView[], folders: FolderView[], password: string, today: string): Promise<Kit> {
-  const plain = exportJson(items, folders);
+export async function makeKit(
+  items: ItemView[],
+  folders: FolderView[],
+  password: string,
+  today: string,
+  notes: KitNote[] = [],
+): Promise<Kit> {
+  const plain = exportJson(items, folders, notes);
   const file = await encryptExport(plain, password);
   // Meteen controleren dat het bestand met dit wachtwoord weer opengaat.
   if ((await decryptExport(file, password)) !== plain) throw new Error("Controle van de export mislukt.");
@@ -78,6 +150,7 @@ export async function makeKit(items: ItemView[], folders: FolderView[], password
     fileName: `vaultx-noodkit-${today}.json`,
     items: live.length,
     attachments: live.reduce((n, i) => n + i.attachments.length, 0),
+    notes: notes.length,
   };
 }
 
@@ -116,7 +189,7 @@ code{font:10pt ui-monospace,monospace;word-break:break-all}td{padding:.2em .8em 
 <tr><td>VaultX</td><td>${esc(opts.url)}</td></tr>
 <tr><td>Account</td><td>${esc(opts.email)}</td></tr>
 <tr><td>Bestand op de USB-stick</td><td><code>${esc(kit.fileName)}</code></td></tr>
-<tr><td>Inhoud</td><td>${kit.items} items${kit.attachments ? ` (zonder ${kit.attachments} bijlagen: bewaar die apart)` : ""}</td></tr>
+<tr><td>Inhoud</td><td>${kit.items} items${kit.notes ? ` en ${kit.notes} notities (map "Notities (VaultX)")` : ""}${kit.attachments ? ` (zonder ${kit.attachments} bijlagen: bewaar die apart)` : ""}</td></tr>
 <tr><td>SHA-256 van het bestand</td><td><code>${sum}</code></td></tr>
 </table>
 <div class="box">

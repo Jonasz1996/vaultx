@@ -600,8 +600,21 @@ def main() -> None:
         kit_json = json.dumps(
             {
                 "encrypted": False,
-                "folders": [],
-                "items": [{**template, "name": "Noodkit-test", "login": {**login_tpl, "password": "nk-1"}}],
+                "folders": [{"id": "0b6c3f4e-8a51-4d0e-9a4e-6f1f8c2d7a10", "name": "Notities (VaultX)"}],
+                "items": [
+                    {**template, "name": "Noodkit-test", "login": {**login_tpl, "password": "nk-1"}},
+                    # Notitie zoals de noodkit ze meeneemt (#160): beveiligde notitie, deel van
+                    # maximaal NOTE_CHUNK (5000) tekens, in de map "Notities (VaultX)".
+                    {
+                        **template,
+                        "type": 2,
+                        "name": "Werk/Runbook.md (deel 1/2)",
+                        "folderId": "0b6c3f4e-8a51-4d0e-9a4e-6f1f8c2d7a10",
+                        "notes": ("# Herstel\n" + "x" * 79 + "\n") * 55 + "y" * (5000 - 55 * 90),
+                        "login": None,
+                        "secureNote": {"type": 0},
+                    },
+                ],
             }
         )
         kit = node_json("vault_password.mts", "export", {"json": kit_json, "password": "export-ww-1"})["file"]
@@ -612,6 +625,8 @@ def main() -> None:
         bw.run("import", "bitwardenjson", str(kit_file), "--passwordenv", "VX_KIT_PW")
         bw.run("sync", "--force")
         assert bw.run("get", "password", "Noodkit-test").stdout.strip() == "nk-1"
+        note_item = bw.json("list", "items", "--search", "Runbook.md")[0]
+        assert note_item["type"] == 2 and len(note_item["notes"]) == 5000, len(note_item["notes"])
 
         step("Fase 9: master password wijzigen in VaultX (naar Argon2id), daarna inloggen met bw")
         new_password = "een-nog-langer-nieuw-master-password-9"

@@ -37,6 +37,14 @@ async function seal(doc: NoteDoc, id: string, key: UserKey): Promise<string> {
   return encryptText(JSON.stringify({ ...docOf(doc), id }), key);
 }
 
+/** Alle leesbare notities (niet in de prullenbak), bv. voor de noodkit. */
+export async function loadAllNotes(key: UserKey): Promise<{ notes: Note[]; unreadable: number }> {
+  const enc = await api.get<EncryptedNote[]>(BASE);
+  const results = await Promise.allSettled(enc.filter((e) => !e.deleted_at).map((e) => open(e, key)));
+  const notes = results.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
+  return { notes, unreadable: results.length - notes.length };
+}
+
 export function useNotesStore(key: UserKey) {
   const [notes, setNotes] = useState<Map<string, Note> | null>(null);
   const [loadError, setLoadError] = useState<unknown>(null);
