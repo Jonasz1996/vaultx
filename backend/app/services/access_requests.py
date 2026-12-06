@@ -343,7 +343,10 @@ async def _run(settings: Settings, client_factory=None) -> None:  # type: ignore
     await asyncio.sleep(60)
     while True:
         try:
-            await expire_due(settings, client_factory)
+            from app import plugins
+
+            if not await plugins.skip_round("authentik", settings):
+                await expire_due(settings, client_factory)
         except Exception:
             log.exception("Tijdelijke toegang: ronde mislukt")
         await asyncio.sleep(CHECK_SECONDS)

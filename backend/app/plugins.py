@@ -1,0 +1,329 @@
+"""Plugins: VaultX opgedeeld in onderdelen die een beheerder aan- of uitzet.
+
+De kern (kluis, Bitwarden-compatibiliteit, lokale login, gebruikers, organisaties, audit,
+integraties) is altijd aan. Al de rest is een plugin: NPM, Authentik-automatisering, LDAP,
+SSO-migratie, notities, links, Sends, noodtoegang, ... Elke plugin beschrijft hier
+
+- welke API-routers erbij horen (een uitgeschakelde plugin geeft 404 op die routes),
+- welke pagina's in het menu (de webinterface verbergt ze),
+- welke achtergrondtaken (die slaan hun ronde over),
+- welke integratie-instellingen (groepen op Instellingen > Integraties).
+
+Principes (Jonas, 1/12): standalone (alles in VaultX zelf in te stellen, nooit afhankelijk van
+ClusterForge) en SSO is een toevoeging. Lokaal inloggen (e-mail + master password + MFA) zit
+daarom in de kern en hangt van geen enkele plugin af; ook met de Authentik-plugin uit blijft
+de knop "Inloggen via Authentik" werken zolang OIDC is ingesteld.
+
+De aan/uit-stand staat in de tabel ``plugin_states`` (Instellingen > Plugins) en wint van
+VAULTX_PLUGINS_DISABLED (kommagescheiden sleutels, fallback). Elke node leest de tabel opnieuw na
+VAULTX_INTEGRATION_REFRESH_SECONDS, net als de integratie-instellingen.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import time
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from uuid import UUID
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.config import Settings
+from app.core.errors import InvalidOperationError, NotFoundError
+
+log = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class Plugin:
+    key: str
+    name: str
+    description: str
+    category: str  # kluis | integratie | kennis | beheer
+    # Paden in de webinterface (menu en routes) die bij de plugin horen.
+    pages: tuple[str, ...] = ()
+    # Groepen op Instellingen > Integraties die enkel voor deze plugin dienen.
+    integration_groups: tuple[str, ...] = ()
+    # Andere plugins die aan moeten staan (bv. SSO-migratie gebruikt NPM en Authentik).
+    requires: tuple[str, ...] = ()
+    background: tuple[str, ...] = ()
+    default_enabled: bool = True
+
+
+PLUGINS: tuple[Plugin, ...] = (
+    Plugin(
+        "npm",
+        "Nginx Proxy Manager",
+        "NPM-koppelingen, proxy hosts uitlezen en beheren, catalogus, header-login en de "
+        "netwerkwissel-assistent.",
+        "integratie",
+        pages=("/npm", "/catalog"),
+        background=("NPM-synchronisatie", "bewaking van de apps"),
+    ),
+    Plugin(
+        "authentik",
+        "Authentik-automatisering",
+        "Apps beschermen met Authentik, automatisch inloggen (OIDC per app), teams als "
+        "Authentik-groepen, toegangsaanvragen, Toegang-matrix, Mijn apps en Authentik-gebeurtenissen. "
+        "Inloggen in VaultX via Authentik staat hier los van.",
+        "integratie",
+        pages=("/toegang", "/mijn-apps"),
+        integration_groups=("authentik",),
+        background=("tijdelijke toegang laten verlopen",),
+    ),
+    Plugin(
+        "ldap",
+        "LDAP-outpost",
+        "De Authentik-LDAP-outpost inrichten en bewaken, LDAP-login en de MFA-stap op de outpost.",
+        "integratie",
+        requires=("authentik",),
+        background=("bewaking van de LDAP-outpost",),
+    ),
+    Plugin(
+        "sso-migratie",
+        "SSO-migratie",
+        "Je apps één voor één naar Authentik omzetten, met break-glass accounts, dry-run en terugdraaien.",
+        "integratie",
+        pages=("/sso",),
+        requires=("npm", "authentik"),
+    ),
+    Plugin(
+        "app-inventaris",
+        "Apps in de kluis",
+        "Welke selfhosted apps (bv. doorgegeven door ClusterForge) nog geen kluisitem hebben.",
+        "kluis",
+    ),
+    Plugin(
+        "invuller",
+        "VaultX Invuller",
+        "Ontgrendelen met Authentik op een gekoppeld apparaat en inzicht in het automatisch invullen.",
+        "kluis",
+    ),
+    Plugin(
+        "sends",
+        "Send",
+        "Tekst en bestanden veilig delen met een link (ook vanuit de Bitwarden-apps).",
+        "kluis",
+    ),
+    Plugin(
+        "noodtoegang",
+        "Noodtoegang",
+        "Een vertrouwde persoon krijgt na een wachttijd toegang tot je kluis.",
+        "kluis",
+    ),
+    Plugin(
+        "wachtwoordgezondheid",
+        "Wachtwoordgezondheid",
+        "Zwakke, hergebruikte en gelekte wachtwoorden (Have I Been Pwned met k-anonimiteit).",
+        "kluis",
+        integration_groups=("hibp",),
+    ),
+    Plugin(
+        "rotatie",
+        "Wachtwoorden roteren",
+        "Wachtwoorden vervangen via de API van de app (Proxmox, NPM, OPNsense).",
+        "kluis",
+    ),
+    Plugin(
+        "notities",
+        "Notities",
+        "Versleutelde notities zoals Obsidian: links, backlinks, grafiek, canvas, taken, bijlagen.",
+        "kennis",
+        pages=("/notes",),
+    ),
+    Plugin(
+        "links",
+        "Links",
+        "Bladwijzers en archief zoals Linkwarden (collecties, tags, leesbare versie, import).",
+        "kennis",
+        pages=("/links",),
+    ),
+    Plugin(
+        "config-backup",
+        "Config-back-up",
+        "Nachtelijke export van de configuratie van NPM en Authentik.",
+        "beheer",
+        pages=("/config-exports",),
+        background=("nachtelijke config-export",),
+    ),
+    Plugin(
+        "dashboard-api",
+        "Dashboard-API",
+        "Leesbare cijfers voor je eigen dashboard (GET /api/v1/stats met een API-sleutel).",
+        "beheer",
+    ),
+)
+
+BY_KEY: dict[str, Plugin] = {p.key: p for p in PLUGINS}
+CATEGORIES: dict[str, str] = {
+    "kluis": "Kluis",
+    "kennis": "Notities en links",
+    "integratie": "Integraties",
+    "beheer": "Beheer",
+}
+
+
+# --- stand per node (cache, zoals de integratie-instellingen) ---------------------------------
+
+_db_states: dict[str, bool] = {}
+_loaded_at = float("-inf")
+_lock: asyncio.Lock | None = None
+
+
+def _env_disabled(settings: Settings) -> set[str]:
+    return {k.strip() for k in settings.plugins_disabled if k.strip()}
+
+
+def source(settings: Settings, key: str) -> str:
+    if key in _db_states:
+        return "vaultx"
+    return "env" if key in _env_disabled(settings) else "standaard"
+
+
+def is_enabled(key: str, settings: Settings | None = None) -> bool:
+    plugin = BY_KEY.get(key)
+    if plugin is None:
+        return False
+    if settings is None:
+        from app.core.config import get_settings
+
+        settings = get_settings()
+    if key in _db_states:
+        own = _db_states[key]
+    elif key in _env_disabled(settings):
+        own = False
+    else:
+        own = plugin.default_enabled
+    return own and all(is_enabled(r, settings) for r in plugin.requires)
+
+
+def enabled_keys(settings: Settings | None = None) -> list[str]:
+    return [p.key for p in PLUGINS if is_enabled(p.key, settings)]
+
+
+async def load(db: AsyncSession) -> None:
+    global _db_states, _loaded_at
+    from app.models import PluginState
+
+    rows = (await db.execute(select(PluginState))).scalars().all()
+    _db_states = {r.key: r.enabled for r in rows if r.key in BY_KEY}
+    _loaded_at = time.monotonic()
+
+
+async def refresh(settings: Settings) -> None:
+    """Opnieuw laden als het tijd is; een fout (bv. tabel bestaat nog niet tijdens een update)
+    houdt niets tegen: dan geldt de vorige stand of de env-variabele."""
+    global _lock, _loaded_at
+    from app.core.db import get_sessionmaker
+
+    if time.monotonic() - _loaded_at < settings.integration_refresh_seconds:
+        return
+    if _lock is None:
+        _lock = asyncio.Lock()
+    async with _lock:
+        if time.monotonic() - _loaded_at < settings.integration_refresh_seconds:
+            return
+        try:
+            async with get_sessionmaker()() as db:
+                await load(db)
+        except Exception as exc:  # noqa: BLE001
+            log.warning("Pluginstand niet geladen: %s", type(exc).__name__)
+            _loaded_at = time.monotonic()
+
+
+def reset_cache() -> None:
+    """Voor tests: alles terug naar de env-variabele/standaard."""
+    global _db_states, _loaded_at
+    _db_states = {}
+    _loaded_at = float("-inf")
+
+
+def require(key: str) -> Callable[[], None]:
+    """FastAPI-dependency: 404 op de routes van een uitgeschakelde plugin."""
+
+    def _check() -> None:
+        if not is_enabled(key):
+            raise NotFoundError(f"Plugin '{BY_KEY[key].name}' staat uit (Instellingen > Plugins)")
+
+    _check.__name__ = f"require_plugin_{key.replace('-', '_')}"
+    return _check
+
+
+async def skip_round(key: str, settings: Settings) -> bool:
+    """Voor achtergrondtaken: True als deze ronde niets moet doen omdat de plugin uit staat."""
+    await refresh(settings)
+    return not is_enabled(key, settings)
+
+
+# --- overzicht en wijzigen (beheerders) -------------------------------------------------------
+
+
+def overview(settings: Settings) -> list[dict]:
+    out = []
+    for p in PLUGINS:
+        own = _db_states.get(p.key, p.key not in _env_disabled(settings) and p.default_enabled)
+        blocked = [r for r in p.requires if not is_enabled(r, settings)]
+        out.append(
+            {
+                "key": p.key,
+                "name": p.name,
+                "description": p.description,
+                "category": p.category,
+                "category_label": CATEGORIES[p.category],
+                "enabled": is_enabled(p.key, settings),
+                "switched_on": own,
+                "requires": list(p.requires),
+                "blocked_by": blocked,
+                "pages": list(p.pages),
+                "integration_groups": list(p.integration_groups),
+                "background": list(p.background),
+                "source": source(settings, p.key),
+            }
+        )
+    return out
+
+
+async def update(
+    db: AsyncSession, settings: Settings, actor, user_id: UUID | None, changes: dict[str, bool | None]
+) -> list[str]:  # type: ignore[no-untyped-def]
+    """Plugins aan/uit zetten. None = terug naar de env-variabele/standaard."""
+    from app.models import PluginState
+    from app.services.audit import AuditService
+
+    changed: list[str] = []
+    for key, value in changes.items():
+        if key not in BY_KEY:
+            raise InvalidOperationError(f"Onbekende plugin: {key}")
+        row = await db.get(PluginState, key)
+        if value is None:
+            if row is not None:
+                await db.delete(row)
+                changed.append(key)
+            continue
+        if not isinstance(value, bool):
+            raise InvalidOperationError(f"{BY_KEY[key].name}: aan of uit")
+        if row is None:
+            db.add(
+                PluginState(key=key, enabled=value, updated_at=datetime.now(UTC), updated_by_user_id=user_id)
+            )
+            changed.append(key)
+        elif row.enabled != value:
+            row.enabled = value
+            row.updated_at = datetime.now(UTC)
+            row.updated_by_user_id = user_id
+            changed.append(key)
+    if changed:
+        await AuditService(db).record(
+            "plugin.updated",
+            actor,
+            target_type="plugin",
+            target_id=",".join(sorted(changed))[:64],
+            details={k: changes[k] for k in sorted(changed)},
+        )
+    await db.commit()
+    await load(db)
+    return changed

@@ -56,7 +56,10 @@ async def run_scheduler(settings: Settings) -> None:
     await asyncio.sleep(min(30, period))  # laat de app eerst opstarten
     while True:
         try:
-            await sync_due_connections(settings)
+            from app import plugins
+
+            if not await plugins.skip_round("npm", settings):
+                await sync_due_connections(settings)
         except Exception:
             log.exception("NPM-scheduler: ronde mislukt")
         await asyncio.sleep(period)

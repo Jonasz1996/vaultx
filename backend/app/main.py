@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from app import __version__
+from app import __version__, plugins
 from app.api import auth, bitwarden, health
 from app.api.v1 import api_router
 from app.core.compression import VaultGZipMiddleware
@@ -42,6 +42,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.oidc = OIDCProvider(settings)
     # Integratie-instellingen uit de database (Instellingen > Integraties) vóór de achtergrondtaken.
     await integrations.refresh(settings)
+    await plugins.refresh(settings)
     scheduler = start_scheduler(settings)
     exporter = start_exporter(settings)
     retention = start_retention(settings)

@@ -216,7 +216,10 @@ async def run_monitor(settings: Settings, prober: Prober | None = None) -> None:
     await asyncio.sleep(min(90, period))  # laat de app en de eerste NPM-sync eerst lopen
     while True:
         try:
-            await check_due_hosts(settings, prober)
+            from app import plugins
+
+            if not await plugins.skip_round("npm", settings):
+                await check_due_hosts(settings, prober)
         except Exception:
             log.exception("App-bewaking: ronde mislukt")
         await asyncio.sleep(period)

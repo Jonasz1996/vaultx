@@ -273,7 +273,10 @@ async def run_exporter(settings: Settings) -> None:
     await asyncio.sleep(60)  # laat de app eerst opstarten
     while True:
         try:
-            await nightly_round(settings)
+            from app import plugins
+
+            if not await plugins.skip_round("config-backup", settings):
+                await nightly_round(settings)
         except Exception:
             log.exception("Config-export: ronde mislukt")
         await asyncio.sleep(15 * 60)

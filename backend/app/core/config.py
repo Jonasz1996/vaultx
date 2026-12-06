@@ -122,6 +122,9 @@ class Settings(BaseSettings):
     ntfy_token: SecretStr | None = None
     # Hoe vaak elke node de integratie-instellingen uit de database opnieuw leest (seconden).
     integration_refresh_seconds: float = Field(15.0, ge=0)
+    # Plugins die uit staan zolang een beheerder ze niet zelf aanzet (Instellingen > Plugins),
+    # kommagescheiden sleutels, bv. "links,rotatie". Zie app.plugins.
+    plugins_disabled: Annotated[list[str], NoDecode] = []
     # Proxies (NPM, de nginx op de node) waarvan VaultX X-Forwarded-For gelooft, kommagescheiden
     # IP's of netwerken. Leeg = een domeinnaam geldt altijd als "van buitenaf".
     trusted_proxies: Annotated[list[str], NoDecode] = []
@@ -237,6 +240,13 @@ class Settings(BaseSettings):
     @classmethod
     def _strip_slash(cls, value: str) -> str:
         return value.rstrip("/")
+
+    @field_validator("plugins_disabled", mode="before")
+    @classmethod
+    def _split_plugins(cls, value: object) -> object:
+        if isinstance(value, str):
+            return [v.strip() for v in value.split(",") if v.strip()]
+        return value
 
     @field_validator("trusted_proxies", "lan_networks", mode="before")
     @classmethod

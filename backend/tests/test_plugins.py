@@ -1,0 +1,91 @@
+"""Instellingen > Plugins: onderdelen aan/uit, met 404 op de routes en lokale login altijd aan."""
+
+from __future__ import annotations
+
+from sqlalchemy import select
+
+from app import plugins
+from app.core.config import get_settings
+from app.core.db import get_sessionmaker
+from app.models import AuditLog, PluginState
+
+
+async def _put(c, changes: dict):
+    return await c.request("PUT", "/api/v1/plugins", json={"changes": changes}, headers=c.mutating_headers())
+
+
+async def test_all_plugins_on_by_default_and_overview_for_admin(admin):
+    r = await admin.get("/api/v1/plugins")
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert set(body["enabled"]) == set(plugins.BY_KEY)
+    npm = next(p for p in body["plugins"] if p["key"] == "npm")
+    assert npm["enabled"] and npm["source"] == "standaard" and "/npm" in npm["pages"]
+
+
+async def test_switch_off_gives_404_and_back_on(admin):
+    assert (await admin.get("/api/v1/links")).status_code == 200
+    r = await _put(admin, {"links": False})
+    assert r.status_code == 200, r.text
+    assert r.json()["changed"] == ["links"]
+    assert "links" not in r.json()["enabled"]
+    r = await admin.get("/api/v1/links")
+    assert r.status_code == 404
+    assert "staat uit" in r.text
+    async with get_sessionmaker()() as db:
+        row = await db.get(PluginState, "links")
+        assert row is not None and row.enabled is False
+        audit = (await db.execute(select(AuditLog).where(AuditLog.action == "plugin.updated"))).scalars().all()
+        assert len(audit) == 1
+    # null = terug naar de standaard (aan)
+    r = await _put(admin, {"links": None})
+    assert "links" in r.json()["enabled"]
+    assert (await admin.get("/api/v1/links")).status_code == 200
+
+
+async def test_requires_switches_dependents_off(admin):
+    r = await _put(admin, {"authentik": False})
+    body = r.json()
+    assert "ldap" not in body["enabled"] and "sso-migratie" not in body["enabled"]
+    ldap = next(p for p in body["plugins"] if p["key"] == "ldap")
+    assert ldap["switched_on"] and ldap["blocked_by"] == ["authentik"]
+
+
+async def test_local_login_never_depends_on_plugins(admin, make_client):
+    await _put(admin, {k: False for k in plugins.BY_KEY})
+    c = await make_client()
+    r = await c.get("/auth/methods")
+    assert r.status_code == 200
+    # Kern blijft: eigen account en kluis.
+    assert (await admin.get("/api/v1/me")).status_code == 200
+    assert (await admin.get("/api/v1/plugins")).status_code == 200
+
+
+async def test_env_fallback_and_db_wins():
+    settings = get_settings()
+    old = settings.plugins_disabled
+    try:
+        settings.plugins_disabled = ["rotatie"]
+        assert not plugins.is_enabled("rotatie", settings)
+        assert plugins.source(settings, "rotatie") == "env"
+        async with get_sessionmaker()() as db:
+            db.add(PluginState(key="rotatie", enabled=True))
+            await db.commit()
+            await plugins.load(db)
+        assert plugins.is_enabled("rotatie", settings)
+        assert plugins.source(settings, "rotatie") == "vaultx"
+    finally:
+        settings.plugins_disabled = old
+
+
+async def test_non_admin_sees_enabled_list_only_and_cannot_change(make_client):
+    c = await make_client()
+    await c.login("bob")
+    r = await c.get("/api/v1/plugins")
+    assert r.status_code == 200
+    assert "plugins" not in r.json() and "npm" in r.json()["enabled"]
+    assert (await _put(c, {"npm": False})).status_code == 403
+
+
+async def test_unknown_plugin_rejected(admin):
+    assert (await _put(admin, {"bestaat-niet": False})).status_code in (400, 422)

@@ -1,5 +1,6 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
+from app import plugins as _plugins
 from app.api.v1 import (
     access_overview,
     access_requests,
@@ -25,6 +26,7 @@ from app.api.v1 import (
     npm_manage,
     organizations,
     password_health,
+    plugins,
     rotation,
     setup,
     sso_migration,
@@ -38,36 +40,39 @@ from app.api.v1 import (
 
 api_router = APIRouter(prefix="/api/v1")
 api_router.include_router(me.router)
-api_router.include_router(vault_emergency.router)
+api_router.include_router(vault_emergency.router, dependencies=[Depends(_plugins.require("noodtoegang"))])
 api_router.include_router(vault_admin.router)
-api_router.include_router(inventory.router)
+api_router.include_router(inventory.router, dependencies=[Depends(_plugins.require("app-inventaris"))])
 api_router.include_router(integrations.router)
+api_router.include_router(plugins.router)
 api_router.include_router(vault.router)
 api_router.include_router(vault_orgs.router)
-api_router.include_router(device_unlock.router)
-api_router.include_router(fill_insights.router)
-api_router.include_router(notes.router)
-api_router.include_router(links.router)
+api_router.include_router(device_unlock.router, dependencies=[Depends(_plugins.require("invuller"))])
+api_router.include_router(fill_insights.router, dependencies=[Depends(_plugins.require("invuller"))])
+api_router.include_router(notes.router, dependencies=[Depends(_plugins.require("notities"))])
+api_router.include_router(links.router, dependencies=[Depends(_plugins.require("links"))])
 api_router.include_router(users.router)
 api_router.include_router(organizations.router)
-api_router.include_router(catalog.router)
-api_router.include_router(npm.router)
-api_router.include_router(npm_manage.router)
-api_router.include_router(network_change.router)
-api_router.include_router(authentik.router)
-api_router.include_router(authentik_groups.router)
-api_router.include_router(app_login.router)
-api_router.include_router(sso_migration.router)
-api_router.include_router(ldap.router)
-api_router.include_router(config_exports.router)
-api_router.include_router(access_overview.router)
-api_router.include_router(access_overview.my_router)
-api_router.include_router(access_requests.router)
-api_router.include_router(authentik_events.router)
-api_router.include_router(header_login.router)
+api_router.include_router(catalog.router, dependencies=[Depends(_plugins.require("npm"))])
+api_router.include_router(npm.router, dependencies=[Depends(_plugins.require("npm"))])
+api_router.include_router(npm_manage.router, dependencies=[Depends(_plugins.require("npm"))])
+api_router.include_router(network_change.router, dependencies=[Depends(_plugins.require("npm"))])
+api_router.include_router(authentik.router, dependencies=[Depends(_plugins.require("authentik"))])
+api_router.include_router(authentik_groups.router, dependencies=[Depends(_plugins.require("authentik"))])
+api_router.include_router(app_login.router, dependencies=[Depends(_plugins.require("authentik"))])
+api_router.include_router(sso_migration.router, dependencies=[Depends(_plugins.require("sso-migratie"))])
+api_router.include_router(ldap.router, dependencies=[Depends(_plugins.require("ldap"))])
+api_router.include_router(config_exports.router, dependencies=[Depends(_plugins.require("config-backup"))])
+api_router.include_router(access_overview.router, dependencies=[Depends(_plugins.require("authentik"))])
+api_router.include_router(access_overview.my_router, dependencies=[Depends(_plugins.require("authentik"))])
+api_router.include_router(access_requests.router, dependencies=[Depends(_plugins.require("authentik"))])
+api_router.include_router(authentik_events.router, dependencies=[Depends(_plugins.require("authentik"))])
+api_router.include_router(header_login.router, dependencies=[Depends(_plugins.require("npm"))])
 api_router.include_router(audit.router)
-api_router.include_router(stats.router)
+api_router.include_router(stats.router, dependencies=[Depends(_plugins.require("dashboard-api"))])
 api_router.include_router(setup.router)
-api_router.include_router(password_health.router)
-api_router.include_router(rotation.router)
+api_router.include_router(
+    password_health.router, dependencies=[Depends(_plugins.require("wachtwoordgezondheid"))]
+)
+api_router.include_router(rotation.router, dependencies=[Depends(_plugins.require("rotatie"))])
 api_router.include_router(csp_report.router)
