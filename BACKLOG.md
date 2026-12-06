@@ -38,7 +38,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
     dashboardwaarschuwing; slaat over als de plugin uit staat.
 89. [x] (#186) **E2E voor SSO-plugins in de webinterface**: asyncssh-server in het e2e-script, doel aanmaken,
     host key bevestigen, uitrollen met private key, logboek en status zien.
-90. [ ] **A11y: axe ook in de kluis-e2e's**: itemvenster, Send-venster, noodtoegang en gedeelde kluizen;
+90. [x] (#187; item-, Send- en noodtoegangvensters hadden al axe, geen nieuwe fouten) **A11y: axe ook in de kluis-e2e's**: itemvenster, Send-venster, noodtoegang en gedeelde kluizen;
     gevonden fouten oplossen.
 91. [ ] **A11y: minder ernstige axe-meldingen**: `E2E_AXE_REPORT=1` op de rooktest, de *moderate*-
     meldingen (landmarks, kopniveaus) opruimen.

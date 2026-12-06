@@ -27,6 +27,7 @@ from playwright.sync_api import BrowserContext, Page, expect, sync_playwright
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "e2e"))
 
+from a11y import check as a11y_check  # noqa: E402
 from notes_e2e import BACKEND, DB, FRONTEND, free_port, step, wait_http  # noqa: E402
 
 from tests.bw_crypto import decrypt, encrypt, new_enrollment, unwrap_with  # noqa: E402
@@ -196,10 +197,12 @@ def main() -> None:
             editor = page.locator("dialog[open]").last
             editor.get_by_label("Naam").fill("Servers")
             editor.get_by_label("Toegang voor Ops").select_option("edit")
+            a11y_check(page, "gedeelde kluis: collectie bewerken")
             editor.get_by_role("button", name="Bewaren").click()
             expect(dialog.get_by_text("Servers", exact=True)).to_be_visible(timeout=30_000)
             expect(dialog.get_by_text("team Ops: bewerken")).to_be_visible()
             shot(page, "01-gedeelde-kluis-beheren", dialog)
+            a11y_check(page, "gedeelde kluis: beheren")
             dialog.get_by_role("button", name="Sluiten").first.click()
             nav = page.locator(".wv-nav", has_text="Gedeelde kluizen")
             expect(nav.get_by_text("Servers")).to_be_visible(timeout=30_000)
@@ -309,6 +312,7 @@ def main() -> None:
             expect(activity).to_contain_text("bevestigde Carl")
             expect(activity).to_contain_text("maakte collectie Servers")
             shot(page, "04-activiteit", dialog)
+            a11y_check(page, "gedeelde kluis: activiteit")
 
             assert not errors, errors
             browser.close()

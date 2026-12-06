@@ -20,6 +20,7 @@ de nachtelijke `pg_dump` in `/var/backups/vaultx` op 157 is dan van vóór de up
 
 | PR | Wat | Migratie | Bij de update |
 |----|-----|----------|---------------|
+| #187 | Toegankelijkheid: axe ook in de e2e van gedeelde kluizen (beheren, collectie, activiteit) en de webkluis (apparaten, tweestapsverificatie); geen nieuwe fouten | | |
 | #186 | E2E voor SSO-plugins in Chromium: toestel toevoegen, host key bevestigen, uitrollen met een private key, controleren (kapot en weer goed), logboek, van het toestel halen (`e2e/sso_plugins_e2e.py`) | | |
 | #185 | SSO-plugins: dagelijkse controle van alle uitgerolde doelen (gewone login + SSO-knop, zonder SSH); bij een statuswijziging audit, ntfy-melding en dashboardwaarschuwing. `VAULTX_SSO_PLUGINS_CHECK_HOURS` (standaard 24, 0 = uit) ([docs/sso-plugins.md](docs/sso-plugins.md#dagelijkse-controle)) | | |
 | #184 | Obsidian-dialoog: VaultX Sync-toestellen afmelden met één knop. Bugfix na #183: de lijst *Je toestellen* toonde ook Bitwarden-apps met een versie; VaultX onthoudt nu welke client de versie meldde (`vault_devices.client_name`) | 0046 | Niets |
