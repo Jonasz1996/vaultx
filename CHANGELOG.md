@@ -20,6 +20,7 @@ de nachtelijke `pg_dump` in `/var/backups/vaultx` op 157 is dan van vóór de up
 
 | PR | Wat | Migratie | Bij de update |
 |----|-----|----------|---------------|
+| #202 | doctor: laatste `media-verify` ouder dan 2 dagen = *let op* (timer stilgevallen) | | |
 | #201 | BACKLOG ronde 11 (items 105-114) | | |
 | #200 | Sync met media: VaultX ruimt oude snapshots op media op na elke push (laatste 14, per week 12, per maand 12; `VAULTX_MEDIA_SYNC_KEEP_*`) met `DELETE /snapshots/{id}`; nooit de nieuwste; media zonder DELETE = overslaan | | Media moet `DELETE` bouwen (brief bijgewerkt) |
 | #199 | CI: preflight en media-verify tegen een echte checkout van de vorige commit (git worktree): oude code preflight naar nieuw, snapshot van oude code openen na de update (`e2e/release_cli_e2e.py`) | | |

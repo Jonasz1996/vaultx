@@ -19,13 +19,13 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 105. [ ] **Media: snapshot-lijst toont wat opgeruimd werd**: Integraties-kaart *Snapshots op media* met
      "bewaard: laatste/week/maand" per snapshot en het aantal opgeruimde bij de laatste push.
 106. [ ] **Media: viewer zoekt ook in notitie-inhoud** (nu enkel titels) en toont bijlagen inline (afbeeldingen).
-107. [ ] **doctor: `media-verify` ouder dan 2 dagen = let op**, zodat een stilgevallen timer opvalt.
+107. [x] (#202) **doctor: `media-verify` ouder dan 2 dagen = let op**, zodat een stilgevallen timer opvalt.
 108. [ ] **ClusterForge: `GET /api/v1/health/version`** zonder sleutel (enkel versie en schema), zodat
      ClusterForge na een update per node kan nagaan of de juiste commit draait.
 109. [ ] **SSO-plugins: bundel ondertekenen**: SHA-256 van de bundel ook in `plugin.json` van het register
      en in de audit bij elke uitrol, zodat je later ziet welke bundel op een toestel staat.
-110. [ ] **VaultX Sync: dialoog toont de limiet** (aanvragen per minuut) en een knop *Limiet testen*? Nee:
-     enkel tonen, plus `doctor --only plugins` meldt toestellen die de laatste 24 uur begrensd werden.
+110. [ ] **VaultX Sync: dialoog toont de limiet** (aanvragen per minuut), en `doctor --only plugins` meldt
+     toestellen die de laatste 24 uur begrensd werden.
 111. [ ] **Notities: Dataview `TASK` afvinken in de weergave** (zoals ```tasks), met de juiste regel in de juiste notitie.
 112. [ ] **Bitwarden-latest workflow: `BITWARDEN_TESTED` mee laten bewegen**: als de nieuwste CLI slaagt,
      opent de workflow een PR die de vaste versie in ci.yml en `vault_auth.py` samen ophoogt.

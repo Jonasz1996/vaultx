@@ -278,6 +278,12 @@ async def test_media_verify_opens_snapshot_and_reports_everywhere(admin, make_cl
         assert h["last_verify_ok"] is True and h["last_verify_at"] is not None
         found = await doctor._media(db, settings)
     assert any(f.level == doctor.OK and "gecontroleerd" in f.message for f in found)
+    # Backlog 107: een controle ouder dan 2 dagen (timer stilgevallen) is "let op".
+    monkeypatch.setattr(doctor, "VERIFY_MAX_AGE_HOURS", -1)
+    async with get_sessionmaker()() as db:
+        found = await doctor._media(db, settings)
+    assert any(f.level == doctor.WARN and "vaultx-media-verify.timer" in f.message for f in found)
+    monkeypatch.setattr(doctor, "VERIFY_MAX_AGE_HOURS", 48)
     token = (await admin.post_json("/api/v1/me/api-keys", {"name": "metrics"})).json()["token"]
     m = (await admin.get("/api/v1/metrics", headers={"Authorization": f"Bearer {token}"})).text
     assert "vaultx_media_sync_verify_ok 1" in m
