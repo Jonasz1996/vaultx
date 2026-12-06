@@ -1,0 +1,479 @@
+"""Sync met media: een versleutelde, alleen-lezen snapshot van kluizen en notities op een tweede plek.
+
+Waarom: is VaultX kapot, dan blijft media draaien. Daar open je de snapshot in de viewer (alleen
+lezen, in de browser ontsleuteld), en een nieuwe VaultX kan hem terugzetten.
+
+Wat erin zit: de rijen van de kluis zoals ze in de database staan (gebruikers, organisaties,
+teams, lidmaatschappen, kluisaccounts, mappen, items met versies en bijlagen, gedeelde kluizen,
+notities met versies en bijlagen, noodtoegang, beveiligingssleutels). De inhoud is al end-to-end
+versleuteld met de sleutels van de gebruikers: de server (en dus ook deze snapshot) kan niets
+lezen zonder master password. Sends en aangemelde apparaten zitten er bewust niet in.
+
+Bovenop die kluisversleuteling gaat de hele snapshot door AES-256-GCM met een sleutel uit de
+wachtzin (PBKDF2-SHA256, 600 000 iteraties), zodat media enkel een ondoorzichtige blob ziet:
+
+    VXSNAP1\\n<kop als JSON>\\n<AES-GCM(gzip(JSON))>
+
+De kop (aanmaakdatum, instantie, schema, grootte; geen geheimen) is de additional data van
+AES-GCM: wie hem wijzigt, breekt de ontsleuteling.
+
+Media bewaart de blobs en de viewer; het protocol staat in docs/media-sync.md.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import base64
+import contextlib
+import enum
+import gzip
+import hashlib
+import json
+import logging
+import secrets
+import uuid
+from dataclasses import dataclass
+from datetime import UTC, date, datetime
+from pathlib import Path
+from typing import Any
+
+import httpx
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
+from sqlalchemy import LargeBinary, func, select, text
+from sqlalchemy.dialects.postgresql import JSONB, insert
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.sql.sqltypes import Date, DateTime, Enum, Uuid
+
+from app import __version__
+from app.core.config import Settings
+from app.core.errors import InvalidOperationError
+from app.models import Base
+
+log = logging.getLogger(__name__)
+
+MAGIC = b"VXSNAP1\n"
+FORMAT = "vaultx-snapshot"
+KDF_ITERATIONS = 600_000
+API = "/api/vaultx-sync/v1"
+LOCK_KEY = 7_302_412  # pg_advisory_xact_lock: één node maakt de geplande snapshot
+TIMEOUT = httpx.Timeout(60.0, connect=10.0)
+
+# Volgorde = volgorde van terugzetten (eerst waar anderen naar verwijzen).
+TABLES: tuple[str, ...] = (
+    "users",
+    "organizations",
+    "teams",
+    "memberships",
+    "vault_accounts",
+    "webauthn_credentials",
+    "vault_folders",
+    "vault_orgs",
+    "vault_org_keys",
+    "vault_collections",
+    "vault_collection_access",
+    "vault_ciphers",
+    "vault_cipher_versions",
+    "vault_attachments",
+    "vault_cipher_collections",
+    "vault_notes",
+    "vault_note_versions",
+    "vault_note_files",
+    "vault_emergency_access",
+)
+
+VIEWER = Path(__file__).resolve().parent.parent / "static" / "media_viewer.html"
+ARGON2 = Path(__file__).resolve().parent.parent / "static" / "vendor" / "hash-wasm-argon2.umd.min.js"
+
+
+class MediaSyncError(InvalidOperationError):
+    pass
+
+
+# --------------------------------------------------------------------------- rijen <-> JSON
+
+
+def _encode(value: Any) -> Any:
+    if isinstance(value, bytes | bytearray | memoryview):
+        return {"$b64": base64.b64encode(bytes(value)).decode()}
+    if isinstance(value, uuid.UUID):
+        return str(value)
+    if isinstance(value, datetime | date):
+        return value.isoformat()
+    if isinstance(value, enum.Enum):
+        return value.value
+    return value
+
+
+def _decode(column: Any, value: Any) -> Any:
+    if value is None:
+        return None
+    if isinstance(value, dict) and set(value) == {"$b64"}:
+        return base64.b64decode(value["$b64"])
+    t = column.type
+    if isinstance(t, Uuid):
+        return uuid.UUID(value)
+    if isinstance(t, DateTime):
+        return datetime.fromisoformat(value)
+    if isinstance(t, Date):
+        return date.fromisoformat(value)
+    if isinstance(t, Enum) and t.enum_class is not None:
+        return t.enum_class(value)
+    if isinstance(t, LargeBinary) and isinstance(value, str):
+        return base64.b64decode(value)
+    return value
+
+
+def _schema_head() -> str:
+    from app.services.doctor import migration_heads
+
+    return ",".join(sorted(migration_heads()))
+
+
+async def build_payload(db: AsyncSession, settings: Settings) -> dict[str, Any]:
+    tables: dict[str, list[dict[str, Any]]] = {}
+    for name in TABLES:
+        table = Base.metadata.tables[name]
+        rows = (await db.execute(select(table))).mappings().all()
+        tables[name] = [{k: _encode(v) for k, v in row.items()} for row in rows]
+    return {
+        "format": FORMAT,
+        "version": 1,
+        "created_at": datetime.now(UTC).isoformat(),
+        "instance": settings.public_url,
+        "vaultx_version": __version__,
+        "schema": _schema_head(),
+        "tables": tables,
+    }
+
+
+# --------------------------------------------------------------------------- envelop
+
+
+def _key(passphrase: str, salt: bytes, iterations: int) -> bytes:
+    kdf = PBKDF2HMAC(algorithm=hashes.SHA256(), length=32, salt=salt, iterations=iterations)
+    return kdf.derive(passphrase.encode())
+
+
+def seal(payload: dict[str, Any], passphrase: str) -> tuple[bytes, dict[str, Any]]:
+    if len(passphrase) < 12:
+        raise MediaSyncError("De wachtzin voor media moet minstens 12 tekens hebben")
+    plain = gzip.compress(json.dumps(payload, separators=(",", ":")).encode(), mtime=0)
+    salt, nonce = secrets.token_bytes(16), secrets.token_bytes(12)
+    counts = {k: len(v) for k, v in payload["tables"].items()}
+    header = {
+        "format": FORMAT,
+        "version": 1,
+        "created_at": payload["created_at"],
+        "instance": payload["instance"],
+        "vaultx_version": payload["vaultx_version"],
+        "schema": payload["schema"],
+        "users": counts.get("vault_accounts", 0),
+        "items": counts.get("vault_ciphers", 0),
+        "notes": counts.get("vault_notes", 0),
+        "kdf": {
+            "name": "PBKDF2-SHA256",
+            "iterations": KDF_ITERATIONS,
+            "salt": base64.b64encode(salt).decode(),
+        },
+        "cipher": {"name": "AES-256-GCM", "nonce": base64.b64encode(nonce).decode()},
+    }
+    head = json.dumps(header, separators=(",", ":")).encode()
+    ct = AESGCM(_key(passphrase, salt, KDF_ITERATIONS)).encrypt(nonce, plain, head)
+    return MAGIC + head + b"\n" + ct, header
+
+
+def read_header(blob: bytes) -> tuple[dict[str, Any], bytes, bytes]:
+    if not blob.startswith(MAGIC):
+        raise MediaSyncError("Geen VaultX-snapshot")
+    rest = blob[len(MAGIC) :]
+    nl = rest.find(b"\n")
+    if nl < 0:
+        raise MediaSyncError("Beschadigde snapshot")
+    head = rest[:nl]
+    return json.loads(head), head, rest[nl + 1 :]
+
+
+def open_blob(blob: bytes, passphrase: str) -> dict[str, Any]:
+    header, head, ct = read_header(blob)
+    salt = base64.b64decode(header["kdf"]["salt"])
+    nonce = base64.b64decode(header["cipher"]["nonce"])
+    try:
+        plain = AESGCM(_key(passphrase, salt, int(header["kdf"]["iterations"]))).decrypt(nonce, ct, head)
+    except Exception as exc:
+        raise MediaSyncError("Verkeerde wachtzin of beschadigde snapshot") from exc
+    payload = json.loads(gzip.decompress(plain))
+    if payload.get("format") != FORMAT:
+        raise MediaSyncError("Onbekend snapshotformaat")
+    return payload
+
+
+# --------------------------------------------------------------------------- media
+
+
+@dataclass
+class MediaClient:
+    url: str
+    token: str
+    transport: httpx.AsyncBaseTransport | None = None
+
+    def _client(self) -> httpx.AsyncClient:
+        return httpx.AsyncClient(
+            base_url=self.url.rstrip("/") + API,
+            headers={"Authorization": f"Bearer {self.token}", "User-Agent": f"VaultX/{__version__}"},
+            timeout=TIMEOUT,
+            transport=self.transport,
+        )
+
+    @staticmethod
+    def _check(r: httpx.Response, what: str) -> None:
+        if r.status_code >= 400:
+            raise MediaSyncError(f"Media weigerde {what}: HTTP {r.status_code} {r.text[:200]}")
+
+    async def put_snapshot(self, snap_id: str, blob: bytes, header: dict[str, Any]) -> dict[str, Any]:
+        digest = hashlib.sha256(blob).hexdigest()
+        async with self._client() as c:
+            r = await c.put(
+                f"/snapshots/{snap_id}",
+                content=blob,
+                headers={
+                    "Content-Type": "application/octet-stream",
+                    "X-VaultX-Sha256": digest,
+                    "X-VaultX-Created-At": header["created_at"],
+                    "X-VaultX-Instance": header["instance"],
+                },
+            )
+            self._check(r, "de snapshot")
+        return {"id": snap_id, "size": len(blob), "sha256": digest}
+
+    async def put_viewer(self, html: str) -> None:
+        async with self._client() as c:
+            r = await c.put(
+                "/viewer", content=html.encode(), headers={"Content-Type": "text/html; charset=utf-8"}
+            )
+            self._check(r, "de viewer")
+
+    async def list_snapshots(self) -> list[dict[str, Any]]:
+        async with self._client() as c:
+            r = await c.get("/snapshots")
+            self._check(r, "de lijst")
+            data = r.json()
+        return data["snapshots"] if isinstance(data, dict) else data
+
+    async def get_snapshot(self, snap_id: str = "latest") -> bytes:
+        async with self._client() as c:
+            r = await c.get(f"/snapshots/{snap_id}")
+            self._check(r, "de download")
+            return r.content
+
+
+def client_from(settings: Settings, transport: httpx.AsyncBaseTransport | None = None) -> MediaClient:
+    if not configured(settings):
+        raise MediaSyncError("Sync met media is niet ingesteld (Integraties > Sync met media)")
+    return MediaClient(settings.media_sync_url, settings.media_sync_token.get_secret_value(), transport)  # type: ignore[arg-type,union-attr]
+
+
+def configured(settings: Settings) -> bool:
+    return bool(
+        settings.media_sync_url
+        and settings.media_sync_token
+        and settings.media_sync_token.get_secret_value()
+        and settings.media_sync_passphrase
+        and settings.media_sync_passphrase.get_secret_value()
+    )
+
+
+def viewer_html() -> str:
+    """De viewer als één HTML-bestand (met Argon2id voor kluizen die dat gebruiken)."""
+    html = VIEWER.read_text(encoding="utf-8")
+    return html.replace("/*__ARGON2__*/", ARGON2.read_text(encoding="utf-8"))
+
+
+def snapshot_id(now: datetime | None = None) -> str:
+    return (now or datetime.now(UTC)).strftime("%Y%m%dT%H%M%SZ")
+
+
+# --------------------------------------------------------------------------- push en terugzetten
+
+
+async def push(db: AsyncSession, settings: Settings, actor, transport=None) -> dict[str, Any]:  # type: ignore[no-untyped-def]
+    from app.services.audit import AuditService
+
+    client = client_from(settings, transport)
+    payload = await build_payload(db, settings)
+    blob, header = seal(payload, settings.media_sync_passphrase.get_secret_value())  # type: ignore[union-attr]
+    result = await client.put_snapshot(snapshot_id(), blob, header)
+    try:
+        await client.put_viewer(viewer_html())
+    except MediaSyncError as exc:  # de snapshot staat er; een oude viewer werkt nog
+        log.warning("Media: viewer niet bijgewerkt: %s", exc)
+    await AuditService(db).record(
+        "media_sync.push",
+        actor,
+        target_type="media_sync",
+        target_id=result["id"],
+        details={
+            "size": result["size"],
+            "users": header["users"],
+            "items": header["items"],
+            "notes": header["notes"],
+        },
+    )
+    await db.commit()
+    return {**result, **{k: header[k] for k in ("created_at", "users", "items", "notes")}}
+
+
+async def restore(db: AsyncSession, settings: Settings, payload: dict[str, Any], actor) -> dict[str, int]:  # type: ignore[no-untyped-def]
+    """Een snapshot in deze VaultX terugzetten. Enkel in een lege kluis (nog geen kluisaccounts):
+    nooit iets overschrijven. Gebruikers, organisaties en teams die hier al bestaan (zelfde
+    e-mailadres of slug) worden hergebruikt."""
+    from app.services.audit import AuditService
+
+    if payload.get("schema") != _schema_head():
+        raise MediaSyncError(
+            f"Snapshot is van databaseschema {payload.get('schema')}, deze VaultX heeft {_schema_head()}. "
+            "Zet eerst een VaultX-versie met hetzelfde schema neer (zie de kop van de snapshot)."
+        )
+    if await db.scalar(select(func.count()).select_from(Base.metadata.tables["vault_accounts"])):
+        raise MediaSyncError("Deze VaultX heeft al kluizen: terugzetten kan enkel in een lege kluis")
+
+    data: dict[str, list[dict[str, Any]]] = payload["tables"]
+    remap: dict[str, str] = {}
+    users = Base.metadata.tables["users"]
+    for row in data.get("users", []):
+        email = (row.get("email") or "").lower()
+        existing = (
+            await db.scalar(select(users.c.id).where(func.lower(users.c.email) == email)) if email else None
+        )
+        if existing is not None and str(existing) != row["id"]:
+            remap[row["id"]] = str(existing)
+    orgs = Base.metadata.tables["organizations"]
+    org_slugs: dict[str, str] = {}
+    for row in data.get("organizations", []):
+        existing = await db.scalar(select(orgs.c.id).where(orgs.c.slug == row["slug"]))
+        if existing is not None and str(existing) != row["id"]:
+            remap[row["id"]] = str(existing)
+        org_slugs[row["id"]] = row["slug"]
+    teams = Base.metadata.tables["teams"]
+    for row in data.get("teams", []):
+        org_id = uuid.UUID(remap.get(row["organization_id"], row["organization_id"]))
+        existing = await db.scalar(
+            select(teams.c.id).where(teams.c.organization_id == org_id, teams.c.slug == row["slug"])
+        )
+        if existing is not None and str(existing) != row["id"]:
+            remap[row["id"]] = str(existing)
+
+    counts: dict[str, int] = {}
+    for name in TABLES:
+        table = Base.metadata.tables[name]
+        cols = {c.name: c for c in table.columns}
+        rows = []
+        for raw in data.get(name, []):
+            if name in ("users", "organizations", "teams") and raw.get("id") in remap:
+                continue  # bestaat hier al (zelfde e-mailadres of slug): hergebruiken
+            row = {}
+            for key, value in raw.items():
+                if key not in cols:
+                    continue
+                if isinstance(value, str) and value in remap and isinstance(cols[key].type, Uuid):
+                    value = remap[value]
+                row[key] = _decode(cols[key], value)
+            rows.append(row)
+        if not rows:
+            continue
+        for i in range(0, len(rows), 200):
+            pk = list(table.primary_key.columns)
+            stmt = insert(table).values(rows[i : i + 200]).on_conflict_do_nothing().returning(*pk)
+            res = await db.execute(stmt)
+            counts[name] = counts.get(name, 0) + len(res.all())
+        # Tabellen met een teller als sleutel: de teller na de hoogste id zetten.
+        for col in table.primary_key.columns:
+            if not isinstance(col.type, Uuid | JSONB) and col.autoincrement is not False:
+                seq = await db.scalar(
+                    text("SELECT pg_get_serial_sequence(:t, :c)"), {"t": name, "c": col.name}
+                )
+                if seq:
+                    await db.execute(
+                        text(f"SELECT setval(:s, (SELECT COALESCE(MAX({col.name}), 1) FROM {name}))"),  # noqa: S608
+                        {"s": seq},
+                    )
+    await AuditService(db).record(
+        "media_sync.restore",
+        actor,
+        target_type="media_sync",
+        target_id=payload.get("created_at", "")[:64],
+        details={"counts": counts, "instance": payload.get("instance")},
+    )
+    await db.commit()
+    return counts
+
+
+# --------------------------------------------------------------------------- geplande push
+
+
+async def scheduled_round(settings: Settings) -> dict[str, Any] | None:
+    from app.core.db import get_sessionmaker
+    from app.models import AuditLog
+    from app.services.principal import Actor
+
+    if not configured(settings) or settings.media_sync_interval_hours <= 0:
+        return None
+    from app.services.audit import AuditService
+
+    actor = Actor.system("media-sync")
+    async with get_sessionmaker()() as db:
+        # Onder een lock een ronde "claimen" (media_sync.start), zodat met meerdere nodes er maar
+        # één pusht; een mislukte ronde wordt na het interval opnieuw geprobeerd.
+        async with db.begin():
+            await db.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": LOCK_KEY})
+            last = await db.scalar(
+                select(func.max(AuditLog.occurred_at)).where(
+                    AuditLog.action.in_(("media_sync.push", "media_sync.start")),
+                    AuditLog.outcome == "success",
+                )
+            )
+            if (
+                last
+                and (datetime.now(UTC) - last).total_seconds() < settings.media_sync_interval_hours * 3600
+            ):
+                return None
+            await AuditService(db).record("media_sync.start", actor, target_type="media_sync")
+        try:
+            return await push(db, settings, actor)
+        except Exception as exc:
+            await db.rollback()
+            await AuditService(db).record(
+                "media_sync.push",
+                actor,
+                outcome="failure",
+                target_type="media_sync",
+                details={"error": str(exc)[:300]},
+            )
+            await db.commit()
+            raise
+
+
+async def run_scheduler(settings: Settings) -> None:
+    await asyncio.sleep(120)  # laat de app eerst opstarten
+    while True:
+        try:
+            from app import plugins
+
+            if not await plugins.skip_round("media-sync", settings):
+                await scheduled_round(settings)
+        except Exception as exc:  # noqa: BLE001
+            log.warning("Sync met media mislukt: %s", exc)
+        await asyncio.sleep(15 * 60)
+
+
+def start_scheduler(settings: Settings) -> asyncio.Task | None:
+    return asyncio.create_task(run_scheduler(settings), name="media-sync")
+
+
+async def stop_scheduler(task: asyncio.Task | None) -> None:
+    if task is None:
+        return
+    task.cancel()
+    with contextlib.suppress(asyncio.CancelledError):
+        await task

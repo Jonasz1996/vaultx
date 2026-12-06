@@ -19,6 +19,7 @@ Nieuw? Begin met [aan-de-slag.md](aan-de-slag.md). Wat elke versie bracht: [../C
 | Handleiding | Waarover |
 |-------------|----------|
 | [authentik.md](authentik.md) | Authentik koppelen (OIDC) en de kluis openen met Authentik |
+| [media-sync.md](media-sync.md) | Versleutelde snapshot van kluizen en notities op media, viewer en terugzetten |
 | [plugins.md](plugins.md) | Onderdelen van VaultX aan- of uitzetten (Instellingen > Plugins) |
 | [integraties.md](integraties.md) | Authentik-API, ntfy en HIBP instellen in VaultX zelf (zonder env-bestand) |
 | [accounts.md](accounts.md) | Gewone accounts met een VaultX-wachtwoord, accountherstel |

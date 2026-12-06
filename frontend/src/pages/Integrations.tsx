@@ -364,6 +364,62 @@ function NpmCard() {
   );
 }
 
+interface MediaStatus {
+  configured: boolean;
+  interval_hours: number;
+  last: { at: string; outcome: string; id: string | null; details: Record<string, unknown> } | null;
+  snapshots: { id: string; size: number }[] | null;
+  error: string | null;
+}
+
+/** Sync met media: laatste snapshot, nu versturen en de viewer om te testen. */
+function MediaSyncCard() {
+  const qc = useQueryClient();
+  const q = useQuery({
+    queryKey: ["media-sync"],
+    queryFn: () => api.get<MediaStatus>("/api/v1/media-sync/status"),
+    retry: false,
+  });
+  const push = useMutation({
+    mutationFn: () => api.post<{ id: string; size: number }>("/api/v1/media-sync/push", {}),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["media-sync"] }),
+  });
+  if (q.error || !q.data) return null; // plugin uit of geen beheerder
+  const s = q.data;
+  return (
+    <Card title="Snapshots op media">
+      {!s.configured ? (
+        <p className="muted small">Vul hierboven de URL, het token en de wachtzin in om snapshots naar media te sturen.</p>
+      ) : (
+        <>
+          <p className="small">
+            {s.last ? (
+              <>
+                Laatste keer: {formatDate(s.last.at)}{" "}
+                {s.last.outcome === "success" ? <Badge tone="good">gelukt</Badge> : <Badge tone="warn">mislukt</Badge>}
+              </>
+            ) : (
+              "Nog geen snapshot verstuurd."
+            )}{" "}
+            {s.interval_hours > 0 ? `Automatisch om de ${s.interval_hours} uur.` : "Enkel met de knop."}
+          </p>
+          {s.error && <p className="small"><Badge tone="warn">media</Badge> {s.error}</p>}
+          {s.snapshots && <p className="muted small">{s.snapshots.length} snapshot(s) op media, nieuwste {s.snapshots[0]?.id ?? "-"}.</p>}
+          <ErrorBox error={push.error} />
+          <div className="row">
+            <button className="btn" disabled={push.isPending} onClick={() => push.mutate()}>
+              {push.isPending ? "Bezig…" : "Nu naar media sturen"}
+            </button>
+            <a className="btn btn-ghost" href="/api/v1/media-sync/viewer">
+              Viewer downloaden
+            </a>
+          </div>
+        </>
+      )}
+    </Card>
+  );
+}
+
 export function IntegrationsPage() {
   const q = useQuery({
     queryKey: ["integrations"],
@@ -380,6 +436,7 @@ export function IntegrationsPage() {
       {q.data?.groups.map((g) => (
         <GroupCard key={g.id} group={g} />
       ))}
+      <MediaSyncCard />
       <NpmCard />
       <Card title="Andere koppelingen">
         <p className="muted small">
