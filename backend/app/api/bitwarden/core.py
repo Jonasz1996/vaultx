@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, Field, field_validator
 from starlette.datastructures import UploadFile as StarletteUploadFile
 
+from app import plugins
 from app.api.bitwarden.deps import BitwardenRoute, Caller, vault_enabled
 from app.api.bitwarden.sends import send_json
 from app.api.deps import DbSession, SettingsDep
@@ -600,10 +601,17 @@ class FillEventsIn(BaseModel):
     summary="VaultX Invuller: hosts van apps die via de LDAP-outpost aanmelden (enkel hostnamen)",
 )
 async def ldap_hosts_for_invuller(c: Caller, db: DbSession) -> dict[str, Any]:
+    # Plugin LDAP uit: een lege lijst (geen 404), zodat de Invuller zijn oude lijst ook wist.
+    if not plugins.is_enabled("ldap"):
+        return {"username": c.user.username, "apps": []}
     return await ldap_hosts(db, c.user)
 
 
-@router.post("/vaultx/fill-events", summary="VaultX Invuller: ingevulde items (id en host, nooit inhoud)")
+@router.post(
+    "/vaultx/fill-events",
+    summary="VaultX Invuller: ingevulde items (id en host, nooit inhoud)",
+    dependencies=[Depends(plugins.require("invuller"))],
+)
 async def fill_events(body: FillEventsIn, c: Caller, db: DbSession) -> dict[str, int]:
     saved = await FillEventService(db).record(c, [e.model_dump() for e in body.events])
     return {"saved": saved}

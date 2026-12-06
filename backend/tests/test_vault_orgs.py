@@ -162,3 +162,32 @@ async def test_personal_vault_unaffected_and_not_a_member(admin, make_client):
     )
     assert r.status_code == 200, r.text
     assert r.json()["organizationId"] is None
+
+
+async def test_plugin_off_hides_shared_vaults_without_deleting(admin, make_client):
+    org = (await admin.post_json("/api/v1/organizations", {"slug": "acme", "name": "Acme"})).json()
+    olga, olga_acc, olga_pl, olga_bw = await _person(make_client, "olga", ["vaultx:acme:admin"])
+    org_key = os.urandom(64)
+    body = {"key": wrap_for(olga_pl["public_key"], org_key), "collection_name": _enc(org_key, "Algemeen")}
+    assert (await olga.post_json(f"{BASE}/{org['id']}", body)).status_code == 204
+    [view] = (await olga.get(BASE)).json()
+    item = await _org_cipher(org["id"], org_key, "wifi", [view["collections"][0]["id"]])
+
+    def org_items(sync):
+        return [x["id"] for x in sync["ciphers"] if x["organizationId"]]
+
+    sync = (await olga.get("/api/sync", headers=olga_bw)).json()
+    assert org_items(sync) == [item]
+
+    changes = {"changes": {"gedeelde-kluizen": False}}
+    r = await admin.request("PUT", "/api/v1/plugins", json=changes, headers=admin.mutating_headers())
+    assert r.status_code == 200, r.text
+    sync = (await olga.get("/api/sync", headers=olga_bw)).json()
+    assert sync["profile"]["organizations"] == [] and sync["collections"] == [] and org_items(sync) == []
+    assert (await olga.get(BASE)).status_code == 404
+    assert (await olga.get("/api/collections", headers=olga_bw)).json()["data"] == []
+
+    changes = {"changes": {"gedeelde-kluizen": None}}
+    await admin.request("PUT", "/api/v1/plugins", json=changes, headers=admin.mutating_headers())
+    sync = (await olga.get("/api/sync", headers=olga_bw)).json()
+    assert org_items(sync) == [item] and len(sync["profile"]["organizations"]) == 1

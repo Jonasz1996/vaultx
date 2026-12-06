@@ -20,6 +20,7 @@ de nachtelijke `pg_dump` in `/var/backups/vaultx` op 157 is dan van vóór de up
 
 | PR | Wat | Migratie | Bij de update |
 |----|-----|----------|---------------|
+| #155 | Plugins: ook de routes buiten `/api/v1` volgen de plugins: LDAP-login (`/auth/ldap`, en de knop op de loginpagina) hoort bij *LDAP-outpost*, invulmeldingen bij *VaultX Invuller*; met LDAP uit krijgt de Invuller een lege ESSO-lijst. Nieuwe plugin *Gedeelde kluizen* (Bitwarden-organisaties): uit = apps en webkluis tonen enkel je eigen items, niets gewist | | |
 | #153 | SSO-plugins: eigen SSO-scripts per app bijhouden (register met versies) en via SSH uitrollen; eerste plugin = de knop *Inloggen met Authentik* voor OPNsense. SSH-wachtwoord per uitrol, nooit bewaard; host key bevestigen; gewone login gecontroleerd en anders meteen teruggedraaid ([docs/sso-plugins.md](docs/sso-plugins.md)) | 0044 | Niets: menu *SSO-plugins* |
 | #152 | Notities: blokverwijzingen zoals in Obsidian (` ^id` achter een alinea, lijstitem of tabel; `[[Titel#^id]]` en `![[Titel#^id]]`), het ID is onzichtbaar in de weergave ([docs/notes.md](docs/notes.md)) | | |
 | #154 | Bugfix "Failed to fetch" bij ontgrendelen van de kluis en in de Bitwarden-extensie: oorzaak was Authentik forward-auth in NPM voor VaultX zelf. VaultX weigert voortaan zijn eigen host met Authentik te beschermen, `doctor` meldt het, en de webkluis toont een duidelijke uitleg in plaats van "Failed to fetch" ([docs/authentik.md](docs/authentik.md#nooit-forward-auth-voor-vaultx-zelf)) | | Forward-auth weghalen bij de VaultX-host in NPM |

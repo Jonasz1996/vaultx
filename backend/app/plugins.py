@@ -112,6 +112,13 @@ PLUGINS: tuple[Plugin, ...] = (
         "kluis",
     ),
     Plugin(
+        "gedeelde-kluizen",
+        "Gedeelde kluizen",
+        "Kluizen delen met je organisatie zoals Bitwarden-organisaties (collecties, rechten per persoon "
+        "of team). Uit = de Bitwarden-apps en de webkluis zien enkel je eigen items; niets wordt gewist.",
+        "kluis",
+    ),
+    Plugin(
         "sends",
         "Send",
         "Tekst en bestanden veilig delen met een link (ook vanuit de Bitwarden-apps).",
