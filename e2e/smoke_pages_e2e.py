@@ -97,10 +97,12 @@ def main() -> None:
                 "console",
                 lambda m: problems.append(f"{where['url']}: console {m.text}") if m.type == "error" else None,
             )
-            page.on(
-                "response",
-                lambda r: problems.append(f"{where['url']}: {r.status} op {r.url}") if r.status >= 500 else None,
-            )
+            def on_response(r) -> None:
+                # Met alle plugins uit mag de kern ook geen 404 krijgen van een uitgezette API.
+                if r.status >= 500 or (r.status == 404 and "plugins uit" in where["url"]):
+                    problems.append(f"{where['url']}: {r.status} op {r.url}")
+
+            page.on("response", on_response)
             page.on("dialog", lambda d: d.dismiss())
 
             step("Loginpagina en een onbekende Send-link, nog niet ingelogd")
@@ -203,10 +205,15 @@ def main() -> None:
             step("Plugins: alles uit via Instellingen > Plugins, kern blijft zonder fouten")
             where["url"] = "/instellingen/plugins"
             page.goto(f"{ui}/instellingen/plugins")
-            for box in page.locator(".plugin-row input[type=checkbox]").all():
+            boxes = page.locator(".plugin-row input[type=checkbox]")
+            expect(boxes.first).to_be_visible(timeout=30_000)
+            assert boxes.count() >= 10, boxes.count()
+            for i in range(boxes.count()):
+                box = boxes.nth(i)
                 if box.is_checked():
-                    box.uncheck()
-                    page.wait_for_load_state("networkidle")
+                    box.click()  # gecontroleerd veld: verandert pas na het antwoord van de server
+                    expect(box).not_to_be_checked()
+                    expect(box).to_be_enabled()
             expect(page.locator(".plugin-row input[type=checkbox]:checked")).to_have_count(0)
             for route in ["/", "/vault", "/instellingen/integraties", "/audit"]:
                 where["url"] = f"plugins uit {route}"

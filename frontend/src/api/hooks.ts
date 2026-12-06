@@ -54,8 +54,13 @@ export function pluginOn(enabled: string[] | undefined, key: string | undefined)
   return !key || !enabled || enabled.includes(key);
 }
 
-/** Staat deze plugin aan? Zolang het niet geweten is: ja (geen flikkerende knoppen). */
+/**
+ * Staat deze plugin aan? Pas "ja" als de lijst geladen is, zodat een uitgezette plugin geen
+ * aanvraag naar zijn API doet (die antwoordt dan 404). Kan de lijst niet laden (oudere server),
+ * dan geldt alles als aan.
+ */
 export function usePluginOn(key: string): boolean {
-  const { data } = usePlugins();
-  return pluginOn(data?.enabled, key);
+  const { data, isError } = usePlugins();
+  if (isError) return true;
+  return data !== undefined && pluginOn(data.enabled, key);
 }
