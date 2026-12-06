@@ -528,6 +528,11 @@ jobs:
         env:
           VAULTX_DATABASE_URL: postgresql+psycopg://vaultx:vaultx@localhost:5432/vaultx_e2e
         run: e2e/run.sh e2e/sso_migration_e2e.py notes-shots/sso-migratie
+      - name: SSO-plugins in Chromium (toestel, host key, uitrollen met private key, controleren, verwijderen)
+        if: matrix.group == 'beheer'
+        env:
+          VAULTX_DATABASE_URL: postgresql+psycopg://vaultx:vaultx@localhost:5432/vaultx_e2e
+        run: e2e/run.sh e2e/sso_plugins_e2e.py notes-shots/sso-plugins
       - uses: actions/upload-artifact@v7
         if: always()
         with:
