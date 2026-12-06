@@ -21,6 +21,9 @@ from app.models import AuditLog, SsoPluginTarget
 from app.services import sso_plugins as sp
 
 PASSWORD = "geheim-ssh-wachtwoord-1234"
+PASSPHRASE = "geheime-passphrase-5678"
+CLIENT_KEY = asyncssh.generate_private_key("ssh-ed25519")
+CLIENT_KEY_PEM = CLIENT_KEY.export_private_key("openssh", PASSPHRASE).decode()
 
 
 def _h(c) -> dict:
@@ -36,6 +39,12 @@ class _Server(asyncssh.SSHServer):
 
     def validate_password(self, username: str, password: str) -> bool:
         return username == "root" and password == PASSWORD
+
+    def public_key_auth_supported(self) -> bool:
+        return True
+
+    def validate_public_key(self, username: str, key: asyncssh.SSHKey) -> bool:
+        return username == "root" and key.public_data == CLIENT_KEY.public_data
 
 
 @pytest.fixture
@@ -298,3 +307,55 @@ async def test_bundle_download_for_clusterforge(admin, make_client):
     await bob.login("bob")
     assert (await bob.get("/api/v1/sso-plugins/opnsense-authentik/bundle")).status_code == 403
     assert (await anon.get("/api/v1/sso-plugins/bestaat-niet/bundle", headers=key)).status_code == 404
+
+
+async def test_rollout_with_private_key_and_passphrase(admin, ssh_box, monkeypatch):
+    """Backlog 70: private key (met passphrase) in plaats van een wachtwoord, nooit bewaard."""
+    monkeypatch.setattr(sp, "HTTP_TRANSPORT", _web())
+    t = await _create(admin, ssh_box["port"])
+    tid = t["id"]
+    assert (await _confirm(admin, tid, ssh_box["host_key"])).status_code == 200
+    url = f"/api/v1/sso-plugins/targets/{tid}/rollout"
+
+    # Niets meegegeven: geweigerd.
+    r = await admin.post(url, json={"breakglass_confirmed": True}, headers=_h(admin))
+    assert r.status_code == 422 and "private key" in r.text
+
+    # Foute passphrase en rommel als sleutel: duidelijke fout, niets geïnstalleerd.
+    r = await admin.post(
+        url,
+        json={"private_key": CLIENT_KEY_PEM, "passphrase": "fout", "breakglass_confirmed": True},
+        headers=_h(admin),
+    )
+    assert r.status_code == 200 and not r.json()["ok"] and "passphrase" in r.json()["error"]
+    r = await admin.post(
+        url, json={"private_key": "geen sleutel", "breakglass_confirmed": True}, headers=_h(admin)
+    )
+    assert not r.json()["ok"] and "Ongeldige private key" in r.json()["error"]
+
+    # Een andere sleutel: SSH weigert.
+    other = asyncssh.generate_private_key("ssh-ed25519").export_private_key("openssh").decode()
+    r = await admin.post(url, json={"private_key": other, "breakglass_confirmed": True}, headers=_h(admin))
+    assert not r.json()["ok"] and "geweigerd (sleutel?)" in r.json()["error"]
+    assert not (ssh_box["fs"] / "usr/local/www/authentik-sso").exists()
+
+    r = await admin.post(
+        url,
+        json={"private_key": CLIENT_KEY_PEM, "passphrase": PASSPHRASE, "breakglass_confirmed": True},
+        headers=_h(admin),
+    )
+    body = r.json()
+    assert r.status_code == 200 and body["ok"], body
+    assert (ssh_box["fs"] / "usr/local/www/authentik-sso/login.php").is_file()
+
+    # Sleutel en passphrase staan nergens.
+    secret_bits = [PASSPHRASE, CLIENT_KEY_PEM.splitlines()[1]]
+    async with get_sessionmaker()() as db:
+        row = await db.get(SsoPluginTarget, __import__("uuid").UUID(tid))
+        assert not any(s in (row.last_log or "") or s in str(row.settings) for s in secret_bits)
+        logs = (
+            (await db.execute(select(AuditLog).where(AuditLog.action.like("sso_plugin.%")))).scalars().all()
+        )
+        assert not any(s in str(a.details) for a in logs for s in secret_bits)
+    assert not any(s in c for c in ssh_box["commands"] for s in secret_bits)
+    assert "PRIVATE KEY" not in repr(sp.SshLogin(private_key=CLIENT_KEY_PEM, passphrase=PASSPHRASE))

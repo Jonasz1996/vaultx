@@ -11,7 +11,7 @@ from typing import Any
 from uuid import UUID
 
 from fastapi import APIRouter, Response, status
-from pydantic import BaseModel, Field, SecretStr, field_validator
+from pydantic import BaseModel, Field, SecretStr, field_validator, model_validator
 from sqlalchemy import select
 
 from app.api.deps import CurrentPrincipal, DbSession, SettingsDep
@@ -259,10 +259,29 @@ async def confirm_host_key(
 
 class RolloutIn(BaseModel):
     action: str = Field("install", pattern="^(install|uninstall)$")
-    password: SecretStr = Field(min_length=1, max_length=1024)
+    # Wachtwoord en/of private key (met passphrase): enkel voor deze ene uitrol, nooit bewaard.
+    password: SecretStr | None = Field(None, max_length=1024)
+    private_key: SecretStr | None = Field(None, max_length=16384)
+    passphrase: SecretStr | None = Field(None, max_length=1024)
     breakglass_confirmed: bool = False
 
-    def __repr__(self) -> str:  # nooit het wachtwoord, ook niet in een traceback
+    @model_validator(mode="after")
+    def _one_login(self) -> RolloutIn:
+        if not (self.password and self.password.get_secret_value()) and not (
+            self.private_key and self.private_key.get_secret_value().strip()
+        ):
+            raise ValueError("Geef een SSH-wachtwoord of een private key")
+        return self
+
+    def login(self) -> sp.SshLogin:
+        def val(x: SecretStr | None) -> str | None:
+            return (x.get_secret_value() or None) if x is not None else None
+
+        return sp.SshLogin(
+            password=val(self.password), private_key=val(self.private_key), passphrase=val(self.passphrase)
+        )
+
+    def __repr__(self) -> str:  # nooit het wachtwoord of de sleutel, ook niet in een traceback
         return f"RolloutIn(action={self.action!r})"
 
 
@@ -295,7 +314,7 @@ async def rollout(
     error: str | None = None
     result: dict[str, Any] = {"ok": False}
     try:
-        result = await sp.rollout(t, plugin, settings, body.password.get_secret_value(), body.action)
+        result = await sp.rollout(t, plugin, settings, body.login(), body.action)
     except (UpstreamError, InvalidOperationError) as exc:
         error = str(exc)
     await AuditService(db).record(

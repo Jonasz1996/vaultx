@@ -9,8 +9,9 @@ draait de installer en controleert daarna de loginpagina:
   draait VaultX de plugin meteen terug;
 - de SSO-knop moet naar Authentik doorsturen.
 
-Het SSH-wachtwoord komt enkel als argument binnen, gaat naar asyncssh en verdwijnt met de aanvraag:
-het staat nooit in de database, de audit, het uitrollogboek of een foutmelding. De host key wordt
+Het SSH-wachtwoord of de private key (met passphrase) komt enkel als argument binnen, gaat naar
+asyncssh en verdwijnt met de aanvraag: het staat nooit in de database, de audit, het uitrollogboek
+of een foutmelding. De host key wordt
 eerst getoond en bevestigd (trust on first use) en daarna strikt gecontroleerd.
 """
 
@@ -247,20 +248,58 @@ def fingerprint(host_key: str) -> str:
     return asyncssh.import_public_key(host_key).get_fingerprint("sha256")
 
 
-async def connect(host: str, port: int, user: str, password: str, host_key: str) -> Remote:
+@dataclass(frozen=True)
+class SshLogin:
+    """Wachtwoord en/of private key voor één uitrol. Enkel in het geheugen, nooit in een repr."""
+
+    password: str | None = None
+    private_key: str | None = None
+    passphrase: str | None = None
+
+    def __repr__(self) -> str:
+        return f"SshLogin(password={bool(self.password)}, private_key={bool(self.private_key)})"
+
+
+def _client_key(login: SshLogin) -> Any:
     import asyncssh
 
+    try:
+        return asyncssh.import_private_key(login.private_key or "", login.passphrase or None)
+    except asyncssh.KeyEncryptionError as exc:
+        raise InvalidOperationError("De passphrase van de private key klopt niet") from exc
+    except (asyncssh.KeyImportError, ValueError) as exc:
+        # De tekst van asyncssh bevat nooit sleutelmateriaal (bv. "requires bcrypt").
+        raise InvalidOperationError(
+            "Ongeldige private key (verwacht OpenSSH- of PEM-formaat; met passphrase indien versleuteld): "
+            f"{exc}"
+        ) from exc
+
+
+async def connect(host: str, port: int, user: str, login: SshLogin | str, host_key: str) -> Remote:
+    import asyncssh
+
+    if isinstance(login, str):
+        login = SshLogin(password=login)
+    if not login.password and not login.private_key:
+        raise InvalidOperationError("Geef een SSH-wachtwoord of een private key")
+    keys = [_client_key(login)] if login.private_key else None
+    auth: tuple[str, ...] = ()
+    if keys:
+        auth += ("publickey",)
+    if login.password:
+        auth += ("password", "keyboard-interactive")
+    what = " en ".join(x for x in ("sleutel" if keys else "", "wachtwoord" if login.password else "") if x)
     known = asyncssh.import_known_hosts(f"[{host}]:{port} {host_key}\n{host} {host_key}\n")
     try:
         conn = await asyncssh.connect(
             host,
             port,
             username=user,
-            password=password,
+            password=login.password or None,
             known_hosts=known,
-            client_keys=None,
+            client_keys=keys,
             agent_path=None,
-            preferred_auth=("password", "keyboard-interactive"),
+            preferred_auth=auth,
             connect_timeout=SSH_TIMEOUT,
         )
     except asyncssh.HostKeyNotVerifiable as exc:
@@ -268,9 +307,9 @@ async def connect(host: str, port: int, user: str, password: str, host_key: str)
             "De host key van het toestel is veranderd. Controleer het toestel en bevestig de nieuwe sleutel."
         ) from exc
     except asyncssh.PermissionDenied as exc:
-        raise UpstreamError(f"SSH-login als {user} geweigerd (wachtwoord?)") from exc
+        raise UpstreamError(f"SSH-login als {user} geweigerd ({what}?)") from exc
     except (OSError, asyncssh.Error, TimeoutError) as exc:
-        # Het wachtwoord staat nooit in een asyncssh-foutmelding; toch enkel het type en de tekst.
+        # Het wachtwoord en de sleutel staan nooit in een asyncssh-foutmelding; enkel de tekst.
         raise UpstreamError(f"SSH naar {host}:{port} mislukt: {exc}") from exc
     return AsyncsshRemote(conn)
 
@@ -374,7 +413,7 @@ async def rollout(
     target: Any,
     plugin: PluginDef,
     settings: Settings,
-    password: str,
+    login: SshLogin | str,
     action: str,
     *,
     connector: Any = None,
@@ -394,7 +433,7 @@ async def rollout(
         who = f"{target.ssh_user}@{target.host}:{target.ssh_port}"
         log.add(f"SSH naar {who} ({fingerprint(target.host_key)})")
         remote = await (connector or connect)(
-            target.host, target.ssh_port, target.ssh_user, password, target.host_key
+            target.host, target.ssh_port, target.ssh_user, login, target.host_key
         )
         if action == "install":
             cfg = config_json(plugin, clean_settings(plugin, target.settings or {}, settings))
