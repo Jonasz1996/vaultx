@@ -53,3 +53,14 @@ export const PAGE_PLUGIN: Record<string, string> = {
 export function pluginOn(enabled: string[] | undefined, key: string | undefined): boolean {
   return !key || !enabled || enabled.includes(key);
 }
+
+/**
+ * Staat deze plugin aan? Pas "ja" als de lijst geladen is, zodat een uitgezette plugin geen
+ * aanvraag naar zijn API doet (die antwoordt dan 404). Kan de lijst niet laden (oudere server),
+ * dan geldt alles als aan.
+ */
+export function usePluginOn(key: string): boolean {
+  const { data, isError } = usePlugins();
+  if (isError) return true;
+  return data !== undefined && pluginOn(data.enabled, key);
+}
