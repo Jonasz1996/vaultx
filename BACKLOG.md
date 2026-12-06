@@ -14,6 +14,33 @@ de standaardknop; lokaal inloggen kan altijd via "Inloggen zonder Authentik". Ge
 zonder bevestiging voor een onbekende Authentik-identiteit. En standalone: elke integratie is in
 VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 
+## Ronde 7 (6/12, planning van Jonas: plugins, Obsidian, media, dan deze lijst)
+
+56. [x] (#147) **Plugins**: kern altijd aan, 14 plugins aan/uit bij *Instellingen > Plugins*.
+57. [x] (#148) **Obsidian**: plugin VaultX Sync, notities end-to-end gesynchroniseerd met een Obsidian-kluis.
+58. [~] (#149) **Sync met media**: versleutelde read-only snapshot naar het media-project, viewer, terugzetten.
+59. [ ] **VaultX Sync downloaden uit VaultX zelf**: de plugin wordt mee gebouwd met de webinterface;
+    *Notities* > *Obsidian* geeft `main.js` + `manifest.json` (zip) en de stappen, geen CI-artefact meer nodig.
+60. [ ] **Media-sync bewaken**: laatste push op het dashboard, ntfy-melding na een mislukte push,
+    `doctor` en `/api/v1/metrics` tonen de leeftijd van de laatste snapshot.
+61. [ ] **Terugzetten vanuit media in de webinterface**: in een lege, nieuwe VaultX (beheerder) een
+    snapshot kiezen, wachtzin, bevestigen; nu kan dat enkel via API of CLI.
+62. [ ] **Dataview-lite in Notities**: een ```` ```dataview ```` blok met `LIST`/`TABLE ... FROM #tag
+    WHERE ... SORT` wordt in de webinterface getoond (alleen lezen), zodat notities uit Obsidian er ook
+    in VaultX bruikbaar uitzien.
+63. [ ] **Obsidian-syntaxis in de webinterface nakijken**: callouts, `![[insluiten]]`, blokverwijzingen
+    `^id`, `==markeren==`, `%%commentaar%%`, frontmatter-eigenschappen; wat ontbreekt, toevoegen met tests.
+64. [ ] **Obsidian Tasks-syntaxis**: taken met `📅`, `⏳`, `🔁`, prioriteiten en `✅ datum` in de takenlijst
+    van VaultX (#73) lezen en schrijven zoals de Tasks-plugin, zodat beide kanten dezelfde taken tonen.
+65. [ ] **Noodkit met notities**: de versleutelde noodkit (#77) neemt optioneel ook de notities mee
+    (Markdown in een zip, met dezelfde wachtzin).
+66. [ ] **Plugins in config-backup en doctor**: de nachtelijke configuratie-export (#57) bewaart welke
+    plugins uit staan; `doctor` meldt uitgezette plugins en plugins die wachten op een andere.
+67. [ ] **CI sneller**: de grote notes-e2e-job opsplitsen in parallelle jobs (kluis, notities, beheer,
+    Obsidian/media), zodat een PR sneller groen is en een fout sneller zichtbaar.
+68. [ ] **Documentatie bijwerken**: README en `docs/README.md` met plugins, Obsidian en media-sync,
+    plus een schermafbeelding van *Instellingen > Plugins*.
+
 ## Ronde 6 (1/12, van Jonas, met voorrang)
 
 52. [x] (#127) **Standalone integraties**: Authentik-API-token (en URL), ntfy en HIBP instelbaar in
