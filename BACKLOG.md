@@ -36,7 +36,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
     (Markdown in een zip, met dezelfde wachtzin).
 66. [x] (#158) **Plugins in config-backup en doctor**: de nachtelijke configuratie-export (#57) bewaart welke
     plugins uit staan; `doctor` meldt uitgezette plugins en plugins die wachten op een andere.
-67. [ ] **CI sneller**: de grote notes-e2e-job opsplitsen in parallelle jobs (kluis, notities, beheer,
+67. [x] (#159) **CI sneller**: de grote notes-e2e-job opsplitsen in parallelle jobs (kluis, notities, beheer,
     Obsidian/media), zodat een PR sneller groen is en een fout sneller zichtbaar.
 68. [ ] **Documentatie bijwerken**: README en `docs/README.md` met plugins, Obsidian en media-sync,
     plus een schermafbeelding van *Instellingen > Plugins*.
