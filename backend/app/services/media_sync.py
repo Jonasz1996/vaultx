@@ -409,6 +409,52 @@ async def restore(db: AsyncSession, settings: Settings, payload: dict[str, Any],
     return counts
 
 
+# --------------------------------------------------------------------------- bewaking
+
+
+async def health(db: AsyncSession, settings: Settings) -> dict[str, Any]:
+    """Hoe staat de sync met media ervoor, zonder media zelf te contacteren (dashboard, doctor,
+    metrics). ``stale``: ingesteld met een interval, maar al langer dan twee intervallen (+1 u)
+    geen gelukte snapshot."""
+    from app import plugins
+    from app.models import AuditLog
+
+    out: dict[str, Any] = {
+        "enabled": plugins.is_enabled("media-sync", settings),
+        "configured": configured(settings),
+        "interval_hours": settings.media_sync_interval_hours,
+        "last_attempt_at": None,
+        "last_ok": None,
+        "last_error": None,
+        "last_success_at": None,
+        "age_hours": None,
+        "stale": False,
+    }
+    last = await db.scalar(
+        select(AuditLog)
+        .where(AuditLog.action == "media_sync.push")
+        .order_by(AuditLog.occurred_at.desc())
+        .limit(1)
+    )
+    if last is not None:
+        out["last_attempt_at"] = last.occurred_at
+        out["last_ok"] = last.outcome == "success"
+        if not out["last_ok"]:
+            out["last_error"] = str((last.details or {}).get("error") or "onbekende fout")
+    ok_at = await db.scalar(
+        select(func.max(AuditLog.occurred_at)).where(
+            AuditLog.action == "media_sync.push", AuditLog.outcome == "success"
+        )
+    )
+    out["last_success_at"] = ok_at
+    if ok_at is not None:
+        out["age_hours"] = round((datetime.now(UTC) - ok_at).total_seconds() / 3600, 1)
+    interval = settings.media_sync_interval_hours
+    if out["enabled"] and out["configured"] and interval > 0:
+        out["stale"] = out["age_hours"] is None or out["age_hours"] > 2 * interval + 1
+    return out
+
+
 # --------------------------------------------------------------------------- geplande push
 
 
@@ -451,6 +497,15 @@ async def scheduled_round(settings: Settings) -> dict[str, Any] | None:
                 details={"error": str(exc)[:300]},
             )
             await db.commit()
+            from app.services import ntfy
+
+            await ntfy.notify(
+                settings,
+                "VaultX: sync met media mislukt",
+                f"De geplande snapshot naar media lukte niet: {str(exc)[:300]}\n"
+                "Integraties > Sync met media toont de laatste poging.",
+                tags=("warning",),
+            )
             raise
 
 

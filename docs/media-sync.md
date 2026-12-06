@@ -28,6 +28,17 @@ De Bitwarden-apps en -extensies werken niet met de snapshot; dat hoeft ook niet.
 
 Formaat: `VXSNAP1\n<kop als JSON>\n<AES-GCM(gzip(JSON))>`, met de kop als additional data.
 
+## Bewaking
+
+- Mislukt een geplande snapshot, dan stuurt VaultX een ntfy-melding (als ntfy ingesteld is bij
+  *Integraties*) en toont het dashboard een waarschuwing tot de volgende snapshot lukt.
+- Ook als er langer dan twee intervallen (+1 uur) geen snapshot lukte, toont het dashboard een waarschuwing.
+- `python -m app.cli doctor` (en `GET /api/v1/health/details`) geeft dan *LET OP* `media-sync`,
+  nooit een fout: de node blijft gewoon verkeer krijgen.
+- `/api/v1/metrics`: `vaultx_media_sync_ok` (1 gelukt, 0 mislukt, -1 nog geen poging) en
+  `vaultx_media_sync_last_success_timestamp_seconds`.
+- `GET /api/v1/media-sync/status?remote=false` geeft dezelfde stand zonder media te contacteren.
+
 ## Bekijken als VaultX plat ligt
 
 Open de viewer op media (bv. `https://media.jbogaert.be/vaultx/`), *Laatste snapshot van media
