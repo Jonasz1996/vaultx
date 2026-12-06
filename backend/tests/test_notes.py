@@ -401,6 +401,7 @@ async def test_vaultx_sync_rate_limit_per_device(admin, make_client, monkeypatch
     """Backlog 102: een toestel met te veel aanvragen krijgt 429 met Retry-After; de webinterface
     niet, een ander toestel niet, en Notities > Obsidian toont wanneer het gebeurde."""
     from app.core.config import get_settings
+    from app.core.db import get_sessionmaker as get_sessionmaker_
     from app.services.sync_limit import DeviceLimiter
 
     lim = DeviceLimiter()
@@ -433,6 +434,15 @@ async def test_vaultx_sync_rate_limit_per_device(admin, make_client, monkeypatch
 
     devices = (await web.get("/api/v1/me/notes/sync-devices")).json()
     assert len(devices) == 1 and devices[0]["throttled_at"]
+    assert devices[0]["rate_per_minute"] == 3
+
+    # Backlog 110: doctor (plugins) meldt het toestel, enkel als info.
+    from app.services import doctor
+
+    async with get_sessionmaker_()() as db:
+        found = await doctor._plugins(db, get_settings())
+    hit = [f for f in found if "VaultX Sync: 1 toestel" in f.message]
+    assert hit and hit[0].level == doctor.INFO
     # Eén auditregel, ook na twee keer 429.
     from sqlalchemy import func, select
 

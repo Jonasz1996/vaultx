@@ -20,6 +20,7 @@ de nachtelijke `pg_dump` in `/var/backups/vaultx` op 157 is dan van vóór de up
 
 | PR | Wat | Migratie | Bij de update |
 |----|-----|----------|---------------|
+| #204 | VaultX Sync: de Obsidian-dialoog noemt de limiet per minuut; `doctor` (plugins) meldt toestellen die de laatste 24 uur begrensd werden | | |
 | #203 | `/health/ready` noemt de `commit` die de node draait (git-checkout of `VAULTX_COMMIT`), zodat ClusterForge na een update per node kan nagaan of de juiste commit draait | | |
 | #202 | doctor: laatste `media-verify` ouder dan 2 dagen = *let op* (timer stilgevallen) | | |
 | #201 | BACKLOG ronde 11 (items 105-114) | | |

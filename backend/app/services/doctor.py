@@ -20,13 +20,13 @@ import functools
 import socket
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 from alembic.config import Config
 from alembic.script import ScriptDirectory
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import __version__
@@ -221,6 +221,20 @@ async def _api_keys(db: AsyncSession) -> list[Finding]:
     return out
 
 
+async def _sync_throttled_devices(db: AsyncSession) -> int:
+    from app.models import AuditLog
+
+    since = datetime.now(UTC) - timedelta(hours=24)
+    return int(
+        await db.scalar(
+            select(func.count(func.distinct(AuditLog.target_id))).where(
+                AuditLog.action == "notes.sync_throttled", AuditLog.occurred_at >= since
+            )
+        )
+        or 0
+    )
+
+
 async def _plugins(db: AsyncSession, settings: Settings) -> list[Finding]:
     """Welke plugins uit staan en welke aan staan maar wachten op een andere: enkel info, want
     uitzetten is een bewuste keuze."""
@@ -245,6 +259,21 @@ async def _plugins(db: AsyncSession, settings: Settings) -> list[Finding]:
     off = [r["key"] for r in rows if not r["switched_on"]]
     if off:
         out.append(Finding("plugins", INFO, f"Uitgeschakeld: {', '.join(off)}"))
+    # Backlog 110: VaultX Sync-toestellen die de laatste 24 uur tegen de limiet liepen.
+    try:
+        throttled = await _sync_throttled_devices(db)
+    except Exception:  # noqa: BLE001 - auditlog onleesbaar: dan geen melding
+        await db.rollback()
+        throttled = 0
+    if throttled:
+        out.append(
+            Finding(
+                "plugins",
+                INFO,
+                f"VaultX Sync: {throttled} toestel(len) liepen de laatste 24 uur tegen de limiet van "
+                f"{settings.notes_sync_rate_per_minute} aanvragen per minuut (sync-interval nakijken)",
+            )
+        )
     if not out:
         out.append(Finding("plugins", OK, f"Alle {len(rows)} plugins staan aan"))
     return out

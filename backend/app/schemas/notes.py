@@ -79,3 +79,5 @@ class SyncDeviceOut(ORMModel):
     last_seen_at: datetime
     # Laatste keer (24 uur) dat dit toestel de limiet per minuut raakte (backlog 102).
     throttled_at: datetime | None = None
+    # De limiet die geldt (VAULTX_NOTES_SYNC_RATE_PER_MINUTE, 0 = geen), voor de uitleg in de dialoog.
+    rate_per_minute: int = 0
