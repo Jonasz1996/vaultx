@@ -1,0 +1,31 @@
+{
+  "type": "object",
+  "properties": {
+    "server": {
+      "title": "Adres van VaultX",
+      "description": "Bijvoorbeeld https://vaultx.example.be. Staat dan vast in het popupvenster.",
+      "type": "string"
+    },
+    "email": {
+      "title": "E-mail",
+      "description": "Vooraf ingevuld bij het aanmelden.",
+      "type": "string"
+    },
+    "autofill": {
+      "title": "Automatisch invullen",
+      "type": "boolean"
+    },
+    "autoEnter": {
+      "title": "Daarna zelf op Enter drukken",
+      "type": "boolean"
+    },
+    "notices": {
+      "title": "Meldingen in de pagina tonen",
+      "type": "boolean"
+    },
+    "profileSync": {
+      "title": "VaultX-profiel: bladwijzers en instellingen syncen",
+      "type": "boolean"
+    }
+  }
+}

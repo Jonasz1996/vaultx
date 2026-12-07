@@ -291,9 +291,11 @@ def _numbers(version: str) -> tuple[int, ...]:
 
 
 def bitwarden_outdated(version: str | None, client_name: str | None) -> bool:
-    """True als een Bitwarden-app (niet VaultX Sync) een versie ouder dan BITWARDEN_TESTED meldt."""
+    """True als een Bitwarden-app (niet VaultX Sync of VaultX Invuller) een versie ouder dan
+    BITWARDEN_TESTED meldt."""
     version = clean_client_version(version)
-    if version is None or client_name == "vaultx-sync":
+    # Eigen clients (vaultx-sync, vaultx-invuller) hebben hun eigen versienummers.
+    if version is None or (client_name or "").startswith("vaultx-"):
         return False
     return _numbers(version) < _numbers(BITWARDEN_TESTED)
 

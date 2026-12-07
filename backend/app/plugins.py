@@ -157,6 +157,16 @@ PLUGINS: tuple[Plugin, ...] = (
         ),
     ),
     Plugin(
+        "vaultx-profiel",
+        "VaultX-profiel",
+        "VaultX Invuller synct je bladwijzers (balk en mappen) en de instellingen van de extensie tussen je "
+        "browsers, met VaultX als bron. End-to-end versleuteld met je kluissleutel; de server ziet enkel "
+        "een versleutelde blob. De laatste versies blijven bewaard om terug te zetten. Per browser aan te "
+        "zetten in het venster van de extensie.",
+        "kluis",
+        env=("profile_keep", "profile_max_kb"),
+    ),
+    Plugin(
         "gedeelde-kluizen",
         "Gedeelde kluizen",
         "Kluizen delen met je organisatie zoals Bitwarden-organisaties (collecties, rechten per persoon "

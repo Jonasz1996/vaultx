@@ -318,6 +318,18 @@
     }
   });
 
+  // De pagina Browserextensies van VaultX vraagt of de extensie er is en welke versie. De
+  // achtergrond antwoordt enkel op het adres van VaultX dat in de extensie staat (andere sites
+  // zien niets), en enkel in het hoofdframe.
+  if (window === window.top) {
+    window.addEventListener("message", (e) => {
+      if (e.source !== window || e.data?.type !== "vaultx-invuller-ping") return;
+      ext.runtime.sendMessage({ type: "vx-hello" }).then((r) => {
+        if (r?.version) window.postMessage({ type: "vaultx-invuller-pong", version: r.version, browser: r.browser, profile: r.profile }, location.origin);
+      }, () => undefined);
+    });
+  }
+
   document.addEventListener("pointerdown", (e) => {
     if (menu && !e.composedPath().includes(menu.el)) closeMenu();
   }, true);

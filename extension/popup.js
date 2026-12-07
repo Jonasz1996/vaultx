@@ -56,7 +56,7 @@
       "form",
       {},
       h("p", { class: "muted" }, "Meld je één keer aan met je VaultX-kluis (e-mail en master password)."),
-      field("Adres van VaultX", { name: "server", type: "url", required: true, placeholder: "https://vaultx.example.be", value: status.server || "" }),
+      field("Adres van VaultX", { name: "server", type: "url", required: true, placeholder: "https://vaultx.example.be", value: status.server || "", readonly: status.serverLocked === true }),
       field("E-mail", { name: "email", type: "email", required: true, autocomplete: "username", value: status.email || "" }),
       field("Master password", { name: "password", type: "password", required: true, autocomplete: "current-password" }),
       twoFactor
@@ -164,6 +164,7 @@
         h("input", {
           type: "checkbox",
           ...(cfg[key] ? { checked: "" } : {}),
+          ...(cfg.locked?.includes(key) ? { disabled: "", title: "Ingesteld door je beheerder" } : {}),
           onchange: (e) => call("vx-set-settings", { settings: { [key]: e.target.checked } }).catch((ex) => showError(err, ex)),
         }),
         ` ${label}`,
@@ -194,6 +195,10 @@
       "div",
       {},
       h("p", { class: "small" }, `Ontgrendeld${status.authentik.via === "authentik" ? " met Authentik" : ""} · ${status.count} logins · gesynchroniseerd ${ago(status.syncedAt)}`),
+      status.latestVersion
+        ? h("p", { class: "warn small" }, `Nieuwe versie ${status.latestVersion} beschikbaar (je hebt ${status.version}). `,
+            h("a", { href: `${status.server}/browserextensies`, target: "_blank", rel: "noopener" }, "Naar Browserextensies in VaultX"))
+        : null,
       status.authentik.registered
         ? h("p", { class: "muted small" }, "Ontgrendelen met Authentik staat aan op deze browser.")
         : status.authentik.message
@@ -207,6 +212,7 @@
         toggle("autofill", "Automatisch invullen als het adres past"),
         toggle("autoEnter", "Daarna zelf op Enter drukken"),
         toggle("notices", "Meldingen in de pagina tonen (bv. inloggen lukte niet)")),
+      await profileBox(),
       err,
       h(
         "div",
@@ -226,6 +232,122 @@
         }, "Nu synchroniseren"),
         h("button", { type: "button", onclick: () => call("vx-lock").then(refresh) }, "Vergrendelen"),
         h("button", { type: "button", onclick: () => call("vx-logout").then(refresh) }, "Afmelden"),
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------- VaultX-profiel
+
+  async function profileBox() {
+    let p;
+    try {
+      p = await call("vx-profile");
+    } catch {
+      return null;
+    }
+    if (!p.available) return null;
+    const err = errorBox();
+    const run = (opts) => async (e) => {
+      e.target.disabled = true;
+      showError(err, null);
+      try {
+        await call("vx-profile-sync", opts);
+        await refresh();
+      } catch (ex) {
+        showError(err, ex);
+        e.target.disabled = false;
+      }
+    };
+    const info = p.syncedAt ? `gesynchroniseerd ${ago(p.syncedAt)}` : "nog niet gesynchroniseerd";
+    return h(
+      "fieldset",
+      { class: "settings" },
+      h("legend", { class: "small" }, "VaultX-profiel"),
+      h(
+        "label",
+        { class: "check small" },
+        h("input", {
+          type: "checkbox",
+          ...(p.on ? { checked: "" } : {}),
+          ...(p.locked ? { disabled: "", title: "Ingesteld door je beheerder" } : {}),
+          onchange: (e) => call("vx-set-settings", { settings: { profileSync: e.target.checked } }).then(refresh).catch((ex) => showError(err, ex)),
+        }),
+        " Bladwijzers en instellingen syncen met VaultX",
+      ),
+      p.on
+        ? h("p", { class: "muted small" }, `${p.bookmarks} ${p.bookmarks === 1 ? "bladwijzer" : "bladwijzers"} · ${info}${p.revision.bladwijzers ? ` · versie ${p.revision.bladwijzers}` : ""}`)
+        : h("p", { class: "muted small" }, "Versleuteld met je kluis: VaultX bewaart enkel een blob die alleen jouw browsers kunnen lezen."),
+      p.on && p.skipped ? h("p", { class: "muted small" }, `${p.skipped} bladwijzer(s) kan deze browser niet tonen; ze blijven in VaultX voor je andere browsers.`) : null,
+      p.on && p.hold
+        ? h(
+            "div",
+            { class: "warn small", role: "alert" },
+            `Deze browser zou ${p.hold.removed} van de ${p.hold.total} bladwijzers in VaultX weghalen. Klopt dat?`,
+            h("div", { class: "row" },
+              h("button", { type: "button", onclick: run({ confirm: true }) }, "Toch doorvoeren"),
+              h("button", { type: "button", onclick: run({ fromVaultX: true }) }, "Terughalen uit VaultX")),
+          )
+        : null,
+      p.on && p.error
+        ? h(
+            "div",
+            { class: "warn small", role: "alert" },
+            p.error,
+            /niet te lezen/.test(p.error)
+              ? h("div", { class: "row" }, h("button", { type: "button", onclick: run({ overwrite: true }) }, "Deze browser naar VaultX schrijven"))
+              : null,
+          )
+        : null,
+      p.on
+        ? h("div", { class: "row" },
+            h("button", { type: "button", onclick: run({}) }, "Profiel nu syncen"),
+            h("button", { type: "button", onclick: () => versionsView() }, "Vorige versies"))
+        : null,
+      err,
+    );
+  }
+
+  async function versionsView() {
+    const err = errorBox();
+    let list = [];
+    try {
+      list = await call("vx-profile-versions", { section: "bladwijzers" });
+    } catch (ex) {
+      showError(err, ex);
+    }
+    render(
+      h(
+        "div",
+        {},
+        h("p", { class: "small" }, "Bewaarde versies van je bladwijzers, de nieuwste eerst. Terugzetten maakt er de nieuwste versie van, ook in je andere browsers."),
+        h(
+          "ul",
+          { class: "items" },
+          list.map((v) =>
+            h(
+              "li",
+              {},
+              h("div", { class: "who" },
+                h("div", {}, `Versie ${v.revision}`),
+                h("div", { class: "muted small" }, [v.device, v.updated_at ? new Date(v.updated_at).toLocaleString("nl-BE") : ""].filter(Boolean).join(" · "))),
+              h("button", {
+                type: "button",
+                onclick: async (e) => {
+                  e.target.disabled = true;
+                  try {
+                    await call("vx-profile-restore", { section: "bladwijzers", revision: v.revision });
+                    await refresh();
+                  } catch (ex) {
+                    showError(err, ex);
+                    e.target.disabled = false;
+                  }
+                },
+              }, "Terugzetten"),
+            ),
+          ),
+        ),
+        err,
+        h("div", { class: "row" }, h("button", { type: "button", onclick: () => refresh() }, "Terug")),
       ),
     );
   }

@@ -235,6 +235,11 @@ class Settings(BaseSettings):
     # Een eerste sync van duizenden notities mag even duren; de plugin wacht en probeert opnieuw.
     # 0 = geen limiet. Per node (in het geheugen).
     notes_sync_rate_per_minute: int = Field(600, ge=0)
+    # VaultX-profiel (plugin vaultx-profiel): versies per onderdeel (bladwijzers, instellingen) die
+    # bewaard blijven om terug te zetten, en de maximale grootte van één versleutelde versie. De
+    # extensie comprimeert voor ze versleutelt; hou dit onder client_max_body_size van nginx (1m).
+    profile_keep: int = Field(20, ge=1, le=500)
+    profile_max_kb: int = Field(900, ge=16, le=16384)
 
     # Ontgrendelen met Authentik (VaultX Invuller, docs/invuller.md): de extensie bewaart een
     # apparaatsleutel, VaultX de user key versleuteld daarmee. Openen kan enkel met een

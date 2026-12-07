@@ -8,6 +8,7 @@ from typing import Any, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request, Response
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator
 from starlette.datastructures import UploadFile as StarletteUploadFile
 
@@ -16,7 +17,7 @@ from app.api.bitwarden.deps import BitwardenRoute, Caller, vault_enabled
 from app.api.bitwarden.sends import send_json
 from app.api.deps import DbSession, SettingsDep
 from app.core.config import Settings
-from app.core.errors import InvalidOperationError
+from app.core.errors import ConflictError, InvalidOperationError
 from app.repositories import VaultAccountRepository, VaultDeviceRepository
 from app.schemas.bitwarden import (
     AttachmentIn,
@@ -44,6 +45,7 @@ from app.services.attachments import (
     AttachmentService,
     attachment_json,
 )
+from app.services.browser_profile import BrowserProfileService
 from app.services.fill_events import FillEventService, valid_host
 from app.services.ldap_esso import ldap_hosts
 from app.services.sso_beheer import autofill_accounts
@@ -617,6 +619,62 @@ async def autofill_accounts_for_invuller(c: Caller, db: DbSession) -> dict[str, 
     if not plugins.is_enabled("sso-beheer"):
         return {"accounts": []}
     return await autofill_accounts(db, c.user)
+
+
+class ProfileVersionIn(BaseModel):
+    # EncString met de user key (de server kan het niet lezen); grootte gecontroleerd in de service.
+    data: str = Field(min_length=10, max_length=20_000_000)
+    base_revision: int = Field(ge=0)
+
+
+_profile = [Depends(plugins.require("vaultx-profiel"))]
+
+
+@router.get(
+    "/vaultx/profile",
+    summary="VaultX-profiel: laatste versleutelde versie van de bladwijzers en instellingen",
+    dependencies=_profile,
+)
+async def profile_current(c: Caller, db: DbSession, settings: SettingsDep) -> dict[str, Any]:
+    return await BrowserProfileService(db, settings).current(c.user.id)
+
+
+@router.put(
+    "/vaultx/profile/{section}",
+    summary="VaultX-profiel: nieuwe versie bewaren (409 als er intussen een nieuwere is)",
+    dependencies=_profile,
+    response_model=None,
+)
+async def profile_save(
+    section: str, body: ProfileVersionIn, c: Caller, db: DbSession, settings: SettingsDep
+) -> dict[str, Any] | JSONResponse:
+    try:
+        return await BrowserProfileService(db, settings).save(
+            c.user.id, section, body.data, body.base_revision, c.device.id, c.client_label
+        )
+    except ConflictError as exc:
+        # Geen Bitwarden-route: de extensie herkent 409 en haalt eerst de nieuwere versie op.
+        return JSONResponse({"message": exc.message, "conflict": True}, status_code=409)
+
+
+@router.get(
+    "/vaultx/profile/{section}/versions",
+    summary="VaultX-profiel: bewaarde versies (zonder inhoud)",
+    dependencies=_profile,
+)
+async def profile_versions(section: str, c: Caller, db: DbSession, settings: SettingsDep) -> dict[str, Any]:
+    return {"versions": await BrowserProfileService(db, settings).versions(c.user.id, section)}
+
+
+@router.get(
+    "/vaultx/profile/{section}/versions/{revision}",
+    summary="VaultX-profiel: één bewaarde versie (versleuteld), om terug te zetten",
+    dependencies=_profile,
+)
+async def profile_version(
+    section: str, revision: int, c: Caller, db: DbSession, settings: SettingsDep
+) -> dict[str, Any]:
+    return await BrowserProfileService(db, settings).version(c.user.id, section, revision)
 
 
 @router.post(
