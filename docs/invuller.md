@@ -135,6 +135,18 @@ De extensie haalt die lijst (enkel hosts en item-ids) op bij elke synchronisatie
 app wint het gekozen item van een eerdere keuze in de extensie, en het wordt ook ingevuld als geen
 enkel item op adres past. Zonder de plugin `sso-beheer` is de lijst leeg.
 
+## VaultX-profiel: bladwijzers en instellingen (0.5.0)
+
+Vanaf 0.5.0 synct de extensie ook je bladwijzers (balk, mappen, Firefox-menu) en haar eigen
+instellingen tussen je browsers, versleuteld met je kluissleutel. Per browser aan te zetten in
+het popupvenster (**VaultX-profiel**), met vorige versies om terug te zetten. Zie
+[vaultx-profiel.md](vaultx-profiel.md), ook voor beheerde instellingen via policies
+(`managed_schema.json`).
+
+De extensie meldt bij het aanmelden haar naam en versie (`Bitwarden-Client-Name:
+vaultx-invuller`, `Bitwarden-Client-Version`); Mijn kluis toont ze per apparaat. Biedt VaultX
+een nieuwere versie aan (`/extensies/versie.json`), dan zegt het popupvenster dat.
+
 ## Overzicht op Mijn kluis
 
 Bij **Mijn kluis → Apps, apparaten en beveiliging** staat de kaart

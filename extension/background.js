@@ -12,9 +12,9 @@
 // Valt VaultX weg, dan blijft de laatst gesynchroniseerde (versleutelde) kluis bruikbaar en
 // ontgrendel je met je master password, zonder server.
 
-/* global importScripts, VXBw, VXMatch, VXTotp */
+/* global importScripts, VXBw, VXMatch, VXTotp, VXProfile */
 if (typeof importScripts === "function") {
-  importScripts("lib/vendor/argon2.umd.min.js", "lib/bw.js", "lib/match.js", "lib/totp.js");
+  importScripts("lib/vendor/argon2.umd.min.js", "lib/bw.js", "lib/match.js", "lib/totp.js", "lib/profile.js");
 }
 
 const ext = globalThis.browser ?? globalThis.chrome;
@@ -77,10 +77,14 @@ async function serverUrl() {
   return cfg.server;
 }
 
+// Naam en versie van deze client: VaultX toont ze per apparaat (Mijn kluis, Browserextensies) en
+// weet zo welke browsers een update nodig hebben. Geen geheim.
+const CLIENT_HEADERS = { "Bitwarden-Client-Name": "vaultx-invuller", "Bitwarden-Client-Version": ext.runtime.getManifest().version };
+
 async function tokenRequest(form) {
   const res = await fetch(`${await serverUrl()}/identity/connect/token`, {
     method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
+    headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json", ...CLIENT_HEADERS },
     body: new URLSearchParams(form).toString(),
     credentials: "omit",
   });
@@ -239,6 +243,7 @@ async function setUnlocked(userKey, via = "password") {
   cache = null;
   ext.alarms.create("lock", { when: Date.now() + LOCK_AFTER_MS });
   connectHub();
+  scheduleProfile(0.05);
 }
 
 async function userKey() {
@@ -270,6 +275,9 @@ async function logout() {
     await local.remove("fillLog");
     await local.remove("preferred");
     await local.remove("autofillAccounts");
+    // VaultX-profiel: de afspraak met VaultX vergeten (de bladwijzers zelf blijven staan).
+    await local.remove("profile");
+    await local.remove("settingsLog");
     await ext.storage.session.clear();
     await local.remove("auth");
     await local.remove("vault");
@@ -471,6 +479,7 @@ async function sync() {
     cache = null;
     await refreshLdapHosts();
     await refreshAutofillAccounts();
+    await refreshLatestVersion();
     return { count: ciphers.length };
   })();
   try {
@@ -487,6 +496,17 @@ async function refreshLdapHosts() {
     await local.set("ldapHosts", (data.apps || []).flatMap((a) => a.hosts || []));
   } catch {
     /* oudere VaultX zonder deze route: geen ESSO */
+  }
+}
+
+/** Browserextensies: de versie die VaultX aanbiedt (/extensies/versie.json, openbaar). */
+async function refreshLatestVersion() {
+  try {
+    const res = await fetch(`${await serverUrl()}/extensies/versie.json`, { credentials: "omit", cache: "no-store" });
+    const data = res.ok ? await res.json() : null;
+    if (data && /^\d+\.\d+\.\d+$/.test(data.version || "")) await local.set("latestVersion", data.version);
+  } catch {
+    /* oudere VaultX zonder downloads: geen melding */
   }
 }
 
@@ -635,9 +655,59 @@ function pageKey(sender, stage) {
 // Instellingen in het popupvenster: automatisch invullen en zelf op Enter drukken (standaard aan).
 // notices: meldingen in de pagina (bv. "inloggen lukte niet"). Standaard uit (Jonas 7/12): meldingen
 // gaan straks via ntfy; de mislukte login staat ook zonder melding op Mijn kluis.
-const DEFAULT_SETTINGS = { autofill: true, autoEnter: true, notices: false };
+// profileSync: VaultX-profiel (bladwijzers en instellingen syncen), per browser aan te zetten.
+const DEFAULT_SETTINGS = { autofill: true, autoEnter: true, notices: false, profileSync: false };
+// Instellingen die met het VaultX-profiel meegaan naar je andere browsers (profileSync zelf niet).
+const SYNCED_SETTINGS = ["autofill", "autoEnter", "notices"];
+
+/**
+ * Instellingen van een beheerder (Chrome/Edge: policy 3rdparty, Firefox: policies.json 3rdparty;
+ * schema in managed_schema.json). Bedoeld voor een vooraf ingerichte browser, zoals de latere
+ * media-plugin "Browser": server, email en de instellingen hieronder liggen dan vast.
+ */
+async function managedConfig() {
+  try {
+    return (await ext.storage.managed?.get(null)) || {};
+  } catch {
+    return {}; // geen policy (Firefox gooit dan een fout)
+  }
+}
+
 async function settings() {
-  return { ...DEFAULT_SETTINGS, ...((await local.get("settings")) || {}) };
+  const managed = await managedConfig();
+  const out = { ...DEFAULT_SETTINGS, ...((await local.get("settings")) || {}) };
+  const locked = [];
+  for (const k of Object.keys(DEFAULT_SETTINGS)) {
+    if (typeof managed[k] === "boolean") {
+      out[k] = managed[k];
+      locked.push(k);
+    }
+  }
+  return { ...out, locked };
+}
+
+/** Logboek per instelling ({ v, at }) voor het VaultX-profiel: de laatste wijziging wint. */
+async function settingsLog() {
+  let log = await local.get("settingsLog");
+  if (!log) {
+    // Eerste keer: wat er nu is, met tijd 0 (VaultX wint als een andere browser al iets koos).
+    log = {};
+    const cur = (await local.get("settings")) || {};
+    for (const k of SYNCED_SETTINGS) if (typeof cur[k] === "boolean") log[`set:${k}`] = { v: cur[k], at: 0 };
+    for (const [origin, id] of Object.entries((await local.get("preferred")) || {})) log[`pref:${origin}`] = { v: id, at: 0 };
+    await local.set("settingsLog", log);
+  }
+  return log;
+}
+
+async function logSetting(key, value) {
+  const log = await settingsLog();
+  log[key] = { v: value, at: Date.now() };
+  // Hoogstens 1000 sites in het logboek (ook vergeten keuzes): de oudste eerst weg.
+  const prefs = Object.keys(log).filter((k) => k.startsWith("pref:")).sort((a, b) => log[a].at - log[b].at);
+  for (const k of prefs.slice(0, Math.max(0, prefs.length - 1000))) delete log[k];
+  await local.set("settingsLog", log);
+  scheduleProfile();
 }
 
 // Per site het item dat je koos (keuzemenu of popupvenster): volgende keer vult de extensie dat
@@ -659,6 +729,7 @@ async function rememberChoice(url, itemId) {
   const keys = Object.keys(map);
   for (const k of keys.slice(0, Math.max(0, keys.length - PREFERRED_MAX))) delete map[k];
   await local.set("preferred", map);
+  await logSetting(`pref:${origin}`, itemId);
 }
 async function forgetSite(tabId) {
   const tab = await ext.tabs.get(tabId);
@@ -667,6 +738,7 @@ async function forgetSite(tabId) {
   if (origin && map[origin]) {
     delete map[origin];
     await local.set("preferred", map);
+    await logSetting(`pref:${origin}`, null);
   }
   return { ok: true };
 }
@@ -791,8 +863,18 @@ async function onChoose(msg, sender) {
 
 // ------------------------------------------------------------------ popupvenster
 
+/** true als versie a nieuwer is dan b ("0.5.1" > "0.5.0"). */
+function newer(a, b) {
+  const pa = String(a).split(".").map(Number);
+  const pb = String(b).split(".").map(Number);
+  if (pa.length !== 3 || pa.some(Number.isNaN)) return false;
+  for (let i = 0; i < 3; i++) if (pa[i] !== pb[i]) return pa[i] > pb[i];
+  return false;
+}
+
 async function status() {
-  const cfg = (await local.get("cfg")) || {};
+  const managed = await managedConfig();
+  const cfg = { server: managed.server || "", email: managed.email || "", ...((await local.get("cfg")) || {}) };
   const auth = await local.get("auth");
   const vault = await local.get("vault");
   let unlocked = Boolean(await userKey());
@@ -806,10 +888,13 @@ async function status() {
     manualLock: !unlocked && Boolean(await session.get("manualLock")),
     configured: Boolean(auth),
     server: cfg.server || "",
+    serverLocked: Boolean(managed.server),
     email: cfg.email || "",
     unlocked,
     syncedAt: vault?.syncedAt ?? null,
     count: vault?.ciphers?.length ?? 0,
+    version: ext.runtime.getManifest().version,
+    latestVersion: newer((await local.get("latestVersion")) || "", ext.runtime.getManifest().version) ? await local.get("latestVersion") : null,
   };
 }
 
@@ -833,6 +918,257 @@ async function fillTab(tabId, itemId) {
   return { ok: true };
 }
 
+// ------------------------------------------------------------------ VaultX-profiel
+//
+// Bladwijzers (balk, andere, mobiel, Firefox-menu) en de instellingen van de extensie syncen met
+// VaultX (plugin vaultx-profiel), per browser aan te zetten in het popupvenster. VaultX is de bron:
+// elke ronde haalt de extensie de laatste versie op, voegt drieweg samen met wat deze browser de
+// vorige keer afsprak (lib/profile.js), past het resultaat toe in de browser en schrijft een
+// nieuwe versie als er iets veranderde. Alles gaat gecomprimeerd en versleuteld met de user key;
+// VaultX ziet enkel een blob. Wil deze browser veel bladwijzers tegelijk weghalen (bv. een leeg
+// profiel), dan wacht de extensie op een bevestiging in het popupvenster.
+
+const PROFILE_HOLD_MIN = 20; // vanaf zoveel weg te halen bladwijzers ...
+const PROFILE_HOLD_SHARE = 0.5; // ... en minder dan de helft over: eerst bevestigen
+let profileRunning = null;
+let applyingBookmarks = false;
+let bookmarkEdits = 0; // wijzigingen door de gebruiker (niet door de extensie zelf)
+
+function browserFamily() {
+  return browserName() === "firefox" ? "firefox" : "chromium";
+}
+
+function scheduleProfile(minutes = 0.5) {
+  ext.alarms.create("profile", { delayInMinutes: minutes });
+}
+
+async function profileStatus() {
+  const cfg = await settings();
+  const st = (await local.get("profile")) || {};
+  const tree = ext.bookmarks ? VXProfile.readTree(await ext.bookmarks.getTree()) : {};
+  return {
+    on: cfg.profileSync === true,
+    locked: cfg.locked.includes("profileSync"),
+    available: Boolean(ext.bookmarks),
+    syncedAt: st.syncedAt || null,
+    revision: st.revision || {},
+    error: st.error || null,
+    hold: st.hold || null,
+    bookmarks: VXProfile.countTree(tree),
+    skipped: (st.failed || []).length,
+  };
+}
+
+async function saveProfileState(st) {
+  await local.set("profile", st);
+  return st;
+}
+
+/** De instellingen uit het samengevoegde logboek in deze browser zetten. */
+async function applySettingsLog(log) {
+  const cur = (await local.get("settings")) || {};
+  const next = { ...cur };
+  for (const k of SYNCED_SETTINGS) {
+    const e = log[`set:${k}`];
+    if (e && typeof e.v === "boolean") next[k] = e.v;
+  }
+  const prefs = Object.entries(log)
+    .filter(([k, e]) => k.startsWith("pref:") && e && typeof e.v === "string")
+    .sort((a, b) => a[1].at - b[1].at)
+    .slice(-PREFERRED_MAX);
+  await local.set("settings", next);
+  await local.set("preferred", Object.fromEntries(prefs.map(([k, e]) => [k.slice(5), e.v])));
+  await local.set("settingsLog", log);
+}
+
+async function putProfile(section, obj, key, baseRevision) {
+  const data = await VXProfile.seal(obj, key, VXBw);
+  return api("PUT", `/api/vaultx/profile/${section}`, { data, base_revision: baseRevision });
+}
+
+/**
+ * Eén ronde. opts.confirm: een grote verwijdering toch doorvoeren. opts.fromVaultX: de basis
+ * vergeten en opnieuw samenvoegen (haalt wat in VaultX staat terug in deze browser).
+ * opts.overwrite: wat in deze browser staat wordt de nieuwe versie (ook als VaultX onleesbaar is).
+ */
+async function profileSync(opts = {}) {
+  if (profileRunning) return profileRunning;
+  profileRunning = (async () => {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        return await profileRound(opts);
+      } catch (e) {
+        if (e.status !== 409) throw e; // een andere browser was net sneller: opnieuw
+      }
+    }
+    throw new Error("VaultX-profiel: te veel gelijktijdige wijzigingen, probeer zo opnieuw");
+  })();
+  try {
+    return await profileRunning;
+  } catch (e) {
+    const st = (await local.get("profile")) || {};
+    await saveProfileState({ ...st, error: e.message || String(e) });
+    throw e;
+  } finally {
+    profileRunning = null;
+  }
+}
+
+async function profileRound(opts) {
+  const cfg = await settings();
+  if (!cfg.profileSync) return profileStatus();
+  const key = await userKey();
+  if (!key) return profileStatus();
+  const st = { ...((await local.get("profile")) || {}) };
+  let data;
+  try {
+    data = await api("GET", "/api/vaultx/profile");
+  } catch (e) {
+    if (e.status === 404) {
+      await saveProfileState({ ...st, error: "VaultX-profiel staat uit in VaultX (Instellingen > Plugins)." });
+      return profileStatus();
+    }
+    throw e;
+  }
+  const remote = Object.fromEntries((data.sections || []).map((x) => [x.section, x]));
+  const open = async (section) => {
+    if (!remote[section]) return null;
+    try {
+      return await VXProfile.unseal(remote[section].data, key, VXBw);
+    } catch {
+      return undefined; // niet te lezen (andere sleutel?)
+    }
+  };
+  const revision = { ...(st.revision || {}) };
+
+  // --- bladwijzers
+  if (ext.bookmarks) {
+    const rb = await open("bladwijzers");
+    if (rb === undefined && !opts.overwrite) {
+      throw new Error("De bladwijzers in VaultX zijn niet te lezen met deze kluis. Kies 'Deze browser naar VaultX schrijven' om opnieuw te beginnen.");
+    }
+    const remoteRev = remote.bladwijzers ? remote.bladwijzers.revision : 0;
+    const remoteTree = (rb && rb.roots) || {};
+    const edits = bookmarkEdits;
+    const tree = await ext.bookmarks.getTree();
+    const localTree = VXProfile.readTree(tree);
+    const ok = VXProfile.supported(browserFamily(), st.failed);
+    const base = opts.overwrite ? remoteTree : opts.fromVaultX ? null : (st.base && st.base.bladwijzers) || null;
+    const merged = VXProfile.mergeTree(base, localTree, remoteTree, ok);
+    const before = VXProfile.countTree(remoteTree);
+    const after = VXProfile.countTree(merged);
+    if (remoteRev && !opts.confirm && !opts.fromVaultX && before - after >= PROFILE_HOLD_MIN && after < before * PROFILE_HOLD_SHARE) {
+      await saveProfileState({ ...st, hold: { removed: before - after, total: before }, error: null });
+      return profileStatus();
+    }
+    const visibleNow = JSON.stringify(Object.fromEntries(Object.keys(localTree).map((k) => [k, VXProfile.visible(localTree[k], ok)])));
+    const visibleWanted = JSON.stringify(Object.fromEntries(Object.keys(localTree).map((k) => [k, VXProfile.visible(merged[k], ok)])));
+    if (visibleNow !== visibleWanted) {
+      if (bookmarkEdits !== edits) return profileRound(opts); // je wijzigde net iets: opnieuw lezen
+      applyingBookmarks = true;
+      try {
+        const failed = await VXProfile.applyTree(ext.bookmarks, tree, merged, ok);
+        if (failed.length) st.failed = [...new Set([...(st.failed || []), ...failed])].slice(-500);
+      } finally {
+        applyingBookmarks = false;
+      }
+    }
+    if (!remote.bladwijzers || JSON.stringify(merged) !== JSON.stringify(remoteTree)) {
+      const res = await putProfile("bladwijzers", { v: 1, roots: merged }, key, remoteRev);
+      revision.bladwijzers = res.revision;
+    } else {
+      revision.bladwijzers = remoteRev;
+    }
+    st.base = { ...(st.base || {}), bladwijzers: merged };
+  }
+
+  // --- instellingen (laatste wijziging per instelling wint)
+  const rs = await open("instellingen");
+  if (rs !== undefined || opts.overwrite) {
+    const remoteLog = (rs && rs.values) || {};
+    const merged = VXProfile.mergeSettings(await settingsLog(), opts.overwrite ? {} : remoteLog);
+    await applySettingsLog(merged);
+    const remoteRev = remote.instellingen ? remote.instellingen.revision : 0;
+    if (!remote.instellingen || JSON.stringify(merged) !== JSON.stringify(remoteLog)) {
+      const res = await putProfile("instellingen", { v: 1, values: merged }, key, remoteRev);
+      revision.instellingen = res.revision;
+    } else {
+      revision.instellingen = remoteRev;
+    }
+  }
+
+  await saveProfileState({ ...st, revision, hold: null, error: null, syncedAt: Date.now() });
+  return profileStatus();
+}
+
+async function profileVersions(section) {
+  const data = await api("GET", `/api/vaultx/profile/${encodeURIComponent(section)}/versions`);
+  return data.versions || [];
+}
+
+/**
+ * Een bewaarde versie terugzetten: die wordt de nieuwe versie in VaultX en in deze browser (je
+ * andere browsers volgen bij hun volgende ronde).
+ */
+async function profileRestore(section, revision) {
+  const key = await userKey();
+  if (!key) throw new Error("Eerst ontgrendelen");
+  const v = await api("GET", `/api/vaultx/profile/${encodeURIComponent(section)}/versions/${Number(revision)}`);
+  const content = await VXProfile.unseal(v.data, key, VXBw);
+  const cur = await api("GET", "/api/vaultx/profile");
+  const latest = (cur.sections || []).find((x) => x.section === section);
+  const st = { ...((await local.get("profile")) || {}) };
+  if (section === "bladwijzers") {
+    const tree = await ext.bookmarks.getTree();
+    const ok = VXProfile.supported(browserFamily(), st.failed);
+    applyingBookmarks = true;
+    try {
+      await VXProfile.applyTree(ext.bookmarks, tree, content.roots || {}, ok);
+    } finally {
+      applyingBookmarks = false;
+    }
+    await putProfile("bladwijzers", { v: 1, roots: content.roots || {} }, key, latest ? latest.revision : 0);
+    st.base = { ...(st.base || {}), bladwijzers: content.roots || {} };
+  } else {
+    const now = Date.now();
+    const log = Object.fromEntries(Object.entries(content.values || {}).map(([k, e]) => [k, { v: e.v, at: now }]));
+    await applySettingsLog(log);
+    await putProfile("instellingen", { v: 1, values: log }, key, latest ? latest.revision : 0);
+  }
+  await saveProfileState({ ...st, hold: null, error: null });
+  return profileSync();
+}
+
+/** Webpagina van VaultX (Browserextensies) vraagt of de extensie er is: enkel op het eigen adres. */
+async function hello(sender) {
+  const cfg = await local.get("cfg");
+  const managed = await managedConfig();
+  const server = (cfg && cfg.server) || managed.server;
+  let origin = "";
+  try {
+    origin = new URL(sender.url || "").origin;
+  } catch {
+    return null;
+  }
+  if (!server || new URL(server).origin !== origin || sender.frameId !== 0) return null;
+  const st = (await local.get("profile")) || {};
+  const s = await settings();
+  return {
+    version: ext.runtime.getManifest().version,
+    browser: browserFamily(),
+    profile: s.profileSync ? { on: true, syncedAt: st.syncedAt || null } : { on: false },
+  };
+}
+
+if (ext.bookmarks) {
+  const onBookmarkEdit = () => {
+    if (applyingBookmarks) return;
+    bookmarkEdits++;
+    scheduleProfile();
+  };
+  for (const ev of ["onCreated", "onRemoved", "onChanged", "onMoved", "onChildrenReordered"]) ext.bookmarks[ev]?.addListener(onBookmarkEdit);
+}
+
 // ------------------------------------------------------------------ berichten
 
 const handlers = {
@@ -852,14 +1188,27 @@ const handlers = {
   "vx-fill-tab": (m) => fillTab(m.tabId, m.itemId),
   "vx-settings": () => settings(),
   "vx-set-settings": async (m) => {
-    const next = { ...(await settings()) };
-    for (const k of Object.keys(DEFAULT_SETTINGS)) if (typeof m.settings?.[k] === "boolean") next[k] = m.settings[k];
+    const cur = await settings();
+    const next = { ...((await local.get("settings")) || {}) };
+    for (const k of Object.keys(DEFAULT_SETTINGS)) {
+      if (typeof m.settings?.[k] !== "boolean" || cur.locked.includes(k)) continue;
+      next[k] = m.settings[k];
+    }
     await local.set("settings", next);
-    return next;
+    for (const k of SYNCED_SETTINGS) if (typeof m.settings?.[k] === "boolean" && next[k] !== cur[k]) await logSetting(`set:${k}`, next[k]);
+    if (next.profileSync === true && !cur.profileSync) scheduleProfile(0.05);
+    if (next.profileSync === false && cur.profileSync) await local.remove("profile"); // opnieuw aan = opnieuw samenvoegen
+    return settings();
   },
+  "vx-profile": () => profileStatus(),
+  "vx-profile-sync": (m) => profileSync({ confirm: m.confirm === true, fromVaultX: m.fromVaultX === true, overwrite: m.overwrite === true }),
+  "vx-profile-versions": (m) => profileVersions(m.section),
+  "vx-profile-restore": (m) => profileRestore(m.section, m.revision),
+  // content script op de eigen VaultX-pagina (Browserextensies)
+  "vx-hello": (m, sender) => hello(sender),
   "vx-forget-site": (m) => forgetSite(m.tabId),
 };
-const POPUP_ONLY = new Set(["vx-unlock-authentik", "vx-check-authentik", "vx-status", "vx-login", "vx-unlock", "vx-lock", "vx-logout", "vx-sync", "vx-tab-items", "vx-fill-tab", "vx-settings", "vx-set-settings", "vx-forget-site"]);
+const POPUP_ONLY = new Set(["vx-unlock-authentik", "vx-check-authentik", "vx-status", "vx-login", "vx-unlock", "vx-lock", "vx-logout", "vx-sync", "vx-tab-items", "vx-fill-tab", "vx-settings", "vx-set-settings", "vx-forget-site", "vx-profile", "vx-profile-sync", "vx-profile-versions", "vx-profile-restore"]);
 
 ext.runtime.onMessage.addListener((msg, sender, reply) => {
   const handler = handlers[msg?.type];
@@ -876,8 +1225,10 @@ ext.runtime.onMessage.addListener((msg, sender, reply) => {
 
 ext.alarms.onAlarm.addListener(async (alarm) => {
   if (alarm.name === "lock") await lock();
+  if (alarm.name === "profile" && (await local.get("auth"))) profileSync().catch(() => undefined);
   if (alarm.name === "sync" && (await local.get("auth"))) {
     sync().catch(() => undefined);
+    profileSync().catch(() => undefined);
     checkAuthentikUnlock().catch(() => undefined);
     flushFills().catch(() => undefined);
   }

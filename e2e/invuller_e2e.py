@@ -23,6 +23,7 @@ machine). Gecontroleerd:
 from __future__ import annotations
 
 import html
+import json
 import os
 import subprocess
 import sys
@@ -517,6 +518,62 @@ def main() -> None:
             inv = web.get("/api/v1/stats").json()["invuller"]
             assert inv["fills_last_24h"] == d["fills"] and inv["failed_logins_last_24h"] == 1, inv
             assert "Plain" not in str(d) and GOOD["plain"] not in str(d)
+
+            step("Versie per apparaat: VaultX kent de Invuller en zijn versie (geen Bitwarden-melding)")
+            version = json.loads((EXTENSION / "manifest.json").read_text())["version"]
+            devices = web.get("/api/v1/me/vault").json()["devices"]
+            mine = [d for d in devices if d["client_name"] == "vaultx-invuller"]
+            assert mine and mine[0]["client_version"] == version and not mine[0]["outdated"], devices
+
+            step("Browserextensies: de VaultX-pagina ziet de extensie (enkel op het eigen adres)")
+            ping = """() => new Promise((res) => {
+                window.addEventListener('message', (e) => { if (e.data?.type === 'vaultx-invuller-pong') res(e.data); });
+                const t = setInterval(() => window.postMessage({ type: 'vaultx-invuller-ping' }, location.origin), 200);
+                setTimeout(() => { clearInterval(t); res(null); }, 4000);
+            })"""
+            p = ctx.new_page()
+            p.goto(f"{api}/health")
+            pong = p.evaluate(ping)
+            assert pong and pong["version"] == version and pong["browser"] == "chromium", pong
+            p.goto(sites.url("plain", "/geen-formulier"))  # andere site: geen antwoord
+            assert p.evaluate(ping) is None
+            p.close()
+
+            step("VaultX-profiel: bladwijzers versleuteld naar VaultX, weg, en een versie terugzetten")
+            worker.evaluate(
+                "(async () => { await local.set('settings', { ...((await local.get('settings')) || {}), profileSync: true }); })()"
+            )
+            worker.evaluate(
+                """(async () => {
+                    const bar = VXProfile.pickRoots(await ext.bookmarks.getTree()).balk;
+                    const f = await ext.bookmarks.create({ parentId: bar.id, title: 'VaultX e2e' });
+                    await ext.bookmarks.create({ parentId: f.id, title: 'Grafana', url: 'https://grafana.example.com/' });
+                })()"""
+            )
+            st = worker.evaluate("profileSync()")
+            assert st["revision"]["bladwijzers"] == 1 and st["bookmarks"] == 1 and not st["error"], st
+            raw = worker.evaluate("api('GET', '/api/vaultx/profile')")
+            blob = {x["section"]: x for x in raw["sections"]}
+            assert blob["bladwijzers"]["data"].startswith("2.") and "Grafana" not in json.dumps(raw), raw
+            assert "instellingen" in blob, raw
+            worker.evaluate(
+                """(async () => {
+                    const bar = VXProfile.pickRoots(await ext.bookmarks.getTree()).balk;
+                    for (const c of await ext.bookmarks.getChildren(bar.id)) await ext.bookmarks.removeTree(c.id);
+                })()"""
+            )
+            st = worker.evaluate("profileSync()")
+            assert st["revision"]["bladwijzers"] == 2 and st["bookmarks"] == 0, st
+            st = worker.evaluate("profileRestore('bladwijzers', 1)")
+            assert st["revision"]["bladwijzers"] == 3 and st["bookmarks"] == 1, st
+            tree = worker.evaluate("ext.bookmarks.getTree().then((t) => VXProfile.readTree(t))")
+            assert tree["balk"] == [{"t": "VaultX e2e", "c": [{"t": "Grafana", "u": "https://grafana.example.com/"}]}], tree
+            popup = ctx.new_page()
+            popup.set_viewport_size({"width": 360, "height": 640})
+            popup.goto(f"chrome-extension://{ext_id}/popup.html")
+            expect(popup.get_by_text("1 bladwijzer ·")).to_be_visible(timeout=15000)
+            shot(popup, "08-vaultx-profiel")
+            popup.close()
 
             assert not errors, errors
             ctx.close()
