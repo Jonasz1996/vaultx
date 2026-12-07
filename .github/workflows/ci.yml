@@ -353,24 +353,28 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: "22"
-      - name: Unittests (URL-regels, TOTP, crypto)
+      - name: Unittests (URL-regels, TOTP, crypto, VaultX-profiel, inpakken)
         run: node --test extension/test/*.test.js
+      - name: Inpakken voor Chromium en Firefox (één bron, twee manifests)
+        run: node extension/build.mjs dist-extensie --unpacked
+      - name: Firefox-pakket nakijken zoals addons.mozilla.org (web-ext lint)
+        run: npx --yes web-ext@10 lint --source-dir dist-extensie/firefox
       - run: pip install -r backend/requirements-dev.txt playwright==1.56.0
       - run: python -m playwright install --with-deps chromium
-      - name: Extensie in Chromium (invullen, Enter, TOTP, keuzemenu, niet invullen waar het niet mag)
+      - name: Extensie in Chromium (het Chromium-pakket; invullen, TOTP, niet waar het niet mag, VaultX-profiel)
         working-directory: backend
         env:
           VAULTX_DATABASE_URL: postgresql+psycopg://vaultx:vaultx@localhost:5432/vaultx_e2e
+          VAULTX_INVULLER_DIR: ${{ github.workspace }}/dist-extensie/chromium
         run: python ../e2e/invuller_e2e.py ../invuller-shots
-      - name: Extensie inpakken
-        if: always()
-        run: cd extension && zip -qr ../vaultx-invuller.zip . -x 'test/*'
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: vaultx-invuller
           path: |
-            vaultx-invuller.zip
+            dist-extensie/*.zip
+            dist-extensie/*.xpi
+            dist-extensie/versie.json
             invuller-shots
           if-no-files-found: ignore
 

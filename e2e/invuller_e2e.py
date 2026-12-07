@@ -48,7 +48,8 @@ from app.services import totp  # noqa: E402
 from tests.bw_crypto import encrypt, new_enrollment  # noqa: E402
 from tests.fake_oidc import FakeOIDCProvider  # noqa: E402
 
-EXTENSION = ROOT / "extension"
+# Standaard de bron; CI test het Chromium-pakket uit extension/build.mjs (VAULTX_INVULLER_DIR).
+EXTENSION = Path(os.environ.get("VAULTX_INVULLER_DIR") or ROOT / "extension")
 EMAIL = "jonas@example.com"
 MASTER = "invuller-master-password"
 TOTP_SECRET = "JBSWY3DPEHPK3PXP"

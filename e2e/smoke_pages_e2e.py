@@ -178,6 +178,7 @@ def main() -> None:
                 "/npm",
                 "/audit",
                 "/config-exports",
+                "/browserextensies",
                 "/toegang",
                 "/mijn-apps",
                 "/instellingen/integraties",

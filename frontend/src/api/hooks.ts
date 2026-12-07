@@ -49,6 +49,7 @@ export const PAGE_PLUGIN: Record<string, string | string[]> = {
   "/toegang": "authentik",
   "/mijn-apps": "authentik",
   "/config-exports": "config-backup",
+  "/browserextensies": "invuller",
 };
 
 export function pluginOn(enabled: string[] | undefined, key: string | string[] | undefined): boolean {

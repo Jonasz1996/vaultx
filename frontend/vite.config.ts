@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { copyFile, mkdir } from "node:fs/promises";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { resolve } from "node:path";
 import { type Plugin, build, defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
@@ -47,6 +47,31 @@ function obsidianPlugin(): Plugin {
   };
 }
 
+// VaultX Invuller (../extension) wordt mee ingepakt: dist/extensies/ krijgt de Chromium-zip, de
+// Firefox-XPI en versie.json (extension/build.mjs). De pagina Browserextensies biedt ze aan en de
+// extensie zelf leest versie.json om te zien of er een nieuwere versie is.
+function invullerPackages(): Plugin {
+  let outDir = "dist";
+  return {
+    name: "vaultx-invuller-packages",
+    apply: "build",
+    configResolved(c) {
+      outDir = resolve(c.root, c.build.outDir);
+    },
+    async closeBundle() {
+      const script = resolve(here, "../extension/build.mjs");
+      if (!existsSync(script)) {
+        this.warn("extension/ ontbreekt: VaultX Invuller wordt niet mee ingepakt");
+        return;
+      }
+      const { buildPackages } = (await import(pathToFileURL(script).href)) as {
+        buildPackages: (out: string) => { version: string };
+      };
+      buildPackages(resolve(outDir, "extensies"));
+    },
+  };
+}
+
 // In ontwikkeling proxyt Vite de backend, zodat cookies first-party blijven
 // (zelfde situatie als in productie achter nginx/NPM).
 const backend = process.env.VAULTX_BACKEND_URL ?? "http://127.0.0.1:8000";
@@ -59,7 +84,7 @@ const proxy = {
 };
 
 export default defineConfig({
-  plugins: [react(), obsidianPlugin()],
+  plugins: [react(), obsidianPlugin(), invullerPackages()],
   server: {
     port: 5173,
     proxy,

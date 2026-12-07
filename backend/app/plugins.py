@@ -148,8 +148,10 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         "invuller",
         "VaultX Invuller",
-        "Ontgrendelen met Authentik op een gekoppeld apparaat en inzicht in het automatisch invullen.",
+        "Ontgrendelen met Authentik op een gekoppeld apparaat, inzicht in het automatisch invullen en het "
+        "menu Browserextensies (downloads voor Chrome/Edge en Firefox, versie per browser).",
         "kluis",
+        pages=("/browserextensies",),
         env=(
             "device_unlock",
             "device_unlock_require_mfa",

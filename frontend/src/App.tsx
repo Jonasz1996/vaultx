@@ -46,6 +46,7 @@ const ApplicationDetailPage = page(() => import("./pages/ApplicationDetail"), "A
 const AuditPageView = page(() => import("./pages/Audit"), "AuditPageView");
 const CatalogPage = page(() => import("./pages/Catalog"), "CatalogPage");
 const ConfigExportsPage = page(() => import("./pages/ConfigExports"), "ConfigExportsPage");
+const BrowserExtensionsPage = page(() => import("./pages/BrowserExtensions"), "BrowserExtensionsPage");
 const IntegrationsPage = page(() => import("./pages/Integrations"), "IntegrationsPage");
 const PluginsPage = page(() => import("./pages/Plugins"), "PluginsPage");
 const SsoPluginsPage = page(() => import("./pages/SsoPlugins"), "SsoPluginsPage");
@@ -138,6 +139,7 @@ export const router = createBrowserRouter([
           { path: "npm/:orgId/:connId/beheer", element: <NpmManagePage /> },
           { path: "audit", element: <AuditPageView /> },
           { path: "config-exports", element: <ConfigExportsPage /> },
+          { path: "browserextensies", element: <BrowserExtensionsPage /> },
           { path: "instellingen/integraties", element: <IntegrationsPage /> },
           { path: "instellingen/plugins", element: <PluginsPage /> },
           // Oude adressen (bladwijzers) van voor het menu SSO met tabs.
