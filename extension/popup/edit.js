@@ -24,7 +24,7 @@
       organizationId: prefill.organizationId || null,
       favorite: Boolean(prefill.favorite),
       reprompt: false,
-      login: { username: "", password: "", totp: "", uris: [{ uri: prefill.uri || "", match: null }] },
+      login: { username: prefill.username || "", password: prefill.password || "", totp: "", uris: [{ uri: prefill.uri || "", match: null }] },
       card: Object.fromEntries(["cardholderName", "brand", "number", "expMonth", "expYear", "code"].map((k) => [k, ""])),
       identity: Object.fromEntries(Object.keys(VXP.IDENTITY_LABELS).map((k) => [k, ""])),
       sshKey: { privateKey: "", publicKey: "", keyFingerprint: "" },

@@ -1,9 +1,10 @@
-// Popupvenster, tabblad "Instellingen": account, beveiliging (vergrendelen, klembord), invullen,
-// weergave (taal, thema, iconen), mappen, VaultX-profiel en info over de extensie.
+// Popupvenster, tabblad "Instellingen": account, beveiliging (vergrendelen, pincode, klembord),
+// invullen (opslaan, contextmenu, sites zonder vraag), weergave (taal, thema, iconen, badge),
+// mappen, exporteren, sneltoetsen, VaultX-profiel en info over de extensie.
 (function () {
   "use strict";
   const VXP = window.VXP;
-  const { ext, h, call, icon, iconButton, errorBox, showError, select, confirmBox, askText, field, ago, fmtDate } = VXP;
+  const { ext, h, call, icon, iconButton, errorBox, showError, select, confirmBox, askText, field, ago, fmtDate, modal } = VXP;
   const { t, tn, nl } = VXI18n;
 
   const LOCK_AFTER = [
@@ -188,6 +189,120 @@
     };
   };
 
+
+  // ---------------------------------------------------------------- pincode
+
+  /** Pincode instellen: dialoog met de pincode en "master password na herstart". */
+  function askPin() {
+    return modal(
+      (close) => {
+        const err = errorBox();
+        const pin = h("input", { type: "password", inputmode: "numeric", autocomplete: "off", required: true, "aria-label": t("Pincode") });
+        const restart = h("input", { type: "checkbox", checked: true });
+        const btn = h("button", { type: "submit", class: "primary" }, t("Instellen"));
+        const form = h("form", {},
+          h("h2", {}, t("Ontgrendelen met pincode")),
+          h("p", { class: "small muted" }, t("Ontgrendel deze browser met een pincode in plaats van je master password. Na 5 foute pincodes is de pincode weg.")),
+          h("label", {}, h("span", {}, t("Pincode")), pin),
+          h("label", { class: "check small" }, restart, ` ${t("Master password vragen na het opnieuw starten van de browser")}`),
+          h("p", { class: "small muted" }, t("Zonder dit vinkje staat de pincode-sleutel ook op schijf: wie je computer heeft, kan dan pincodes proberen.")),
+          err,
+          h("div", { class: "row end" }, h("button", { type: "button", onclick: () => close(null) }, t("Annuleren")), btn));
+        form.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          btn.disabled = true;
+          showError(err, null);
+          try {
+            close(await call("vx-pin-set", { pin: pin.value, ephemeral: restart.checked }));
+          } catch (ex) {
+            showError(err, ex);
+            btn.disabled = false;
+          }
+        });
+        return form;
+      },
+      { label: t("Ontgrendelen met pincode") },
+    );
+  }
+
+  function pinBox(status, err) {
+    const pin = status.pin || {};
+    if (!pin.set) {
+      return h("button", { type: "button", onclick: async () => {
+        if (await askPin()) {
+          VXP.toast(t("Pincode ingesteld"));
+          await VXP.show({ view: "settings" });
+        }
+      } }, t("Ontgrendelen met pincode instellen"));
+    }
+    return h("div", {},
+      h("p", { class: "small" }, icon("check", 14), " ",
+        pin.ephemeral ? t("Ontgrendelen met pincode staat aan (master password na het opnieuw starten van de browser).") : t("Ontgrendelen met pincode staat aan.")),
+      h("button", { type: "button", onclick: async () => {
+        try {
+          await call("vx-pin-remove");
+          VXP.toast(t("Pincode weggehaald"));
+          await VXP.show({ view: "settings" });
+        } catch (ex) {
+          showError(err, ex);
+        }
+      } }, t("Pincode weghalen")));
+  }
+
+  // ---------------------------------------------------------------- sites zonder vraag om op te slaan
+
+  VXP.views.neverDomains = async () => {
+    const err = errorBox();
+    const { domains } = await call("vx-never-domains");
+    const save = async (list) => {
+      try {
+        await call("vx-set-never-domains", { domains: list });
+        await VXP.show({ view: "neverDomains" }, { keepStack: true });
+      } catch (ex) {
+        showError(err, ex);
+      }
+    };
+    const add = async () => {
+      const d = await askText({ title: t("Site toevoegen"), label: t("Domein (bv. voorbeeld.be)") });
+      if (d) await save([...domains, d]);
+    };
+    return {
+      title: t("Nooit vragen om op te slaan"),
+      actions: [iconButton("plus", t("Site toevoegen"), add)],
+      node: h("div", { class: "item-view" },
+        h("p", { class: "small muted pad-x" }, t("Op deze sites (en hun subdomeinen) vraagt VaultX nooit om een login op te slaan of bij te werken.")),
+        h("section", { class: "card" },
+          domains.length
+            ? domains.map((d) => h("div", { class: "line" },
+                h("div", { class: "line-text" }, h("div", { class: "value" }, d)),
+                h("div", { class: "line-actions" }, iconButton("trash", t("Weghalen"), () => save(domains.filter((x) => x !== d))))))
+            : h("p", { class: "muted small" }, t("Nog geen sites."))),
+        err),
+    };
+  };
+
+  // ---------------------------------------------------------------- sneltoetsen
+
+  async function shortcutsBox() {
+    let list = [];
+    try {
+      list = await call("vx-shortcuts");
+    } catch {
+      return null;
+    }
+    if (!list.length) return null;
+    const NAMES = { _execute_action: nl("Dit venster openen"), autofill_login: nl("Login invullen op deze pagina"), generate_password: nl("Wachtwoord genereren en kopiëren"), lock_vault: nl("Kluis vergrendelen") };
+    const firefox = /Firefox\//.test(navigator.userAgent);
+    const edge = /Edg\//.test(navigator.userAgent);
+    return card(t("Sneltoetsen"),
+      list.map((c) => h("div", { class: "line" },
+        h("div", { class: "line-text" }, h("div", { class: "value" }, NAMES[c.name] ? t(NAMES[c.name]) : c.description || c.name)),
+        h("div", { class: "line-actions" }, h("kbd", {}, c.shortcut || t("niet ingesteld"))))),
+      firefox
+        ? h("p", { class: "muted small" }, t("Wijzigen: about:addons > tandwiel > Sneltoetsen voor extensies beheren."))
+        : h("button", { type: "button", onclick: () => ext.tabs.create({ url: edge ? "edge://extensions/shortcuts" : "chrome://extensions/shortcuts" }) }, t("Sneltoetsen wijzigen")));
+  }
+
   // ---------------------------------------------------------------- instellingen
 
   VXP.views.settings = async () => {
@@ -254,23 +369,30 @@
       choose("lockAfter", t("Vergrendelen na"), tr(LOCK_AFTER)),
       choose("lockAction", t("Na de time-out"), tr([["lock", nl("Vergrendelen")], ["logout", nl("Afmelden")]]), false),
       choose("clearClipboard", t("Klembord leegmaken"), tr(CLIPBOARD)),
-      h("p", { class: "muted small" }, t("Na een tijd zonder activiteit (dit venster of invullen). Ontgrendelen met Authentik opent de kluis daarna vanzelf weer, behalve als je zelf vergrendelde.")));
+      h("p", { class: "muted small" }, t("Na een tijd zonder activiteit (dit venster of invullen). Ontgrendelen met Authentik opent de kluis daarna vanzelf weer, behalve als je zelf vergrendelde.")),
+      pinBox(status, err));
 
     const autofill = card(t("Invullen"),
       toggle("autofill", t("Automatisch invullen als het adres past")),
       toggle("autoEnter", t("Daarna zelf op Enter drukken")),
-      toggle("notices", t("Meldingen in de pagina tonen (bv. inloggen lukte niet)")));
+      toggle("notices", t("Meldingen in de pagina tonen (bv. inloggen lukte niet)")),
+      toggle("askAdd", t("Vragen om nieuwe logins op te slaan")),
+      toggle("askUpdate", t("Vragen om gewijzigde wachtwoorden bij te werken")),
+      toggle("contextMenu", t("VaultX in het contextmenu (rechtermuisknop)")),
+      h("button", { type: "button", class: "nav-line", onclick: () => VXP.go({ view: "neverDomains" }) }, icon("x", 16), h("span", {}, t("Nooit vragen om op te slaan")), icon("chevron", 14)));
 
     const look = card(t("Weergave"),
       choose("language", t("Taal"), [["auto", t("Automatisch (taal van de browser)")], ["nl", "Nederlands"], ["en", "English"]], false),
       choose("theme", t("Thema"), tr([["system", nl("Systeem")], ["light", nl("Licht")], ["dark", nl("Donker")]]), false),
       toggle("showIcons", t("Website-iconen tonen (van je eigen VaultX)")),
       toggle("showCardsOnTab", t("Kaarten tonen op het tabblad Tab")),
-      toggle("showIdentitiesOnTab", t("Identiteiten tonen op het tabblad Tab")));
+      toggle("showIdentitiesOnTab", t("Identiteiten tonen op het tabblad Tab")),
+      toggle("badgeCount", t("Aantal passende logins op het icoon van de extensie")));
 
     const vault = card(t("Kluis"),
       h("button", { type: "button", class: "nav-line", onclick: () => VXP.go({ view: "folders" }) }, icon("folder", 16), h("span", {}, t("Mappen")), icon("chevron", 14)),
       h("button", { type: "button", class: "nav-line", onclick: () => VXP.go({ view: "genHistory" }) }, icon("history", 16), h("span", {}, t("Geschiedenis van de generator")), icon("chevron", 14)),
+      h("button", { type: "button", class: "nav-line", onclick: () => VXP.go({ view: "export" }) }, icon("download", 16), h("span", {}, t("Kluis exporteren")), icon("chevron", 14)),
       h("a", { class: "nav-line", href: `${status.server}/`, target: "_blank", rel: "noopener" }, icon("external", 16), h("span", {}, t("VaultX openen (importeren, rapporten, gedeelde kluizen)")), icon("chevron", 14)));
 
     const about = card(t("Over"),
@@ -280,6 +402,6 @@
             h("a", { href: `${status.server}/browserextensies`, target: "_blank", rel: "noopener" }, t("Naar Browserextensies in VaultX")))
         : null);
 
-    return { node: h("div", { class: "settings-view" }, account, security, autofill, look, vault, await profileBox(), about, err) };
+    return { node: h("div", { class: "settings-view" }, account, security, autofill, look, vault, await profileBox(), await shortcutsBox(), about, err) };
   };
 })();

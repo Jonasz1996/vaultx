@@ -95,6 +95,22 @@
     "showIdentitiesOnTab": {
       "title": "Identiteiten tonen op het tabblad Tab",
       "type": "boolean"
+    },
+    "askAdd": {
+      "title": "Voorstellen om een nieuwe login op te slaan",
+      "type": "boolean"
+    },
+    "askUpdate": {
+      "title": "Voorstellen om een gewijzigd wachtwoord bij te werken",
+      "type": "boolean"
+    },
+    "badgeCount": {
+      "title": "Aantal passende logins op het icoon tonen",
+      "type": "boolean"
+    },
+    "contextMenu": {
+      "title": "VaultX in het contextmenu (rechtermuisknop)",
+      "type": "boolean"
     }
   }
 }

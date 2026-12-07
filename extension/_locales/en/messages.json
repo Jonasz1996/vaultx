@@ -1,8 +1,20 @@
 {
   "extDescription": {
-    "message": "Your VaultX vault in the browser: fills in logins (with Enter and the two-step code), search, view and edit every item, generator, folders and attachments. Syncs bookmarks and settings via VaultX, encrypted."
+    "message": "Your VaultX vault in the browser: fill, save, search, edit, Send and generator. Syncs bookmarks via VaultX, encrypted."
   },
   "actionTitle": {
     "message": "VaultX Invuller"
+  },
+  "cmdOpen": {
+    "message": "Open VaultX Invuller"
+  },
+  "cmdAutofill": {
+    "message": "Fill a login on this page"
+  },
+  "cmdGenerate": {
+    "message": "Generate and copy a password"
+  },
+  "cmdLock": {
+    "message": "Lock the vault"
   }
 }

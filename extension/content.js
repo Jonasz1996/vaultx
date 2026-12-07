@@ -7,6 +7,12 @@
 //   username  enkel een gebruikersnaamveld (eerste stap van een login in twee stappen)
 //   totp      een veld voor een eenmalige code (autocomplete="one-time-code", of otp/totp/code/
 //             2fa/mfa in naam of label, met 6 tot 8 tekens)
+//
+// Verder (zoals de Bitwarden-extensie):
+//   - een login die je zelf typte en verstuurt, gaat naar de achtergrond; die stelt voor om ze op
+//     te slaan of het wachtwoord van het item bij te werken (badge en kaart in het popupvenster)
+//   - kaarten en identiteiten invullen in een formulier (lib/formfill.js herkent de velden)
+//   - een gegenereerd wachtwoord in het veld waar de cursor staat (contextmenu, sneltoets)
 (function () {
   "use strict";
   if (window.__vaultxInvuller) return;
@@ -71,6 +77,11 @@
     return (named.length ? named : pool).filter((el) => !SEARCH_HINT.test(hints(el))).pop() || null;
   }
 
+  function isUsernameField(el) {
+    return (el.getAttribute("autocomplete") || "").split(/\s+/).includes("username") ||
+      (USER_HINT.test(hints(el)) && !SEARCH_HINT.test(hints(el)) && Boolean(el.form || el.closest("form")));
+  }
+
   /** Wat staat er op de pagina? null als er geen loginstap is. */
   function detect() {
     const inputs = textInputs();
@@ -83,10 +94,7 @@
       return { stage: "password", field: pass, user: precedingUserField(pass, inputs.filter((e) => !isOtp(e))) };
     }
     if (passwords.length) return null; // registreren of wachtwoord wijzigen: niets doen
-    const user = inputs.find(
-      (el) => (el.getAttribute("autocomplete") || "").split(/\s+/).includes("username") ||
-        (USER_HINT.test(hints(el)) && !SEARCH_HINT.test(hints(el)) && (el.form || el.closest("form"))),
-    );
+    const user = inputs.find(isUsernameField);
     return user ? { stage: "username", field: user } : null;
   }
 
@@ -311,6 +319,149 @@
     setTimeout(() => b.el.remove(), 30000);
   }
 
+
+  // ---------------------------------------------------------------- login opslaan of bijwerken
+
+  /** Zichtbaar op het scherm (ook als de pagina het veld tijdens het versturen uitschakelt). */
+  function shown(el) {
+    if (!el.isConnected || el.type === "hidden") return false;
+    const r = el.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2) return false;
+    const st = getComputedStyle(el);
+    return st.visibility !== "hidden" && st.display !== "none";
+  }
+
+  function formOf(el) {
+    if (!el || !el.closest) return null;
+    return el.form || el.closest("form");
+  }
+
+  /**
+   * Wat er bij het versturen in de velden staat. Eén wachtwoordveld: een login (of een nieuw
+   * wachtwoord bij autocomplete="new-password"); twee of drie: registreren (nieuw + bevestigen)
+   * of het wachtwoord wijzigen (oud, nieuw, bevestigen). Zonder wachtwoordveld: de gebruikersnaam
+   * van de eerste stap van een login in twee stappen.
+   */
+  function snapshot(origin) {
+    const scope = formOf(origin);
+    const inScope = (el) => !scope || el.form === scope || scope.contains(el);
+    const all = deepAll(document, "input[type=password]").filter((el) => inScope(el) && shown(el));
+    const filled = all.filter((el) => el.value);
+    if (!filled.length) {
+      if (all.length) return null;
+      const user = textInputs().filter(inScope).find((el) => isUsernameField(el) && el.value);
+      return user ? { stage: "username", username: user.value } : null;
+    }
+    const userEl = precedingUserField(filled[0], textInputs().filter((e) => !isOtp(e)));
+    const username = userEl ? userEl.value : "";
+    const v = filled.map((el) => el.value);
+    if (filled.length === 1) {
+      return (filled[0].getAttribute("autocomplete") || "") === "new-password"
+        ? { stage: "password", username, password: "", newPassword: v[0] }
+        : { stage: "password", username, password: v[0] };
+    }
+    if (filled.length === 2) {
+      return v[0] === v[1]
+        ? { stage: "password", username, password: "", newPassword: v[0] }
+        : { stage: "password", username, password: v[0], newPassword: v[1] };
+    }
+    if (filled.length === 3 && v[1] === v[2]) return { stage: "password", username, password: v[0], newPassword: v[1] };
+    return null;
+  }
+
+  let lastReport = { sig: "", at: 0 };
+  function report(origin) {
+    let snap = null;
+    try {
+      snap = snapshot(origin);
+    } catch {
+      snap = null;
+    }
+    if (!snap) return;
+    const sig = JSON.stringify(snap);
+    if (sig === lastReport.sig && Date.now() - lastReport.at < 3000) return;
+    lastReport = { sig, at: Date.now() };
+    send({ type: "vx-submitted", ...snap });
+  }
+
+  const BUTTONS = "button, input[type=submit], input[type=button], input[type=image], [role=button]";
+  // Enkel wat de gebruiker zelf doet (isTrusted): de extensie drukt zelf ook op Enter.
+  document.addEventListener("submit", (e) => report(e.target), true);
+  document.addEventListener("keydown", (e) => {
+    if (!e.isTrusted || e.key !== "Enter" || e.isComposing) return;
+    const el = e.composedPath()[0];
+    if (el instanceof HTMLInputElement && (el.type === "password" || isUsernameField(el))) report(el);
+  }, true);
+  document.addEventListener("click", (e) => {
+    if (!e.isTrusted) return;
+    const el = e.composedPath().find((x) => x instanceof Element && x.matches(BUTTONS));
+    if (!el) return;
+    const label = (el.textContent || el.value || el.getAttribute("aria-label") || "").trim();
+    if (el.type === "submit" || SUBMIT_TEXT.test(label)) report(el);
+  }, true);
+
+  // ---------------------------------------------------------------- kaarten en identiteiten
+
+  const SKIP_TYPES = new Set(["hidden", "password", "checkbox", "radio", "submit", "button", "file", "image", "reset", "range", "color"]);
+
+  function labelText(el) {
+    const l = el.labels && el.labels[0];
+    if (l) {
+      const c = l.cloneNode(true);
+      for (const x of c.querySelectorAll("select, input, textarea")) x.remove();
+      return c.textContent.trim();
+    }
+    const by = el.getAttribute("aria-labelledby");
+    const root = el.getRootNode();
+    if (by && root.getElementById) return by.split(/\s+/).map((id) => root.getElementById(id)?.textContent || "").join(" ").trim();
+    return "";
+  }
+
+  function fillFields(kind, values) {
+    const fill = globalThis.VXFormFill;
+    if (!fill) return 0;
+    const els = deepAll(document, "input, select, textarea").filter(
+      (el) => visible(el) && !(el.tagName === "INPUT" && SKIP_TYPES.has((el.getAttribute("type") || "").toLowerCase())),
+    );
+    const descs = els.map((el) => ({
+      tag: el.tagName.toLowerCase(),
+      type: (el.getAttribute("type") || "").toLowerCase(),
+      autocomplete: el.getAttribute("autocomplete") || "",
+      hints: [el.name, el.id, labelText(el), el.placeholder, el.getAttribute("aria-label"), el.title].filter(Boolean),
+      maxLength: el.maxLength > 0 ? el.maxLength : 0,
+      options: el.tagName === "SELECT" ? [...el.options].map((o) => ({ value: o.value, text: o.text })) : undefined,
+    }));
+    const todo = fill.plan(descs, kind, values);
+    for (const { index, value } of todo) {
+      const el = els[index];
+      if (el.tagName === "SELECT") {
+        el.value = value;
+        el.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+        el.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
+      } else {
+        setValue(el, value);
+      }
+    }
+    return todo.length;
+  }
+
+  /** Een gegenereerd wachtwoord in het veld met de cursor (en een leeg bevestigingsveld erna). */
+  function insertValue(value) {
+    if (!document.hasFocus()) return;
+    let el = document.activeElement;
+    while (el && el.shadowRoot && el.shadowRoot.activeElement) el = el.shadowRoot.activeElement;
+    const ok = (el instanceof HTMLInputElement && ["", "text", "password", "email", "search"].includes((el.getAttribute("type") || "").toLowerCase())) ||
+      el instanceof HTMLTextAreaElement;
+    if (!ok || el.readOnly || el.disabled) return;
+    setValue(el, value);
+    if (el.type === "password") {
+      const next = deepAll(el.form || document, "input[type=password]")
+        .filter((x) => x !== el && !x.value && visible(x))
+        .find((x) => el.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_FOLLOWING);
+      if (next) setValue(next, value);
+    }
+  }
+
   // ---------------------------------------------------------------- starten
 
   let timer = null;
@@ -319,11 +470,21 @@
     timer = setTimeout(() => ask(false), 300);
   }
 
-  ext.runtime.onMessage.addListener((msg) => {
+  ext.runtime.onMessage.addListener((msg, sender, reply) => {
     if (msg?.type === "vx-fill-now") {
       const found = detect();
       if (found) handled.delete(found.field);
       ask(true);
+    } else if (msg?.type === "vx-fill-fields" && (msg.kind === "card" || msg.kind === "identity")) {
+      let filled = 0;
+      try {
+        filled = fillFields(msg.kind, msg.values || {});
+      } catch {
+        filled = 0;
+      }
+      reply({ filled });
+    } else if (msg?.type === "vx-insert" && typeof msg.value === "string") {
+      insertValue(msg.value);
     }
   });
 

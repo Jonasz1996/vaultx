@@ -178,8 +178,100 @@ Nieuw in 0.6.0: `idle` (vergrendelen als de computer vergrendelt), `clipboardWri
 `offscreen` (het klembord leegmaken vanuit de achtergrond) en `unlimitedStorage` (grote kluizen).
 Firefox vraagt bij het bijwerken om die toestemmingen te bevestigen.
 
-Bewust niet: passkeys bewaren en gebruiken (BACKLOG 116), SSH-sleutels maken (118),
-e-mailaliassen via een externe dienst, meerdere accounts en biometrie.
+## Wat 0.7.0 toevoegt: Send, opslaan, contextmenu, sneltoetsen, pincode, exporteren
+
+### Send
+
+Tabblad **Send** (naast *Kluis*): tekst of een bestand (tot 100 MB) veilig delen via een link, zoals
+in Bitwarden. Kies hoe lang de Send bestaat (1 uur tot 30 dagen; VaultX laat hoogstens 31 dagen toe),
+eventueel een vervaldatum, een maximum aantal keer openen, een wachtwoord, je e-mailadres verbergen
+of de Send tijdelijk uitzetten. Na het opslaan staat de link op het klembord (vinkje *Link kopiëren na opslaan*). De inhoud wordt in de
+extensie versleuteld; de sleutel zit enkel in het deel van de link na `#` en komt nooit op de
+server. Bewerken, wachtwoord weghalen, link opnieuw kopiëren en verwijderen kan ook. Staat de
+plugin `sends` uit, dan zegt het tabblad dat.
+
+### Login opslaan of wachtwoord bijwerken
+
+Typ je zelf een login op een site waar de kluis er nog geen heeft, of een ander wachtwoord dan in
+het item, dan krijgt het icoon van de extensie een oranje **+**. In het popupvenster staat bovenaan
+**Login opslaan?** of **Wachtwoord bijwerken?** met *Opslaan/Bijwerken*, *Bewerken* (eerst
+aanpassen), *Niet nu* en *Nooit voor deze site*. Er verschijnt niets in de pagina zelf (de
+meldingen in de pagina staan standaard uit). Regels:
+
+- enkel als de kluis ontgrendeld is en je zelf op de knop klikte of Enter drukte;
+- het voorstel blijft 10 minuten, enkel in het geheugen van de browser;
+- passen meerdere items, dan gokt de extensie niet: geen voorstel om bij te werken;
+- niet op VaultX zelf, niet voor LDAP-apps (ESSO), niet voor items die je niet mag bewerken;
+- *Instellingen > Invullen*: beide vragen apart uit te zetten, en de lijst *Nooit vragen om op te
+  slaan* (een site geldt ook voor zijn subdomeinen).
+
+Zonder voorstel toont het icoon (blauw) hoeveel logins op de pagina passen (uit te zetten in
+*Instellingen > Weergave*).
+
+### Kaarten en identiteiten invullen
+
+Op *Tab* heeft elke kaart en identiteit een knop **Invullen**: de extensie herkent de velden van
+een betaal- of adresformulier (via `autocomplete`, het label, de naam of de placeholder): naam op
+de kaart, nummer, vervaldatum (één veld MM/JJ of maand en jaar apart, ook keuzelijsten),
+beveiligingscode, merk, en voor identiteiten aanspreking, voornaam, tweede voornaam, achternaam of
+volledige naam, e-mail, telefoon, bedrijf, adres (tot 3 regels), postcode, stad, provincie, land,
+gebruikersnaam, rijksregister-, paspoort- en rijbewijsnummer. Enkel in de pagina en iframes van hetzelfde domein: een betaalveld in
+een iframe van een ander domein vult ze bewust nooit in. Items met *master password opnieuw
+vragen* vragen eerst je master password.
+
+### Contextmenu (rechtermuisknop)
+
+Rechtsklik op een pagina > **VaultX**: *Automatisch invullen*, *Gebruikersnaam kopiëren* en
+*Wachtwoord kopiëren* (telkens de logins voor deze pagina), *Verificatiecode kopiëren* (als een
+login er een heeft), *Wachtwoord genereren (gekopieerd)* (in het veld zetten en kopiëren),
+*Kaart invullen* en *Identiteit invullen*. Is de kluis vergrendeld, dan staat er enkel *Kluis
+ontgrendelen…*. Uit te zetten in *Instellingen > Invullen*.
+
+### Sneltoetsen
+
+| Sneltoets | Wat |
+|---|---|
+| Alt+Shift+V | popupvenster openen |
+| Alt+Shift+L | login invullen op deze pagina (het standaarditem of het enige dat past; anders het keuzemenu) |
+| Alt+Shift+G | wachtwoord genereren, in het veld zetten en kopiëren |
+| (geen) | kluis vergrendelen: zelf een toets kiezen |
+
+Gekozen zodat ze niet botsen met de Bitwarden-extensie (Ctrl+Shift+L/Y/9). Aanpassen: in Chrome en
+Edge via *Instellingen > Sneltoetsen > Sneltoetsen wijzigen* in het popupvenster (`chrome://extensions/shortcuts`,
+`edge://extensions/shortcuts`), in Firefox via `about:addons` > tandwiel > *Sneltoetsen voor
+extensies beheren*.
+
+### Ontgrendelen met pincode
+
+*Instellingen > Beveiliging > Ontgrendelen met pincode instellen*. Zoals in Bitwarden: de pincode
+wordt met de KDF van je account (PBKDF2 of Argon2) een sleutel die je versleutelde kluissleutel
+lokaal ontsluit; de pincode gaat nooit naar de server. Standaard vraagt de extensie je master
+password na het opnieuw starten van de browser (dan staat de pincode-sleutel enkel in het geheugen);
+zonder dat vinkje staat hij ook op schijf. Na **5 foute pincodes** is de pincode weg en is je
+master password nodig. Ontgrendelen met Authentik blijft werken; een nieuwe kluissleutel (bv. na
+het wijzigen van je master password) maakt de pincode ongeldig.
+
+### Kluis exporteren
+
+*Instellingen > Kluis > Kluis exporteren*, met je master password:
+
+| Formaat | Wat |
+|---|---|
+| **.json (versleuteld)** (standaard) | Bitwarden-formaat *beveiligd met wachtwoord*: versleuteld met een eigen bestandswachtwoord (PBKDF2-SHA256, 600.000 rondes). Bitwarden en VaultX lezen het in met dat wachtwoord |
+| .json | Bitwarden-JSON, **onversleuteld** |
+| .csv | Bitwarden-CSV, **onversleuteld**; enkel logins en notities (de rest telt de extensie als overgeslagen) |
+
+Enkel je eigen items (geen gedeelde kluizen) zonder de prullenbak en zonder bijlagen, zoals de
+Bitwarden-extensie.
+
+### Toestemmingen (0.7.0)
+
+Nieuw: `contextMenus` (het contextmenu). Firefox vraagt bij het bijwerken om die te bevestigen.
+
+### Bewust niet
+
+Passkeys bewaren en gebruiken (BACKLOG 116), SSH-sleutels maken (118), e-mailaliassen via een
+externe dienst, wisselen tussen meerdere accounts en biometrie.
 
 ## LDAP-apps: één login voor allemaal (ESSO)
 

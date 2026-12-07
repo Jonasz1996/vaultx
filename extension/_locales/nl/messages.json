@@ -1,8 +1,20 @@
 {
   "extDescription": {
-    "message": "Je VaultX-kluis in de browser: vult logins in (met Enter en de tweestapscode), zoeken, elk item bekijken en bewerken, generator, mappen en bijlagen. Synct bladwijzers en instellingen via VaultX, versleuteld."
+    "message": "Je VaultX-kluis in de browser: invullen, opslaan, zoeken, bewerken, Send en generator. Synct bladwijzers versleuteld via VaultX."
   },
   "actionTitle": {
     "message": "VaultX Invuller"
+  },
+  "cmdOpen": {
+    "message": "VaultX Invuller openen"
+  },
+  "cmdAutofill": {
+    "message": "Login invullen op deze pagina"
+  },
+  "cmdGenerate": {
+    "message": "Wachtwoord genereren en kopiëren"
+  },
+  "cmdLock": {
+    "message": "Kluis vergrendelen"
   }
 }
