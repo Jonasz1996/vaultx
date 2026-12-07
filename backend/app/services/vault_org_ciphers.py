@@ -36,7 +36,13 @@ from app.models import (
 from app.repositories import VaultCipherVersionRepository
 from app.services.audit import AuditService
 from app.services.notes import check_enc_name
-from app.services.vault import CIPHER_VERSIONS_KEPT, StaleCipherError, is_stale, next_revision
+from app.services.vault import (
+    CIPHER_VERSIONS_KEPT,
+    StaleCipherError,
+    is_stale,
+    later_second,
+    next_revision,
+)
 from app.services.vault_auth import VaultCaller
 from app.services.vault_orgs import Access, Perm, access_for
 from app.services.vault_push import PushType, publish
@@ -83,6 +89,16 @@ class OrgCipherService:
         now = next_revision(org.revision_date)
         org.revision_date = now
         return now
+
+    async def _later_second(self, org_id: UUID, previous: datetime, now: datetime) -> datetime:
+        """Zie `later_second`: een gewijzigd item krijgt een revisie in een latere seconde; de
+        organisatie (al gelockt) blijft de nieuwste revisie."""
+        later = later_second(previous, now)
+        if later != now:
+            await self.db.execute(
+                update(VaultOrg).where(VaultOrg.organization_id == org_id).values(revision_date=later)
+            )
+        return later
 
     async def _notify(
         self, org_id: UUID, type_: PushType, cipher_id: UUID | None, now: datetime, c: VaultCaller
@@ -241,6 +257,7 @@ class OrgCipherService:
             raise NotFoundError("Item niet gevonden")
         if last_known_revision is not None and is_stale(cipher.revision_date, last_known_revision):
             raise StaleCipherError()
+        now = await self._later_second(oid, cipher.revision_date, now)
         attachments = (
             await self.db.scalars(select(VaultAttachment).where(VaultAttachment.cipher_id == cipher.id))
         ).all()
@@ -317,6 +334,7 @@ class OrgCipherService:
         await self.db.refresh(cipher)
         if last_known_revision is not None and is_stale(cipher.revision_date, last_known_revision):
             raise StaleCipherError()
+        now = await self._later_second(cipher.organization_id, cipher.revision_date, now)
         version = await self._keep_version(c, cipher, "update")
         cipher.type = type_
         cipher.data = payload
