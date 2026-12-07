@@ -15,7 +15,7 @@
 // De volledige kluis voor het popupvenster (lijst, bekijken, bewerken, mappen, bijlagen, generator)
 // staat in bg/kluis.js; dat script laadt na dit bestand in dezelfde scope.
 
-/* global importScripts, VXBw, VXMatch, VXTotp, VXProfile, VXVault, VXI18n */
+/* global importScripts, VXBw, VXMatch, VXTotp, VXProfile, VXVault, VXI18n, pinStatus */
 if (typeof importScripts === "function") {
   importScripts(
     "lib/vendor/argon2.umd.min.js",
@@ -27,6 +27,8 @@ if (typeof importScripts === "function") {
     "lib/profile.js",
     "lib/vault.js",
     "lib/generator.js",
+    "lib/save.js",
+    "lib/export.js",
   );
 }
 
@@ -267,7 +269,11 @@ async function setUnlocked(userKey, via = "password") {
   await scheduleLock();
   connectHub();
   scheduleProfile(0.05);
+  for (const f of unlockHooks) Promise.resolve().then(f).catch(() => undefined);
 }
+
+// Na elke ontgrendeling (pincode opnieuw klaarzetten in bg/beveiliging.js).
+const unlockHooks = [];
 
 // ------------------------------------------------------------------ vergrendelen na een tijd
 //
@@ -317,6 +323,18 @@ async function userKey() {
   return VXBw.fromB64(u.key);
 }
 
+// Na een sync of een eigen wijziging (badge, contextmenu in bg/pagina.js).
+const changeHooks = [];
+function vaultChanged() {
+  for (const f of changeHooks) {
+    try {
+      f();
+    } catch {
+      /* een haak mag de rest niet tegenhouden */
+    }
+  }
+}
+
 // Ontsleutelde gegevens in het geheugen (enkel zolang de kluis open is).
 const lockHooks = [];
 function clearCaches() {
@@ -350,6 +368,8 @@ async function logout() {
     await ext.storage.session.clear();
     await local.remove("auth");
     await local.remove("vault");
+    await local.remove("sends");
+    await local.remove("pin");
     await local.remove("genHistory");
   } finally {
     clearCaches();
@@ -579,7 +599,6 @@ async function syncOnce() {
     collections: data.collections || [],
     organizations: (p.organizations || []).map((o) => ({ id: o.id, name: o.name, key: o.key, type: o.type, enabled: o.enabled !== false })),
     privateKey: p.privateKey || null,
-    sends: data.sends || [],
     profile: { id: p.id || null, email: p.email || null, name: p.name || null },
     syncedAt: Date.now(),
     rev: 0,
@@ -587,7 +606,10 @@ async function syncOnce() {
   const key = p.key;
   const auth = await local.get("auth");
   if (key && auth && key !== auth.encUserKey) await local.set("auth", { ...auth, encUserKey: key });
+  // Sends apart (bg/send.js leest en schrijft ze zonder de items opnieuw te laten ontsleutelen).
+  await local.set("sends", data.sends || []);
   cache = null;
+  vaultChanged();
   await refreshLdapHosts();
   await refreshAutofillAccounts();
   await refreshLatestVersion();
@@ -790,6 +812,10 @@ function pageKey(sender, stage) {
 //   clearClipboard        klembord leegmaken na zoveel seconden (0 = nooit)
 //   showIcons             website-iconen (van je eigen VaultX) in de lijst
 //   showCardsOnTab, showIdentitiesOnTab   kaarten en identiteiten op het tabblad Tab
+//   askAdd, askUpdate     na een login die je zelf typte: voorstellen om ze op te slaan, of het
+//                         wachtwoord van het item bij te werken (badge en kaart op Tab)
+//   badgeCount            aantal passende logins op het icoon van de extensie
+//   contextMenu           VaultX in het contextmenu (rechtermuisknop)
 const SETTINGS = {
   autofill: { type: "bool", def: true, sync: true },
   autoEnter: { type: "bool", def: true, sync: true },
@@ -803,6 +829,10 @@ const SETTINGS = {
   showIcons: { type: "bool", def: true, sync: true },
   showCardsOnTab: { type: "bool", def: true, sync: true },
   showIdentitiesOnTab: { type: "bool", def: true, sync: true },
+  askAdd: { type: "bool", def: true, sync: true },
+  askUpdate: { type: "bool", def: true, sync: true },
+  badgeCount: { type: "bool", def: true, sync: true },
+  contextMenu: { type: "bool", def: true, sync: true },
 };
 const DEFAULT_SETTINGS = Object.fromEntries(Object.entries(SETTINGS).map(([k, v]) => [k, v.def]));
 const SYNCED_SETTINGS = Object.keys(SETTINGS).filter((k) => SETTINGS[k].sync);
@@ -1067,6 +1097,7 @@ async function status() {
     },
     lockReason: unlocked ? null : known((await session.get("lockReason")) || null),
     manualLock: !unlocked && Boolean(await session.get("manualLock")),
+    pin: typeof pinStatus === "function" ? await pinStatus() : { set: false, usable: false },
     configured: Boolean(auth),
     server: cfg.server || "",
     serverLocked: Boolean(managed.server),
@@ -1380,6 +1411,7 @@ async function setSettings(m) {
   if (next.profileSync === false && cur.profileSync) await local.remove("profile"); // opnieuw aan = opnieuw samenvoegen
   if (next.language !== cur.language) await applyLanguage();
   if (next.lockAfter !== cur.lockAfter) await scheduleLock();
+  vaultChanged();
   return settings();
 }
 
@@ -1461,7 +1493,7 @@ connectHub();
 
 // De volledige kluis (popupvenster): zelfde scope, na alles hierboven. Firefox laadt het via
 // background.scripts in manifest.json.
-if (typeof importScripts === "function") importScripts("bg/kluis.js");
+if (typeof importScripts === "function") importScripts("bg/kluis.js", "bg/send.js", "bg/pagina.js", "bg/beveiliging.js");
 
 // Voor de tests (Node): de functies zonder browser.
 if (typeof module !== "undefined" && module.exports) module.exports = { normalizeServer };

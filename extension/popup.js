@@ -1,6 +1,7 @@
-// Popupvenster van VaultX Invuller: aanmelden, ontgrendelen en daarna de kluis zoals in de
-// Bitwarden-extensie, met tabbladen Tab (invullen op deze pagina), Kluis (zoeken, filters, items),
-// Generator en Instellingen. De schermen staan in popup/; dit bestand is het geraamte.
+// Popupvenster van VaultX Invuller: aanmelden, ontgrendelen (master password, pincode of
+// Authentik) en daarna de kluis zoals in de Bitwarden-extensie, met tabbladen Tab (invullen op
+// deze pagina), Kluis (zoeken, filters, items), Send, Generator en Instellingen. De schermen
+// staan in popup/; dit bestand is het geraamte.
 // Geheimen blijven in de achtergrond tot je een item opent (en dan enkel dat item).
 (function () {
   "use strict";
@@ -8,7 +9,10 @@
   const { ext, h, call, icon, iconButton, errorBox, showError, field } = VXP;
   const { t, nl } = VXI18n;
   const app = document.getElementById("app");
-  const popout = new URLSearchParams(location.search).has("popout");
+  const params = new URLSearchParams(location.search);
+  const popout = params.has("popout");
+  // Vanuit het contextmenu of een sneltoets: meteen dit item (na het ontgrendelen).
+  let startItem = params.get("item");
   if (popout) document.documentElement.classList.add("popout");
 
   VXP.state = { status: null, settings: null, vault: null, server: "", route: null, stack: [], ui: {} };
@@ -115,8 +119,9 @@
     return form;
   }
 
-  function lockedView(status) {
+  function lockedView(status, withPassword = false) {
     const err = errorBox();
+    const usePin = Boolean(status.pin?.usable) && !withPassword;
     const form = h(
       "form",
       {},
@@ -126,12 +131,18 @@
       status.authentik.registered && !status.manualLock
         ? h("p", { class: "small" }, t("Ontgrendelen met Authentik lukte nu niet."), " ", status.authentik.message ? h("span", { class: "muted" }, status.authentik.message) : null)
         : null,
-      field(t("Master password"), h("input", { name: "password", type: "password", required: true, autofocus: true, autocomplete: "current-password" })),
+      usePin
+        ? field(t("Pincode"), h("input", { name: "pin", type: "password", inputmode: "numeric", required: true, autofocus: true, autocomplete: "off" }))
+        : field(t("Master password"), h("input", { name: "password", type: "password", required: true, autofocus: true, autocomplete: "current-password" })),
+      status.pin?.set && !status.pin.usable && !withPassword
+        ? h("p", { class: "muted small" }, t("Na het opnieuw starten van de browser vraagt VaultX eerst je master password; daarna werkt de pincode weer."))
+        : null,
       err,
       h("button", { class: "primary wide", type: "submit" }, t("Ontgrendelen")),
       h(
         "div",
         { class: "row" },
+        usePin ? h("button", { type: "button", onclick: () => bare(lockedView(status, true)) }, t("Master password gebruiken")) : null,
         status.authentik.registered
           ? h("button", { type: "button", onclick: () => call("vx-unlock-authentik").then(refresh) }, status.manualLock ? t("Ontgrendelen met Authentik") : t("Opnieuw met Authentik"))
           : null,
@@ -143,13 +154,24 @@
       const btn = form.querySelector("button[type=submit]");
       btn.disabled = true;
       btn.textContent = t("Bezig…");
+      const d = new FormData(form);
       try {
-        await call("vx-unlock", { password: new FormData(form).get("password") });
+        if (usePin) await call("vx-pin-unlock", { pin: d.get("pin") });
+        else await call("vx-unlock", { password: d.get("password") });
         await refresh();
       } catch (ex) {
         showError(err, ex);
         btn.disabled = false;
         btn.textContent = t("Ontgrendelen");
+        // Pincode gewist na te veel pogingen: terug naar het master password.
+        if (usePin) {
+          const st = await call("vx-status").catch(() => null);
+          if (st && !st.pin?.usable) {
+            bare(lockedView(st, true));
+            const box = app.querySelector(".error");
+            if (box) showError(box, ex);
+          }
+        }
       }
     });
     return form;
@@ -160,6 +182,7 @@
   const TOP = [
     ["tab", "tab", nl("Tab")],
     ["vault", "vault", nl("Kluis")],
+    ["send", "send", nl("Send")],
     ["generator", "dice", nl("Generator")],
     ["settings", "gear", nl("Instellingen")],
   ];
@@ -276,6 +299,13 @@
       VXP.state.ui = (await ext.storage.session.get("ui")).ui || {};
     } catch {
       VXP.state.ui = {};
+    }
+    if (startItem) {
+      const id = startItem;
+      startItem = null;
+      VXP.state.stack = [{ view: "vault" }];
+      VXP.state.route = null;
+      return show({ view: "item", id }, { keepStack: true });
     }
     return show({ view: VXP.state.ui.top && TOP_VIEWS.has(VXP.state.ui.top) ? VXP.state.ui.top : "tab" });
   }

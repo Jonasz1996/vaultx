@@ -195,6 +195,7 @@
   const api = {
     toB64,
     fromB64,
+    pbkdf2,
     masterKey,
     loginHash,
     stretch,

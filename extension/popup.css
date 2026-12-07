@@ -196,3 +196,8 @@ details.card summary { cursor: pointer; color: var(--muted); font-size: 12px; }
 @keyframes toast-in { from { opacity: 0; transform: translate(-50%, 20px); } to { opacity: 1; transform: translate(-50%, 0); } }
 @media (prefers-reduced-motion: reduce) { .toast.show { animation: none; } }
 .toast.err { background: var(--err); color: #fff; }
+
+/* Voorstel om een login op te slaan of bij te werken (tabblad Tab). */
+.card.proposal { border: 1px solid var(--accent); background: var(--accent-soft); margin: 10px; }
+.card.proposal .row { flex-wrap: wrap; }
+kbd { font: 12px ui-monospace, monospace; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; white-space: nowrap; }

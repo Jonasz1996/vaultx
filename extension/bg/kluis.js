@@ -11,7 +11,7 @@
 // hetzelfde formaat als de webkluis en de Bitwarden-apps.
 
 /* global VXBw, VXVault, VXGenerator, t, ext, local, session, api, ApiError, userKey, accessToken, serverUrl,
-   orgKeysFor, vaultRev, lockHooks, handlers, POPUP_ONLY, settings, sync */
+   orgKeysFor, vaultRev, lockHooks, handlers, POPUP_ONLY, settings, sync, localGen, vaultChanged */
 
 let vaultIndex = null; // { rev, items, folders, collections, orgs }: enkel in het geheugen
 let indexing = null;
@@ -55,6 +55,7 @@ async function storeCipher(raw) {
   const ciphers = (vault.ciphers || []).filter((c) => c.id !== raw.id);
   ciphers.push(raw);
   await local.set("vault", { ...vault, ciphers, rev: (vault.rev || 0) + 1 });
+  vaultChanged();
 }
 
 async function changeVault(fn) {
@@ -62,6 +63,7 @@ async function changeVault(fn) {
   const vault = await vaultData();
   fn(vault);
   await local.set("vault", { ...vault, rev: (vault.rev || 0) + 1 });
+  vaultChanged();
 }
 
 const byName = (a, b) => a.name.localeCompare(b.name, VXI18n.locale(), { sensitivity: "base" });

@@ -17,7 +17,11 @@ machine). Gecontroleerd:
 - fout wachtwoord: precies één poging en de melding "wachtwoord klopt niet meer?";
 - de kluis in het popupvenster (zoals de Bitwarden-extensie): zoeken, item bekijken, master
   password opnieuw vragen, login toevoegen voor de open site (en die daarna invullen), bewerken
-  met wachtwoordgeschiedenis, bijlage, map, prullenbak, generator, vergrendelen en Engels.
+  met wachtwoordgeschiedenis, bijlage, map, prullenbak, generator, vergrendelen en Engels;
+- en verder zoals de Bitwarden-extensie: een zelf getypte login opslaan (badge "+", kaart op Tab)
+  en daarna invullen, een gewijzigd wachtwoord bijwerken, het aantal logins op het icoon, een
+  kaart en een identiteit invullen (niet in een vreemd iframe), sneltoets en contextmenu, Send
+  (de link opent de tekst, VaultX ziet ze niet), pincode en exporteren (JSON en met wachtwoord).
 
     VAULTX_DATABASE_URL=postgresql+psycopg://vaultx:vaultx@localhost:5432/vaultx_e2e \\
       python e2e/invuller_e2e.py [map-voor-screenshots]
@@ -25,6 +29,7 @@ machine). Gecontroleerd:
 
 from __future__ import annotations
 
+import hashlib
 import html
 import json
 import os
@@ -49,7 +54,7 @@ from bitwarden_e2e import login  # noqa: E402
 from notes_e2e import BACKEND, DB, free_port, step, wait_http  # noqa: E402
 
 from app.services import totp  # noqa: E402
-from tests.bw_crypto import decrypt, encrypt, new_enrollment  # noqa: E402
+from tests.bw_crypto import decrypt, encrypt, new_enrollment, stretch  # noqa: E402
 from tests.fake_oidc import FakeOIDCProvider  # noqa: E402
 
 # Standaard de bron; CI test het Chromium-pakket uit extension/build.mjs (VAULTX_INVULLER_DIR).
@@ -68,7 +73,30 @@ GOOD = {
     "secure": "secure-pw",
     "p1ain": "plain-pw",
     "created": "created-pw",
+    "newsite": "newsite-pw",
+    "change": "change-new",
 }
+
+# Afrekenen met een kaart- en een adresformulier; het iframe van een andere site blijft leeg.
+CHECKOUT = """<form id=pay>
+<label>Naam op de kaart<input name=ccname autocomplete=cc-name></label>
+<label>Kaartnummer<input name=cardnumber autocomplete=cc-number></label>
+<label>Vervaldatum (MM/JJ)<input name=exp maxlength=5></label>
+<label>CVC<input name=cvc maxlength=4></label>
+</form>
+<form id=adres>
+<label>Voornaam<input name=voornaam></label>
+<label>Achternaam<input name=achternaam></label>
+<label>E-mail<input type=email name=email></label>
+<label>Straat en nummer<input name=straat></label>
+<label>Postcode<input name=postcode></label>
+<label>Gemeente<input name=gemeente></label>
+<label>Land<select name=land><option value="">Kies</option><option value=NL>Nederland</option>
+<option value=BE>België</option></select></label>
+</form>
+<iframe id=betaal src="{frame}" width=500 height=200></iframe>"""
+PAYFRAME = """<label>Kaartnummer<input name=cardnumber autocomplete=cc-number></label>
+<label>CVC<input name=cvc></label>"""
 
 
 # ---------------------------------------------------------------------------- testsites
@@ -144,6 +172,10 @@ class Sites:
                     )
                 if site == "spa" and path == "/":
                     return self.page("SPA", SPA)
+                if site == "checkout" and path == "/":
+                    return self.page("Afrekenen", CHECKOUT.format(frame=sites.url("payframe")))
+                if site == "payframe" and path == "/":
+                    return self.page("Betalen", PAYFRAME)
                 if path == "/":
                     return self.login_form()
                 self.send_error(404)
@@ -304,9 +336,20 @@ def seed_vault(api: str, fake: FakeOIDCProvider, sites: Sites):
     item("SPA", sites.url("spa"), "spa-user", GOOD["spa"])
     item("Multi A", sites.url("multi"), "multi-a", "multi-pw-a")
     item("Multi B", sites.url("multi"), "multi-b", GOOD["multi"])
-    item("Zonder Enter", sites.url("noenter"), "noenter-user", GOOD["noenter"], fields={"vx:enter": "nee"})
+    item(
+        "Zonder Enter",
+        sites.url("noenter"),
+        "noenter-user",
+        GOOD["noenter"],
+        fields={"vx:enter": "nee"},
+    )
     item("Oud wachtwoord", sites.url("wrong"), "wrong-user", "het-oude-wachtwoord")
-    item("Enkel https", sites.url("secure", scheme="https"), "secure-user", GOOD["secure"])
+    item(
+        "Enkel https",
+        sites.url("secure", scheme="https"),
+        "secure-user",
+        GOOD["secure"],
+    )
     item("Opnieuw vragen", sites.url("reprompt"), "rp-user", "rp-pw", reprompt=1)
     return account, headers
 
@@ -391,9 +434,10 @@ def vault_steps(ctx, sites: Sites, api: str, account, headers: dict, open_popup,
     site.close()
     site = visit(sites.url("created"))
     expect(site.locator("#ok")).to_have_text("Ingelogd op created", timeout=15000)
-    assert sites.posted("created")[-1] == {"username": "created-user", "password": GOOD["created"]}, (
-        sites.posts
-    )
+    assert sites.posted("created")[-1] == {
+        "username": "created-user",
+        "password": GOOD["created"],
+    }, sites.posts
     site.close()
     sync = httpx.get(f"{api}/api/sync", headers=headers).json()
     mine = [decrypt_cipher(c, account.user_key) for c in sync["ciphers"]]
@@ -536,6 +580,365 @@ def vault_steps(ctx, sites: Sites, api: str, account, headers: dict, open_popup,
     popup.close()
 
 
+def add_cipher(api: str, headers: dict, account, plain: dict) -> str:
+    """Een item via de API, met een eigen itemsleutel (login, kaart of identiteit)."""
+    item_key = os.urandom(64)
+    uk = account.user_key
+
+    def e(v):
+        return encrypt(v.encode(), item_key[:32], item_key[32:]) if isinstance(v, str) and v else None
+
+    body = {
+        "type": plain["type"],
+        "key": encrypt(item_key, uk[:32], uk[32:]),
+        "name": e(plain["name"]),
+        "reprompt": 0,
+    }
+    if "login" in plain:
+        lg = plain["login"]
+        body["login"] = {
+            "username": e(lg.get("username")),
+            "password": e(lg.get("password")),
+            "totp": None,
+            "uris": [{"uri": e(u), "match": None} for u in lg.get("uris", [])],
+        }
+    for section in ("card", "identity"):
+        if section in plain:
+            body[section] = {k: e(v) for k, v in plain[section].items()}
+    body["fields"] = [{"name": e(k), "value": e(v), "type": 0} for k, v in plain.get("fields", {}).items()]
+    r = httpx.post(f"{api}/api/ciphers", headers=headers, json=body)
+    r.raise_for_status()
+    return r.json()["id"]
+
+
+def wait_until(fn, what: str, timeout: float = 15) -> None:
+    end = time.time() + timeout
+    last = None
+    while time.time() < end:
+        last = fn()
+        if last:
+            return
+        time.sleep(0.25)
+    raise AssertionError(f"{what}: {last!r}")
+
+
+def send_key(seed: bytes) -> bytes:
+    """De Send-sleutel uit de 16 bytes in de link (HKDF-SHA256, zoals de Bitwarden-clients)."""
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+
+    return HKDF(algorithm=hashes.SHA256(), length=64, salt=b"bitwarden-send", info=b"send").derive(seed)
+
+
+def mine(api: str, headers: dict, account) -> list[dict]:
+    sync = httpx.get(f"{api}/api/sync", headers=headers).json()
+    return [decrypt_cipher(c, account.user_key) for c in sync["ciphers"]]
+
+
+def page_steps(
+    ctx,
+    worker,
+    sites: Sites,
+    api: str,
+    account,
+    headers: dict,
+    open_popup,
+    nav,
+    visit,
+    shot,
+) -> None:
+    """Zoals de Bitwarden-extensie: opslaan, bijwerken, badge, kaart en identiteit, sneltoets,
+    contextmenu, Send, pincode en exporteren."""
+
+    def badge(url: str):
+        return worker.evaluate(
+            """async (url) => {
+                const t = (await chrome.tabs.query({})).find((x) => (x.url || '').startsWith(url));
+                return t ? chrome.action.getBadgeText({ tabId: t.id }) : null;
+            }""",
+            url,
+        )
+
+    def tab_call(expr: str, url: str):
+        return worker.evaluate(
+            f"""async (url) => {{
+                const tab = (await chrome.tabs.query({{}})).find((x) => (x.url || '').startsWith(url));
+                return {expr};
+            }}""",
+            url,
+        )
+
+    step(
+        "Login opslaan: zelf getypt op een nieuwe site, badge '+', Opslaan op Tab; daarna vult ze zichzelf in"
+    )
+    site = visit(sites.url("newsite"))
+    site.locator("input[name=username]").fill("new-user")
+    site.locator("input[name=password]").fill(GOOD["newsite"])
+    site.locator("input[name=password]").press("Enter")
+    expect(site.locator("#ok")).to_have_text("Ingelogd op newsite", timeout=15000)
+    wait_until(lambda: badge(sites.url("newsite")) == "+", "badge met een voorstel")
+    popup = open_popup()
+    nav(popup, "Tab")
+    card = popup.get_by_role("region", name="Login opslaan?")
+    expect(card).to_be_visible(timeout=15000)
+    expect(card).to_contain_text("als new-user")
+    assert GOOD["newsite"] not in popup.content()
+    shot(popup, "13-login-opslaan")
+    card.get_by_role("button", name="Opslaan", exact=True).click()
+    expect(popup.get_by_role("status")).to_have_text("Login opgeslagen", timeout=15000)
+    saved = [c for c in mine(api, headers, account) if c["name"] == "newsite.localhost"]
+    assert saved == [
+        {
+            "name": "newsite.localhost",
+            "username": "new-user",
+            "password": GOOD["newsite"],
+            "uri": f"http://newsite.localhost:{sites.port}",
+            "history": "",
+        }
+    ], saved
+    wait_until(lambda: badge(sites.url("newsite")) == "1", "badge met het aantal logins")
+    popup.close()
+    site.close()
+    site = visit(sites.url("newsite"))
+    expect(site.locator("#ok")).to_have_text("Ingelogd op newsite", timeout=15000)
+    site.close()
+
+    step("Wachtwoord bijwerken: een ander wachtwoord voor een bekende gebruiker, Bijwerken op Tab")
+    change_id = add_cipher(
+        api,
+        headers,
+        account,
+        {
+            "type": 1,
+            "name": "Wijzigen",
+            "login": {
+                "username": "change-user",
+                "password": "change-old",
+                "uris": [sites.url("change")],
+            },
+            "fields": {"vx:invullen": "nee"},
+        },
+    )
+    worker.evaluate("sync()")
+    site = visit(sites.url("change"))
+    expect(site.locator("input[name=password]")).to_be_visible()
+    site.locator("input[name=username]").fill("change-user")
+    site.locator("input[name=password]").fill(GOOD["change"])
+    site.locator("input[name=password]").press("Enter")
+    expect(site.locator("#ok")).to_have_text("Ingelogd op change", timeout=15000)
+    popup = open_popup()
+    nav(popup, "Tab")
+    card = popup.get_by_role("region", name="Wachtwoord bijwerken?")
+    expect(card).to_be_visible(timeout=15000)
+    expect(card).to_contain_text("Wijzigen")
+    card.get_by_role("button", name="Bijwerken").click()
+    expect(popup.get_by_role("status")).to_have_text("Wachtwoord bijgewerkt", timeout=15000)
+    changed = [c for c in mine(api, headers, account) if c["name"] == "Wijzigen"]
+    assert changed[0]["password"] == GOOD["change"] and changed[0]["history"] == "change-old", changed
+    popup.close()
+    site.close()
+
+    step("Sneltoets 'login invullen' (ook voor een item dat niet automatisch invult)")
+    site = visit(sites.url("change"))
+    expect(site.locator("input[name=password]")).to_be_visible()
+    site.wait_for_timeout(500)
+    tab_call("onCommand('autofill_login', tab)", sites.url("change"))
+    expect(site.locator("#ok")).to_have_text("Ingelogd op change", timeout=15000)
+    assert sites.posted("change")[-1] == {
+        "username": "change-user",
+        "password": GOOD["change"],
+    }
+    site.close()
+
+    step("Contextmenu: wachtwoord genereren in het veld met de cursor (en het bevestigingsveld)")
+    assert worker.evaluate("buildMenus().then(() => true)") is True
+    site = visit(sites.url("signup"))
+    site.bring_to_front()
+    site.locator("input[name=password]").focus()
+    tab_call(
+        "onMenuClick({ menuItemId: 'vx-gen', editable: true, frameId: 0 }, tab)",
+        sites.url("signup"),
+    )
+    wait_until(
+        lambda: site.locator("input[name=password]").input_value(),
+        "gegenereerd wachtwoord",
+    )
+    value = site.locator("input[name=password]").input_value()
+    assert worker.evaluate("genHistory()")[0]["value"] == value
+    assert not sites.posted("signup")
+    site.close()
+
+    step("Kaart en identiteit invullen in een formulier (Tab), niets in het iframe van een andere site")
+    add_cipher(
+        api,
+        headers,
+        account,
+        {
+            "type": 3,
+            "name": "Mijn Visa",
+            "card": {
+                "cardholderName": "Jonas Bogaert",
+                "brand": "Visa",
+                "number": "4111 1111 1111 1111",
+                "expMonth": "3",
+                "expYear": "2029",
+                "code": "123",
+            },
+        },
+    )
+    add_cipher(
+        api,
+        headers,
+        account,
+        {
+            "type": 4,
+            "name": "Thuis",
+            "identity": {
+                "firstName": "Jonas",
+                "lastName": "Bogaert",
+                "email": "jonas@example.com",
+                "address1": "Kerkstraat 1",
+                "postalCode": "9000",
+                "city": "Gent",
+                "country": "BE",
+            },
+        },
+    )
+    worker.evaluate("sync()")
+    site = visit(sites.url("checkout"))
+    expect(site.frame_locator("#betaal").locator("input[name=cardnumber]")).to_be_visible()
+    popup = open_popup(700, popout=True)
+    nav(popup, "Tab")
+    popup.locator(".item-row", has_text="Mijn Visa").get_by_role("button", name="Invullen").click()
+    expect(popup.get_by_role("status")).to_have_text("4 velden ingevuld", timeout=15000)
+    expect(site.locator("input[name=cardnumber]")).to_have_value("4111111111111111")
+    expect(site.locator("input[name=ccname]")).to_have_value("Jonas Bogaert")
+    expect(site.locator("input[name=exp]")).to_have_value("03/29")
+    expect(site.locator("input[name=cvc]")).to_have_value("123")
+    frame = site.frame_locator("#betaal")
+    assert frame.locator("input[name=cardnumber]").input_value() == ""
+    popup.locator(".item-row", has_text="Thuis").get_by_role("button", name="Invullen").click()
+    expect(popup.get_by_role("status")).to_have_text("7 velden ingevuld", timeout=15000)
+    expect(site.locator("input[name=voornaam]")).to_have_value("Jonas")
+    expect(site.locator("input[name=achternaam]")).to_have_value("Bogaert")
+    expect(site.locator("input[name=email]")).to_have_value("jonas@example.com")
+    expect(site.locator("input[name=straat]")).to_have_value("Kerkstraat 1")
+    expect(site.locator("input[name=postcode]")).to_have_value("9000")
+    expect(site.locator("input[name=gemeente]")).to_have_value("Gent")
+    expect(site.locator("select[name=land]")).to_have_value("BE")
+    shot(site, "14-kaart-en-adres")
+    popup.close()
+    site.close()
+
+    step("Send: tekst delen met een link; de sleutel in de link opent ze, VaultX ziet de tekst niet")
+    popup = open_popup(700)
+    nav(popup, "Send")
+    expect(popup.get_by_text("Nog geen Sends.", exact=False)).to_be_visible(timeout=15000)
+    popup.get_by_role("button", name="Nieuwe Send").click()
+    popup.get_by_role("dialog").get_by_role("button", name="Tekst").click()
+    expect(popup.get_by_role("heading", name="Nieuwe Send (tekst)")).to_be_visible()
+    popup.get_by_label("Naam", exact=True).fill("Wifi-code")
+    popup.get_by_label("Tekst", exact=True).fill("geheim-wifi-123")
+    popup.get_by_label("Maximum aantal keer openen").fill("5")
+    shot(popup, "15-send")
+    popup.get_by_role("button", name="Opslaan").click()
+    expect(popup.get_by_role("status")).to_have_text("Link gekopieerd", timeout=15000)
+    expect(popup.get_by_role("button", name="Wifi-code")).to_be_visible()
+    sends = worker.evaluate("sendList()")["sends"]
+    assert len(sends) == 1 and sends[0]["text"] == "geheim-wifi-123" and sends[0]["maxAccessCount"] == 5, (
+        sends
+    )
+    link = sends[0]["link"]
+    assert link.startswith(f"{api}/#/send/"), link
+    seed_b64 = link.rsplit("/", 1)[1]
+    seed = __import__("base64").urlsafe_b64decode(seed_b64 + "=" * (-len(seed_b64) % 4))
+    raw = httpx.get(f"{api}/api/sends", headers=headers).json()["data"]
+    assert "geheim-wifi-123" not in json.dumps(raw) and "Wifi-code" not in json.dumps(raw)
+    key = send_key(seed)
+    assert decrypt(raw[0]["text"]["text"], key[:32], key[32:]).decode() == "geheim-wifi-123"
+    popup.get_by_role("button", name="Nieuwe Send").click()
+    popup.get_by_role("dialog").get_by_role("button", name="Bestand").click()
+    popup.get_by_label("Naam", exact=True).fill("Router-config")
+    popup.get_by_label("Bestand kiezen").set_input_files(
+        {
+            "name": "router.conf",
+            "mimeType": "text/plain",
+            "buffer": b"interface lan\n" * 100,
+        }
+    )
+    popup.get_by_label("Link kopiëren na opslaan").uncheck()
+    popup.get_by_role("button", name="Opslaan").click()
+    expect(popup.get_by_role("status")).to_have_text("Send opgeslagen", timeout=15000)
+    files = [x for x in worker.evaluate("sendList()")["sends"] if x["type"] == 1]
+    assert len(files) == 1 and files[0]["fileName"] == "router.conf", files
+    popup.get_by_role("button", name="Router-config").click()
+    popup.get_by_role("button", name="Verwijderen").click()
+    popup.get_by_role("dialog").get_by_role("button", name="Verwijderen").click()
+    expect(popup.get_by_role("status")).to_have_text("Send verwijderd", timeout=15000)
+    assert len(httpx.get(f"{api}/api/sends", headers=headers).json()["data"]) == 1
+    popup.close()
+
+    step("Pincode: instellen, vergrendelen, fout en juist ontgrendelen")
+    popup = open_popup(700)
+    nav(popup, "Instellingen")
+    popup.get_by_role("button", name="Ontgrendelen met pincode instellen").click()
+    dialog = popup.get_by_role("dialog")
+    dialog.get_by_label("Pincode").fill("4321")
+    dialog.get_by_role("button", name="Instellen").click()
+    expect(popup.get_by_text("Ontgrendelen met pincode staat aan", exact=False)).to_be_visible(timeout=60000)
+    popup.get_by_text("Ontgrendelen met pincode staat aan", exact=False).scroll_into_view_if_needed()
+    shot(popup, "17-instellingen-pincode")
+    popup.get_by_role("heading", name="Sneltoetsen").scroll_into_view_if_needed()
+    expect(popup.get_by_text("Alt+Shift+L")).to_be_visible()
+    shot(popup, "18-sneltoetsen")
+    assert "4321" not in json.dumps(worker.evaluate("chrome.storage.local.get('pin')"))
+    nav(popup, "Kluis")
+    expect(popup.get_by_label("Zoeken in de kluis")).to_be_visible()
+    popup.get_by_label("Vergrendelen", exact=True).click()
+    pin = popup.get_by_label("Pincode")
+    expect(pin).to_be_visible()
+    pin.fill("1111")
+    popup.get_by_role("button", name="Ontgrendelen", exact=True).click()
+    expect(popup.get_by_role("alert")).to_have_text("Pincode klopt niet (nog 4 pogingen)", timeout=60000)
+    shot(popup, "16-pincode")
+    popup.get_by_label("Pincode").fill("4321")
+    popup.get_by_role("button", name="Ontgrendelen", exact=True).click()
+    expect(popup.get_by_role("navigation")).to_be_visible(timeout=60000)
+
+    step("Exporteren: JSON en JSON met wachtwoord (Bitwarden-formaat), enkel na het master password")
+    nav(popup, "Instellingen")
+    popup.get_by_role("button", name="Kluis exporteren").click()
+    expect(popup.get_by_role("heading", name="Kluis exporteren")).to_be_visible()
+    popup.get_by_label("Formaat").select_option("json")
+    popup.get_by_label("Master password").fill("fout")
+    popup.get_by_role("button", name="Exporteren").click()
+    expect(popup.get_by_role("alert")).to_have_text("Master password klopt niet", timeout=60000)
+    popup.get_by_label("Master password").fill(MASTER)
+    with popup.expect_download(timeout=60000) as dl:
+        popup.get_by_role("button", name="Exporteren").click()
+    data = json.loads(Path(dl.value.path()).read_text())
+    names = {i["name"] for i in data["items"]}
+    assert data["encrypted"] is False and {"Plain", "newsite.localhost", "Mijn Visa", "Thuis"} <= names, names
+    assert len(data["items"]) == len([c for c in mine(api, headers, account)]), len(data["items"])
+    popup.get_by_label("Formaat").select_option("encrypted")
+    popup.get_by_label("Wachtwoord voor het bestand").fill("export-wachtwoord")
+    popup.get_by_label("Wachtwoord bevestigen").fill("export-wachtwoord")
+    popup.get_by_label("Master password").fill(MASTER)
+    with popup.expect_download(timeout=120000) as dl:
+        popup.get_by_role("button", name="Exporteren").click()
+    f = json.loads(Path(dl.value.path()).read_text())
+    assert f["encrypted"] is True and f["passwordProtected"] is True and f["kdfIterations"] == 600000, (
+        f.keys()
+    )
+    mkey = hashlib.pbkdf2_hmac("sha256", b"export-wachtwoord", f["salt"].encode(), f["kdfIterations"], 32)
+    enc_key, mac_key = stretch(mkey)
+    inner = json.loads(decrypt(f["data"], enc_key, mac_key))
+    assert {i["name"] for i in inner["items"]} == names
+    assert "export-wachtwoord" not in json.dumps(f)
+    popup.close()
+    assert change_id
+
+
 # ---------------------------------------------------------------------------- test
 
 
@@ -570,10 +973,29 @@ def main() -> None:
         "VAULTX_VAULT_ICONS": "false",
         "VAULTX_LOG_LEVEL": "WARNING",
     }
-    subprocess.run([sys.executable, "-m", "alembic", "downgrade", "base"], cwd=BACKEND, env=env, check=True)
-    subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], cwd=BACKEND, env=env, check=True)
+    subprocess.run(
+        [sys.executable, "-m", "alembic", "downgrade", "base"],
+        cwd=BACKEND,
+        env=env,
+        check=True,
+    )
+    subprocess.run(
+        [sys.executable, "-m", "alembic", "upgrade", "head"],
+        cwd=BACKEND,
+        env=env,
+        check=True,
+    )
     backend = subprocess.Popen(  # noqa: S603
-        [sys.executable, "-m", "uvicorn", "app.main:app", "--port", str(port), "--log-level", "warning"],
+        [
+            sys.executable,
+            "-m",
+            "uvicorn",
+            "app.main:app",
+            "--port",
+            str(port),
+            "--log-level",
+            "warning",
+        ],
         cwd=BACKEND,
         env=env,
     )
@@ -604,12 +1026,12 @@ def main() -> None:
                 if "i18n" in m.text:
                     errors.append(m.text)
 
-            def open_popup(height: int = 600) -> Page:
+            def open_popup(height: int = 600, popout: bool = False) -> Page:
                 p = ctx.new_page()
                 p.set_viewport_size({"width": 380, "height": height})
                 p.on("pageerror", lambda e: errors.append(str(e)))
                 p.on("console", console)
-                p.goto(f"chrome-extension://{ext_id}/popup.html")
+                p.goto(f"chrome-extension://{ext_id}/popup.html" + ("?popout=1" if popout else ""))
                 return p
 
             def nav(p: Page, name: str) -> None:
@@ -685,7 +1107,10 @@ def main() -> None:
             step("Tweede bezoek: het gekozen item is de standaard voor de site en vult zichzelf in")
             p = visit(sites.url("multi"))
             expect(p.locator("#ok")).to_have_text("Ingelogd op multi", timeout=15000)
-            assert sites.posted("multi")[-1] == {"username": "multi-b", "password": GOOD["multi"]}
+            assert sites.posted("multi")[-1] == {
+                "username": "multi-b",
+                "password": GOOD["multi"],
+            }
             expect(p.locator("vaultx-invuller")).to_have_count(0)
             p.close()
 
@@ -760,11 +1185,24 @@ def main() -> None:
 
             step("Inzicht: de extensie meldde wat ze invulde (id en host), Mijn kluis toont het")
             worker.evaluate("flushFills()")
-            web = httpx.Client(base_url=api, trust_env=False, timeout=60, headers={"X-VaultX-CSRF": "1"})
+            web = httpx.Client(
+                base_url=api,
+                trust_env=False,
+                timeout=60,
+                headers={"X-VaultX-CSRF": "1"},
+            )
             login(web, fake, "jonas", EMAIL, ["vaultx-admins"])
             d = web.get("/api/v1/vault/fill-insights").json()
             hosts = {i["host"].split(".")[0] for i in d["items"]}
-            assert {"plain", "twostep", "mfa", "spa", "multi", "noenter", "wrong"} <= hosts, d
+            assert {
+                "plain",
+                "twostep",
+                "mfa",
+                "spa",
+                "multi",
+                "noenter",
+                "wrong",
+            } <= hosts, d
             assert not hosts & {"evil", "p1ain", "secure", "reprompt"}, d
             assert (
                 d["failures"] == 1
@@ -824,7 +1262,10 @@ def main() -> None:
             assert st["revision"]["bladwijzers"] == 3 and st["bookmarks"] == 1, st
             tree = worker.evaluate("ext.bookmarks.getTree().then((t) => VXProfile.readTree(t))")
             assert tree["balk"] == [
-                {"t": "VaultX e2e", "c": [{"t": "Grafana", "u": "https://grafana.example.com/"}]}
+                {
+                    "t": "VaultX e2e",
+                    "c": [{"t": "Grafana", "u": "https://grafana.example.com/"}],
+                }
             ], tree
             popup = open_popup(640)
             nav(popup, "Instellingen")
@@ -833,6 +1274,7 @@ def main() -> None:
             popup.close()
 
             vault_steps(ctx, sites, api, account, headers, open_popup, nav, visit, shot)
+            page_steps(ctx, worker, sites, api, account, headers, open_popup, nav, visit, shot)
 
             assert not errors, errors
             ctx.close()
