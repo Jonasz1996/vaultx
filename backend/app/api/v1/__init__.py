@@ -9,6 +9,7 @@ from app.api.v1 import (
     authentik,
     authentik_events,
     authentik_groups,
+    browser_extensions,
     catalog,
     config_exports,
     csp_report,
@@ -43,6 +44,7 @@ from app.api.v1 import (
 
 api_router = APIRouter(prefix="/api/v1")
 api_router.include_router(me.router)
+api_router.include_router(browser_extensions.router, dependencies=[Depends(_plugins.require("invuller"))])
 api_router.include_router(vault_emergency.router, dependencies=[Depends(_plugins.require("noodtoegang"))])
 api_router.include_router(vault_admin.router)
 api_router.include_router(inventory.router, dependencies=[Depends(_plugins.require("app-inventaris"))])

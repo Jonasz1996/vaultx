@@ -9,27 +9,43 @@ Werkt in Chrome, Edge en Firefox (Manifest V3). De code staat in `extension/`.
 
 ## Installeren
 
-Een Web Store is niet nodig.
+Een Web Store is niet nodig. Het makkelijkst: in VaultX, menu **Browserextensies**. Die pagina
+ziet welke browser je gebruikt, biedt de juiste download aan, toont welke versie in deze browser
+staat en welke van je browsers een update nodig hebben.
 
-**Chrome en Edge**
+Eén bron (`extension/`), twee pakketten met elk hun eigen manifest (`extension/build.mjs`, mee
+gebouwd met de webinterface naar `/extensies/`):
 
-1. Haal de map `extension/` uit de repository (of pak `vaultx-invuller.zip`
-   uit de CI-artefacten van een build uit).
-2. Open `chrome://extensions` (Edge: `edge://extensions`) en zet
-   **Ontwikkelaarsmodus** aan.
-3. **Uitgepakte extensie laden** en kies de map `extension/`.
+| Pakket | Voor | Verschil in het manifest |
+|--------|------|--------------------------|
+| `vaultx-invuller-<versie>-chromium.zip` | Chrome, Edge, Chromium, Brave, Opera, Vivaldi | `background.service_worker`, beheerde instellingen (`managed_schema.json`) |
+| `vaultx-invuller-<versie>-firefox.xpi` | Firefox, LibreWolf, Zen (140 of nieuwer) | `background.scripts`, gecko-id `vaultx-invuller@vaultx.local`, `data_collection_permissions` |
+
+**Chrome, Edge en Chromium**
+
+1. Download de zip (Browserextensies) en pak hem uit naar een vaste map.
+2. Open `chrome://extensions` (Edge: `edge://extensions`) en zet **Ontwikkelaarsmodus** aan.
+3. **Uitgepakte extensie laden** en kies de map `vaultx-invuller`.
 4. Maak de extensie vast in de werkbalk (puzzelstukje → punaise).
 
-**Firefox** (128 of nieuwer)
+Bijwerken: de nieuwe zip uitpakken over dezelfde map en op ↻ klikken; je blijft aangemeld.
 
-- Even proberen: `about:debugging#/runtime/this-firefox` → **Tijdelijke
-  add-on laden** → kies `extension/manifest.json`. Blijft tot je Firefox sluit.
-- Blijvend: Firefox installeert enkel ondertekende add-ons. Laat de zip
-  "unlisted" ondertekenen op addons.mozilla.org (gratis, niet openbaar), of
-  gebruik Firefox Developer Edition/ESR met
-  `xpinstall.signatures.required = false`.
-- Firefox vraagt de toegang tot websites apart: Add-ons → VaultX Invuller →
-  Machtigingen → **Toegang tot je gegevens voor alle websites** aan.
+**Firefox, LibreWolf en Zen**
+
+- Met een door Mozilla ondertekende versie in VaultX: één klik op **Installeren** op
+  Browserextensies (Firefox vraagt eerst of de site extensies mag installeren).
+- Even testen, elke Firefox: `about:debugging#/runtime/this-firefox` → **Tijdelijke add-on
+  laden** → kies het .xpi. Weg na een herstart.
+- Blijvend zonder handtekening: enkel LibreWolf, Firefox Developer Edition, Nightly en ESR, met
+  `xpinstall.signatures.required = false` in `about:config`. Gewone Firefox en Zen weigeren dat.
+
+**Ondertekenen voor Firefox** (eenmalig per versie, gratis en niet openbaar): maak een API-sleutel
+op addons.mozilla.org (Tools → Manage API Keys) en zet hem als repository-secrets
+`AMO_JWT_ISSUER` en `AMO_JWT_SECRET`; start dan de workflow **Invuller ondertekenen voor Firefox**
+(of draai `npx web-ext sign --channel=unlisted` in de uitgepakte Firefox-map). Laad het
+ondertekende .xpi op in VaultX (Browserextensies → Ondertekende Firefox-versie, beheerder). VaultX
+controleert dat het VaultX Invuller is en dat Mozilla tekende, en levert het openbaar uit op
+`/api/v1/browser-extensions/firefox.xpi` (ook voor een Firefox-policy `ExtensionSettings`).
 
 ## Instellen
 

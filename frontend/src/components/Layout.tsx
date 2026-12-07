@@ -13,6 +13,7 @@ const nav = [
   { to: "/vault", label: "Mijn kluis" },
   { to: "/notes", label: "Notities" },
   { to: "/links", label: "Links" },
+  { to: "/browserextensies", label: "Browserextensies" },
   { to: "/users", label: "Gebruikers", adminOnly: true },
   { to: "/kluizen", label: "Kluizen", adminOnly: true },
   { to: "/organizations", label: "Organisaties" },

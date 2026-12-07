@@ -508,6 +508,8 @@ export interface VaultDevice {
   revoked_at: string | null;
   /** Versie die de app meldde (Bitwarden-Client-Version, VaultX Sync); null bij oudere clients. */
   client_version?: string | null;
+  /** Welke client: "browser", "vaultx-sync", "vaultx-invuller", ... */
+  client_name?: string | null;
   /** Bitwarden-app ouder dan de versie die VaultX test; tested_version zegt welke. */
   outdated?: boolean;
   tested_version?: string | null;
@@ -891,4 +893,27 @@ export interface LdapMfa {
   leftover: boolean;
   messages: string[];
   plan: string[];
+}
+
+/** /extensies/versie.json: wat de webinterface van VaultX Invuller meebouwde (extension/build.mjs). */
+export interface InvullerPackages {
+  name: string;
+  version: string;
+  firefox_id: string;
+  firefox_min_version: string;
+  files: { chromium: string; firefox: string };
+  sha256: { chromium: string; firefox: string };
+  size: { chromium: number; firefox: number };
+}
+
+export interface SignedXpi {
+  version: string;
+  sha256: string;
+  size: number;
+  uploaded_at: string | null;
+}
+
+export interface BrowserExtensionsOut {
+  firefox_id: string;
+  firefox_signed: SignedXpi | null;
 }

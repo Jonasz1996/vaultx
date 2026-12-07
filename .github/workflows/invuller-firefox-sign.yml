@@ -1,0 +1,44 @@
+# VaultX Invuller voor Firefox laten ondertekenen door Mozilla ("unlisted": niet openbaar op
+# addons.mozilla.org, enkel een handtekening). Gewone Firefox en Zen installeren enkel ondertekende
+# extensies blijvend. Met de hand te starten (Actions > Invuller ondertekenen voor Firefox > Run).
+#
+# Nodig: een API-sleutel van addons.mozilla.org (Tools > Manage API Keys) als repository-secrets
+# AMO_JWT_ISSUER en AMO_JWT_SECRET. Elke versie kan maar één keer ondertekend worden: verhoog
+# "version" in extension/manifest.json voor een nieuwe.
+#
+# Het resultaat (artefact vaultx-invuller-firefox-ondertekend) laad je op in VaultX:
+# Browserextensies > Ondertekende Firefox-versie. Daarna installeert elke Firefox-browser de
+# extensie met één klik vanuit VaultX.
+name: Invuller ondertekenen voor Firefox
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sign:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - name: Inpakken (zelfde pakket als de downloads in VaultX)
+        run: node extension/build.mjs dist-extensie --unpacked
+      - name: Ondertekenen (unlisted)
+        env:
+          WEB_EXT_API_KEY: ${{ secrets.AMO_JWT_ISSUER }}
+          WEB_EXT_API_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+        run: |
+          if [ -z "$WEB_EXT_API_KEY" ] || [ -z "$WEB_EXT_API_SECRET" ]; then
+            echo "::error::Zet eerst de secrets AMO_JWT_ISSUER en AMO_JWT_SECRET (API-sleutel van addons.mozilla.org)."
+            exit 1
+          fi
+          npx --yes web-ext@10 sign --channel=unlisted --source-dir dist-extensie/firefox --artifacts-dir signed --approval-timeout 900000
+      - uses: actions/upload-artifact@v7
+        with:
+          name: vaultx-invuller-firefox-ondertekend
+          path: signed/*.xpi
+          if-no-files-found: error

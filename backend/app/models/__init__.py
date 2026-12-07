@@ -3,6 +3,7 @@ from app.models.account_reset import AccountResetRequest
 from app.models.api_key import ApiKey
 from app.models.audit import AuditCheckpoint, AuditLog
 from app.models.base import Base
+from app.models.browser_extension import BrowserExtensionPackage
 from app.models.browser_profile import BrowserProfileVersion
 from app.models.catalog import (
     Application,
@@ -89,6 +90,7 @@ __all__ = [
     "SsoAppSetting",
     "SsoAutofillAccount",
     "BrowserProfileVersion",
+    "BrowserExtensionPackage",
     "SsoStatus",
     "Team",
     "TeamRole",
