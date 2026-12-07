@@ -46,7 +46,8 @@
       if (!ALGOS[algorithm]) return null;
       Object.assign(cfg, { digits, period, algorithm });
     } else if (/^steam:\/\//i.test(s)) {
-      return null; // Steam Guard gebruikt letters, geen gewone TOTP
+      // Steam Guard: 5 tekens uit een eigen alfabet, zoals de Bitwarden-apps.
+      Object.assign(cfg, { secret: s.slice(8), digits: 5, steam: true });
     }
     try {
       cfg.key = base32Decode(cfg.secret);
@@ -56,7 +57,9 @@
     return cfg;
   }
 
-  async function hotp(key, counter, digits, algorithm) {
+  const STEAM_CHARS = "23456789BCDFGHJKMNPQRTVWXY";
+
+  async function hotp(key, counter, digits, algorithm, steam = false) {
     const msg = new Uint8Array(8);
     let c = counter;
     for (let i = 7; i >= 0; i--) {
@@ -67,7 +70,15 @@
     const k = await subtle.importKey("raw", key, { name: "HMAC", hash: ALGOS[algorithm] }, false, ["sign"]);
     const h = new Uint8Array(await subtle.sign("HMAC", k, msg));
     const o = h[h.length - 1] & 0x0f;
-    const bin = ((h[o] & 0x7f) << 24) | (h[o + 1] << 16) | (h[o + 2] << 8) | h[o + 3];
+    let bin = ((h[o] & 0x7f) << 24) | (h[o + 1] << 16) | (h[o + 2] << 8) | h[o + 3];
+    if (steam) {
+      let out = "";
+      for (let i = 0; i < 5; i++) {
+        out += STEAM_CHARS[bin % STEAM_CHARS.length];
+        bin = Math.floor(bin / STEAM_CHARS.length);
+      }
+      return out;
+    }
     return String(bin % 10 ** digits).padStart(digits, "0");
   }
 
@@ -76,9 +87,9 @@
     const cfg = parseTotp(raw);
     if (!cfg) return null;
     const step = Math.floor(now / 1000 / cfg.period);
-    const code = await hotp(cfg.key, step, cfg.digits, cfg.algorithm);
+    const code = await hotp(cfg.key, step, cfg.digits, cfg.algorithm, cfg.steam === true);
     const remaining = cfg.period - (Math.floor(now / 1000) % cfg.period);
-    return { code, remaining, digits: cfg.digits };
+    return { code, remaining, digits: cfg.digits, period: cfg.period };
   }
 
   const api = { base32Decode, parseTotp, hotp, totpCode };

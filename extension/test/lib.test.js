@@ -58,7 +58,9 @@ test("TOTP volgens RFC 6238 (SHA1, SHA256, SHA512)", async () => {
   }
   assert.equal((await totpCode("JBSWY3DPEHPK3PXP", 0)).code.length, 6);
   assert.equal(parseTotp("otpauth://hotp/x?secret=JBSWY3DPEHPK3PXP"), null);
-  assert.equal(parseTotp("steam://ABC"), null);
+  // Steam Guard: 5 tekens uit het Steam-alfabet (zoals de Bitwarden-apps en de webkluis).
+  assert.equal(parseTotp("steam://JBSWY3DPEHPK3PXP").digits, 5);
+  assert.match((await totpCode("steam://JBSWY3DPEHPK3PXP", 0)).code, /^[23456789BCDFGHJKMNPQRTVWXY]{5}$/);
   assert.equal(parseTotp("geen geheim!"), null);
 });
 

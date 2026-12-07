@@ -81,7 +81,9 @@ extensie toont dat in het popupvenster.
 Voor een browser die je zelf uitrolt (zoals de latere media-plugin **Browser**, een Chromium in
 een container) kan een beheerder de extensie vooraf instellen. De sleutels staan in
 `extension/managed_schema.json`: `server`, `email`, `autofill`, `autoEnter`, `notices`,
-`profileSync`. Wat een policy zet, ligt vast in het popupvenster.
+`profileSync`, en vanaf 0.6.0 `language`, `theme`, `lockAfter`, `lockAction`, `clearClipboard`,
+`showIcons`, `showCardsOnTab`, `showIdentitiesOnTab`. Wat een policy zet, ligt vast in het
+popupvenster.
 
 Chromium/Chrome/Edge op Linux, bv. `/etc/chromium/policies/managed/vaultx.json`
 (Chrome: `/etc/opt/chrome/policies/managed/`, Edge: `/etc/opt/edge/policies/managed/`):

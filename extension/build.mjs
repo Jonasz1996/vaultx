@@ -17,6 +17,7 @@
 //   firefox   background.scripts (Firefox kent geen service worker voor extensies); gecko-id,
 //             strict_min_version 140 en data_collection_permissions (verplicht op AMO sinds
 //             november 2025); geen storage.managed_schema (Firefox leest policies.json, 3rdparty)
+//             en geen permissie offscreen (enkel Chromium)
 //
 // Geen npm-pakketten nodig: de zip schrijven we zelf (zlib), met vaste datums, zodat dezelfde
 // bron altijd dezelfde bestanden (en sha256) geeft.
@@ -54,6 +55,9 @@ export function manifests(base) {
   const firefox = structuredClone(base);
   firefox.background = { scripts: base.background.scripts };
   delete firefox.storage;
+  // Offscreen-documenten (klembord vanuit de service worker) kent enkel Chromium; Firefox schrijft
+  // het klembord vanuit zijn achtergrondpagina.
+  firefox.permissions = base.permissions.filter((p) => p !== "offscreen");
   firefox.browser_specific_settings = {
     gecko: {
       id: base.browser_specific_settings.gecko.id,
