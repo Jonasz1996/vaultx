@@ -205,6 +205,34 @@ class AuthentikClient:
     async def create_application(self, body: dict[str, Any]) -> dict[str, Any]:
         return await self._request("POST", "/core/applications/", json=body)
 
+    async def applications(self) -> list[dict[str, Any]]:
+        return await self._list("/core/applications/")
+
+    async def update_application(self, slug: str, body: dict[str, Any]) -> dict[str, Any]:
+        return await self._request("PATCH", f"/core/applications/{slug}/", json=body)
+
+    async def providers_of(self, kind: str) -> list[dict[str, Any]]:
+        """Providers van één soort (oauth2, saml, proxy, ldap). Kent deze Authentik de soort niet
+        (404), dan een lege lijst."""
+        try:
+            return await self._list(f"/providers/{kind}/")
+        except AuthentikError as exc:
+            if exc.status == 404:
+                return []
+            raise
+
+    async def update_provider(self, kind: str, pk: int, body: dict[str, Any]) -> dict[str, Any]:
+        return await self._request("PATCH", f"/providers/{kind}/{pk}/", json=body)
+
+    async def bindings(self) -> list[dict[str, Any]]:
+        return await self._list("/policies/bindings/")
+
+    async def delete_binding(self, pk: str) -> None:
+        await self._request("DELETE", f"/policies/bindings/{pk}/")
+
+    async def all_groups(self) -> list[dict[str, Any]]:
+        return await self._list("/core/groups/", {"include_users": "false"})
+
     async def delete_application(self, slug: str) -> None:
         await self._request("DELETE", f"/core/applications/{slug}/")
 

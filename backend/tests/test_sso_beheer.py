@@ -107,3 +107,147 @@ async def test_member_cannot_set_slug_but_plugin_off_hides_everything(admin, mak
     assert r.status_code == 200, r.text
     assert (await admin.get("/api/v1/sso-beheer")).status_code == 404
     assert (await admin.get("/api/vaultx/autofill-accounts", headers=h)).json() == {"accounts": []}
+
+
+# ---------------------------------------------------------------- echte stand uit Authentik (7/12)
+
+import httpx  # noqa: E402
+
+from app.services import sso_live, sso_plugins  # noqa: E402
+
+
+def _authentik_like_jonas(fake: FakeAuthentik) -> None:
+    """Zoals in zijn SSO-documentatie: met de hand gemaakt in Authentik, niet via VaultX."""
+    pve = fake.add_oauth2_provider(
+        {
+            "name": "proxmoxve",
+            "client_type": "confidential",
+            "redirect_uris": [{"matching_mode": "strict", "url": "https://pve.jbogaert.be:8006"}],
+        }
+    )
+    fake.add_app("proxmoxve", pve["pk"], name="Proxmox VE", launch="https://pve.jbogaert.be:8006")
+    opn = fake.add_oauth2_provider(
+        {
+            "name": "opnsense-fw2",
+            "client_type": "public",
+            "redirect_uris": [
+                {
+                    "matching_mode": "strict",
+                    "url": "https://firewall2.jbogaert.be/authentik-sso/callback.php",
+                },
+                {"matching_mode": "strict", "url": "https://192.168.10.3/authentik-sso/callback.php"},
+            ],
+        }
+    )
+    fake.add_app("opnsense-fw2", opn["pk"], name="OPNsense fw2")
+    g = fake.add_group("firewall-admins")
+    fake.bind("opnsense-fw2", group=g["pk"])
+    saml = fake.add_saml_provider("zabbixsaml", "https://zabbix.jbogaert.be/index_sso.php?acs")
+    fake.add_app("zabbixsaml", saml["pk"], name="Zabbix")
+
+
+def _http(request: httpx.Request) -> httpx.Response:
+    url = str(request.url)
+    if url.endswith("/.well-known/openid-configuration"):
+        return httpx.Response(200, json={"issuer": url})
+    if "/application/saml/" in url:
+        return httpx.Response(404)
+    if request.url.host == "firewall2.jbogaert.be" and request.url.path == "/authentik-sso/login.php":
+        return httpx.Response(302, headers={"location": "https://auth/application/o/authorize/?x=1"})
+    if request.url.host == "firewall2.jbogaert.be":
+        return httpx.Response(200, text='<form><input type="password" name="passwordfld"></form>')
+    return httpx.Response(200, text="ok")
+
+
+async def test_live_state_from_authentik_matches_catalog_and_lists_the_rest(
+    admin, fake_authentik, monkeypatch
+):
+    await _setup(admin, fake_authentik)
+    _authentik_like_jonas(fake_authentik)
+    monkeypatch.setattr(sso_live, "HTTP_TRANSPORT", httpx.MockTransport(_http))
+    monkeypatch.setattr(sso_plugins, "HTTP_TRANSPORT", httpx.MockTransport(_http))
+
+    data = (await admin.get("/api/v1/sso-beheer")).json()
+    assert data["authentik_live"] is True and data["authentik_error"] is None
+    rows = {i["name"]: i for i in data["items"]}
+    # Proxmox uit de catalogus is gekoppeld op host: SSO volgens Authentik.
+    pve = rows["Proxmox"]
+    assert pve["source"] == "catalogus" and pve["sso"]
+    assert pve["method"]["label"] == "OIDC" and pve["authentik"]["slug"] == "proxmoxve"
+    assert [a["slug"] for a in pve["authentik_apps"]] == ["proxmoxve"]
+    # Apps die enkel in Authentik staan, staan er ook in.
+    assert rows["OPNsense fw2"]["source"] == "authentik" and rows["OPNsense fw2"]["application_id"] is None
+    assert rows["OPNsense fw2"]["authentik_apps"][0]["groups"] == ["firewall-admins"]
+    assert rows["Zabbix"]["method"]["label"] == "SAML"
+    assert not rows["NPM"]["sso"]
+    # De OPNsense-knop herkend aan de redirect URI, op twee adressen, nog niet geregistreerd.
+    det = data["detected_plugins"]
+    assert {(d["plugin_key"], d["host"], d["registered"]) for d in det} == {
+        ("opnsense-authentik", "firewall2.jbogaert.be", False),
+        ("opnsense-authentik", "192.168.10.3", False),
+    }
+    assert det[0]["client_id"] == "client-" + str(fake_authentik.applications["opnsense-fw2"]["provider"])
+
+    # Werkt het?
+    r = await admin.post_json("/api/v1/sso-beheer/check", {})
+    assert r.status_code == 200, r.text
+    res = {x["slug"]: x for x in r.json()["results"]}
+    assert res["proxmoxve"]["status"] == "let_op"  # geen groep gekoppeld
+    assert res["opnsense-fw2"]["status"] == "ok"
+    assert res["zabbixsaml"]["status"] == "fout"
+
+    # Registreren als al geïnstalleerd: VaultX controleert meteen de loginpagina.
+    r = await admin.post_json(
+        "/api/v1/sso-plugins/targets",
+        {
+            "plugin_key": "opnsense-authentik",
+            "name": "firewall2",
+            "host": "firewall2.jbogaert.be",
+            "web_url": "https://firewall2.jbogaert.be",
+            "settings": {
+                "client_id": "opnsense-fw2",
+                "user_map": "jonas=Jonas",
+                "issuer": "https://authentik.jbogaert.be/application/o/opnsense-fw2/",
+            },
+            "already_installed": True,
+        },
+    )
+    assert r.status_code == 201, r.text
+    assert r.json()["status"] == "verouderd"  # werkt, versie onbekend tot VaultX zelf uitrolt
+    det = (await admin.get("/api/v1/sso-beheer")).json()["detected_plugins"]
+    assert {d["host"]: d["registered"] for d in det} == {"firewall2.jbogaert.be": True, "192.168.10.3": False}
+
+
+async def test_change_settings_in_authentik_with_preview(admin, fake_authentik):
+    await _setup(admin, fake_authentik)
+    _authentik_like_jonas(fake_authentik)
+    fake_authentik.add_group("pve-admins")
+    url = "/api/v1/sso-beheer/authentik/proxmoxve"
+    change = {
+        "redirect_uris": ["https://pve.jbogaert.be:8006", "https://192.168.10.10:8006"],
+        "groups": ["pve-admins"],
+    }
+    r = await admin.post_json(url + "/preview", change)
+    assert r.status_code == 200, r.text
+    assert r.json()["applied"] is False
+    assert r.json()["steps"] == [
+        "Redirect URI's: + https://192.168.10.10:8006",
+        "Groep pve-admins toegang geven",
+    ]
+    pk = fake_authentik.applications["proxmoxve"]["provider"]
+    assert len(fake_authentik.providers[pk]["redirect_uris"]) == 1  # dry-run wijzigt niets
+
+    r = await _put_json(admin, url, change)
+    assert r.status_code == 200 and r.json()["applied"], r.text
+    assert [u["url"] for u in fake_authentik.providers[pk]["redirect_uris"]] == change["redirect_uris"]
+    assert fake_authentik.bindings_for("proxmoxve")
+
+    # Geen groep meer = iedereen: geweigerd. Onbekende groep: geweigerd. Geen redirect URI: geweigerd.
+    for body, text in (
+        ({"groups": []}, "minstens één groep"),
+        ({"groups": ["bestaat-niet"]}, "bestaat niet"),
+        ({"redirect_uris": []}, "minstens één redirect"),
+        ({"external_host": "https://x"}, "forward-auth"),
+    ):
+        r = await admin.post_json(url + "/preview", body)
+        assert r.status_code == 422 and text in r.text, (body, r.text)

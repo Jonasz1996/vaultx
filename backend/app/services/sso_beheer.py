@@ -24,8 +24,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app import plugins
 from app.core.config import Settings
-from app.core.errors import InvalidOperationError, NotFoundError
+from app.core.errors import InvalidOperationError, NotFoundError, PermissionDeniedError
 from app.models import (
     Application,
     AppLogin,
@@ -36,8 +37,20 @@ from app.models import (
     VaultCipher,
 )
 from app.repositories import ApplicationRepository, MembershipRepository, OrganizationRepository
+from app.services.app_login import AppLoginService
 from app.services.audit import AuditService
+from app.services.authentik_client import AuthentikError
 from app.services.principal import Principal
+from app.services.sso_live import (
+    METHOD_LABELS,
+    LiveApp,
+    LiveChange,
+    apply_change,
+    check_all,
+    host_of,
+    plan_change,
+    read_state,
+)
 from app.services.sso_migration import SsoMigrationService
 from app.services.sso_recipes import live_hosts
 
@@ -121,6 +134,99 @@ class SsoBeheerService:
             return None
         return f"{base.rstrip('/')}/if/admin/#/core/applications/{slug}"
 
+    # ------------------------------------------------------------ Authentik (echte stand)
+
+    def _authentik(self) -> Any:
+        factory = self.migration.authentik_factory
+        if factory is None:
+            factory = AppLoginService(self.db, self.settings)._default_authentik
+        return factory()
+
+    @property
+    def authentik_on(self) -> bool:
+        return plugins.is_enabled("authentik", self.settings) and self.settings.authentik_api_enabled
+
+    async def live(self) -> tuple[list[LiveApp], str | None]:
+        if not self.authentik_on:
+            return [], None
+        try:
+            async with self._authentik() as client:
+                return await read_state(client), None
+        except AuthentikError as exc:
+            return [], exc.message
+
+    @staticmethod
+    def _match(rows: list[dict[str, Any]], live: list[LiveApp]) -> dict[int, list[LiveApp]]:
+        """Authentik-apps bij catalogus-apps: eerst op slug, dan op host. Rest = enkel in Authentik."""
+        out: dict[int, list[LiveApp]] = {}
+        rest: list[LiveApp] = []
+        slugs = {s: i for i, r in enumerate(rows) for s in r.pop("_slugs")}
+        hosts: dict[str, int] = {}
+        for i, r in enumerate(rows):
+            for h in r["hosts"]:
+                hosts.setdefault(h.split(":", 1)[0], i)
+            if (h := host_of(r.get("url"))) is not None:
+                hosts.setdefault(h, i)
+        for a in live:
+            if a.slug in slugs:
+                out.setdefault(slugs[a.slug], []).append(a)
+            else:
+                rest.append(a)
+        unmatched = []
+        for a in rest:
+            hit = next((hosts[h] for h in sorted(a.hosts) if h in hosts), None)
+            if hit is None:
+                unmatched.append(a)
+            else:
+                out.setdefault(hit, []).append(a)
+        out[-1] = unmatched
+        return out
+
+    def _live_only(self, a: LiveApp) -> dict[str, Any]:
+        base = self.settings.authentik_public_base.rstrip("/")
+        method = a.method or "local"
+        return {
+            "application_id": None,
+            "organization_id": None,
+            "source": "authentik",
+            "name": a.name,
+            "url": a.launch_url,
+            "kind_label": None,
+            "hosts": sorted(a.hosts),
+            "stale": False,
+            "cluster": [],
+            "sso": a.provider_pk is not None,
+            "method": {
+                "current": method,
+                "label": METHOD_LABELS.get(method, "geen provider"),
+                "detail": "Uit Authentik (niet in de catalogus van VaultX)",
+                "target": method,
+                "status": "sso_active" if a.provider_pk is not None else "local",
+                "double_login": [],
+                "upgrade_pending": False,
+            },
+            "authentik": {
+                "slug": a.slug,
+                "source": "authentik",
+                "vaultx_slug": None,
+                "url": self._authentik_link(a.slug),
+            },
+            "autofill": {"cipher_id": None, "present": False, "set_at": None},
+            "breakglass": {
+                "username": None,
+                "suggested_username": None,
+                "hint": None,
+                "cipher_id": None,
+                "present": False,
+                "set_at": None,
+                "tested_at": None,
+                "owner_id": None,
+            },
+            "sso_plugins": [],
+            "notes": None,
+            "authentik_apps": [a.out(base)],
+        }
+
     async def overview(self, p: Principal, organization_id: UUID | None = None) -> dict[str, Any]:
         data = await self.migration.list(p, organization_id)
         rows = data["items"]
@@ -130,10 +236,9 @@ class SsoBeheerService:
         settings = await self._settings(ids)
         logins = await self._logins(ids)
         autofill = await self._autofill(p.user.id, ids)
-        live = await self._live_ciphers(p.user.id, [a.cipher_id for a in autofill.values()])
+        cipher_live = await self._live_ciphers(p.user.id, [a.cipher_id for a in autofill.values()])
         targets = await self._plugin_targets(all_ids)
-        items = []
-        counts = {"sso": 0, "lokaal": 0, "autofill": 0, "zonder_autofill": 0, "zonder_noodlogin": 0}
+        items: list[dict[str, Any]] = []
         for r in rows:
             app_id = r["application_id"]
             s = settings.get(app_id)
@@ -146,64 +251,150 @@ class SsoBeheerService:
             members = [app_id] + [c["application_id"] for c in r["cluster"]]
             plugin_rows = [t for aid in members for t in targets.get(aid, [])]
             app = apps.get(app_id)
-            item = {
-                "application_id": app_id,
-                "organization_id": r["organization_id"],
-                "name": r["name"],
-                "url": r["url"],
-                "kind_label": r["kind_label"],
-                "hosts": app_hosts(app) if app else r["hosts"],
-                "stale": r["stale"],
-                "cluster": [c["name"] for c in r["cluster"]],
-                "sso": bool(sso),
-                "method": {
-                    "current": r["current_method"],
-                    "label": r["current_label"],
-                    "detail": r["current_detail"],
-                    "target": r["target_method"],
-                    "status": r["status"],
-                    "double_login": r["double_login"],
-                    "upgrade_pending": r["upgrade_pending"],
-                },
-                "authentik": {
-                    "slug": slug,
-                    "source": "handmatig" if s and s.authentik_slug else ("vaultx" if vx_slug else None),
-                    "vaultx_slug": vx_slug,
-                    "url": self._authentik_link(slug),
-                },
-                "autofill": {
-                    "cipher_id": af.cipher_id if af else None,
-                    "present": bool(af and af.cipher_id in live),
-                    "set_at": af.updated_at if af else None,
-                },
-                "breakglass": r["breakglass"],
-                "sso_plugins": [
-                    {
-                        "id": t.id,
-                        "name": t.name,
-                        "plugin_key": t.plugin_key,
-                        "status": t.status,
-                        "version": t.installed_version,
-                    }
-                    for t in plugin_rows
-                ],
-                "notes": s.notes if s else None,
-            }
-            items.append(item)
-            if r["stale"]:
+            items.append(
+                {
+                    "application_id": app_id,
+                    "organization_id": r["organization_id"],
+                    "source": "catalogus",
+                    "name": r["name"],
+                    "url": r["url"],
+                    "kind_label": r["kind_label"],
+                    "hosts": app_hosts(app) if app else r["hosts"],
+                    "stale": r["stale"],
+                    "cluster": [c["name"] for c in r["cluster"]],
+                    "sso": bool(sso),
+                    "method": {
+                        "current": r["current_method"],
+                        "label": r["current_label"],
+                        "detail": r["current_detail"],
+                        "target": r["target_method"],
+                        "status": r["status"],
+                        "double_login": r["double_login"],
+                        "upgrade_pending": r["upgrade_pending"],
+                    },
+                    "authentik": {
+                        "slug": slug,
+                        "source": "handmatig" if s and s.authentik_slug else ("vaultx" if vx_slug else None),
+                        "vaultx_slug": vx_slug,
+                        "url": self._authentik_link(slug),
+                    },
+                    "autofill": {
+                        "cipher_id": af.cipher_id if af else None,
+                        "present": bool(af and af.cipher_id in cipher_live),
+                        "set_at": af.updated_at if af else None,
+                    },
+                    "breakglass": r["breakglass"],
+                    "sso_plugins": [
+                        {
+                            "id": t.id,
+                            "name": t.name,
+                            "plugin_key": t.plugin_key,
+                            "status": t.status,
+                            "version": t.installed_version,
+                        }
+                        for t in plugin_rows
+                    ],
+                    "notes": s.notes if s else None,
+                    "authentik_apps": [],
+                    "_slugs": [x for x in (s.authentik_slug if s else None, vx_slug) if x],
+                }
+            )
+
+        live, live_error = await self.live()
+        matched = self._match(items, live)
+        base = self.settings.authentik_public_base.rstrip("/")
+        for i, item in enumerate(items):
+            found = matched.get(i, [])
+            item["authentik_apps"] = [a.out(base) for a in found]
+            if not found:
+                continue
+            item["sso"] = True
+            if item["method"]["current"] == "local":
+                labels = sorted({METHOD_LABELS.get(a.method or "", "geen provider") for a in found})
+                item["method"]["label"] = " + ".join(labels)
+                item["method"]["detail"] = "Volgens Authentik"
+            if not item["authentik"]["slug"]:
+                item["authentik"] = {
+                    "slug": found[0].slug,
+                    "source": "authentik",
+                    "vaultx_slug": None,
+                    "url": self._authentik_link(found[0].slug),
+                }
+        items += [self._live_only(a) for a in matched.get(-1, [])]
+
+        counts = {"sso": 0, "lokaal": 0, "autofill": 0, "zonder_autofill": 0, "zonder_noodlogin": 0}
+        for item in items:
+            if item["stale"]:
                 continue
             counts["sso" if item["sso"] else "lokaal"] += 1
             if item["autofill"]["present"]:
                 counts["autofill"] += 1
             elif not item["sso"]:
                 counts["zonder_autofill"] += 1
-            if item["sso"] and not (r["breakglass"]["cipher_id"] and r["breakglass"]["present"]):
+            b = item["breakglass"]
+            if item["sso"] and not (b["cipher_id"] and b["present"]):
                 counts["zonder_noodlogin"] += 1
         return {
             "authentik_url": data["authentik_url"],
+            "authentik_live": self.authentik_on,
+            "authentik_error": live_error,
             "counts": counts,
             "items": items,
+            "detected_plugins": await self._detected(live),
         }
+
+    async def _detected(self, live: list[LiveApp]) -> list[dict[str, Any]]:
+        """SSO-plugins die volgens Authentik al op een toestel staan, met of ze geregistreerd zijn."""
+        hits = [{**h, "slug": a.slug} for a in live for h in a.plugins]
+        if not hits:
+            return []
+        targets = list(await self.db.scalars(select(SsoPluginTarget)))
+        for h in hits:
+            h["registered"] = any(
+                t.plugin_key == h["plugin_key"]
+                and h["host"] in (t.host.lower(), host_of(t.web_url))
+                and t.status != "verwijderd"
+                for t in targets
+            )
+        return hits
+
+    # ------------------------------------------------------------ werkt het, aanpassen in Authentik
+
+    def _admin(self, p: Principal) -> None:
+        if not p.is_admin:
+            raise PermissionDeniedError("Enkel een instantiebeheerder leest of wijzigt Authentik hier")
+
+    async def check(self, p: Principal) -> dict[str, Any]:
+        self._admin(p)
+        live, error = await self.live()
+        if error:
+            return {"error": error, "results": []}
+        base = self.settings.authentik_public_base.rstrip("/")
+        return {"error": None, "results": await check_all(live, base)}
+
+    async def change_authentik(
+        self, p: Principal, slug: str, change: LiveChange, *, apply: bool
+    ) -> dict[str, Any]:
+        self._admin(p)
+        if not self.authentik_on:
+            raise InvalidOperationError("Authentik is niet ingesteld (Integraties) of de plugin staat uit")
+        try:
+            async with self._authentik() as client:
+                live = await read_state(client)
+                app, steps, actions = await plan_change(client, live, slug, change)
+                if apply and actions:
+                    await apply_change(client, app, actions)
+        except AuthentikError as exc:
+            raise InvalidOperationError(exc.message) from exc
+        if apply and actions:
+            await self.audit.record(
+                "sso_beheer.authentik",
+                p.actor,
+                target_type="authentik_application",
+                details={"slug": slug, "wijzigingen": steps},
+            )
+            await self.db.commit()
+        return {"slug": slug, "steps": steps, "applied": apply and bool(actions)}
 
     # ------------------------------------------------------------ instellen
 

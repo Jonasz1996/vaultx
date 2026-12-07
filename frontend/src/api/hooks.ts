@@ -39,20 +39,20 @@ export function usePlugins() {
 }
 
 /** Menu-pad naar plugin; een pad zonder plugin hoort bij de kern. */
-export const PAGE_PLUGIN: Record<string, string> = {
+export const PAGE_PLUGIN: Record<string, string | string[]> = {
   "/notes": "notities",
   "/links": "links",
   "/catalog": "npm",
   "/npm": "npm",
-  "/sso": "sso-migratie",
-  "/sso-beheer": "sso-beheer",
-  "/sso-plugins": "sso-plugins",
+  // Menu SSO: zichtbaar zolang één van zijn tabs aan staat.
+  "/sso": ["sso-beheer", "sso-migratie", "sso-plugins"],
   "/toegang": "authentik",
   "/mijn-apps": "authentik",
   "/config-exports": "config-backup",
 };
 
-export function pluginOn(enabled: string[] | undefined, key: string | undefined): boolean {
+export function pluginOn(enabled: string[] | undefined, key: string | string[] | undefined): boolean {
+  if (Array.isArray(key)) return key.some((k) => pluginOn(enabled, k));
   return !key || !enabled || enabled.includes(key);
 }
 

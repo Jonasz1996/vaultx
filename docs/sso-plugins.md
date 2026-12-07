@@ -2,7 +2,7 @@
 
 Sommige apps hebben geen eigen OIDC- of LDAP-login die genoeg is, of je wil er een knop
 *Inloggen met Authentik* bij. Daarvoor schrijf je een klein script of een plugin voor die app.
-VaultX houdt die bij (register met versies) en rolt ze uit via SSH (menu **SSO-plugins**,
+VaultX houdt die bij (register met versies) en rolt ze uit via SSH (menu **SSO** > tab **SSO-plugins**,
 enkel voor instantiebeheerders; plugin *SSO-plugins* bij *Instellingen > Plugins*).
 
 De eerste plugin: **OPNsense: knop Inloggen met Authentik** (bron: aiverslag
@@ -124,3 +124,11 @@ VaultX is het register en rolt zelf uit via SSH: zo werkt het standalone, ook zo
 en blijft het wachtwoord bij jou. ClusterForge rolt VaultX zelf uit; als ClusterForge later ook
 SSO-plugins wil plaatsen, kan het dezelfde map uit de VaultX-repo gebruiken met hetzelfde
 `vaultx-install.sh`.
+
+## Al geïnstalleerd? Gevonden in Authentik
+
+Staat een plugin al op een toestel (met de hand geïnstalleerd), dan herkent VaultX dat aan de
+redirect URI in Authentik (bv. `https://firewall2.example/authentik-sso/callback.php`). Onder
+**Gevonden in Authentik** klik je *Registreren*: het formulier staat ingevuld en "De plugin staat al op
+dit toestel" is aangevinkt. VaultX installeert dan niets, controleert meteen de loginpagina en de knop
+(zonder SSH) en zet de versie op *onbekend*; een uitrol vanuit VaultX zet de echte versie.

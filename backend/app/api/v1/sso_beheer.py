@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 from app.api.deps import CurrentPrincipal, DbSession, SettingsDep
 from app.api.v1.sso_migration import SsoDep
 from app.services.sso_beheer import SsoBeheerService
+from app.services.sso_live import LiveChange
 
 router = APIRouter(tags=["sso-beheer"])
 
@@ -39,6 +40,47 @@ class AutofillIn(BaseModel):
 )
 async def overview(p: CurrentPrincipal, svc: BeheerDep, organization_id: UUID | None = None):
     return await svc.overview(p, organization_id)
+
+
+class LiveChangeIn(BaseModel):
+    """Leeg (null) = niet aanpassen."""
+
+    launch_url: str | None = Field(default=None, max_length=2048)
+    redirect_uris: list[str] | None = Field(default=None, max_length=50)
+    external_host: str | None = Field(default=None, max_length=2048)
+    groups: list[str] | None = Field(default=None, max_length=50)
+
+    def change(self) -> LiveChange:
+        return LiveChange(
+            launch_url=self.launch_url,
+            redirect_uris=self.redirect_uris,
+            external_host=self.external_host,
+            groups=self.groups,
+        )
+
+
+@router.post(
+    "/sso-beheer/check",
+    summary="Werkt de SSO? Per Authentik-app: provider, discovery/metadata, outpost, groep, app bereikbaar",
+)
+async def check(p: CurrentPrincipal, svc: BeheerDep):
+    return await svc.check(p)
+
+
+@router.post(
+    "/sso-beheer/authentik/{slug}/preview",
+    summary="Dry-run: wat VaultX in Authentik zou aanpassen voor deze app (wijzigt niets)",
+)
+async def preview_authentik(slug: str, data: LiveChangeIn, p: CurrentPrincipal, svc: BeheerDep):
+    return await svc.change_authentik(p, slug, data.change(), apply=False)
+
+
+@router.put(
+    "/sso-beheer/authentik/{slug}",
+    summary="In Authentik aanpassen: adres, redirect URI's, external host, groepen (de app zelf niet)",
+)
+async def change_authentik(slug: str, data: LiveChangeIn, p: CurrentPrincipal, svc: BeheerDep):
+    return await svc.change_authentik(p, slug, data.change(), apply=True)
 
 
 @router.put(base, summary="Authentik-app (slug) en notitie bij een app vastleggen")
