@@ -20,7 +20,11 @@ Is Authentik gekoppeld (Instellingen > Integraties, plugin `authentik` aan), dan
 bij elke keer openen alle **applicaties en providers in Authentik**, ook die je met de hand maakte
 (bv. `proxmoxve`, `pbsoidc`, `zabbixsaml`, `truecommandsaml`, `opnsense-fw2`): methode (OIDC, SAML,
 LDAP, forward-auth), redirect URI's, external host, client-id (nooit het secret) en de groepen met
-toegang. VaultX koppelt ze aan de apps uit de catalogus op slug (wat je bij *Instellen* invulde of wat
+toegang. VaultX vraagt de volledige lijst (`superuser_full_list`); toont Authentik toch niet elke
+applicatie aan het token (apps enkel voor een groep zoals `homeassistant-admins`), dan komen ze uit de
+providers (`assigned_application_slug`), zodat elke app met een provider erin staat. Mist het token een
+leesrecht, dan valt enkel dat stuk weg en staat bovenaan welk (bv. *Policy bindings lezen*: groepen
+onbekend). VaultX koppelt ze aan de apps uit de catalogus op slug (wat je bij *Instellen* invulde of wat
 VaultX zelf aanmaakte) en anders op host. Apps die enkel in Authentik staan, staan er ook in (*enkel in
 Authentik*); met *Instellen* > *In de catalogus zetten* krijgen ze een autofill-account en noodlogin.
 

@@ -15,6 +15,7 @@ export interface LiveApp {
   redirect_uris: string[];
   external_host: string | null;
   groups: string[];
+  groups_known: boolean;
   in_outpost: boolean | null;
   hosts: string[];
   admin_url: string | null;
@@ -78,6 +79,8 @@ export interface SsoBeheer {
   authentik_url: string | null;
   authentik_live: boolean;
   authentik_error: string | null;
+  authentik_warnings: string[];
+  authentik_counts: Record<string, number> | null;
   detected_plugins: DetectedPlugin[];
   counts: { sso: number; lokaal: number; autofill: number; zonder_autofill: number; zonder_noodlogin: number };
   items: SsoApp[];

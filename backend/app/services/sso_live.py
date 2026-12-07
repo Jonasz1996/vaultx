@@ -72,6 +72,8 @@ class LiveApp:
     bindings: list[dict[str, Any]] = field(default_factory=list)  # {pk, group}
     in_outpost: bool | None = None
     plugins: list[dict[str, Any]] = field(default_factory=list)
+    # False = de policy bindings waren niet te lezen: groepen onbekend.
+    groups_known: bool = True
 
     @property
     def method(self) -> str | None:
@@ -96,6 +98,7 @@ class LiveApp:
             "redirect_uris": self.redirect_uris,
             "external_host": self.external_host,
             "groups": self.groups,
+            "groups_known": self.groups_known,
             "in_outpost": self.in_outpost,
             "hosts": sorted(self.hosts),
             "admin_url": f"{public_base}/if/admin/#/core/applications/{self.slug}" if public_base else None,
@@ -125,21 +128,52 @@ def detect_plugins(app: LiveApp) -> list[dict[str, Any]]:
     return hits
 
 
-async def read_state(client: AuthentikClient) -> list[LiveApp]:
-    apps = await client.applications()
+@dataclass(slots=True)
+class LiveState:
+    apps: list[LiveApp]
+    warnings: list[str]
+    counts: dict[str, int]
+
+
+async def _try(warnings: list[str], what: str, coro: Any, default: Any) -> Any:
+    try:
+        return await coro
+    except AuthentikError as exc:
+        warnings.append(f"{what}: {exc.message}")
+        return default
+
+
+async def read_state_full(client: AuthentikClient) -> LiveState:
+    """Alle applicaties en providers. Elke lijst apart: mist het token één recht, dan valt enkel dat
+    stuk weg (met een waarschuwing). Een provider die aan een app hangt die de applicatielijst niet
+    toont (bv. door policy bindings), wordt toch een app via ``assigned_application_slug``."""
+    warnings: list[str] = []
+    apps = await _try(warnings, "Applicaties lezen", client.applications(), [])
     providers: dict[int, tuple[str, dict[str, Any]]] = {}
+    per_kind: dict[str, int] = {}
     for kind in KINDS:
-        for p in await client.providers_of(kind):
+        found = await _try(warnings, f"Providers ({kind}) lezen", client.providers_of(kind), [])
+        per_kind[kind] = len(found)
+        for p in found:
             if isinstance(p.get("pk"), int):
                 providers[p["pk"]] = (kind, p)
-    group_names = {g.get("pk"): g.get("name") for g in await client.all_groups()}
-    bindings = await client.bindings()
-    in_outpost: set[int] = set()
-    try:
-        for o in await client.outposts():
-            in_outpost.update(pk for pk in o.get("providers") or [] if isinstance(pk, int))
-    except AuthentikError:
+    groups = await _try(warnings, "Groepen lezen", client.all_groups(), [])
+    group_names = {g.get("pk"): g.get("name") for g in groups}
+    bindings = await _try(warnings, "Policy bindings lezen", client.bindings(), None)
+    outposts = await _try(warnings, "Outposts lezen", client.outposts(), None)
+    in_outpost: set[int] | None = None
+    if outposts is not None:
         in_outpost = set()
+        for o in outposts:
+            in_outpost.update(pk for pk in o.get("providers") or [] if isinstance(pk, int))
+
+    seen = {a.get("slug") for a in apps}
+    for pk, (_kind, p) in providers.items():
+        slug = p.get("assigned_application_slug")
+        if slug and slug not in seen:
+            apps.append({"slug": slug, "name": p.get("assigned_application_name") or slug, "provider": pk})
+            seen.add(slug)
+
     out: list[LiveApp] = []
     for a in apps:
         pk = a.get("provider")
@@ -147,7 +181,7 @@ async def read_state(client: AuthentikClient) -> list[LiveApp]:
         live = LiveApp(
             slug=a.get("slug", ""),
             name=a.get("name") or a.get("slug", ""),
-            pk=str(a.get("pk")),
+            pk=str(a.get("pk")) if a.get("pk") else "",
             launch_url=a.get("meta_launch_url") or a.get("launch_url") or None,
             provider_pk=pk if isinstance(pk, int) else None,
             kind=kind,
@@ -158,18 +192,28 @@ async def read_state(client: AuthentikClient) -> list[LiveApp]:
             external_host=prov.get("external_host") if kind == "proxy" else None,
             acs_url=prov.get("acs_url") if kind == "saml" else None,
         )
-        if kind in ("proxy", "ldap"):
+        if kind in ("proxy", "ldap") and in_outpost is not None:
             live.in_outpost = live.provider_pk in in_outpost
-        for b in bindings:
-            if b.get("target") != a.get("pk") or not b.get("group"):
-                continue
-            name = (b.get("group_obj") or {}).get("name") or group_names.get(b["group"]) or str(b["group"])
-            live.bindings.append({"pk": b.get("pk"), "group": name})
-            live.groups.append(name)
+        if bindings is None or not live.pk:
+            live.groups_known = False
+        else:
+            for b in bindings:
+                if b.get("target") != a.get("pk") or not b.get("group"):
+                    continue
+                obj_name = (b.get("group_obj") or {}).get("name")
+                name = obj_name or group_names.get(b["group"]) or str(b["group"])
+                live.bindings.append({"pk": b.get("pk"), "group": name})
+                live.groups.append(name)
         live.plugins = detect_plugins(live)
         out.append(live)
     out.sort(key=lambda x: x.name.lower())
-    return out
+    counts = {"applicaties": len(out), "providers": len(providers)}
+    counts.update({f"providers_{k}": v for k, v in per_kind.items()})
+    return LiveState(out, warnings, counts)
+
+
+async def read_state(client: AuthentikClient) -> list[LiveApp]:
+    return (await read_state_full(client)).apps
 
 
 # ---------------------------------------------------------------- werkt het?
@@ -214,12 +258,12 @@ async def check_app(app: LiveApp, public_base: str) -> dict[str, Any]:
                 add("ok", "SAML-metadata van Authentik antwoordt")
             else:
                 add("fout", f"SAML-metadata antwoordt niet ({err or f'HTTP {status}'})")
-        elif app.kind in ("proxy", "ldap"):
+        elif app.kind in ("proxy", "ldap") and app.in_outpost is not None:
             if app.in_outpost:
                 add("ok", "Provider zit in een outpost")
             else:
                 add("fout", "Provider zit in geen enkele outpost: de app is niet bereikbaar via Authentik")
-        if app.provider_pk is not None and not app.groups:
+        if app.provider_pk is not None and app.groups_known and not app.groups:
             add("let_op", "Geen groep gekoppeld: iedereen met een Authentik-account mag erin")
         target = app.launch_url or (f"https://{app.external_host}" if app.external_host else None)
         if not target and app.redirect_uris:
@@ -305,6 +349,11 @@ async def plan_change(
         if new.rstrip("/") != (app.external_host or "").rstrip("/"):
             steps.append(f"External host: {app.external_host} → {new}")
             actions.append(("external_host", new))
+    if change.groups is not None and (not app.pk or not app.groups_known):
+        raise InvalidOperationError(
+            "Groepen aanpassen kan hier niet: het Authentik-token van VaultX ziet de applicatie of haar "
+            "policy bindings niet (geef het token leesrechten, of pas de groep aan in Authentik)"
+        )
     if change.groups is not None:
         wanted = list(dict.fromkeys(g.strip() for g in change.groups if g.strip()))
         if app.groups and not wanted:

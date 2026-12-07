@@ -144,6 +144,24 @@ def _authentik_like_jonas(fake: FakeAuthentik) -> None:
     fake.bind("opnsense-fw2", group=g["pk"])
     saml = fake.add_saml_provider("zabbixsaml", "https://zabbix.jbogaert.be/index_sso.php?acs")
     fake.add_app("zabbixsaml", saml["pk"], name="Zabbix")
+    # Home Assistant (integratie sso_login): enkel voor de groep homeassistant-admins, dus voor het
+    # serviceaccount van VaultX verborgen in de gewone applicatielijst.
+    ha = fake.add_oauth2_provider(
+        {
+            "name": "home-assistant",
+            "client_type": "confidential",
+            "redirect_uris": [
+                {"matching_mode": "strict", "url": "https://ha.jbogaert.be/auth/oidc/callback"}
+            ],
+        }
+    )
+    fake.add_app("home-assistant", ha["pk"], name="Home Assistant", launch="https://ha.jbogaert.be")
+    fake.bind("home-assistant", group=fake.add_group("homeassistant-admins")["pk"])
+    fake.policy_hidden.add("home-assistant")
+    # TrueCommand: de lijst toont hem nooit (bv. token zonder rechten op die app), de provider wel.
+    tc = fake.add_saml_provider("truecommandsaml", "https://truecommand.jbogaert.be/saml/acs")
+    fake.add_app("truecommandsaml", tc["pk"], name="TrueCommand")
+    fake.list_hidden.add("truecommandsaml")
 
 
 def _http(request: httpx.Request) -> httpx.Response:
@@ -180,6 +198,12 @@ async def test_live_state_from_authentik_matches_catalog_and_lists_the_rest(
     assert rows["OPNsense fw2"]["authentik_apps"][0]["groups"] == ["firewall-admins"]
     assert rows["Zabbix"]["method"]["label"] == "SAML"
     assert not rows["NPM"]["sso"]
+    ha = rows["Home Assistant"]
+    assert ha["sso"] and ha["authentik_apps"][0]["groups"] == ["homeassistant-admins"]
+    assert ha["authentik_apps"][0]["launch_url"] == "https://ha.jbogaert.be"
+    tc = rows["TrueCommand"]["authentik_apps"][0]  # naam uit assigned_application_name van de provider
+    assert tc["method"] == "saml" and tc["groups_known"] is False
+    assert data["authentik_counts"]["applicaties"] == 5 and data["authentik_warnings"] == []
     # De OPNsense-knop herkend aan de redirect URI, op twee adressen, nog niet geregistreerd.
     det = data["detected_plugins"]
     assert {(d["plugin_key"], d["host"], d["registered"]) for d in det} == {
