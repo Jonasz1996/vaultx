@@ -26,6 +26,75 @@
     "profileSync": {
       "title": "VaultX-profiel: bladwijzers en instellingen syncen",
       "type": "boolean"
+    },
+    "language": {
+      "title": "Taal",
+      "description": "auto (taal van de browser), nl of en.",
+      "type": "string",
+      "enum": [
+        "auto",
+        "nl",
+        "en"
+      ]
+    },
+    "theme": {
+      "title": "Thema",
+      "type": "string",
+      "enum": [
+        "system",
+        "light",
+        "dark"
+      ]
+    },
+    "lockAfter": {
+      "title": "Vergrendelen na (minuten zonder activiteit)",
+      "description": "1, 5, 15, 30, 60, 240 of 720; -2 = als de computer vergrendelt, -1 = als de browser sluit.",
+      "type": "integer",
+      "enum": [
+        1,
+        5,
+        15,
+        30,
+        60,
+        240,
+        720,
+        -1,
+        -2
+      ]
+    },
+    "lockAction": {
+      "title": "Na de time-out",
+      "type": "string",
+      "enum": [
+        "lock",
+        "logout"
+      ]
+    },
+    "clearClipboard": {
+      "title": "Klembord leegmaken na (seconden)",
+      "description": "0 = nooit.",
+      "type": "integer",
+      "enum": [
+        0,
+        10,
+        20,
+        30,
+        60,
+        120,
+        300
+      ]
+    },
+    "showIcons": {
+      "title": "Website-iconen tonen (van je eigen VaultX)",
+      "type": "boolean"
+    },
+    "showCardsOnTab": {
+      "title": "Kaarten tonen op het tabblad Tab",
+      "type": "boolean"
+    },
+    "showIdentitiesOnTab": {
+      "title": "Identiteiten tonen op het tabblad Tab",
+      "type": "boolean"
     }
   }
 }

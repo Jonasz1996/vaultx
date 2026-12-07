@@ -7,6 +7,10 @@ verandert niets.
 
 Werkt in Chrome, Edge en Firefox (Manifest V3). De code staat in `extension/`.
 
+Vanaf 0.6.0 is het popupvenster ook een volledige kluis, zoals de Bitwarden-extensie: zoeken,
+alle itemtypes bekijken, aanmaken en bewerken, mappen, bijlagen, prullenbak, generator en
+instellingen, in het Nederlands of het Engels (zie [De kluis in het popupvenster](#de-kluis-in-het-popupvenster-060)).
+
 ## Installeren
 
 Een Web Store is niet nodig. Het makkelijkst: in VaultX, menu **Browserextensies**. Die pagina
@@ -68,9 +72,10 @@ De extensie verschijnt in VaultX bij **Mijn kluis → Apps, apparaten en beveili
   minuten en meteen bij een wijziging (live, zoals de Bitwarden-apps). De
   kluis blijft versleuteld opgeslagen in de extensie.
 - **Ontgrendeld** blijft de kluis tot je de browser sluit, op
-  **Vergrendelen** klikt, of na 12 uur. Daarna vraagt de extensie je master
-  password. Ontgrendelen kan ook als VaultX onbereikbaar is: de versleutelde
-  kluis staat lokaal.
+  **Vergrendelen** klikt, of na de tijd in *Instellingen > Beveiliging > Vergrendelen na*
+  zonder activiteit (standaard 12 uur; ook "als de computer vergrendelt" of "als de browser
+  sluit"). Daarna vraagt de extensie je master password (of meldt ze je af, als je dat koos).
+  Ontgrendelen kan ook als VaultX onbereikbaar is: de versleutelde kluis staat lokaal.
 - **Ontgrendelen met Authentik**: ben je via Authentik (met MFA) bij VaultX
   aangemeld, dan gaat de kluis vanzelf open, zonder master password. Na de
   eerste keer ontgrendelen met je master password registreert de extensie
@@ -120,7 +125,61 @@ Voeg in het item (webkluis of Bitwarden-app) een eigen veld toe:
 | `vx:enter` | `nee` | wel invullen, niet zelf op Enter drukken |
 | `vx:invullen` | `nee` | nooit automatisch; enkel via het keuzemenu of het popupvenster |
 
-Items met **Master password opnieuw vragen** vult de extensie nooit in.
+Items met **Master password opnieuw vragen** vult de extensie nooit vanzelf in. In het popupvenster
+kan het wel: na je master password (dat item blijft dan 5 minuten open, tot de kluis vergrendelt).
+
+## De kluis in het popupvenster (0.6.0)
+
+Het popupvenster heeft onderaan vier tabbladen, zoals de Bitwarden-extensie:
+
+| Tabblad | Wat |
+|---|---|
+| **Tab** | De logins voor de pagina die open staat: **Invullen**, gebruikersnaam, wachtwoord of verificatiecode kopiëren, *Login toevoegen voor deze site* (naam en adres staan al klaar). Ook je kaarten en identiteiten (uit te zetten in Instellingen). |
+| **Kluis** | Alle items met **zoeken** (naam, gebruikersnaam, website), filters op type, map, gedeelde kluis en collectie, favorieten en de **prullenbak**. Een item openen toont alles: wachtwoord tonen of kopiëren, de live verificatiecode, websites openen, kaart, identiteit, SSH-sleutel, notities, eigen velden, bijlagen downloaden en de wachtwoordgeschiedenis. **+** maakt een nieuw item (login, kaart, identiteit, notitie, SSH-sleutel). |
+| **Generator** | Wachtwoord (lengte, tekensoorten, minima, zonder tekens die op elkaar lijken), wachtzin (EFF-woordenlijst) of gebruikersnaam (woord, plus-adres, catch-all), met een geschiedenis die versleuteld in de browser blijft. |
+| **Instellingen** | Account (synchroniseren, vergrendelen, afmelden), beveiliging, invullen, weergave, mappen, VaultX-profiel. |
+
+Bewerken kan alles wat de webkluis kan: alle velden, websites met hoe ze herkend worden, eigen
+velden, map, favoriet, *master password opnieuw vragen*, klonen, naar een gedeelde kluis
+verplaatsen (met de bijlagen), naar de prullenbak, terugzetten of definitief verwijderen, en
+bijlagen toevoegen of verwijderen (tot 100 MB, versleuteld in de extensie). Een gewijzigd wachtwoord
+gaat naar de wachtwoordgeschiedenis van het item (hoogstens 5, zoals Bitwarden). Alles wordt
+versleuteld in het Bitwarden-formaat: de Bitwarden-apps en de webkluis lezen het zoals altijd.
+Het popupvenster ziet enkel namen en gebruikersnamen tot je een item opent; geheimen komen pas dan
+uit de achtergrond, en enkel van dat item.
+
+Met het icoon rechtsboven opent het venster in een eigen venster; *Tab* volgt dan het tabblad dat
+je in de browser kiest.
+
+### Talen
+
+Nederlands of Engels: standaard de taal van de browser (Nederlands als de browser Nederlands is,
+anders Engels), of zelf te kiezen in *Instellingen > Weergave > Taal*. Dat geldt voor het
+popupvenster, het keuzemenu en de meldingen in de pagina. Meldingen die van de VaultX-server
+komen, blijven in het Nederlands.
+
+### Instellingen (0.6.0)
+
+| Instelling | Standaard | |
+|---|---|---|
+| Vergrendelen na | 12 uur | 1, 5, 15 of 30 minuten, 1, 4 of 12 uur zonder activiteit, als de computer vergrendelt, of als de browser sluit |
+| Na de time-out | Vergrendelen | of *Afmelden* (dan opnieuw aanmelden met je master password) |
+| Klembord leegmaken | Nooit | na 10 s tot 5 minuten, voor wat je met de extensie kopieerde |
+| Taal | Automatisch | Nederlands, English |
+| Thema | Systeem | Licht, Donker |
+| Website-iconen tonen | aan | iconen komen van je eigen VaultX (`/icons/<host>/icon.png`), nooit van een externe dienst |
+| Kaarten en identiteiten op *Tab* | aan | |
+
+Ook deze instellingen kunnen via een policy vastgezet worden (`managed_schema.json`).
+
+### Toestemmingen
+
+Nieuw in 0.6.0: `idle` (vergrendelen als de computer vergrendelt), `clipboardWrite` en in Chrome
+`offscreen` (het klembord leegmaken vanuit de achtergrond) en `unlimitedStorage` (grote kluizen).
+Firefox vraagt bij het bijwerken om die toestemmingen te bevestigen.
+
+Bewust niet: passkeys bewaren en gebruiken (BACKLOG 116), SSH-sleutels maken (118),
+e-mailaliassen via een externe dienst, meerdere accounts en biometrie.
 
 ## LDAP-apps: één login voor allemaal (ESSO)
 
@@ -212,7 +271,7 @@ laatste 24 uur.
 ## Testen
 
 ```bash
-node --test extension/test/*.test.js        # URL-regels, TOTP (RFC 6238), crypto
+node --test extension/test/*.test.js        # URL-regels, TOTP, crypto, kluis, generator, vertalingen
 cd backend && VAULTX_DATABASE_URL=postgresql+psycopg://vaultx:vaultx@localhost:5432/vaultx_e2e \
   python ../e2e/invuller_e2e.py ../invuller-shots   # de extensie in Chromium
 # ontgrendelen met Authentik, tegen een echte Authentik (zie e2e/README.md)

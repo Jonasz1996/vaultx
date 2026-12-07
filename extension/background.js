@@ -11,14 +11,30 @@
 //
 // Valt VaultX weg, dan blijft de laatst gesynchroniseerde (versleutelde) kluis bruikbaar en
 // ontgrendel je met je master password, zonder server.
+//
+// De volledige kluis voor het popupvenster (lijst, bekijken, bewerken, mappen, bijlagen, generator)
+// staat in bg/kluis.js; dat script laadt na dit bestand in dezelfde scope.
 
-/* global importScripts, VXBw, VXMatch, VXTotp, VXProfile */
+/* global importScripts, VXBw, VXMatch, VXTotp, VXProfile, VXVault, VXI18n */
 if (typeof importScripts === "function") {
-  importScripts("lib/vendor/argon2.umd.min.js", "lib/bw.js", "lib/match.js", "lib/totp.js", "lib/profile.js");
+  importScripts(
+    "lib/vendor/argon2.umd.min.js",
+    "lib/vendor/eff-words.js",
+    "lib/i18n.js",
+    "lib/bw.js",
+    "lib/match.js",
+    "lib/totp.js",
+    "lib/profile.js",
+    "lib/vault.js",
+    "lib/generator.js",
+  );
 }
 
 const ext = globalThis.browser ?? globalThis.chrome;
-const LOCK_AFTER_MS = 12 * 3600 * 1000;
+const { t, nl } = VXI18n;
+// Eigen meldingen worden in het Nederlands bewaard (nl) en pas bij het tonen vertaald; meldingen
+// van de server (Nederlands) blijven zoals ze zijn.
+const known = (s) => (s && Object.prototype.hasOwnProperty.call(VXI18n.EN, s) ? t(s) : s);
 const SYNC_MINUTES = 5;
 const SUBMIT_PAUSE_MS = 30 * 1000;
 const DEVICE_TYPES = { chrome: 2, firefox: 3, edge: 5, opera: 4 };
@@ -73,7 +89,7 @@ function errorMessage(data, fallback) {
 
 async function serverUrl() {
   const cfg = await local.get("cfg");
-  if (!cfg?.server) throw new ApiError(0, "Nog niet ingesteld");
+  if (!cfg?.server) throw new ApiError(0, t("Nog niet ingesteld"));
   return cfg.server;
 }
 
@@ -89,7 +105,7 @@ async function tokenRequest(form) {
     credentials: "omit",
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new ApiError(res.status, errorMessage(data, `Fout ${res.status}`), data);
+  if (!res.ok) throw new ApiError(res.status, errorMessage(data, t("Fout {status}", { status: res.status })), data);
   return data;
 }
 
@@ -105,7 +121,7 @@ async function accessToken(force = false) {
   const cur = await session.get("access");
   if (!force && cur && cur.exp - Date.now() > 60_000) return cur.token;
   const auth = await local.get("auth");
-  if (!auth?.refresh) throw new ApiError(401, "Afgemeld bij VaultX");
+  if (!auth?.refresh) throw new ApiError(401, t("Afgemeld bij VaultX"));
   const data = await tokenRequest({ grant_type: "refresh_token", refresh_token: auth.refresh, client_id: "browser" });
   await saveAccess(data);
   return data.access_token;
@@ -126,8 +142,13 @@ async function api(method, path, body) {
   let res = await send(await accessToken());
   if (res.status === 401) res = await send(await accessToken(true));
   const text = await res.text();
-  const data = text ? JSON.parse(text) : null;
-  if (!res.ok) throw new ApiError(res.status, errorMessage(data, `Fout ${res.status}`), data);
+  let data = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    data = null;
+  }
+  if (!res.ok) throw new ApiError(res.status, errorMessage(data, t("Fout {status}", { status: res.status })), data);
   return data;
 }
 
@@ -140,7 +161,7 @@ async function prelogin(server, email) {
     body: JSON.stringify({ email }),
     credentials: "omit",
   });
-  if (!res.ok) throw new ApiError(res.status, `VaultX antwoordt niet zoals verwacht (${res.status})`);
+  if (!res.ok) throw new ApiError(res.status, t("VaultX antwoordt niet zoals verwacht ({status})", { status: res.status }));
   const d = await res.json();
   return {
     salt: d.salt || email,
@@ -216,14 +237,14 @@ async function login({ server, email, password, code, remember }) {
 /** Ontgrendelen met het master password, zonder server (de user key staat versleuteld lokaal). */
 async function unlockWithPassword(password) {
   const auth = await local.get("auth");
-  if (!auth?.encUserKey) throw new Error("Meld je eerst aan");
+  if (!auth?.encUserKey) throw new Error(t("Meld je eerst aan"));
   const mkey = await VXBw.masterKey(auth.params, password);
   try {
     let userKey;
     try {
       userKey = await VXBw.openUserKey(mkey, auth.encUserKey);
     } catch {
-      throw new Error("Master password klopt niet");
+      throw new Error(t("Master password klopt niet"));
     }
     await setUnlocked(userKey);
   } finally {
@@ -234,34 +255,82 @@ async function unlockWithPassword(password) {
 }
 
 async function setUnlocked(userKey, via = "password") {
-  await session.set("unlock", { key: VXBw.toB64(userKey), at: Date.now(), via });
+  const now = Date.now();
+  await session.set("unlock", { key: VXBw.toB64(userKey), at: now, via });
+  await session.set("activity", now);
   await ext.storage.session.remove(["lockReason", "manualLock"]);
   // Na een ontgrendeling met het master password: dit apparaat ook laten ontgrendelen met
   // Authentik (als dat kan). Op de achtergrond; mislukt het, dan blijft alles gewoon werken.
   if (via === "password") registerDevice(userKey.slice()).catch(() => undefined);
   userKey.fill(0);
-  cache = null;
-  ext.alarms.create("lock", { when: Date.now() + LOCK_AFTER_MS });
+  clearCaches();
+  await scheduleLock();
   connectHub();
   scheduleProfile(0.05);
+}
+
+// ------------------------------------------------------------------ vergrendelen na een tijd
+//
+// Zoals de Bitwarden-extensie: na een tijd zonder activiteit (popupvenster, invullen) vergrendelt
+// de kluis (of meldt ze af, Instellingen > Na de time-out). -1 = pas als de browser sluit
+// (storage.session is dan weg), -2 = als de computer vergrendelt.
+
+const LOCK_ON_SYSTEM_LOCK = -2;
+let lastTouch = 0;
+
+async function scheduleLock() {
+  const min = (await settings()).lockAfter;
+  if (min > 0) ext.alarms.create("lock", { when: ((await session.get("activity")) || Date.now()) + min * 60_000 });
+  else ext.alarms.clear("lock");
+}
+
+/** Activiteit: de vergrendeltimer begint opnieuw (hoogstens om de 15 s naar de opslag). */
+async function touch() {
+  const now = Date.now();
+  if (now - lastTouch < 15_000) return;
+  lastTouch = now;
+  if (!(await session.get("unlock"))) return;
+  await session.set("activity", now);
+  await scheduleLock();
+}
+
+async function timedOut() {
+  const u = await session.get("unlock");
+  if (!u) return false;
+  const min = (await settings()).lockAfter;
+  if (!(min > 0)) return false;
+  return Date.now() - ((await session.get("activity")) || u.at) >= min * 60_000;
+}
+
+async function timeoutLock() {
+  if ((await settings()).lockAction === "logout") await logout();
+  else await lock();
 }
 
 async function userKey() {
   const u = await session.get("unlock");
   if (!u) return null;
-  if (Date.now() - u.at > LOCK_AFTER_MS) {
-    await lock();
+  if (await timedOut()) {
+    await timeoutLock();
     return null;
   }
   return VXBw.fromB64(u.key);
 }
 
+// Ontsleutelde gegevens in het geheugen (enkel zolang de kluis open is).
+const lockHooks = [];
+function clearCaches() {
+  cache = null;
+  orgKeyCache = null;
+  for (const f of lockHooks) f();
+}
+
 async function lock(reason, { manual = false } = {}) {
-  await ext.storage.session.remove("unlock");
+  await ext.storage.session.remove(["unlock", "activity"]);
   if (reason) await session.set("lockReason", reason);
   // Zelf vergrendeld: niet meteen weer openen met Authentik, pas na een klik op de knop.
   if (manual) await session.set("manualLock", true);
-  cache = null;
+  clearCaches();
   pending.clear();
 }
 
@@ -281,8 +350,9 @@ async function logout() {
     await ext.storage.session.clear();
     await local.remove("auth");
     await local.remove("vault");
+    await local.remove("genHistory");
   } finally {
-    cache = null;
+    clearCaches();
     disconnectHub();
   }
 }
@@ -383,11 +453,9 @@ async function registerDevice(userKey) {
     await local.remove("deviceUnlockInfo");
     d.fill(0);
   } catch (err) {
-    const message =
-      err?.status === 401
-        ? "niet aangemeld bij VaultX via Authentik. Meld je aan en ontgrendel opnieuw."
-        : err?.message || String(err);
-    await local.set("deviceUnlockInfo", { message, at: Date.now() });
+    // Eigen melding als code: het venster toont ze in de taal van dat moment.
+    if (err?.status === 401) await local.set("deviceUnlockInfo", { code: "no-session", at: Date.now() });
+    else await local.set("deviceUnlockInfo", { message: err?.message || String(err), at: Date.now() });
   } finally {
     userKey.fill(0);
   }
@@ -428,7 +496,7 @@ async function tryAuthentikUnlock({ force = false, explicit = false } = {}) {
   const d = VXBw.fromB64(du.key);
   try {
     const userKey = await VXBw.decryptBytes(res.blob, d);
-    if (userKey.length !== 64) throw new Error("Onverwachte sleutel");
+    if (userKey.length !== 64) throw new Error(t("Onverwachte sleutel"));
     await local.remove("deviceUnlockInfo");
     await setUnlocked(userKey, "authentik");
     sync().catch(() => undefined);
@@ -452,12 +520,12 @@ async function checkAuthentikUnlock() {
   if (!u || u.via !== "authentik" || !du) return;
   try {
     const st = await withWebSession("GET", `${UNLOCK_API}/${du.id}`);
-    if (!st.active || !st.eligible) await lock(st.message || "Ontgrendelen met Authentik geldt niet meer.");
+    if (!st.active || !st.eligible) await lock(st.message || nl("Ontgrendelen met Authentik geldt niet meer."));
   } catch (err) {
-    if (err.status === 401) await lock("Je bent afgemeld bij Authentik.");
+    if (err.status === 401) await lock(nl("Je bent afgemeld bij Authentik."));
     else if (err.status === 404) {
       await local.remove("deviceUnlock");
-      await lock("Dit apparaat werd ingetrokken.");
+      await lock(nl("Dit apparaat werd ingetrokken."));
     }
   }
 }
@@ -465,28 +533,65 @@ async function checkAuthentikUnlock() {
 // ------------------------------------------------------------------ kluis
 
 let cache = null; // { rev, items } ontsleutelde login-items, enkel in het geheugen
+let orgKeyCache = null; // { rev, keys } sleutels van je gedeelde kluizen, enkel in het geheugen
 let syncing = null;
+let syncAgain = false;
+// Telt lokale wijzigingen (opslaan in het popupvenster, bg/kluis.js). Een sync die liep terwijl
+// er iets opgeslagen werd, kan dat missen: dan schrijft ze niets en haalt ze opnieuw op.
+let localGen = 0;
 
+/**
+ * De hele kluis zoals /api/sync ze gaf, versleuteld: alle items (ook kaarten, identiteiten,
+ * notities, SSH-sleutels en items van gedeelde kluizen), mappen, collecties, de organisaties met
+ * hun (versleutelde) sleutel, je versleutelde private key en je Sends. Vraagt iemand een sync
+ * terwijl er een loopt, dan volgt er nog één (die ziet ook wat intussen veranderde).
+ */
 async function sync() {
-  if (syncing) return syncing;
+  if (syncing) {
+    syncAgain = true;
+    return syncing;
+  }
   syncing = (async () => {
-    const data = await api("GET", "/api/sync?excludeDomains=true");
-    const ciphers = (data.ciphers || data.Ciphers || []).filter((c) => c.type === 1);
-    await local.set("vault", { ciphers, syncedAt: Date.now() });
-    const key = data.profile?.key;
-    const auth = await local.get("auth");
-    if (key && auth && key !== auth.encUserKey) await local.set("auth", { ...auth, encUserKey: key });
-    cache = null;
-    await refreshLdapHosts();
-    await refreshAutofillAccounts();
-    await refreshLatestVersion();
-    return { count: ciphers.length };
+    for (let i = 0; i < 4; i++) {
+      syncAgain = false;
+      const res = await syncOnce();
+      if (res && !syncAgain) return res;
+    }
+    const vault = await local.get("vault");
+    return { count: (vault?.ciphers || []).filter((c) => !c.deletedDate).length };
   })();
   try {
     return await syncing;
   } finally {
     syncing = null;
   }
+}
+
+async function syncOnce() {
+  const gen = localGen;
+  const data = await api("GET", "/api/sync?excludeDomains=true");
+  if (gen !== localGen) return null;
+  const p = data.profile || {};
+  const ciphers = data.ciphers || data.Ciphers || [];
+  await local.set("vault", {
+    ciphers,
+    folders: data.folders || [],
+    collections: data.collections || [],
+    organizations: (p.organizations || []).map((o) => ({ id: o.id, name: o.name, key: o.key, type: o.type, enabled: o.enabled !== false })),
+    privateKey: p.privateKey || null,
+    sends: data.sends || [],
+    profile: { id: p.id || null, email: p.email || null, name: p.name || null },
+    syncedAt: Date.now(),
+    rev: 0,
+  });
+  const key = p.key;
+  const auth = await local.get("auth");
+  if (key && auth && key !== auth.encUserKey) await local.set("auth", { ...auth, encUserKey: key });
+  cache = null;
+  await refreshLdapHosts();
+  await refreshAutofillAccounts();
+  await refreshLatestVersion();
+  return { count: ciphers.filter((c) => !c.deletedDate).length };
 }
 
 /** ESSO: hosts van apps die via de LDAP-outpost aanmelden (enkel hostnamen, van VaultX). */
@@ -539,24 +644,44 @@ async function candidatesFor(all, url, stage) {
   return { candidates: all.filter((i) => i.ldap), ldap: true };
 }
 
+/** Versie van de lokale kopie: elke sync en elke wijziging vanuit de extensie maakt een nieuwe. */
+function vaultRev(vault) {
+  return `${vault?.syncedAt ?? 0}|${vault?.rev ?? 0}`;
+}
+
+/** { orgId: sleutel } van je gedeelde kluizen (je private key opent ze). */
+async function orgKeysFor(vault, key) {
+  const rev = `${vault?.privateKey || ""}|${(vault?.organizations || []).map((o) => `${o.id}:${o.key}`).join(",")}`;
+  if (orgKeyCache && orgKeyCache.rev === rev) return orgKeyCache.keys;
+  const keys = await VXVault.orgKeys({ organizations: vault?.organizations || [], privateKey: vault?.privateKey }, key);
+  orgKeyCache = { rev, keys };
+  return keys;
+}
+
+/** Login-items om in te vullen, ook die van je gedeelde kluizen. Niet die in de prullenbak. */
 async function items() {
   const key = await userKey();
   if (!key) return null;
-  const vault = await local.get("vault");
-  const rev = vault?.syncedAt ?? 0;
-  if (cache && cache.rev === rev) return cache.items;
-  const out = [];
-  for (const raw of vault?.ciphers || []) {
-    try {
-      const item = await VXBw.decryptLogin(raw, key);
-      if (item) out.push(item);
-    } catch {
-      /* item met een kapotte itemsleutel: overslaan */
+  try {
+    const vault = await local.get("vault");
+    const rev = vaultRev(vault);
+    if (cache && cache.rev === rev) return cache.items;
+    const keys = await orgKeysFor(vault, key);
+    const out = [];
+    for (const raw of vault?.ciphers || []) {
+      if (raw.type !== 1 || raw.deletedDate) continue;
+      try {
+        const item = await VXBw.decryptLogin(raw, VXVault.baseKey(raw.organizationId, key, keys));
+        if (item) out.push(item);
+      } catch {
+        /* item met een kapotte sleutel of een gedeelde kluis die niet opengaat: overslaan */
+      }
     }
+    cache = { rev, items: out };
+    return out;
+  } finally {
+    key.fill(0);
   }
-  key.fill(0);
-  cache = { rev, items: out };
-  return out;
 }
 
 // ------------------------------------------------------------------ live sync (SignalR, json)
@@ -652,13 +777,41 @@ function pageKey(sender, stage) {
   return `${sender.tab.id}|${new URL(sender.url).origin}|${stage}`;
 }
 
-// Instellingen in het popupvenster: automatisch invullen en zelf op Enter drukken (standaard aan).
-// notices: meldingen in de pagina (bv. "inloggen lukte niet"). Standaard uit (Jonas 7/12): meldingen
-// gaan straks via ntfy; de mislukte login staat ook zonder melding op Mijn kluis.
-// profileSync: VaultX-profiel (bladwijzers en instellingen syncen), per browser aan te zetten.
-const DEFAULT_SETTINGS = { autofill: true, autoEnter: true, notices: false, profileSync: false };
-// Instellingen die met het VaultX-profiel meegaan naar je andere browsers (profileSync zelf niet).
-const SYNCED_SETTINGS = ["autofill", "autoEnter", "notices"];
+// Instellingen (popupvenster > Instellingen), met hun toegelaten waarden. sync: gaat met het
+// VaultX-profiel mee naar je andere browsers; de rest geldt per browser.
+//   autofill, autoEnter   automatisch invullen en zelf op Enter drukken (standaard aan)
+//   notices               meldingen in de pagina (bv. "inloggen lukte niet"). Standaard uit (Jonas
+//                         7/12): meldingen gaan straks via ntfy; een mislukte login staat ook zonder
+//                         melding op Mijn kluis
+//   profileSync           VaultX-profiel (bladwijzers en instellingen syncen), per browser
+//   language, theme       taal (auto = die van de browser) en kleuren
+//   lockAfter, lockAction vergrendelen na zoveel minuten zonder activiteit (-1 = als de browser sluit,
+//                         -2 = als de computer vergrendelt), en dan vergrendelen of afmelden
+//   clearClipboard        klembord leegmaken na zoveel seconden (0 = nooit)
+//   showIcons             website-iconen (van je eigen VaultX) in de lijst
+//   showCardsOnTab, showIdentitiesOnTab   kaarten en identiteiten op het tabblad Tab
+const SETTINGS = {
+  autofill: { type: "bool", def: true, sync: true },
+  autoEnter: { type: "bool", def: true, sync: true },
+  notices: { type: "bool", def: false, sync: true },
+  profileSync: { type: "bool", def: false },
+  language: { type: ["auto", "nl", "en"], def: "auto", sync: true },
+  theme: { type: ["system", "light", "dark"], def: "system", sync: true },
+  lockAfter: { type: [1, 5, 15, 30, 60, 240, 720, -1, -2], def: 720 },
+  lockAction: { type: ["lock", "logout"], def: "lock" },
+  clearClipboard: { type: [0, 10, 20, 30, 60, 120, 300], def: 0, sync: true },
+  showIcons: { type: "bool", def: true, sync: true },
+  showCardsOnTab: { type: "bool", def: true, sync: true },
+  showIdentitiesOnTab: { type: "bool", def: true, sync: true },
+};
+const DEFAULT_SETTINGS = Object.fromEntries(Object.entries(SETTINGS).map(([k, v]) => [k, v.def]));
+const SYNCED_SETTINGS = Object.keys(SETTINGS).filter((k) => SETTINGS[k].sync);
+
+function validSetting(key, value) {
+  const spec = SETTINGS[key];
+  if (!spec) return false;
+  return spec.type === "bool" ? typeof value === "boolean" : spec.type.includes(value);
+}
 
 /**
  * Instellingen van een beheerder (Chrome/Edge: policy 3rdparty, Firefox: policies.json 3rdparty;
@@ -673,17 +826,35 @@ async function managedConfig() {
   }
 }
 
-async function settings() {
-  const managed = await managedConfig();
-  const out = { ...DEFAULT_SETTINGS, ...((await local.get("settings")) || {}) };
-  const locked = [];
-  for (const k of Object.keys(DEFAULT_SETTINGS)) {
-    if (typeof managed[k] === "boolean") {
-      out[k] = managed[k];
-      locked.push(k);
-    }
+let settingsCache = null;
+ext.storage.onChanged.addListener((changes, area) => {
+  if (area === "managed" || (area === "local" && changes.settings)) settingsCache = null;
+});
+
+/** De instellingen: standaard, dan wat je koos, dan wat een beheerder vastlegde (locked). */
+function settings() {
+  if (!settingsCache) {
+    settingsCache = (async () => {
+      const managed = await managedConfig();
+      const stored = (await local.get("settings")) || {};
+      const out = { ...DEFAULT_SETTINGS };
+      const locked = [];
+      for (const k of Object.keys(SETTINGS)) {
+        if (validSetting(k, stored[k])) out[k] = stored[k];
+        if (validSetting(k, managed[k])) {
+          out[k] = managed[k];
+          locked.push(k);
+        }
+      }
+      return { ...out, locked };
+    })();
   }
-  return { ...out, locked };
+  return settingsCache;
+}
+
+/** De taal van de achtergrond (meldingen, contextmenu) volgens de instellingen. */
+async function applyLanguage() {
+  VXI18n.setLang(VXI18n.detect((await settings()).language));
 }
 
 /** Logboek per instelling ({ v, at }) voor het VaultX-profiel: de laatste wijziging wint. */
@@ -693,7 +864,7 @@ async function settingsLog() {
     // Eerste keer: wat er nu is, met tijd 0 (VaultX wint als een andere browser al iets koos).
     log = {};
     const cur = (await local.get("settings")) || {};
-    for (const k of SYNCED_SETTINGS) if (typeof cur[k] === "boolean") log[`set:${k}`] = { v: cur[k], at: 0 };
+    for (const k of SYNCED_SETTINGS) if (validSetting(k, cur[k])) log[`set:${k}`] = { v: cur[k], at: 0 };
     for (const [origin, id] of Object.entries((await local.get("preferred")) || {})) log[`pref:${origin}`] = { v: id, at: 0 };
     await local.set("settingsLog", log);
   }
@@ -744,7 +915,7 @@ async function forgetSite(tabId) {
 }
 
 function publicItem(i) {
-  return { id: i.id, name: i.name || "(zonder naam)", username: i.username };
+  return { id: i.id, name: i.name || t("(zonder naam)"), username: i.username };
 }
 
 async function credentialsFor(item, stage, ldap = false) {
@@ -804,6 +975,10 @@ async function flushFills() {
 /** De content script meldt een loginformulier (stap username, password of totp). */
 async function onForm(msg, sender) {
   if (!(await frameIsTrusted(sender))) return { mode: "none", reason: "frame" };
+  return { ...(await formAnswer(msg, sender)), lang: VXI18n.getLang() };
+}
+
+async function formAnswer(msg, sender) {
   let all = await items();
   if (!all && (await unlockWithAuthentik())) all = await items();
   if (!all) return { mode: "locked" };
@@ -812,13 +987,14 @@ async function onForm(msg, sender) {
   if (stage === "totp") candidates = candidates.filter((i) => i.totp && VXTotp.parseTotp(i.totp));
   if (!candidates.length) return { mode: "none" };
 
-  // Gekozen in het popupvenster of het keuzemenu: dat item, zonder de automatische regels.
+  // Gekozen in het popupvenster of het keuzemenu: dat item, zonder de automatische regels (een
+  // item met "master password opnieuw vragen" enkel na het master password in het popupvenster).
   const chosen = pending.get(sender.tab.id);
   if (chosen) {
     const item = candidates.find((i) => i.id === chosen.itemId);
     if (item && Date.now() - chosen.at < 60_000) {
       pending.delete(sender.tab.id);
-      return fillAnswer(item, stage, sender, true, ldap);
+      return fillAnswer(item, stage, sender, true, ldap, chosen.verified === true);
     }
   }
 
@@ -839,14 +1015,15 @@ async function onForm(msg, sender) {
   return { mode: "choose", items: choices };
 }
 
-async function fillAnswer(item, stage, sender, chosenByUser, ldap = false) {
-  if (item.reprompt) return { mode: "none", reason: "reprompt" };
+async function fillAnswer(item, stage, sender, chosenByUser, ldap = false, verified = false) {
+  if (item.reprompt && !verified) return { mode: "none", reason: "reprompt" };
   const creds = await credentialsFor(item, stage, ldap);
   if (!creds) return { mode: "none" };
   const submit = VXMatch.shouldSubmit(item, await settings());
-  if (chosenByUser) await rememberChoice(sender.url, item.id);
+  if (chosenByUser && !item.reprompt) await rememberChoice(sender.url, item.id);
   if (submit) submits.set(pageKey(sender, stage), { at: Date.now(), itemId: item.id });
   await reportFill(item, sender, "fill");
+  touch().catch(() => undefined);
   return { mode: "fill", item: publicItem(item), creds, submit, chosenByUser };
 }
 
@@ -858,7 +1035,7 @@ async function onChoose(msg, sender) {
   const { candidates, ldap } = await candidatesFor(all, sender.url, msg.stage);
   const item = candidates.find((i) => i.id === msg.itemId);
   if (!item) return { mode: "none" };
-  return fillAnswer(item, msg.stage, sender, true, ldap);
+  return { ...(await fillAnswer(item, msg.stage, sender, true, ldap)), lang: VXI18n.getLang() };
 }
 
 // ------------------------------------------------------------------ popupvenster
@@ -883,8 +1060,12 @@ async function status() {
   const info = await local.get("deviceUnlockInfo");
   const u = await session.get("unlock");
   return {
-    authentik: { registered: Boolean(du), message: info?.message || null, via: u?.via || null },
-    lockReason: unlocked ? null : (await session.get("lockReason")) || null,
+    authentik: {
+      registered: Boolean(du),
+      message: info?.code === "no-session" ? t("niet aangemeld bij VaultX via Authentik. Meld je aan en ontgrendel opnieuw.") : known(info?.message || null),
+      via: u?.via || null,
+    },
+    lockReason: unlocked ? null : known((await session.get("lockReason")) || null),
     manualLock: !unlocked && Boolean(await session.get("manualLock")),
     configured: Boolean(auth),
     server: cfg.server || "",
@@ -892,7 +1073,8 @@ async function status() {
     email: cfg.email || "",
     unlocked,
     syncedAt: vault?.syncedAt ?? null,
-    count: vault?.ciphers?.length ?? 0,
+    count: (vault?.ciphers || []).filter((c) => !c.deletedDate).length,
+    logins: (vault?.ciphers || []).filter((c) => c.type === 1 && !c.deletedDate).length,
     version: ext.runtime.getManifest().version,
     latestVersion: newer((await local.get("latestVersion")) || "", ext.runtime.getManifest().version) ? await local.get("latestVersion") : null,
   };
@@ -904,12 +1086,21 @@ async function tabItems(tabId) {
   if (!all || !tab?.url) return [];
   const { candidates } = await candidatesFor(all, tab.url, "password");
   const preferred = candidates.length > 1 ? await preferredFor(tab.url) : null;
-  return candidates.map((i) => ({ ...publicItem(i), reprompt: i.reprompt, preferred: i.id === preferred }));
+  return candidates.map((i) => ({ ...publicItem(i), reprompt: i.reprompt, preferred: i.id === preferred, hasTotp: Boolean(i.totp) }));
 }
 
-/** Popup: "Invullen" voor een item op het huidige tabblad. */
-async function fillTab(tabId, itemId) {
-  pending.set(tabId, { itemId, at: Date.now() });
+/**
+ * Popup: "Invullen" voor een item op het huidige tabblad. Een item met "master password opnieuw
+ * vragen" enkel met het juiste master password (vx-fill-tab met password).
+ */
+async function fillTab(tabId, itemId, password) {
+  const raw = ((await local.get("vault"))?.ciphers || []).find((c) => c.id === itemId);
+  let verified = false;
+  if (raw?.reprompt === 1) {
+    if (!(await checkReprompt(raw, password))) return { needPassword: true };
+    verified = true;
+  }
+  pending.set(tabId, { itemId, at: Date.now(), verified });
   try {
     await ext.tabs.sendMessage(tabId, { type: "vx-fill-now" }, { frameId: 0 });
   } catch {
@@ -953,6 +1144,7 @@ async function profileStatus() {
     syncedAt: st.syncedAt || null,
     revision: st.revision || {},
     error: st.error || null,
+    errorCode: st.errorCode || null,
     hold: st.hold || null,
     bookmarks: VXProfile.countTree(tree),
     skipped: (st.failed || []).length,
@@ -970,7 +1162,7 @@ async function applySettingsLog(log) {
   const next = { ...cur };
   for (const k of SYNCED_SETTINGS) {
     const e = log[`set:${k}`];
-    if (e && typeof e.v === "boolean") next[k] = e.v;
+    if (e && validSetting(k, e.v)) next[k] = e.v;
   }
   const prefs = Object.entries(log)
     .filter(([k, e]) => k.startsWith("pref:") && e && typeof e.v === "string")
@@ -1001,13 +1193,13 @@ async function profileSync(opts = {}) {
         if (e.status !== 409) throw e; // een andere browser was net sneller: opnieuw
       }
     }
-    throw new Error("VaultX-profiel: te veel gelijktijdige wijzigingen, probeer zo opnieuw");
+    throw new Error(t("VaultX-profiel: te veel gelijktijdige wijzigingen, probeer zo opnieuw"));
   })();
   try {
     return await profileRunning;
   } catch (e) {
     const st = (await local.get("profile")) || {};
-    await saveProfileState({ ...st, error: e.message || String(e) });
+    await saveProfileState({ ...st, error: e.message || String(e), errorCode: e.code || null });
     throw e;
   } finally {
     profileRunning = null;
@@ -1025,7 +1217,7 @@ async function profileRound(opts) {
     data = await api("GET", "/api/vaultx/profile");
   } catch (e) {
     if (e.status === 404) {
-      await saveProfileState({ ...st, error: "VaultX-profiel staat uit in VaultX (Instellingen > Plugins)." });
+      await saveProfileState({ ...st, error: t("VaultX-profiel staat uit in VaultX (Instellingen > Plugins)."), errorCode: "plugin-off" });
       return profileStatus();
     }
     throw e;
@@ -1045,7 +1237,9 @@ async function profileRound(opts) {
   if (ext.bookmarks) {
     const rb = await open("bladwijzers");
     if (rb === undefined && !opts.overwrite) {
-      throw new Error("De bladwijzers in VaultX zijn niet te lezen met deze kluis. Kies 'Deze browser naar VaultX schrijven' om opnieuw te beginnen.");
+      const err = new Error(t("De bladwijzers in VaultX zijn niet te lezen met deze kluis. Kies 'Deze browser naar VaultX schrijven' om opnieuw te beginnen."));
+      err.code = "unreadable";
+      throw err;
     }
     const remoteRev = remote.bladwijzers ? remote.bladwijzers.revision : 0;
     const remoteTree = (rb && rb.roots) || {};
@@ -1097,7 +1291,7 @@ async function profileRound(opts) {
     }
   }
 
-  await saveProfileState({ ...st, revision, hold: null, error: null, syncedAt: Date.now() });
+  await saveProfileState({ ...st, revision, hold: null, error: null, errorCode: null, syncedAt: Date.now() });
   return profileStatus();
 }
 
@@ -1112,7 +1306,7 @@ async function profileVersions(section) {
  */
 async function profileRestore(section, revision) {
   const key = await userKey();
-  if (!key) throw new Error("Eerst ontgrendelen");
+  if (!key) throw new Error(t("Eerst ontgrendelen"));
   const v = await api("GET", `/api/vaultx/profile/${encodeURIComponent(section)}/versions/${Number(revision)}`);
   const content = await VXProfile.unseal(v.data, key, VXBw);
   const cur = await api("GET", "/api/vaultx/profile");
@@ -1135,7 +1329,7 @@ async function profileRestore(section, revision) {
     await applySettingsLog(log);
     await putProfile("instellingen", { v: 1, values: log }, key, latest ? latest.revision : 0);
   }
-  await saveProfileState({ ...st, hold: null, error: null });
+  await saveProfileState({ ...st, hold: null, error: null, errorCode: null });
   return profileSync();
 }
 
@@ -1171,6 +1365,24 @@ if (ext.bookmarks) {
 
 // ------------------------------------------------------------------ berichten
 
+/** Instellingen wijzigen vanuit het popupvenster (enkel geldige waarden, niet wat vastligt). */
+async function setSettings(m) {
+  const cur = await settings();
+  const next = { ...((await local.get("settings")) || {}) };
+  for (const k of Object.keys(SETTINGS)) {
+    if (!Object.prototype.hasOwnProperty.call(m.settings || {}, k) || cur.locked.includes(k)) continue;
+    if (validSetting(k, m.settings[k])) next[k] = m.settings[k];
+  }
+  await local.set("settings", next);
+  settingsCache = null;
+  for (const k of SYNCED_SETTINGS) if (next[k] !== undefined && next[k] !== cur[k]) await logSetting(`set:${k}`, next[k]);
+  if (next.profileSync === true && !cur.profileSync) scheduleProfile(0.05);
+  if (next.profileSync === false && cur.profileSync) await local.remove("profile"); // opnieuw aan = opnieuw samenvoegen
+  if (next.language !== cur.language) await applyLanguage();
+  if (next.lockAfter !== cur.lockAfter) await scheduleLock();
+  return settings();
+}
+
 const handlers = {
   // content scripts
   "vx-form": onForm,
@@ -1185,21 +1397,9 @@ const handlers = {
   "vx-unlock-authentik": () => unlockWithAuthentik({ force: true, explicit: true }).then((ok) => ({ ok })),
   "vx-check-authentik": () => checkAuthentikUnlock().then(() => ({ ok: true })),
   "vx-tab-items": (m) => tabItems(m.tabId),
-  "vx-fill-tab": (m) => fillTab(m.tabId, m.itemId),
+  "vx-fill-tab": (m) => fillTab(m.tabId, m.itemId, m.password),
   "vx-settings": () => settings(),
-  "vx-set-settings": async (m) => {
-    const cur = await settings();
-    const next = { ...((await local.get("settings")) || {}) };
-    for (const k of Object.keys(DEFAULT_SETTINGS)) {
-      if (typeof m.settings?.[k] !== "boolean" || cur.locked.includes(k)) continue;
-      next[k] = m.settings[k];
-    }
-    await local.set("settings", next);
-    for (const k of SYNCED_SETTINGS) if (typeof m.settings?.[k] === "boolean" && next[k] !== cur[k]) await logSetting(`set:${k}`, next[k]);
-    if (next.profileSync === true && !cur.profileSync) scheduleProfile(0.05);
-    if (next.profileSync === false && cur.profileSync) await local.remove("profile"); // opnieuw aan = opnieuw samenvoegen
-    return settings();
-  },
+  "vx-set-settings": (m) => setSettings(m),
   "vx-profile": () => profileStatus(),
   "vx-profile-sync": (m) => profileSync({ confirm: m.confirm === true, fromVaultX: m.fromVaultX === true, overwrite: m.overwrite === true }),
   "vx-profile-versions": (m) => profileVersions(m.section),
@@ -1208,7 +1408,11 @@ const handlers = {
   "vx-hello": (m, sender) => hello(sender),
   "vx-forget-site": (m) => forgetSite(m.tabId),
 };
+// Meer berichten van het popupvenster in bg/kluis.js (die voegt ze hier toe).
 const POPUP_ONLY = new Set(["vx-unlock-authentik", "vx-check-authentik", "vx-status", "vx-login", "vx-unlock", "vx-lock", "vx-logout", "vx-sync", "vx-tab-items", "vx-fill-tab", "vx-settings", "vx-set-settings", "vx-forget-site", "vx-profile", "vx-profile-sync", "vx-profile-versions", "vx-profile-restore"]);
+
+// Eerst de taal zetten, dan pas berichten beantwoorden.
+const ready = applyLanguage().catch(() => undefined);
 
 ext.runtime.onMessage.addListener((msg, sender, reply) => {
   const handler = handlers[msg?.type];
@@ -1217,14 +1421,21 @@ ext.runtime.onMessage.addListener((msg, sender, reply) => {
   const fromExtension = sender.id === ext.runtime.id && String(sender.url || "").startsWith(ext.runtime.getURL(""));
   if (POPUP_ONLY.has(msg.type) !== fromExtension) return false;
   if (!fromExtension && !sender.tab) return false;
-  Promise.resolve()
-    .then(() => handler(msg, sender))
+  ready
+    .then(async () => {
+      // Het popupvenster gebruiken telt als activiteit (de vergrendeltimer begint opnieuw).
+      if (fromExtension && msg.type !== "vx-status") await touch();
+      return handler(msg, sender);
+    })
     .then(reply, (err) => reply({ error: err?.message || String(err), status: err?.status }));
   return true;
 });
 
 ext.alarms.onAlarm.addListener(async (alarm) => {
-  if (alarm.name === "lock") await lock();
+  if (alarm.name === "lock") {
+    if (await timedOut()) await timeoutLock();
+    else await scheduleLock();
+  }
   if (alarm.name === "profile" && (await local.get("auth"))) profileSync().catch(() => undefined);
   if (alarm.name === "sync" && (await local.get("auth"))) {
     sync().catch(() => undefined);
@@ -1235,6 +1446,11 @@ ext.alarms.onAlarm.addListener(async (alarm) => {
   if (alarm.name === "hub") connectHub();
 });
 
+// Instellingen > Vergrendelen "als de computer vergrendelt".
+ext.idle?.onStateChanged?.addListener(async (state) => {
+  if (state === "locked" && (await settings()).lockAfter === LOCK_ON_SYSTEM_LOCK && (await session.get("unlock"))) await timeoutLock();
+});
+
 ext.alarms.create("sync", { periodInMinutes: SYNC_MINUTES });
 ext.runtime.onStartup?.addListener(() => {
   unlockWithAuthentik({ force: true }).catch(() => undefined);
@@ -1242,6 +1458,10 @@ ext.runtime.onStartup?.addListener(() => {
   connectHub();
 });
 connectHub();
+
+// De volledige kluis (popupvenster): zelfde scope, na alles hierboven. Firefox laadt het via
+// background.scripts in manifest.json.
+if (typeof importScripts === "function") importScripts("bg/kluis.js");
 
 // Voor de tests (Node): de functies zonder browser.
 if (typeof module !== "undefined" && module.exports) module.exports = { normalizeServer };

@@ -59,9 +59,31 @@ test("Chromium-zip en Firefox-XPI met elk hun manifest, zelfde code", async () =
   assert.equal(String(xpi["background.js"]), String(zip["vaultx-invuller/background.js"]));
   assert.equal(String(xpi["lib/profile.js"]), readFileSync(join(__dirname, "..", "lib", "profile.js"), "utf8"));
   assert.ok(!Object.keys(xpi).some((n) => n.startsWith("test/") || n === "build.mjs"));
+  // Klembord wissen: Chrome via een offscreen-document, Firefox kent die toestemming niet.
+  assert.ok(cm.permissions.includes("offscreen"));
+  assert.ok(!fm.permissions.includes("offscreen"));
+  assert.deepEqual(fm.permissions, src.permissions.filter((p) => p !== "offscreen"));
+  // Talen en de nieuwe popupbestanden zitten in beide pakketten.
+  for (const f of ["_locales/en/messages.json", "_locales/nl/messages.json", "lib/i18n.js", "popup/vault.js", "bg/kluis.js", "offscreen.html"]) {
+    assert.ok(xpi[f], `firefox: ${f}`);
+    assert.ok(zip[`vaultx-invuller/${f}`], `chromium: ${f}`);
+  }
   // Zelfde bron, zelfde bestanden (vaste datums): de sha256 in versie.json klopt en blijft gelijk.
   const again = buildPackages(mkdtempSync(join(tmpdir(), "vx-ext-")));
   assert.deepEqual(again.sha256, info.sha256);
   const versie = JSON.parse(readFileSync(join(dir, "versie.json"), "utf8"));
   assert.deepEqual(versie, JSON.parse(JSON.stringify(info)));
+});
+
+test("achtergrond: Chrome (importScripts) en Firefox (manifest) laden dezelfde scripts in dezelfde volgorde", () => {
+  const dir = join(__dirname, "..");
+  const src = readFileSync(join(dir, "background.js"), "utf8");
+  const calls = [...src.matchAll(/importScripts\(([^)]*)\)/g)].map((m) => [...m[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]));
+  assert.equal(calls.length, 2, "libs vooraan, bg/kluis.js na background.js");
+  const manifest = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8"));
+  assert.deepEqual(manifest.background.scripts, [...calls[0], "background.js", ...calls[1]]);
+  // De popup laadt zijn bibliotheken en schermen zelf; elk script bestaat.
+  const popup = readFileSync(join(dir, "popup.html"), "utf8");
+  for (const m of popup.matchAll(/<script src="([^"]+)"/g)) assert.ok(readFileSync(join(dir, m[1])), m[1]);
+  for (const f of manifest.content_scripts.flatMap((c) => c.js)) assert.ok(readFileSync(join(dir, f)), f);
 });

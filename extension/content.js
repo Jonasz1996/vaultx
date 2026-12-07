@@ -13,6 +13,10 @@
   window.__vaultxInvuller = true;
 
   const ext = globalThis.browser ?? globalThis.chrome;
+  // Teksten in de taal van de extensie (lib/i18n.js, als content script vóór dit bestand geladen);
+  // de achtergrond geeft de taal mee in zijn antwoord.
+  const i18n = globalThis.VXI18n;
+  const t = (s, v) => (i18n ? i18n.t(s, v) : s);
   const RETRY_CHECK_MS = 4000;
   const handled = new WeakSet(); // velden waarvoor we al vroegen
   let busy = false;
@@ -177,6 +181,7 @@
     try {
       const answer = await send({ type: "vx-form", stage: found.stage });
       if (!answer) return;
+      if (answer.lang && i18n) i18n.setLang(answer.lang);
       if (answer.mode === "fill") await fill(found, answer);
       else if (answer.mode === "choose") showMenu(found, answer.items);
       else if (answer.mode === "failed" && answer.notify) showBanner(answer.item);
@@ -227,11 +232,13 @@
     box.setAttribute("role", "menu");
     const head = document.createElement("div");
     head.className = "head";
-    head.innerHTML = "<span>VaultX: kies een login</span>";
+    const title = document.createElement("span");
+    title.textContent = t("VaultX: kies een login");
+    head.append(title);
     const x = document.createElement("button");
     x.className = "x";
     x.textContent = "×";
-    x.title = "Sluiten";
+    x.title = t("Sluiten");
     x.onclick = closeMenu;
     head.append(x);
     box.append(head);
@@ -283,7 +290,7 @@
       .t{font-weight:600}.x{all:unset;float:right;cursor:pointer;margin-left:8px}`);
     // Voor schermlezers (en de test): de melding zonder itemnaam op het element zelf.
     b.el.setAttribute("role", "alert");
-    b.el.setAttribute("aria-label", "VaultX: inloggen lukte niet. Wachtwoord klopt niet meer?");
+    b.el.setAttribute("aria-label", t("VaultX: inloggen lukte niet. Wachtwoord klopt niet meer?"));
     b.el.style.top = "12px";
     b.el.style.right = "12px";
     const div = document.createElement("div");
@@ -292,12 +299,14 @@
     x.className = "x";
     x.textContent = "×";
     x.onclick = () => b.el.remove();
-    const t = document.createElement("div");
-    t.className = "t";
-    t.textContent = "VaultX: inloggen lukte niet";
+    const title = document.createElement("div");
+    title.className = "t";
+    title.textContent = t("VaultX: inloggen lukte niet");
     const p = document.createElement("div");
-    p.textContent = `${item ? `"${item.name}": ` : ""}wachtwoord klopt niet meer? VaultX probeert het niet opnieuw. Pas het item aan in je kluis.`;
-    div.append(x, t, p);
+    p.textContent = item
+      ? t("\"{name}\": wachtwoord klopt niet meer? VaultX probeert het niet opnieuw. Pas het item aan in je kluis.", { name: item.name })
+      : t("Wachtwoord klopt niet meer? VaultX probeert het niet opnieuw. Pas het item aan in je kluis.");
+    div.append(x, title, p);
     b.shadow.append(div);
     setTimeout(() => b.el.remove(), 30000);
   }

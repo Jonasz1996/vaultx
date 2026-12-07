@@ -13,6 +13,8 @@
   "use strict";
 
   const PBKDF2_MIN = 600000;
+  // Meldingen in de taal van de extensie (lib/i18n.js); zonder die bibliotheek (tests) in het Nederlands.
+  const t = (s, v) => (root.VXI18n ? root.VXI18n.t(s, v) : s);
   const enc = new TextEncoder();
   const dec = new TextDecoder();
   const subtle = () => globalThis.crypto.subtle;
@@ -50,13 +52,6 @@
     return new Uint8Array(await subtle().sign("HMAC", k, data));
   }
 
-  function sameBytes(a, b) {
-    if (a.length !== b.length) return false;
-    let d = 0;
-    for (let i = 0; i < a.length; i++) d |= a[i] ^ b[i];
-    return d === 0;
-  }
-
   /**
    * Master key afleiden. Ondergrenzen worden hier gecontroleerd: een (gecompromitteerde) server
    * die 1 iteratie terugstuurt, zou anders een login-hash krijgen die meteen te kraken is.
@@ -66,15 +61,15 @@
     const salt = enc.encode(params.salt);
     if (params.kdf === 0) {
       if (!Number.isInteger(params.iterations) || params.iterations < PBKDF2_MIN)
-        throw new Error("De server vraagt te weinig PBKDF2-iteraties; geweigerd.");
+        throw new Error(t("De server vraagt te weinig PBKDF2-iteraties; geweigerd."));
       return pbkdf2(pw, salt, params.iterations);
     }
     if (params.kdf === 1) {
       const { iterations, memory, parallelism } = params;
       if (!Number.isInteger(iterations) || iterations < 2 || !(memory >= 16) || !(parallelism >= 1))
-        throw new Error("De server vraagt te zwakke Argon2id-instellingen; geweigerd.");
+        throw new Error(t("De server vraagt te zwakke Argon2id-instellingen; geweigerd."));
       const hw = globalThis.hashwasm;
-      if (!hw || !hw.argon2id) throw new Error("Argon2id is niet geladen");
+      if (!hw || !hw.argon2id) throw new Error(t("Argon2id is niet geladen"));
       const out = await hw.argon2id({
         password: pw,
         salt: new Uint8Array(await subtle().digest("SHA-256", salt)),
@@ -86,7 +81,7 @@
       });
       return new Uint8Array(out);
     }
-    throw new Error("Onbekende sleutelafleiding");
+    throw new Error(t("Onbekende sleutelafleiding"));
   }
 
   async function loginHash(mkey, password) {
@@ -101,23 +96,39 @@
 
   function parseEnc(encString) {
     const m = /^2\.([^|]+)\|([^|]+)\|([^|]+)$/.exec(encString || "");
-    if (!m) throw new Error("Onbekend versleutelingsformaat");
+    if (!m) throw new Error(t("Onbekend versleutelingsformaat"));
     return [fromB64(m[1]), fromB64(m[2]), fromB64(m[3])];
+  }
+
+  // Geïmporteerde sleutels per sleutel (het Uint8Array-object): een kluis van honderden items
+  // ontsleutelen importeert de user key zo één keer in plaats van twee keer per veld.
+  const imported = new WeakMap();
+  function cryptoKeys(key) {
+    if (!(key instanceof Uint8Array) || key.length !== 64) throw new Error(t("Onverwachte sleutel"));
+    let k = imported.get(key);
+    if (!k) {
+      k = Promise.all([
+        subtle().importKey("raw", key.slice(0, 32), "AES-CBC", false, ["decrypt", "encrypt"]),
+        subtle().importKey("raw", key.slice(32, 64), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]),
+      ]);
+      imported.set(key, k);
+    }
+    return k;
   }
 
   /** EncString type 2 ontsleutelen met een sleutel van 64 bytes; gooit bij een foute MAC. */
   async function decryptBytes(encString, key) {
     const [iv, ct, mac] = parseEnc(encString);
-    if (!sameBytes(await hmac(key.slice(32, 64), concat(iv, ct)), mac)) throw new Error("Verkeerde sleutel");
-    const aes = await subtle().importKey("raw", key.slice(0, 32), "AES-CBC", false, ["decrypt"]);
+    const [aes, hk] = await cryptoKeys(key);
+    if (!(await subtle().verify("HMAC", hk, mac, concat(iv, ct)))) throw new Error(t("Verkeerde sleutel"));
     return new Uint8Array(await subtle().decrypt({ name: "AES-CBC", iv }, aes, ct));
   }
 
   async function encryptBytes(plain, key) {
     const iv = globalThis.crypto.getRandomValues(new Uint8Array(16));
-    const aes = await subtle().importKey("raw", key.slice(0, 32), "AES-CBC", false, ["encrypt"]);
+    const [aes, hk] = await cryptoKeys(key);
     const ct = new Uint8Array(await subtle().encrypt({ name: "AES-CBC", iv }, aes, plain));
-    const mac = await hmac(key.slice(32, 64), concat(iv, ct));
+    const mac = new Uint8Array(await subtle().sign("HMAC", hk, concat(iv, ct)));
     return `2.${toB64(iv)}|${toB64(ct)}|${toB64(mac)}`;
   }
 
@@ -128,7 +139,7 @@
   /** De user key (64 bytes) uitpakken met de master key. */
   async function openUserKey(mkey, encUserKey) {
     const raw = await decryptBytes(encUserKey, await stretch(mkey));
-    if (raw.length !== 64) throw new Error("Onverwachte user key");
+    if (raw.length !== 64) throw new Error(t("Onverwachte user key"));
     return raw;
   }
 

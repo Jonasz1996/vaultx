@@ -14,7 +14,10 @@ machine). Gecontroleerd:
 - vx:enter = nee: ingevuld, niet verstuurd;
 - een nagemaakt domein (p1ain.localhost), dezelfde pagina in een iframe van een vreemd domein
   en http bij een https-item: niets ingevuld;
-- fout wachtwoord: precies één poging en de melding "wachtwoord klopt niet meer?".
+- fout wachtwoord: precies één poging en de melding "wachtwoord klopt niet meer?";
+- de kluis in het popupvenster (zoals de Bitwarden-extensie): zoeken, item bekijken, master
+  password opnieuw vragen, login toevoegen voor de open site (en die daarna invullen), bewerken
+  met wachtwoordgeschiedenis, bijlage, map, prullenbak, generator, vergrendelen en Engels.
 
     VAULTX_DATABASE_URL=postgresql+psycopg://vaultx:vaultx@localhost:5432/vaultx_e2e \\
       python e2e/invuller_e2e.py [map-voor-screenshots]
@@ -25,6 +28,7 @@ from __future__ import annotations
 import html
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -45,7 +49,7 @@ from bitwarden_e2e import login  # noqa: E402
 from notes_e2e import BACKEND, DB, free_port, step, wait_http  # noqa: E402
 
 from app.services import totp  # noqa: E402
-from tests.bw_crypto import encrypt, new_enrollment  # noqa: E402
+from tests.bw_crypto import decrypt, encrypt, new_enrollment  # noqa: E402
 from tests.fake_oidc import FakeOIDCProvider  # noqa: E402
 
 # Standaard de bron; CI test het Chromium-pakket uit extension/build.mjs (VAULTX_INVULLER_DIR).
@@ -63,6 +67,7 @@ GOOD = {
     "wrong": "het-nieuwe-wachtwoord",
     "secure": "secure-pw",
     "p1ain": "plain-pw",
+    "created": "created-pw",
 }
 
 
@@ -236,7 +241,7 @@ def extension_worker(ctx):
     raise TimeoutError("De service worker van de extensie startte niet binnen 30 s")
 
 
-def seed_vault(api: str, fake: FakeOIDCProvider, sites: Sites) -> None:
+def seed_vault(api: str, fake: FakeOIDCProvider, sites: Sites):
     web = httpx.Client(base_url=api, trust_env=False, timeout=60, headers={"X-VaultX-CSRF": "1"})
     login(web, fake, "jonas", EMAIL, ["vaultx-admins"])
     account, payload = new_enrollment(EMAIL, MASTER)
@@ -303,6 +308,232 @@ def seed_vault(api: str, fake: FakeOIDCProvider, sites: Sites) -> None:
     item("Oud wachtwoord", sites.url("wrong"), "wrong-user", "het-oude-wachtwoord")
     item("Enkel https", sites.url("secure", scheme="https"), "secure-user", GOOD["secure"])
     item("Opnieuw vragen", sites.url("reprompt"), "rp-user", "rp-pw", reprompt=1)
+    return account, headers
+
+
+def decrypt_cipher(c: dict, user_key: bytes) -> dict[str, str]:
+    """Een item uit /api/sync zoals een Bitwarden-client het leest (met of zonder itemsleutel)."""
+    k = decrypt(c["key"], user_key[:32], user_key[32:]) if c.get("key") else user_key
+
+    def d(v: str | None) -> str:
+        return decrypt(v, k[:32], k[32:]).decode() if v else ""
+
+    login = c.get("login") or {}
+    return {
+        "name": d(c["name"]),
+        "username": d(login.get("username")),
+        "password": d(login.get("password")),
+        "uri": d((login.get("uris") or [{}])[0].get("uri")),
+        "history": ",".join(d(h["password"]) for h in c.get("passwordHistory") or []),
+    }
+
+
+# ---------------------------------------------------------------------------- kluis in het popupvenster
+
+
+def vault_steps(ctx, sites: Sites, api: str, account, headers: dict, open_popup, nav, visit, shot) -> None:
+    """De kluis in het popupvenster, zoals de Bitwarden-extensie."""
+    step("Kluis: zoeken, item bekijken en het wachtwoord tonen")
+    popup = open_popup()
+    nav(popup, "Kluis")
+    search = popup.get_by_label("Zoeken in de kluis")
+    search.fill("multi")
+    expect(popup.get_by_text("2 resultaten")).to_be_visible()
+    expect(popup.locator(".item-row")).to_have_count(2)
+    popup.get_by_role("button", name="Multi B").click()
+    expect(popup.get_by_role("heading", name="Item bekijken")).to_be_visible()
+    expect(popup.get_by_text("multi-b", exact=True)).to_be_visible()
+    assert GOOD["multi"] not in popup.content()
+    popup.get_by_role("button", name="Tonen", exact=True).click()
+    expect(popup.get_by_text(GOOD["multi"], exact=True)).to_be_visible()
+    shot(popup, "09-item")
+    popup.get_by_role("button", name="Terug").click()
+
+    step("Verificatiecode van het item, live in het venster")
+    search.fill("mfa")
+    popup.get_by_role("button", name="Met MFA").click()
+    expect(popup.locator(".mono.big")).to_have_text(re.compile(r"^\d{3} \d{3}$"), timeout=5000)
+    popup.get_by_role("button", name="Terug").click()
+
+    step("Item met 'master password opnieuw vragen': eerst het master password (fout, dan juist)")
+    search.fill("opnieuw")
+    popup.get_by_role("button", name="Opnieuw vragen").click()
+    dialog = popup.get_by_role("dialog")
+    expect(dialog).to_be_visible()
+    dialog.get_by_label("Master password").fill("fout")
+    dialog.get_by_role("button", name="Bevestigen").click()
+    expect(dialog.get_by_role("alert")).to_have_text("Master password klopt niet")
+    dialog.get_by_label("Master password").fill(MASTER)
+    dialog.get_by_role("button", name="Bevestigen").click()
+    expect(popup.get_by_text("rp-user", exact=True)).to_be_visible()
+    popup.get_by_role("button", name="Terug").click()
+    search.fill("")
+    popup.close()
+
+    step("Tab: login toevoegen voor de open site; daarna vult de extensie die zelf in")
+    site = visit(sites.url("created"))
+    expect(site.locator("input[name=password]")).to_be_visible()
+    popup = open_popup()
+    nav(popup, "Tab")
+    expect(popup.get_by_text(f"Logins voor created.localhost:{sites.port}")).to_be_visible(timeout=15000)
+    popup.get_by_role("button", name="Login toevoegen voor deze site").click()
+    expect(popup.get_by_role("heading", name="Nieuw item")).to_be_visible()
+    expect(popup.get_by_label("Naam", exact=True)).to_have_value("created.localhost")
+    expect(popup.get_by_label("Website 1")).to_have_value(f"http://created.localhost:{sites.port}")
+    popup.get_by_label("Gebruikersnaam", exact=True).fill("created-user")
+    popup.get_by_label("Wachtwoord", exact=True).fill(GOOD["created"])
+    shot(popup, "10-nieuw-item")
+    popup.get_by_role("button", name="Opslaan").click()
+    expect(popup.get_by_role("heading", name="Item bekijken")).to_be_visible(timeout=15000)
+    expect(popup.get_by_text("created-user", exact=True)).to_be_visible()
+    # Een nieuw tabblad: het oude kan nog laat invullen (timers in een tabblad op de achtergrond),
+    # en dan geldt dezelfde pagina binnen 30 s als "login lukte niet".
+    site.close()
+    site = visit(sites.url("created"))
+    expect(site.locator("#ok")).to_have_text("Ingelogd op created", timeout=15000)
+    assert sites.posted("created")[-1] == {"username": "created-user", "password": GOOD["created"]}, (
+        sites.posts
+    )
+    site.close()
+    sync = httpx.get(f"{api}/api/sync", headers=headers).json()
+    mine = [decrypt_cipher(c, account.user_key) for c in sync["ciphers"]]
+    created = [c for c in mine if c["name"] == "created.localhost"]
+    assert created == [
+        {
+            "name": "created.localhost",
+            "username": "created-user",
+            "password": GOOD["created"],
+            "uri": f"http://created.localhost:{sites.port}",
+            "history": "",
+        }
+    ], created
+
+    step("Bewerken: nieuw wachtwoord, het oude gaat naar de wachtwoordgeschiedenis")
+    popup.get_by_role("button", name="Bewerken").click()
+    expect(popup.get_by_role("heading", name="Item bewerken")).to_be_visible()
+    popup.get_by_label("Wachtwoord", exact=True).fill("created-pw-2")
+    popup.get_by_role("button", name="Opslaan").click()
+    expect(popup.get_by_text("Wachtwoordgeschiedenis (1)")).to_be_visible(timeout=15000)
+    sync = httpx.get(f"{api}/api/sync", headers=headers).json()
+    mine = [decrypt_cipher(c, account.user_key) for c in sync["ciphers"]]
+    created = [c for c in mine if c["name"] == "created.localhost"]
+    assert created[0]["password"] == "created-pw-2" and created[0]["history"] == GOOD["created"], created
+
+    step("Bijlage: versleuteld uploaden, downloaden en verwijderen")
+    popup.get_by_role("button", name="Bewerken").click()
+    popup.get_by_role("button", name="Bijlagen (0)").click()
+    expect(popup.get_by_role("heading", name="Bijlagen")).to_be_visible()
+    content = b"interface lan\n  address 192.168.10.1/24\n" * 50
+    upload = {"name": "router.conf", "mimeType": "text/plain", "buffer": content}
+    popup.get_by_label("Bestand kiezen").set_input_files(upload)
+    popup.get_by_role("button", name="Uploaden").click()
+    expect(popup.get_by_text("router.conf", exact=True)).to_be_visible(timeout=15000)
+    popup.get_by_role("button", name="Terug").click()  # bewerken
+    popup.get_by_role("button", name="Terug").click()  # item
+    expect(popup.get_by_role("heading", name="Item bekijken")).to_be_visible()
+    with popup.expect_download() as dl:
+        popup.get_by_role("button", name="Downloaden").click()
+    assert dl.value.suggested_filename == "router.conf"
+    assert Path(dl.value.path()).read_bytes() == content
+    sync = httpx.get(f"{api}/api/sync", headers=headers).json()
+    raw = next(
+        c for c in sync["ciphers"] if decrypt_cipher(c, account.user_key)["name"] == "created.localhost"
+    )
+    assert len(raw["attachments"]) == 1 and "router.conf" not in json.dumps(raw), raw
+    popup.get_by_role("button", name="Bewerken").click()
+    popup.get_by_role("button", name="Bijlagen (1)").click()
+    popup.get_by_role("button", name="Bijlage verwijderen").click()
+    popup.get_by_role("dialog").get_by_role("button", name="Verwijderen").click()
+    expect(popup.get_by_text("Nog geen bijlagen.")).to_be_visible(timeout=15000)
+    popup.get_by_role("button", name="Terug").click()
+    popup.get_by_role("button", name="Terug").click()
+
+    step("Mappen: nieuwe map in Instellingen, item erin, filter in Kluis")
+    nav(popup, "Instellingen")
+    popup.get_by_role("button", name="Mappen").click()
+    popup.get_by_role("button", name="Nieuwe map").click()
+    dialog = popup.get_by_role("dialog")
+    dialog.get_by_label("Naam").fill("Werk")
+    dialog.get_by_role("button", name="Opslaan").click()
+    expect(popup.get_by_text("Werk", exact=True)).to_be_visible(timeout=15000)
+    nav(popup, "Kluis")
+    search = popup.get_by_label("Zoeken in de kluis")
+    search.fill("created")
+    popup.get_by_role("button", name="created.localhost").click()
+    popup.get_by_role("button", name="Bewerken").click()
+    popup.get_by_label("Map", exact=True).select_option(label="Werk")
+    popup.get_by_role("button", name="Opslaan").click()
+    expect(popup.get_by_text("Login · Mijn kluis · Werk")).to_be_visible(timeout=15000)
+    popup.get_by_role("button", name="Terug").click()
+    search.fill("")
+    popup.get_by_label("Map", exact=True).select_option(label="Werk")
+    expect(popup.get_by_text("1 resultaat")).to_be_visible()
+    popup.get_by_label("Map", exact=True).select_option(label="Alle mappen")
+
+    step("Prullenbak: verwijderen, terugvinden en terugzetten")
+    search.fill("created")
+    popup.get_by_role("button", name="created.localhost").click()
+    popup.get_by_role("button", name="Verwijderen", exact=True).click()
+    popup.get_by_role("dialog").get_by_role("button", name="Verwijderen").click()
+    expect(popup.get_by_text("Geen items gevonden.")).to_be_visible(timeout=15000)
+    popup.get_by_role("button", name="Prullenbak").click()
+    popup.get_by_role("button", name="created.localhost").click()
+    expect(popup.get_by_text("In de prullenbak sinds")).to_be_visible()
+    popup.get_by_role("button", name="Terugzetten").click()
+    expect(popup.get_by_role("button", name="Bewerken")).to_be_visible(timeout=15000)
+    popup.get_by_role("button", name="Terug").click()
+    popup.get_by_role("button", name="Prullenbak").click()
+    search.fill("")
+    expect(popup.get_by_text("11 items ·")).to_be_visible()
+
+    step("Generator: wachtwoord, wachtzin en de geschiedenis")
+    nav(popup, "Generator")
+    out = popup.get_by_test_id("generated")
+    expect(out).to_have_text(re.compile(r"^\S{20}$"))
+    popup.get_by_role("button", name="Kopiëren").click()
+    expect(popup.get_by_role("status")).to_have_text("Wachtwoord gekopieerd")
+    popup.get_by_role("tab", name="Wachtzin").click()
+    expect(out).to_have_text(re.compile(r"^\S+(-\S+){4}$"))
+    shot(popup, "11-generator")
+    popup.get_by_role("button", name="Geschiedenis").click()
+    expect(popup.get_by_role("heading", name="Geschiedenis van de generator")).to_be_visible()
+    expect(popup.locator(".line")).to_have_count(1)
+    popup.get_by_role("button", name="Terug").click()
+
+    step("Vergrendelen en weer ontgrendelen met het master password")
+    nav(popup, "Kluis")
+    popup.get_by_role("button", name="Vergrendelen").click()
+    expect(popup.get_by_text("Kluis vergrendeld.")).to_be_visible()
+    popup.get_by_label("Master password").fill(MASTER)
+    popup.get_by_role("button", name="Ontgrendelen", exact=True).click()
+    expect(popup.get_by_role("navigation")).to_be_visible(timeout=60000)
+
+    step("Taal: English in Instellingen, elk scherm in het Engels; Automatisch volgt de browser")
+    nav(popup, "Instellingen")
+    popup.get_by_label("Taal").select_option("en")
+    expect(popup.get_by_role("navigation").get_by_role("button", name="Settings", exact=True)).to_be_visible()
+    assert popup.evaluate("document.documentElement.lang") == "en"
+    nav(popup, "Vault")
+    expect(popup.get_by_text("11 items ·")).to_be_visible()
+    popup.get_by_label("Search the vault").fill("plain")
+    popup.get_by_role("button", name="Plain").click()
+    expect(popup.get_by_role("heading", name="View item")).to_be_visible()
+    expect(popup.get_by_text("Username", exact=True)).to_be_visible()
+    popup.get_by_role("button", name="Edit").click()
+    expect(popup.get_by_role("heading", name="Edit item")).to_be_visible()
+    popup.get_by_role("button", name="Cancel").click()
+    popup.get_by_role("button", name="Back").click()
+    popup.get_by_label("Search the vault").fill("")
+    nav(popup, "Generator")
+    popup.get_by_role("tab", name="Username").click()
+    nav(popup, "Tab")
+    expect(popup.get_by_text("Logins for this page")).to_be_visible()
+    nav(popup, "Settings")
+    shot(popup, "12-english")
+    popup.get_by_label("Language").select_option("auto")
+    dutch = popup.get_by_role("navigation").get_by_role("button", name="Instellingen", exact=True)
+    expect(dutch).to_be_visible()
+    popup.close()
 
 
 # ---------------------------------------------------------------------------- test
@@ -315,7 +546,7 @@ def main() -> None:
 
     def shot(page: Page, name: str) -> None:
         if shots:
-            page.screenshot(path=str(shots / f"{name}.png"))
+            page.screenshot(path=str(shots / f"{name}.png"), animations="disabled")
 
     fake = FakeOIDCProvider()
     fake.start()
@@ -349,7 +580,7 @@ def main() -> None:
     try:
         wait_http(f"{api}/health", "backend")
         step("Kluis met testitems (Python-client, itemsleutels zoals de nieuwste Bitwarden-clients)")
-        seed_vault(api, fake, sites)
+        account, headers = seed_vault(api, fake, sites)
 
         with sync_playwright() as pw, tempfile.TemporaryDirectory() as profile:
             ctx = pw.chromium.launch_persistent_context(
@@ -358,24 +589,43 @@ def main() -> None:
                 headless=True,
                 locale="nl-BE",
                 viewport={"width": 1100, "height": 760},
-                args=[f"--disable-extensions-except={EXTENSION}", f"--load-extension={EXTENSION}"],
+                args=[
+                    f"--disable-extensions-except={EXTENSION}",
+                    f"--load-extension={EXTENSION}",
+                    "--lang=nl-BE",
+                ],
             )
             worker = extension_worker(ctx)
             ext_id = worker.url.split("/")[2]
             errors: list[str] = []
 
+            def console(m) -> None:
+                # Een tekst zonder Engelse vertaling (lib/i18n.js) is een fout.
+                if "i18n" in m.text:
+                    errors.append(m.text)
+
+            def open_popup(height: int = 600) -> Page:
+                p = ctx.new_page()
+                p.set_viewport_size({"width": 380, "height": height})
+                p.on("pageerror", lambda e: errors.append(str(e)))
+                p.on("console", console)
+                p.goto(f"chrome-extension://{ext_id}/popup.html")
+                return p
+
+            def nav(p: Page, name: str) -> None:
+                p.get_by_role("navigation").get_by_role("button", name=name, exact=True).click()
+
             step("Extensie instellen: adres, e-mail en master password (Bitwarden-API, client_id browser)")
-            popup = ctx.new_page()
-            popup.set_viewport_size({"width": 360, "height": 520})
-            popup.on("pageerror", lambda e: errors.append(str(e)))
-            popup.goto(f"chrome-extension://{ext_id}/popup.html")
+            popup = open_popup(520)
             popup.get_by_label("Adres van VaultX").fill(api)
             popup.get_by_label("E-mail").fill(EMAIL)
             popup.get_by_label("Master password").fill(MASTER)
             shot(popup, "01-instellen")
             popup.get_by_role("button", name="Aanmelden").click()
-            expect(popup.get_by_text("Ontgrendeld")).to_be_visible(timeout=60000)
-            expect(popup.get_by_text("10 logins")).to_be_visible()
+            expect(popup.get_by_role("navigation")).to_be_visible(timeout=60000)
+            assert popup.evaluate("document.documentElement.lang") == "nl"  # taal van de browser
+            nav(popup, "Kluis")
+            expect(popup.get_by_text("10 items ·")).to_be_visible()
             shot(popup, "02-ontgrendeld")
             popup.close()
 
@@ -440,8 +690,8 @@ def main() -> None:
             p.close()
 
             step("Instelling 'zelf op Enter drukken' uit: ingevuld, niet verstuurd; daarna weer aan")
-            popup = ctx.new_page()
-            popup.goto(f"chrome-extension://{ext_id}/popup.html")
+            popup = open_popup()
+            nav(popup, "Instellingen")
             enter = popup.get_by_label("Daarna zelf op Enter drukken")
             expect(enter).to_be_checked(timeout=15000)
             expect(popup.get_by_label("Automatisch invullen als het adres past")).to_be_checked()
@@ -455,6 +705,7 @@ def main() -> None:
             assert len(sites.posted("plain")) == before, sites.posted("plain")
             p.close()
             popup.reload()
+            nav(popup, "Instellingen")
             popup.get_by_label("Daarna zelf op Enter drukken").check()
             popup.wait_for_timeout(300)
             popup.close()
@@ -515,7 +766,11 @@ def main() -> None:
             hosts = {i["host"].split(".")[0] for i in d["items"]}
             assert {"plain", "twostep", "mfa", "spa", "multi", "noenter", "wrong"} <= hosts, d
             assert not hosts & {"evil", "p1ain", "secure", "reprompt"}, d
-            assert d["failures"] == 1 and d["items"][0]["host"].startswith("wrong.") and d["items"][0]["failures"] == 1, d
+            assert (
+                d["failures"] == 1
+                and d["items"][0]["host"].startswith("wrong.")
+                and d["items"][0]["failures"] == 1
+            ), d
             inv = web.get("/api/v1/stats").json()["invuller"]
             assert inv["fills_last_24h"] == d["fills"] and inv["failed_logins_last_24h"] == 1, inv
             assert "Plain" not in str(d) and GOOD["plain"] not in str(d)
@@ -568,13 +823,16 @@ def main() -> None:
             st = worker.evaluate("profileRestore('bladwijzers', 1)")
             assert st["revision"]["bladwijzers"] == 3 and st["bookmarks"] == 1, st
             tree = worker.evaluate("ext.bookmarks.getTree().then((t) => VXProfile.readTree(t))")
-            assert tree["balk"] == [{"t": "VaultX e2e", "c": [{"t": "Grafana", "u": "https://grafana.example.com/"}]}], tree
-            popup = ctx.new_page()
-            popup.set_viewport_size({"width": 360, "height": 640})
-            popup.goto(f"chrome-extension://{ext_id}/popup.html")
+            assert tree["balk"] == [
+                {"t": "VaultX e2e", "c": [{"t": "Grafana", "u": "https://grafana.example.com/"}]}
+            ], tree
+            popup = open_popup(640)
+            nav(popup, "Instellingen")
             expect(popup.get_by_text("1 bladwijzer ·")).to_be_visible(timeout=15000)
             shot(popup, "08-vaultx-profiel")
             popup.close()
+
+            vault_steps(ctx, sites, api, account, headers, open_popup, nav, visit, shot)
 
             assert not errors, errors
             ctx.close()
