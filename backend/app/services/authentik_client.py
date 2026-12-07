@@ -206,7 +206,9 @@ class AuthentikClient:
         return await self._request("POST", "/core/applications/", json=body)
 
     async def applications(self) -> list[dict[str, Any]]:
-        return await self._list("/core/applications/")
+        # Zonder superuser_full_list toont Authentik enkel de apps waar het serviceaccount zelf in
+        # mag (policy bindings): apps voor een groep zoals homeassistant-admins vallen dan weg.
+        return await self._list("/core/applications/", {"superuser_full_list": "true"})
 
     async def update_application(self, slug: str, body: dict[str, Any]) -> dict[str, Any]:
         return await self._request("PATCH", f"/core/applications/{slug}/", json=body)

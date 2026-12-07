@@ -63,6 +63,9 @@ class FakeAuthentik:
         self.applications: dict[str, dict[str, Any]] = {}
         self.events: list[dict[str, Any]] = []  # N5: /events/events/
         self.bindings: list[dict[str, Any]] = []
+        # Apps die de applicatielijst niet toont: zonder superuser_full_list (policy) of nooit.
+        self.policy_hidden: set[str] = set()
+        self.list_hidden: set[str] = set()
         self._next_pk = 1
         self.requests: list[httpx.Request] = []
         # "METHODE /pad-prefix" -> (status, body): die request faalt.
@@ -578,7 +581,10 @@ class FakeAuthentik:
             found.sort(key=lambda e: e["created"], reverse=True)
             return httpx.Response(200, json=_page(found[: int(q.get("page_size") or 100)]))
         if path == "/core/applications/" and m == "GET":
-            return httpx.Response(200, json=_page(list(self.applications.values())))
+            # Zoals Authentik: zonder superuser_full_list enkel de apps waar het account zelf in mag.
+            hidden = set() if q.get("superuser_full_list") == "true" else self.policy_hidden
+            found = [a for s, a in self.applications.items() if s not in hidden and s not in self.list_hidden]
+            return httpx.Response(200, json=_page(found))
         if path == "/policies/bindings/" and m == "GET":
             return httpx.Response(200, json=_page(self.bindings))
         if path == "/policies/bindings/" and m == "POST":

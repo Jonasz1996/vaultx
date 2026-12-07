@@ -45,11 +45,13 @@ from app.services.sso_live import (
     METHOD_LABELS,
     LiveApp,
     LiveChange,
+    LiveState,
     apply_change,
     check_all,
     host_of,
     plan_change,
     read_state,
+    read_state_full,
 )
 from app.services.sso_migration import SsoMigrationService
 from app.services.sso_recipes import live_hosts
@@ -146,14 +148,18 @@ class SsoBeheerService:
     def authentik_on(self) -> bool:
         return plugins.is_enabled("authentik", self.settings) and self.settings.authentik_api_enabled
 
-    async def live(self) -> tuple[list[LiveApp], str | None]:
+    async def live_full(self) -> tuple[LiveState | None, str | None]:
         if not self.authentik_on:
-            return [], None
+            return None, None
         try:
             async with self._authentik() as client:
-                return await read_state(client), None
+                return await read_state_full(client), None
         except AuthentikError as exc:
-            return [], exc.message
+            return None, exc.message
+
+    async def live(self) -> tuple[list[LiveApp], str | None]:
+        state, error = await self.live_full()
+        return (state.apps if state else []), error
 
     @staticmethod
     def _match(rows: list[dict[str, Any]], live: list[LiveApp]) -> dict[int, list[LiveApp]]:
@@ -300,7 +306,8 @@ class SsoBeheerService:
                 }
             )
 
-        live, live_error = await self.live()
+        state, live_error = await self.live_full()
+        live = state.apps if state else []
         matched = self._match(items, live)
         base = self.settings.authentik_public_base.rstrip("/")
         for i, item in enumerate(items):
@@ -338,6 +345,8 @@ class SsoBeheerService:
             "authentik_url": data["authentik_url"],
             "authentik_live": self.authentik_on,
             "authentik_error": live_error,
+            "authentik_warnings": state.warnings if state else [],
+            "authentik_counts": state.counts if state else None,
             "counts": counts,
             "items": items,
             "detected_plugins": await self._detected(live),

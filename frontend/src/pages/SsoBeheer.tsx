@@ -76,6 +76,7 @@ function AuthentikCell({ row }: { row: SsoApp }) {
             )}{" "}
             <span className="small muted">{l.method_label}</span>
             {l.groups.length > 0 && <div className="small muted">groep: {l.groups.join(", ")}</div>}
+            {!l.groups_known && <div className="small muted">groep: onbekend</div>}
           </div>
         ))}
       </>
@@ -575,6 +576,21 @@ export function SsoBeheerPage() {
         </div>
       )}
       {d?.authentik_error && <div className="error-box">Authentik lezen lukte niet: {d.authentik_error}</div>}
+      {(d?.authentik_warnings.length ?? 0) > 0 && (
+        <div className="warn-box small">
+          Niet alles uit Authentik was te lezen (rechten van het token van VaultX):
+          <ul>
+            {d?.authentik_warnings.map((w) => (
+              <li key={w}>{w}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {d?.authentik_counts && (
+        <p className="small muted">
+          Gelezen uit Authentik: {d.authentik_counts.applicaties} applicaties, {d.authentik_counts.providers} providers.
+        </p>
+      )}
       {check.data?.error && <div className="error-box">Controle: {check.data.error}</div>}
       {unregistered.length > 0 && (
         <div className="info-box small">
