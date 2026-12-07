@@ -118,8 +118,25 @@ def is_stale(current: datetime, last_known: datetime) -> bool:
 
     Clients kennen de revisie tot op de milliseconde (JavaScript-datums); oudere revisies
     in de database hebben nog microseconden. Minder dan 1 ms verschil telt dus als gelijk.
+
+    Nieuwere Bitwarden-clients (via de Bitwarden-SDK, bv. de CLI vanaf 2026.11) sturen de
+    revisie afgekapt op hele seconden. Dan kan het enkel op de seconde: de revisie op de server,
+    ook afgekapt, moet gelijk zijn. Daarom krijgt een gewijzigd item altijd een revisie in een
+    latere seconde dan zijn vorige (zie `later_second`).
     """
-    return abs(current - last_known.astimezone(UTC)) >= timedelta(milliseconds=1)
+    last = last_known.astimezone(UTC)
+    if last.microsecond == 0:
+        return current.astimezone(UTC).replace(microsecond=0) != last
+    return abs(current - last) >= timedelta(milliseconds=1)
+
+
+def later_second(previous: datetime, now: datetime) -> datetime:
+    """Nieuwe revisie van een gewijzigd item: minstens in de seconde na de vorige revisie.
+
+    Zo ziet ook een client die de revisie afkapt op hele seconden elke wijziging, en kunnen twee
+    opslagen van dezelfde oude kopie niet allebei winnen, ook niet binnen dezelfde seconde. Bij
+    snel na elkaar wijzigen ligt de revisie dan hoogstens een seconde in de toekomst."""
+    return max(now, previous.astimezone(UTC).replace(microsecond=0) + timedelta(seconds=1))
 
 
 def new_security_stamp() -> str:
@@ -886,6 +903,8 @@ class VaultService:
             )
             await self.db.commit()
             raise StaleCipherError()
+        now = later_second(cipher.revision_date, now)
+        c.account.revision_date = now  # het account blijft de nieuwste revisie
         folder_id = await self._folder_id(c, folder_id)
         version = await self._keep_version(c, cipher, "update")
         removed = removed_fields(cipher.data or {}, payload)

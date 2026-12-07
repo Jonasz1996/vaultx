@@ -99,6 +99,15 @@ async def test_create_edit_and_rights_per_collection(admin, make_client):
         assert [str(v.organization_id) for v in versions] == [org["id"]]
         assert versions[0].user_id is None
 
+    # Nieuwere Bitwarden-clients sturen de revisie op hele seconden: de actuele kopie mag, dezelfde
+    # kopie daarna niet meer (de nieuwe revisie ligt in een latere seconde).
+    rev = r.json()["revisionDate"]
+    whole = {**upd, "lastKnownRevisionDate": rev.split(".")[0].removesuffix("Z") + "Z"}
+    r2 = await bob.put(f"/api/ciphers/{iid}", json=whole, headers=bob_bw)
+    assert r2.status_code == 200, r2.text
+    assert r2.json()["revisionDate"].split(".")[0] > rev.split(".")[0]
+    assert (await bob.put(f"/api/ciphers/{iid}", json=whole, headers=bob_bw)).status_code == 400
+
     # Bob haalt het uit Servers (mag hij), Docs blijft (alleen lezen, niet zijn keuze): daarna alleen lezen.
     r = await bob.put(f"/api/ciphers/{iid}/collections_v2", json={"collectionIds": []}, headers=bob_bw)
     assert r.status_code == 200, r.text

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import datetime
 
 from sqlalchemy import text
 
@@ -103,6 +104,65 @@ async def test_two_saves_from_the_same_copy_cannot_both_win(make_client):
         c.put(f"/api/ciphers/{item['id']}", json=body("van-2"), headers=h2),
     )
     assert sorted(r.status_code for r in results) == [200, 400]
+
+
+def _seconds(revision: str) -> str:
+    """Zoals nieuwere Bitwarden-clients (SDK, CLI 2026.11): revisie afgekapt op hele seconden."""
+    return revision.split(".")[0].removesuffix("Z") + "Z"
+
+
+def _epoch_ms(revision: str) -> int:
+    return int(datetime.fromisoformat(revision.replace("Z", "+00:00")).timestamp() * 1000)
+
+
+async def test_copy_with_whole_seconds_from_newer_clients(make_client):
+    c = await make_client()
+    account = await enroll(c, "jonas")
+    h = await bearer(c, account)
+    item = await _new_item(c, account, h)
+
+    # De actuele kopie, afgekapt op de seconde: aanvaard.
+    body = {
+        **login_item(account, "Media", "jonas", "nieuw"),
+        "lastKnownRevisionDate": _seconds(item["revisionDate"]),
+    }
+    r = await c.put(f"/api/ciphers/{item['id']}", json=body, headers=h)
+    assert r.status_code == 200, r.text
+    new = r.json()["revisionDate"]
+    # De nieuwe revisie ligt altijd in een latere seconde, ook als de opslag binnen dezelfde
+    # seconde gebeurt: dezelfde oude kopie (op de seconde) is daarna verouderd.
+    assert _seconds(new) > _seconds(item["revisionDate"])
+    r = await c.put(f"/api/ciphers/{item['id']}", json=body, headers=h)
+    assert r.status_code == 400
+    assert (await _audit("vault.item.update", item["id"]))[-1][0] == "denied"
+
+    # Met de nieuwe revisie (op de seconde of op de milliseconde) lukt het weer.
+    again = {**body, "lastKnownRevisionDate": _seconds(new)}
+    assert (await c.put(f"/api/ciphers/{item['id']}", json=again, headers=h)).status_code == 200
+
+
+async def test_two_saves_from_the_same_whole_second_copy_cannot_both_win(make_client):
+    c = await make_client()
+    account = await enroll(c, "jonas")
+    h1 = await bearer(c, account, "toestel-1")
+    h2 = await bearer(c, account, "toestel-2")
+    item = await _new_item(c, account, h1)
+
+    def body(pw: str) -> dict:
+        return {
+            **login_item(account, "Media", "jonas", pw),
+            "lastKnownRevisionDate": _seconds(item["revisionDate"]),
+        }
+
+    results = await asyncio.gather(
+        c.put(f"/api/ciphers/{item['id']}", json=body("van-1"), headers=h1),
+        c.put(f"/api/ciphers/{item['id']}", json=body("van-2"), headers=h2),
+    )
+    assert sorted(r.status_code for r in results) == [200, 400]
+    # Het account blijft de nieuwste revisie (clients syncen op basis daarvan).
+    saved = next(r for r in results if r.status_code == 200).json()["revisionDate"]
+    account_rev = (await c.get("/api/accounts/revision-date", headers=h1)).json()
+    assert account_rev >= _epoch_ms(saved)
 
 
 async def test_update_without_revision_is_marked_in_audit(make_client):

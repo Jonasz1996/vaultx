@@ -641,6 +641,11 @@ Verder:
 - Een opslag vanaf een verouderde kopie wordt geweigerd (de client vraagt dan om te
   synchroniseren). De controle gebeurt onder de lock op de kluis en op de milliseconde,
   dus twee gelijktijdige opslagen van dezelfde kopie kunnen niet allebei winnen.
+  Nieuwere Bitwarden-clients die via de Bitwarden-SDK opslaan (bv. de CLI vanaf 2026.11)
+  sturen de revisie afgekapt op hele seconden; dan geldt de controle op de seconde. Een
+  gewijzigd item krijgt daarom altijd een revisie in een latere seconde dan zijn vorige
+  (bij snel na elkaar opslaan hoogstens een seconde in de toekomst), zodat ook voor die
+  clients twee opslagen van dezelfde kopie niet allebei winnen.
 - Het auditlog (`vault.item.update`) noteert het apparaat, het versienummer, of de client
   geen revisiedatum meestuurde (`revisiecontrole: ontbrak`) en welke ingevulde velden een
   opslag leegmaakte (`verwijderde_velden`, bv. `login.totp`). Geweigerde opslagen staan er
