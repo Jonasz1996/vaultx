@@ -115,17 +115,18 @@ PLUGINS: tuple[Plugin, ...] = (
         "SSO-migratie",
         "Je apps één voor één naar Authentik omzetten, met break-glass accounts, dry-run en terugdraaien.",
         "integratie",
-        pages=("/sso",),
+        pages=("/sso/migratie",),
         requires=("npm", "authentik"),
     ),
     Plugin(
         "sso-beheer",
-        "SSO-beheer",
-        "Eén overzicht van alle apps: SSO-methode, bijbehorende Authentik-app, het account dat VaultX "
-        "Invuller invult (ook voor apps zonder SSO, zoals NPM) en de noodlogin. Authentik doet de SSO "
-        "zelf; aan Authentik, NPM en de apps verandert niets.",
+        "SSO-overzicht",
+        "Menu SSO > Overzicht: alle apps met de echte stand uit Authentik (methode, provider, groepen, "
+        "werkt het), het account dat VaultX Invuller invult (ook voor apps zonder SSO, zoals NPM) en de "
+        "noodlogin; instellingen in Authentik aanpassen met een voorbeeld vooraf. Authentik doet de SSO "
+        "zelf; aan de apps verandert niets.",
         "integratie",
-        pages=("/sso-beheer",),
+        pages=("/sso",),
         requires=("sso-migratie",),
     ),
     Plugin(
@@ -134,7 +135,7 @@ PLUGINS: tuple[Plugin, ...] = (
         "Eigen SSO-scripts per app (bv. de Authentik-knop voor OPNsense) bijhouden en via SSH uitrollen; "
         "het SSH-wachtwoord typ je per uitrol in en wordt nooit bewaard.",
         "integratie",
-        pages=("/sso-plugins",),
+        pages=("/sso/plugins",),
         background=("dagelijkse controle van de uitgerolde SSO-plugins",),
         env=("sso_plugins_check_hours",),
     ),

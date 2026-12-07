@@ -185,6 +185,28 @@ class FakeAuthentik:
         self.providers[pk] = p
         return p
 
+    def add_app(self, slug: str, provider: int | None, *, name: str | None = None, launch: str = "") -> dict:
+        """Een applicatie zoals Jonas ze met de hand in Authentik maakte (niet via VaultX)."""
+        app = {
+            "pk": str(uuid.uuid4()),
+            "slug": slug,
+            "name": name or slug.title(),
+            "provider": provider,
+            "meta_launch_url": launch,
+        }
+        self.applications[slug] = app
+        if provider is not None:
+            self.providers[provider]["assigned_application_slug"] = slug
+            self.providers[provider]["assigned_application_name"] = app["name"]
+        return app
+
+    def add_saml_provider(self, name: str, acs_url: str) -> dict:
+        pk = self._next_pk
+        self._next_pk += 1
+        p = {"pk": pk, "type": "saml", "name": name, "acs_url": acs_url, "assigned_application_slug": None}
+        self.providers[pk] = p
+        return p
+
     def oauth2(self) -> list[dict[str, Any]]:
         return [p for p in self.providers.values() if p["type"] == "oauth2"]
 
@@ -224,6 +246,27 @@ class FakeAuthentik:
                 return httpx.Response(status, json=body)
         q = request.url.params
         m = request.method
+
+        # SSO-overzicht: bestaande providers en applicaties aanpassen, bindings weghalen, SAML.
+        if (mx := re.fullmatch(r"/providers/(oauth2|proxy|saml)/(\d+)/", path)) and m == "PATCH":
+            pk = int(mx.group(2))
+            if pk not in self.providers or self.providers[pk]["type"] != mx.group(1):
+                return httpx.Response(404, json={"detail": "Not found."})
+            self.providers[pk].update(self._json(request))
+            return httpx.Response(200, json=self.providers[pk])
+        if path == "/providers/saml/" and m == "GET":
+            saml = [p for p in self.providers.values() if p["type"] == "saml"]
+            return httpx.Response(200, json=_page(saml))
+        if (mx := re.fullmatch(r"/core/applications/([^/]+)/", path)) and m == "PATCH":
+            app = self.applications.get(mx.group(1))
+            if app is None:
+                return httpx.Response(404, json={"detail": "No Application matches the given query."})
+            app.update(self._json(request))
+            return httpx.Response(200, json=app)
+        if (mx := re.fullmatch(r"/policies/bindings/([^/]+)/", path)) and m == "DELETE":
+            before = len(self.bindings)
+            self.bindings = [b for b in self.bindings if b["pk"] != mx.group(1)]
+            return httpx.Response(204 if len(self.bindings) < before else 404)
 
         if path == "/outposts/instances/default_settings/" and m == "GET":
             return httpx.Response(200, json={"config": {"log_level": "info", "authentik_host": ""}})

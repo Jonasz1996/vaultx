@@ -1,8 +1,9 @@
 import { type ComponentType, lazy, useEffect } from "react";
-import { Outlet, createBrowserRouter } from "react-router";
+import { Navigate, Outlet, createBrowserRouter } from "react-router";
 import { ApiError, loginUrl } from "./api/client";
 import { useMe } from "./api/hooks";
 import { Layout } from "./components/Layout";
+import { SsoTabsLayout } from "./components/ssoTabs";
 import { ErrorBox, Loading } from "./components/ui";
 import { DashboardPage } from "./pages/Dashboard";
 import { LoginPage } from "./pages/Login";
@@ -123,7 +124,15 @@ export const router = createBrowserRouter([
           { path: "teams", element: <TeamsPage /> },
           { path: "catalog", element: <CatalogPage /> },
           { path: "catalog/:orgId/:appId", element: <ApplicationDetailPage /> },
-          { path: "sso", element: <SsoMigrationPage /> },
+          {
+            path: "sso",
+            element: <SsoTabsLayout />,
+            children: [
+              { index: true, element: <SsoBeheerPage /> },
+              { path: "migratie", element: <SsoMigrationPage /> },
+              { path: "plugins", element: <SsoPluginsPage /> },
+            ],
+          },
           { path: "npm", element: <NpmConnectionsPage /> },
           { path: "npm/:orgId/:connId", element: <NpmConnectionDetailPage /> },
           { path: "npm/:orgId/:connId/beheer", element: <NpmManagePage /> },
@@ -131,8 +140,9 @@ export const router = createBrowserRouter([
           { path: "config-exports", element: <ConfigExportsPage /> },
           { path: "instellingen/integraties", element: <IntegrationsPage /> },
           { path: "instellingen/plugins", element: <PluginsPage /> },
-          { path: "sso-plugins", element: <SsoPluginsPage /> },
-          { path: "sso-beheer", element: <SsoBeheerPage /> },
+          // Oude adressen (bladwijzers) van voor het menu SSO met tabs.
+          { path: "sso-plugins", element: <Navigate to="/sso/plugins" replace /> },
+          { path: "sso-beheer", element: <Navigate to="/sso" replace /> },
           { path: "toegang", element: <AccessPage /> },
           { path: "mijn-apps", element: <MyAppsPage /> },
         ],

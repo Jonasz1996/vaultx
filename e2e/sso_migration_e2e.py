@@ -139,7 +139,8 @@ def main() -> None:
 
             step("Migratiepagina: huidige en aanbevolen methode, OPNsense als laatste")
             # Via de navigatie, zodat de ontgrendelde kluis in dit tabblad blijft.
-            page.get_by_role("link", name="SSO-migratie").click()
+            page.get_by_role("link", name="SSO", exact=True).click()
+            page.get_by_role("link", name="Migratie", exact=True).click()
             expect(page.get_by_role("heading", name="SSO-migratie")).to_be_visible()
             rows = page.locator("tbody tr")
             expect(rows).to_have_count(4)

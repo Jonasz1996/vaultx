@@ -46,6 +46,11 @@ als plugin (aan/uit, niets in de kern als hij uit staat).
      `vx:verloopt`) op één pagina, met een meldingscentrum in VaultX (lijst + ntfy) dat waarschuwt
      30/7/1 dagen vooraf.
 
+122. [ ] **Bestanden/Configs-kluis** (Jonas 7/12 01:45): aparte, end-to-end versleutelde kluis met
+     mappen en submappen voor configs, txt-bestanden, scripts en templates (nu overal verspreid), met
+     versiegeschiedenis, zoeken en syntax-highlighting. Als plugin; hergebruikt wat kan van Notities
+     (versleuteling, versies, highlight.js) maar met een eigen boom en zonder Markdown-weergave.
+
 ## Ronde 11 (7/12 avond, zelfde focus: bugfixes, media, ClusterForge; nieuwe functies als plugin)
 
 105. [ ] **Media: snapshot-lijst toont wat opgeruimd werd**: Integraties-kaart *Snapshots op media* met

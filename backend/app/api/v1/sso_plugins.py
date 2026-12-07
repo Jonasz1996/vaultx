@@ -81,6 +81,9 @@ class TargetIn(BaseModel):
     web_url: str = Field(min_length=1, max_length=512)
     application_id: UUID | None = None
     settings: dict[str, Any] = Field(default_factory=dict)
+    # Staat de plugin er al (bv. met de hand geïnstalleerd, gevonden via Authentik op SSO > Overzicht)?
+    # Dan geen "nieuw" maar meteen controleren; de versie is onbekend tot VaultX hem zelf uitrolt.
+    already_installed: bool = False
 
     @field_validator("web_url")
     @classmethod
@@ -173,17 +176,25 @@ async def create_target(body: TargetIn, p: CurrentPrincipal, db: DbSession, sett
         web_url=body.web_url,
         application_id=body.application_id,
         settings=sp.clean_settings(plugin, body.settings, settings),
-        status="nieuw",
+        status="geinstalleerd" if body.already_installed else "nieuw",
+        installed_version="onbekend" if body.already_installed else None,
         created_by_user_id=p.user.id,
     )
     db.add(t)
     await db.flush()
+    if body.already_installed:
+        await sp.check(t, plugin)
     await AuditService(db).record(
         "sso_plugin.target_created",
         p.actor,
         target_type="sso_plugin_target",
         target_id=t.id,
-        details={"plugin": plugin.key, "host": t.host, "name": t.name},
+        details={
+            "plugin": plugin.key,
+            "host": t.host,
+            "name": t.name,
+            "al_geinstalleerd": body.already_installed,
+        },
     )
     await db.commit()
     return _target_out(t, settings)

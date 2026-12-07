@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { emptyItem } from "../vault/items";
 import { originKey } from "../vault/appCoverage";
-import { autofillOptions } from "./ssoBeheerModel";
+import { autofillOptions, lines, worstStatus, type CheckResult } from "./ssoBeheerModel";
 
 function login(id: string, uri: string, extra: Partial<ReturnType<typeof emptyItem>> = {}) {
   const i = emptyItem(1);
@@ -29,5 +29,22 @@ describe("autofillOptions", () => {
     const items = [login("pve", "https://pve.jbogaert.be:8006"), login("pve443", "https://pve.jbogaert.be")];
     const { suggested } = autofillOptions(items, [originKey("pve.jbogaert.be:8006")]);
     expect([...suggested]).toEqual(["pve"]);
+  });
+});
+
+describe("worstStatus en lines", () => {
+  it("slechtste uitkomst over de Authentik-apps van een rij", () => {
+    const r = (slug: string, status: CheckResult["status"]): [string, CheckResult] => [
+      slug,
+      { slug, status, checks: [] },
+    ];
+    const results = new Map([r("a", "ok"), r("b", "let_op"), r("c", "fout")]);
+    expect(worstStatus(["a"], results)).toBe("ok");
+    expect(worstStatus(["a", "b"], results)).toBe("let_op");
+    expect(worstStatus(["b", "c"], results)).toBe("fout");
+    expect(worstStatus(["x"], results)).toBeNull();
+  });
+  it("regels en komma's", () => {
+    expect(lines(" https://a \n\nhttps://b, groep ")).toEqual(["https://a", "https://b", "groep"]);
   });
 });

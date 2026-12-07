@@ -173,8 +173,8 @@ def main() -> None:
                 "/catalog",
                 f"/catalog/{org}/{app_id}",
                 "/sso",
-                "/sso-plugins",
-                "/sso-beheer",
+                "/sso/migratie",
+                "/sso/plugins",
                 "/npm",
                 "/audit",
                 "/config-exports",
@@ -196,8 +196,8 @@ def main() -> None:
                     page.screenshot(path=str(shots / f"{name}.png"))
 
             step("SSO-plugins: uitrolvenster met wachtwoord en met private key (axe)")
-            where["url"] = "/sso-plugins (uitrollen)"
-            page.goto(f"{ui}/sso-plugins")
+            where["url"] = "/sso/plugins (uitrollen)"
+            page.goto(f"{ui}/sso/plugins")
             page.get_by_role("button", name="Uitrollen…").first.click()
             dialog = page.get_by_role("dialog")
             expect(dialog.get_by_label("Wachtwoord van root@192.0.2.1")).to_be_visible()

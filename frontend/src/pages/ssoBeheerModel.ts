@@ -2,9 +2,45 @@
 import { originKey } from "../vault/appCoverage";
 import type { ItemView } from "../vault/items";
 
+export interface LiveApp {
+  slug: string;
+  name: string;
+  method: "oidc" | "saml" | "forward_auth" | "ldap" | null;
+  method_label: string;
+  provider_pk: number | null;
+  provider_name: string | null;
+  client_id: string | null;
+  client_type: string | null;
+  launch_url: string | null;
+  redirect_uris: string[];
+  external_host: string | null;
+  groups: string[];
+  in_outpost: boolean | null;
+  hosts: string[];
+  admin_url: string | null;
+}
+
+export interface DetectedPlugin {
+  plugin_key: string;
+  plugin_name: string;
+  host: string;
+  web_url: string;
+  client_id: string;
+  slug: string;
+  registered: boolean;
+}
+
+export interface CheckResult {
+  slug: string;
+  status: "ok" | "let_op" | "fout";
+  checks: { level: "ok" | "let_op" | "fout"; message: string }[];
+}
+
 export interface SsoApp {
-  application_id: string;
-  organization_id: string;
+  application_id: string | null;
+  organization_id: string | null;
+  source: "catalogus" | "authentik";
+  authentik_apps: LiveApp[];
   name: string;
   url: string | null;
   kind_label: string | null;
@@ -40,6 +76,9 @@ export interface SsoApp {
 
 export interface SsoBeheer {
   authentik_url: string | null;
+  authentik_live: boolean;
+  authentik_error: string | null;
+  detected_plugins: DetectedPlugin[];
   counts: { sso: number; lokaal: number; autofill: number; zonder_autofill: number; zonder_noodlogin: number };
   items: SsoApp[];
 }
@@ -65,4 +104,21 @@ export function autofillOptions(
       .map((i) => i.id),
   );
   return { personal, suggested };
+}
+
+/** Slechtste uitkomst van de controles van alle Authentik-apps van een rij (null = niet gecontroleerd). */
+export function worstStatus(slugs: string[], results: Map<string, CheckResult>): CheckResult["status"] | null {
+  const found = slugs.map((s) => results.get(s)).filter((r): r is CheckResult => r !== undefined);
+  if (!found.length) return null;
+  if (found.some((r) => r.status === "fout")) return "fout";
+  if (found.some((r) => r.status === "let_op")) return "let_op";
+  return "ok";
+}
+
+/** Tekstvak met één regel per waarde -> lijst (lege regels weg). */
+export function lines(text: string): string[] {
+  return text
+    .split(/[\n,]/)
+    .map((l) => l.trim())
+    .filter(Boolean);
 }

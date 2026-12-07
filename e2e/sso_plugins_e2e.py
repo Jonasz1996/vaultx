@@ -214,7 +214,7 @@ def main() -> None:
                 "name": "Jonas",
                 "groups": ["vaultx-admins"],
             }
-            page.goto(f"{ui}/auth/login?next=/sso-plugins")
+            page.goto(f"{ui}/auth/login?next=/sso/plugins")
             expect(
                 page.get_by_role("heading", name="SSO-plugins", level=1)
             ).to_be_visible(timeout=30_000)

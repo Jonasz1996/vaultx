@@ -1,9 +1,51 @@
-# SSO-beheer
+# SSO: overzicht, migratie en SSO-plugins
 
-Plugin `sso-beheer` (menu **SSO-beheer**). Eén overzicht van al je apps en hun aanmelding. Authentik
-doet de SSO zelf; VaultX, Authentik en NPM blijven aparte stukken. Op deze pagina verandert er niets
-in Authentik, NPM of de apps: VaultX legt enkel vast wat bij elke app hoort. Lokale login blijft altijd
-werken.
+Menu **SSO** met drie tabs:
+
+| Tab | Plugin | Wat |
+|-----|--------|-----|
+| **Overzicht** | `sso-beheer` | Alle apps met de echte stand uit Authentik (dit document). |
+| **Migratie** | `sso-migratie` | Apps één voor één omzetten, break-glass, dry-run ([sso-migratie.md](sso-migratie.md)). |
+| **SSO-plugins** | `sso-plugins` | Eigen SSO-scripts per toestel ([sso-plugins.md](sso-plugins.md)). |
+
+Een uitgezette plugin verdwijnt als tab; het menu blijft zolang er één tab aan staat. Oude adressen
+(`/sso-beheer`, `/sso-plugins`) sturen door.
+
+Authentik doet de SSO zelf; VaultX, Authentik en NPM blijven aparte stukken. Lokale login blijft altijd
+werken: VaultX past nooit iets aan in de apps zelf.
+
+## Echte stand uit Authentik
+
+Is Authentik gekoppeld (Instellingen > Integraties, plugin `authentik` aan), dan leest het overzicht
+bij elke keer openen alle **applicaties en providers in Authentik**, ook die je met de hand maakte
+(bv. `proxmoxve`, `pbsoidc`, `zabbixsaml`, `truecommandsaml`, `opnsense-fw2`): methode (OIDC, SAML,
+LDAP, forward-auth), redirect URI's, external host, client-id (nooit het secret) en de groepen met
+toegang. VaultX koppelt ze aan de apps uit de catalogus op slug (wat je bij *Instellen* invulde of wat
+VaultX zelf aanmaakte) en anders op host. Apps die enkel in Authentik staan, staan er ook in (*enkel in
+Authentik*); met *Instellen* > *In de catalogus zetten* krijgen ze een autofill-account en noodlogin.
+
+**Werkt het?** (kolom *Werkt*, instantiebeheerder) controleert per Authentik-app, enkel lezend:
+
+- OIDC: de discovery van Authentik (`/application/o/<slug>/.well-known/openid-configuration`) en
+  minstens één redirect URI;
+- SAML: de metadata (`/application/saml/<slug>/metadata/`);
+- forward-auth en LDAP: de provider zit in een outpost;
+- een groep gekoppeld (zonder groep mag iedereen met een Authentik-account erin: *let op*);
+- het adres van de app antwoordt vanaf VaultX.
+
+**Aanpassen in Authentik**: bij *Instellen* per Authentik-app het adres (launch URL), de redirect
+URI's (OIDC), de external host (forward-auth) en de groepen. Eerst *Voorbeeld* (wijzigt niets), dan
+*Toepassen in Authentik*. VaultX weigert de laatste groep weg te halen (dan mag iedereen erin) en de
+laatste redirect URI (dan werkt de login niet meer). Elke wijziging staat in de audit
+(`sso_beheer.authentik`).
+
+**SSO-plugins herkennen**: een OIDC-provider met de redirect URI van een SSO-plugin (bv.
+`/authentik-sso/callback.php` van de OPNsense-knop) betekent dat die plugin op dat toestel staat. Het
+overzicht en de tab *SSO-plugins* tonen zulke toestellen die nog niet in de lijst staan; *Registreren*
+voegt ze toe met "staat er al": VaultX installeert niets, controleert meteen de loginpagina en de knop,
+en toont de versie als onbekend tot je zelf uitrolt.
+
+## Per app
 
 Per app zie je:
 
@@ -50,6 +92,9 @@ op adres in). De gegevens blijven bewaard.
 
 API (sessie in VaultX):
 
-- `GET /api/v1/sso-beheer[?organization_id=]`
+- `GET /api/v1/sso-beheer[?organization_id=]` (met `authentik_apps` per app en `detected_plugins`)
+- `POST /api/v1/sso-beheer/check` (instantiebeheerder)
+- `POST /api/v1/sso-beheer/authentik/{slug}/preview` en `PUT /api/v1/sso-beheer/authentik/{slug}`
+  `{launch_url, redirect_uris, external_host, groups}` (instantiebeheerder; leeg veld = niet aanpassen)
 - `PUT /api/v1/organizations/{org}/applications/{app}/sso-beheer` `{authentik_slug, notes}` (beheerder van de organisatie)
 - `PUT /api/v1/organizations/{org}/applications/{app}/sso-beheer/autofill` `{cipher_id}` (leeg = wissen)

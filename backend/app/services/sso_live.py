@@ -1,0 +1,360 @@
+"""SSO-overzicht: de echte stand uit Authentik (plugin sso-beheer, Jonas 7/12).
+
+Authentik doet de SSO. VaultX leest daar welke applicaties en providers bestaan (ook die Jonas met
+de hand maakte), welke groepen toegang hebben, en koppelt ze aan de apps uit de catalogus (op slug
+of host). Een controle per app kijkt of de SSO werkt: provider gekoppeld, discovery of metadata van
+Authentik bereikbaar, provider in een outpost (forward-auth, LDAP), groep gekoppeld, app bereikbaar.
+
+Aanpassen (adres, redirect URI's, external host, groepen) gaat met een voorbeeld vooraf en enkel in
+Authentik; aan de apps zelf verandert niets, dus hun lokale login blijft werken. Er gaan geen
+geheimen over deze routes: geen client secrets, enkel client-id's (die zijn publiek).
+"""
+
+from __future__ import annotations
+
+import asyncio
+from dataclasses import dataclass, field
+from typing import Any
+from urllib.parse import urlsplit
+
+import httpx
+
+from app.core.errors import InvalidOperationError, NotFoundError, UpstreamError
+from app.services.authentik_client import AuthentikClient, AuthentikError
+from app.services.sso_plugins import registry
+
+# Soort provider in Authentik -> methode zoals de SSO-migratie ze noemt.
+KINDS = {"oauth2": "oidc", "saml": "saml", "proxy": "forward_auth", "ldap": "ldap"}
+METHOD_LABELS = {"oidc": "OIDC", "saml": "SAML", "forward_auth": "forward-auth", "ldap": "LDAP"}
+HTTP_TIMEOUT = 6.0
+# Testen gebruiken een eigen transport (httpx.MockTransport).
+HTTP_TRANSPORT: httpx.AsyncBaseTransport | None = None
+
+
+def host_of(url: str | None) -> str | None:
+    try:
+        parts = urlsplit((url or "").strip())
+    except ValueError:
+        return None
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        return None
+    return parts.hostname.lower().rstrip(".")
+
+
+def redirect_urls(provider: dict[str, Any]) -> list[str]:
+    """Redirect URI's van een OAuth2-provider: lijst van {url, matching_mode} (2024.8+) of oude tekst."""
+    raw = provider.get("redirect_uris")
+    if isinstance(raw, str):
+        return [u.strip() for u in raw.splitlines() if u.strip()]
+    out = []
+    for r in raw or []:
+        url = r.get("url") if isinstance(r, dict) else r
+        if isinstance(url, str) and url.strip():
+            out.append(url.strip())
+    return out
+
+
+@dataclass(slots=True)
+class LiveApp:
+    slug: str
+    name: str
+    pk: str
+    launch_url: str | None
+    provider_pk: int | None
+    kind: str | None  # oauth2 | saml | proxy | ldap
+    provider_name: str | None = None
+    client_id: str | None = None
+    client_type: str | None = None
+    redirect_uris: list[str] = field(default_factory=list)
+    external_host: str | None = None
+    acs_url: str | None = None
+    groups: list[str] = field(default_factory=list)
+    bindings: list[dict[str, Any]] = field(default_factory=list)  # {pk, group}
+    in_outpost: bool | None = None
+    plugins: list[dict[str, Any]] = field(default_factory=list)
+
+    @property
+    def method(self) -> str | None:
+        return KINDS.get(self.kind or "")
+
+    @property
+    def hosts(self) -> set[str]:
+        urls = [self.launch_url, self.external_host, self.acs_url, *self.redirect_uris]
+        return {h for h in (host_of(u) for u in urls) if h}
+
+    def out(self, public_base: str) -> dict[str, Any]:
+        return {
+            "slug": self.slug,
+            "name": self.name,
+            "method": self.method,
+            "method_label": METHOD_LABELS.get(self.method or "", "geen provider"),
+            "provider_pk": self.provider_pk,
+            "provider_name": self.provider_name,
+            "client_id": self.client_id,
+            "client_type": self.client_type,
+            "launch_url": self.launch_url,
+            "redirect_uris": self.redirect_uris,
+            "external_host": self.external_host,
+            "groups": self.groups,
+            "in_outpost": self.in_outpost,
+            "hosts": sorted(self.hosts),
+            "admin_url": f"{public_base}/if/admin/#/core/applications/{self.slug}" if public_base else None,
+            "plugins": self.plugins,
+        }
+
+
+def detect_plugins(app: LiveApp) -> list[dict[str, Any]]:
+    """Een eigen SSO-plugin herkennen aan zijn redirect URI (bv. /authentik-sso/callback.php)."""
+    hits = []
+    for plugin in registry().values():
+        path = plugin.manifest.get("redirect_path")
+        if not path:
+            continue
+        for url in app.redirect_uris:
+            parts = urlsplit(url)
+            if parts.path.rstrip("/") == path.rstrip("/") and parts.hostname:
+                hits.append(
+                    {
+                        "plugin_key": plugin.key,
+                        "plugin_name": plugin.name,
+                        "host": parts.hostname,
+                        "web_url": f"{parts.scheme}://{parts.netloc}",
+                        "client_id": app.client_id or app.slug,
+                    }
+                )
+    return hits
+
+
+async def read_state(client: AuthentikClient) -> list[LiveApp]:
+    apps = await client.applications()
+    providers: dict[int, tuple[str, dict[str, Any]]] = {}
+    for kind in KINDS:
+        for p in await client.providers_of(kind):
+            if isinstance(p.get("pk"), int):
+                providers[p["pk"]] = (kind, p)
+    group_names = {g.get("pk"): g.get("name") for g in await client.all_groups()}
+    bindings = await client.bindings()
+    in_outpost: set[int] = set()
+    try:
+        for o in await client.outposts():
+            in_outpost.update(pk for pk in o.get("providers") or [] if isinstance(pk, int))
+    except AuthentikError:
+        in_outpost = set()
+    out: list[LiveApp] = []
+    for a in apps:
+        pk = a.get("provider")
+        kind, prov = providers.get(pk, (None, {})) if isinstance(pk, int) else (None, {})
+        live = LiveApp(
+            slug=a.get("slug", ""),
+            name=a.get("name") or a.get("slug", ""),
+            pk=str(a.get("pk")),
+            launch_url=a.get("meta_launch_url") or a.get("launch_url") or None,
+            provider_pk=pk if isinstance(pk, int) else None,
+            kind=kind,
+            provider_name=prov.get("name"),
+            client_id=prov.get("client_id"),
+            client_type=prov.get("client_type"),
+            redirect_uris=redirect_urls(prov) if kind == "oauth2" else [],
+            external_host=prov.get("external_host") if kind == "proxy" else None,
+            acs_url=prov.get("acs_url") if kind == "saml" else None,
+        )
+        if kind in ("proxy", "ldap"):
+            live.in_outpost = live.provider_pk in in_outpost
+        for b in bindings:
+            if b.get("target") != a.get("pk") or not b.get("group"):
+                continue
+            name = (b.get("group_obj") or {}).get("name") or group_names.get(b["group"]) or str(b["group"])
+            live.bindings.append({"pk": b.get("pk"), "group": name})
+            live.groups.append(name)
+        live.plugins = detect_plugins(live)
+        out.append(live)
+    out.sort(key=lambda x: x.name.lower())
+    return out
+
+
+# ---------------------------------------------------------------- werkt het?
+
+
+async def _get(client: httpx.AsyncClient, url: str) -> tuple[int | None, str | None]:
+    try:
+        r = await client.get(url)
+        return r.status_code, None
+    except httpx.HTTPError as exc:
+        return None, exc.__class__.__name__
+
+
+async def check_app(app: LiveApp, public_base: str) -> dict[str, Any]:
+    """Werkt de SSO van deze app? Enkel lezen: Authentik en de app zelf, niets wordt gewijzigd."""
+    checks: list[dict[str, str]] = []
+
+    def add(level: str, message: str) -> None:
+        checks.append({"level": level, "message": message})
+
+    # Interne apps hebben vaak een eigen certificaat; er gaat niets geheims mee.
+    async with httpx.AsyncClient(
+        verify=False,  # noqa: S501
+        timeout=HTTP_TIMEOUT,
+        follow_redirects=False,
+        transport=HTTP_TRANSPORT,
+    ) as http:
+        if app.provider_pk is None:
+            add("fout", "Geen provider gekoppeld aan deze Authentik-app")
+        elif app.kind == "oauth2":
+            url = f"{public_base}/application/o/{app.slug}/.well-known/openid-configuration"
+            status, err = await _get(http, url)
+            if status == 200:
+                add("ok", "OIDC-discovery van Authentik antwoordt")
+            else:
+                add("fout", f"OIDC-discovery antwoordt niet ({err or f'HTTP {status}'})")
+            if not app.redirect_uris:
+                add("fout", "Geen redirect URI ingesteld")
+        elif app.kind == "saml":
+            status, err = await _get(http, f"{public_base}/application/saml/{app.slug}/metadata/")
+            if status == 200:
+                add("ok", "SAML-metadata van Authentik antwoordt")
+            else:
+                add("fout", f"SAML-metadata antwoordt niet ({err or f'HTTP {status}'})")
+        elif app.kind in ("proxy", "ldap"):
+            if app.in_outpost:
+                add("ok", "Provider zit in een outpost")
+            else:
+                add("fout", "Provider zit in geen enkele outpost: de app is niet bereikbaar via Authentik")
+        if app.provider_pk is not None and not app.groups:
+            add("let_op", "Geen groep gekoppeld: iedereen met een Authentik-account mag erin")
+        target = app.launch_url or (f"https://{app.external_host}" if app.external_host else None)
+        if not target and app.redirect_uris:
+            parts = urlsplit(app.redirect_uris[0])
+            target = f"{parts.scheme}://{parts.netloc}/"
+        if target and host_of(target):
+            status, err = await _get(http, target)
+            if status is not None and status < 500:
+                add("ok", f"App bereikbaar ({urlsplit(target).netloc}, HTTP {status})")
+            else:
+                add("let_op", f"App niet bereikbaar vanaf VaultX ({err or f'HTTP {status}'})")
+    level = "ok"
+    if any(c["level"] == "fout" for c in checks):
+        level = "fout"
+    elif any(c["level"] == "let_op" for c in checks):
+        level = "let_op"
+    return {"slug": app.slug, "status": level, "checks": checks}
+
+
+async def check_all(apps: list[LiveApp], public_base: str) -> list[dict[str, Any]]:
+    sem = asyncio.Semaphore(8)
+
+    async def one(a: LiveApp) -> dict[str, Any]:
+        async with sem:
+            return await check_app(a, public_base)
+
+    return list(await asyncio.gather(*(one(a) for a in apps)))
+
+
+# ---------------------------------------------------------------- aanpassen
+
+
+@dataclass(slots=True)
+class LiveChange:
+    launch_url: str | None = None
+    redirect_uris: list[str] | None = None
+    external_host: str | None = None
+    groups: list[str] | None = None
+
+
+def _url(value: str, what: str) -> str:
+    v = value.strip()
+    parts = urlsplit(v)
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        raise InvalidOperationError(f"{what}: geef een volledig http(s)-adres, bv. https://app.example.org")
+    return v
+
+
+async def plan_change(
+    client: AuthentikClient, apps: list[LiveApp], slug: str, change: LiveChange
+) -> tuple[LiveApp, list[str], list[tuple[str, Any]]]:
+    """Wat er in Authentik zou veranderen: (app, leesbare stappen, acties)."""
+    app = next((a for a in apps if a.slug == slug), None)
+    if app is None:
+        raise NotFoundError("Die applicatie bestaat niet (meer) in Authentik")
+    steps: list[str] = []
+    actions: list[tuple[str, Any]] = []
+    if change.launch_url is not None:
+        new = _url(change.launch_url, "Adres") if change.launch_url.strip() else ""
+        if new != (app.launch_url or ""):
+            steps.append(f"Adres van de app: {app.launch_url or '(leeg)'} → {new or '(leeg)'}")
+            actions.append(("launch_url", new))
+    if change.redirect_uris is not None:
+        if app.kind != "oauth2":
+            raise InvalidOperationError("Redirect URI's bestaan enkel bij een OIDC-provider")
+        new_list = list(dict.fromkeys(_url(u, "Redirect URI") for u in change.redirect_uris if u.strip()))
+        if not new_list:
+            raise InvalidOperationError(
+                "Laat minstens één redirect URI staan, anders werkt de login niet meer"
+            )
+        if new_list != app.redirect_uris:
+            gone = [u for u in app.redirect_uris if u not in new_list]
+            added = [u for u in new_list if u not in app.redirect_uris]
+            steps.append(
+                "Redirect URI's: "
+                + ", ".join([*(f"+ {u}" for u in added), *(f"- {u}" for u in gone)] or ["volgorde"])
+            )
+            actions.append(("redirect_uris", new_list))
+    if change.external_host is not None:
+        if app.kind != "proxy":
+            raise InvalidOperationError("Een external host bestaat enkel bij forward-auth (proxy-provider)")
+        new = _url(change.external_host, "External host")
+        if new.rstrip("/") != (app.external_host or "").rstrip("/"):
+            steps.append(f"External host: {app.external_host} → {new}")
+            actions.append(("external_host", new))
+    if change.groups is not None:
+        wanted = list(dict.fromkeys(g.strip() for g in change.groups if g.strip()))
+        if app.groups and not wanted:
+            raise InvalidOperationError(
+                "Laat minstens één groep staan: zonder groep mag iedereen met een Authentik-account erin"
+            )
+        known = {g.get("name"): g.get("pk") for g in await client.all_groups()}
+        missing = [g for g in wanted if g not in known]
+        if missing:
+            raise InvalidOperationError(f"Die groep bestaat niet in Authentik: {', '.join(missing)}")
+        add = [g for g in wanted if g not in app.groups]
+        remove = [b for b in app.bindings if b["group"] not in wanted]
+        for g in add:
+            steps.append(f"Groep {g} toegang geven")
+            actions.append(("bind", known[g]))
+        for b in remove:
+            steps.append(f"Groep {b['group']} geen toegang meer")
+            actions.append(("unbind", b["pk"]))
+    return app, steps, actions
+
+
+async def apply_change(client: AuthentikClient, app: LiveApp, actions: list[tuple[str, Any]]) -> None:
+    order = 0
+    try:
+        for kind, value in actions:
+            if kind == "launch_url":
+                await client.update_application(app.slug, {"meta_launch_url": value})
+            elif kind == "redirect_uris":
+                # Bestaande regels (ook regex) houden hun matching_mode; nieuwe zijn strict.
+                current = await _provider(client, "oauth2", app.provider_pk)
+                modes = {
+                    r.get("url"): r.get("matching_mode", "strict")
+                    for r in current.get("redirect_uris") or []
+                    if isinstance(r, dict)
+                }
+                body = [{"matching_mode": modes.get(u, "strict"), "url": u} for u in value]
+                await client.update_provider("oauth2", app.provider_pk, {"redirect_uris": body})  # type: ignore[arg-type]
+            elif kind == "external_host":
+                await client.update_provider("proxy", app.provider_pk, {"external_host": value})  # type: ignore[arg-type]
+            elif kind == "bind":
+                order += 1
+                await client.create_binding(app.pk, value, 100 + order)
+            elif kind == "unbind":
+                await client.delete_binding(value)
+    except AuthentikError as exc:
+        raise UpstreamError(exc.message) from exc
+
+
+async def _provider(client: AuthentikClient, kind: str, pk: int | None) -> dict[str, Any]:
+    for p in await client.providers_of(kind):
+        if p.get("pk") == pk:
+            return p
+    raise NotFoundError("De provider bestaat niet meer in Authentik")

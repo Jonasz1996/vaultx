@@ -1,21 +1,38 @@
-// SSO-beheer (plugin sso-beheer): één overzicht van alle apps. Per app de SSO-methode, de
-// Authentik-app, het account dat VaultX Invuller invult (ook voor apps zonder SSO, zoals NPM) en de
-// noodlogin. Authentik doet de SSO zelf; hier verandert niets aan Authentik, NPM of de apps.
-// Van kluisitems gaat enkel het id naar de server; namen ontsleutelt deze browser.
+// SSO > Overzicht (plugin sso-beheer): alle apps met de echte stand uit Authentik (methode,
+// provider, groepen, werkt het), het account dat VaultX Invuller invult (ook voor apps zonder SSO,
+// zoals NPM) en de noodlogin. Instellingen in Authentik pas je aan met een voorbeeld vooraf; aan de
+// apps zelf verandert niets, hun lokale login blijft werken. Van kluisitems gaat enkel het id naar
+// de server; namen ontsleutelt deze browser.
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router";
 import { api } from "../api/client";
+import { useMe } from "../api/hooks";
+import type { Organization } from "../api/types";
 import { Badge, Card, Empty, ErrorBox, Loading, Modal, PageHeader, Stat } from "../components/ui";
 import { formatDate } from "../format";
 import { originKey } from "../vault/appCoverage";
 import type { ItemView } from "../vault/items";
 import { useWebVault } from "../vault/webSession";
 import { loadWebVault, SYNC_KEY } from "./VaultItems";
-import { autofillOptions, type SsoApp, type SsoBeheer } from "./ssoBeheerModel";
+import {
+  autofillOptions,
+  lines,
+  worstStatus,
+  type CheckResult,
+  type LiveApp,
+  type SsoApp,
+  type SsoBeheer,
+} from "./ssoBeheerModel";
 
 const KEY = ["sso-beheer"];
+
+const STATUS = {
+  ok: { tone: "good", label: "werkt" },
+  let_op: { tone: "warn", label: "let op" },
+  fout: { tone: "bad", label: "werkt niet" },
+} as const;
 
 function base(row: SsoApp) {
   return `/api/v1/organizations/${row.organization_id}/applications/${row.application_id}`;
@@ -45,6 +62,25 @@ function MethodCell({ row }: { row: SsoApp }) {
 }
 
 function AuthentikCell({ row }: { row: SsoApp }) {
+  if (row.authentik_apps.length) {
+    return (
+      <>
+        {row.authentik_apps.map((l) => (
+          <div key={l.slug}>
+            {l.admin_url ? (
+              <a href={l.admin_url} target="_blank" rel="noreferrer" className="mono">
+                {l.slug}
+              </a>
+            ) : (
+              <span className="mono">{l.slug}</span>
+            )}{" "}
+            <span className="small muted">{l.method_label}</span>
+            {l.groups.length > 0 && <div className="small muted">groep: {l.groups.join(", ")}</div>}
+          </div>
+        ))}
+      </>
+    );
+  }
   const a = row.authentik;
   if (!a.slug) return <span className="muted">—</span>;
   const label = <span className="mono">{a.slug}</span>;
@@ -59,6 +95,221 @@ function AuthentikCell({ row }: { row: SsoApp }) {
       )}
       {a.source === "vaultx" && <div className="small muted">aangemaakt door VaultX</div>}
     </>
+  );
+}
+
+function WorksCell({
+  row,
+  results,
+  onShow,
+}: {
+  row: SsoApp;
+  results: Map<string, CheckResult> | null;
+  onShow: () => void;
+}) {
+  const slugs = row.authentik_apps.map((a) => a.slug);
+  if (!slugs.length) return <span className="muted">—</span>;
+  if (!results) return <span className="muted small">controleren…</span>;
+  const st = worstStatus(slugs, results);
+  if (!st) return <span className="muted">—</span>;
+  const messages = slugs.flatMap((s) => results.get(s)?.checks ?? []).map((c) => c.message);
+  return (
+    <button className="btn-link" onClick={onShow} title={messages.join("\n")}>
+      <Badge tone={STATUS[st].tone}>{STATUS[st].label}</Badge>
+    </button>
+  );
+}
+
+function ChecksDialog({
+  row,
+  results,
+  onClose,
+}: {
+  row: SsoApp;
+  results: Map<string, CheckResult>;
+  onClose: () => void;
+}) {
+  return (
+    <Modal title={`Werkt de SSO? ${row.name}`} open onClose={onClose}>
+      {row.authentik_apps.map((a) => (
+        <section key={a.slug}>
+          <h3 className="mono">{a.slug}</h3>
+          <ul className="checks">
+            {(results.get(a.slug)?.checks ?? []).map((c, i) => (
+              <li key={i} className={`check-${c.level === "fout" ? "block" : c.level === "let_op" ? "warn" : "ok"}`}>
+                {c.message}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+      <p className="small muted">
+        VaultX leest enkel: Authentik (discovery, metadata, outposts, groepen) en het adres van de app. Er verandert
+        niets.
+      </p>
+    </Modal>
+  );
+}
+
+function AuthentikEditor({ app }: { app: LiveApp }) {
+  const qc = useQueryClient();
+  const [launch, setLaunch] = useState(app.launch_url ?? "");
+  const [redirects, setRedirects] = useState(app.redirect_uris.join("\n"));
+  const [external, setExternal] = useState(app.external_host ?? "");
+  const [groups, setGroups] = useState(app.groups.join(", "));
+  const [preview, setPreview] = useState<string[] | null>(null);
+  const body = () => {
+    const b: Record<string, unknown> = { launch_url: launch, groups: lines(groups) };
+    if (app.method === "oidc") b.redirect_uris = lines(redirects);
+    if (app.method === "forward_auth" && external.trim()) b.external_host = external;
+    return b;
+  };
+  const url = `/api/v1/sso-beheer/authentik/${encodeURIComponent(app.slug)}`;
+  const dry = useMutation({
+    mutationFn: () => api.post<{ steps: string[] }>(`${url}/preview`, body()),
+    onSuccess: (r) => setPreview(r.steps),
+  });
+  const apply = useMutation({
+    mutationFn: () => api.put<{ steps: string[] }>(url, body()),
+    onSuccess: () => {
+      setPreview(null);
+      void qc.invalidateQueries({ queryKey: KEY });
+      void qc.invalidateQueries({ queryKey: CHECK_KEY });
+    },
+  });
+  const edit = () => setPreview(null);
+  return (
+    <section className="form">
+      <h3>
+        In Authentik: <span className="mono">{app.slug}</span> <span className="small muted">({app.method_label})</span>
+      </h3>
+      <label className="field">
+        <span>Adres van de app (launch URL)</span>
+        <input
+          value={launch}
+          onChange={(e) => {
+            setLaunch(e.target.value);
+            edit();
+          }}
+          placeholder="https://app.example.org"
+        />
+      </label>
+      {app.method === "oidc" && (
+        <label className="field">
+          <span>Redirect URI's (één per regel)</span>
+          <textarea
+            rows={3}
+            value={redirects}
+            onChange={(e) => {
+              setRedirects(e.target.value);
+              edit();
+            }}
+          />
+        </label>
+      )}
+      {app.method === "forward_auth" && (
+        <label className="field">
+          <span>External host</span>
+          <input
+            value={external}
+            onChange={(e) => {
+              setExternal(e.target.value);
+              edit();
+            }}
+          />
+        </label>
+      )}
+      <label className="field">
+        <span>Groepen met toegang (komma's)</span>
+        <input
+          value={groups}
+          onChange={(e) => {
+            setGroups(e.target.value);
+            edit();
+          }}
+        />
+      </label>
+      {app.client_id && (
+        <p className="small muted">
+          Client-id <span className="mono">{app.client_id}</span>
+          {app.client_type ? ` (${app.client_type})` : ""}. Het client secret toont VaultX nooit.
+        </p>
+      )}
+      <ErrorBox error={dry.error ?? apply.error} />
+      {preview === null ? (
+        <button type="button" className="btn" disabled={dry.isPending} onClick={() => dry.mutate()}>
+          {dry.isPending ? "Bezig…" : "Voorbeeld"}
+        </button>
+      ) : preview.length === 0 ? (
+        <p className="small">Niets te veranderen.</p>
+      ) : (
+        <div className="info-box">
+          <p className="small">
+            Dit past VaultX aan in Authentik (de app zelf en haar lokale login blijven zoals ze zijn):
+          </p>
+          <ul className="small">
+            {preview.map((s) => (
+              <li key={s}>{s}</li>
+            ))}
+          </ul>
+          <button type="button" className="btn btn-primary" disabled={apply.isPending} onClick={() => apply.mutate()}>
+            {apply.isPending ? "Bezig…" : "Toepassen in Authentik"}
+          </button>
+        </div>
+      )}
+      {apply.isSuccess && <p className="small">Aangepast in Authentik.</p>}
+    </section>
+  );
+}
+
+function AddToCatalog({ row, onDone }: { row: SsoApp; onDone: () => void }) {
+  const qc = useQueryClient();
+  const orgs = useQuery({
+    queryKey: ["organizations"],
+    queryFn: () => api.get<Organization[]>("/api/v1/organizations"),
+  });
+  const [org, setOrg] = useState("");
+  const slug = row.authentik_apps[0]?.slug ?? null;
+  const add = useMutation({
+    mutationFn: async () => {
+      const target = org || orgs.data?.[0]?.id;
+      if (!target) throw new Error("Maak eerst een organisatie aan.");
+      const url = row.url || (row.hosts[0] ? `https://${row.hosts[0]}` : null);
+      const created = await api.post<{ id: string }>(`/api/v1/organizations/${target}/applications`, {
+        name: row.name,
+        url,
+      });
+      await api.put(`/api/v1/organizations/${target}/applications/${created.id}/sso-beheer`, { authentik_slug: slug });
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: KEY });
+      onDone();
+    },
+  });
+  return (
+    <section className="form">
+      <h3>In VaultX</h3>
+      <p className="small muted">
+        Deze app staat enkel in Authentik. Zet ze in de catalogus om een autofill-account, noodlogin en migratie te
+        kunnen instellen.
+      </p>
+      {(orgs.data?.length ?? 0) > 1 && (
+        <label className="field">
+          <span>Organisatie</span>
+          <select value={org} onChange={(e) => setOrg(e.target.value)}>
+            {orgs.data?.map((o) => (
+              <option key={o.id} value={o.id}>
+                {o.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <ErrorBox error={add.error} />
+      <button type="button" className="btn" disabled={add.isPending} onClick={() => add.mutate()}>
+        {add.isPending ? "Bezig…" : "In de catalogus zetten"}
+      </button>
+    </section>
   );
 }
 
@@ -132,7 +383,30 @@ function ItemSelect({
   );
 }
 
-function EditDialog({ row, items, onClose }: { row: SsoApp; items: ItemView[] | null; onClose: () => void }) {
+function EditDialog({
+  row,
+  items,
+  admin,
+  onClose,
+}: {
+  row: SsoApp;
+  items: ItemView[] | null;
+  admin: boolean;
+  onClose: () => void;
+}) {
+  return (
+    <Modal title={`SSO: ${row.name}`} open onClose={onClose} wide>
+      {admin && row.authentik_apps.map((a) => <AuthentikEditor key={a.slug} app={a} />)}
+      {row.application_id ? (
+        <VaultxSettings row={row} items={items} onClose={onClose} />
+      ) : (
+        <AddToCatalog row={row} onDone={onClose} />
+      )}
+    </Modal>
+  );
+}
+
+function VaultxSettings({ row, items, onClose }: { row: SsoApp; items: ItemView[] | null; onClose: () => void }) {
   const qc = useQueryClient();
   const [slug, setSlug] = useState(row.authentik.source === "handmatig" ? (row.authentik.slug ?? "") : "");
   const [notes, setNotes] = useState(row.notes ?? "");
@@ -164,7 +438,8 @@ function EditDialog({ row, items, onClose }: { row: SsoApp; items: ItemView[] | 
   });
 
   return (
-    <Modal title={`SSO-beheer: ${row.name}`} open onClose={onClose}>
+    <>
+      <h3>In VaultX</h3>
       <form
         className="form"
         onSubmit={(e) => {
@@ -213,14 +488,14 @@ function EditDialog({ row, items, onClose }: { row: SsoApp; items: ItemView[] | 
                   suggested={suggested}
                 />
                 <p className="small muted">
-                  Of maak een nieuw break-glass account op <Link to="/sso">SSO-migratie</Link>. Bevestig daar daarna dat
-                  je ermee binnenkomt.
+                  Of maak een nieuw break-glass account op <Link to="/sso/migratie">SSO-migratie</Link>. Bevestig daar
+                  daarna dat je ermee binnenkomt.
                 </p>
               </>
             ) : (
               <p className="small">
                 Noodlogin: <span className="mono">{row.breakglass.username}</span> (wijzigen op{" "}
-                <Link to="/sso">SSO-migratie</Link>).
+                <Link to="/sso/migratie">SSO-migratie</Link>).
               </p>
             )}
           </>
@@ -239,9 +514,11 @@ function EditDialog({ row, items, onClose }: { row: SsoApp; items: ItemView[] | 
           </button>
         </div>
       </form>
-    </Modal>
+    </>
   );
 }
+
+const CHECK_KEY = ["sso-beheer", "check"];
 
 export function SsoBeheerPage() {
   const data = useQuery({ queryKey: KEY, queryFn: () => api.get<SsoBeheer>("/api/v1/sso-beheer") });
@@ -252,20 +529,60 @@ export function SsoBeheerPage() {
     enabled: Boolean(key),
     staleTime: 30_000,
   });
+  const me = useMe();
+  const admin = Boolean(me.data?.is_admin);
+  const check = useQuery({
+    queryKey: CHECK_KEY,
+    queryFn: () => api.post<{ error: string | null; results: CheckResult[] }>("/api/v1/sso-beheer/check"),
+    enabled: admin && Boolean(data.data?.authentik_live),
+    staleTime: 60_000,
+  });
+  const results = check.data ? new Map(check.data.results.map((r) => [r.slug, r])) : null;
   const [showStale, setShowStale] = useState(false);
   const [editing, setEditing] = useState<SsoApp | null>(null);
+  const [details, setDetails] = useState<SsoApp | null>(null);
   const d = data.data;
+  const unregistered = (d?.detected_plugins ?? []).filter((x) => !x.registered);
   const names = vault.data ? new Map(vault.data.items.map((i) => [i.id, i])) : null;
   const rows = (d?.items ?? []).filter((r) => showStale || !r.stale);
 
   return (
     <>
       <PageHeader
-        title="SSO-beheer"
-        subtitle="Per app: hoe ze aanmeldt, de Authentik-app, het account dat VaultX Invuller invult en de noodlogin. Authentik doet de SSO; lokale login blijft altijd werken."
+        title="SSO"
+        subtitle="Alle apps met de echte stand uit Authentik: methode, groepen en of het werkt, plus het account dat VaultX Invuller invult en de noodlogin. Authentik doet de SSO; lokale login blijft altijd werken."
+        actions={
+          admin && d?.authentik_live ? (
+            <button
+              className="btn"
+              disabled={check.isFetching}
+              onClick={() => {
+                void data.refetch();
+                void check.refetch();
+              }}
+            >
+              {check.isFetching ? "Controleren…" : "Opnieuw controleren"}
+            </button>
+          ) : undefined
+        }
       />
       {data.isLoading && <Loading />}
       <ErrorBox error={data.error} />
+      {d && !d.authentik_live && (
+        <div className="warn-box small">
+          Authentik is niet gekoppeld (Instellingen &gt; Integraties) of de plugin Authentik staat uit: je ziet enkel
+          wat VaultX zelf weet, niet de echte stand.
+        </div>
+      )}
+      {d?.authentik_error && <div className="error-box">Authentik lezen lukte niet: {d.authentik_error}</div>}
+      {check.data?.error && <div className="error-box">Controle: {check.data.error}</div>}
+      {unregistered.length > 0 && (
+        <div className="info-box small">
+          In Authentik gevonden maar nog niet als toestel geregistreerd:{" "}
+          {unregistered.map((x) => `${x.plugin_name} op ${x.host}`).join(", ")}.{" "}
+          <Link to="/sso/plugins">Registreren op SSO-plugins</Link>
+        </div>
+      )}
       {d && (
         <Card>
           <div className="stats">
@@ -299,6 +616,7 @@ export function SsoBeheerPage() {
                     <th scope="col">App</th>
                     <th scope="col">SSO-methode</th>
                     <th scope="col">Authentik-app</th>
+                    <th scope="col">Werkt</th>
                     <th scope="col">Autofill-account</th>
                     <th scope="col">Noodlogin</th>
                     <th scope="col">SSO-plugin</th>
@@ -309,7 +627,7 @@ export function SsoBeheerPage() {
                 </thead>
                 <tbody>
                   {rows.map((r) => (
-                    <tr key={r.application_id}>
+                    <tr key={r.application_id ?? `ak-${r.authentik.slug}`}>
                       <td>
                         <strong>{r.name}</strong>
                         {r.stale && (
@@ -324,12 +642,16 @@ export function SsoBeheerPage() {
                         </div>
                         {r.cluster.length > 0 && <div className="small muted">ook: {r.cluster.join(", ")}</div>}
                         {r.notes && <div className="small">{r.notes}</div>}
+                        {r.source === "authentik" && <div className="small muted">enkel in Authentik</div>}
                       </td>
                       <td>
                         <MethodCell row={r} />
                       </td>
                       <td>
                         <AuthentikCell row={r} />
+                      </td>
+                      <td>
+                        <WorksCell row={r} results={results} onShow={() => setDetails(r)} />
                       </td>
                       <td>
                         <AutofillCell row={r} names={names} />
@@ -343,7 +665,7 @@ export function SsoBeheerPage() {
                         ) : (
                           r.sso_plugins.map((t) => (
                             <div key={t.id}>
-                              <Link to="/sso-plugins">{t.name}</Link>{" "}
+                              <Link to="/sso/plugins">{t.name}</Link>{" "}
                               <Badge tone={t.status === "geinstalleerd" ? "good" : "warn"}>{t.status}</Badge>
                             </div>
                           ))
@@ -368,12 +690,14 @@ export function SsoBeheerPage() {
       )}
       {editing && (
         <EditDialog
-          key={editing.application_id}
+          key={editing.application_id ?? editing.authentik.slug ?? editing.name}
           row={editing}
+          admin={admin}
           items={key ? (vault.data?.items ?? null) : null}
           onClose={() => setEditing(null)}
         />
       )}
+      {details && results && <ChecksDialog row={details} results={results} onClose={() => setDetails(null)} />}
     </>
   );
 }

@@ -4,6 +4,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { api } from "../api/client";
+import { usePluginOn } from "../api/hooks";
+import type { DetectedPlugin, SsoBeheer } from "./ssoBeheerModel";
 import { Badge, Card, Empty, ErrorBox, Loading, Modal, PageHeader } from "../components/ui";
 import { formatDate } from "../format";
 
@@ -71,7 +73,16 @@ export function SsoPluginsPage() {
   const q = useQuery({ queryKey: KEY, queryFn: () => api.get<Overview>("/api/v1/sso-plugins") });
   const [rollout, setRollout] = useState<{ target: Target; action: "install" | "uninstall" } | null>(null);
   const [edit, setEdit] = useState<Target | "new" | null>(null);
+  const [preset, setPreset] = useState<DetectedPlugin | null>(null);
   const [log, setLog] = useState<Target | null>(null);
+  // SSO-plugins die volgens Authentik al op een toestel staan (redirect URI van de plugin).
+  const overviewOn = usePluginOn("sso-beheer");
+  const live = useQuery({
+    queryKey: ["sso-beheer"],
+    queryFn: () => api.get<SsoBeheer>("/api/v1/sso-beheer"),
+    enabled: overviewOn,
+  });
+  const detected = (live.data?.detected_plugins ?? []).filter((x) => !x.registered);
   if (q.isLoading) return <Loading />;
   if (q.error || !q.data) return <ErrorBox error={q.error} />;
   const { plugins, targets } = q.data;
@@ -106,6 +117,35 @@ export function SsoPluginsPage() {
           ))}
         </ul>
       </Card>
+      {detected.length > 0 && (
+        <Card title="Gevonden in Authentik">
+          <p className="muted small">
+            Deze toestellen hebben de plugin al (Authentik kent hun redirect URI), maar staan nog niet in de lijst.
+            Registreren installeert niets: VaultX controleert enkel de loginpagina en de SSO-knop.
+          </p>
+          <ul>
+            {detected.map((x) => (
+              <li key={`${x.plugin_key}-${x.host}`} className="row wrap">
+                <span>
+                  {x.plugin_name} op <strong>{x.host}</strong>{" "}
+                  <span className="muted small">
+                    (Authentik-app <span className="mono">{x.slug}</span>)
+                  </span>
+                </span>
+                <button
+                  className="btn btn-ghost small"
+                  onClick={() => {
+                    setPreset(x);
+                    setEdit("new");
+                  }}
+                >
+                  Registreren
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
       <Card title="Toestellen">
         {targets.length === 0 ? (
           <Empty>Nog geen toestellen. Voeg je firewall toe met “Toestel toevoegen”.</Empty>
@@ -138,7 +178,17 @@ export function SsoPluginsPage() {
           </div>
         )}
       </Card>
-      {edit && <TargetForm plugins={plugins} target={edit === "new" ? null : edit} onClose={() => setEdit(null)} />}
+      {edit && (
+        <TargetForm
+          plugins={plugins}
+          target={edit === "new" ? null : edit}
+          preset={edit === "new" ? preset : null}
+          onClose={() => {
+            setEdit(null);
+            setPreset(null);
+          }}
+        />
+      )}
       {rollout && <RolloutDialog {...rollout} onClose={() => setRollout(null)} />}
       <Modal title={`Logboek: ${log?.name ?? ""}`} open={log !== null} onClose={() => setLog(null)} wide>
         <pre className="sso-log">{log?.last_log || "Nog niets uitgerold."}</pre>
@@ -230,16 +280,27 @@ function mapText(m: Record<string, string> | undefined): string {
     .join(", ");
 }
 
-function TargetForm({ plugins, target, onClose }: { plugins: PluginDef[]; target: Target | null; onClose: () => void }) {
+function TargetForm({
+  plugins,
+  target,
+  preset = null,
+  onClose,
+}: {
+  plugins: PluginDef[];
+  target: Target | null;
+  preset?: DetectedPlugin | null;
+  onClose: () => void;
+}) {
   const qc = useQueryClient();
+  const [installed, setInstalled] = useState(preset !== null);
   const [f, setF] = useState({
-    plugin_key: target?.plugin_key ?? plugins[0]?.key ?? "",
-    name: target?.name ?? "",
-    host: target?.host ?? "",
+    plugin_key: target?.plugin_key ?? preset?.plugin_key ?? plugins[0]?.key ?? "",
+    name: target?.name ?? preset?.host.split(".")[0] ?? "",
+    host: target?.host ?? preset?.host ?? "",
     ssh_port: String(target?.ssh_port ?? 22),
     ssh_user: target?.ssh_user ?? "root",
-    web_url: target?.web_url ?? "",
-    client_id: target?.settings.client_id ?? "",
+    web_url: target?.web_url ?? preset?.web_url ?? "",
+    client_id: target?.settings.client_id ?? preset?.slug ?? "",
     user_map: mapText(target?.settings.user_map),
     required_group: target?.settings.required_group ?? "firewall-admins",
     issuer: target?.settings.issuer ?? "",
@@ -262,6 +323,7 @@ function TargetForm({ plugins, target, onClose }: { plugins: PluginDef[]; target
           issuer: f.issuer,
           resolve: f.resolve,
         },
+        ...(target ? {} : { already_installed: installed }),
       };
       return target ? api.put(`/api/v1/sso-plugins/targets/${target.id}`, body) : api.post("/api/v1/sso-plugins/targets", body);
     },
@@ -278,6 +340,12 @@ function TargetForm({ plugins, target, onClose }: { plugins: PluginDef[]; target
   return (
     <Modal title={target ? `Instellingen: ${target.name}` : "Toestel toevoegen"} open onClose={onClose}>
       <form onSubmit={submit} className="sso-form">
+        {!target && (
+          <label className="row small">
+            <input type="checkbox" checked={installed} onChange={(e) => setInstalled(e.target.checked)} />
+            De plugin staat al op dit toestel (enkel registreren en controleren, niets installeren)
+          </label>
+        )}
         {!target && (
           <label className="field">
             Plugin
