@@ -179,7 +179,7 @@
       if (!answer) return;
       if (answer.mode === "fill") await fill(found, answer);
       else if (answer.mode === "choose") showMenu(found, answer.items);
-      else if (answer.mode === "failed") showBanner(answer.item);
+      else if (answer.mode === "failed" && answer.notify) showBanner(answer.item);
     } finally {
       busy = false;
     }
