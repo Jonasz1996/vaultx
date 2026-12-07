@@ -120,19 +120,40 @@ def extension(pw, profile: str) -> tuple[BrowserContext, str]:
         profile,
         channel="chromium",
         headless=True,
-        locale="en-US",
+        locale="en-US",  # Authentik in het Engels (authentik_login zoekt "Not you?")
         viewport={"width": 1100, "height": 760},
         args=[f"--disable-extensions-except={EXTENSION}", f"--load-extension={EXTENSION}"],
     )
     worker = extension_worker(ctx)
+    # Het popupvenster volgt sinds Invuller 0.6.0 de taal van de browser; deze test leest de
+    # Nederlandse teksten, dus de taal van de extensie zelf op Nederlands.
+    worker.evaluate("setSettings({ settings: { language: 'nl' } })")
     return ctx, worker.url.split("/")[2]
 
 
 def popup(ctx: BrowserContext, ext_id: str) -> Page:
     p = ctx.new_page()
-    p.set_viewport_size({"width": 360, "height": 520})
+    p.set_viewport_size({"width": 380, "height": 600})
     p.goto(f"chrome-extension://{ext_id}/popup.html")
     return p
+
+
+def unlocked(p: Page, timeout: int = 60000) -> None:
+    """Ontgrendeld: het popupvenster toont de tabbladen (Tab, Kluis, ..., Instellingen)."""
+    expect(p.get_by_role("navigation")).to_be_visible(timeout=timeout)
+
+
+def settings(p: Page) -> None:
+    """Tabblad Instellingen: daar staat hoe de kluis ontgrendeld werd en of Authentik aan staat."""
+    unlocked(p)
+    p.get_by_role("navigation").get_by_role("button", name="Instellingen", exact=True).click()
+    expect(p.get_by_role("heading", name="Account", exact=True)).to_be_visible()
+
+
+def lock(p: Page) -> None:
+    """Het slotje rechtsboven (Instellingen heeft ook een knop Vergrendelen)."""
+    unlocked(p)
+    p.get_by_label("Vergrendelen", exact=True).click()
 
 
 def setup_extension(ctx: BrowserContext, ext_id: str, api: str, email: str) -> Page:
@@ -141,7 +162,8 @@ def setup_extension(ctx: BrowserContext, ext_id: str, api: str, email: str) -> P
     p.get_by_label("E-mail").fill(email)
     p.get_by_label("Master password").fill(MASTER)
     p.get_by_role("button", name="Aanmelden").click()
-    expect(p.get_by_text("Ontgrendeld")).to_be_visible(timeout=60000)
+    unlocked(p)
+    assert p.evaluate("document.documentElement.lang") == "nl"
     return p
 
 
@@ -216,11 +238,12 @@ def main() -> None:
                 page.wait_for_timeout(500)
             assert st["eligible"] and [d["name"] for d in st["devices"]] == ["VaultX Invuller (Chrome)"], st
             p.reload()
+            settings(p)
             expect(p.get_by_text("Ontgrendelen met Authentik staat aan op deze browser.")).to_be_visible()
             shot(p, "01-authentik-aan")
 
             step("Zelf vergrendeld: blijft dicht tot je zelf ontgrendelt")
-            p.get_by_role("button", name="Vergrendelen").click()
+            lock(p)
             expect(p.get_by_role("button", name="Ontgrendelen met Authentik")).to_be_visible()
             shot(p, "02-zelf-vergrendeld")
             p.close()
@@ -249,6 +272,7 @@ def main() -> None:
             dev = page.request.get(f"{api}/api/v1/vault/device-unlock").json()["devices"][0]
             assert dev["last_used_at"] and dev["last_used_ip"] == "127.0.0.1", dev
             p = popup(ctx, ext_id)
+            settings(p)
             expect(p.get_by_text("Ontgrendeld met Authentik")).to_be_visible()
             shot(p, "03-ontgrendeld-met-authentik")
             p.close()
@@ -262,6 +286,7 @@ def main() -> None:
             p2 = setup_extension(ctx2, ext2, api, f"{users['nomfa']}@du-e2e.test")
             for _ in range(30):
                 p2.reload()
+                settings(p2)
                 if p2.get_by_text("tweede stap (MFA)").count():
                     break
                 p2.wait_for_timeout(500)
@@ -287,7 +312,7 @@ def main() -> None:
             shot(p, "05-ingetrokken")
             p.get_by_label("Master password").fill(MASTER)
             p.get_by_role("button", name="Ontgrendelen", exact=True).click()
-            expect(p.get_by_text("Ontgrendeld")).to_be_visible(timeout=60000)
+            unlocked(p)
             p.close()
             for _ in range(30):
                 if page.request.get(f"{api}/api/v1/vault/device-unlock").json()["devices"]:
@@ -299,12 +324,12 @@ def main() -> None:
             stopped = True
             ctx.clear_cookies()
             p = popup(ctx, ext_id)
-            p.get_by_role("button", name="Vergrendelen").click()
+            lock(p)
             p.reload()
             expect(p.get_by_label("Master password")).to_be_visible(timeout=30000)
             p.get_by_label("Master password").fill(MASTER)
             p.get_by_role("button", name="Ontgrendelen", exact=True).click()
-            expect(p.get_by_text("Ontgrendeld")).to_be_visible(timeout=60000)
+            unlocked(p)
             shot(p, "06-authentik-plat-master-password")
             p.close()
             before = len(sites.posted("plain"))
