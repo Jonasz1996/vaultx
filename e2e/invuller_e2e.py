@@ -488,7 +488,11 @@ def main() -> None:
             shot(p, "06-vreemd-iframe")
             p.close()
 
-            step("Fout wachtwoord: één poging en een melding")
+            step("Fout wachtwoord: één poging en een melding (meldingen staan standaard uit)")
+            assert worker.evaluate("settings().then((s) => s.notices)") is False
+            worker.evaluate(
+                "(async () => { await local.set('settings', { ...(await settings()), notices: true }); })()"
+            )
             p = visit(sites.url("wrong"))
             expect(p.locator("#error")).to_be_visible(timeout=15000)
             banner = p.locator("vaultx-invuller")

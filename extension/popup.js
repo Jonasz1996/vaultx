@@ -150,7 +150,7 @@
     } catch {
       items = [];
     }
-    let cfg = { autofill: true, autoEnter: true };
+    let cfg = { autofill: true, autoEnter: true, notices: false };
     try {
       cfg = await call("vx-settings");
     } catch {
@@ -205,7 +205,8 @@
         : null,
       h("fieldset", { class: "settings" }, h("legend", { class: "small" }, "Instellingen"),
         toggle("autofill", "Automatisch invullen als het adres past"),
-        toggle("autoEnter", "Daarna zelf op Enter drukken")),
+        toggle("autoEnter", "Daarna zelf op Enter drukken"),
+        toggle("notices", "Meldingen in de pagina tonen (bv. inloggen lukte niet)")),
       err,
       h(
         "div",

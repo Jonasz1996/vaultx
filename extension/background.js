@@ -633,7 +633,9 @@ function pageKey(sender, stage) {
 }
 
 // Instellingen in het popupvenster: automatisch invullen en zelf op Enter drukken (standaard aan).
-const DEFAULT_SETTINGS = { autofill: true, autoEnter: true };
+// notices: meldingen in de pagina (bv. "inloggen lukte niet"). Standaard uit (Jonas 7/12): meldingen
+// gaan straks via ntfy; de mislukte login staat ook zonder melding op Mijn kluis.
+const DEFAULT_SETTINGS = { autofill: true, autoEnter: true, notices: false };
 async function settings() {
   return { ...DEFAULT_SETTINGS, ...((await local.get("settings")) || {}) };
 }
@@ -754,7 +756,7 @@ async function onForm(msg, sender) {
     // Hetzelfde formulier kwam terug na onze verzending: de login lukte niet.
     const item = candidates.find((i) => i.id === last.itemId);
     if (item && stage !== "totp") await recordFailure(item, sender);
-    return { mode: "failed", item: item ? publicItem(item) : null };
+    return { mode: "failed", item: item ? publicItem(item) : null, notify: (await settings()).notices === true };
   }
 
   const pick = VXMatch.autoPick(candidates, await preferredFor(sender.url), await settings());

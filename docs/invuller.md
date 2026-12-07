@@ -87,6 +87,11 @@ De extensie verschijnt in VaultX bij **Mijn kluis → Apps, apparaten en beveili
 |---|---|---|
 | Automatisch invullen als het adres past | aan | nooit vanzelf; enkel via het keuzemenu of **Invullen** in het popupvenster |
 | Daarna zelf op Enter drukken | aan | wel invullen, niet versturen (behalve items met `vx:enter = ja`) |
+| Meldingen in de pagina tonen (bv. *inloggen lukte niet*) | **uit** (sinds 0.4.1) | geen melding in de pagina; een mislukte login staat wel op *Mijn kluis* > *VaultX Invuller* |
+
+De meldingen staan standaard uit: meldingen gaan straks via ntfy. VaultX zelf gebruikt geen
+browsermeldingen of web push (ook de Bitwarden-apps krijgen `pushTechnology 0`: enkel de live
+synchronisatie via `/notifications/hub`).
 
 Een veld `vx:enter` in het item wint altijd van de tweede instelling.
 
