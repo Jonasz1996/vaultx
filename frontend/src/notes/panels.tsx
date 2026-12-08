@@ -1,7 +1,7 @@
 // Onderdelen van de notitiepagina: bestandsboom, tags, zoekresultaten, zijpaneel met
 // backlinks en inhoud, snelkiezer, versiegeschiedenis en prullenbak.
 
-import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { Empty, ErrorBox, Loading, Modal } from "../components/ui";
 import { formatDate, relative } from "../format";
 import { GraphView } from "./Graph";
@@ -451,6 +451,10 @@ export function QuickSwitcher({
   const [active, setActive] = useState(0);
   const [recent, setRecent] = useState<string[]>([]);
   const input = useRef<HTMLInputElement>(null);
+  // Combobox met een listbox (backlog 142): de focus blijft in het tekstvak, pijltjes kiezen een
+  // optie en een schermlezer leest die voor via aria-activedescendant.
+  const listId = useId();
+  const optionId = (i: number) => `${listId}-${i}`;
   useEffect(() => {
     if (open) {
       setQ("");
@@ -467,12 +471,22 @@ export function QuickSwitcher({
     else onCreate(q.trim());
     onClose();
   };
+  // De gekozen optie in beeld houden als de lijst scrollt.
+  useEffect(() => {
+    if (open) document.getElementById(`${listId}-${active}`)?.scrollIntoView?.({ block: "nearest" });
+  }, [open, active, listId]);
   return (
     <Modal title="Notitie openen" open={open} onClose={onClose}>
       <div className="picker">
         <input
           ref={input}
           value={q}
+          role="combobox"
+          aria-label="Notitie zoeken of een nieuwe maken"
+          aria-expanded={total > 0}
+          aria-controls={total ? listId : undefined}
+          aria-autocomplete="list"
+          aria-activedescendant={total ? optionId(active) : undefined}
           placeholder="Typ een titel… (Enter opent, of maakt aan)"
           onChange={(e) => {
             setQ(e.target.value);
@@ -488,26 +502,38 @@ export function QuickSwitcher({
             }
           }}
         />
-        <ul className="picker-list">
-          {list.map(({ note: n, recent: r }, i) => (
-            <li key={n.id} className={i === active ? "active" : undefined}>
-              <button onClick={() => pick(i)}>
+        {total > 0 ? (
+          <ul className="picker-list" id={listId} role="listbox" aria-label="Notities">
+            {list.map(({ note: n, recent: r }, i) => (
+              <li
+                key={n.id}
+                id={optionId(i)}
+                role="option"
+                aria-selected={i === active}
+                className={i === active ? "active" : undefined}
+                onClick={() => pick(i)}
+              >
                 <span>{n.title}</span>
                 {(n.folder || r) && <span className="muted small">{[n.folder, r ? "recent geopend" : ""].filter(Boolean).join(" · ")}</span>}
-              </button>
-            </li>
-          ))}
-          {q.trim() && !exact && (
-            <li className={active === list.length ? "active" : undefined}>
-              <button onClick={() => pick(list.length)}>
+              </li>
+            ))}
+            {q.trim() && !exact && (
+              <li
+                id={optionId(list.length)}
+                role="option"
+                aria-selected={active === list.length}
+                className={active === list.length ? "active" : undefined}
+                onClick={() => pick(list.length)}
+              >
                 <span>
                   Nieuwe notitie <b>{q.trim()}</b>
                 </span>
-              </button>
-            </li>
-          )}
-          {!total && <li className="muted">Nog geen notities.</li>}
-        </ul>
+              </li>
+            )}
+          </ul>
+        ) : (
+          <p className="muted picker-empty">Nog geen notities.</p>
+        )}
         <p className="muted small">Sneltoets: Ctrl+O of Ctrl+K (⌘ op Mac). Recent geopende notities (op dit toestel) staan bovenaan.</p>
       </div>
     </Modal>
