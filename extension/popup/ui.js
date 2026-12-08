@@ -51,6 +51,7 @@
     plus: "M12 5v14 M5 12h14",
     edit: "M4 20h4L19 9l-4-4L4 16z M13.5 6.5l4 4",
     trash: "M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13 M10 11v6 M14 11v6",
+    archive: "M3 4h18v4H3z M5 8v12h14V8 M10 12h4",
     restore: "M4 12a8 8 0 1 0 2.3-5.6L4 8.5 M4 4v4.5h4.5",
     folder: "M3 6h6l2 2h10v11H3z",
     key: "M14.5 13.5a5 5 0 1 0-4-4L3 17v3h3v-2h2v-2h2z M16.5 7.5h.01",

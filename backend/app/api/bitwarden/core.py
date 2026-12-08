@@ -421,6 +421,18 @@ async def restore_many(body: IdsIn, c: Caller, db: DbSession, settings: Settings
     return list_json(out)
 
 
+@router.put("/ciphers/archive", summary="Items archiveren (enkel je eigen items)")
+async def archive_many(body: IdsIn, c: Caller, db: DbSession, settings: SettingsDep) -> dict[str, Any]:
+    ciphers = await VaultService(db).set_archived(c, body.ids, archived=True)
+    return list_json(await _ciphers_out(c, db, settings, ciphers))
+
+
+@router.put("/ciphers/unarchive", summary="Items uit het archief halen")
+async def unarchive_many(body: IdsIn, c: Caller, db: DbSession, settings: SettingsDep) -> dict[str, Any]:
+    ciphers = await VaultService(db).set_archived(c, body.ids, archived=False)
+    return list_json(await _ciphers_out(c, db, settings, ciphers))
+
+
 @router.delete("/ciphers", status_code=200)
 @router.post("/ciphers/delete", status_code=200)
 async def delete_many(body: IdsIn, c: Caller, db: DbSession) -> None:
@@ -505,6 +517,20 @@ async def restore_cipher(cipher_id: UUID, c: Caller, db: DbSession, settings: Se
         return await _org_cipher_out(c, db, settings, cipher)
     ciphers = await VaultService(db).restore_ciphers(c, [cipher_id])
     return await _cipher_out(c, db, settings, ciphers[0])
+
+
+@router.put("/ciphers/{cipher_id}/archive", summary="Eén item archiveren")
+async def archive_cipher(cipher_id: UUID, c: Caller, db: DbSession, settings: SettingsDep) -> dict[str, Any]:
+    [cipher] = await VaultService(db).set_archived(c, [cipher_id], archived=True)
+    return await _cipher_out(c, db, settings, cipher)
+
+
+@router.put("/ciphers/{cipher_id}/unarchive", summary="Eén item uit het archief halen")
+async def unarchive_cipher(
+    cipher_id: UUID, c: Caller, db: DbSession, settings: SettingsDep
+) -> dict[str, Any]:
+    [cipher] = await VaultService(db).set_archived(c, [cipher_id], archived=False)
+    return await _cipher_out(c, db, settings, cipher)
 
 
 @router.delete("/ciphers/{cipher_id}", status_code=200, summary="Definitief verwijderen")

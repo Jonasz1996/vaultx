@@ -18,7 +18,7 @@
     [5, nl("SSH-sleutels")],
   ];
   const NO_FOLDER = "-";
-  const DEFAULT_FILTER = { q: "", org: "", type: 0, folder: "", collection: "", favorites: false, trash: false };
+  const DEFAULT_FILTER = { q: "", org: "", type: 0, folder: "", collection: "", favorites: false, trash: false, archive: false };
 
   VXP.TYPE_NAMES = TYPE_NAMES;
 
@@ -33,6 +33,7 @@
   function filtered(items, f) {
     return items.filter((i) => {
       if (Boolean(i.deleted) !== Boolean(f.trash)) return false;
+      if (!f.trash && Boolean(i.archived) !== Boolean(f.archive)) return false;
       if (f.favorites && !i.favorite) return false;
       if (f.type && i.type !== f.type) return false;
       if (f.org === "me" && i.organizationId) return false;
@@ -117,10 +118,10 @@
 
     function render() {
       const all = filtered(vault.items, f).sort(byName);
-      const plain = !f.q && !f.type && !f.org && !f.folder && !f.collection && !f.favorites && !f.trash;
+      const plain = !f.q && !f.type && !f.org && !f.folder && !f.collection && !f.favorites && !f.trash && !f.archive;
       const parts = [];
       if (!all.length) {
-        parts.push(h("p", { class: "muted pad" }, f.trash ? t("De prullenbak is leeg.") : vault.items.length ? t("Geen items gevonden.") : t("Je kluis is nog leeg.")));
+        parts.push(h("p", { class: "muted pad" }, f.trash ? t("De prullenbak is leeg.") : f.archive ? t("Het archief is leeg.") : vault.items.length ? t("Geen items gevonden.") : t("Je kluis is nog leeg.")));
       } else if (plain) {
         const favs = all.filter((i) => i.favorite);
         if (favs.length) parts.push(h("h2", { class: "section-title" }, t("Favorieten")), h("ul", { class: "items" }, favs.map((i) => row(i, vault))));
@@ -130,11 +131,12 @@
           if (rest.length > shown) parts.push(more(rest.length - shown));
         }
       } else {
-        parts.push(h("h2", { class: "section-title" }, f.trash ? t("Prullenbak") : tn(all.length, "{n} resultaat", "{n} resultaten")));
+        parts.push(h("h2", { class: "section-title" }, f.trash ? t("Prullenbak") : f.archive ? t("Archief") : tn(all.length, "{n} resultaat", "{n} resultaten")));
         parts.push(h("ul", { class: "items" }, all.slice(0, shown).map((i) => row(i, vault))));
         if (all.length > shown) parts.push(more(all.length - shown));
       }
       if (f.trash && all.length) parts.push(h("p", { class: "muted small pad-x" }, t("Items in de prullenbak vult VaultX niet in. Zet ze terug of verwijder ze definitief in het item.")));
+      if (f.archive && !f.trash && all.length) parts.push(h("p", { class: "muted small pad-x" }, t("Gearchiveerde items vult VaultX niet in. Uit het archief halen doe je in een Bitwarden-app of in de webkluis.")));
       const live = vault.items.filter((i) => !i.deleted).length;
       parts.push(h("p", { class: "muted small pad-x footer-line" }, `${tn(live, "{n} item", "{n} items")} · ${t("gesynchroniseerd {when}", { when: VXP.ago(vault.syncedAt) })}`));
       list.replaceChildren(...parts);
@@ -219,6 +221,7 @@
             iconButton("plus", t("Nieuw item"), () => newItem(f), { class: "accent" })),
           h("div", { class: "filter-row" }, typeSel, placeSel, orgSel,
             toggle("favorites", "star", t("Enkel favorieten")),
+            toggle("archive", "archive", t("Archief")),
             toggle("trash", "trash", t("Prullenbak")))),
         list,
       ),

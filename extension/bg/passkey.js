@@ -51,7 +51,7 @@ async function passkeyIndex() {
     const list = [];
     for (const raw of vault.ciphers || []) {
       const creds = raw.login && raw.login.fido2Credentials;
-      if (raw.type !== 1 || raw.deletedDate || !Array.isArray(creds) || !creds.length) continue;
+      if (raw.type !== 1 || raw.deletedDate || raw.archivedDate || !Array.isArray(creds) || !creds.length) continue;
       try {
         const views = await VXVault.decryptPasskeys(raw, key, keys);
         const name = raw.name ? await VXBw.decryptString(raw.name, await VXVault.itemKey(raw, key, keys)) : "";

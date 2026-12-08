@@ -1049,6 +1049,35 @@ class VaultService:
         await self.db.commit()
         return ciphers
 
+    async def set_archived(
+        self, c: VaultCaller, cipher_ids: list[UUID], *, archived: bool
+    ) -> list[VaultCipher]:
+        """Archiveren vanuit de Bitwarden-apps (backlog 165, `PUT /ciphers/archive` en `/unarchive`):
+        het item verdwijnt uit de lijst en uit het invullen, maar blijft in de kluis, de export en
+        het archief. Enkel eigen items buiten de prullenbak. Bitwarden bewaart een archief per persoon,
+        ook voor items van een gedeelde kluis; dat kent VaultX nog niet, dus die blijven staan."""
+        ciphers = [
+            x
+            for x in await self.ciphers.owned_many(c.account.user_id, cipher_ids)
+            if x.deleted_at is None and (x.archived_at is None) == archived
+        ]
+        if not ciphers:
+            raise InvalidOperationError(
+                "Niets gearchiveerd: enkel je eigen items buiten de prullenbak (items van een gedeelde "
+                "kluis archiveer je in VaultX niet)."
+                if archived
+                else "Niets uit het archief gehaald: geen van deze items staat in je archief."
+            )
+        now = await self._touch(c)
+        action = "vault.item.archive" if archived else "vault.item.unarchive"
+        for cipher in ciphers:
+            cipher.archived_at = now if archived else None
+            cipher.revision_date = now
+            await self._record(c, action, "vault_item", cipher.id)
+        await self._push_many(c, ciphers, PushType.SYNC_CIPHER_UPDATE, now)
+        await self.db.commit()
+        return ciphers
+
     async def delete_ciphers(self, c: VaultCaller, cipher_ids: list[UUID]) -> None:
         ciphers = await self.ciphers.owned_many(c.account.user_id, cipher_ids)
         if not ciphers:

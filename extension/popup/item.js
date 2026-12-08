@@ -182,6 +182,7 @@
         item.broken ? h("p", { class: "warn small" }, t("Een deel van dit item is niet te ontsleutelen.")) : null),
     );
     if (deleted) sections.push(h("p", { class: "warn small" }, t("In de prullenbak sinds {date}.", { date: fmtDate(item.deletedDate) })));
+    else if (item.archivedDate) sections.push(h("p", { class: "muted small" }, t("Gearchiveerd sinds {date}: VaultX vult het niet in.", { date: fmtDate(item.archivedDate) })));
     if (hidden) sections.push(h("p", { class: "muted small" }, t("Je mag het wachtwoord van dit item niet zien (gedeelde kluis), wel invullen.")));
 
     if (item.type === 1) {

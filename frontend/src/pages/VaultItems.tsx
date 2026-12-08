@@ -210,6 +210,7 @@ type Filter =
   | { kind: "all" }
   | { kind: "favorites" }
   | { kind: "trash" }
+  | { kind: "archive" }
   | { kind: "type"; type: CipherType }
   | { kind: "folder"; id: string | null }
   | { kind: "health"; which: "weak" | "reused" | "pwned" }
@@ -360,6 +361,10 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
       if (filter.kind === "trash") {
         if (!i.deletedDate) return false;
       } else if (i.deletedDate) return false;
+      // Backlog 165: gearchiveerd staat enkel in het archief (en bij gezondheid: het wachtwoord bestaat nog).
+      if (filter.kind === "archive") {
+        if (!i.archivedDate) return false;
+      } else if (i.archivedDate && filter.kind !== "trash" && filter.kind !== "health") return false;
       if (filter.kind === "favorites" && !i.favorite) return false;
       if (filter.kind === "type" && i.type !== filter.type) return false;
       if (filter.kind === "folder" && (i.folderId !== filter.id || i.organizationId)) return false;
@@ -381,11 +386,12 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
   }, [items, filter, search, health, pwned]);
   const selected = items.find((i) => i.id === selectedId) ?? null;
   const counts = useMemo(() => {
-    const live = items.filter((i) => !i.deletedDate);
+    const live = items.filter((i) => !i.deletedDate && !i.archivedDate);
     return {
       all: live.length,
       favorites: live.filter((i) => i.favorite).length,
-      trash: items.length - live.length,
+      trash: items.filter((i) => i.deletedDate).length,
+      archive: items.filter((i) => !i.deletedDate && i.archivedDate).length,
       type: (t: CipherType) => live.filter((i) => i.type === t).length,
       folder: (id: string | null) => live.filter((i) => i.folderId === id && !i.organizationId).length,
       org: (id: string, col: string | null) =>
@@ -556,7 +562,10 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
           {nav({ kind: "health", which: "pwned" }, "Gelekte wachtwoorden", pwned?.size)}
         </div>
         )}
-        <div className="wv-nav">{nav({ kind: "trash" }, "Prullenbak", counts.trash)}</div>
+        <div className="wv-nav">
+          {(counts.archive > 0 || filter.kind === "archive") && nav({ kind: "archive" }, "Archief", counts.archive)}
+          {nav({ kind: "trash" }, "Prullenbak", counts.trash)}
+        </div>
         <div className="wv-side-foot">
           <button className="btn btn-ghost" onClick={() => void refresh()} disabled={sync.isFetching}>
             {sync.isFetching ? "Synchroniseren…" : "Synchroniseren"}
@@ -655,7 +664,9 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
           <Empty>
             {filter.kind === "trash"
               ? "De prullenbak is leeg."
-              : filter.kind === "health"
+              : filter.kind === "archive"
+                ? "Het archief is leeg."
+                : filter.kind === "health"
                 ? filter.which === "pwned" && !pwned
                   ? "Nog niet gecontroleerd."
                   : "Niets gevonden: goed zo."
@@ -1466,8 +1477,10 @@ function ItemDetail({
   const shareTargets = orgs.filter((o) => writableCollections(o).length > 0);
   const refresh = () => qc.invalidateQueries({ queryKey: SYNC_KEY });
   const act = useMutation({
-    mutationFn: async (action: "trash" | "restore" | "delete" | "favorite") => {
+    mutationFn: async (action: "trash" | "restore" | "delete" | "favorite" | "archive" | "unarchive") => {
       if (action === "trash") await request("PUT", `/api/ciphers/${item.id}/delete`);
+      if (action === "archive") await request("PUT", `/api/ciphers/${item.id}/archive`);
+      if (action === "unarchive") await request("PUT", `/api/ciphers/${item.id}/unarchive`);
       if (action === "restore") await request("PUT", `/api/ciphers/${item.id}/restore`);
       if (action === "delete") await request("DELETE", `/api/ciphers/${item.id}`);
       if (action === "favorite")
@@ -1508,6 +1521,7 @@ function ItemDetail({
               </>
             )}
             {item.deletedDate && <Badge tone="warn">in prullenbak</Badge>}
+            {item.archivedDate && !item.deletedDate && <Badge tone="neutral">gearchiveerd</Badge>}
             {item.broken && <Badge tone="bad">deels niet te ontsleutelen</Badge>}
           </div>
         </div>
@@ -1559,6 +1573,16 @@ function ItemDetail({
                   title="Een eenmalige link voor iemand zonder VaultX"
                 >
                   Delen via link…
+                </button>
+              )}
+              {!org && (
+                <button
+                  className="btn btn-ghost"
+                  disabled={act.isPending}
+                  onClick={() => act.mutate(item.archivedDate ? "unarchive" : "archive")}
+                  title={item.archivedDate ? undefined : "Uit de lijst en uit het invullen, maar niet weg"}
+                >
+                  {item.archivedDate ? "Uit het archief halen" : "Archiveren"}
                 </button>
               )}
               <button className="btn btn-ghost btn-danger-text" disabled={act.isPending} onClick={() => act.mutate("trash")}>

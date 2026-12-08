@@ -37,6 +37,8 @@ export type RawCipher = Record<string, unknown> & {
   revisionDate: string;
   creationDate: string;
   deletedDate: string | null;
+  /** Gearchiveerd in een Bitwarden-app (backlog 165). */
+  archivedDate?: string | null;
   attachments?: RawAttachment[] | null;
 };
 
@@ -222,6 +224,8 @@ export interface ItemView {
   revisionDate: string;
   creationDate: string;
   deletedDate: string | null;
+  /** Gearchiveerd (backlog 165): niet in de gewone lijst, wel in het archief. */
+  archivedDate: string | null;
   /** Het item zoals de server het gaf; basis bij opslaan. */
   raw: RawCipher | null;
   /** Kon (een deel van) het item niet ontsleuteld worden? */
@@ -284,6 +288,7 @@ export function emptyItem(type: CipherType, folderId: string | null = null): Ite
     revisionDate: "",
     creationDate: "",
     deletedDate: null,
+    archivedDate: null,
     raw: null,
     broken: false,
     organizationId: null,
@@ -400,6 +405,7 @@ export async function decryptCipher(raw: RawCipher, userKey: UserKey): Promise<I
   view.revisionDate = raw.revisionDate;
   view.creationDate = raw.creationDate;
   view.deletedDate = raw.deletedDate;
+  view.archivedDate = raw.archivedDate ?? null;
   view.raw = raw;
   view.broken = broken;
   return view;

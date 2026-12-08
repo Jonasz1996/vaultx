@@ -457,7 +457,7 @@ async function buildMenus() {
   await addMenu({ id: "vx-sep", parentId: "vx", type: "separator" });
   await addMenu({ id: "vx-gen", parentId: "vx", title: menuTitle(t("Wachtwoord genereren (gekopieerd)")) });
   const vault = await local.get("vault");
-  const live = (vault?.ciphers || []).filter((c) => !c.deletedDate);
+  const live = (vault?.ciphers || []).filter((c) => !c.deletedDate && !c.archivedDate);
   if (live.some((c) => c.type === 3) || live.some((c) => c.type === 4)) {
     const list = (await withKey(async (key) => {
       const keys = await orgKeysFor(vault, key);

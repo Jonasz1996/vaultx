@@ -565,6 +565,17 @@ def main() -> None:
         bw.session = bw.run("unlock", PASSWORD, "--raw").stdout.strip()
         assert bw.run("get", "password", "Grafana").stdout.strip() == "nieuw-wachtwoord-2"
 
+        step("Archiveren met bw archive, terughalen met bw restore (backlog 165)")
+        bw.run("archive", "item", got["id"])
+        bw.run("sync", "--force")
+        assert got["id"] not in [i["id"] for i in bw.json("list", "items")]
+        archived = bw.json("list", "items", "--archived")
+        assert [a["id"] for a in archived] == [got["id"]] and archived[0]["archivedDate"], archived
+        bw.run("restore", "item", got["id"])
+        bw.run("sync", "--force")
+        assert bw.json("list", "items", "--archived") == []
+        assert got["id"] in [i["id"] for i in bw.json("list", "items")]
+
         step("Prullenbak, terugzetten en definitief verwijderen")
         bw.run("delete", "item", got["id"])
         bw.run("sync", "--force")

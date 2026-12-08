@@ -191,6 +191,8 @@ const ACTIONS: Record<string, Phrase> = {
   "vault.item.update": (d) => sum("Kluisitem wijzigen", itemType(d)),
   "vault.item.trash": "Kluisitem naar de prullenbak",
   "vault.item.restore": "Kluisitem terugzetten uit de prullenbak",
+  "vault.item.archive": "Kluisitem archiveren",
+  "vault.item.unarchive": "Kluisitem uit het archief halen",
   "vault.item.delete": "Kluisitem definitief verwijderen",
   "vault.item.purge": (d) =>
     sum("Kluisitem automatisch uit de prullenbak wissen", num(d.days) !== null && `na ${num(d.days)} dagen`),

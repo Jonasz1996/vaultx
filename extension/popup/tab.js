@@ -127,7 +127,7 @@
       logins = [];
     }
     const vault = await VXP.vault();
-    const live = vault.items.filter((i) => !i.deleted);
+    const live = vault.items.filter((i) => !i.deleted && !i.archived);
     const nodes = [];
     if (tab && page) nodes.push(await proposalCard(tab));
 

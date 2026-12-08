@@ -147,10 +147,10 @@
 
   /**
    * Een login-item ontsleutelen tot wat de invuller nodig heeft. Andere types en items in de
-   * prullenbak geven null. Velden die niet te ontsleutelen zijn, worden leeg.
+   * prullenbak of het archief (backlog 165) geven null. Velden die niet te ontsleutelen zijn, worden leeg.
    */
   async function decryptLogin(raw, userKey) {
-    if (!raw || raw.type !== 1 || raw.deletedDate) return null;
+    if (!raw || raw.type !== 1 || raw.deletedDate || raw.archivedDate) return null;
     let key = userKey;
     if (raw.key) key = await decryptBytes(raw.key, userKey);
     const d = async (v) => {
