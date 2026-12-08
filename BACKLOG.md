@@ -26,7 +26,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 190. [x] (#314) **Webkluis: vlot met 5000 items**: meten hoe lang openen, zoeken en een ander filter duren met 5000
      items (e2e met een tijdsgrens); toont de lijst dan te veel tegelijk, dan enkel wat in beeld is (virtueel
      scrollen), met behoud van toetsenbord, selectie en schermlezer.
-191. [ ] **Notities: Obsidian Kanban-borden** (plugin `kanban`, standaard aan, vereist *Notities*): een notitie
+191. [x] (#315) **Notities: Obsidian Kanban-borden** (plugin `kanban`, standaard aan, vereist *Notities*): een notitie
      met `kanban-plugin: basic` in de frontmatter toont als bord (kolommen = `## `-koppen, kaarten =
      `- [ ]`-regels), zoals de Kanban-plugin van Obsidian. Verslepen en afvinken schrijft de markdown terug in
      hetzelfde formaat, zodat Obsidian het bord ongewijzigd opent.

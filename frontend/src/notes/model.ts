@@ -34,6 +34,12 @@ export function emptyDoc(title: string, folder = "", body = "", kind?: "canvas")
 
 export const isCanvas = (n: Pick<NoteDoc, "kind">) => n.kind === "canvas";
 
+/** Een Obsidian Kanban-bord: `kanban-plugin` met een waarde in de frontmatter, zoals de plugin het herkent. */
+export function isKanban(body: string): boolean {
+  const m = /^---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/.exec(body);
+  return !!m && /^kanban-plugin[ \t]*:[ \t]*['"]?[A-Za-z]/m.test(m[1]);
+}
+
 /** De Markdown-tekst van een notitie; voor een canvas de tekst van zijn kaarten. */
 export function textOf(n: Pick<NoteDoc, "kind" | "body">): string {
   return n.kind === "canvas" ? canvasText(n.body) : n.body;

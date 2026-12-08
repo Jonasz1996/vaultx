@@ -100,6 +100,8 @@ in Obsidian *Map openen als kluis*. De zip is **niet versleuteld**.
 - Bestanden groter dan 25 MB worden overgeslagen (melding).
 - `.base`-bestanden (Obsidian Bases) gaan mee als bijlage. VaultX toont ze als tabel waar een notitie
   ze insluit (`![[Boeken.base]]`), met de plugin *Obsidian Bases*: zie [notes.md](notes.md#obsidian-bases).
+- Borden van de Kanban-plugin zijn gewone notities. VaultX toont ze als bord en schrijft dezelfde
+  Markdown terug, met de plugin *Obsidian Kanban*: zie [notes.md](notes.md#obsidian-kanban).
 
 ## Veiligheid
 

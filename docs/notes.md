@@ -228,6 +228,64 @@ werkt gewoon. Rijen zijn je notities en canvassen, geen bijlagen. Een base bewer
 als tekst in het blok); VaultX schrijft niets terug. Staat de plugin uit, dan zie je de broncode van
 het blok en een link naar de bijlage, zoals in Obsidian zonder Bases.
 
+## Obsidian Kanban
+
+Met de plugin *Obsidian Kanban* (*Instellingen > Plugins*, standaard aan) toont VaultX een bord van
+de [Kanban-plugin](https://github.com/mgmeyers/obsidian-kanban) van Obsidian als bord. Zo'n notitie
+heeft `kanban-plugin: board` (of `basic`) in haar eigenschappen; de kolommen zijn koppen en de kaarten
+de lijst onder elke kop. Een nieuw bord maak je met ⋯ > *Nieuw Kanban-bord*.
+
+```markdown
+---
+
+kanban-plugin: board
+
+---
+
+## Te doen
+
+- [ ] Back-up testen
+- [ ] Certificaat vernieuwen @{2026-12-24}
+	met een tweede regel op dezelfde kaart
+
+
+## Klaar
+
+**Complete**
+- [x] NPM opgeruimd
+```
+
+Wat werkt:
+
+- Bovenaan kies je *Bord*, *Bewerken*, *Naast elkaar* of *Lezen*. Een bord opent als bord; kies je
+  een andere weergave, dan blijft die voor die notitie tot je weer *Bord* kiest.
+- Kaarten verslepen, tussen kolommen en binnen een kolom (muis of pen). Met het toetsenbord kiezen de
+  pijltjes een kaart, verplaatsen Alt+pijltjes ze, bewerkt Enter de tekst en vinkt spatie af. Via ⋯
+  op een kaart: bewerken, omhoog of omlaag, naar een andere kolom, archiveren, tonen in de Markdown en
+  verwijderen. Op een gsm of tablet verplaats je kaarten via ⋯ (slepen met de vinger scrolt).
+- Een kolom met `**Complete**` onder de kop vinkt de kaarten af die er binnenkomen; een kaart die zo'n
+  kolom verlaat, is weer open. Zo doet de plugin het ook. Het vinkje op een kaart staat er altijd, ook
+  als *Show checkboxes* in Obsidian uit staat.
+- `Bezig (3)` is een kolom van hoogstens drie kaarten: het maximum staat naast het aantal en kleurt
+  rood als er meer kaarten in staan.
+- Nieuwe kaarten komen onderaan, of bovenaan als het bord dat zo instelt
+  (`new-card-insertion-method`). Shift+Enter geeft een kaart meerdere regels.
+- Archiveren zet de kaart onder `***` en `## Archive`, zoals de plugin (de sectie komt er als ze er
+  nog niet is), met de datum erbij als `archive-with-date` aan staat. Onderaan het bord klap je het
+  archief open.
+- Op een kaart werken links, tags, bijlagen, geheimen en taken zoals in een notitie; `@{2026-12-24}`
+  en `@@{09:30}` tonen als 📅 en 🕓. Kaarten zijn gewone taken, dus ze staan ook in *Taken*.
+- `lane-width` en `hide-card-count` uit de instellingen van het bord tellen mee.
+
+VaultX verandert enkel de regels van de kaart die je verplaatst of wijzigt (afvinken is één teken).
+De rest van het bestand, `%% kanban:settings` inbegrepen, blijft byte voor byte gelijk: Obsidian
+opent het bord zoals het was, en via VaultX Sync gaat de wijziging gewoon mee.
+
+Nog niet in VaultX (dat doe je in Obsidian of in de Markdown): kolommen toevoegen, hernoemen of
+verslepen, de tabel- en lijstweergave van de plugin (VaultX toont altijd het bord), zoeken op het
+bord, een datum kiezen en de instellingen van het bord wijzigen. Staat de plugin uit, dan zie je de
+Markdown, zoals in Obsidian zonder Kanban.
+
 ## Obsidian
 
 Wil je je notities in Obsidian zelf bewerken, met al je community-plugins, gebruik dan de
