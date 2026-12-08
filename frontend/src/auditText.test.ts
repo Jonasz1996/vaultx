@@ -107,6 +107,12 @@ describe("describeAudit", () => {
     expect(describeAudit(entry("vault.org_export", { items: 3, collections: 1 }))).toContain(
       "Hele gedeelde kluis exporteren: 3 items, 1 collectie",
     );
+    // Backlog 168: archief per persoon bij een gedeelde kluis; een eigen item blijft kort.
+    expect(describeAudit(entry("vault.item.archive", { client: "web", enkel_voor_jou: true }))).toContain(
+      "Kluisitem archiveren: gedeeld item, enkel voor zichzelf",
+    );
+    expect(describeAudit(entry("vault.item.unarchive", { client: "web" }))).toContain("Kluisitem uit het archief halen");
+    expect(describeAudit(entry("vault.item.unarchive", { client: "web" }))).not.toContain("gedeeld");
   });
 
   it("kent NPM beheren en geeft null voor onbekende acties", () => {

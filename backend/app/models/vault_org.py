@@ -108,3 +108,19 @@ class VaultCipherCollection(Base):
         primary_key=True,
         index=True,
     )
+
+
+class VaultCipherArchive(Base):
+    """Een item van een gedeelde kluis dat één persoon archiveerde (backlog 168). Zoals Bitwarden
+    (``Cipher.Archives`` per gebruiker): het verdwijnt enkel uit de lijst en het invullen van wie het
+    archiveerde; de anderen zien het gewoon. Een eigen item houdt ``vault_ciphers.archived_at``."""
+
+    __tablename__ = "vault_cipher_archives"
+
+    cipher_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("vault_ciphers.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    archived_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

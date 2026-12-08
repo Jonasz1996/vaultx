@@ -253,6 +253,19 @@ def main() -> None:
             expect(detail.get_by_text("fw-geheim")).to_be_visible()
             shot(page, "02-item-van-bob")
 
+            step("Jonas archiveert OPNsense enkel voor zichzelf: Bob ziet het gewoon (backlog 168)")
+            items = page.locator(".wv-items")
+            detail.get_by_role("button", name="Archiveren").click()
+            expect(items.locator("button", has_text="OPNsense")).to_be_hidden(timeout=30_000)
+            [opn] = [c for c in bob.sync()["ciphers"] if c["organizationId"] and bob.dec(c["name"], key) == "OPNsense"]
+            assert opn["archivedDate"] is None, opn
+            page.locator(".wv-nav button", has_text="Archief").click()
+            items.locator("button", has_text="OPNsense").click()
+            expect(detail.get_by_text("gearchiveerd")).to_be_visible(timeout=30_000)
+            detail.get_by_role("button", name="Uit het archief halen").click()
+            nav.locator("button", has_text="Servers").click()
+            expect(items.locator("button", has_text="OPNsense")).to_be_visible(timeout=30_000)
+
             step("Een persoonlijk item delen met de gedeelde kluis")
             page.locator(".wv-nav button", has_text="Alle items").click()
             page.get_by_role("button", name="+ Nieuw").click()

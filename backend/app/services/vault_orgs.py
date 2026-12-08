@@ -33,6 +33,7 @@ from app.models import (
     User,
     VaultAccount,
     VaultCipher,
+    VaultCipherArchive,
     VaultCipherCollection,
     VaultCollection,
     VaultCollectionAccess,
@@ -202,6 +203,46 @@ async def visible_org_ciphers(
         by_cipher.setdefault(cid, []).append(col)
     out = [c for c in ciphers if access.cipher_perm(c, by_cipher.get(c.id, [])) is not None]
     return out, {c.id: by_cipher.get(c.id, []) for c in out}
+
+
+async def org_archives(
+    db: AsyncSession, user_id: UUID, cipher_ids: list[UUID] | None = None
+) -> dict[UUID, datetime]:
+    """Welke items van gedeelde kluizen deze persoon archiveerde, en wanneer (backlog 168)."""
+    stmt = select(VaultCipherArchive.cipher_id, VaultCipherArchive.archived_at).where(
+        VaultCipherArchive.user_id == user_id
+    )
+    if cipher_ids is not None:
+        if not cipher_ids:
+            return {}
+        stmt = stmt.where(VaultCipherArchive.cipher_id.in_(cipher_ids))
+    return {cid: at for cid, at in (await db.execute(stmt)).all()}
+
+
+async def visible_org_ciphers_by_id(
+    db: AsyncSession, access: Access, cipher_ids: list[UUID]
+) -> list[VaultCipher]:
+    """Die van ``cipher_ids`` die items van een gedeelde kluis zijn en die deze persoon ziet."""
+    if not cipher_ids or not access.orgs:
+        return []
+    ciphers = (
+        await db.scalars(
+            select(VaultCipher).where(
+                VaultCipher.id.in_(cipher_ids), VaultCipher.organization_id.in_(access.orgs.keys())
+            )
+        )
+    ).all()
+    links = (
+        await db.execute(
+            select(VaultCipherCollection.cipher_id, VaultCipherCollection.collection_id).where(
+                VaultCipherCollection.cipher_id.in_([c.id for c in ciphers])
+            )
+        )
+    ).all()
+    by_cipher: dict[UUID, list[UUID]] = {}
+    for cid, col in links:
+        by_cipher.setdefault(cid, []).append(col)
+    return [c for c in ciphers if access.cipher_perm(c, by_cipher.get(c.id, [])) is not None]
 
 
 async def touch_members(db: AsyncSession, org_id: UUID, *, push: bool = True) -> None:

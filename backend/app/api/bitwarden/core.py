@@ -50,7 +50,7 @@ from app.services.ldap_esso import ldap_hosts
 from app.services.sso_beheer import autofill_accounts
 from app.services.vault import VaultService
 from app.services.vault_org_ciphers import OrgCipherService
-from app.services.vault_orgs import access_for, visible_org_ciphers
+from app.services.vault_orgs import access_for, org_archives, visible_org_ciphers
 from app.services.vault_sends import SendService
 
 # Bitwarden-serverversie die VaultX meldt. De clients zetten functies aan of uit op basis
@@ -105,12 +105,15 @@ async def sync(c: Caller, db: DbSession, settings: SettingsDep) -> dict[str, Any
     out = await _ciphers_out(c, db, settings, ciphers)
     links = AttachmentLinks(settings)
     org_atts = await AttachmentService(db, settings).by_org_cipher(org_ciphers)
+    # Eén vaste query voor wie lid is van een gedeelde kluis, hoe groot die ook is (backlog 168).
+    archived = await org_archives(db, c.user.id) if access.orgs else {}
     out += [
         cipher_json(
             x,
             [attachment_json(a, links, SYNC_DOWNLOAD_SECONDS) for a in org_atts.get(x.id, [])],
             collection_ids=cols[x.id],
             perm=access.cipher_perm(x, cols[x.id]),
+            archived_at=archived.get(x.id),
         )
         for x in org_ciphers
         if x.deleted_at is None or access.orgs[x.organization_id].manager
@@ -339,6 +342,7 @@ async def _org_cipher_out(c: Caller, db: DbSession, settings: Settings, cipher) 
         [attachment_json(a, links, SYNC_DOWNLOAD_SECONDS) for a in atts],
         collection_ids=cols,
         perm=perm,
+        archived_at=(await org_archives(db, c.user.id, [cipher.id])).get(cipher.id),
     )
 
 
@@ -421,16 +425,24 @@ async def restore_many(body: IdsIn, c: Caller, db: DbSession, settings: Settings
     return list_json(out)
 
 
-@router.put("/ciphers/archive", summary="Items archiveren (enkel je eigen items)")
+async def _archived_out(
+    c: Caller, db: DbSession, settings: SettingsDep, ciphers: list
+) -> list[dict[str, Any]]:
+    own = [x for x in ciphers if x.organization_id is None]
+    out = await _ciphers_out(c, db, settings, own) if own else []
+    return out + [await _org_cipher_out(c, db, settings, x) for x in ciphers if x.organization_id is not None]
+
+
+@router.put("/ciphers/archive", summary="Items archiveren (van een gedeelde kluis: enkel voor jou)")
 async def archive_many(body: IdsIn, c: Caller, db: DbSession, settings: SettingsDep) -> dict[str, Any]:
     ciphers = await VaultService(db).set_archived(c, body.ids, archived=True)
-    return list_json(await _ciphers_out(c, db, settings, ciphers))
+    return list_json(await _archived_out(c, db, settings, ciphers))
 
 
 @router.put("/ciphers/unarchive", summary="Items uit het archief halen")
 async def unarchive_many(body: IdsIn, c: Caller, db: DbSession, settings: SettingsDep) -> dict[str, Any]:
     ciphers = await VaultService(db).set_archived(c, body.ids, archived=False)
-    return list_json(await _ciphers_out(c, db, settings, ciphers))
+    return list_json(await _archived_out(c, db, settings, ciphers))
 
 
 @router.delete("/ciphers", status_code=200)
@@ -472,7 +484,6 @@ async def update_cipher(
             cipher_id,
             type_=body.type,
             payload=_check_cipher(c, body, org=True),
-            archived_at=body.archived_date,
             last_known_revision=body.last_known_revision_date,
         )
         return await _org_cipher_out(c, db, settings, cipher)
@@ -519,7 +530,9 @@ async def restore_cipher(cipher_id: UUID, c: Caller, db: DbSession, settings: Se
     return await _cipher_out(c, db, settings, ciphers[0])
 
 
-@router.put("/ciphers/{cipher_id}/archive", summary="Eén item archiveren")
+@router.put(
+    "/ciphers/{cipher_id}/archive", summary="Eén item archiveren (van een gedeelde kluis: enkel voor jou)"
+)
 async def archive_cipher(cipher_id: UUID, c: Caller, db: DbSession, settings: SettingsDep) -> dict[str, Any]:
     [cipher] = await VaultService(db).set_archived(c, [cipher_id], archived=True)
     return await _cipher_out(c, db, settings, cipher)

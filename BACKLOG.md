@@ -26,7 +26,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
      het schema `https` ziet (`X-Forwarded-Proto`, #84), of de CSP `report-uri` en `Reporting-Endpoints`
      meegeeft (#119) en of er niet twee CSP-headers zijn (NPM en de nodes). Zo ziet Jonas de open punten
      uit de mergelijst zonder SSH. Nooit *FOUT*.
-168. [ ] **Gedeelde kluis: archiveren per persoon**, zoals Bitwarden: een item van een gedeelde kluis
+168. [x] (#293) **Gedeelde kluis: archiveren per persoon**, zoals Bitwarden: een item van een gedeelde kluis
      archiveren verbergt het enkel voor jou (`archivedDate` per gebruiker in de sync). Nu geeft het een
      melding en verandert niets (#279).
 169. [x] **Webkluis: `t` kopieert de TOTP-code** (#289) van het geselecteerde item, zoals `u` en `p`.

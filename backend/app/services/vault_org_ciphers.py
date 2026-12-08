@@ -28,6 +28,7 @@ from app.models import (
     VaultAccount,
     VaultAttachment,
     VaultCipher,
+    VaultCipherArchive,
     VaultCipherCollection,
     VaultCipherVersion,
     VaultOrg,
@@ -216,10 +217,11 @@ class OrgCipherService:
             data=payload,
             created_at=now,
             revision_date=now,
-            archived_at=archived_at,
         )
         self.db.add(cipher)
         await self.db.flush()
+        if archived_at is not None:  # gearchiveerd aangemaakt: enkel voor wie het maakte (backlog 168)
+            self.db.add(VaultCipherArchive(cipher_id=cipher.id, user_id=c.user.id, archived_at=now))
         await self._set_collections(cipher.id, collection_ids)
         await self._record(c, "vault.item.create", cipher, type=type_, collecties=len(collection_ids))
         await self._notify(oid, PushType.SYNC_CIPHER_CREATE, cipher.id, now, c)
@@ -292,6 +294,12 @@ class OrgCipherService:
                 replaced_by=c.client_label[:320],
             )
         )
+        if cipher.archived_at is not None:
+            # Gearchiveerd gedeeld: blijft enkel in jouw archief, de anderen zien het (backlog 168).
+            self.db.add(
+                VaultCipherArchive(cipher_id=cipher.id, user_id=user_id, archived_at=cipher.archived_at)
+            )
+            cipher.archived_at = None
         cipher.user_id = None
         cipher.organization_id = oid
         cipher.folder_id = None
@@ -322,7 +330,6 @@ class OrgCipherService:
         *,
         type_: int,
         payload: dict[str, Any],
-        archived_at: datetime | None,
         last_known_revision: datetime | None,
     ) -> VaultCipher:
         found = await self.find(c, cipher_id)
@@ -338,7 +345,7 @@ class OrgCipherService:
         version = await self._keep_version(c, cipher, "update")
         cipher.type = type_
         cipher.data = payload
-        cipher.archived_at = archived_at
+        # Archiveren is per persoon (backlog 168) en gaat via /archive en /unarchive; bewerken laat het.
         cipher.revision_date = now
         await self._record(c, "vault.item.update", cipher, type=type_, versie=version.id)
         await self._notify(cipher.organization_id, PushType.SYNC_CIPHER_UPDATE, cipher.id, now, c)
