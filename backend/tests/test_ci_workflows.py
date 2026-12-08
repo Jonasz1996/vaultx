@@ -58,3 +58,19 @@ def test_every_job_has_a_timeout():
             limits = [m.group(1) for line in lines if (m := TIMEOUT.match(line))]
             assert limits, f"{wf.name}: job {name} heeft geen timeout-minutes"
             assert 1 <= int(limits[0]) <= MAX_MINUTES, f"{wf.name}: job {name} timeout {limits[0]}"
+
+
+def test_dependency_audit_runs_weekly_and_covers_every_lockfile():
+    """Backlog 155: de audit draait elke week en met de hand, op een PR enkel als de workflow zelf
+    wijzigt (een nieuwe melding blokkeert zo geen PR die er niets mee te maken heeft), en elk
+    npm-pakket met een lockfile staat in de matrix."""
+    text = (WORKFLOWS / "afhankelijkheden-audit.yml").read_text(encoding="utf-8")
+    on = text.split("\npermissions:")[0]
+    assert "schedule:" in on and "workflow_dispatch:" in on and "push:" not in on
+    pr = on.split("pull_request:", 1)[1]
+    assert "paths:" in pr and "- .github/workflows/afhankelijkheden-audit.yml" in pr
+    assert "pip-audit --requirement backend/requirements.txt" in text
+    root = WORKFLOWS.parents[1]
+    locks = {p.parent.name for p in root.glob("*/package-lock.json")}
+    matrix = re.search(r"package: \[([^\]]+)\]", text)
+    assert matrix and {x.strip() for x in matrix.group(1).split(",")} == locks, locks
