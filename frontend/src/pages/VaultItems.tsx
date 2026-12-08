@@ -2,7 +2,7 @@
 // Alles wordt in de browser ont- en versleuteld; VaultX ziet enkel versleutelde items.
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { VaultStatus } from "../api/types";
 import { Badge, Card, Empty, ErrorBox, Loading, Modal } from "../components/ui";
 import { formatDate } from "../format";
@@ -81,6 +81,7 @@ import { useCopy } from "../vault/clipboard";
 import { GeneratorHistoryDialog } from "../vault/generatorHistoryDialog";
 import { addToHistory } from "../vault/generatorHistory";
 import { prettyCode, useLiveCodes, type LiveCode } from "../vault/liveCodes";
+import { VirtualList, type VirtualListHandle } from "../vault/virtualList";
 
 export function WebVault({ status }: { status: VaultStatus }) {
   const { key } = useWebVault();
@@ -288,7 +289,10 @@ export async function loadWebVault(
     Promise.all(data.ciphers.map((c) => decryptCipher(c, userKey))),
   ]);
   folders.sort((a, b) => a.name.localeCompare(b.name, "nl"));
-  items.sort((a, b) => a.name.localeCompare(b.name, "nl", { sensitivity: "base" }));
+  // Eén collator voor alle vergelijkingen: localeCompare met een taal maakt er per vergelijking een,
+  // en dat telt bij 5000 items (backlog 190).
+  const byName = new Intl.Collator("nl", { sensitivity: "base" });
+  items.sort((a, b) => byName.compare(a.name, b.name));
   return { folders, items, orgs, privateKey: data.profile?.privateKey ?? null };
 }
 
@@ -430,6 +434,21 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
 
   const searchRef = useRef<HTMLInputElement>(null);
   const { copied: listCopied, copy: listCopy } = useCopy();
+  // Backlog 190: de lijst rendert bij veel items enkel wat in beeld is (vault/virtualList.tsx).
+  const listHandle = useRef<VirtualListHandle>(null);
+  const revealAfter = useRef<string | null>(null);
+  const filterKey = JSON.stringify(filter);
+  // Een ander filter of een nieuwe zoekterm begint bovenaan (vóór een item tonen, hieronder).
+  useLayoutEffect(() => {
+    listHandle.current?.toTop();
+  }, [filterKey, search]);
+  useLayoutEffect(() => {
+    const id = revealAfter.current;
+    if (!id) return;
+    revealAfter.current = null;
+    const index = visible.findIndex((i) => i.id === id);
+    if (index >= 0) listHandle.current?.reveal(index);
+  });
   const copyTotp = async (secret: string) => {
     const code = await currentTotp(secret);
     if (code) await listCopy("Verificatiecode", code);
@@ -466,10 +485,14 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
     // In de editor enkel Esc als je niet aan het typen bent, en dan niets: je wijzigingen blijven staan.
     if (editing && action !== "escape") return;
     const sel = selected && !selected.deletedDate ? selected : null;
+    // De focus volgt de selectie; in een lange lijst scrolt de lijst er eerst naartoe (backlog 190).
     const go = (id: string | null) => {
       if (!id) return;
       setSelectedId(id);
-      document.querySelector(`[data-item="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "nearest" });
+      listHandle.current?.reveal(
+        visible.findIndex((i) => i.id === id),
+        ".wv-main",
+      );
     };
     switch (action) {
       case "search":
@@ -533,10 +556,11 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
     setEditing(null);
     setSelectedId(id);
     setRecent(recentItems.push(id));
+    // Na de render in beeld scrollen: de lijst kan intussen een ander filter tonen. De focus pas daarna
+    // (setTimeout): de snelkiezer geeft bij het sluiten de focus terug aan waar hij vandaan kwam.
+    revealAfter.current = id;
     setTimeout(() => {
-      const row = document.querySelector<HTMLElement>(`[data-item="${CSS.escape(id)}"] .wv-main`);
-      row?.scrollIntoView({ block: "nearest" });
-      row?.focus();
+      document.querySelector<HTMLElement>(`[data-item="${CSS.escape(id)}"] .wv-main`)?.focus({ preventScroll: true });
     });
   };
 
@@ -779,9 +803,15 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
                   : "Nog geen items."}
           </Empty>
         ) : (
-          <ul className="wv-items">
-            {visible.map((i) => (
-              <li key={i.id} className="wv-row" data-item={i.id}>
+          <VirtualList
+            ref={listHandle}
+            className="wv-items"
+            rowClassName="wv-row"
+            measure=".wv-main"
+            items={visible}
+            rowKey={(i) => i.id}
+            renderRow={(i) => (
+              <>
                 {picking && (
                   <input
                     type="checkbox"
@@ -866,9 +896,9 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
                     )}
                   </span>
                 )}
-              </li>
-            ))}
-          </ul>
+              </>
+            )}
+          />
         )}
         <div className="wv-keys muted small" role="status">
           {listCopied ? (
