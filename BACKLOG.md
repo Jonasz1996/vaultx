@@ -20,7 +20,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
      Bitwarden-app op gsm: één overzicht met de lopende code van elk item met een TOTP-sleutel, de resterende
      seconden, zoeken en kopiëren met één klik of `Enter`. Een item dat om het master password vraagt, toont
      zijn code pas na het master password.
-189. [ ] **Systeemstatus: LDAP-login nakijken** (controle `ldap` in `doctor` en Systeemstatus): staat LDAP-login
+189. [x] (#313) **Systeemstatus: LDAP-login nakijken** (controle `ldap` in `doctor` en Systeemstatus): staat LDAP-login
      aan, dan kijkt VaultX of de outpost antwoordt, of het serviceaccount kan binden en zoeken, en of Authentik
      de outpost gezond meldt. Nooit FOUT: LET OP met wat er mis is, INFO als LDAP-login niet gebruikt wordt.
 190. [ ] **Webkluis: vlot met 5000 items**: meten hoe lang openen, zoeken en een ander filter duren met 5000

@@ -146,6 +146,7 @@ async def health_details(
         settings,
         authentik_factory=getattr(state, "authentik_client_factory", None),
         npm_factory=getattr(state, "npm_client_factory", None),
+        ldap_factory=getattr(state, "ldap_connection_factory", None),
         only=wanted,
     )
     body = report(findings)

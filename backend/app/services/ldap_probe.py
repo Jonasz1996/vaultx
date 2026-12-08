@@ -59,6 +59,8 @@ class LdapResult:
     user_ok: bool | None = None
     user_message: str | None = None
     entry: dict[str, Any] | None = None
+    # Backlog 189: het bind-account kon binden, ook als het daarna niets ziet (ok is dan False).
+    bound: bool = False
 
 
 def _first(values: Any) -> str | None:
@@ -121,6 +123,7 @@ def bind_test(
         groups=len(groups),
         sample_users=sorted(u for u in users if u)[:10],
         sample_groups=sorted(g for g in groups if g)[:10],
+        bound=True,
     )
     if not users:
         res.ok = False
@@ -194,6 +197,20 @@ def find_username(
     except (LDAPException, OSError):
         return None
     return found[0] if len(found) == 1 else None
+
+
+def reachable(factory: ConnectionFactory, url: str, verify_tls: bool) -> tuple[bool, str]:
+    """Antwoordt de outpost (verbinding en, bij ldaps://, TLS), zonder te binden? Voor ``doctor`` als er
+    geen bind-account is (backlog 189)."""
+    try:
+        conn = factory(url, verify_tls, "", "")
+        try:
+            conn.open()
+        finally:
+            conn.unbind()
+    except (LDAPException, OSError) as exc:
+        return False, f"LDAP-outpost niet bereikbaar op {url}: {exc.__class__.__name__}: {exc}"[:500]
+    return True, f"LDAP-outpost antwoordt op {url}"
 
 
 def user_bind(

@@ -63,7 +63,9 @@ testgebruiker). De kaart toont onder *Bewaking* of de outpost antwoordt en sinds
 Antwoordt hij niet, dan staat er bovenaan het dashboard een waarschuwing met een link naar de
 pagina. Enkel een wissel (werkt naar plat en terug) komt in de auditlog (`ldap.health`). Met
 meerdere nodes controleert er per ronde maar één. Een ander interval:
-`VAULTX_LDAP_CHECK_INTERVAL_MINUTES` (0 zet het uit). Wat je doet als het plat ligt:
+`VAULTX_LDAP_CHECK_INTERVAL_MINUTES` (0 zet het uit). *Systeemstatus* en `python -m app.cli doctor
+--only ldap` doen dezelfde bind op vraag en kijken ook of Authentik een draaiende instantie van de
+outpost ziet en in welke versie (zie [bewaking.md](bewaking.md)). Wat je doet als het plat ligt:
 [runbook-ldap-login.md](runbook-ldap-login.md) (enkel LDAP) en
 [runbook-authentik-plat.md](runbook-authentik-plat.md) (heel Authentik).
 

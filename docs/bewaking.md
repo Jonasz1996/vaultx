@@ -119,6 +119,20 @@ OK      npm NPM       http://192.168.10.x:81 aangemeld (NPM 2.16.0)
   [authentik.md](authentik.md#provider-applications--providers--oauth2openid-provider)), er is geen
   Logout-redirect-URI `<adres>/login?logged_out=1` of geen back-channel logout, of het API-token mag
   de provider of de scope-mappings niet lezen. Nooit een fout.
+- **ldap** (enkel met de plugin *LDAP-outpost* aan): kan VaultX aanmelden via de LDAP-outpost van
+  Authentik (tab **Authentik (LDAP)** bij het inloggen)? **OK**: het bind-account van de outpost op de
+  SSO-migratiepagina bindt en ziet gebruikers (met `VAULTX_LDAP_URL` en zonder bind-account: de
+  outpost antwoordt), en Authentik ziet een draaiende instantie van de outpost, met hostnaam en
+  versie. **LET OP**: de outpost antwoordt niet, de bind wordt geweigerd, het bind-account ziet
+  niemand (dan lukt aanmelden met een e-mailadres niet, met de gebruikersnaam wel), het
+  bindwachtwoord is niet te ontsleutelen (`VAULTX_SECRET_KEY` gewijzigd?), `VAULTX_LDAP_URL` is
+  ongeldig, of Authentik ziet geen draaiende instantie, hoort al meer dan 10 minuten niets of kent de
+  outpost niet meer. Wat je dan doet: [runbook-ldap-login.md](runbook-ldap-login.md). **INFO**:
+  LDAP-login staat uit of wordt niet gebruikt (nog geen geteste outpost), geen bind-account (enkel
+  aanmelden met de gebruikersnaam), `ldap://` zonder TLS, een certificaat dat niet gecontroleerd
+  wordt, een oudere outpost dan Authentik (zet het image op de versie van Authentik), of geen
+  API-token. Nooit een fout: inloggen via Authentik en met e-mail en master password werkt ook als
+  de outpost plat ligt. De controle duurt hoogstens 15 seconden.
 - **bitwarden INFO**: Bitwarden-apps die de laatste 30 dagen synchroniseerden met een oudere versie
   dan CI test (`BITWARDEN_TESTED`), met naam, soort, versie en eigenaar, bv. `chrome (Chrome-extensie
   2026.5.0, van jonas@…)`. Ze werken meestal nog; werk ze bij. Afgemelde toestellen en VaultX' eigen
@@ -175,7 +189,7 @@ komen nooit in de uitvoer.
 
 **Eén controle draaien** (voor een timer, een monitor of ClusterForge): `doctor --only media-sync`,
 of meerdere met komma's of een herhaalde `--only` (`--only npm,authentik`). Namen: `database`,
-`migraties`, `instellingen`, `authentik`, `authentik-provider`, `npm` (alle koppelingen), `live-sync`, `proxy`, `api-sleutels`,
+`migraties`, `instellingen`, `authentik`, `authentik-provider`, `ldap`, `npm` (alle koppelingen), `live-sync`, `proxy`, `api-sleutels`,
 `plugins`, `media-sync`, `ntfy`, `push`, `bitwarden`, `bitwarden-sso`, `nodes`; dezelfde als `x-vaultx-checks` in het contract. De exitcode telt dan enkel die
 controles, behalve een onbereikbare database (die staat er altijd bij). Een onbekende naam geeft
 exitcode 2. Via de API: `GET /api/v1/health/details?only=media-sync` (onbekend: 422).
