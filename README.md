@@ -37,7 +37,7 @@ Alle handleidingen: [docs/README.md](docs/README.md). Nieuw? Begin met
 **Obsidian en sync met media**
 
 - Obsidian-plugin *VaultX Sync*: je Obsidian-kluis end-to-end versleuteld gesynchroniseerd met je VaultX-notities, zodat al je Obsidian-plugins werken; downloaden via *Notities* > ⋯ ([docs/obsidian.md](docs/obsidian.md))
-- In VaultX zelf: blokverwijzingen `^id`, inline voetnoten, takenstatussen, ```` ```dataview ````-blokken (Dataview-lite) Bases (```` ```base ```` en `![[X.base]]`, als tabel) en Kanban-borden (verslepen en afvinken, dezelfde Markdown als de Kanban-plugin) zoals in Obsidian ([docs/notes.md](docs/notes.md))
+- In VaultX zelf: blokverwijzingen `^id`, inline voetnoten, takenstatussen, ```` ```dataview ````-blokken (Dataview-lite) Bases (```` ```base ```` en `![[X.base]]`, als tabel) en Kanban-borden (verslepen en afvinken, dezelfde Markdown als de Kanban-plugin) en Excalidraw-tekeningen (alleen lezen, de export uit Obsidian of een eenvoudige eigen weergave) zoals in Obsidian ([docs/notes.md](docs/notes.md))
 - Sync met media: af en toe een versleutelde, alleen-lezen snapshot van kluizen en notities naar je media-server, met een viewer in de browser, bewaking (dashboard, ntfy, `doctor`, metrics) en terugzetten in een lege VaultX vanuit de webinterface ([docs/media-sync.md](docs/media-sync.md))
 - Noodkit: een versleutelde Bitwarden-export, optioneel met je notities, plus een blad om af te drukken ([docs/bitwarden.md](docs/bitwarden.md#noodkit))
 

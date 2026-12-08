@@ -34,6 +34,16 @@ export function emptyDoc(title: string, folder = "", body = "", kind?: "canvas")
 
 export const isCanvas = (n: Pick<NoteDoc, "kind">) => n.kind === "canvas";
 
+/**
+ * Een tekening van Obsidian Excalidraw (X.excalidraw.md): `excalidraw-plugin` in de frontmatter, of de
+ * naam X.excalidraw met een sectie "Drawing". Enkel dan toont VaultX de tekening (plugin excalidraw).
+ */
+export function isExcalidraw(n: Pick<NoteDoc, "title" | "body">): boolean {
+  const m = /^---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/.exec(n.body);
+  if (m && /^excalidraw-plugin[ \t]*:/m.test(m[1])) return true;
+  return /\.excalidraw$/i.test(n.title) && /(?:^|\n)#{1,2} Drawing\r?\n/.test(n.body);
+}
+
 /** Een Obsidian Kanban-bord: `kanban-plugin` met een waarde in de frontmatter, zoals de plugin het herkent. */
 export function isKanban(body: string): boolean {
   const m = /^---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/.exec(body);

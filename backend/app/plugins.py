@@ -352,6 +352,17 @@ PLUGINS: tuple[Plugin, ...] = (
         requires=("notities",),
     ),
     Plugin(
+        "excalidraw",
+        "Obsidian Excalidraw",
+        "Tekeningen van de Excalidraw-plugin van Obsidian (X.excalidraw.md en het oudere X.excalidraw) tonen "
+        "in Notities, ook ingesloten als ![[X.excalidraw]] en op een canvas. Alleen lezen: de SVG of PNG die "
+        "Obsidian Excalidraw zelf meebewaart (Auto-export), anders een eenvoudige eigen weergave van vormen, "
+        "pijlen en tekst, met de teksten eronder. De tekenmodule laadt pas als een notitie een tekening "
+        "toont. Uit = je ziet de Markdown, zoals in Obsidian zonder de plugin.",
+        "kennis",
+        requires=("notities",),
+    ),
+    Plugin(
         "links",
         "Links",
         "Bladwijzers en archief zoals Linkwarden (collecties, tags, leesbare versie, import).",

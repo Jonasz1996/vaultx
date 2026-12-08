@@ -286,6 +286,36 @@ verslepen, de tabel- en lijstweergave van de plugin (VaultX toont altijd het bor
 bord, een datum kiezen en de instellingen van het bord wijzigen. Staat de plugin uit, dan zie je de
 Markdown, zoals in Obsidian zonder Kanban.
 
+## Obsidian Excalidraw
+
+Met de plugin *Obsidian Excalidraw* (*Instellingen > Plugins*, standaard aan) toont VaultX de
+tekeningen van de [Excalidraw-plugin](https://github.com/zsviczian/obsidian-excalidraw-plugin) van
+Obsidian, **alleen lezen**. Tekenen en wijzigen doe je in Obsidian; via VaultX Sync komt de tekening mee.
+
+- **Een tekening openen.** `Schets.excalidraw.md` heet in VaultX *Schets.excalidraw* en toont de
+  tekening, met de tekst die je zelf boven de tekening schreef eronder. De data van de plugin
+  (*Excalidraw Data*, *Text Elements*, de gecomprimeerde scène) staat niet in de weergave en niet in
+  *Inhoud*; *Bewerken* toont het bestand zoals het is.
+- **Ingesloten.** `![[Schets.excalidraw]]` in een notitie (met `|300` voor de breedte) en een tekening
+  op een canvas tonen de tekening, met een link naar de notitie. Het oudere formaat, een bestand
+  `Schets.excalidraw` met enkel JSON, gaat via VaultX Sync mee als bijlage en werkt ook.
+- **De echte tekening.** Zet je in Obsidian Excalidraw bij *Embedding Excalidraw into your Notes and
+  Exporting* > *Auto-export Settings* de optie **Auto-export SVG** (of *PNG*) aan, dan bewaart de plugin
+  naast elke tekening een afbeelding: `Schets.excalidraw.svg` (of `.png`, `.light.svg`, `.dark.svg`)
+  naast `Schets.excalidraw.md`, en `Schets.svg` naast een oudere `Schets.excalidraw`. Die afbeelding
+  komt via VaultX Sync mee en VaultX toont ze, met het handgetekende lettertype en alles erop en eraan.
+  Per tekening kan het ook, met `excalidraw-autoexport: svg` in de eigenschappen.
+- **Zonder export** tekent VaultX zelf een eenvoudige versie: rechthoeken, ellipsen, ruiten, lijnen,
+  pijlen met hun punten, vrije lijnen, tekst, kaders, arceringen, draaiing en doorzichtigheid, en
+  afbeeldingen uit *Embedded Files* (bijlagen in je notities). Strak in plaats van handgetekend, met
+  het lettertype van je toestel. Wat ze niet toont (ingesloten webpagina's, afbeeldingen die niet in
+  je notities staan, onbekende elementen), staat onder de tekening. Onder *Tekst in de tekening*
+  staan alle teksten, ook voor een schermlezer.
+
+De tekening wordt in je browser getekend en als afbeelding getoond: wat er ook in staat, er loopt geen
+code en er laadt niets van buiten. De tekenmodule laadt pas als een notitie een tekening toont. Staat
+de plugin uit, dan zie je de Markdown, zoals in Obsidian zonder Excalidraw.
+
 ## Obsidian
 
 Wil je je notities in Obsidian zelf bewerken, met al je community-plugins, gebruik dan de

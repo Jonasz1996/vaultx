@@ -21,7 +21,7 @@ import {
 } from "./canvas";
 import { isImage, type NoteFile } from "./files";
 import { renderBody, type RenderContext } from "./markdown";
-import { notePath, splitFrontmatter, textOf, type Note } from "./model";
+import { isExcalidraw, notePath, splitFrontmatter, textOf, type Note } from "./model";
 
 interface Props {
   body: string;
@@ -617,7 +617,9 @@ function NodeContent({
     const ro = (h: string) => h.replace(/data-task="\d+"/g, "disabled");
     if (node.type === "text") return ro(renderBody(node.text ?? "", ctx));
     if (note) {
-      const src = node.subpath ? `![[${notePath(note)}${node.subpath}]]` : splitFrontmatter(textOf(note)).content;
+      // Een Excalidraw-tekening op het canvas toont de tekening (plugin excalidraw), niet haar Markdown.
+      const drawing = !!ctx.excalidraw && isExcalidraw(note);
+      const src = node.subpath || drawing ? `![[${notePath(note)}${node.subpath ?? ""}]]` : splitFrontmatter(textOf(note)).content;
       return ro(renderBody(src, { ...ctx, depth: 1, trail: [note.id] }));
     }
     if (file) return renderBody(`![[${file.name}]]`, ctx);

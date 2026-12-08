@@ -27,6 +27,7 @@ import {
   isoDate,
   notePath,
   isCanvas,
+  isExcalidraw,
   isKanban,
   renameInDoc,
   slug,
@@ -54,6 +55,7 @@ import { useVaultKey } from "../notes/session";
 import { pushRecent } from "../notes/recent";
 import { reportNotes, useNotesStore, type NoteVersion } from "../notes/store";
 import type { BaseOptions, BaseResult } from "../notes/bases";
+import type { DrawingKind, DrawingResult } from "../notes/excalidraw";
 import { runDataview, type LiveBody } from "../notes/dataview";
 import { allTasks, appendTask, locateTask, parseTaskRef, runQuery, taskLine, toggleTaskAt, type Task } from "../notes/tasks";
 import { TasksView } from "../notes/TasksView";
@@ -74,6 +76,16 @@ const MODE_KEY = "vaultx.notes.mode";
 type BasesEngine = (source: string, index: NoteIndex, opts: BaseOptions) => BaseResult;
 
 /** Als het stuk met de Bases-engine niet laadt (bv. net een nieuwe versie uitgerold). */
+type DrawEngine = (source: string, kind: DrawingKind, images: ReadonlyMap<string, string>) => DrawingResult;
+const drawingUnavailable: DrawEngine = () => ({
+  url: null,
+  width: 0,
+  height: 0,
+  texts: [],
+  notices: [],
+  error: "de tekenmodule kon niet laden; herlaad de pagina",
+});
+
 const basesUnavailable: BasesEngine = () => ({
   error: "de weergave van bases kon niet laden; herlaad de pagina.",
   views: [],
@@ -197,6 +209,9 @@ function Workspace({ userKey }: { userKey: UserKey }) {
   const dataviewOn = usePluginOn("dataview");
   const basesOn = usePluginOn("bases");
   const kanbanOn = usePluginOn("kanban");
+  const excalidrawOn = usePluginOn("excalidraw");
+  // Ook de tekenmodule laadt pas als een notitie een Excalidraw-tekening toont.
+  const [drawEngine, setDrawEngine] = useState<DrawEngine | null>(null);
   // Een bord toont als bord, tenzij je voor deze notitie Bewerken, Naast elkaar of Lezen koos.
   const [markdownOf, setMarkdownOf] = useState<string | null>(null);
   // De Bases-engine laadt pas als een notitie een base toont: Notities zelf blijft even klein.
@@ -255,11 +270,22 @@ function Workspace({ userKey }: { userKey: UserKey }) {
             return basesEngine(source, index, { view: opts.view ?? undefined, self: opts.self ? index.byId.get(opts.self) : null, live: liveBody.current });
           }
         : undefined,
+      excalidraw: excalidrawOn
+        ? (source: string, kind: DrawingKind, images: ReadonlyMap<string, string>) => {
+            if (!drawEngine) {
+              void import("../notes/excalidraw")
+                .then((m) => setDrawEngine(() => m.renderDrawing))
+                .catch(() => setDrawEngine(() => drawingUnavailable));
+              return null;
+            }
+            return drawEngine(source, kind, images);
+          }
+        : undefined,
     }),
     // filesLoaded, diagramsDrawn en extrasReady staan er bewust: opnieuw renderen zodra een afbeelding,
     // diagram of wiskunde en code-kleuren klaar zijn.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- tellers die enkel een nieuwe weergave uitlokken
-    [index, apps, findFile, dataUrl, requestFile, brokenFile, filesLoaded, getDiagram, requestDiagram, diagramsDrawn, extrasReady, dataviewOn, basesOn, basesEngine],
+    [index, apps, findFile, dataUrl, requestFile, brokenFile, filesLoaded, getDiagram, requestDiagram, diagramsDrawn, extrasReady, dataviewOn, basesOn, basesEngine, excalidrawOn, drawEngine],
   );
 
   const flash = useCallback((msg: string) => {
@@ -1109,6 +1135,7 @@ function Workspace({ userKey }: { userKey: UserKey }) {
           index={index}
           note={current}
           draft={draft}
+          drawing={excalidrawOn && !isCanvas(draft) && isExcalidraw(draft)}
           onOpen={openNote}
           onHeading={(h: Heading) =>
             showBoard ? showLine(h.line) : mode === "read" ? scrollToHeading(slug(h.text)) : editor.current?.scrollToLine(h.line)
