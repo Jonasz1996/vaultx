@@ -49,6 +49,7 @@ import {
   TrashView,
 } from "../notes/panels";
 import { useVaultKey } from "../notes/session";
+import { pushRecent } from "../notes/recent";
 import { useNotesStore, type NoteVersion } from "../notes/store";
 import { runDataview, type LiveBody } from "../notes/dataview";
 import { allTasks, appendTask, locateTask, parseTaskRef, runQuery, taskLine, toggleTaskAt, type Task } from "../notes/tasks";
@@ -170,6 +171,11 @@ function Workspace({ userKey }: { userKey: UserKey }) {
   const all = useMemo(() => (store.notes ? [...store.notes.values()] : []), [store.notes]);
   const index = useMemo(() => buildIndex(all), [all]);
   const current = currentId ? index.byId.get(currentId) ?? null : null;
+  // Recent geopend (per toestel, enkel id's): de snelkiezer toont die eerst.
+  const openedId = current?.id;
+  useEffect(() => {
+    if (openedId) pushRecent(openedId);
+  }, [openedId]);
 
   const catalog = useQuery({ queryKey: ["catalog", "notes"], queryFn: () => api.get<Application[]>("/api/v1/catalog"), staleTime: 60_000 });
   const apps: AppRef[] = useMemo(
@@ -994,6 +1000,7 @@ function Workspace({ userKey }: { userKey: UserKey }) {
         onClose={() => setSwitcher(false)}
         onOpen={openNote}
         onCreate={(title) => void run(() => createNote(title))}
+        currentId={current?.id ?? null}
       />
       <ImportDialog plan={importPlan} progress={importing} onCancel={() => setImportPlan(null)} onConfirm={doImport} />
     </div>
