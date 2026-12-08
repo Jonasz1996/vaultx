@@ -21,13 +21,14 @@
     },
     "change": {
       "type": "object",
-      "required": ["pr", "title", "migration", "on_update", "action"],
+      "required": ["pr", "title", "migration", "on_update", "action", "kind"],
       "properties": {
         "pr": {"type": "integer", "minimum": 1},
         "title": {"type": "string", "description": "Kern van de kolom Wat, zonder markdown."},
         "migration": {"type": "string", "description": "Kolom Migratie (\"geen\", \"0056\" of leeg)."},
         "on_update": {"type": "string", "description": "Kolom Bij de update, in markdown (leeg in oudere tabellen)."},
-        "action": {"type": "boolean", "description": "true = er moet iets gebeuren (alles behalve \"niets\" of leeg)."}
+        "action": {"type": "boolean", "description": "true = de kolom zegt meer dan \"niets\" (ook uitleg zoals \"niets (standaard aan)\"); zie kind."},
+        "kind": {"enum": ["doen", "weten", "niets"], "description": "doen = er moet iets gebeuren; weten = begint met \"niets\" of \"geen\" met uitleg erbij, niets te doen; niets = leeg, \"niets\" of \"geen\" (backlog 149)."}
       }
     }
   },

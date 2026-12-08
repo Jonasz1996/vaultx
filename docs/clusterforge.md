@@ -38,7 +38,7 @@ alias vx='/opt/vaultx/venv/bin/python -m app.cli'
    | `pip_install: true` | andere Python-pakketten (`requirements.added`, `changed`, `removed`) | de update moet `pip install -r backend/requirements.txt` doen in de venv van **elke** node. Doet de template van ClusterForge dat niet bij het herbouwen, dan start `cf-vaultx` op de nieuwe code niet (`ModuleNotFoundError` in `journalctl -u cf-vaultx`): draai dan per node `/opt/vaultx/venv/bin/pip install -r /opt/vaultx/backend/requirements.txt && systemctl restart cf-vaultx`. Stap 3 faalt in dat geval ook: sla hem over |
    | `downgrade: true` | de commit is **ouder** dan wat er draait; zijn code kent de migraties in `migrations.removed` niet | meestal een verkeerde commit: stop en kijk *Versie van VaultX* na. Wil je echt terug, volg dan [Terugdraaien](#terugdraaien): eerst het schema terug (of de dump), pas daarna de oude commit. Anders weigert VaultX alle wijzigingen |
    | `database.matches_current: false` | de database staat niet op de migratie van de code die nu draait | een vorige update liep half, of een node draait nog oude code: eerst `vx doctor` op elke node en dat oplossen. Staat `matches_target` al op `true`, dan is deze update al (deels) gebeurd |
-   | `changelog.added` met `action: true` | een nieuwe PR vraagt iets bij de update (kolom *Bij de update* van [CHANGELOG.md](../CHANGELOG.md), in `on_update`) | stap 2. De tekstversie toont dit onderaan, onder *Bij de update* |
+   | `changelog.added` met `action: true` | een nieuwe PR zegt iets bij de update (kolom *Bij de update* van [CHANGELOG.md](../CHANGELOG.md), in `on_update`); `kind: doen` = er moet iets gebeuren, `kind: weten` = enkel uitleg (vanaf #270) | stap 2. De tekstversie toont dit onderaan, onder *Bij de update* |
 
 2. **Wat er *Bij de update* moet gebeuren** (bv. een instelling, een nginx-regel of een nieuwe
    versie van de extensie): de preflight toont de PR's die erbij komen met hun kolom *Bij de update*
@@ -129,9 +129,28 @@ Bij de update (CHANGELOG.md, 8 nieuwe PR('s)):
 ```
 
 Een PR met meer dan enkel "niets" in *Bij de update* staat er apart bij, ook als het om uitleg
-gaat ("niets (standaard aan)"): lees die regels, de rest zit samen op de laatste regel. Voor
-`vx doctor` geldt hetzelfde: een nieuwe controle zoals `nodes` (#262) draait pas als de code die
-haar binnenbracht op de node staat.
+gaat ("niets (standaard aan)"): lees die regels, de rest zit samen op de laatste regel. Vanaf een
+node met #270 splitst de preflight die regels in **Te doen** (er moet iets gebeuren) en **Goed om te
+weten (niets te doen)** (de kolom begint met "niets" of "geen" en zegt er iets bij), en in `--json`
+heeft elke rij `kind`: `doen`, `weten` of `niets` (`action` blijft `true` voor alles behalve
+`niets`). Dezelfde update als hierboven ziet er dan zo uit:
+
+```text
+* 1 nieuwe migratie(s): de eerste node die start voert ze uit onder de lock; oude nodes blijven werken (database 'ahead').
+* 2 PR('s) met uitleg, maar niets te doen (#262, #258): zie Bij de update.
+Bij de update (CHANGELOG.md, 8 nieuwe PR('s)):
+  Goed om te weten (niets te doen):
+  #262 Draaien alle nodes dezelfde versie?, migratie 0057
+      -> niets. De nodes melden zich vanzelf na de herstart; vanaf de update daarna ziet vx doctor (of --only nodes) een node die achterloopt
+  #258 ntfy-melding bij een volledige export
+      -> niets (standaard aan)
+  Niets te doen voor #263, #261, #260, #259, #257, #256.
+```
+
+Schrijf je zelf een rij in `CHANGELOG.md`: begin *Bij de update* enkel met "niets" als er echt niets
+te doen is (uitleg mag erachter); moet er iets gebeuren, zet dat dan vooraan. Voor `vx doctor`
+geldt hetzelfde als voor de preflight: een nieuwe controle zoals `nodes` (#262) draait pas als de
+code die haar binnenbracht op de node staat.
 Dezelfde versie op alle nodes: `GET /health/ready` geeft per node `version`, `migrations` en
 `commit` (uit de git-checkout in `/opt/vaultx`, of `VAULTX_COMMIT` als ClusterForge de code zonder
 `.git` neerzet). Na een update hoort `commit` op elke node te beginnen met de commit uit *Versie van
@@ -148,7 +167,7 @@ git -C /pad/naar/vaultx archive <commit> CHANGELOG.md backend/requirements.txt b
 curl -fsS -X POST -H "Authorization: Bearer vxk_..." -H "Content-Type: application/gzip" \
     --data-binary @/tmp/preflight.tar.gz https://vaultx.jbogaert.be/api/v1/health/preflight \
   | jq '{pip_install, downgrade, migraties: [.migrations.added[].id], database, notes,
-         bij_de_update: [.changelog.added[]? | select(.action) | {pr, title, on_update}]}'
+         bij_de_update: [.changelog.added[]? | select(.action) | {pr, title, kind, on_update}]}'
 ```
 
 Zonder `CHANGELOG.md` in de bundel ontbreekt `changelog` in het antwoord (de rest blijft gelijk).

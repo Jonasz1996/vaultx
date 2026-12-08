@@ -2,7 +2,9 @@
 
 Per pull request: wat er nieuw is, welke databasemigratie meekomt en wat je bij een update moet
 doen. Nieuwste bovenaan. Elke PR met een nieuwe migratie voegt hier een regel toe (een test in CI
-controleert dat de nieuwste migratie hier vermeld staat).
+controleert dat de nieuwste migratie hier vermeld staat). *Bij de update* begint enkel met "niets"
+(of "geen") als er niets te doen is; uitleg mag erachter. De preflight toont zo'n rij onder *Goed om
+te weten* en de rest onder *Te doen*.
 
 ## Updaten (ClusterForge)
 
@@ -20,6 +22,7 @@ de nachtelijke `pg_dump` in `/var/backups/vaultx` op 157 is dan van vóór de up
 
 | PR | Wat | Migratie | Bij de update |
 |----|-----|----------|---------------|
+| #270 | **Preflight: *Te doen* en *Goed om te weten* apart** (backlog 149): een rij waarvan *Bij de update* begint met "niets" of "geen" maar er uitleg bij zet ("niets (standaard aan)"), staat nu onder *Goed om te weten (niets te doen)* en telt niet meer als *vraagt iets bij de update*. In `--json` en via de API heeft elke rij `kind` (`doen`, `weten`, `niets`); `action` blijft zoals het was. Zichtbaar vanaf de update ná deze (de preflight draait de code op de node) ([docs/clusterforge.md](docs/clusterforge.md)) | geen | niets |
 | #269 | **Prelogin met een grens per IP-adres** (backlog 148, zoals Vaultwarden 1.37.3): `/identity/accounts/prelogin` (zonder login te bevragen) staat 60 aanvragen per minuut per IP toe, daarboven `429` met `Retry-After`. De tellers per IP vergeten adressen zonder pogingen in het laatste uur, zodat het geheugen niet blijft groeien ([docs/bitwarden.md](docs/bitwarden.md)) | geen | niets |
 | #268 | **2FA *onthouden* vervalt bij elke wijziging van de tweede stap** (backlog 147, zoals Vaultwarden 1.37.3): een authenticator-app of beveiligingssleutel erbij of weg, tweestapsverificatie uit of een login met de herstelcode laat *Onthoud mij* op elk apparaat vervallen. Vervang je een authenticator die gelekt kan zijn, dan vraagt elk apparaat opnieuw een code. De auditregel telt de vergeten toestellen (kolom *Wat*: *1 onthouden toestel vergeten*) ([docs/bitwarden.md](docs/bitwarden.md)) | geen | niets |
 | #267 | **e2e: `ws` 7.5.14** (backlog 146): beveiligingsmelding GHSA-37g9-w4hg-h9qr (geheugen opblazen via automatische pongs) in de SignalR-client die de e2e-test van live sync gebruikt. Enkel de testomgeving; de volledige `bitwarden_e2e.py` met CLI 2026.11.1 slaagt ermee en `npm audit` is weer leeg | geen | niets |

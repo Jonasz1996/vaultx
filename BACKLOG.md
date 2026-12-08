@@ -29,7 +29,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 148. [x] (#269) **Prelogin: limiet per IP-adres**, zoals Vaultwarden 1.37.3: `/identity/accounts/prelogin` is
      zonder login te bevragen. En de teller per IP vergeet adressen zonder recente pogingen, zodat het
      geheugen niet blijft groeien.
-149. [ ] **Preflight: *te doen* en *goed om te weten* apart.** Een rij met *niets. De nodes melden zich
+149. [x] (#270) **Preflight: *te doen* en *goed om te weten* apart.** Een rij met *niets. De nodes melden zich
      vanzelf…* of *niets (standaard aan)* telt nu als *vraagt iets bij de update*; dat hoort bij de
      uitleg, niet bij wat je moet doen.
 150. [ ] **Systeemstatus in de webinterface** (plugin, enkel instantiebeheerders): de controles van

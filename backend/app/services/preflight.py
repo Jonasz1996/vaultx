@@ -231,9 +231,22 @@ def changelog(root: Path) -> list[dict[str, Any]] | None:
     return rows
 
 
+def update_kind(on_update: str) -> str:
+    """Wat de kolom *Bij de update* vraagt (backlog 149): ``niets`` (leeg, of enkel "niets" of
+    "geen"), ``weten`` (begint met "niets" of "geen" en zegt er iets bij, bv. "niets (standaard
+    aan)" of "niets. De nodes melden zich vanzelf …") of ``doen`` (al de rest: er moet iets gebeuren)."""
+    plain = _plain(on_update).lower()
+    if plain.rstrip(".") in _NOTHING:
+        return "niets"
+    if re.match(r"(niets|geen)\b", plain):
+        return "weten"
+    return "doen"
+
+
 def needs_action(on_update: str) -> bool:
-    """Vraagt deze PR iets bij de update? "niets" (of leeg) niet; "niets. Maar …" wel."""
-    return _plain(on_update).lower().rstrip(".") not in _NOTHING
+    """Zegt de kolom meer dan "niets"? Dat is ``action`` in het antwoord (ook uitleg telt, zoals
+    sinds #248); of er echt iets te doen is, zegt :func:`update_kind`."""
+    return update_kind(on_update) != "niets"
 
 
 def version(root: Path) -> str | None:
@@ -295,14 +308,22 @@ def compare(
     log: dict[str, Any] | None = None
     if cur_log is not None and new_log is not None:
         known = {r["pr"] for r in cur_log}
-        added_rows = [{**r, "action": needs_action(r["on_update"])} for r in new_log if r["pr"] not in known]
+        added_rows = [
+            {**r, "action": needs_action(r["on_update"]), "kind": update_kind(r["on_update"])}
+            for r in new_log
+            if r["pr"] not in known
+        ]
         log = {"added": added_rows}
-        todo = [r for r in added_rows if r["action"]]
+        todo = [r for r in added_rows if r["kind"] == "doen"]
+        info = [r for r in added_rows if r["kind"] == "weten"]
         if todo:
             prs = ", ".join(f"#{r['pr']}" for r in todo)
             notes.append(
                 f"{len(todo)} PR('s) vragen iets bij de update ({prs}): zie Bij de update (changelog.added)."
             )
+        if info:
+            prs = ", ".join(f"#{r['pr']}" for r in info)
+            notes.append(f"{len(info)} PR('s) met uitleg, maar niets te doen ({prs}): zie Bij de update.")
     out: dict[str, Any] = {
         "current": {"version": version(current), "migrations": cur_heads},
         "target": {"version": version(target), "migrations": new_heads},
@@ -341,11 +362,20 @@ def render(r: dict[str, Any]) -> str:
     added = (r.get("changelog") or {}).get("added") or []
     if added:
         lines.append(f"Bij de update (CHANGELOG.md, {len(added)} nieuwe PR('s)):")
-        for row in (x for x in added if x["action"]):
-            mig = f", migratie {row['migration']}" if row["migration"] not in ("", "geen") else ""
-            lines.append(f"  #{row['pr']} {row['title']}{mig}")
-            lines.append(f"      -> {_plain(row['on_update'])}")
-        rest = [f"#{x['pr']}" for x in added if not x["action"]]
+
+        def kind(x: dict[str, Any]) -> str:
+            # Een antwoord van een oudere VaultX (via de API) heeft nog geen kind.
+            return x.get("kind") or ("doen" if x["action"] else "niets")
+
+        for heading, wanted in (("Te doen:", "doen"), ("Goed om te weten (niets te doen):", "weten")):
+            rows = [x for x in added if kind(x) == wanted]
+            if rows:
+                lines.append(f"  {heading}")
+            for row in rows:
+                mig = f", migratie {row['migration']}" if row["migration"] not in ("", "geen") else ""
+                lines.append(f"  #{row['pr']} {row['title']}{mig}")
+                lines.append(f"      -> {_plain(row['on_update'])}")
+        rest = [f"#{x['pr']}" for x in added if kind(x) == "niets"]
         if rest:
             lines.append(f"  Niets te doen voor {', '.join(rest)}.")
     return "\n".join(lines)
