@@ -100,7 +100,8 @@ Alle handleidingen: [docs/README.md](docs/README.md). Nieuw? Begin met
 - Tweestapsverificatie voor de apps met een authenticator-app, herstelcode en "onthoud mij"
 - Master password wijzigen op Mijn kluis, ook overstappen naar Argon2id; alle apparaten worden afgemeld
 - Live synchronisatie: een wijziging in de ene app staat meteen in de andere (desktop, browserextensie, webkluis); afmelden of deactiveren sluit de app meteen af. Zet in NPM "Websockets Support" aan op de VaultX-host
-- De Bitwarden-app op je gsm: inloggen, tweede stap, passkeys, synchroniseren, pushmeldingen via de relay van Bitwarden (plugin, standaard uit) en waarom zonder Authentik ([docs/bitwarden-gsm.md](docs/bitwarden-gsm.md))
+- De Bitwarden-app op je gsm: inloggen, tweede stap, passkeys, synchroniseren, pushmeldingen via de relay van Bitwarden (plugin, standaard uit) ([docs/bitwarden-gsm.md](docs/bitwarden-gsm.md))
+- Aanmelden in de Bitwarden-apps via Authentik (*Eenmalige aanmelding*, plugin `bitwarden-sso`, standaard uit): enkel met een gekoppeld account, de tweede stap van je kluis blijft gelden en je ontgrendelt met je master password ([docs/bitwarden.md](docs/bitwarden.md#inloggen-via-authentik-plugin-bitwarden-sso))
 - Alles getest met de echte Bitwarden CLI 2026.11.1 in CI. Zie [docs/bitwarden.md](docs/bitwarden.md)
 
 **Gewone accounts naast Authentik**
@@ -168,8 +169,7 @@ Alle handleidingen: [docs/README.md](docs/README.md). Nieuw? Begin met
 - OpenAPI-documentatie op `/api/docs`
 - Docker Compose, en een handleiding voor een Debian-container zonder Docker
 
-**Nog niet**: sleutelrotatie van de user key en inloggen in de Bitwarden-apps via Authentik
-(single sign-on); zie [BACKLOG.md](BACKLOG.md) en
+**Nog niet**: sleutelrotatie van de user key; zie [BACKLOG.md](BACKLOG.md) en
 [docs/bitwarden.md](docs/bitwarden.md#bekende-beperkingen-van-deze-versie).
 
 ## Wijzigingen

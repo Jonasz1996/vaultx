@@ -17,7 +17,8 @@ en noodtoegang komen later (zie onderaan).
    versleutelde sleutels en een afgeleide hash naar VaultX. Het master password
    zelf verlaat je browser nooit.
 3. In een Bitwarden-app kies je *Self-hosted*, vult de VaultX-URL in en logt in
-   met je e-mailadres en master password.
+   met je e-mailadres en master password, of via Authentik (zie
+   [Inloggen via Authentik](#inloggen-via-authentik-plugin-bitwarden-sso)).
 
 Een kluis hoort altijd bij een VaultX-gebruiker, en dus bij een Authentik-
 identiteit. Een kluis aanmaken vanuit de Bitwarden-apps ("Account aanmaken")
@@ -291,6 +292,55 @@ moet de regel `location ~ ^/(api|auth|health|identity)(/|$)` overnemen.
 Getest met: **Bitwarden CLI 2026.11.1** (volledige flow in `e2e/bitwarden_e2e.py`,
 draait ook in CI). De browserextensies en apps gebruiken dezelfde clientcode
 en hetzelfde protocol, maar zijn nog niet automatisch getest.
+
+## Inloggen via Authentik (plugin `bitwarden-sso`)
+
+Met de plugin **Bitwarden-apps via Authentik** (*Instellingen > Plugins*, standaard uit) werkt de knop
+*Eenmalige aanmelding gebruiken* (*Use single sign-on*, op de gsm *Eenmalige aanmelding voor
+bedrijven*) in de Bitwarden-apps, zoals bij Bitwarden en Vaultwarden. Inloggen met je e-mailadres en
+master password blijft daarnaast altijd werken.
+
+**Vooraf**
+
+- Je VaultX-account hangt aan je Authentik-account: wie zich in VaultX via Authentik aanmeldt, is dat
+  al. Anders koppel je het via het gebruikersmenu > *Authentik-accounts*. Een onbekend
+  Authentik-account krijgt nooit een nieuw account of een kluis.
+- Je hebt een kluis op *Mijn kluis*.
+- De app gebruikt als server-URL het adres van VaultX met de domeinnaam (`VAULTX_PUBLIC_URL`, of een
+  adres uit `VAULTX_EXTRA_ORIGINS`), niet het IP-adres: Authentik werkt enkel daar.
+- In Authentik verandert niets: VaultX gebruikt dezelfde callback als de webinterface
+  (`<adres>/auth/callback`).
+
+**Zo meld je aan**
+
+| App | Stappen |
+|---|---|
+| Browserextensie, desktop-app | E-mailadres invullen, *Eenmalige aanmelding gebruiken*. Je browser opent VaultX en meteen Authentik (ben je daar al aangemeld, dan zie je niets). Daarna gaat de aanmelding terug naar de app; de extensie sluit het tabblad zelf. |
+| Gsm (Android, iPhone) | *Eenmalige aanmelding voor bedrijven*. De SSO-identificatie vult de app zelf in (`vaultx`); vraagt ze erom, typ dan `vaultx`. Zie ook [bitwarden-gsm.md](bitwarden-gsm.md#inloggen-via-authentik-plugin-bitwarden-sso). |
+| CLI | `bw login --sso`: de CLI opent je browser en wacht op `http://localhost:8065` (tot 8070). Op een server zonder browser: `bw login` of `bw login --apikey`. |
+
+Daarna vraagt de app je **master password** om te ontgrendelen: dat maakt je items open op je
+toestel, en Authentik kent het niet. Heb je op *Mijn kluis* een tweede stap ingesteld, dan vraagt de
+app die ook, zoals bij gewoon inloggen. *Mijn kluis* > *Apparaten* toont bij zo'n app **via
+Authentik**, en de auditlog `vault.login` met `via: authentik`.
+
+**Lukt het niet?** De app toont waarom: de plugin staat uit, je Authentik-account hangt aan geen
+VaultX-account, je hebt nog geen kluis, je account is gedeactiveerd, of Authentik weigerde (bv. geen
+toegang tot de applicatie). `python -m app.cli doctor --only bitwarden-sso` telt de accounts die het
+kunnen (zie [bewaking.md](bewaking.md)).
+
+**Veiligheid**
+
+- Elke soort app keert enkel terug naar zijn vaste adres: de extensie naar `/sso-connector.html` op
+  VaultX zelf, de desktop-app naar `bitwarden://sso-callback` of `http://localhost:8065-8070`, de gsm
+  naar `bitwarden://sso-callback`, de CLI naar `http://localhost:8065-8070`.
+- De code die de app terugkrijgt, werkt één keer, 10 minuten lang, en enkel met de PKCE-sleutel van
+  de app die de aanmelding startte. VaultX bewaart enkel de hash.
+- Een app die zelf een aanmelding start, krijgt na jouw Authentik-login enkel versleutelde data:
+  zonder je master password opent ze niets, de tweede stap van je kluis blijft gelden, en *Mijn
+  kluis* toont **Nieuw apparaat aangemeld** (en ntfy meldt het, als dat aan staat).
+- Wat VaultX bewust niet doet: geen *Key Connector* en geen *vertrouwde apparaten* (dan zou de server
+  je sleutel kennen of bewaren), en geen nieuwe accounts via deze weg.
 
 ## API-sleutel voor de CLI (`bw login --apikey`)
 
@@ -688,8 +738,9 @@ Bewust nog niet gebouwd, in deze volgorde voorgesteld:
    Yubico; een YubiKey werkt wel als FIDO2-sleutel, zie hierboven).
 3. Bitwarden-**v2-accounts** (COSE, signing keys, security state): het datamodel
    heeft er al een kolom voor, de endpoints nog niet.
-4. Inloggen in de Bitwarden-apps via Authentik ("Enterprise single sign-on"); het master password
-   blijft dan nodig om te ontgrendelen.
+
+Inloggen in de Bitwarden-apps via Authentik kan sinds #300-#302 (zie
+[Inloggen via Authentik](#inloggen-via-authentik-plugin-bitwarden-sso)).
 
 ## Compatibiliteit bijhouden
 
@@ -724,7 +775,9 @@ de samenvatting van de run een link om de PR zelf te openen.
 ## Endpoints
 
 `/identity/accounts/prelogin/password` (en het oude `/prelogin`),
-`/identity/connect/token` (`password`, `refresh_token`, `client_credentials` en `send_access`),
+`/identity/connect/token` (`password`, `refresh_token`, `client_credentials`, `send_access` en, met de
+plugin *Bitwarden-apps via Authentik*, `authorization_code`), `/identity/sso/prevalidate`,
+`/identity/connect/authorize` en `/api/organizations/domain/sso/verified` (zelfde plugin),
 `/api/config`, `/api/sync`, `/api/accounts/profile`, `/api/accounts/revision-date`,
 `/api/accounts/key-management/user-key-id`, `/api/accounts/verify-password` (oudere apps, bv. bij
 exporteren), `/api/accounts/password-hint` (antwoordt dat VaultX geen hint bewaart, voor elk adres
@@ -755,7 +808,7 @@ of gedeelde kluis nodig heeft, staat hierboven. De rest bestaat bewust niet:
 | `/api/auth-requests/...` (*Inloggen met apparaat*) | Niet gebouwd. Daarom zegt `/api/devices/knowndevice` altijd "nee": de apps gebruiken dat antwoord enkel om die knop te tonen, en die leidde naar een foutmelding. |
 | `/api/two-factor/...` | De tweede stap stel je in op *Mijn kluis* in VaultX. E-mail, Duo en Yubico OTP bestaan niet (zie *Bekende beperkingen*). |
 | `/api/emergency-access/...` | Noodtoegang zit in VaultX zelf (zie *Noodtoegang*). |
-| `/api/organizations/...` (leden, uitnodigen, beleid, *verlaten*) | Wie lid is, komt uit Authentik of uit de organisatiepagina van VaultX. Enkel `.../export` bestaat. |
+| `/api/organizations/...` (leden, uitnodigen, beleid, *verlaten*) | Wie lid is, komt uit Authentik of uit de organisatiepagina van VaultX. Enkel `.../export` bestaat, en `domain/sso/verified` voor de SSO-identificatie (plugin *Bitwarden-apps via Authentik*). |
 | `/api/ciphers/import-organization` | Importeren rechtstreeks in een gedeelde kluis kan niet: importeer in je eigen kluis en deel daarna (*Delen…* of `bw move`). |
 | `/api/accounts/password`, `.../kdf`, `.../set-password`, `.../key-management/rotate-user-account-keys` | Master password en sleutelafleiding wijzig je op *Mijn kluis*. Sleutelrotatie staat bij de beperkingen. |
 | `/api/accounts/avatar`, `PUT .../profile`, `.../security-stamp`, `.../verify-email`, `.../delete-recover`, premium en facturen | Horen bij de webkluis van Bitwarden of bitwarden.com. Je naam komt uit Authentik; alle apparaten afmelden kan op *Mijn kluis*. |

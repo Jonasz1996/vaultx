@@ -395,3 +395,40 @@ def test_check_request_unit():
         {"r": "bitwarden://sso-callback", "s": "st:clientId=x"}, "c0de", PUBLIC_URL
     )
     assert url.startswith("bitwarden://sso-callback?code=c0de&state=st%3AclientId%3Dx&")
+
+
+async def test_doctor_counts_who_can_use_it(make_client, admin):
+    """Backlog 179: controle bitwarden-sso. Uit = geen finding; aan = hoeveel accounts en apps."""
+    from app.core.config import get_settings
+    from app.services.doctor import CHECKS, run_checks
+
+    assert "bitwarden-sso" in CHECKS
+
+    async def check() -> list:
+        async with get_sessionmaker()() as db:
+            found = await run_checks(db, get_settings(), only={"bitwarden-sso"})
+        return [f for f in found if f.check == "bitwarden-sso"]
+
+    assert await check() == []
+
+    # Aan: de beheerder hangt aan Authentik maar heeft geen kluis. De tests draaien op http, dus ook
+    # de waarschuwing dat de apps https willen.
+    await _plugin(admin)
+    found = await check()
+    [warn] = [f for f in found if f.level == "warn"]
+    assert "https" in warn.message and PUBLIC_URL in warn.message
+    [f] = [f for f in found if f.level != "warn"]
+    assert f.level == "info" and "nog geen enkel actief account met kluis" in f.message, f.message
+    assert f"server-URL {PUBLIC_URL}" in f.message and "SSO-identificatie vaultx" in f.message
+
+    jonas = await make_client()
+    await enroll(jonas, "jonas")
+    [f] = [f for f in await check() if f.level != "warn"]
+    assert f.level == "ok" and f.message.startswith("1 account(s) met kluis"), f.message
+    assert "0 app(s) deden dat al" in f.message
+
+    browser = await make_client()
+    r, state, verifier = await _sso(browser, "jonas")
+    assert (await _redeem(await make_client(), _back(r, CLI, state), verifier)).status_code == 200
+    [f] = [f for f in await check() if f.level != "warn"]
+    assert f.level == "ok" and "1 app(s) deden dat al" in f.message, f.message

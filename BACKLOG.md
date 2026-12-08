@@ -30,7 +30,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
      extensie, zoals de webkluis van Bitwarden). e2e: `bw login --sso` tegen een nep-Authentik, dan
      `bw unlock` en `bw list items`; de connector-pagina met een nagebootste extensie. Ook
      `POST /api/organizations/domain/sso/verified`: de apps vullen de SSO-identificatie (`vaultx`) zelf in.
-179. [ ] **Bitwarden-apps via Authentik: `doctor` en docs.** Controle `bitwarden-sso` (plugin aan maar
+179. [x] (#303) **Bitwarden-apps via Authentik: `doctor` en docs.** Controle `bitwarden-sso` (plugin aan maar
      Authentik-login niet ingesteld of niet op de publieke URL); `docs/bitwarden-gsm.md` en
      `docs/bitwarden.md`: *Eenmalige aanmelding* in elke app (SSO-identificatie vrij te kiezen, bv. `vaultx`).
 180. [ ] **Beveiligingsmeldingen van Bitwarden zelf (server en clients, 2025-2026) nalopen**, zoals #274
@@ -459,8 +459,8 @@ dan de grote Bitwarden-functies.
     `docs/README.md`.
 48. [ ] **Sleutelrotatie van de user key**: nieuwe user key, alles opnieuw versleuteld in de browser
     (items, mappen, Sends, noodtoegang, lidmaatschappen), zoals Bitwarden "Rotate encryption key".
-49. [~] **Inloggen in de Bitwarden-apps via Authentik** ("Enterprise single sign-on"); het master
-    password blijft nodig om te ontgrendelen. Wordt 177-179 (ronde 18).
+49. [x] **Inloggen in de Bitwarden-apps via Authentik** ("Enterprise single sign-on"); het master
+    password blijft nodig om te ontgrendelen. Gedaan in 177-179 (#300, #302, #303).
 
 ## Ronde 3 (1/12, na Send en noodtoegang)
 

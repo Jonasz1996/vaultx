@@ -41,7 +41,8 @@ Bovenaan *Mijn kluis* staat ook de melding **Nieuw apparaat aangemeld**, met het
 
 Knoppen die je in de app ziet maar die VaultX niet kent:
 
-- *Enterprise single sign-on*: zie [Waarom Authentik hier niet meedoet](#waarom-authentik-hier-niet-meedoet).
+- *Eenmalige aanmelding voor bedrijven* (*Enterprise single sign-on*): werkt met de plugin
+  *Bitwarden-apps via Authentik*, zie [Inloggen via Authentik](#inloggen-via-authentik-plugin-bitwarden-sso).
 - *Inloggen met apparaat* toont de app niet: VaultX zegt altijd dat je gsm nog niet bekend is, omdat
   die manier van inloggen niet bestaat (zie [bitwarden.md](bitwarden.md#wat-de-apps-vragen-en-vaultx-bewust-niet-kent)).
 - *Account aanmaken*: de server verwijst naar VaultX.
@@ -156,18 +157,34 @@ De app bewaart een versleutelde kopie van je kluis. Zonder verbinding met VaultX
 VaultX of NPM plat) kan je items bekijken, kopiëren en invullen. Iets toevoegen of wijzigen vraagt een
 verbinding: de app werkt dan alleen-lezen, zoals bij Bitwarden zelf.
 
-## Waarom Authentik hier niet meedoet
+## Inloggen via Authentik (plugin `bitwarden-sso`)
 
-De app logt in met je e-mailadres, master password en de tweede stap van je kluis, rechtstreeks bij
-VaultX (`/identity/connect/token`). Dat is bewust:
+Met de plugin **Bitwarden-apps via Authentik** (*Instellingen > Plugins*, standaard uit) kan de app
+ook via Authentik aanmelden:
+
+1. Server-URL zoals hierboven (de domeinnaam: Authentik werkt niet op het IP-adres).
+2. Tik op het inlogscherm op **Eenmalige aanmelding voor bedrijven** (*Enterprise single sign-on*).
+3. De SSO-identificatie vult de app zelf in (`vaultx`). Vraagt ze erom, typ dan `vaultx`.
+4. De app opent Authentik. Na het aanmelden ga je terug naar de app.
+5. Ontgrendel met je **master password** (en de tweede stap van je kluis, als je die hebt). Daarna
+   werken pincode, vingerafdruk of gezicht zoals altijd.
+
+Dat lukt enkel met een Authentik-account dat aan je VaultX-account hangt, en met een kluis. Lukt het
+niet, dan zegt de app waarom. Meer uitleg en de veiligheid: [bitwarden.md](bitwarden.md#inloggen-via-authentik-plugin-bitwarden-sso).
+
+### Waarom gewoon inloggen de standaard blijft
+
+Zonder de plugin logt de app in met je e-mailadres, master password en de tweede stap van je kluis,
+rechtstreeks bij VaultX (`/identity/connect/token`). Ook met de plugin aan blijft dat werken. Dat is
+bewust:
 
 - **Lokale login blijft altijd werken.** Ligt Authentik plat, of is er iets mis met een
   Authentik-provider of met NPM, dan werkt je kluis op je gsm gewoon verder (zie
-  [runbook-authentik-plat.md](runbook-authentik-plat.md)).
+  [runbook-authentik-plat.md](runbook-authentik-plat.md)). Een app die al aangemeld is, heeft
+  Authentik ook met de plugin daarna niet meer nodig.
 - **Je master password moet toch mee.** Het maakt je items open, op je gsm zelf. Authentik kent het
-  niet en mag het ook niet kennen. Ook met *Enterprise single sign-on* van Bitwarden blijft het nodig
-  om te ontgrendelen. Daarom bouwt VaultX die knop (nog) niet (zie
-  [bitwarden.md](bitwarden.md#bekende-beperkingen-van-deze-versie)).
+  niet en mag het ook niet kennen. Ook na *Eenmalige aanmelding* blijft het nodig om te
+  ontgrendelen: Authentik vervangt enkel de eerste stap.
 - **Geen forward-auth op de host van VaultX.** Zet je in NPM Authentik voor VaultX, dan kan de app
   niet meer inloggen of synchroniseren (zie
   [authentik.md](authentik.md#nooit-forward-auth-voor-vaultx-zelf)). VaultX weigert dat zelf ook.

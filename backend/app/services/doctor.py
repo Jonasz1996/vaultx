@@ -13,6 +13,8 @@ Controleert, zonder iets te wijzigen:
 - API-sleutels zonder vervaldatum, verlopen of (lang) niet gebruikt: "let op", nooit een fout;
 - Bitwarden-apps die de laatste 30 dagen synchroniseerden met een oudere versie dan CI test: "info",
   met de namen van de toestellen;
+- Bitwarden-apps via Authentik (plugin bitwarden-sso): https, en hoeveel accounts en apps het
+  gebruiken. "let op" of "info", nooit een fout;
 - de nodes: draait de service op elke node dezelfde commit, en draait deze node de code die op
   schijf staat (na een update niet herstart)? "let op", nooit een fout;
 - live sync: geeft de proxy host van VaultX in NPM de WebSocket-upgrade door, en komt een
@@ -651,6 +653,70 @@ async def _ntfy(db: AsyncSession, settings: Settings) -> list[Finding]:
 BITWARDEN_ACTIVE = timedelta(days=30)
 
 
+async def _bitwarden_sso(db: AsyncSession, settings: Settings) -> list[Finding]:
+    """Backlog 179: Bitwarden-apps via Authentik (plugin bitwarden-sso). Nooit FOUT: inloggen met
+    e-mail en master password werkt altijd. Geen finding als de plugin uit staat (standaard)."""
+    from sqlalchemy import exists, or_
+
+    from app import plugins
+    from app.models import UserIdentity, VaultAccount, VaultDevice
+    from app.services import bitwarden_sso
+
+    name = "bitwarden-sso"
+    try:
+        await plugins.load(db)
+    except Exception:  # noqa: BLE001 - tabel nog niet gemigreerd: dan geldt env/standaard
+        await db.rollback()
+    if not plugins.is_enabled(bitwarden_sso.PLUGIN, settings):
+        return []
+    out: list[Finding] = []
+    if not settings.public_url.startswith("https://"):
+        out.append(
+            Finding(
+                name,
+                WARN,
+                f"VAULTX_PUBLIC_URL is {settings.public_url}: de Bitwarden-apps willen https, dus "
+                "aanmelden via Authentik lukt daar niet",
+            )
+        )
+    linked = or_(User.oidc_issuer.is_not(None), exists().where(UserIdentity.user_id == User.id))
+    try:
+        ready = await db.scalar(
+            select(func.count())
+            .select_from(User)
+            .join(VaultAccount, VaultAccount.user_id == User.id)
+            .where(User.is_active.is_(True), linked)
+        )
+        used = await db.scalar(
+            select(func.count())
+            .select_from(VaultDevice)
+            .where(VaultDevice.revoked_at.is_(None), VaultDevice.login_via == "authentik")
+        )
+    except Exception:  # noqa: BLE001 - kolom login_via nog niet gemigreerd (0060)
+        await db.rollback()
+        return out + [Finding(name, INFO, "Niet nagekeken: de database staat nog niet op migratie 0060")]
+    where = f"server-URL {settings.public_url}, SSO-identificatie {bitwarden_sso.IDENTIFIER}"
+    if not ready:
+        out.append(
+            Finding(
+                name,
+                INFO,
+                "Aan, maar nog geen enkel actief account met kluis hangt aan een Authentik-account "
+                f"(gebruikersmenu > Authentik-accounts); {where}",
+            )
+        )
+    else:
+        out.append(
+            Finding(
+                name,
+                OK,
+                f"{ready} account(s) met kluis kunnen via Authentik aanmelden in de Bitwarden-apps, "
+                f"{used} app(s) deden dat al; {where}",
+            )
+        )
+    return out
+
+
 async def _bitwarden(db: AsyncSession, settings: Settings) -> list[Finding]:
     """Backlog 132: welke Bitwarden-apps (laatste :data:`BITWARDEN_ACTIVE` actief, niet afgemeld) een
     oudere versie melden dan CI test (``BITWARDEN_TESTED``). Enkel info: ze werken meestal nog, maar
@@ -764,6 +830,7 @@ CHECKS = (
     "ntfy",
     "push",
     "bitwarden",
+    "bitwarden-sso",
     "nodes",
 )
 """Namen voor ``doctor --only`` en ``/health/details?only=``; ``npm`` dekt alle ``npm <koppeling>``."""
@@ -827,6 +894,8 @@ async def run_checks(
         findings += await _push(db, settings)
     if want("bitwarden"):
         findings += await _bitwarden(db, settings)
+    if want("bitwarden-sso"):
+        findings += await _bitwarden_sso(db, settings)
     if want("nodes"):
         findings += await _nodes(db)
     return findings

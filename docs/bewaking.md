@@ -123,6 +123,12 @@ OK      npm NPM       http://192.168.10.x:81 aangemeld (NPM 2.16.0)
   dan CI test (`BITWARDEN_TESTED`), met naam, soort, versie en eigenaar, bv. `chrome (Chrome-extensie
   2026.5.0, van jonas@…)`. Ze werken meestal nog; werk ze bij. Afgemelde toestellen en VaultX' eigen
   clients (VaultX Sync, Invuller) tellen niet mee.
+- **bitwarden-sso** (enkel met de plugin *Bitwarden-apps via Authentik* aan): **OK** zegt hoeveel
+  actieve accounts met kluis aan een Authentik-account hangen en dus via Authentik kunnen aanmelden
+  in de Bitwarden-apps, hoeveel apps dat al deden, en welke server-URL en SSO-identificatie je in de
+  apps gebruikt. **INFO**: nog geen enkel account is gekoppeld (gebruikersmenu > *Authentik-accounts*).
+  **LET OP**: `VAULTX_PUBLIC_URL` is geen https; de apps willen https. Nooit een fout: inloggen met
+  e-mail en master password werkt altijd (zie [bitwarden.md](bitwarden.md#inloggen-via-authentik-plugin-bitwarden-sso)).
 - **nodes LET OP**: niet elke node draait dezelfde commit, bv. `vaultx-1 en vaultx-2: 4f2c9e1;
   vaultx-3: 8da8021`. Elke service meldt zich bij het opstarten en daarna om de 5 minuten in de
   database (hostnaam, commit, versie); een node telt mee als hij zich de laatste 15 minuten meldde.
@@ -170,7 +176,7 @@ komen nooit in de uitvoer.
 **Eén controle draaien** (voor een timer, een monitor of ClusterForge): `doctor --only media-sync`,
 of meerdere met komma's of een herhaalde `--only` (`--only npm,authentik`). Namen: `database`,
 `migraties`, `instellingen`, `authentik`, `authentik-provider`, `npm` (alle koppelingen), `live-sync`, `proxy`, `api-sleutels`,
-`plugins`, `media-sync`, `ntfy`, `push`, `bitwarden`, `nodes`; dezelfde als `x-vaultx-checks` in het contract. De exitcode telt dan enkel die
+`plugins`, `media-sync`, `ntfy`, `push`, `bitwarden`, `bitwarden-sso`, `nodes`; dezelfde als `x-vaultx-checks` in het contract. De exitcode telt dan enkel die
 controles, behalve een onbereikbare database (die staat er altijd bij). Een onbekende naam geeft
 exitcode 2. Via de API: `GET /api/v1/health/details?only=media-sync` (onbekend: 422).
 
