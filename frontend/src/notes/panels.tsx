@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useMemo, useState, type DragEvent, type ReactNode } from "react";
 import { QuickPicker, type PickerOption } from "../components/QuickPicker";
 import { Empty, ErrorBox, Loading, Modal } from "../components/ui";
+import { DiffView } from "../components/DiffView";
 import { formatDate, relative } from "../format";
 import { GraphView } from "./Graph";
 import { renderNote, type RenderContext } from "./markdown";
@@ -24,6 +25,7 @@ import {
 } from "./model";
 import { loadRecent, switcherItems } from "./recent";
 import type { NoteVersion } from "./store";
+import { ordered, otherEntry, sameContent, titleChange, versionEntries, versionText, type VersionEntry } from "./versions";
 import { baseName, formatSize, isImage, type NoteFile } from "./files";
 
 // ---------------------------------------------------------------- bestandsboom
@@ -496,6 +498,13 @@ export function QuickSwitcher({
 
 // ---------------------------------------------------------------- versiegeschiedenis
 
+type Compare = "changes" | "now" | "other" | "text";
+
+/**
+ * Versiegeschiedenis (backlog 158), zoals in de Configs-kluis: *Wijzigingen in deze versie* (ten
+ * opzichte van de vorige), *Verschil met nu*, *Vergelijk met…* (twee willekeurige versies, altijd
+ * van oud naar nieuw) en *Volledige tekst* (opgemaakt).
+ */
 export function HistoryModal({
   open,
   note,
@@ -514,14 +523,25 @@ export function HistoryModal({
   const [versions, setVersions] = useState<NoteVersion[] | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [selected, setSelected] = useState(0);
+  const [compare, setCompare] = useState<Compare>("changes");
+  // Vergelijk met…: de andere kant, als revisie. Blijft staan als je in de lijst een andere versie
+  // kiest, zodat je meerdere versies met eenzelfde versie kunt vergelijken.
+  const [other, setOther] = useState<number | null>(null);
   useEffect(() => {
     if (!open) return;
     setVersions(null);
     setSelected(0);
+    setCompare("changes");
+    setOther(null);
     load(note.id).then(setVersions, setError);
   }, [open, note.id, load]);
-  const v = versions?.[selected];
-  const html = useMemo(() => (v ? renderNote(textOf(v), ctx).html : ""), [v, ctx]);
+  const entries = useMemo(() => (versions ? versionEntries(note, versions) : []), [note, versions]);
+  const cur = entries[selected];
+  const prev = entries[selected + 1];
+  const html = useMemo(() => (cur && compare === "text" ? renderNote(versionText(cur), ctx).html : ""), [cur, compare, ctx]);
+  const name = (e: VersionEntry) => (e === entries[0] ? "de huidige versie" : `versie ${e.revision}`);
+  const pick = otherEntry(entries, selected, other);
+  const [older, newer] = cur && pick ? ordered(cur, pick) : [undefined, undefined];
   return (
     <Modal title={`Versiegeschiedenis: ${note.title}`} open={open} onClose={onClose} wide>
       <ErrorBox error={error} />
@@ -531,26 +551,100 @@ export function HistoryModal({
         <Empty>Nog geen eerdere versies. VaultX bewaart een versie wanneer je een notitie na minstens 10 minuten opnieuw wijzigt.</Empty>
       ) : (
         <div className="history">
-          <ul className="history-list">
-            {versions.map((x, i) => (
+          <ul className="history-list" aria-label="Versies">
+            {entries.map((x, i) => (
               <li key={x.revision}>
-                <button className={i === selected ? "active" : undefined} onClick={() => setSelected(i)}>
-                  <span>{formatDate(x.saved_at)}</span>
+                <button className={i === selected ? "active" : undefined} onClick={() => setSelected(i)} aria-current={i === selected ? "true" : undefined}>
+                  <span>{i === 0 ? "Huidige versie" : formatDate(x.saved_at)}</span>
                   <span className="muted small">
-                    versie {x.revision} · {wordCount(textOf(x))} woorden{x.title !== note.title ? ` · "${x.title}"` : ""}
+                    versie {x.revision} · {wordCount(versionText(x))} woorden
+                    {i === 0 ? ` · ${relative(x.saved_at)}` : x.doc.title !== note.title ? ` · "${x.doc.title}"` : ""}
                   </span>
                 </button>
               </li>
             ))}
           </ul>
-          <div className="history-preview">
-            <div className="md" dangerouslySetInnerHTML={{ __html: html }} />
-            <div className="form-actions">
-              <button className="btn btn-primary" onClick={() => v && onRestore(v)}>
-                Deze versie terugzetten
-              </button>
+          {cur && (
+            <div className="history-preview">
+              <div className="seg" role="group" aria-label="Weergave">
+                <button className={compare === "changes" ? "active" : undefined} aria-pressed={compare === "changes"} onClick={() => setCompare("changes")}>
+                  Wijzigingen in deze versie
+                </button>
+                {selected > 0 && (
+                  <button className={compare === "now" ? "active" : undefined} aria-pressed={compare === "now"} onClick={() => setCompare("now")}>
+                    Verschil met nu
+                  </button>
+                )}
+                {entries.length > 2 && (
+                  <button className={compare === "other" ? "active" : undefined} aria-pressed={compare === "other"} onClick={() => setCompare("other")}>
+                    Vergelijk met…
+                  </button>
+                )}
+                <button className={compare === "text" ? "active" : undefined} aria-pressed={compare === "text"} onClick={() => setCompare("text")}>
+                  Volledige tekst
+                </button>
+              </div>
+              {compare === "text" ? (
+                versionText(cur).trim() ? (
+                  <div className="md" dangerouslySetInnerHTML={{ __html: html }} />
+                ) : (
+                  <p className="muted small">{cur === entries[0] ? "De notitie is leeg." : "Deze versie was leeg."}</p>
+                )
+              ) : compare === "other" && entries.length > 2 && older && newer && pick ? (
+                <>
+                  <label className="configs-lang">
+                    <span className="muted small">Vergelijk versie {cur.revision} met</span>
+                    <select value={pick.revision} onChange={(e) => setOther(Number(e.target.value))}>
+                      {entries.map((x, i) =>
+                        x === cur ? null : (
+                          <option key={x.revision} value={x.revision}>
+                            {i === 0 ? `de huidige versie (versie ${x.revision})` : `versie ${x.revision} · ${formatDate(x.saved_at)}`}
+                          </option>
+                        ),
+                      )}
+                    </select>
+                  </label>
+                  <p className="muted small">
+                    Rood staat enkel in versie {older.revision}, groen enkel in {name(newer)}.{titleChange(older, newer)}
+                  </p>
+                  <DiffView
+                    wrap
+                    before={versionText(older)}
+                    after={versionText(newer)}
+                    label={`Verschil tussen versie ${older.revision} en ${newer === entries[0] ? "nu" : `versie ${newer.revision}`}`}
+                  />
+                </>
+              ) : compare === "now" && selected > 0 ? (
+                <>
+                  <p className="muted small">
+                    Rood staat enkel in versie {cur.revision}, groen enkel in de huidige versie.{titleChange(cur, entries[0])}
+                  </p>
+                  <DiffView wrap before={versionText(cur)} after={versionText(entries[0])} label={`Verschil tussen versie ${cur.revision} en nu`} />
+                </>
+              ) : prev ? (
+                <>
+                  <p className="muted small">
+                    Wat er veranderde ten opzichte van versie {prev.revision}.{titleChange(prev, cur)}
+                  </p>
+                  <DiffView wrap before={versionText(prev)} after={versionText(cur)} label={`Wijzigingen in versie ${cur.revision}`} />
+                </>
+              ) : (
+                <p className="muted small">Dit is de oudste bewaarde versie; kies Volledige tekst om ze te zien.</p>
+              )}
+              {cur.version && (
+                <div className="form-actions">
+                  <button
+                    className="btn btn-primary"
+                    disabled={sameContent(cur, entries[0])}
+                    title={sameContent(cur, entries[0]) ? "Deze versie is gelijk aan de huidige." : undefined}
+                    onClick={() => cur.version && onRestore(cur.version)}
+                  >
+                    Deze versie terugzetten
+                  </button>
+                </div>
+              )}
             </div>
-          </div>
+          )}
         </div>
       )}
     </Modal>

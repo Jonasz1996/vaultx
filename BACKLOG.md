@@ -30,7 +30,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
      adres altijd PBKDF2 met de standaardwaarden, en een account met Argon2id valt daar tussen op.
      Zoals Bitwarden: een onbekend adres krijgt vaste, uit het adres afgeleide instellingen
      (HMAC met de serversleutel), soms PBKDF2 en soms Argon2id.
-158. [ ] **Notities: versies vergelijken** zoals in de Configs-kluis: *Wijzigingen in deze versie*,
+158. [x] **Notities: versies vergelijken** (#283) zoals in de Configs-kluis: *Wijzigingen in deze versie*,
      *Verschil met nu*, *Vergelijk met…* en *Volledige tekst* (nu toont de versiegeschiedenis enkel de
      opgemaakte tekst van een versie).
 159. [x] **Sync zonder N+1.** (#281) Een test telt de SQL-opdrachten van `/sync` met 1 en met 40 items

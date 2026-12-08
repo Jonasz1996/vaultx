@@ -406,11 +406,13 @@ def main() -> None:
             boodschappen = body_of(page, "Boodschappen")
             assert f"- [x] melk ✅ {today.isoformat()}\n- [x] brood" in boodschappen, boodschappen
 
-            step("Versiegeschiedenis")
+            step("Versiegeschiedenis: wijzigingen, verschil met nu en volledige tekst (backlog 158)")
             open_note(page, "Proxmox herstel")
             page.get_by_role("button", name="Geschiedenis").click()
+            history = page.get_by_role("dialog")
+            entries = history.get_by_role("list", name="Versies").locator("li")
             try:
-                expect(page.locator(".history-list li")).to_have_count(1)
+                expect(entries).to_have_count(2)  # de huidige versie en één bewaarde
             except AssertionError:
                 shot(page, "fout-geschiedenis")
                 print("dialoog:", page.locator("dialog[open]").all_inner_texts())
@@ -427,7 +429,25 @@ def main() -> None:
                     ],
                 )
                 raise
+            expect(entries.first).to_contain_text("Huidige versie")
+            # Standaard: wat er in de huidige versie veranderde ten opzichte van de bewaarde.
+            shown = history.get_by_role("button", name="Wijzigingen in deze versie")
+            expect(shown).to_have_attribute("aria-pressed", "true")
+            changes = history.get_by_role("region", name=re.compile(r"^Wijzigingen in versie \d+$"))
+            expect(changes.locator(".diff-add").first).to_be_visible()
             shot(page, "06-geschiedenis")
+            entries.nth(1).get_by_role("button").click()
+            history.get_by_role("button", name="Verschil met nu").click()
+            now = history.get_by_role("region", name=re.compile(r"^Verschil tussen versie \d+ en nu$"))
+            expect(now).to_contain_text("restore proberen")
+            expect(now.locator(".diff-add").first).to_be_visible()
+            expect(history.get_by_role("button", name="Deze versie terugzetten")).to_be_enabled()
+            a11y_check(page, "notities (versiegeschiedenis)")
+            shot(page, "06-geschiedenis-verschil")
+            history.get_by_role("button", name="Volledige tekst").click()
+            expect(history).to_contain_text("Deze versie was leeg.")  # de eerste versie, nog zonder tekst
+            entries.first.get_by_role("button").click()
+            expect(history.locator(".md")).to_contain_text("restore proberen")
             page.keyboard.press("Escape")
 
             step("Snelkiezer (Ctrl+O): recent geopend eerst, met toetsenbord en schermlezer")
