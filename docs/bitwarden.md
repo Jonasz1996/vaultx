@@ -261,6 +261,29 @@ Ook zonder app: in de webkluis (**Mijn kluis > Items**, knop **Sends…** ondera
 tekst- of bestand-Send, kopieer je de link en verwijder je Sends. Het bestand wordt in je browser
 versleuteld voor het vertrekt.
 
+### Eenmalige link en een kluisitem delen
+
+- **Eenmalig** (vinkje bij een nieuwe Send): de link werkt één keer. Zodra de tekst opgehaald is,
+  wist VaultX de versleutelde inhoud van de server; een bestand na de download (of een paar minuten
+  na het opvragen, als de download nooit kwam). Daarna weigert de link, ook met de juiste sleutel.
+  Via ntfy (plugin *Meldingen (ntfy)*) krijg je *Eenmalige link geopend*, zonder naam of inhoud.
+- **Kluisitem delen**: bij een item **Delen via link…**. Je kiest welke velden meegaan
+  (standaard gebruikersnaam, wachtwoord en website; TOTP-geheim, eigen velden en notities enkel
+  als je ze aanvinkt; `vx:`-velden nooit), hoe lang de link geldig is (1 uur tot 30 dagen),
+  eenmalig (standaard aan), een wachtwoord en of de inhoud pas na een klik zichtbaar is. De
+  ontvanger ziet elk veld met een eigen kopieerknop. Wat de beheerder van een gedeelde kluis
+  verbergt (wachtwoord, verborgen velden), kan je niet delen.
+- **Eerst een klik**: een link die maar een beperkt aantal keer werkt, opent op de publieke
+  pagina pas na **Openen**. Zo gebruikt een linkvoorbeeld in een chat-app of een virusscanner in
+  je mail hem niet op.
+- **Overzicht van links** (in **Sends…**): *Open links* met wanneer gemaakt, tot wanneer ze
+  werken en wanneer laatst geopend, met **Intrekken** (de link werkt meteen niet meer en de inhoud
+  is weg); *Niet meer open* met wat geopend, opgebruikt, verlopen of uitgezet is, en **Alles
+  opruimen**.
+- Een Bitwarden-app ziet een eenmalige Send als een Send met maximum 1; na het openen is de tekst
+  leeg en kan je hem niet meer wijzigen. Zet je in een app een ander maximum, dan is hij niet meer
+  eenmalig.
+
 ```bash
 bw send -n "Wifi gasten" --maxAccessCount 3 --deleteInDays 2 --password zomer "wifi-geheim-2026"
 bw send receive 'https://vaultx.jbogaert.be/#/send/<id>/<sleutel>' --password zomer
@@ -277,7 +300,8 @@ bw send receive '<link>' --output ./offerte.pdf
   pogingen is de Send een kwartier dicht. Een nieuw wachtwoord maakt uitgegeven toegang meteen
   ongeldig.
 - **Audit**: `vault.send.create`, `update`, `remove_password`, `delete` en elke opening
-  (`vault.send.access`, met IP-adres van de ontvanger).
+  (`vault.send.access`, met IP-adres van de ontvanger). Wanneer een Send laatst geopend werd,
+  staat ook in het overzicht van links.
 - **Bestanden**: zelfde opslag en grenzen als bijlagen (`VAULTX_VAULT_ATTACHMENT_MAX_MB` per
   bestand; samen met je bijlagen binnen `VAULTX_VAULT_ATTACHMENT_STORAGE_MB`). De server bewaart
   enkel versleutelde bytes en een versleutelde bestandsnaam. Een Send waarvan het uploaden niet

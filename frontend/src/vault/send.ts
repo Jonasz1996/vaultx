@@ -99,6 +99,8 @@ export interface OpenedSend {
   name: string;
   text: string;
   hidden: boolean;
+  /** Eenmalig: de server wist de inhoud zodra ze opgehaald is (tekst) of gedownload (bestand). */
+  once: boolean;
   expirationDate: string | null;
   creator: string | null;
   /** Bestand-Send: naam en grootte; de inhoud haal je pas op met downloadSendFile (telt als openen). */
@@ -116,7 +118,16 @@ export class SendError extends Error {
   }
 }
 
-async function requestToken(id: string, proof: string | null): Promise<string> {
+/** Wat de pagina vooraf hoort, zonder dat het als openen telt (antwoord op het Send-token). */
+export interface SendTicket {
+  token: string;
+  /** Eenmalig: na openen is de inhoud van de server gewist. */
+  once: boolean;
+  /** Hoe vaak de link nog werkt; null = onbeperkt (tot hij verloopt). */
+  remaining: number | null;
+}
+
+async function requestToken(id: string, proof: string | null): Promise<SendTicket> {
   const form = new URLSearchParams({
     grant_type: "send_access",
     client_id: "send",
@@ -130,7 +141,12 @@ async function requestToken(id: string, proof: string | null): Promise<string> {
     body: form,
   });
   const body = (await r.json().catch(() => ({}))) as Record<string, unknown>;
-  if (r.ok && typeof body.access_token === "string") return body.access_token;
+  if (r.ok && typeof body.access_token === "string")
+    return {
+      token: body.access_token,
+      once: body.vaultx_once === true,
+      remaining: typeof body.vaultx_remaining === "number" ? body.vaultx_remaining : null,
+    };
   const kind = body.send_access_error_type;
   if (kind === "password_hash_b64_required") throw new SendError("Deze Send is beveiligd met een wachtwoord.", "password");
   if (kind === "password_hash_b64_invalid") {
@@ -142,9 +158,19 @@ async function requestToken(id: string, proof: string | null): Promise<string> {
   throw new SendError("De Send kon niet geopend worden.", "other");
 }
 
-export async function openSend(link: SendLink, password: string | null): Promise<OpenedSend> {
+/**
+ * Vooraf kijken (telt niet als openen): vraagt de Send een wachtwoord (SendError "password"), is hij
+ * eenmalig, hoe vaak werkt hij nog? Zo kan de pagina eerst een klik vragen, zodat een linkvoorbeeld
+ * of virusscanner een beperkte link niet opgebruikt.
+ */
+export async function checkSend(link: SendLink, password: string | null): Promise<SendTicket> {
   const proof = password ? await sendPasswordProof(password, link.seed) : null;
-  const token = await requestToken(link.id, proof);
+  return requestToken(link.id, proof);
+}
+
+/** Openen; telt als een keer openen (voor een bestand pas bij het downloaden). */
+export async function openSend(link: SendLink, password: string | null): Promise<OpenedSend> {
+  const { token, once } = await checkSend(link, password);
   const r = await fetch("/api/sends/access", { method: "POST", headers: { Authorization: `Bearer ${token}` } });
   if (r.status === 404) throw new SendError("Deze Send bestaat niet meer.", "gone");
   if (!r.ok) throw new SendError("De Send kon niet geopend worden.", "other");
@@ -158,6 +184,7 @@ export async function openSend(link: SendLink, password: string | null): Promise
       name: await decryptText(send.name, key),
       text: !isFile && send.text?.text ? await decryptText(send.text.text, key) : "",
       hidden: !isFile && !!send.text?.hidden,
+      once,
       expirationDate: send.expirationDate,
       creator: send.creatorIdentifier,
       file: isFile
@@ -168,6 +195,30 @@ export async function openSend(link: SendLink, password: string | null): Promise
   } catch {
     throw new SendError("De sleutel in de link klopt niet. Kopieer de volledige link opnieuw.", "other");
   }
+}
+
+export interface SharedField {
+  label: string;
+  value: string;
+}
+
+const FIELD_LINE = /^([^:\n]{1,60}): (.+)$/;
+
+/**
+ * Tekst van een gedeeld kluisitem (zie shareItem.ts) in velden: het eerste blok "Label: waarde"-regels
+ * krijgt elk een eigen kopieerknop, de rest (notities, sleutels) blijft tekst. Gewone tekst zonder
+ * zo'n blok geeft geen velden.
+ */
+export function parseSharedText(text: string): { fields: SharedField[]; rest: string } {
+  const lines = text.replace(/\r\n/g, "\n").split("\n");
+  const end = lines.findIndex((l) => l.trim() === "");
+  const head = end === -1 ? lines : lines.slice(0, end);
+  const matches = head.map((l) => FIELD_LINE.exec(l));
+  if (head.length === 0 || matches.some((m) => !m)) return { fields: [], rest: text };
+  return {
+    fields: matches.map((m) => ({ label: m![1].trim(), value: m![2] })),
+    rest: end === -1 ? "" : lines.slice(end + 1).join("\n").trim(),
+  };
 }
 
 /** Enkel pad en query: de server geeft een absolute URL op zijn publieke adres, de pagina kan op het LAN-IP draaien. */
@@ -245,8 +296,11 @@ export interface NewSend {
   hidden: boolean;
   password: string;
   maxAccessCount: number | null;
+  /** Mag een breuk zijn: 1/24 = een uur. */
   deleteInDays: number;
   hideEmail: boolean;
+  /** Eenmalig (VaultX): maximaal één keer openen, daarna wist de server de inhoud. */
+  once?: boolean;
 }
 
 function toUrlB64(data: Uint8Array): string {
@@ -296,7 +350,8 @@ export async function encryptNewSend(input: NewSend, userKey: UserKey, now = new
       key: await encryptFromBytes(seed.slice(), userKey),
       text: file ? null : { text: await encryptText(input.text, key), hidden: input.hidden },
       ...(file ? { file: { fileName: await encryptText(file.name, key) } } : {}),
-      maxAccessCount: input.maxAccessCount,
+      maxAccessCount: input.once ? 1 : input.maxAccessCount,
+      ...(input.once ? { vaultxOnce: true } : {}),
       expirationDate: null,
       deletionDate: deletion.toISOString(),
       password: input.password ? await sendPasswordProof(input.password, seed.slice()) : null,

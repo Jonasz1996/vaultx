@@ -35,9 +35,10 @@ als plugin (aan/uit, niets in de kern als hij uit staat).
      aan een login uit de gewone kluis, plus een SSH-agent zonder sleutels op schijf (agent op het
      toestel die de sleutels uit de ontgrendelde kluis enkel in het geheugen houdt; `SSH_AUTH_SOCK`).
      Ontbreekt: koppeling item-login, de agent, docs.
-119. [ ] **Delen met vervaldatum via eenmalige link**: Send (#100/#113) heeft vervaldatum en maximaal
+119. [x] **Delen met vervaldatum via eenmalige link**: Send (#100/#113) heeft vervaldatum en maximaal
      aantal keer openen. Ontbreekt: "eenmalig" als één klik (max 1, daarna weg), een kluisitem rechtstreeks
-     delen als Send, en een overzicht van open links.
+     delen als Send, en een overzicht van open links. *Gedaan in #223: de inhoud wordt na het openen van
+     de server gewist, de publieke pagina vraagt eerst een klik, en ntfy meldt het openen.*
 120. [x] **Noodtoegang na X dagen wachten**: bestaat als plugin `noodtoegang` (#102/#114, wachttijd in
      dagen, bekijken of overnemen). Nagaan tegen zijn omschrijving; ontbreekt hoogstens: herinneringen
      tijdens de wachttijd via het meldingscentrum (punt 121). *Gedaan in #222: 1 dag vooraf en als de

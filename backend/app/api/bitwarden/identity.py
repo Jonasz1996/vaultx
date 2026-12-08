@@ -114,7 +114,7 @@ async def _token(
 
     if grant_type == "send_access":
         # Een Send openen (wie de link heeft, zonder account): kort token voor /api/sends/access.
-        token_, expires_in = await SendAccessService(db, settings).token(
+        token_, expires_in, hints = await SendAccessService(db, settings).token(
             _form_value(form, "send_id")[:64],
             _form_value(form, "password_hash_b64")[:1024] or None,
             _form_value(form, "email")[:320] or None,
@@ -124,6 +124,7 @@ async def _token(
             "expires_in": expires_in,
             "token_type": "Bearer",
             "scope": "api.send.access",
+            **hints,  # vaultx_once, vaultx_remaining: voor de VaultX-pagina, clients negeren ze
         }
 
     if grant_type == "client_credentials":

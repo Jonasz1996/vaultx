@@ -1,10 +1,12 @@
-"""Send openen in Chromium, zonder account (backlog 23).
+"""Send openen in Chromium, zonder account (backlog 23, 36 en 119).
 
 Een Bitwarden-client (hier Python met dezelfde crypto) maakt drie tekst-Sends: gewoon, met
 wachtwoord en verborgen tekst, en eentje die maar één keer open mag. Een bezoeker zonder sessie
 opent de links zoals de apps ze maken (``/#/send/<id>/<sleutel>``) met de productie-CSP. De test
-controleert de ontsleutelde tekst, het wachtwoord (fout en juist), het maximum aantal keer openen,
-en dat de sleutel enkel in het #-deel van de URL blijft.
+controleert de ontsleutelde tekst, het wachtwoord (fout en juist), het maximum aantal keer openen
+(eerst een klik), en dat de sleutel enkel in het #-deel van de URL blijft. Daarna in de webkluis:
+een Send en een bestand maken, en een kluisitem delen via een eenmalige link (velden met een
+kopieerknop, daarna gewist, zichtbaar in het overzicht van links).
 
     cd frontend && npm ci && npm run build && cd ..
     VAULTX_DATABASE_URL=postgresql+psycopg://vaultx:vaultx@localhost:5432/vaultx_e2e \\
@@ -132,7 +134,11 @@ def main() -> None:
             once = make_send(jonas, api, "eenmalig", "Eenmalig", max_access=1)
 
             errors: list[str] = []
-            ctx = browser.new_context(viewport={"width": 420, "height": 800}, locale="nl-BE")
+            ctx = browser.new_context(
+                viewport={"width": 420, "height": 800},
+                locale="nl-BE",
+                permissions=["clipboard-read", "clipboard-write"],
+            )
             page = ctx.new_page()
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
@@ -167,15 +173,19 @@ def main() -> None:
             shot(page, "02-fout-wachtwoord")
             pw_field.fill("geheim")
             page.get_by_role("button", name="Openen").click()
-            box = page.get_by_label("Inhoud van de Send")
-            expect(box).to_be_visible(timeout=15_000)
-            assert "4321" not in box.input_value(), "verborgen tekst meteen zichtbaar"
+            # "label: waarde" wordt een veld met een eigen kopieerknop.
+            field = page.get_by_label("pin kluis", exact=True)
+            expect(field).to_be_visible(timeout=15_000)
+            assert "4321" not in field.input_value(), "verborgen tekst meteen zichtbaar"
             page.get_by_role("button", name="Tonen").click()
-            expect(box).to_have_value("pin kluis: 4321")
+            expect(field).to_have_value("4321")
             shot(page, "03-wachtwoord-juist")
 
-            step("Eenmalige Send: de tweede keer is ze weg")
+            step("Send die maar één keer open mag: eerst een klik (geen linkvoorbeeld dat hem opgebruikt)")
             open_link(once)
+            expect(page.get_by_text("Deze link werkt nog maar één keer")).to_be_visible(timeout=15_000)
+            expect(page.get_by_label("Inhoud van de Send")).to_have_count(0)
+            page.get_by_role("button", name="Openen").click()
             expect(page.get_by_label("Inhoud van de Send")).to_have_value("eenmalig", timeout=15_000)
             page.reload()
             expect(page.get_by_role("alert")).to_contain_text("bestaat niet meer", timeout=15_000)
@@ -204,7 +214,7 @@ def main() -> None:
             dialog.get_by_label("Hoogstens zo vaak openen").fill("1")
             dialog.get_by_label("Wachtwoord (optioneel)").fill("kelder")
             dialog.get_by_role("button", name="Send maken").click()
-            link = dialog.get_by_label("Link van de nieuwe Send").input_value(timeout=30_000)
+            link = dialog.get_by_label("Link om te delen").input_value(timeout=30_000)
             assert link.startswith(f"{ui}/#/send/"), link
             expect(dialog.get_by_text("Router admin")).to_be_visible()
             shot(owner_page, "05-send-in-webkluis")
@@ -219,7 +229,7 @@ def main() -> None:
             owner_page.get_by_role("button", name="Sends…").click()
             dialog = owner_page.locator("dialog[open]")
             row = dialog.locator("li", has_text="Router admin")
-            expect(row.get_by_text("op", exact=True)).to_be_visible(timeout=30_000)
+            expect(row.get_by_text("opgebruikt", exact=True)).to_be_visible(timeout=30_000)
             row.get_by_role("button", name="Router admin verwijderen").click()
             expect(dialog.get_by_text("Router admin")).to_have_count(0, timeout=30_000)
 
@@ -227,10 +237,12 @@ def main() -> None:
             dialog.get_by_label("Naam", exact=True).fill("Offerte")
             dialog.get_by_label("Bestand delen").check()
             dialog.get_by_label("Bestand om te delen").set_input_files(
-                files=[{"name": "offerte.txt", "mimeType": "text/plain", "buffer": b"offerte 2026: 1234 euro"}]
+                files=[
+                    {"name": "offerte.txt", "mimeType": "text/plain", "buffer": b"offerte 2026: 1234 euro"}
+                ]
             )
             dialog.get_by_role("button", name="Send maken").click()
-            file_link = dialog.get_by_label("Link van de nieuwe Send").input_value(timeout=30_000)
+            file_link = dialog.get_by_label("Link om te delen").input_value(timeout=30_000)
             expect(dialog.get_by_text("offerte.txt")).to_be_visible(timeout=30_000)
             shot(owner_page, "06-bestand-send")
             page.goto("about:blank")  # nieuwe pagina, geen hash-wissel binnen dezelfde
@@ -247,7 +259,75 @@ def main() -> None:
             sends = httpx.get(f"{api}/api/sends", headers=jonas.headers).json()["data"]
             offerte = next(s for s in sends if s["type"] == 1)
             assert offerte["accessCount"] == 1, offerte
-            step("OK: Sends openen in de browser werkt, met wachtwoord, maximum en bestanden")
+
+            step("Jonas deelt een kluisitem via een eenmalige link")
+            owner_page.get_by_role("button", name="Sluiten").first.click()
+            owner_page.get_by_role("button", name="+ Nieuw").click()
+            owner_page.get_by_role("menuitem", name="Login").click()
+            owner_page.get_by_label("Naam", exact=True).fill("Router")
+            owner_page.get_by_label("Gebruikersnaam", exact=True).fill("admin")
+            owner_page.get_by_label("Wachtwoord", exact=True).fill("router-pw: 2026")
+            owner_page.get_by_label("Website 1", exact=True).fill("https://router.lan")
+            owner_page.get_by_role("button", name="Opslaan").click()
+            detail = owner_page.locator(".wv-detail")
+            expect(detail.get_by_role("heading", name="Router")).to_be_visible(timeout=30_000)
+            detail.get_by_role("button", name="Delen via link…").click()
+            dialog = owner_page.locator("dialog[open]")
+            expect(dialog.get_by_role("checkbox", name=re.compile("^Gebruikersnaam"))).to_be_checked()
+            expect(dialog.get_by_role("checkbox", name=re.compile("^Wachtwoord"))).to_be_checked()
+            assert "router-pw" not in dialog.inner_text(), "wachtwoord leesbaar in de keuzelijst"
+            expect(dialog.get_by_role("checkbox", name=re.compile("^Eenmalig"))).to_be_checked()
+            a11y_check(owner_page, "Delen via link")
+            shot(owner_page, "08a-item-delen-keuze")
+            dialog.get_by_role("button", name="Link maken").click()
+            share_link = dialog.get_by_label("Link om te delen").input_value(timeout=30_000)
+            assert share_link.startswith(f"{ui}/#/send/"), share_link
+            expect(dialog.get_by_text("Hij werkt één keer")).to_be_visible()
+            shot(owner_page, "08-item-delen")
+
+            step("De bezoeker opent de link na een klik en kopieert het wachtwoord apart")
+            page.goto("about:blank")
+            page.goto(share_link)
+            expect(page.get_by_text("Deze link werkt maar één keer")).to_be_visible(timeout=15_000)
+            shot(page, "09-eenmalig-bevestigen")
+            page.get_by_role("button", name="Openen").click()
+            secret = page.get_by_label("Wachtwoord", exact=True)
+            expect(secret).to_have_value(re.compile("^•+$"), timeout=15_000)  # pas na Tonen leesbaar
+            expect(page.get_by_label("Gebruikersnaam", exact=True)).to_be_visible()
+            page.get_by_role("button", name="Kopiëren: Wachtwoord").click()
+            assert page.evaluate("navigator.clipboard.readText()") == "router-pw: 2026"
+            page.get_by_role("button", name="Tonen").click()
+            expect(secret).to_have_value("router-pw: 2026")
+            expect(page.get_by_label("Website", exact=True)).to_have_value("https://router.lan")
+            expect(page.get_by_text("Deze link was eenmalig")).to_be_visible()
+            shot(page, "10-eenmalig-geopend")
+            a11y_check(page, "gedeeld kluisitem")
+            page.reload()
+            expect(page.get_by_role("alert")).to_contain_text("bestaat niet meer", timeout=15_000)
+
+            step("In het overzicht: niet meer open, inhoud gewist; op de server is de tekst weg")
+            dialog.get_by_role("button", name="Klaar").click()
+            owner_page.get_by_role("button", name="Sends…").click()
+            dialog = owner_page.locator("dialog[open]")
+            row = dialog.locator("li", has_text="Router")
+            expect(row.get_by_text("geopend, inhoud gewist")).to_be_visible(timeout=30_000)
+            expect(row.get_by_text("eenmalig", exact=True)).to_be_visible()
+            expect(dialog.get_by_role("heading", name="Open links (3)")).to_be_visible()
+            shot(owner_page, "11-overzicht-links")
+            a11y_check(owner_page, "overzicht van links")
+            sends = httpx.get(f"{api}/api/sends", headers=jonas.headers).json()["data"]
+            router = next(
+                s
+                for s in sends
+                if s["maxAccessCount"] == 1
+                and s["type"] == 0
+                and s["accessCount"] == 1
+                and s["text"]["text"] is None
+            )
+            assert router["text"] == {"text": None, "hidden": True}, router
+            step(
+                "OK: Sends openen in de browser werkt, met wachtwoord, maximum, bestanden en eenmalige links"
+            )
             browser.close()
     finally:
         backend.terminate()

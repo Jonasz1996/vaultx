@@ -29,7 +29,7 @@ uitzet bij *Instellingen > Plugins* (menu *Plugins*, enkel voor instantiebeheerd
 | `invuller` | VaultX Invuller | Ontgrendelen met Authentik op een gekoppeld apparaat, inzicht in het automatisch invullen en het menu Browserextensies (downloads voor Chrome/Edge en Firefox, versie per browser). |  |  | `VAULTX_DEVICE_UNLOCK`, `VAULTX_DEVICE_UNLOCK_REQUIRE_MFA`, `VAULTX_DEVICE_UNLOCK_MAX_AUTH_AGE_HOURS` |
 | `vaultx-profiel` | VaultX-profiel | VaultX Invuller synct je bladwijzers (balk en mappen) en de instellingen van de extensie tussen je browsers, met VaultX als bron. End-to-end versleuteld met je kluissleutel; de server ziet enkel een versleutelde blob. De laatste versies blijven bewaard om terug te zetten. Per browser aan te zetten in het venster van de extensie. |  |  | `VAULTX_PROFILE_KEEP`, `VAULTX_PROFILE_MAX_KB` |
 | `gedeelde-kluizen` | Gedeelde kluizen | Kluizen delen met je organisatie zoals Bitwarden-organisaties (collecties, rechten per persoon of team). Uit = de Bitwarden-apps en de webkluis zien enkel je eigen items; niets wordt gewist. |  |  |  |
-| `sends` | Send | Tekst en bestanden veilig delen met een link (ook vanuit de Bitwarden-apps). |  |  |  |
+| `sends` | Send | Tekst, bestanden en kluisitems veilig delen met een link, ook eenmalig (ook vanuit de Bitwarden-apps). |  |  |  |
 | `noodtoegang` | Noodtoegang | Een vertrouwde persoon krijgt na een wachttijd toegang tot je kluis. |  |  |  |
 | `wachtwoordgezondheid` | Wachtwoordgezondheid | Zwakke, hergebruikte en gelekte wachtwoorden (Have I Been Pwned met k-anonimiteit). |  |  | `VAULTX_HIBP_ENABLED`, Integraties: *hibp* |
 | `rotatie` | Wachtwoorden roteren | Wachtwoorden vervangen via de API van de app (Proxmox, NPM, OPNsense). |  |  |  |
