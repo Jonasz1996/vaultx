@@ -368,8 +368,10 @@ PLUGINS: tuple[Plugin, ...] = (
         "Systeemstatus",
         "Menu Systeemstatus (enkel instantiebeheerders): de controles van doctor in de webinterface "
         "(database, migraties, instellingen, Authentik, NPM, plugins, nodes, ...) met Opnieuw controleren, "
-        "en welke node welke commit draait. Zonder SSH naar een node; ClusterForge gebruikt dezelfde "
-        "controles via GET /api/v1/health/details, ook als deze plugin uit staat.",
+        "welke node welke commit draait, en na een update Nieuw in deze versie (de PR's uit CHANGELOG.md "
+        "met wat je bij de update moet doen, ook als melding op het dashboard tot Gezien). Zonder SSH naar "
+        "een node; ClusterForge gebruikt dezelfde controles via GET /api/v1/health/details, ook als deze "
+        "plugin uit staat.",
         "beheer",
         pages=("/systeem",),
     ),

@@ -18,11 +18,14 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
 
+import psycopg
 from playwright.sync_api import expect, sync_playwright
+from psycopg.types.json import Jsonb
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "e2e"))
@@ -213,6 +216,34 @@ def main() -> None:
             if shots:
                 page.screenshot(path=str(shots / "sso-plugins-uitrollen.png"))
             page.keyboard.press("Escape")
+
+            step("Nieuw in deze versie: melding op het dashboard en kaart op Systeemstatus (backlog 183)")
+            where["url"] = "/systeem (nieuw in deze versie)"
+            prs = [int(n) for n in re.findall(r"^\| #(\d+) \|", (ROOT / "CHANGELOG.md").read_text(), re.M)]
+            # Zoals een update na het vertrekpunt: de twee nieuwste PR's zijn nieuw.
+            with psycopg.connect(DB.replace("+psycopg", ""), autocommit=True) as conn:
+                conn.execute(
+                    "INSERT INTO vaultx_releases (commit_sha, version, prs, known_prs, baseline, created_at) "
+                    "VALUES (%s, 'e2e', %s, %s, false, now())",
+                    ("e" * 40, Jsonb(prs[:2]), Jsonb(sorted(set(prs)))),
+                )
+            page.goto(f"{ui}/")
+            notice = page.get_by_role("status").filter(has_text="VaultX is bijgewerkt")
+            expect(notice).to_contain_text("2 PR's nieuw", timeout=30_000)
+            notice.get_by_role("link", name="Wat is er nieuw?").click()
+            card = page.locator(".card", has=page.get_by_role("heading", name="Nieuw in deze versie"))
+            expect(card.get_by_role("link", name=f"#{prs[0]}", exact=True)).to_have_attribute(
+                "href", f"https://github.com/Jonasz1996/vaultx/pull/{prs[0]}", timeout=30_000
+            )
+            expect(card).to_contain_text("eeeeeee")
+            a11y += a11y_problems(page, "/systeem (nieuw in deze versie)")
+            if shots:
+                page.screenshot(path=str(shots / "systeem-nieuw-in-deze-versie.png"))
+            card.get_by_role("button", name="Gezien").click()
+            expect(card).to_contain_text("De laatste update, al gezien")
+            page.goto(f"{ui}/")
+            expect(page.get_by_role("heading", name="Dashboard")).to_be_visible(timeout=30_000)
+            expect(page.get_by_text("VaultX is bijgewerkt")).to_have_count(0)
 
             step("Systeemstatus: websockets in NPM herstellen (backlog 174; NPM nagebootst in de browser)")
             where["url"] = "/systeem (websockets herstellen)"

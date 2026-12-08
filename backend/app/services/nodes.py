@@ -103,11 +103,26 @@ async def state(db: AsyncSession, now: datetime | None = None) -> NodeState:
     return NodeState(active=active, stale=[r for r in rows if r not in active], commits=commits)
 
 
+async def observe_release() -> None:
+    """Nieuw in deze versie (backlog 183, plugin systeemstatus): PR's die VaultX nog niet kende,
+    in een eigen transactie zodat het melden van de node er nooit onder lijdt."""
+    from app import plugins
+    from app.core.db import get_sessionmaker
+    from app.services import releases
+
+    if not plugins.is_enabled("systeemstatus"):
+        return
+    async with get_sessionmaker()() as db:
+        await releases.observe(db)
+        await db.commit()
+
+
 async def run_heartbeat() -> None:
     from app.core.db import get_sessionmaker
 
     started = datetime.now(UTC)
     failed = False
+    release_failed = False
     while True:
         try:
             async with get_sessionmaker()() as db:
@@ -119,6 +134,14 @@ async def run_heartbeat() -> None:
             if not failed:
                 log.warning("Node melden mislukt: %s", type(exc).__name__)
             failed = True
+        try:
+            await observe_release()
+            release_failed = False
+        except Exception as exc:  # noqa: BLE001
+            # Zoals hierboven, bv. vóór migratie 0061.
+            if not release_failed:
+                log.warning("Nieuw in deze versie bijhouden mislukt: %s", type(exc).__name__)
+            release_failed = True
         await asyncio.sleep(HEARTBEAT)
 
 
