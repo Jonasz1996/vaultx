@@ -545,6 +545,58 @@ export async function encryptCipher(view: ItemView, userKey: UserKey): Promise<R
   return body;
 }
 
+/** Wat klonen oplevert: het nieuwe item, wat niet meeging en of de kopie persoonlijk werd. */
+export interface Clone {
+  view: ItemView;
+  /** Wat bij het origineel blijft, bv. ["1 passkey", "2 bijlagen", "de wachtwoordgeschiedenis"]. */
+  left: string[];
+  /** Een item van een gedeelde kluis waar je niet mag bewerken: de kopie komt in je eigen kluis. */
+  personal: boolean;
+}
+
+/**
+ * Klonen zoals in Bitwarden (backlog 181): een nieuw item met dezelfde inhoud en " - kopie" achter de
+ * naam. Passkeys, bijlagen en de wachtwoordgeschiedenis horen bij het origineel en gaan niet mee.
+ * Een item van een gedeelde kluis blijft in die kluis, in de collecties waar je mag bewerken (anders
+ * de eerste waar dat wel mag); mag je daar nergens bewerken, dan wordt de kopie persoonlijk.
+ * Null als het niet mag: een wachtwoord dat de beheerder verbergt, of een beschadigd item.
+ */
+export function cloneItem(item: ItemView, org?: OrgView): Clone | null {
+  if (!item.viewPassword || item.broken) return null;
+  const left: string[] = [];
+  const passkeys = item.type === 1 ? item.login.passkeys.length : 0;
+  if (passkeys) left.push(passkeys === 1 ? "1 passkey" : `${passkeys} passkeys`);
+  const files = item.attachments.length;
+  if (files) left.push(files === 1 ? "1 bijlage" : `${files} bijlagen`);
+  if (item.passwordHistory.length) left.push("de wachtwoordgeschiedenis");
+
+  const copy = structuredClone({ ...item, raw: null });
+  const view: ItemView = {
+    ...emptyItem(item.type, item.folderId),
+    favorite: item.favorite,
+    reprompt: item.reprompt,
+    name: `${item.name} - kopie`,
+    notes: copy.notes,
+    login: { ...copy.login, passwordRevisionDate: null, passkeys: [] },
+    card: copy.card,
+    identity: copy.identity,
+    sshKey: copy.sshKey,
+    fields: copy.fields,
+  };
+  let personal = false;
+  if (item.organizationId) {
+    const writable = org ? org.collections.filter((c) => org.manager || !c.readOnly).map((c) => c.id) : [];
+    const keep = item.collectionIds.filter((id) => writable.includes(id));
+    if (org && (keep.length || writable.length || org.manager)) {
+      view.organizationId = org.id;
+      view.collectionIds = keep.length ? keep : writable.slice(0, 1);
+    } else {
+      personal = true;
+    }
+  }
+  return { view, left, personal };
+}
+
 /** Oud wachtwoord bewaren in de geschiedenis wanneer het verandert (zoals Bitwarden, max. 5). */
 export function withPasswordHistory(edited: ItemView, original: ItemView | null): ItemView {
   if (!original || edited.type !== 1) return edited;

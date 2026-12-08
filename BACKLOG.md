@@ -36,7 +36,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 180. [x] (#304) **Beveiligingsmeldingen van Bitwarden zelf (server en clients, 2025-2026) nalopen**, zoals #274
      voor Vaultwarden: wat raakt VaultX, met een test waar het kan. `docs/bitwarden-meldingen-2026.md`; CI
      installeert de CLI zonder scripts en enkel wat 3 dagen op npm staat; Invuller 0.9.2 tegen clickjacking.
-181. [ ] **Webkluis: item klonen**, zoals Bitwarden: ⋯ > *Klonen* opent een nieuw item met dezelfde inhoud;
+181. [x] **Webkluis: item klonen** (#305), zoals Bitwarden: ⋯ > *Klonen* opent een nieuw item met dezelfde inhoud;
      passkeys en bijlagen gaan niet mee (met een melding), de wachtwoordgeschiedenis ook niet.
 182. [ ] **Webkluis: geschiedenis van de generator**, zoals Bitwarden: de laatste 100 gemaakte wachtwoorden
      en zinnen, versleuteld met je user key en enkel in deze browser, met kopiëren en *Wissen*.

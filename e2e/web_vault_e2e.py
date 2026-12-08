@@ -315,6 +315,37 @@ def main() -> None:
             assert creds[0]["creationDate"].startswith("2026-12-01T10:00:00")
             assert c["favorite"] is True
 
+            step("Klonen: nieuw item met dezelfde inhoud, zonder passkey en wachtwoordgeschiedenis")
+            detail.get_by_role("button", name="Klonen").click()
+            expect(page.get_by_role("status").filter(has_text="Niet mee gekopieerd")).to_have_text(
+                "Niet mee gekopieerd: 1 passkey en de wachtwoordgeschiedenis (die horen bij het origineel)."
+            )
+            expect(page.get_by_label("Naam", exact=True)).to_have_value("Grafana - kopie")
+            a11y_check(page, "webkluis: item klonen")
+            shot(page, "02a-klonen")
+            page.get_by_role("button", name="Opslaan").click()
+            expect(detail.get_by_role("heading", name="Grafana - kopie")).to_be_visible(timeout=30_000)
+            kopie, kopie_key = client.by_name("Grafana - kopie")
+            assert kopie["id"] != c["id"]
+            for field in ("username", "password", "totp"):
+                assert client.dec(kopie["login"][field], kopie_key) == client.dec(c["login"][field], key), field
+            assert client.dec(kopie["login"]["uris"][0]["uri"], kopie_key) == client.dec(
+                c["login"]["uris"][0]["uri"], key
+            )
+            assert client.dec(kopie["notes"], kopie_key) == "Dashboard van het homelab"
+            assert not kopie.get("passwordHistory"), kopie["passwordHistory"]
+            assert not kopie["login"].get("fido2Credentials"), kopie["login"]
+            assert kopie["favorite"] is True
+            # Het origineel bleef zoals het was; de kopie gaat weer weg zodat de rest van de test klopt.
+            c, key = client.by_name("Grafana")
+            assert len(c["login"]["fido2Credentials"]) == 1 and len(c["passwordHistory"]) == 1
+            r = httpx.delete(f"{api}/api/ciphers/{kopie['id']}", headers=client.headers)
+            assert r.status_code == 200, r.text
+            page.get_by_role("button", name="Synchroniseren").click()
+            expect(page.locator(".wv-items button", has_text="kopie")).to_have_count(0, timeout=30_000)
+            page.locator(".wv-items button", has_text="Grafana").click()
+            expect(detail.get_by_role("heading", name="Grafana")).to_be_visible()
+
             step("Passkey: tonen bij het item en verwijderen (plugin passkeys)")
             group = detail.get_by_role("group", name="Passkeys")
             expect(group).to_contain_text("admin@grafana op grafana.example.com")
