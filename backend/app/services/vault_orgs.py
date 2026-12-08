@@ -294,18 +294,45 @@ class VaultOrgService:
     # --- overzicht (webkluis) ---------------------------------------------------------
 
     async def overview(self, p: Principal) -> list[dict[str, Any]]:
+        """De gedeelde kluizen voor de webkluis. Alles in een vast aantal query's, hoeveel organisaties,
+        collecties en leden er ook zijn (backlog 159)."""
         access = await access_for(self.db, p.user.id)
+        org_ids = sorted(p.org_roles, key=str)
+        if not org_ids:
+            return []
+        orgs = {
+            o.id: o for o in await self.db.scalars(select(Organization).where(Organization.id.in_(org_ids)))
+        }
+        enabled = set(
+            await self.db.scalars(
+                select(VaultOrg.organization_id).where(VaultOrg.organization_id.in_(org_ids))
+            )
+        )
+        managed = [o for o in org_ids if p.org_roles[o] in MANAGER_ROLES]
+        members = await self._member_rows(managed)
+        teams: dict[UUID, list[Team]] = {o: [] for o in managed}
+        if managed:
+            for t in await self.db.scalars(select(Team).where(Team.organization_id.in_(managed))):
+                teams[t.organization_id].append(t)
+        shown = [
+            (c, perm)
+            for c, perm in access.collections.values()
+            if c.organization_id in access.orgs and c.organization_id in p.org_roles
+        ]
+        rows = await self._access_rows([c.id for c, _ in shown if access.orgs[c.organization_id].manager])
         out = []
-        for org_id, role in sorted(p.org_roles.items(), key=lambda kv: str(kv[0])):
-            org = await self._org(org_id)
-            enabled = await self.db.get(VaultOrg, org_id) is not None
+        for org_id in org_ids:
+            org = orgs.get(org_id)
+            if org is None:
+                raise NotFoundError("Organisatie niet gevonden")
+            role = p.org_roles[org_id]
             view = access.orgs.get(org_id)
             item: dict[str, Any] = {
                 "organization_id": str(org_id),
                 "name": org.name,
                 "slug": org.slug,
                 "role": role,
-                "enabled": enabled,
+                "enabled": org_id in enabled,
                 "has_key": view is not None,
                 "key": view.key if view else None,
                 "can_manage": role in MANAGER_ROLES,
@@ -315,26 +342,53 @@ class VaultOrgService:
             }
             if view is not None:
                 item["collections"] = [
-                    await self._collection_out(c, perm, with_access=view.manager)
-                    for c, perm in access.collections.values()
+                    self._collection_out(c, perm, rows.get(c.id, []) if view.manager else None)
+                    for c, perm in shown
                     if c.organization_id == org_id
                 ]
             if role in MANAGER_ROLES:
-                item["members"] = await self._member_rows(org_id)
-                teams = (await self.db.scalars(select(Team).where(Team.organization_id == org_id))).all()
+                item["members"] = members.get(org_id, [])
                 item["teams"] = [
-                    {"id": str(t.id), "name": t.name} for t in sorted(teams, key=lambda t: t.name)
+                    {"id": str(t.id), "name": t.name} for t in sorted(teams[org_id], key=lambda t: t.name)
                 ]
             out.append(item)
         return out
 
-    async def _member_rows(self, org_id: UUID) -> list[dict[str, Any]]:
-        rows = []
-        for m in await self._members(org_id):
-            user = await self.db.get(User, m.user_id)
-            account = await self._account(m.user_id)
-            key = await self.db.get(VaultOrgKey, (org_id, m.user_id))
-            rows.append(
+    async def _member_rows(self, org_ids: list[UUID]) -> dict[UUID, list[dict[str, Any]]]:
+        """Per organisatie de leden (zonder team), met hun kluis en of ze bevestigd zijn."""
+        if not org_ids:
+            return {}
+        memberships = list(
+            await self.db.scalars(
+                select(Membership).where(
+                    Membership.organization_id.in_(org_ids), Membership.team_id.is_(None)
+                )
+            )
+        )
+        user_ids = {m.user_id for m in memberships}
+        users = (
+            {u.id: u for u in await self.db.scalars(select(User).where(User.id.in_(user_ids)))}
+            if user_ids
+            else {}
+        )
+        accounts = (
+            {
+                a.user_id: a
+                for a in await self.db.scalars(select(VaultAccount).where(VaultAccount.user_id.in_(user_ids)))
+            }
+            if user_ids
+            else {}
+        )
+        keys = {
+            (k.organization_id, k.user_id)
+            for k in await self.db.scalars(
+                select(VaultOrgKey).where(VaultOrgKey.organization_id.in_(org_ids))
+            )
+        }
+        out: dict[UUID, list[dict[str, Any]]] = {o: [] for o in org_ids}
+        for m in memberships:
+            user, account = users.get(m.user_id), accounts.get(m.user_id)
+            out[m.organization_id].append(
                 {
                     "user_id": str(m.user_id),
                     "name": (user.display_name or user.username) if user else str(m.user_id),
@@ -342,12 +396,26 @@ class VaultOrgService:
                     "role": m.role,
                     "has_vault": account is not None,
                     "public_key": account.public_key if account else None,
-                    "confirmed": key is not None,
+                    "confirmed": (m.organization_id, m.user_id) in keys,
                 }
             )
-        return sorted(rows, key=lambda r: (r["confirmed"], r["name"].lower()))
+        return {o: sorted(rows, key=lambda r: (r["confirmed"], r["name"].lower())) for o, rows in out.items()}
 
-    async def _collection_out(self, c: VaultCollection, perm: Perm, *, with_access: bool) -> dict[str, Any]:
+    async def _access_rows(self, collection_ids: list[UUID]) -> dict[UUID, list[VaultCollectionAccess]]:
+        if not collection_ids:
+            return {}
+        out: dict[UUID, list[VaultCollectionAccess]] = {}
+        for r in await self.db.scalars(
+            select(VaultCollectionAccess).where(VaultCollectionAccess.collection_id.in_(collection_ids))
+        ):
+            out.setdefault(r.collection_id, []).append(r)
+        return out
+
+    @staticmethod
+    def _collection_out(
+        c: VaultCollection, perm: Perm, rows: list[VaultCollectionAccess] | None
+    ) -> dict[str, Any]:
+        """``rows`` = wie toegang heeft (enkel voor beheerders; None = niet tonen)."""
         out: dict[str, Any] = {
             "id": str(c.id),
             "name": c.name,
@@ -355,12 +423,7 @@ class VaultOrgService:
             "hide_passwords": perm.hide_passwords,
             "manage": perm.manage,
         }
-        if with_access:
-            rows = (
-                await self.db.scalars(
-                    select(VaultCollectionAccess).where(VaultCollectionAccess.collection_id == c.id)
-                )
-            ).all()
+        if rows is not None:
             out["access"] = [
                 {
                     "team_id": str(r.team_id) if r.team_id else None,
