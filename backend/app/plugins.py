@@ -200,6 +200,15 @@ PLUGINS: tuple[Plugin, ...] = (
         "kluis",
     ),
     Plugin(
+        "domeinen",
+        "Equivalente domeinen",
+        "Eigen groepen domeinen of IP-adressen die bij het invullen als één site gelden, zoals de "
+        "domeinregels van Bitwarden (bv. example.com en 192.168.1.10): te beheren in Mijn kluis, mee "
+        "naar de Bitwarden-apps bij hun sync en gebruikt door VaultX Invuller. Uit = geen groepen (ze "
+        "blijven bewaard).",
+        "kluis",
+    ),
+    Plugin(
         "ssh-kluis",
         "SSH-kluis",
         "SSH-sleutels als kluisitems: een nieuwe sleutel maken in de webkluis (Ed25519 of RSA), publieke "

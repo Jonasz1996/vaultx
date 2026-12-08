@@ -6,7 +6,10 @@
 //  * het schema: een https-item nooit op een http-pagina; een http-item mag wel op https;
 //  * een URI zonder schema geldt als https;
 //  * Bitwarden-matchtypes: 5 (nooit) telt niet mee, 2 (begint met) en 3 (exact) gelden bovenop
-//    de host-regel, 4 (reguliere expressie) ook, maar enkel samen met dezelfde host.
+//    de host-regel, 4 (reguliere expressie) ook, maar enkel samen met dezelfde host;
+//  * equivalente domeinen (plugin domeinen, zoals Bitwarden): een andere host mag als je hem in een
+//    groep met de host van het item zette, enkel voor het standaardtype (domein). Schema en poort
+//    blijven gelden, en twee hosts onder hetzelfde domein uit een groep tellen niet als "andere".
 //
 // Gedeeld door de achtergrond (importScripts) en de tests in Node (require).
 (function (root) {
@@ -38,13 +41,46 @@
     };
   }
 
-  /** Mag dit item (één URI) op deze pagina? */
-  function uriMatches(itemUri, matchType, pageUrl) {
+  const IPV4 = /^\d{1,3}(?:\.\d{1,3}){3}$/;
+
+  /** IP-adres (IPv4 of IPv6, met of zonder vierkante haken)? */
+  function isIp(host) {
+    return IPV4.test(host) || host.includes(":");
+  }
+
+  /** Hoort deze host bij dit domein uit een groep? Een IP-adres enkel exact, een naam ook met subdomeinen. */
+  function hostInEntry(host, entry) {
+    const h = host.replace(/^\[|\]$/g, "");
+    if (h === entry) return true;
+    if (isIp(h) || isIp(entry)) return false;
+    return h.endsWith("." + entry);
+  }
+
+  /**
+   * Gelden twee verschillende hosts als één site? Enkel als ze bij verschillende domeinen van
+   * dezelfde groep horen: login.example.com en evil.example.com vallen allebei onder example.com
+   * en blijven dus verschillende sites, ook als example.com in een groep staat.
+   */
+  function equivalentHosts(a, b, groups) {
+    if (!Array.isArray(groups)) return false;
+    return groups.some((group) => {
+      if (!Array.isArray(group)) return false;
+      const entries = group.filter((e) => typeof e === "string" && e);
+      const ofA = entries.filter((e) => hostInEntry(a, e));
+      return ofA.length > 0 && entries.some((e) => hostInEntry(b, e) && ofA.some((x) => x !== e));
+    });
+  }
+
+  /** Mag dit item (één URI) op deze pagina? groups = je equivalente domeinen (of niets). */
+  function uriMatches(itemUri, matchType, pageUrl, groups) {
     if (matchType === MATCH.NEVER) return false;
     const item = parse(itemUri);
     const page = parse(pageUrl);
     if (!item || !page) return false;
-    if (item.host !== page.host) return false;
+    if (item.host !== page.host) {
+      const domainType = matchType === null || matchType === undefined || matchType === MATCH.DOMAIN;
+      if (!domainType || !equivalentHosts(item.host, page.host, groups)) return false;
+    }
     if (item.scheme === "https:" && page.scheme !== "https:") return false;
     // Een http-item op dezelfde site over https: beide op hun standaardpoort is dezelfde site.
     const upgraded = item.scheme === "http:" && page.scheme === "https:" && !item.explicitPort && !page.explicitPort;
@@ -62,10 +98,24 @@
   }
 
   /** Items (ontsleuteld, met login.uris) die op deze pagina passen. */
-  function matchingItems(items, pageUrl) {
+  function matchingItems(items, pageUrl, groups) {
     return items.filter((item) =>
-      (item.uris || []).some((u) => uriMatches(u.uri, typeof u.match === "number" ? u.match : null, pageUrl)),
+      (item.uris || []).some((u) => uriMatches(u.uri, typeof u.match === "number" ? u.match : null, pageUrl, groups)),
     );
+  }
+
+  /**
+   * De groepen uit /api/sync (domains): je eigen equivalente domeinen en, van een Bitwarden-server,
+   * de vaste groepen die je niet uitsloot. VaultX stuurt geen vaste groepen.
+   */
+  function domainGroups(domains) {
+    if (!domains || typeof domains !== "object") return [];
+    const clean = (g) => (Array.isArray(g) ? g.filter((e) => typeof e === "string" && e).map((e) => e.toLowerCase()) : []);
+    const own = Array.isArray(domains.equivalentDomains) ? domains.equivalentDomains.map(clean) : [];
+    const global = Array.isArray(domains.globalEquivalentDomains)
+      ? domains.globalEquivalentDomains.filter((g) => g && !g.excluded).map((g) => clean(g.domains))
+      : [];
+    return [...own, ...global].filter((g) => g.length > 1);
   }
 
   /** Origin (schema://host:poort) van een URL, of null. */
@@ -122,7 +172,20 @@
     return !settings || settings.autoEnter !== false;
   }
 
-  const api = { parse, uriMatches, matchingItems, originOf, onLdapHost, accountFor, ldapPassword, autoPick, shouldSubmit, MATCH };
+  const api = {
+    parse,
+    uriMatches,
+    matchingItems,
+    equivalentHosts,
+    domainGroups,
+    originOf,
+    onLdapHost,
+    accountFor,
+    ldapPassword,
+    autoPick,
+    shouldSubmit,
+    MATCH,
+  };
   root.VXMatch = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : self);

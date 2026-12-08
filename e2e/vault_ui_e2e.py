@@ -26,6 +26,7 @@ from playwright.sync_api import Page, expect, sync_playwright
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "e2e"))
 
+from a11y import check as a11y_check  # noqa: E402
 from notes_e2e import BACKEND, DB, FRONTEND, free_port, step, wait_http  # noqa: E402
 
 from app.services import totp  # noqa: E402
@@ -138,6 +139,27 @@ def main() -> None:
             expect(card.get_by_text("aan", exact=True)).to_be_visible()
             shot(page, "02-tweestap-herstelcode", card)
 
+            step("Equivalente domeinen (plugin domeinen)")
+            dom = page.locator(".card", has=page.get_by_role("heading", name="Equivalente domeinen"))
+            dom.get_by_role("button", name="+ Groep").click()
+            dom.get_by_label("Groep 1", exact=True).fill("Example.com, https://192.168.1.10:8443/")
+            dom.get_by_role("button", name="Bewaren").click()
+            expect(dom.get_by_text("Bewaard.")).to_be_visible()
+            # De server schoont op: kleine letters, zonder schema, pad of poort.
+            expect(dom.get_by_label("Groep 1", exact=True)).to_have_value("example.com, 192.168.1.10")
+            a11y_check(page, "Mijn kluis > Apps, apparaten en beveiliging, met equivalente domeinen")
+            dom.get_by_role("button", name="+ Groep").click()
+            dom.get_by_role("button", name="+ Groep").click()
+            dom.get_by_label("Groep 3", exact=True).fill("alleen.example")
+            dom.get_by_role("button", name="Bewaren").click()
+            # Ook met een lege rij ertussen noemt de fout dezelfde groep als het scherm.
+            expect(dom.get_by_text("Groep 3 heeft maar één domein (alleen.example)")).to_be_visible()
+            dom.get_by_role("button", name="Verwijderen (groep 3)").click()
+            expect(dom.get_by_text("heeft maar één domein")).to_be_hidden()
+            dom.get_by_role("button", name="Verwijderen (groep 2)").click()
+            expect(dom.get_by_role("button", name="Bewaren")).to_be_disabled()
+            shot(page, "02b-equivalente-domeinen", dom)
+
             step("Master password wijzigen naar Argon2id")
             pw_card = page.locator(".card", has=page.get_by_role("heading", name="Master password wijzigen"))
             pw_card.get_by_label("Huidig master password").fill(OLD_PW)
@@ -178,7 +200,10 @@ def main() -> None:
             f"{api}/identity/connect/token", data={**form, "twoFactorToken": code, "twoFactorProvider": "0"}
         )
         assert r.status_code == 200, r.text
-        step("OK: tweestapsverificatie en master password wijzigen werken in de browser")
+        bearer = {"Authorization": f"Bearer {r.json()['access_token']}"}
+        domains = httpx.get(f"{api}/api/sync", headers=bearer).json()["domains"]
+        assert domains["equivalentDomains"] == [["example.com", "192.168.1.10"]], domains
+        step("OK: tweestapsverificatie, equivalente domeinen en master password wijzigen werken")
     finally:
         backend.terminate()
         vite.terminate()

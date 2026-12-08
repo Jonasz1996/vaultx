@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator
 from starlette.datastructures import UploadFile as StarletteUploadFile
@@ -51,6 +51,7 @@ from app.services.fill_events import FillEventService, valid_host
 from app.services.ldap_esso import ldap_hosts
 from app.services.sso_beheer import autofill_accounts
 from app.services.vault import VaultService
+from app.services.vault_domains import domains_json, save_groups
 from app.services.vault_org_ciphers import OrgCipherService
 from app.services.vault_orgs import access_for, org_archives, visible_org_ciphers
 from app.services.vault_sends import SendService
@@ -100,7 +101,12 @@ async def known_device() -> bool:
 
 
 @router.get("/sync", summary="Volledige kluis van de ingelogde gebruiker")
-async def sync(c: Caller, db: DbSession, settings: SettingsDep) -> dict[str, Any]:
+async def sync(
+    c: Caller,
+    db: DbSession,
+    settings: SettingsDep,
+    exclude_domains: bool = Query(False, alias="excludeDomains"),
+) -> dict[str, Any]:
     folders, ciphers = await VaultService(db).sync_data(c)
     access = await access_for(db, c.user.id)
     org_ciphers, cols = await visible_org_ciphers(db, access)
@@ -128,6 +134,8 @@ async def sync(c: Caller, db: DbSession, settings: SettingsDep) -> dict[str, Any
         organizations=[organization_json(v, c.user.id) for v in access.orgs.values()],
         collections=[collection_json(col, perm) for col, perm in access.collections.values()],
         sends=[send_json(s) for s in await SendService(db, settings).list(c.account.user_id)],
+        # Zoals Bitwarden: met excludeDomains=true geen domeinen (null).
+        domains=None if exclude_domains else domains_json(c.account),
     )
 
 
@@ -295,9 +303,36 @@ async def devices(c: Caller, db: DbSession) -> dict[str, Any]:
     return list_json([device_json(d) for d in rows if d.revoked_at is None])
 
 
-@router.get("/settings/domains")
+@router.get("/settings/domains", summary="Equivalente domeinen (plugin domeinen; uit = lege lijst)")
 async def domains(c: Caller) -> dict[str, Any]:
-    return {"equivalentDomains": [], "globalEquivalentDomains": [], "object": "domains"}
+    return domains_json(c.account)
+
+
+class DomainsIn(BaseModel):
+    """Zoals ``UpdateDomainsRequestModel`` van Bitwarden. De vaste lijst van Bitwarden kent VaultX niet:
+    ``excludedGlobalEquivalentDomains`` wordt aanvaard en genegeerd."""
+
+    model_config = {"populate_by_name": True, "extra": "ignore"}
+
+    equivalent_domains: list[list[str]] | None = Field(None, alias="equivalentDomains", max_length=1000)
+    excluded_global_equivalent_domains: list[int] | None = Field(
+        None, alias="excludedGlobalEquivalentDomains"
+    )
+
+
+@router.put(
+    "/settings/domains",
+    summary="Equivalente domeinen bewaren (plugin domeinen)",
+    dependencies=[Depends(plugins.require("domeinen"))],
+)
+@router.post(
+    "/settings/domains", include_in_schema=False, dependencies=[Depends(plugins.require("domeinen"))]
+)
+async def save_domains(body: DomainsIn, c: Caller, db: DbSession) -> dict[str, Any]:
+    await save_groups(
+        db, c.account, body.equivalent_domains, c.actor, now=datetime.now(UTC), context=c.device.identifier
+    )
+    return domains_json(c.account)
 
 
 # --- Items --------------------------------------------------------------------------

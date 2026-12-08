@@ -1,11 +1,12 @@
 import json
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Response, status
+from fastapi import APIRouter, Depends, Response, status
 from pydantic import BaseModel, Field
 
+from app import plugins
 from app.api.deps import CurrentPrincipal, DbSession, SettingsDep
 from app.core.errors import NotFoundError
 from app.repositories import VaultAccountRepository
@@ -29,8 +30,10 @@ from app.schemas.vault import (
     VaultUnlockOut,
 )
 from app.services import ntfy, push_relay
+from app.services.principal import Actor
 from app.services.vault import VaultService
 from app.services.vault_auth import device_type_name
+from app.services.vault_domains import groups_of, save_groups
 from app.services.vault_notices import VaultNotices
 from app.services.webauthn import rp_id
 
@@ -343,3 +346,35 @@ async def dismiss_vault_notices(p: CurrentPrincipal, db: DbSession, settings: Se
     account = await _account(p, db, settings)
     await VaultNotices(db).dismiss(account)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+class DomainGroups(BaseModel):
+    """Equivalente domeinen: elke groep geldt bij het invullen als één site (backlog 192)."""
+
+    groups: list[list[str]] = Field(default_factory=list, max_length=1000)
+
+
+@router.get(
+    "/domains",
+    response_model=DomainGroups,
+    summary="Equivalente domeinen (plugin domeinen)",
+    dependencies=[Depends(plugins.require("domeinen"))],
+)
+async def vault_domains(p: CurrentPrincipal, db: DbSession, settings: SettingsDep) -> DomainGroups:
+    return DomainGroups(groups=groups_of(await _account(p, db, settings)))
+
+
+@router.put(
+    "/domains",
+    response_model=DomainGroups,
+    summary="Equivalente domeinen bewaren; de Bitwarden-apps halen ze bij hun volgende sync op",
+    dependencies=[Depends(plugins.require("domeinen"))],
+)
+async def save_vault_domains(
+    body: DomainGroups, p: CurrentPrincipal, db: DbSession, settings: SettingsDep
+) -> DomainGroups:
+    account = await _account(p, db, settings)
+    groups = await save_groups(
+        db, account, body.groups, Actor.for_user(p.user, p.meta), now=datetime.now(UTC)
+    )
+    return DomainGroups(groups=groups)

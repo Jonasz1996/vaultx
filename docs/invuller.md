@@ -437,6 +437,14 @@ laatste 24 uur.
   `grafana.example.com.evil.test`. Een adres zonder `https://` of `http://`
   geldt als https.
 - Een https-item nooit op een http-pagina.
+- **Equivalente domeinen** (0.9.3, plugin `domeinen`): staan twee hosts in een groep op *Mijn kluis*
+  (bv. `example.com, 192.168.1.10`), dan vult een item van `https://vault.example.com` ook in op
+  `https://192.168.1.10`, en omgekeerd. Enkel voor het standaardtype (*Domein*), en de poort en de
+  regel hierboven blijven gelden: `https://192.168.1.10:8006` hoort er niet bij (zet zo'n adres als
+  tweede URI in het item). Een IP-adres in een groep geldt enkel exact, een naam ook voor wat eronder
+  valt. Twee hosts onder hetzelfde domein van een groep blijven verschillende sites:
+  `vault.example.com` vult dus nooit in op `evil.example.com`. Zie
+  [bitwarden.md](bitwarden.md#equivalente-domeinen).
 - Nooit in een iframe van een ander domein, en nooit op een pagina die zelf in
   een vreemd iframe zit. Dat controleert de achtergrond van de extensie met
   de adressen die de browser zelf geeft, niet met wat de pagina zegt.
