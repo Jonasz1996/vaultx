@@ -49,6 +49,7 @@ from urllib.parse import urlsplit
 
 import httpx
 
+from app.core.background import Background
 from app.core.config import Settings
 
 log = logging.getLogger(__name__)
@@ -488,7 +489,7 @@ async def resolved(
 
 # --- op de achtergrond, vanuit een request ---------------------------------------------------
 
-_tasks: set[asyncio.Task] = set()
+_background = Background("ntfy")
 _recent: dict[str, float] = {}
 
 
@@ -515,14 +516,10 @@ def later(
                 if now - at >= LOCAL_GUARD_SECONDS:
                     del _recent[k]
         _recent[key] = now
-        task = asyncio.get_running_loop().create_task(
-            event(settings, key, title, text, priority=priority, tags=tags, click=click)
-        )
+        asyncio.get_running_loop()  # zonder loop: overslaan, hieronder gelogd
+        _background.spawn(event(settings, key, title, text, priority=priority, tags=tags, click=click))
     except Exception as exc:  # noqa: BLE001
         log.warning("ntfy-melding '%s' overgeslagen: %s", title[:80], type(exc).__name__)
-        return
-    _tasks.add(task)
-    task.add_done_callback(_tasks.discard)
 
 
 # Volledige exports (backlog 137): soort -> (titel, wat, auditfilter voor de Click-link).
@@ -559,19 +556,17 @@ def in_background(work: Coroutine[Any, Any, Any]) -> None:
     """Een :func:`problem` of :func:`resolved` op de achtergrond, voor code in een request: de
     request wacht nooit op ntfy. Gooit nooit."""
     try:
-        task = asyncio.get_running_loop().create_task(work)
+        asyncio.get_running_loop()  # zonder loop: overslaan, hieronder gelogd
+        _background.spawn(work)
     except Exception as exc:  # noqa: BLE001
         work.close()
         log.warning("ntfy-melding overgeslagen: %s", type(exc).__name__)
-        return
-    _tasks.add(task)
-    task.add_done_callback(_tasks.discard)
 
 
 async def drain() -> None:
-    """Wachten tot de meldingen op de achtergrond weg zijn (tests, afsluiten)."""
-    while _tasks:
-        await asyncio.gather(*list(_tasks), return_exceptions=True)
+    """Wachten tot de meldingen op de achtergrond weg zijn (tests, afsluiten); zie
+    :class:`~app.core.background.Background`."""
+    await _background.drain()
 
 
 def reset() -> None:

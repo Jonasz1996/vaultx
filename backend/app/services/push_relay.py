@@ -26,8 +26,6 @@ en de app synchroniseert ook zonder melding (bij openen en met *Nu synchronisere
 
 from __future__ import annotations
 
-import asyncio
-import contextlib
 import logging
 import re
 import time
@@ -42,6 +40,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import plugins
+from app.core.background import Background
 from app.core.config import Settings, get_settings
 from app.models import VaultDevice
 from app.services.vault_push import CIPHER_TYPES, FOLDER_TYPES, SEND_TYPES, PushType
@@ -443,31 +442,18 @@ async def refresh_device(user_id: UUID) -> None:
 
 # --- taken na de commit ------------------------------------------------------------------------
 
-_tasks: set[asyncio.Task[None]] = set()
-
-
-def _spawn(coro: Any) -> None:
-    try:
-        loop = asyncio.get_running_loop()
-    except RuntimeError:
-        coro.close()
-        return
-    task = loop.create_task(coro)
-    _tasks.add(task)
-    task.add_done_callback(_tasks.discard)
+_background = Background("Pushrelay")
 
 
 def schedule(pending: list[dict[str, Any]]) -> None:
     """Vanuit ``after_commit`` (zie vault_push): versturen zonder het request op te houden."""
-    _spawn(deliver(pending))
+    _background.spawn(deliver(pending))
 
 
 def schedule_refresh(user_id: UUID) -> None:
-    _spawn(refresh_device(user_id))
+    _background.spawn(refresh_device(user_id))
 
 
 async def drain() -> None:
-    """Voor tests en bij het afsluiten: wachten tot alles verstuurd is."""
-    while _tasks:
-        with contextlib.suppress(Exception):
-            await asyncio.gather(*list(_tasks), return_exceptions=True)
+    """Voor tests en bij het afsluiten: wachten tot alles verstuurd is (zie :class:`Background`)."""
+    await _background.drain()

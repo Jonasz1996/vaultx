@@ -1,5 +1,6 @@
 """VaultX: FastAPI-applicatie."""
 
+import asyncio
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -18,7 +19,16 @@ from app.core.errors import install_error_handlers
 from app.core.headers import SecurityHeadersMiddleware
 from app.core.logging import configure_logging
 from app.core.schema_guard import SchemaGuardMiddleware
-from app.services import app_monitor, integrations, media_sync, nodes, ntfy, sso_plugins, verloop
+from app.services import (
+    app_monitor,
+    integrations,
+    media_sync,
+    nodes,
+    ntfy,
+    push_relay,
+    sso_plugins,
+    verloop,
+)
 from app.services.access_requests import start_expirer, stop_expirer
 from app.services.audit_retention import start_retention, stop_retention
 from app.services.config_export import start_exporter, stop_exporter
@@ -77,9 +87,23 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await sso_plugins.stop_scheduler(sso_check)
         await ntfy.stop_scheduler(meldingen)
         await verloop.stop_scheduler(herinneringen)
-        await ntfy.drain()
+        await _drain_background()
         await app.state.oidc.aclose()
         await dispose_engine()
+
+
+DRAIN_SECONDS = 10
+
+
+async def _drain_background() -> None:
+    """Meldingen die nog onderweg zijn (ntfy, pushrelay) krijgen samen 10 s bij het afsluiten.
+    Daarna stopt VaultX toch: een melding houdt nooit een herstart tegen."""
+    try:
+        async with asyncio.timeout(DRAIN_SECONDS):
+            await ntfy.drain()
+            await push_relay.drain()
+    except TimeoutError:
+        log.warning("Afsluiten: niet alle meldingen waren binnen %s s weg", DRAIN_SECONDS)
 
 
 def create_app() -> FastAPI:
