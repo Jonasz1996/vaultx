@@ -14,6 +14,37 @@ de standaardknop; lokaal inloggen kan altijd via "Inloggen zonder Authentik". Ge
 zonder bevestiging voor een onbekende Authentik-identiteit. En standalone: elke integratie is in
 VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 
+## Ronde 15 (8/12, zelf opgesteld na ronde 14: CI, beveiliging naast Vaultwarden, ClusterForge)
+
+145. [x] (#266) **CI: tijdslimiet per job.** Geen enkele job had `timeout-minutes`: een vastgelopen e2e-test
+     houdt zijn runner dan tot 6 uur vast, en met 20 runners tegelijk (gratis plan) wacht de rest van de
+     rij, ook main. Elke job krijgt een ruime grens (de traagste duurt zo'n 8 minuten); een test bewaakt
+     het voor elke workflow.
+146. [ ] **e2e: `ws` 7.5.14** (GHSA-37g9-w4hg-h9qr, geheugen opblazen via automatische pongs) in de
+     SignalR-client van de e2e-tests. Enkel tests, maar `npm audit` moet weer leeg zijn.
+147. [ ] **2FA *onthouden* vervalt bij elke wijziging van de tweede stap** (authenticator vervangen of
+     weg, beveiligingssleutel erbij of weg, herstelcode gebruikt), zoals Vaultwarden 1.37.3. Nu vervalt
+     het enkel bij een nieuw wachtwoord, het aanzetten van 2FA, *Overal afmelden* of een ingetrokken
+     apparaat.
+148. [ ] **Prelogin: limiet per IP-adres**, zoals Vaultwarden 1.37.3: `/identity/accounts/prelogin` is
+     zonder login te bevragen. En de teller per IP vergeet adressen zonder recente pogingen, zodat het
+     geheugen niet blijft groeien.
+149. [ ] **Preflight: *te doen* en *goed om te weten* apart.** Een rij met *niets. De nodes melden zich
+     vanzelf…* of *niets (standaard aan)* telt nu als *vraagt iets bij de update*; dat hoort bij de
+     uitleg, niet bij wat je moet doen.
+150. [ ] **Systeemstatus in de webinterface** (plugin, enkel instantiebeheerders): de controles van
+     `doctor` (database, migraties, Authentik, NPM, nodes met hun commit, …) met *Opnieuw controleren*,
+     zonder SSH naar een node. Gebruikt `GET /api/v1/health/details`.
+151. [ ] **Configs-kluis: twee versies vergelijken**, niet enkel een versie met de vorige: in *Versies*
+     kies je *Vergelijk met…* om te zien wat er tussen twee willekeurige versies veranderde.
+152. [ ] **Auditlog: elke actie een zin.** Een test zoekt alle auditacties in de backend en eist een
+     Nederlandse zin in `auditText.ts`; de ontbrekende komen erbij.
+153. [ ] **Docs: de Vaultwarden-beveiligingsmeldingen van 2026 nagekeken** tegen VaultX (pictogrammen en
+     SSRF, Sends tegelijk openen, import in een organisatie, anonieme hub, ingetrokken leden, delen dat
+     halverwege faalt), met per melding waarom VaultX er (niet) onder valt.
+154. [ ] **Docs: README bijwerken** met wat sinds ronde 12 bij kwam (Configs-kluis, SSH-kluis, eenmalige
+     links, verloopoverzicht, nodes in `doctor`, exportmeldingen).
+
 ## Ronde 14 (8/12, zelf opgesteld na ronde 13: beveiliging, audit, Configs-kluis, ClusterForge)
 
 135. [x] (#256) **API-antwoorden nooit in een cache**: `Cache-Control: no-store` en `X-Content-Type-Options:

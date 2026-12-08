@@ -23,6 +23,7 @@ concurrency:
 jobs:
   bitwarden-latest:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     outputs:
       pinned: ${{ steps.cli.outputs.pinned }}
       latest: ${{ steps.cli.outputs.latest }}
@@ -110,6 +111,7 @@ jobs:
     needs: bitwarden-latest
     if: github.event_name != 'pull_request' && needs.bitwarden-latest.outputs.newer == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write
       pull-requests: write

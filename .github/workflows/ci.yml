@@ -17,6 +17,10 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# Elke job heeft een timeout-minutes (backlog 145), ruim boven de normale duur (de traagste job
+# duurt zo'n 8 minuten). Zonder grens houdt een vastgelopen e2e-test zijn runner tot 6 uur vast,
+# en met 20 runners tegelijk (gratis plan) wacht de rest van de rij, ook main. Een test bewaakt dit.
+
 # Crasht een e2e-script met een segmentation fault, dan toont Python waar (traceback per thread).
 env:
   PYTHONFAULTHANDLER: "1"
@@ -29,6 +33,7 @@ jobs:
     # beurt (backlog 134). Lukt de controle niet, dan loopt alles gewoon.
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       pull-requests: read
     outputs:
@@ -53,6 +58,7 @@ jobs:
     needs: pr-open
     if: ${{ !cancelled() && needs.pr-open.outputs.run != 'false' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     services:
       postgres:
         image: postgres:18-alpine
@@ -98,6 +104,7 @@ jobs:
     if: ${{ !cancelled() && needs.pr-open.outputs.run != 'false' }}
     # NPM-connector tegen een echte Nginx Proxy Manager (zie e2e/README.md)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     services:
       postgres:
         image: postgres:18-alpine
@@ -148,6 +155,7 @@ jobs:
     if: ${{ !cancelled() && needs.pr-open.outputs.run != 'false' }}
     # Fase 4: VaultX maakt de Authentik-kant zelf aan, tegen echte Authentik en NPM (zie e2e/README.md)
     runs-on: ubuntu-24.04  # Playwright 1.56 kent ubuntu 26.04 (ubuntu-latest) nog niet
+    timeout-minutes: 30
     services:
       postgres:
         image: postgres:18-alpine
@@ -226,6 +234,7 @@ jobs:
     if: ${{ !cancelled() && needs.pr-open.outputs.run != 'false' }}
     # Fase 5: automatische login via Authentik, tegen echte Authentik met een test-app in de browser (zie e2e/README.md)
     runs-on: ubuntu-24.04  # zie hierboven
+    timeout-minutes: 30
     services:
       postgres:
         image: postgres:18-alpine
@@ -296,6 +305,7 @@ jobs:
     if: ${{ !cancelled() && needs.pr-open.outputs.run != 'false' }}
     # Aangemeld bij Authentik = meteen in VaultX (stil, prompt=none), tegen echte Authentik in Chromium
     runs-on: ubuntu-24.04  # zie hierboven
+    timeout-minutes: 30
     services:
       postgres:
         image: postgres:18-alpine
@@ -376,6 +386,7 @@ jobs:
     if: ${{ !cancelled() && needs.pr-open.outputs.run != 'false' }}
     # VaultX Invuller (extension/): unittests in Node en de extensie in Chromium tegen de backend
     runs-on: ubuntu-24.04  # zie hierboven
+    timeout-minutes: 30
     services:
       postgres:
         image: postgres:18-alpine
@@ -426,6 +437,7 @@ jobs:
     if: ${{ !cancelled() && needs.pr-open.outputs.run != 'false' }}
     # Officiële Bitwarden CLI tegen de VaultX-backend (zie e2e/README.md)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     services:
       postgres:
         image: postgres:18-alpine
@@ -469,6 +481,7 @@ jobs:
     # In drie parallelle groepen (backlog 67), zodat een PR sneller groen is en een fout sneller zichtbaar.
     name: notes-e2e (${{ matrix.group }})
     runs-on: ubuntu-24.04  # zie hierboven
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -614,6 +627,7 @@ jobs:
     needs: pr-open
     if: ${{ !cancelled() && needs.pr-open.outputs.run != 'false' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: frontend
@@ -639,6 +653,7 @@ jobs:
     needs: pr-open
     if: ${{ !cancelled() && needs.pr-open.outputs.run != 'false' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - run: docker build -f docker/backend.Dockerfile -t vaultx-backend:ci .
@@ -679,6 +694,7 @@ jobs:
     needs: pr-open
     if: ${{ !cancelled() && needs.pr-open.outputs.run != 'false' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - run: shellcheck deploy/debian/*.sh
@@ -688,6 +704,7 @@ jobs:
     if: ${{ !cancelled() && needs.pr-open.outputs.run != 'false' }}
     # Bekende kwetsbaarheden in de afhankelijkheden (Python en de frontend die naar de browser gaat)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
