@@ -21,7 +21,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
      `Cache-Control` (pictogrammen, notitiebestanden) houdt die.
 136. [x] (#257) **Noodkit en notities in de auditlog**: exporteren (noodkit, notities-zip) en importeren
      (notities) met enkel aantallen, zoals de Configs-kluis sinds #251.
-137. [ ] **ntfy-melding bij een volledige export** (hele Configs-kluis, alle notities, noodkit): een
+137. [x] (#258) **ntfy-melding bij een volledige export** (hele Configs-kluis, alle notities, noodkit): een
      struikeldraad als iemand anders je sessie gebruikt. Zonder naam of inhoud, met een link naar de
      auditlog; uit te zetten in *Integraties*.
 138. [ ] **Auditlog leesbaar**: een kolom *Wat* in gewoon Nederlands met de details samengevat

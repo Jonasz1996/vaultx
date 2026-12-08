@@ -45,3 +45,39 @@ async def test_notes_and_noodkit_reports_are_counts_only(make_client, admin):
         "vault.export": {"format": "noodkit", "items": 40, "notes": 12},
     }
     assert "Geheim plan" not in json.dumps(items)
+
+
+async def test_full_exports_trip_an_ntfy_alert_without_names(make_client, ntfy_box, monkeypatch):
+    """Backlog 137: een volledige export (hele Configs-kluis, alle notities, noodkit) geeft een
+    melding met prioriteit 3, zonder naam of inhoud; een map exporteren niet."""
+    from app.core.config import get_settings
+    from app.services import ntfy
+
+    c = await make_client()
+    await c.login("jonas", email="jonas.export@example.com")
+    await enroll(c, "jonas", email="jonas.export@example.com")
+    await c.post_json("/api/v1/me/configs/report", {"event": "export", "files": 3, "whole": False})
+    await c.post_json("/api/v1/me/configs/report", {"event": "import", "files": 3})
+    await c.post_json("/api/v1/me/notes/report", {"event": "import", "notes": 2})
+    await ntfy.drain()
+    assert ntfy_box.sent == []
+
+    await c.post_json("/api/v1/me/configs/report", {"event": "export", "files": 8, "whole": True})
+    await c.post_json("/api/v1/me/notes/report", {"event": "export", "notes": 12, "attachments": 3})
+    await c.post_json("/api/v1/me/vault/report", {"format": "noodkit", "items": 40, "notes": 12})
+    await ntfy.drain()
+    titles = {m["title"]: m for m in ntfy_box.sent}
+    assert set(titles) == {"Hele Configs-kluis geëxporteerd", "Alle notities geëxporteerd", "Noodkit gemaakt"}
+    assert all(m["priority"] == 3 for m in ntfy_box.sent)
+    assert "(8 bestanden)" in titles["Hele Configs-kluis geëxporteerd"]["message"]
+    assert titles["Noodkit gemaakt"]["click"].endswith("/audit?action=vault.export")
+    raw = json.dumps(ntfy_box.sent)
+    assert "jonas" not in raw and "example.com" not in raw
+
+    # Uit te zetten (Integraties > Melding bij een volledige export).
+    monkeypatch.setattr(get_settings(), "ntfy_exports", False)
+    ntfy.reset()
+    before = len(ntfy_box.sent)
+    await c.post_json("/api/v1/me/vault/report", {"format": "noodkit", "items": 41})
+    await ntfy.drain()
+    assert len(ntfy_box.sent) == before

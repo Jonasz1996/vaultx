@@ -525,6 +525,36 @@ def later(
     task.add_done_callback(_tasks.discard)
 
 
+# Volledige exports (backlog 137): soort -> (titel, wat, auditfilter voor de Click-link).
+EXPORTS: dict[str, tuple[str, str, str]] = {
+    "configs": ("Hele Configs-kluis geëxporteerd", "de hele Configs-kluis", "vault.config.export"),
+    "notities": ("Alle notities geëxporteerd", "alle notities", "vault.note.export"),
+    "noodkit": ("Noodkit gemaakt", "een noodkit (de hele kluis, versleuteld)", "vault.export"),
+}
+
+
+def export_done(settings: Settings, kind: str, user_id: object, amount: str) -> None:
+    """Een volledige export, zoals de browser ze meldt: een struikeldraad als iemand anders een
+    sessie gebruikt. Zonder naam of inhoud (ntfy-regel); wie en vanwaar staat in de auditlog. Per
+    account en soort hoogstens één keer per uur. Doet niets als het uit staat; gooit nooit."""
+    try:
+        if not settings.ntfy_exports or kind not in EXPORTS:
+            return
+        title, what, action = EXPORTS[kind]
+        later(
+            settings,
+            f"export-{kind}:{user_id}",
+            title,
+            f"Iemand exporteerde {what} ({amount}) in de browser. Was jij dit niet? Meld alle sessies af "
+            "en wijzig je wachtwoord. Wie en vanwaar staat in de auditlog.",
+            priority=WAARSCHUWING,
+            tags=("warning", "outbox_tray"),
+            click=f"/audit?action={action}",
+        )
+    except Exception as exc:  # noqa: BLE001 - nooit falen op een melding
+        log.warning("ntfy-melding over een export overgeslagen: %s", type(exc).__name__)
+
+
 def in_background(work: Coroutine[Any, Any, Any]) -> None:
     """Een :func:`problem` of :func:`resolved` op de achtergrond, voor code in een request: de
     request wacht nooit op ntfy. Gooit nooit."""

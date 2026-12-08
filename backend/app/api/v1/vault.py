@@ -28,6 +28,7 @@ from app.schemas.vault import (
     VaultUnlock,
     VaultUnlockOut,
 )
+from app.services import ntfy
 from app.services.vault import VaultService
 from app.services.vault_auth import device_type_name
 from app.services.vault_notices import VaultNotices
@@ -122,6 +123,7 @@ async def report_export(
     if not settings.vault_enabled:
         raise NotFoundError("De kluis is uitgeschakeld op deze server")
     await VaultService(db).record_export(p, body.format, items=body.items, notes=body.notes)
+    ntfy.export_done(settings, "noodkit", p.user.id, f"{body.items} items, {body.notes} notities")
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

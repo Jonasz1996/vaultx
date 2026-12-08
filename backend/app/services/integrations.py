@@ -131,6 +131,14 @@ FIELDS: tuple[FieldDef, ...] = (
         ),
     ),
     FieldDef(
+        "ntfy_exports",
+        "ntfy",
+        "Melding bij een volledige export",
+        "bool",
+        "Aan (aanbevolen): prioriteit 3 als iemand de hele Configs-kluis, alle notities of een noodkit "
+        "exporteert, zonder naam of inhoud. Was jij het niet, dan gebruikt iemand anders je sessie.",
+    ),
+    FieldDef(
         "ntfy_infra",
         "ntfy",
         "Ook infra melden (zonder ClusterForge)",

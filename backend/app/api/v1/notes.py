@@ -22,6 +22,7 @@ from app.schemas.notes import (
     NoteVersionOut,
     SyncDeviceOut,
 )
+from app.services import ntfy
 from app.services.notes import ENC_FILE_HEADER, NotesService, StaleNoteError
 from app.services.principal import Principal
 from app.services.vault_auth import VaultAuthError, VaultAuthService, VaultCaller, note_client_version
@@ -130,6 +131,9 @@ async def report_transfer(
 ) -> Response:
     _enabled(settings)
     await NotesService(db).report(p, body)
+    if body.event == "export":
+        amount = f"{body.notes} notities, {body.attachments} bijlagen"
+        ntfy.export_done(settings, "notities", p.user.id, amount)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
