@@ -219,6 +219,18 @@ PLUGINS: tuple[Plugin, ...] = (
         ),
     ),
     Plugin(
+        "bitwarden-sso",
+        "Bitwarden-apps via Authentik",
+        "Eenmalige aanmelding (SSO) in de Bitwarden-apps: de extensie, de desktop-app, de CLI en de "
+        "gsm-apps melden aan via Authentik in plaats van met het master password, daarna ontgrendel je "
+        "de kluis met je master password. Enkel voor een Authentik-account dat aan een VaultX-account met "
+        "kluis hangt (nooit een nieuw account); de tweede stap van de kluis blijft gelden. In Authentik "
+        "verandert niets. Standaard uit. Uit = enkel e-mail en master password, zoals voorheen (dat blijft "
+        "ook met de plugin aan altijd werken).",
+        "kluis",
+        default_enabled=False,
+    ),
+    Plugin(
         "gedeelde-kluizen",
         "Gedeelde kluizen",
         "Kluizen delen met je organisatie zoals Bitwarden-organisaties (collecties, rechten per persoon "

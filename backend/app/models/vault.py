@@ -141,6 +141,37 @@ class VaultDevice(Base):
     push_token: Mapped[str | None] = mapped_column(Text)
     push_uuid: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     push_registered_for: Mapped[str | None] = mapped_column(String(80))
+    # Hoe de app de laatste keer aanmeldde (backlog 177): "wachtwoord", "api-sleutel" of "authentik"
+    # (Bitwarden-apps via Authentik). Leeg = aangemeld vóór VaultX dit bijhield.
+    login_via: Mapped[str | None] = mapped_column(String(16))
+
+
+class VaultSsoCode(Base):
+    """Bitwarden-apps via Authentik (plugin bitwarden-sso, backlog 177).
+
+    Na Authentik krijgt de app een eenmalige code mee naar zijn terugkeer-URL; die ruilt hij bij
+    /identity/connect/token in, samen met zijn PKCE-verifier. Lukte het bij Authentik niet (onbekende
+    identiteit, geen kluis), dan hoort bij de code een foutmelding en geen gebruiker: de app toont die
+    melding bij het inruilen, zoals Bitwarden. Met tweestapsverificatie stuurt de app dezelfde code
+    opnieuw met de code uit de authenticator; pas na een geslaagde aanmelding verdwijnt de rij."""
+
+    __tablename__ = "vault_sso_codes"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=new_uuid)
+    # SHA-256 van de code (zoals bij refresh tokens): de code zelf staat nergens.
+    code_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    # browser, desktop, mobile of cli, met de terugkeer-URL en de PKCE-challenge van die app.
+    client_id: Mapped[str] = mapped_column(String(16))
+    redirect_uri: Mapped[str] = mapped_column(String(255))
+    code_challenge: Mapped[str] = mapped_column(String(128))
+    error: Mapped[str | None] = mapped_column(Text)
+    # Meldde Authentik een tweede factor (amr)? Enkel voor de auditlog.
+    idp_mfa: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
 class VaultFolder(Base):

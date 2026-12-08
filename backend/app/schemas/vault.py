@@ -119,6 +119,8 @@ class VaultDeviceOut(ORMModel):
     tested_version: str | None = None
     # Krijgt pushmeldingen via de relay van Bitwarden (plugin push, backlog 176).
     push: bool = False
+    # Hoe de app de laatste keer aanmeldde (backlog 177): wachtwoord, api-sleutel of authentik.
+    login_via: str | None = None
 
 
 class VaultStatusOut(BaseModel):

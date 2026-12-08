@@ -11,6 +11,7 @@ from app.api.deps import DbSession, MetaDep, SettingsDep
 from app.core.errors import InvalidOperationError, TooManyAttemptsError
 from app.schemas.bitwarden import PreloginIn, prelogin_json, token_json
 from app.services import ntfy
+from app.services.bitwarden_sso import SSO_CLIENTS
 from app.services.login_attempts import (
     IDENTITY_IP,
     IDENTITY_IP_LIMIT,
@@ -164,6 +165,31 @@ async def _token(
             )
         )
 
+    if grant_type == "authorization_code":
+        # Bitwarden-apps via Authentik (plugin bitwarden-sso, backlog 177): de code van na Authentik.
+        if client_id not in SSO_CLIENTS:
+            raise IdentityError("invalid_client", "Onbekende client")
+        code = _form_value(form, "code")
+        verifier = _form_value(form, "code_verifier")
+        redirect_uri = _form_value(form, "redirect_uri")
+        identifier = _form_value(form, "deviceIdentifier", "device_identifier")
+        if not code or not verifier or not redirect_uri or not identifier:
+            raise IdentityError(
+                "invalid_request", "code, code_verifier, redirect_uri en deviceIdentifier zijn verplicht"
+            )
+        grant = await svc.sso_grant(
+            code=code[:128],
+            code_verifier=verifier[:128],
+            redirect_uri=redirect_uri[:255],
+            client_id=client_id,
+            device_identifier=identifier[:255],
+            device_name=_device_name(form),
+            device_type=_device_type(form),
+            meta=meta,
+            two_factor=_two_factor(form),
+        )
+        return token_json(grant)
+
     if grant_type != "password":
         raise IdentityError(
             "unsupported_grant_type",
@@ -172,36 +198,46 @@ async def _token(
         )
     if client_id not in KNOWN_CLIENTS:
         raise IdentityError("invalid_client", "Onbekende client")
-    two_factor = None
-    if token_2fa := _form_value(form, "twoFactorToken"):
-        try:
-            provider: int | None = int(_form_value(form, "twoFactorProvider"))
-        except ValueError:
-            provider = None
-        remember = _form_value(form, "twoFactorRemember") in ("1", "true", "True")
-        # Een antwoord van een beveiligingssleutel (provider 7) is JSON van enkele honderden bytes.
-        two_factor = TwoFactorInput(provider, token_2fa[:16384], remember)
     username = _form_value(form, "username")
     password = _form_value(form, "password")
     identifier = _form_value(form, "deviceIdentifier", "device_identifier")
     if not username or not password or not identifier:
         raise IdentityError("invalid_request", "username, password en deviceIdentifier zijn verplicht")
-    try:
-        device_type = int(_form_value(form, "deviceType", "device_type") or "14")
-    except ValueError:
-        device_type = 14
-    device_name = _form_value(form, "deviceName", "device_name") or "onbekend"
     grant = await svc.password_grant(
         username=username,
         password_hash=password,
         client_id=client_id,
         device_identifier=identifier[:255],
-        device_name=device_name[:255],
-        device_type=device_type,
+        device_name=_device_name(form),
+        device_type=_device_type(form),
         meta=meta,
-        two_factor=two_factor,
+        two_factor=_two_factor(form),
     )
     return token_json(grant)
+
+
+def _two_factor(form: Any) -> TwoFactorInput | None:
+    token_2fa = _form_value(form, "twoFactorToken")
+    if not token_2fa:
+        return None
+    try:
+        provider: int | None = int(_form_value(form, "twoFactorProvider"))
+    except ValueError:
+        provider = None
+    remember = _form_value(form, "twoFactorRemember") in ("1", "true", "True")
+    # Een antwoord van een beveiligingssleutel (provider 7) is JSON van enkele honderden bytes.
+    return TwoFactorInput(provider, token_2fa[:16384], remember)
+
+
+def _device_type(form: Any) -> int:
+    try:
+        return int(_form_value(form, "deviceType", "device_type") or "14")
+    except ValueError:
+        return 14
+
+
+def _device_name(form: Any) -> str:
+    return (_form_value(form, "deviceName", "device_name") or "onbekend")[:255]
 
 
 @router.post("/accounts/register/send-verification-email", include_in_schema=False)
