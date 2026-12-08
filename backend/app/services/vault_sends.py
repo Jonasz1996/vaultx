@@ -16,6 +16,12 @@ en wie de link heeft, vraagt met het Send-token een korte download-URL op
 Bestanden tellen mee in hetzelfde opslagquotum als bijlagen.
 
 De sleutel om te ontsleutelen zit enkel in het #-deel van de link en komt nooit bij de server.
+
+Eenmalig (VaultX, backlog 119): de webkluis kan een Send als *eenmalig* maken (``vaultxOnce``).
+Die opent maar één keer; daarna wist VaultX de versleutelde inhoud (tekst meteen, een bestand na de
+download) en meldt het via ntfy. De rij zelf blijft tot de verwijderdatum, zodat de eigenaar ziet
+wanneer de link geopend werd. Een Send met een maximum aantal keer openen vraagt op de publieke
+pagina eerst een klik, zodat een linkvoorbeeld of virusscanner hem niet opgebruikt.
 """
 
 from __future__ import annotations
@@ -32,7 +38,7 @@ from uuid import UUID, uuid4
 from joserfc import jwt
 from joserfc.errors import JoseError
 from joserfc.jwk import OctKey
-from sqlalchemy import delete, func, or_, select
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import undefer
 
@@ -107,6 +113,8 @@ class SendInput:
     hide_email: bool
     file_name: str | None = None
     file_length: int | None = None
+    # None: ongewijzigd laten (de Bitwarden-clients kennen dit veld niet).
+    once: bool | None = None
 
 
 class SendFileLinks:
@@ -195,6 +203,45 @@ class SendTokens:
         return decoded.claims
 
 
+def consumed(send: VaultSend) -> bool:
+    """Eenmalige Send die al geopend is: de inhoud is (of wordt zo meteen) gewist."""
+    return send.once and send.access_count >= (send.max_access_count or 1)
+
+
+@dataclass(slots=True)
+class Opened:
+    """Wat wie de link heeft te zien krijgt: los van de rij, want een eenmalige Send wordt meteen
+    gewist. Dezelfde namen als op VaultSend, voor de JSON van de route."""
+
+    id: UUID
+    type: int
+    name: str
+    text: str | None
+    text_hidden: bool
+    file_id: UUID | None
+    file_name: str | None
+    file_size: int | None
+    expiration_date: datetime | None
+    hide_email: bool
+    owner_email: str
+
+    @classmethod
+    def of(cls, send: VaultSend, owner: VaultAccount) -> Opened:
+        return cls(
+            id=send.id,
+            type=send.type,
+            name=send.name,
+            text=send.text,
+            text_hidden=send.text_hidden,
+            file_id=send.file_id,
+            file_name=send.file_name,
+            file_size=send.file_size,
+            expiration_date=send.expiration_date,
+            hide_email=send.hide_email,
+            owner_email=owner.email,
+        )
+
+
 def _send_error(error: str, kind: str, message: str) -> IdentityError:
     return IdentityError(error, message, kind, extra={"send_access_error_type": kind})
 
@@ -221,6 +268,21 @@ class SendService:
         if user_id is not None:
             stmt = stmt.where(VaultSend.user_id == user_id)
         result = await self.db.execute(stmt)
+        # Eenmalig bestand waarvan de download-URL gevraagd werd maar nooit gebruikt: toch wissen.
+        wipe = (
+            update(VaultSend)
+            .where(
+                VaultSend.once.is_(True),
+                VaultSend.type == FILE,
+                VaultSend.access_count >= 1,
+                VaultSend.file_data.is_not(None),
+                VaultSend.last_access_at < now - timedelta(seconds=DOWNLOAD_SECONDS + 60),
+            )
+            .values(file_data=None, file_size=0)
+        )
+        if user_id is not None:
+            wipe = wipe.where(VaultSend.user_id == user_id)
+        await self.db.execute(wipe)
         return int(getattr(result, "rowcount", 0) or 0)
 
     async def list(self, user_id: UUID) -> list[VaultSend]:
@@ -233,6 +295,19 @@ class SendService:
                 )
             ).all()
         )
+
+    async def status(self, user_id: UUID) -> list[dict[str, Any]]:
+        """Voor het overzicht van open links in de webkluis: wat de Bitwarden-API niet geeft."""
+        return [
+            {
+                "id": str(s.id),
+                "once": s.once,
+                "createdAt": s.created_at.isoformat(),
+                "lastAccessAt": s.last_access_at.isoformat() if s.last_access_at else None,
+                "contentGone": consumed(s),
+            }
+            for s in await self.list(user_id)
+        ]
 
     async def get(self, c: VaultCaller, send_id: UUID) -> VaultSend:
         send = await self.db.get(VaultSend, send_id)
@@ -253,6 +328,10 @@ class SendService:
             raise InvalidOperationError("Dit soort Send ondersteunt VaultX niet; enkel tekst of een bestand.")
         if existing is not None and existing.type != body.type:
             raise InvalidOperationError("Het soort van een Send kan je niet wijzigen")
+        if existing is not None and consumed(existing):
+            raise InvalidOperationError(
+                "Deze eenmalige Send is al geopend en de inhoud is gewist. Maak een nieuwe Send."
+            )
         if body.emails and body.emails.strip():
             raise InvalidOperationError(
                 "Een Send met e-mailverificatie kan VaultX niet versturen (geen mailserver). Gebruik een"
@@ -293,6 +372,12 @@ class SendService:
         send.text = body.text if body.type == TEXT else None
         send.text_hidden = body.hidden if body.type == TEXT else False
         send.max_access_count = body.max_access_count
+        if body.once is not None:
+            send.once = body.once
+        if send.once and body.once:
+            send.max_access_count = 1  # eenmalig is altijd hoogstens één keer
+        elif send.max_access_count != 1:
+            send.once = False  # een Bitwarden-app zette een ander maximum: niet meer eenmalig
         send.expiration_date = _utc(body.expiration_date)
         send.deletion_date = _utc(body.deletion_date)  # type: ignore[assignment]
         send.disabled = body.disabled
@@ -490,7 +575,11 @@ class SendAccessService:
         await self.db.commit()
         return "password_hash_b64_invalid"
 
-    async def token(self, raw_id: str, password_hash_b64: str | None, email: str | None) -> tuple[str, int]:
+    async def token(
+        self, raw_id: str, password_hash_b64: str | None, email: str | None
+    ) -> tuple[str, int, dict[str, Any]]:
+        """Kort Send-token, plus wat de VaultX-pagina vooraf wil weten (telt nog niet als openen):
+        hoe vaak de link nog werkt en of hij eenmalig is. De Bitwarden-clients negeren die velden."""
         if not raw_id:
             raise _send_error("invalid_request", "send_id_required", "send_id ontbreekt")
         now = datetime.now(UTC)
@@ -510,9 +599,11 @@ class SendAccessService:
         if problem:
             raise _send_error("invalid_grant", problem, "Fout wachtwoord")
         await self.db.commit()
-        return self.tokens.issue(send), TOKEN_SECONDS
+        remaining = None if send.max_access_count is None else send.max_access_count - send.access_count
+        hints = {"vaultx_once": bool(send.once), "vaultx_remaining": remaining}
+        return self.tokens.issue(send), TOKEN_SECONDS, hints
 
-    async def open(self, bearer: str, meta: RequestMeta) -> tuple[VaultSend, VaultAccount]:
+    async def open(self, bearer: str, meta: RequestMeta) -> Opened:
         claims = self.tokens.verify(bearer)
         try:
             send_id = UUID(str(claims["send_id"]))
@@ -528,7 +619,7 @@ class SendAccessService:
             account = await self.db.get(VaultAccount, send.user_id)
             assert account is not None
             await self.db.commit()
-            return send, account
+            return Opened.of(send, account)
         return await self._count(send, meta)
 
     async def _open_bearer(self, bearer: str) -> VaultSend:
@@ -578,11 +669,15 @@ class SendAccessService:
         # Ook na het laatste toegelaten openen nog downloaden met de URL van die keer.
         if send is None or send.file_data is None or send.disabled or send.deletion_date <= datetime.now(UTC):
             raise NotFoundError("Bestand niet gevonden of link verlopen")
-        return send.file_data
+        data = send.file_data
+        if consumed(send):
+            # Eenmalig: na deze download is het bestand weg (ook het quotum komt vrij).
+            send.file_data = None
+            send.file_size = 0
+            await self.db.commit()
+        return data
 
-    async def open_legacy(
-        self, raw_id: str, password_hash_b64: str | None, meta: RequestMeta
-    ) -> tuple[VaultSend, VaultAccount]:
+    async def open_legacy(self, raw_id: str, password_hash_b64: str | None, meta: RequestMeta) -> Opened:
         """Oud pad (``POST /api/sends/access/{id}`` met het wachtwoord in de body)."""
         now = datetime.now(UTC)
         send = await self._load(parse_access_id(raw_id), lock=True)
@@ -595,10 +690,14 @@ class SendAccessService:
             raise InvalidOperationError("Fout wachtwoord")
         return await self._count(send, meta)
 
-    async def _count(self, send: VaultSend, meta: RequestMeta) -> tuple[VaultSend, VaultAccount]:
+    async def _count(self, send: VaultSend, meta: RequestMeta) -> Opened:
         send.access_count += 1
+        send.last_access_at = datetime.now(UTC)
         account = await self.db.get(VaultAccount, send.user_id)
         assert account is not None
+        opened = Opened.of(send, account)
+        if consumed(send) and send.type == TEXT:
+            send.text = None  # eenmalig: de tekst is opgehaald, de server vergeet ze meteen
         await self.audit.record(
             "vault.send.access",
             Actor.anonymous(meta),
@@ -608,4 +707,19 @@ class SendAccessService:
         )
         await publish(self.db, send.user_id, PushType.SYNC_SEND_UPDATE, item_id=send.id)
         await self.db.commit()
-        return send, account
+        if send.once:
+            from app.services import ntfy
+
+            # Geen naam of inhoud: die kent de server niet, en wie de link opende evenmin.
+            ntfy.later(
+                self.settings,
+                f"send-geopend:{send.id}",
+                "Eenmalige link geopend",
+                "Een eenmalige link (Send) uit een kluis is geopend en werkt nu niet meer; de inhoud is "
+                "van de server gewist. Was dit niet de bedoelde persoon? Deel het opnieuw en wijzig wat "
+                "erin stond.",
+                priority=ntfy.DEFAULT,
+                tags=("link",),
+                click="/vault",
+            )
+        return opened

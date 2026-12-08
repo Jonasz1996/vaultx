@@ -57,6 +57,7 @@ import { TwoFactorRequired, useWebVault, type TwoFactorAnswer } from "../vault/w
 import { getAssertion, webAuthnSupported } from "../webauthn";
 import { EmergencyBanner, EmergencyDialog } from "../vault/emergency";
 import { SendsDialog } from "../vault/sendsDialog";
+import { ShareItemDialog } from "../vault/shareItemDialog";
 import { SHORTCUT_HELP, isTyping, shortcutFor, step } from "../vault/shortcuts";
 import { PendingMembersBanner, SharedVaultsDialog } from "../vault/sharedVaults";
 import { useMe, usePluginOn } from "../api/hooks";
@@ -1405,12 +1406,14 @@ function ItemDetail({
   onGone: () => void;
 }) {
   const rotateOn = usePluginOn("rotatie");
+  const sendsOn = usePluginOn("sends");
   const { request, verifyMasterPassword } = useWebVault();
   const qc = useQueryClient();
   const { copied, copy } = useCopy();
   const [unlocked, setUnlocked] = useState(!item.reprompt);
   const [rotating, setRotating] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const [linking, setLinking] = useState(false);
   const org = item.organizationId ? orgs.find((o) => o.id === item.organizationId) : undefined;
   const shareTargets = orgs.filter((o) => writableCollections(o).length > 0);
   const refresh = () => qc.invalidateQueries({ queryKey: SYNC_KEY });
@@ -1437,7 +1440,7 @@ function ItemDetail({
     <div className="wv-view">
       <div className="wv-view-head">
         <ItemIcon item={item} />
-        <div>
+        <div className="wv-view-title">
           <h2>{item.name}</h2>
           <div className="muted small">
             {CIPHER_TYPES[item.type]}
@@ -1498,6 +1501,16 @@ function ItemDetail({
                   Delen…
                 </button>
               )}
+              {sendsOn && (
+                <button
+                  className="btn btn-ghost"
+                  onClick={() => setLinking(true)}
+                  disabled={!unlocked || item.broken}
+                  title="Een eenmalige link voor iemand zonder VaultX"
+                >
+                  Delen via link…
+                </button>
+              )}
               <button className="btn btn-ghost btn-danger-text" disabled={act.isPending} onClick={() => act.mutate("trash")}>
                 Naar prullenbak
               </button>
@@ -1508,6 +1521,7 @@ function ItemDetail({
       <ErrorBox error={act.error} />
       {rotating && <RotateDialog item={item} userKey={userKey} onClose={() => setRotating(false)} />}
       {sharing && <ShareDialog items={[item]} orgs={shareTargets} userKey={userKey} onClose={() => setSharing(false)} />}
+      {linking && <ShareItemDialog item={item} userKey={userKey} onClose={() => setLinking(false)} />}
 
       {!unlocked ? (
         <Reprompt verify={verifyMasterPassword} onOk={() => setUnlocked(true)} />

@@ -56,6 +56,7 @@ VaultX leest, de eerste die gezet is wint:
 | Nieuw toestel bij een kluis | 4 | een app, extensie of CLI meldt zich voor het eerst aan (enkel het soort toestel) | Mijn kluis > Apps, apparaten en beveiliging |
 | Noodtoegang aangevraagd | 4 | iemand vraagt noodtoegang; zonder weigeren krijgt die na de wachttijd toegang | Webkluis |
 | Noodtoegang gaat open / is open (+ Opgelost) | 4, of 5 bij overnemen | plugin *Verloopoverzicht*: 1 dag voor de wachttijd om is en als ze om is; enkel voor de kluis van een instantiebeheerder | Webkluis |
+| Eenmalige link geopend | 3 | een eenmalige Send werd geopend (de inhoud is nu van de server gewist); geen naam of inhoud | Webkluis |
 | Back-up niet terug te zetten (+ Opgelost) | 4 | `verify-backup` (de dagelijkse timer) vindt een fout | Dashboard |
 | Sync met media mislukt (+ Opgelost) | 4 | een geplande snapshot naar media mislukt | Integraties |
 | SSO-plugin werkt niet (+ Opgelost) | 4 | de dagelijkse controle van een uitgerolde SSO-plugin | SSO > SSO-plugins |

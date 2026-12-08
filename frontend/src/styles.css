@@ -578,7 +578,9 @@ details.callout summary { color: inherit; }
 .wv-detail { overflow-y: auto; padding: 16px 20px; min-width: 0; }
 .wv-placeholder { margin-top: 20vh; text-align: center; }
 .wv-view { display: flex; flex-direction: column; gap: 12px; }
-.wv-view-head { display: flex; gap: 12px; align-items: flex-start; }
+.wv-view-head { display: flex; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
+/* Veel knoppen: die gaan naar een volgende regel in plaats van de titel te pletten. */
+.wv-view-title { flex: 1 1 10rem; min-width: 10rem; }
 .wv-view-head h2 { font-size: 18px; word-break: break-word; }
 .wv-view-head .wv-icon { width: 36px; height: 36px; }
 .wv-view-actions { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
@@ -689,6 +691,13 @@ textarea.mono { width: 100%; box-sizing: border-box; }
 .send-card .error-box { width: 100%; margin: 0; }
 .send-text { width: 100%; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 14px; resize: vertical; }
 .send-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.send-fields { width: 100%; margin: 0; display: flex; flex-direction: column; gap: 10px; text-align: left; }
+.send-field dt { font-size: 13px; color: var(--muted); margin-bottom: 2px; }
+.send-field dd { margin: 0; display: flex; gap: 8px; }
+.send-field dd input { flex: 1; min-width: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.send-links { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.send-links li { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; }
+.send-share-parts { display: flex; flex-direction: column; gap: 4px; }
 .send-form label:not(.row) { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
 .send-form input:not([type="checkbox"]), .send-form textarea { width: 100%; }
 .send-form .row > label { flex: 1 1 160px; }

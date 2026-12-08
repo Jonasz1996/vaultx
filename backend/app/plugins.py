@@ -190,7 +190,8 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         "sends",
         "Send",
-        "Tekst en bestanden veilig delen met een link (ook vanuit de Bitwarden-apps).",
+        "Tekst, bestanden en kluisitems veilig delen met een link, ook eenmalig (ook vanuit de "
+        "Bitwarden-apps).",
         "kluis",
     ),
     Plugin(

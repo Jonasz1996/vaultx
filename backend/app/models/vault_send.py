@@ -8,7 +8,17 @@ en een HMAC van het wachtwoordbewijs (`password_hash_b64` van de client), nooit 
 import uuid
 from datetime import datetime
 
-from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Integer, LargeBinary, SmallInteger, Text
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    DateTime,
+    ForeignKey,
+    Integer,
+    LargeBinary,
+    SmallInteger,
+    Text,
+    false,
+)
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, deferred, mapped_column
 
@@ -32,6 +42,10 @@ class VaultSend(Base):
     password_hash: Mapped[bytes | None] = mapped_column(LargeBinary)
     max_access_count: Mapped[int | None] = mapped_column(Integer)
     access_count: Mapped[int] = mapped_column(Integer, default=0)
+    # Eenmalig (VaultX, backlog 119): na de ene keer openen wist VaultX de inhoud (tekst meteen,
+    # een bestand na de download). De rij blijft tot de verwijderdatum, voor het overzicht.
+    once: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    last_access_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     disabled: Mapped[bool] = mapped_column(Boolean, default=False)
     hide_email: Mapped[bool] = mapped_column(Boolean, default=False)
     expiration_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

@@ -14,7 +14,7 @@ from app import plugins
 from app.api.bitwarden.deps import BitwardenRoute, Caller, vault_enabled
 from app.api.deps import DbSession, MetaDep, SettingsDep
 from app.core.errors import InvalidOperationError
-from app.models import VaultAccount, VaultSend
+from app.models import VaultSend
 from app.schemas.bitwarden import _CamelIn, iso, list_json
 from app.services.attachments import size_name
 from app.services.vault_auth import VaultAuthError
@@ -22,6 +22,7 @@ from app.services.vault_sends import (
     AUTH_NONE,
     AUTH_PASSWORD,
     FILE,
+    Opened,
     SendAccessService,
     SendFileLinks,
     SendInput,
@@ -63,6 +64,9 @@ class SendIn(_CamelIn):
     deletion_date: datetime | None = Field(None, alias="deletionDate")
     disabled: bool = False
     hide_email: bool = Field(False, alias="hideEmail")
+    # Enkel de VaultX-webkluis: eenmalig (de inhoud weg na één keer openen). Bitwarden-apps sturen
+    # het niet mee; dan blijft het zoals het was.
+    vaultx_once: bool | None = Field(None, alias="vaultxOnce")
 
     def to_input(self) -> SendInput:
         return SendInput(
@@ -81,6 +85,7 @@ class SendIn(_CamelIn):
             hide_email=bool(self.hide_email),
             file_name=self.file.file_name if self.file else None,
             file_length=self.file_length,
+            once=self.vaultx_once,
         )
 
 
@@ -88,7 +93,7 @@ class SendAccessIn(_CamelIn):
     password: str | None = Field(None, max_length=1024)
 
 
-def _file_json(send: VaultSend) -> dict[str, Any] | None:
+def _file_json(send: VaultSend | Opened) -> dict[str, Any] | None:
     if send.type != FILE or send.file_id is None:
         return None
     size = send.file_size or 0
@@ -100,7 +105,7 @@ def _file_json(send: VaultSend) -> dict[str, Any] | None:
     }
 
 
-def _text_json(send: VaultSend) -> dict[str, Any] | None:
+def _text_json(send: VaultSend | Opened) -> dict[str, Any] | None:
     return None if send.type == FILE else {"text": send.text, "hidden": send.text_hidden}
 
 
@@ -129,7 +134,7 @@ def send_json(send: VaultSend) -> dict[str, Any]:
     }
 
 
-def send_access_json(send: VaultSend, owner: VaultAccount) -> dict[str, Any]:
+def send_access_json(send: Opened) -> dict[str, Any]:
     return {
         "id": access_id(send.id),
         "type": send.type,
@@ -137,7 +142,7 @@ def send_access_json(send: VaultSend, owner: VaultAccount) -> dict[str, Any]:
         "file": _file_json(send),
         "text": _text_json(send),
         "expirationDate": iso(send.expiration_date),
-        "creatorIdentifier": None if send.hide_email else owner.email,
+        "creatorIdentifier": None if send.hide_email else send.owner_email,
         "object": "send-access",
     }
 
@@ -145,6 +150,14 @@ def send_access_json(send: VaultSend, owner: VaultAccount) -> dict[str, Any]:
 @router.get("/sends", summary="Alle Sends van de gebruiker")
 async def list_sends(c: Caller, db: DbSession, settings: SettingsDep) -> dict[str, Any]:
     return list_json([send_json(s) for s in await SendService(db, settings).list(c.account.user_id)])
+
+
+@router.get(
+    "/vaultx/sends",
+    summary="Webkluis: per Send of hij eenmalig is, wanneer gemaakt en laatst geopend (overzicht van links)",
+)
+async def send_status(c: Caller, db: DbSession, settings: SettingsDep) -> dict[str, Any]:
+    return {"sends": await SendService(db, settings).status(c.account.user_id)}
 
 
 @router.post("/sends", summary="Nieuwe tekst-Send")
@@ -278,8 +291,7 @@ async def access_send(
     authz = request.headers.get("authorization", "")
     if not authz.lower().startswith("bearer "):
         raise VaultAuthError("Send-token ontbreekt")
-    send, owner = await SendAccessService(db, settings).open(authz[7:].strip(), meta)
-    return send_access_json(send, owner)
+    return send_access_json(await SendAccessService(db, settings).open(authz[7:].strip(), meta))
 
 
 @router.post("/sends/access/{send_access_id}", summary="Send openen (oud pad, wachtwoord in de body)")
@@ -287,5 +299,5 @@ async def access_send_legacy(
     send_access_id: str, db: DbSession, settings: SettingsDep, meta: MetaDep, body: SendAccessIn | None = None
 ) -> dict[str, Any]:
     password = body.password if body else None
-    send, owner = await SendAccessService(db, settings).open_legacy(send_access_id[:64], password, meta)
-    return send_access_json(send, owner)
+    opened = await SendAccessService(db, settings).open_legacy(send_access_id[:64], password, meta)
+    return send_access_json(opened)
