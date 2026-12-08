@@ -420,8 +420,12 @@ Verder:
   database, per apparaat. Een apparaat dat 30 dagen niets van zich liet horen,
   moet opnieuw inloggen.
 - Na 10 foute master passwords op rij wordt de kluis 15 minuten vergrendeld.
-- Een onbekend e-mailadres krijgt bij prelogin dezelfde antwoorden en dezelfde
-  rekentijd als een bekend adres.
+- Een onbekend e-mailadres is bij prelogin niet te onderscheiden van een bekend adres, ook niet
+  aan de rekentijd. Het krijgt vaste KDF-instellingen die uit het adres zelf volgen (een HMAC met
+  een sleutel afgeleid van `VAULTX_SECRET_KEY`, zoals Bitwarden): meestal PBKDF2 met 600.000
+  iteraties, soms Argon2id met 3 iteraties, 64 MiB en 4 threads. Dat zijn de twee instellingen die
+  de webkluis maakt, dus een account met Argon2id valt niet op, en hetzelfde adres krijgt altijd
+  hetzelfde antwoord (backlog 157). Wie via de API andere waarden koos, valt wel op.
 - Elke login (ook mislukte) en elke wijziging aan items en mappen komt in de
   auditlog, zonder inhoud.
 - Geen enkel antwoord van de API komt in een cache: elk antwoord krijgt

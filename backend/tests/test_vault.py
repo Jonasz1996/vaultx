@@ -106,22 +106,61 @@ async def test_email_belongs_to_one_vault(make_client):
     assert r.status_code == 409
 
 
+PBKDF2_DEFAULT = {"kdfType": 0, "iterations": 600000, "memory": None, "parallelism": None}
+ARGON2_DEFAULT = {"kdfType": 1, "iterations": 3, "memory": 64, "parallelism": 4}
+
+
 async def test_prelogin_does_not_reveal_accounts(make_client):
     c = await make_client()
     await enroll(c, "jonas")
     for path in ("/identity/accounts/prelogin/password", "/identity/accounts/prelogin"):
         known = (await c.post(path, json={"email": "Jonas@example.com"})).json()
-        unknown = (await c.post(path, json={"email": "nobody@example.com"})).json()
-        assert known["kdfSettings"] == {
-            "kdfType": 0,
-            "iterations": 600000,
-            "memory": None,
-            "parallelism": None,
-        }
+        assert known["kdfSettings"] == PBKDF2_DEFAULT
         assert known["salt"] == "jonas@example.com"
-        assert unknown["kdfSettings"] == known["kdfSettings"]
-        assert unknown["salt"] == "nobody@example.com"
         assert known["kdfIterations"] == 600000
+
+        # Backlog 157: een onbekend adres krijgt een van de instellingen die een echt account heeft,
+        # vast per adres (hoofdletters en spaties maken geen verschil), met het adres als salt.
+        unknown = (await c.post(path, json={"email": "nobody@example.com"})).json()
+        again = (await c.post(path, json={"email": " Nobody@Example.com "})).json()
+        assert unknown == again
+        assert unknown["kdfSettings"] in (PBKDF2_DEFAULT, ARGON2_DEFAULT)
+        assert unknown["salt"] == "nobody@example.com"
+        assert unknown["kdf"] == unknown["kdfSettings"]["kdfType"]
+        assert unknown["kdfIterations"] == unknown["kdfSettings"]["iterations"]
+        assert unknown["kdfMemory"] == unknown["kdfSettings"]["memory"]
+
+
+async def test_prelogin_of_unknown_addresses_mixes_pbkdf2_and_argon2(make_client):
+    """Een account met Argon2id valt niet meer op: onbekende adressen krijgen soms ook Argon2id."""
+    c = await make_client()
+    seen = []
+    for n in range(30):
+        r = await c.post("/identity/accounts/prelogin/password", json={"email": f"x{n}@example.com"})
+        assert r.status_code == 200
+        seen.append(r.json()["kdfSettings"])
+    assert PBKDF2_DEFAULT in seen and ARGON2_DEFAULT in seen
+    assert all(s in (PBKDF2_DEFAULT, ARGON2_DEFAULT) for s in seen)
+
+
+async def test_prelogin_of_an_argon2_account_returns_its_own_settings(make_client):
+    from app.services.vault_auth import unknown_prelogin
+
+    c = await make_client()
+    await c.login("argon")
+    account, payload = new_enrollment("argon@example.com", PASSWORD)
+    payload |= {"kdf": 1, "kdf_iterations": 4, "kdf_memory": 128, "kdf_parallelism": 2}
+    assert (await c.post_json("/api/v1/me/vault", payload)).status_code == 201
+    pre = (await c.post("/identity/accounts/prelogin/password", json={"email": "argon@example.com"})).json()
+    assert pre["kdfSettings"] == {"kdfType": 1, "iterations": 4, "memory": 128, "parallelism": 2}
+
+    # Het antwoord voor een onbekend adres hangt af van de serversleutel, niet enkel van het adres.
+    picks = {unknown_prelogin("a" * 40, f"y{n}@example.com").kdf for n in range(30)}
+    other = {unknown_prelogin("b" * 40, f"y{n}@example.com").kdf for n in range(30)}
+    assert picks == other == {0, 1}
+    assert [unknown_prelogin("a" * 40, f"y{n}@example.com").kdf for n in range(30)] != [
+        unknown_prelogin("b" * 40, f"y{n}@example.com").kdf for n in range(30)
+    ]
 
 
 async def test_login_returns_keys_and_jwt(make_client):
