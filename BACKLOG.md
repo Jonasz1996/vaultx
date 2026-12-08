@@ -19,11 +19,13 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 Een deel bestaat al; per punt staat wat er is en wat ontbreekt. Enkel het ontbrekende wordt gebouwd,
 als plugin (aan/uit, niets in de kern als hij uit staat).
 
-115. [ ] **Notities als Obsidian-vault op schijf**: Markdown, `[[wikilinks]]`, tags en frontmatter in
+115. [x] **Notities als Obsidian-vault op schijf**: Markdown, `[[wikilinks]]`, tags en frontmatter in
      een gewone map die de echte Obsidian-app rechtstreeks opent, zonder Obsidian-plugin. Er is al:
      notities in Obsidian-stijl en VaultX Sync (#148, heeft de Obsidian-plugin nodig). Ontbreekt: een
      map-sync zonder plugin (CLI `vaultx-notes sync <map>` die ontsleutelt op het toestel; de server
      blijft end-to-end versleuteld) en een zip-export van de vault met `.obsidian/`-basisinstellingen.
+     *Gedaan in #225: `vaultx-notes.mjs` (zelfde engine als VaultX Sync, hernoemen aan de inhoud,
+     `--watch`, `.trash/`), zip-export met `.obsidian/app.json`.*
 116. [ ] **Passkeys (FIDO2) in de kluis en invullen door VaultX Invuller**: de server bewaart
      `fido2Credentials` van Bitwarden-apps al versleuteld. Ontbreekt: tonen/beheren in de webkluis en
      WebAuthn-aanmelden via de Invuller (navigator.credentials afvangen, ondertekenen met de sleutel uit

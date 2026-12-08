@@ -1,6 +1,10 @@
-// Bouwt main.js voor Obsidian (één CommonJS-bestand; obsidian zelf levert de app).
+// Bouwt main.js voor Obsidian (één CommonJS-bestand; obsidian zelf levert de app) en
+// vaultx-notes.mjs, het commando om een gewone map te synchroniseren zonder Obsidian-plugin (Node 20+).
 import { resolve } from "node:path";
 import { build } from "esbuild";
+
+// crypto.ts staat in de webinterface; hash-wasm komt uit de node_modules van deze plugin.
+const nodePaths = [resolve("node_modules")];
 
 await build({
   entryPoints: ["src/main.ts"],
@@ -12,7 +16,21 @@ await build({
   outfile: "main.js",
   sourcemap: false,
   minify: true,
-  // crypto.ts staat in de webinterface; hash-wasm komt uit de node_modules van deze plugin.
-  nodePaths: [resolve("node_modules")],
+  nodePaths,
+  logLevel: "info",
+});
+
+await build({
+  entryPoints: ["src/vaultx-notes.ts"],
+  bundle: true,
+  format: "esm",
+  platform: "node",
+  target: "node20",
+  outfile: "vaultx-notes.mjs",
+  banner: { js: "#!/usr/bin/env node" },
+  sourcemap: false,
+  // Leesbaar gelaten: wie het master password intypt, kan nalezen wat ermee gebeurt.
+  minify: false,
+  nodePaths,
   logLevel: "info",
 });

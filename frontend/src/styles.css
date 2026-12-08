@@ -169,6 +169,8 @@ tr.dim td { opacity: 0.6; }
 .check input { width: auto; }
 .grid-form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 pre.snippet { max-width: none; margin: 8px 0; }
+/* Een commando om over te nemen: afbreken in plaats van scrollen. */
+pre.command { max-width: none; white-space: pre-wrap; overflow-wrap: anywhere; overflow: visible; }
 .stat-button { font: inherit; color: inherit; text-align: left; cursor: pointer; }
 .stat-button:hover { background: var(--surface-2); }
 .stat-button.selected { outline: 2px solid var(--primary); outline-offset: -1px; }

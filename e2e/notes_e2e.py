@@ -424,6 +424,14 @@ def main() -> None:
             assert "module.exports" in Path(dl.value.path()).read_text()
             manifest = page.request.get(f"{ui}/obsidian/vaultx-sync/manifest.json").json()
             assert manifest["id"] == "vaultx-sync", manifest
+            # Zonder plugin: het commando vaultx-notes voor een gewone map (backlog 115).
+            expect(dialog).to_contain_text(f"node vaultx-notes.mjs sync ~/Notities --server {ui}")
+            with page.expect_download() as dl:
+                dialog.get_by_role("link", name="vaultx-notes.mjs", exact=True).click()
+            cli = Path(dl.value.path())
+            assert cli.read_text().startswith("#!/usr/bin/env node"), cli.read_text()[:80]
+            version = subprocess.run(["node", str(cli), "--version"], capture_output=True, text=True, check=True)
+            assert version.stdout.strip() == manifest["version"], version
             a11y_check(page, "notities (Obsidian-dialoog)")
             shot(page, "06b-obsidian")
             page.keyboard.press("Escape")

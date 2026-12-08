@@ -1,5 +1,6 @@
 // Notities > ⋯ > Obsidian: de plugin VaultX Sync downloaden uit VaultX zelf (gebouwd samen met de
-// webinterface, zie vite.config.ts) en de stappen om hem in een Obsidian-kluis te zetten.
+// webinterface, zie vite.config.ts) en de stappen om hem in een Obsidian-kluis te zetten. Zonder
+// plugin: het commando vaultx-notes houdt een gewone map gelijk (backlog 115).
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api/client";
@@ -22,6 +23,9 @@ interface SyncDevice {
   throttled_at?: string | null;
   rate_per_minute?: number;
 }
+
+/** Het commando vaultx-notes meldt "<versie>-cli": zelfde versie als de plugin, uit dezelfde bron. */
+export const isCli = (version: string) => version.endsWith("-cli");
 
 /** -1, 0 of 1 voor versies als 0.2.0 (een achtervoegsel zoals -beta telt als ouder dan zonder). */
 export function compareVersions(a: string, b: string): number {
@@ -107,6 +111,27 @@ export function ObsidianDialog({ open, onClose }: { open: boolean; onClose: () =
         </li>
         <li>Ontgrendelen met je master password (en je authenticator-code als je kluis die vraagt).</li>
       </ol>
+      <h3>Zonder plugin: een gewone map</h3>
+      <p className="small">
+        Het commando <strong>vaultx-notes</strong> houdt een map met Markdown-bestanden gelijk met deze notities; de
+        echte Obsidian-app opent die map rechtstreeks, zonder plugin. Het ontsleutelt op je toestel (Node.js 20 of
+        nieuwer); de server blijft end-to-end versleuteld.
+      </p>
+      {!manifest.isError && (
+        <p className="row">
+          <span>Downloaden:</span>
+          <a className="btn" href={`${BASE}/vaultx-notes.mjs`} download="vaultx-notes.mjs">
+            vaultx-notes.mjs
+          </a>
+        </p>
+      )}
+      <pre className="command small mono">
+        node vaultx-notes.mjs sync ~/Notities --server {window.location.origin} --email jij@voorbeeld.be
+      </pre>
+      <p className="muted small">
+        De eerste keer vraagt het je master password (en de code van je authenticator-app). Met <code>--watch</code>{" "}
+        blijft het lopen; <code>--help</code> toont alle opties. De map zelf is niet versleuteld.
+      </p>
       <h3>Je toestellen</h3>
       {devices.data && devices.data.length > 0 ? (
         <div className="table-wrap">
@@ -124,11 +149,19 @@ export function ObsidianDialog({ open, onClose }: { open: boolean; onClose: () =
             <tbody>
               {devices.data.map((d) => (
                 <tr key={d.id}>
-                  <td>{d.name}</td>
+                  <td>
+                    {d.name}
+                    {isCli(d.client_version) && (
+                      <>
+                        {" "}
+                        <Badge tone="info">vaultx-notes</Badge>
+                      </>
+                    )}
+                  </td>
                   <td>
                     <code>{d.client_version}</code>{" "}
                     {latest &&
-                      (compareVersions(d.client_version, latest) < 0 ? (
+                      (compareVersions(d.client_version.replace(/-cli$/, ""), latest) < 0 ? (
                         <Badge tone="warn" title={`Versie ${latest} staat klaar om te downloaden`}>
                           nieuwere versie: {latest}
                         </Badge>
@@ -176,7 +209,7 @@ export function ObsidianDialog({ open, onClose }: { open: boolean; onClose: () =
         <p className="muted small">
           {devices.isError
             ? "Kon de toestellen niet ophalen."
-            : "Nog geen toestel met VaultX Sync 0.2.0 of nieuwer gezien. Oudere versies melden hun versie niet."}
+            : "Nog geen toestel met VaultX Sync 0.2.0 of nieuwer of vaultx-notes gezien. Oudere versies melden hun versie niet."}
         </p>
       )}
       <p className="muted small">

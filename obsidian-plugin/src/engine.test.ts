@@ -8,6 +8,7 @@ import {
   docPath,
   emptyState,
   renameInState,
+  renamesByContent,
   syncOnce,
   syncable,
 } from "./engine";
@@ -213,6 +214,43 @@ describe("syncOnce", () => {
     const { report } = await run(fs, remote, emptyState());
     expect(report.conflicts).toEqual([]);
     expect(remote.notes.size).toBe(1);
+  });
+});
+
+describe("renamesByContent (vaultx-notes zonder bestandsgebeurtenissen)", () => {
+  it("herkent hernoemen en verplaatsen aan de inhoud; VaultX houdt dezelfde notitie", async () => {
+    const fs = new MemFs();
+    const remote = new MemRemote();
+    fs.files.set("Oud.md", "inhoud van oud");
+    fs.files.set("Map/Blijft.md", "blijft");
+    let { state } = await run(fs, remote, emptyState());
+    const id = state.notes["Oud.md"].id;
+    // Buiten de sync om hernoemd en verplaatst, zonder iets aan de inhoud te veranderen.
+    fs.files.delete("Oud.md");
+    fs.files.set("Archief/Nieuw.md", "inhoud van oud");
+    const pre = await renamesByContent(state, await fs.list(), (p) => fs.readText(p));
+    expect(pre.renamed).toEqual([["Oud.md", "Archief/Nieuw.md"]]);
+    ({ state } = await run(fs, remote, pre.state));
+    expect(state.notes["Archief/Nieuw.md"].id).toBe(id);
+    expect(remote.notes.get(id)!.doc).toMatchObject({ title: "Nieuw", folder: "Archief", body: "inhoud van oud" });
+    expect([...remote.notes.values()].filter((n) => n.deleted)).toEqual([]);
+  });
+
+  it("niet bij twijfel of gewijzigde inhoud: dan gewoon weg en nieuw", async () => {
+    const fs = new MemFs();
+    const remote = new MemRemote();
+    fs.files.set("A.md", "zelfde");
+    fs.files.set("B.md", "zelfde");
+    fs.files.set("C.md", "c");
+    const { state } = await run(fs, remote, emptyState());
+    fs.files.delete("A.md");
+    fs.files.delete("B.md");
+    fs.files.set("X.md", "zelfde");
+    fs.files.delete("C.md");
+    fs.files.set("D.md", "c, maar gewijzigd");
+    const pre = await renamesByContent(state, await fs.list(), (p) => fs.readText(p));
+    expect(pre.renamed).toEqual([]);
+    expect(pre.state).toBe(state);
   });
 });
 

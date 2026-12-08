@@ -10,7 +10,8 @@ const here = fileURLToPath(new URL(".", import.meta.url));
 // De Obsidian-plugin VaultX Sync (../obsidian-plugin) wordt mee gebouwd met de webinterface en
 // staat daarna in dist/obsidian/vaultx-sync/ (main.js + manifest.json), zodat je hem uit VaultX
 // zelf kan downloaden (Notities > ⋯ > Obsidian). Een plugin in plaats van een tweede commando,
-// zodat `npm run build -- --outDir dist.new` (update.sh) beide op dezelfde plaats zet.
+// zodat `npm run build -- --outDir dist.new` (update.sh) beide op dezelfde plaats zet. Daarnaast
+// vaultx-notes.mjs: dezelfde sync voor een gewone map, zonder Obsidian-plugin (Node 20+, backlog 115).
 function obsidianPlugin(): Plugin {
   let outDir = "dist";
   return {
@@ -43,6 +44,26 @@ function obsidianPlugin(): Plugin {
       });
       await mkdir(out, { recursive: true });
       await copyFile(resolve(src, "manifest.json"), resolve(out, "manifest.json"));
+      // Het commando: een ES-module voor Node, met de ingebouwde node:-modules extern.
+      await build({
+        configFile: false,
+        publicDir: false,
+        logLevel: "warn",
+        resolve: { alias: { "hash-wasm": resolve(here, "node_modules/hash-wasm") } },
+        ssr: { target: "node", noExternal: true },
+        build: {
+          outDir: out,
+          emptyOutDir: false,
+          minify: false,
+          sourcemap: false,
+          target: "node20",
+          ssr: resolve(src, "src/vaultx-notes.ts"),
+          rollupOptions: {
+            external: [/^node:/],
+            output: { format: "es", entryFileNames: "vaultx-notes.mjs", banner: "#!/usr/bin/env node", codeSplitting: false },
+          },
+        },
+      });
     },
   };
 }

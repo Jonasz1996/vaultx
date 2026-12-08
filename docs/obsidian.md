@@ -38,6 +38,53 @@ het laatst synchroniseerde en of er een nieuwere versie klaarstaat (dan: de twee
 downloaden en vervangen). Afgemelde toestellen staan er niet bij. API:
 `GET /api/v1/me/notes/sync-devices` (enkel met de plugin *Obsidian (VaultX Sync)* aan).
 
+## Zonder plugin: een gewone map (vaultx-notes)
+
+Wil je geen plugin in Obsidian, of je notities ook in een andere editor, dan houdt het commando
+**vaultx-notes** een gewone map met Markdown-bestanden gelijk met VaultX. De echte Obsidian-app
+opent die map rechtstreeks als kluis (*Map openen als kluis*): `[[wikilinks]]`, tags,
+frontmatter, `.canvas` en bijlagen staan er zoals in VaultX. Zelfde engine, versleuteling en
+regels als de plugin; het hoort bij de plugin *Obsidian (VaultX Sync)* van VaultX.
+
+1. Download `vaultx-notes.mjs`: *Notities* > ⋯ > *Obsidian (VaultX Sync)…* (staat op
+   `/obsidian/vaultx-sync/vaultx-notes.mjs`), of bouw het: `cd obsidian-plugin && npm ci && npm run build`.
+   Nodig: Node.js 20 of nieuwer.
+2. `node vaultx-notes.mjs sync ~/Notities --server https://vaultx.jbogaert.be --email <jij>`.
+   De map wordt gemaakt als ze nog niet bestaat. Het vraagt je master password (en de code van
+   je authenticator-app; daarna onthoudt VaultX het toestel 30 dagen).
+3. Daarna volstaat `node vaultx-notes.mjs sync ~/Notities`: server, e-mailadres en de syncstand
+   onthoudt het per map.
+
+| Optie | Wat |
+|-------|-----|
+| `--watch` | blijft lopen: 10 seconden na een wijziging en elke `--interval` minuten (standaard 5); stoppen met Ctrl+C |
+| `--config` / `--no-config` | ook `.obsidian` (thema's, plugins en hun instellingen) synchroniseren; standaard niet |
+| `--passwordenv <naam>`, `--passwordfile <pad>` | master password uit een omgevingsvariabele of bestand, voor een timer of cron (de tweede stap moet dan al onthouden zijn) |
+| `--max-mb <n>` | grootste bijlage (standaard 25) |
+| `logout <map>` | vergeet wat dit toestel over de map weet; meld het toestel ook af in *Je toestellen* |
+
+- Zonder Obsidian merkt vaultx-notes een **hernoeming** aan de inhoud: een notitie die verdween
+  terwijl er een met precies dezelfde inhoud bijkwam, is dezelfde VaultX-notitie (de geschiedenis
+  blijft). Hernoemd én gewijzigd tussen twee syncs: dan weg en nieuw (de oude staat in de
+  prullenbak van VaultX).
+- **Verwijderen** vanuit VaultX gaat naar `.trash/` in de map (zoals Obsidian), nooit hard weg.
+  Verborgen mappen (`.git`, `.trash`) en symbolische links slaat het over; niets komt buiten de map.
+- Op schijf, in `~/.config/vaultx-notes/` (Windows: `%APPDATA%\vaultx-notes`, of
+  `VAULTX_NOTES_CONFIG`), enkel voor jou leesbaar: server, e-mailadres, apparaat-id, het
+  "onthoud dit toestel"-token en de syncstand (paden en hashes). Nooit het master password, de
+  user key of een access- of refresh-token. Eén sync tegelijk per map.
+- In VaultX verschijnt het toestel als "vaultx-notes (<computernaam>)" bij *Je toestellen*, met
+  versie `<versie>-cli`.
+- Een self-signed certificaat (thuis op het IP-adres): geef de CA mee met
+  `NODE_EXTRA_CA_CERTS=/pad/naar/ca.pem`; vaultx-notes zet de controle nooit uit.
+
+### Exporteren als Obsidian-kluis (zip)
+
+*Notities* > ⋯ > *Exporteren als Obsidian-kluis (zip)*: alle notities als `.md`/`.canvas` in hun
+mappen, de bijlagen en `.obsidian/app.json` met basisinstellingen ([[wikilinks]], kortste pad,
+links bijwerken bij hernoemen, een enkele Enter is een nieuwe regel zoals in VaultX). Uitpakken en
+in Obsidian *Map openen als kluis*. De zip is **niet versleuteld**.
+
 ## Hoe synchroniseert het
 
 - Elke 5 minuten (instelbaar) en 10 seconden na een wijziging; of met het commando
@@ -76,4 +123,8 @@ downloaden en vervangen). Afgemelde toestellen staan er niet bij. API:
 - `src/engine.ts`: de synchronisatie zonder Obsidian (unit-tests in `src/engine.test.ts`).
 - `src/api.ts`: inloggen (`/identity/connect/token`, client `desktop`) en de notitie-API
   `/api/v1/me/notes`, die naast de websessie ook een VaultX-access-token aanvaardt.
-- `e2e/obsidian_sync_e2e.py`: twee toestellen tegen een echte VaultX.
+- `src/cli.ts`, `src/nodefs.ts`, `src/vaultx-notes.ts`: het commando vaultx-notes (een map op
+  schijf als `LocalFs`, wat het per map onthoudt, de lock). Gebouwd door `esbuild.config.mjs` naar
+  `vaultx-notes.mjs` en door `frontend/vite.config.ts` naar `/obsidian/vaultx-sync/vaultx-notes.mjs`.
+- `e2e/obsidian_sync_e2e.py`: twee toestellen tegen een echte VaultX, daarna twee mappen met
+  vaultx-notes (hernoemen, verwijderen, conflict, `--watch`, wat er op schijf staat).
