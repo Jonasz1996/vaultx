@@ -26,7 +26,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
      weg, beveiligingssleutel erbij of weg, herstelcode gebruikt), zoals Vaultwarden 1.37.3. Nu vervalt
      het enkel bij een nieuw wachtwoord, het aanzetten van 2FA, *Overal afmelden* of een ingetrokken
      apparaat.
-148. [ ] **Prelogin: limiet per IP-adres**, zoals Vaultwarden 1.37.3: `/identity/accounts/prelogin` is
+148. [x] (#269) **Prelogin: limiet per IP-adres**, zoals Vaultwarden 1.37.3: `/identity/accounts/prelogin` is
      zonder login te bevragen. En de teller per IP vergeet adressen zonder recente pogingen, zodat het
      geheugen niet blijft groeien.
 149. [ ] **Preflight: *te doen* en *goed om te weten* apart.** Een rij met *niets. De nodes melden zich

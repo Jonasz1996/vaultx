@@ -57,9 +57,14 @@ class BitwardenRoute(APIRoute):
                 return JSONResponse(api_error_json(message, fields), status_code=400)
             except VaultXError as exc:
                 status = 404 if isinstance(exc, NotFoundError) else 400
-                if exc.status_code in (401, 403):
+                if exc.status_code in (401, 403, 429):
                     status = exc.status_code
-                return JSONResponse(api_error_json(exc.message), status_code=status)
+                retry = getattr(exc, "retry_after", None)
+                return JSONResponse(
+                    api_error_json(exc.message),
+                    status_code=status,
+                    headers={"Retry-After": str(retry)} if retry else None,
+                )
 
         return wrapped
 

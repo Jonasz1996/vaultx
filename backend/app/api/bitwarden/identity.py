@@ -8,10 +8,17 @@ from fastapi import APIRouter, Depends, Request
 
 from app.api.bitwarden.deps import BitwardenRoute, vault_enabled
 from app.api.deps import DbSession, MetaDep, SettingsDep
-from app.core.errors import InvalidOperationError
+from app.core.errors import InvalidOperationError, TooManyAttemptsError
 from app.schemas.bitwarden import PreloginIn, prelogin_json, token_json
 from app.services import ntfy
-from app.services.login_attempts import IDENTITY_IP, IDENTITY_IP_LIMIT, IDENTITY_IP_WINDOW
+from app.services.login_attempts import (
+    IDENTITY_IP,
+    IDENTITY_IP_LIMIT,
+    IDENTITY_IP_WINDOW,
+    PRELOGIN_IP,
+    PRELOGIN_IP_LIMIT,
+    PRELOGIN_IP_WINDOW,
+)
 from app.services.vault_auth import IdentityError, TwoFactorInput, VaultAuthService
 from app.services.vault_sends import SendAccessService
 
@@ -28,7 +35,14 @@ KNOWN_CLIENTS = {"web", "browser", "desktop", "mobile", "cli", "connector"}
 
 @router.post("/accounts/prelogin/password", summary="KDF-instellingen en salt voor een e-mailadres")
 @router.post("/accounts/prelogin", summary="KDF-instellingen (oud pad)", include_in_schema=False)
-async def prelogin(body: PreloginIn, db: DbSession, settings: SettingsDep) -> dict[str, Any]:
+async def prelogin(body: PreloginIn, db: DbSession, settings: SettingsDep, meta: MetaDep) -> dict[str, Any]:
+    if meta.ip_address and not PRELOGIN_IP.allow(
+        [f"ip:{meta.ip_address}"], PRELOGIN_IP_LIMIT, PRELOGIN_IP_WINDOW
+    ):
+        raise TooManyAttemptsError(
+            "Te veel aanvragen vanaf dit adres. Probeer het over een minuut opnieuw.",
+            retry_after=PRELOGIN_IP_WINDOW,
+        )
     return prelogin_json(await VaultAuthService(db, settings).prelogin(body.email))
 
 

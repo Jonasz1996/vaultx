@@ -444,6 +444,12 @@ kwartier lang, met `Retry-After`. Een tweede stap vragen of een verlopen refresh
 mee. De teller zit in het geheugen van de node; achter het VIP van ClusterForge is dat de actieve
 node. Het IP komt van NPM via `set_real_ip_from` (zie #84).
 
+De *prelogin* (`/identity/accounts/prelogin`, de KDF-instellingen van een e-mailadres, zonder login te
+bevragen) heeft een snelheidsgrens: 60 aanvragen per minuut per IP-adres, daarboven `429` met
+`Retry-After: 60` (backlog 148, zoals Vaultwarden 1.37.3). Een app vraagt het één keer per
+aanmelding. De tellers vergeten een adres zonder pogingen in het laatste uur, zodat het geheugen niet
+groeit met elk nieuw IP-adres.
+
 ## Importeren
 
 Importeren werkt vanuit de apps zoals bij Bitwarden: in de browserextensie of
