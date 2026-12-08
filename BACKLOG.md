@@ -37,7 +37,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
      zodat je ziet wanneer iemand de hele kluis exporteerde.
 131. [ ] **Notities: Ctrl+O toont eerst de recent geopende notities** (per toestel, zoals de snelkiezer
      van Obsidian), daarna de rest.
-132. [ ] **doctor: hoeveel Bitwarden-apps ouder zijn dan de geteste versie** (INFO, met de namen van de
+132. [x] (#246) **doctor: hoeveel Bitwarden-apps ouder zijn dan de geteste versie** (INFO, met de namen van de
      toestellen), zodat je ziet welke app een update nodig heeft.
 133. [ ] **ClusterForge: preflight toont wat er *Bij de update* moet gebeuren**: de CHANGELOG-rijen van de
      nieuwe commit die er nog niet waren, met hun kolom *Bij de update* (API en CLI), zodat stap 2 van
