@@ -27,7 +27,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
      kent het al voor `doctor`, de kaart toont het nog niet.
 126. [x] (#245) **VaultX Sync en vaultx-notes: tonen dat ze wachten** bij een `429` (melding in Obsidian, regel
      in de CLI), in plaats van stil tot een minuut te wachten.
-127. [ ] **Bitwarden: nieuwste CLI nu al lokaal tegen VaultX** (niet wachten op de workflow van maandag):
+127. [x] (#254) **Bitwarden: nieuwste CLI nu al lokaal tegen VaultX** (niet wachten op de workflow van maandag):
      breuken fixen, en slaagt ze, de geteste versie ophogen met `.github/scripts/bitwarden_tested.py`.
 128. [x] (#249) **Notities: Dataview `LIST` en `TABLE` lezen ook het concept** van de open notitie (velden,
      tags, inline velden), zoals `TASK` sinds #238.

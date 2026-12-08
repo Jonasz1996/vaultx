@@ -97,10 +97,10 @@ activeert een kluis met exact de browsercode van de webinterface
 (`frontend/src/vault/crypto.ts`, via Node) en doet daarna met `bw`: login, sync,
 map en items aanmaken, wijzigen, lock/unlock, prullenbak, terugzetten en
 definitief verwijderen. Tot slot wordt de gebruiker gedeactiveerd en moeten
-sync en login falen. CI draait dit met CLI 2026.9.1.
+sync en login falen. CI draait dit met CLI 2026.11.1.
 
 ```bash
-npm install -g @bitwarden/cli@2026.9.1          # of BW=/pad/naar/bw
+npm install -g @bitwarden/cli@2026.11.1          # of BW=/pad/naar/bw
 cd backend
 VAULTX_DATABASE_URL=postgresql+psycopg://vaultx:vaultx@localhost:5432/vaultx_e2e \
   python ../e2e/bitwarden_e2e.py

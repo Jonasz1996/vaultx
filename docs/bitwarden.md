@@ -53,7 +53,7 @@ tweestapsverificatie en het master password staan op het tabblad
 **Apps, apparaten en beveiliging**.
 De apparatenlijst toont per app de versie die ze meldt (`Bitwarden-Client-Version`). Een app die
 ouder is dan de Bitwarden-versie die VaultX bij elke wijziging test (de vaste `@bitwarden/cli` in
-CI, nu 2026.9.1), krijgt de melding **ouder dan getest**: werk ze bij als er iets niet werkt.
+CI, nu 2026.11.1), krijgt de melding **ouder dan getest**: werk ze bij als er iets niet werkt.
 
 De webkluis logt in zoals een Bitwarden-client (`/identity/connect/token`, client
 `web`): je browser leidt de login-hash af uit je master password, krijgt de
@@ -264,7 +264,7 @@ nginx-configuraties (`docker/nginx/default.conf.template` en
 `deploy/debian/nginx-vaultx.conf`) doen dat. Wie al een eigen nginx-site heeft,
 moet de regel `location ~ ^/(api|auth|health|identity)(/|$)` overnemen.
 
-Getest met: **Bitwarden CLI 2026.9.1** (volledige flow in `e2e/bitwarden_e2e.py`,
+Getest met: **Bitwarden CLI 2026.11.1** (volledige flow in `e2e/bitwarden_e2e.py`,
 draait ook in CI). De browserextensies en apps gebruiken dezelfde clientcode
 en hetzelfde protocol, maar zijn nog niet automatisch getest.
 
@@ -634,7 +634,8 @@ serverversie `2026.6.0`; de clients zetten op basis daarvan functies aan.
 De vaste versie waarmee CI elke PR test, staat in `.github/bitwarden-cli-version`. Ze is gelijk
 aan `BITWARDEN_TESTED` in `backend/app/services/vault_auth.py`; daarmee toont *Mijn kluis* >
 apparaten *ouder dan getest* bij oudere Bitwarden-apps. Een test houdt de twee gelijk, en
-`python .github/scripts/bitwarden_tested.py <versie>` hoogt ze samen op.
+`python .github/scripts/bitwarden_tested.py <versie>` hoogt ze samen op, met de geteste versie in
+deze pagina, de README en `e2e/README.md`.
 Werkt een nieuwe client niet: `e2e/bitwarden_e2e.py` draaien met `E2E_SERVER_LOG=info` en in de
 serverlog kijken naar 404's op endpoints die de nieuwe client verwacht.
 Zo is bijvoorbeeld `POST /api/accounts/key-management/user-key-id` ontdekt: CLI

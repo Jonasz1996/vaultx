@@ -475,6 +475,11 @@ def test_tested_bitwarden_version_matches_ci():
         "(python .github/scripts/bitwarden_tested.py <versie> doet beide)"
     )
     assert _bitwarden_tested_script().current(root) == BITWARDEN_TESTED
+    # De docs noemen dezelfde geteste versie (het script hoogt ze mee op).
+    mentions = _bitwarden_tested_script().doc_mentions(root)
+    assert set(mentions) == set(_bitwarden_tested_script().DOCS)
+    for rel, found in mentions.items():
+        assert found and set(found) == {BITWARDEN_TESTED}, f"{rel} noemt {found}"
     # CI leest de versie uit dat bestand; geen tweede vaste versie in een workflow (backlog 112: die
     # mag de workflow die ophoogt niet pushen).
     for wf in (root / ".github" / "workflows").glob("*.yml"):
@@ -494,10 +499,20 @@ def test_bitwarden_tested_script_bumps_both_together(tmp_path):
 
     script = _bitwarden_tested_script()
     root = Path(__file__).resolve().parents[2]
-    for rel in (script.VERSION_FILE, script.AUTH_FILE):
+    for rel in (script.VERSION_FILE, script.AUTH_FILE, *script.DOCS):
         (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(root / rel, tmp_path / rel)
     old = script.current(tmp_path)
+
+    def others() -> dict[str, list[str]]:
+        """Versies in de docs buiten de plaatsen van DOCS (historische vermeldingen)."""
+        return {
+            rel: sorted(script.VERSION.findall(pattern.sub("", (tmp_path / rel).read_text())))
+            for rel, pattern in script.DOCS.items()
+        }
+
+    history = others()
+    assert any(history.values())  # docs/bitwarden.md: "CLI 2026.9.1 weigert in te loggen ..."
     year = int(old.split(".")[0])
     newer = f"{year + 1}.1.0"
 
@@ -506,6 +521,9 @@ def test_bitwarden_tested_script_bumps_both_together(tmp_path):
     assert (tmp_path / script.VERSION_FILE).read_text() == f"{newer}\n"
     assert f'BITWARDEN_TESTED = "{newer}"' in (tmp_path / script.AUTH_FILE).read_text()
     assert script.current(tmp_path) == newer
+    # De docs gaan mee; een historische vermelding (andere zin) blijft staan.
+    assert all(found and set(found) == {newer} for found in script.doc_mentions(tmp_path).values())
+    assert others() == history
     # Ouder, onzin of iets dat in een branchnaam of shell kan ontsnappen: weigeren, niets wijzigen.
     for bad in (old, "latest", f"{newer};echo x", "2026.1", "1.2.3", f"{newer}\nx"):
         with pytest.raises(script.Fout):
