@@ -60,7 +60,14 @@ LABELS = {
     "authentik-token": "Authentik-token van VaultX",
     "api-sleutel": "API-sleutel",
     "kluisitem": "Kluisitem",
+    "noodtoegang": "Noodtoegang",
 }
+# Wat er gebeurt als het verloopt; noodtoegang "gaat open" in plaats van te verlopen.
+WORDING = {"noodtoegang": ("gaat open", "is open", "Gaat open op", "Open sinds")}
+DEFAULT_WORDING = ("verloopt", "verlopen", "Verloopt op", "Verlopen op")
+# Uitleg bij Opgelost als iets niet meer in de lijst staat.
+GONE = {"noodtoegang": "De aanvraag is afgehandeld (goedgekeurd, geweigerd of ingetrokken)."}
+GONE_DEFAULT = "Staat niet meer in de lijst (verwijderd, ingetrokken of niet meer in gebruik)."
 
 AuthentikFactory = Callable[[], AuthentikClient]
 
@@ -81,6 +88,8 @@ class Expiring:
     urgent_when_expired: bool = False
     cipher_id: UUID | None = None
     source: str | None = None
+    # Een stap die vóór dit moment bereikt is, onthouden zonder melding (er ging net al een melding).
+    quiet_until: datetime | None = None
 
     def as_dict(self, now: datetime) -> dict[str, Any]:
         days = None if self.expires_at is None else days_left(self.expires_at, now)
@@ -153,14 +162,15 @@ def _when(at: datetime) -> str:
 def message(item: Expiring, stage: int, now: datetime) -> tuple[str, str]:
     assert item.expires_at is not None
     label = LABELS[item.kind]
+    soon, done, soon_on, done_on = WORDING.get(item.kind, DEFAULT_WORDING)
     suffix = f": {item.name}" if item.name else ""
     if stage == 0:
-        title = f"{label} verlopen{suffix}"
-        state = f"Verlopen op {_when(item.expires_at)}."
+        title = f"{label} {done}{suffix}"
+        state = f"{done_on} {_when(item.expires_at)}."
     else:
         days = max(1, days_left(item.expires_at, now))
-        title = f"{label} verloopt{suffix}"
-        state = f"Verloopt op {_when(item.expires_at)} (nog {days} dag{'en' if days != 1 else ''})."
+        title = f"{label} {soon}{suffix}"
+        state = f"{soon_on} {_when(item.expires_at)} (nog {days} dag{'en' if days != 1 else ''})."
     return title, state + (f"\n{item.detail}" if item.detail else "")
 
 
@@ -424,6 +434,49 @@ async def _vault_marks(db: AsyncSession, user_ids: list[UUID], out: Collected) -
     out.read.add("kluisitem")
 
 
+async def _emergency(db: AsyncSession, settings: Settings, grantor_ids: list[UUID], out: Collected) -> None:
+    """Lopende aanvragen voor noodtoegang tot je kluis (backlog 120): wanneer de vertrouwde persoon er
+    zonder weigeren bij kan. De aanvraag zelf meldt vault_emergency al; hier enkel 1 dag vooraf en
+    als ze open is."""
+    from datetime import timedelta
+
+    from app.models import VaultEmergencyAccess
+
+    if not plugins.is_enabled("noodtoegang", settings):
+        return
+    if grantor_ids:
+        rows = await db.scalars(
+            select(VaultEmergencyAccess).where(
+                VaultEmergencyAccess.grantor_id.in_(grantor_ids),
+                VaultEmergencyAccess.status == "requested",
+                VaultEmergencyAccess.requested_at.is_not(None),
+            )
+        )
+        for r in rows.all():
+            assert r.requested_at is not None
+            takeover = r.access_type == "takeover"
+            what = (
+                "je kluis overnemen (een nieuw master password zetten)" if takeover else "je kluis bekijken"
+            )
+            out.items.append(
+                Expiring(
+                    key=f"noodtoegang-wacht:{r.id}:{int(r.requested_at.timestamp())}",
+                    kind="noodtoegang",
+                    name="",
+                    detail=(
+                        f"Je vertrouwde persoon vroeg noodtoegang op {_when(r.requested_at)}. Zonder "
+                        f"weigeren kan die dan {what}. Weigeren kan in de webkluis (Noodtoegang)."
+                    ),
+                    expires_at=r.requested_at + timedelta(days=r.wait_days),
+                    link="/vault",
+                    stages=(1, 0),
+                    urgent_when_expired=takeover,
+                    quiet_until=r.requested_at + timedelta(hours=2),
+                )
+            )
+    out.read.add("noodtoegang")
+
+
 # --- overzicht (pagina) -------------------------------------------------------------------------
 
 
@@ -443,6 +496,7 @@ async def overview(
         await _authentik(settings, out, authentik_factory, refresh=refresh)
     await _api_keys(db, settings, [user.id], out)
     await _vault_marks(db, [user.id], out)
+    await _emergency(db, settings, [user.id], out)
     far = datetime.max.replace(tzinfo=UTC)
     out.items.sort(key=lambda i: (i.expires_at or far, LABELS[i.kind], i.name))
     marked = await db.scalar(
@@ -525,6 +579,7 @@ KEY_KINDS = {
     "authentik-token": "authentik-token",
     "api-key": "api-sleutel",
     "kluis": "kluisitem",
+    "noodtoegang-wacht": "noodtoegang",
 }
 
 
@@ -558,6 +613,7 @@ async def reminder_round(
         await _authentik(settings, out, authentik_factory, refresh=True)
         await _api_keys(db, settings, admins, out)
         await _vault_marks(db, admins, out)
+        await _emergency(db, settings, admins, out)
         items = {i.key: i for i in out.items if i.remind and i.expires_at is not None}
         rows = {r.key: r for r in (await db.scalars(select(ExpiryReminder))).all()}
         sent = closed = 0
@@ -580,6 +636,9 @@ async def reminder_round(
                     continue
                 row.expires_at = item.expires_at
             if stage is not None and (row.stage is None or stage < row.stage):
+                if item.quiet_until is not None and now < item.quiet_until:
+                    row.stage, row.updated_at = stage, now  # er ging net al een melding over
+                    continue
                 title, body = message(item, stage, now)
                 if await ntfy.problem(
                     settings,
@@ -597,7 +656,7 @@ async def reminder_round(
         for key, row in rows.items():
             if key in items or kind_of_key(key) not in out.read:
                 continue  # nog in de lijst, of de bron kon niet gelezen worden (dan niets besluiten)
-            gone = "Staat niet meer in de lijst (verwijderd, ingetrokken of niet meer in gebruik)."
+            gone = GONE.get(kind_of_key(key) or "", GONE_DEFAULT)
             if row.stage is not None and await ntfy.resolved(settings, key, gone):
                 closed += 1
             await db.delete(row)

@@ -12,7 +12,7 @@ import { loadWebVault, SYNC_KEY } from "./VaultItems";
 
 export interface ExpiryRow {
   key: string;
-  kind: "npm-certificaat" | "authentik-certificaat" | "authentik-token" | "api-sleutel" | "kluisitem";
+  kind: "npm-certificaat" | "authentik-certificaat" | "authentik-token" | "api-sleutel" | "kluisitem" | "noodtoegang";
   label: string;
   name: string;
   detail: string;
@@ -48,8 +48,16 @@ const dateOnly = new Intl.DateTimeFormat("nl-BE", { dateStyle: "medium" });
 function when(row: ExpiryRow): string {
   if (!row.expires_at || row.days_left === null) return "—";
   const day = dateOnly.format(new Date(row.expires_at));
-  if (row.days_left <= 0) return `${day} (verlopen)`;
+  if (row.days_left <= 0) return `${day} (${row.kind === "noodtoegang" ? "open" : "verlopen"})`;
   return `${day} (nog ${row.days_left} dag${row.days_left === 1 ? "" : "en"})`;
+}
+
+/** Noodtoegang verloopt niet maar gaat open: andere woorden bij dezelfde kleuren. */
+function statusOf(row: ExpiryRow): { label: string; tone: "bad" | "warn" | "info" | "good" | "neutral" } {
+  const st = STATUS[row.status];
+  if (row.kind !== "noodtoegang") return st;
+  if (row.status === "verlopen") return { ...st, label: "open" };
+  return { ...st, label: row.status === "dringend" || row.status === "binnenkort" ? "gaat open" : "wacht" };
 }
 
 export function VerloopPage() {
@@ -135,7 +143,7 @@ export function VerloopPage() {
               </thead>
               <tbody>
                 {rows.map((r) => {
-                  const st = STATUS[r.status];
+                  const st = statusOf(r);
                   const name =
                     r.kind === "kluisitem"
                       ? (r.cipher_id && names?.get(r.cipher_id)) || "(kluis vergrendeld)"

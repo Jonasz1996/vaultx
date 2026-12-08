@@ -322,8 +322,12 @@ de audit (`vault.emergency.grant`, `update`, `request`, `approve`, `reject`, `vi
 `revoke`). Reset de
 vertrouwde persoon de eigen kluis (nieuw sleutelpaar), dan zie je *opnieuw bevestigen*.
 
-Anders dan bij Bitwarden: geen e-mails (de meldingen staan in de webkluis), en de Bitwarden-apps
-tonen noodtoegang niet. Overnemen haalt je niet uit gedeelde kluizen: je user key blijft dezelfde,
+Anders dan bij Bitwarden: geen e-mails maar meldingen in de webkluis en, met de plugin
+[Meldingen (ntfy)](ntfy.md), op je gsm: bij de aanvraag, en met de plugin
+[Verloopoverzicht](verloopoverzicht.md) ook 1 dag voor de toegang opengaat en als ze open is
+(dringend bij *overnemen*), met *Opgelost* als je de aanvraag afhandelt. Die herinneringen gaan
+enkel over de kluis van een instantiebeheerder (het ntfy-topic hoort bij de instantie). De
+Bitwarden-apps tonen noodtoegang niet. Overnemen haalt je niet uit gedeelde kluizen: je user key blijft dezelfde,
 dus die blijven gewoon werken.
 
 ## Kluisoverzicht voor beheerders

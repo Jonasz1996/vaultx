@@ -38,9 +38,10 @@ als plugin (aan/uit, niets in de kern als hij uit staat).
 119. [ ] **Delen met vervaldatum via eenmalige link**: Send (#100/#113) heeft vervaldatum en maximaal
      aantal keer openen. Ontbreekt: "eenmalig" als één klik (max 1, daarna weg), een kluisitem rechtstreeks
      delen als Send, en een overzicht van open links.
-120. [ ] **Noodtoegang na X dagen wachten**: bestaat als plugin `noodtoegang` (#102/#114, wachttijd in
+120. [x] **Noodtoegang na X dagen wachten**: bestaat als plugin `noodtoegang` (#102/#114, wachttijd in
      dagen, bekijken of overnemen). Nagaan tegen zijn omschrijving; ontbreekt hoogstens: herinneringen
-     tijdens de wachttijd via het meldingscentrum (punt 121).
+     tijdens de wachttijd via het meldingscentrum (punt 121). *Gedaan in #222: 1 dag vooraf en als de
+     toegang open is, via het verloopoverzicht en ntfy.*
 121. [x] **Verloopoverzicht + meldingscentrum**: certificaten (NPM, #62), API-sleutels (#70), tokens
      (Authentik-API-token, media-token, VaultX Sync-toestellen) en vervaldata in kluisitems (veld
      `vx:verloopt`) op één pagina, met een meldingscentrum in VaultX (lijst + ntfy) dat waarschuwt

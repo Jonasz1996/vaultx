@@ -9,7 +9,7 @@ from sqlalchemy import select, update
 
 from app.core.config import get_settings
 from app.core.db import get_sessionmaker
-from app.models import ApiKey, ExpiryReminder, VaultExpiryMark
+from app.models import ApiKey, ExpiryReminder, VaultEmergencyAccess, VaultExpiryMark
 from app.services import ntfy, verloop
 from app.services.authentik_client import AuthentikClient
 from tests.bw_crypto import new_enrollment
@@ -371,3 +371,62 @@ async def test_dashboard_watcher_leaves_certificates_to_the_overview(
     await _put(admin, {"verloopoverzicht": False})
     await ntfy.watch_round(s)
     assert [m for m in ntfy_box.sent if m["title"] == "Certificaat verloopt"]
+
+
+async def test_emergency_access_reminders_during_the_wait(make_client, ntfy_box, fake_authentik, monkeypatch):
+    """Backlog 120: de aanvraag zelf meldt vault_emergency; daarna 1 dag vooraf en als ze open is, en
+    Opgelost als ze afgehandeld is. Enkel voor een eigenaar die instantiebeheerder is."""
+    from tests.test_vault_emergency import BASE, _grant
+    from tests.test_vault_orgs import _person
+
+    monkeypatch.setattr(ntfy, "REPEAT", timedelta(0))
+    s = get_settings()
+    jonas, jonas_acc, _, _ = await _person(make_client, "jonas", ["vaultx-admins"])
+    bob, _, _, _ = await _person(make_client, "bob", [])
+    row_id, _ = await _grant(jonas, jonas_acc, "bob@example.com", wait_days=2)
+    start = datetime.now(UTC)
+    assert (await bob.post_json(f"{BASE}/{row_id}/request", {})).status_code == 200
+    await ntfy.drain()
+    n = len(ntfy_box.sent)  # "Noodtoegang aangevraagd" van de aanvraag zelf
+
+    async def run(later: timedelta) -> dict:
+        return await verloop.reminder_round(s, authentik_factory=_factory(fake_authentik), now=start + later)
+
+    # Nog 2 dagen: niets extra. Het overzicht van de eigenaar toont wanneer ze opengaat.
+    assert (await run(timedelta(minutes=1)))["sent"] == 0 and len(ntfy_box.sent) == n
+    rows = [i for i in (await jonas.get("/api/v1/verloop")).json()["items"] if i["kind"] == "noodtoegang"]
+    assert rows[0]["days_left"] == 2 and "bekijken" in rows[0]["detail"]
+    # Nog minder dan een dag: herinnering, hoog, zonder naam.
+    assert (await run(timedelta(days=1, hours=6)))["sent"] == 1
+    msg = ntfy_box.sent[-1]
+    assert msg["title"] == "Noodtoegang gaat open" and msg["priority"] == ntfy.HIGH
+    assert "Gaat open op" in msg["message"] and "bob" not in msg["message"]
+    # Wachttijd voorbij: open.
+    assert (await run(timedelta(days=2, hours=1)))["sent"] == 1
+    assert ntfy_box.sent[-1]["title"] == "Noodtoegang is open"
+    assert (await run(timedelta(days=2, hours=2)))["sent"] == 0
+    # Geweigerd: Opgelost.
+    r = await jonas.post_json(f"{BASE}/{row_id}/decision", {"approve": False})
+    assert r.status_code == 200, r.text
+    assert (await run(timedelta(days=2, hours=3)))["resolved"] == 1
+    assert ntfy_box.sent[-1]["title"] == "Opgelost: Noodtoegang is open"
+    assert "afgehandeld" in ntfy_box.sent[-1]["message"]
+
+    # Wachttijd van 1 dag: die stap valt samen met de aanvraag, dus geen dubbele melding.
+    # Overnemen en open = dringend.
+    async with get_sessionmaker()() as db:
+        await db.execute(
+            update(VaultEmergencyAccess)
+            .where(VaultEmergencyAccess.id == row_id)
+            .values(access_type="takeover", wait_days=1)
+        )
+        await db.commit()
+    start = datetime.now(UTC)
+    assert (await bob.post_json(f"{BASE}/{row_id}/request", {})).status_code == 200
+    await ntfy.drain()
+    n = len(ntfy_box.sent)
+    assert (await run(timedelta(minutes=1)))["sent"] == 0 and len(ntfy_box.sent) == n
+    assert (await run(timedelta(days=1, minutes=5)))["sent"] == 1
+    last = ntfy_box.sent[-1]
+    assert last["title"] == "Noodtoegang is open" and last["priority"] == ntfy.URGENT
+    assert "overnemen" in last["message"]
