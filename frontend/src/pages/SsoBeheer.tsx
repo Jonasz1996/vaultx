@@ -5,14 +5,16 @@
 // de server; namen ontsleutelt deze browser.
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import { api } from "../api/client";
-import { useMe } from "../api/hooks";
+import { useMe, usePluginOn } from "../api/hooks";
 import type { Organization } from "../api/types";
 import { Badge, Card, Empty, ErrorBox, Loading, Modal, PageHeader, Stat } from "../components/ui";
 import { formatDate } from "../format";
 import { originKey } from "../vault/appCoverage";
+import { analyze, knownLeaks, problemsOf } from "../vault/health";
+import { ProblemBadges, useSavedLeaks } from "../vault/healthBadges";
 import type { ItemView } from "../vault/items";
 import { useWebVault } from "../vault/webSession";
 import { loadWebVault, SYNC_KEY } from "./VaultItems";
@@ -314,23 +316,34 @@ function AddToCatalog({ row, onDone }: { row: SsoApp; onDone: () => void }) {
   );
 }
 
-function AutofillCell({ row, names }: { row: SsoApp; names: Map<string, ItemView> | null }) {
+/** Zwak, hergebruikt of gelekt wachtwoord van een kluisitem (plugin Wachtwoordgezondheid, backlog 117). */
+type Problems = (cipherId: string | null) => string[];
+
+function AutofillCell({ row, names, problems }: { row: SsoApp; names: Map<string, ItemView> | null; problems: Problems }) {
   const a = row.autofill;
   if (!a.cipher_id) {
     return row.sso ? <span className="muted">—</span> : <Badge tone="warn">niet ingesteld</Badge>;
   }
   if (!a.present) return <Badge tone="bad">kluisitem weg</Badge>;
   const item = names?.get(a.cipher_id);
-  if (!item) return <Badge tone="good">ingesteld</Badge>;
+  if (!item) {
+    return (
+      <>
+        <Badge tone="good">ingesteld</Badge>
+        <ProblemBadges problems={problems(a.cipher_id)} />
+      </>
+    );
+  }
   return (
     <>
       {item.name}
+      <ProblemBadges problems={problems(a.cipher_id)} />
       {item.login.username && <div className="small muted mono">{item.login.username}</div>}
     </>
   );
 }
 
-function BreakglassCell({ row }: { row: SsoApp }) {
+function BreakglassCell({ row, problems }: { row: SsoApp; problems: Problems }) {
   const b = row.breakglass;
   if (!b.cipher_id) return row.sso ? <Badge tone="warn">ontbreekt</Badge> : <span className="muted">—</span>;
   return (
@@ -346,6 +359,7 @@ function BreakglassCell({ row }: { row: SsoApp }) {
         ) : (
           <Badge tone="warn">niet getest</Badge>
         )}
+        {b.present && <ProblemBadges problems={problems(b.cipher_id)} />}
       </div>
     </>
   );
@@ -545,6 +559,13 @@ export function SsoBeheerPage() {
   const d = data.data;
   const unregistered = (d?.detected_plugins ?? []).filter((x) => !x.registered);
   const names = vault.data ? new Map(vault.data.items.map((i) => [i.id, i])) : null;
+  // Gelekt kent de server (enkel ids); zwak en hergebruikt enkel met een ontgrendelde kluis.
+  const healthOn = usePluginOn("wachtwoordgezondheid");
+  const savedLeaks = useSavedLeaks(healthOn);
+  const vaultItems = vault.data?.items;
+  const health = useMemo(() => (vaultItems ? analyze(vaultItems) : null), [vaultItems]);
+  const leaked = useMemo(() => knownLeaks(null, savedLeaks.data, vaultItems), [savedLeaks.data, vaultItems]);
+  const problems: Problems = (id) => (healthOn && id ? problemsOf(id, health, leaked) : []);
   const rows = (d?.items ?? []).filter((r) => showStale || !r.stale);
 
   return (
@@ -670,10 +691,10 @@ export function SsoBeheerPage() {
                         <WorksCell row={r} results={results} onShow={() => setDetails(r)} />
                       </td>
                       <td>
-                        <AutofillCell row={r} names={names} />
+                        <AutofillCell row={r} names={names} problems={problems} />
                       </td>
                       <td>
-                        <BreakglassCell row={r} />
+                        <BreakglassCell row={r} problems={problems} />
                       </td>
                       <td>
                         {r.sso_plugins.length === 0 ? (

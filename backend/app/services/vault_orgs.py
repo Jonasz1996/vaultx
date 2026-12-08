@@ -150,6 +150,24 @@ async def access_for(db: AsyncSession, user_id: UUID) -> Access:
     return out
 
 
+async def visible_cipher_ids(db: AsyncSession, user_id: UUID, ids: set[UUID]) -> set[UUID]:
+    """Welke van deze items de gebruiker ziet en niet in de prullenbak liggen: eigen items en items
+    van gedeelde kluizen. Voor wat de webkluis per item doorgeeft (vervaldata, gelekte wachtwoorden)."""
+    if not ids:
+        return set()
+    own = await db.scalars(
+        select(VaultCipher.id).where(
+            VaultCipher.id.in_(ids), VaultCipher.user_id == user_id, VaultCipher.deleted_at.is_(None)
+        )
+    )
+    allowed = set(own.all())
+    rest = ids - allowed
+    if rest:
+        org_ciphers, _ = await visible_org_ciphers(db, await access_for(db, user_id))
+        allowed |= {c.id for c in org_ciphers if c.id in rest and c.deleted_at is None}
+    return allowed
+
+
 async def visible_org_ciphers(
     db: AsyncSession, access: Access
 ) -> tuple[list[VaultCipher], dict[UUID, list[UUID]]]:

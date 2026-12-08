@@ -47,9 +47,19 @@ import {
   type SyncResponse,
 } from "../vault/items";
 import { download, type KitNote, kitSheet, makeKit } from "../vault/exportKit";
-import { analyze, checkPwned } from "../vault/health";
+import {
+  LEAKS_KEY,
+  analyze,
+  checkPwned,
+  knownLeaks,
+  leakLabel,
+  leakReport,
+  type FreshLeaks,
+  type LeakState,
+} from "../vault/health";
 import { itemForApp } from "../vault/appCoverage";
 import { AppsDialog } from "../vault/appsDialog";
+import { useSavedLeaks } from "../vault/healthBadges";
 import { ROTATE_KINDS, guessKind, rotateBody, withNewPassword, type RotateKind, type RotateOut } from "../vault/rotate";
 import { api } from "../api/client";
 import { useExpiryMarksSync } from "../vault/expiry";
@@ -314,16 +324,34 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
   const folders = useMemo(() => sync.data?.folders ?? [], [sync.data]);
   const orgs = useMemo(() => sync.data?.orgs ?? [], [sync.data]);
   const health = useMemo(() => analyze(items), [items]);
-  const [pwned, setPwned] = useState<Map<string, number> | null>(null);
+  const [fresh, setFresh] = useState<FreshLeaks | null>(null);
   const [pwnedBusy, setPwnedBusy] = useState<string | null>(null);
   const [pwnedError, setPwnedError] = useState<unknown>(null);
+  // Backlog 117: de server onthoudt welke items bij de laatste controle gelekt waren (enkel ids).
+  const leaks = useSavedLeaks(healthOn);
+  const pwned = useMemo(() => knownLeaks(fresh, leaks.data, items), [fresh, leaks.data, items]);
   const runPwned = () => {
     setPwnedError(null);
     setPwnedBusy("0");
+    const at = new Date().toISOString();
     checkPwned(items, undefined, (d, t) => setPwnedBusy(`${d}/${t}`))
-      .then(setPwned, setPwnedError)
+      .then(async (found) => {
+        setFresh({ at, found });
+        // Enkel welke items gelekt zijn; de server meldt een nieuw lek via ntfy.
+        const state = await api.put<LeakState>("/api/v1/password-health/leaks", leakReport(found, health.checked));
+        qc.setQueryData(LEAKS_KEY, state);
+      })
+      .catch(setPwnedError)
       .finally(() => setPwnedBusy(null));
   };
+  // Vanzelf hoogstens eens per dag (de server zegt wanneer), op de achtergrond na het ontgrendelen.
+  const autoChecked = useRef(false);
+  useEffect(() => {
+    if (!healthOn || autoChecked.current || !sync.data || !leaks.data?.due || pwnedBusy !== null) return;
+    autoChecked.current = true;
+    runPwned();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [healthOn, sync.data, leaks.data, pwnedBusy]);
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase();
     return items.filter((i) => {
@@ -605,7 +633,9 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
               <>
                 <p className="muted">
                   Opzoeken bij Have I Been Pwned. Enkel de eerste 5 tekens van de SHA-1-hash gaan naar VaultX en
-                  HIBP; je wachtwoord en de volledige hash verlaten deze browser niet.
+                  HIBP; je wachtwoord en de volledige hash verlaten deze browser niet. Dat gebeurt vanzelf eens per dag
+                  als je kluis open is; VaultX onthoudt enkel welke items gelekt zijn en meldt een nieuw lek via ntfy.
+                  {leaks.data?.checked_at && <> Laatst gecontroleerd: {formatDate(leaks.data.checked_at)}.</>}
                 </p>
                 <button className="btn" disabled={pwnedBusy !== null} onClick={runPwned}>
                   {pwnedBusy !== null
@@ -670,7 +700,7 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
                     <span className="muted small">
                       {subtitle(i)}
                       {filter.kind === "health" && health.reused.has(i.id) && ` · ${health.reused.get(i.id)}× gebruikt`}
-                      {filter.kind === "health" && pwned?.has(i.id) && ` · ${pwned.get(i.id)!.toLocaleString("nl")}× gelekt`}
+                      {filter.kind === "health" && pwned?.has(i.id) && ` · ${leakLabel(pwned.get(i.id))}`}
                     </span>
                   </span>
                 </button>
@@ -754,6 +784,8 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
       {appsOpen && (
         <AppsDialog
           items={items}
+          health={healthOn ? health : undefined}
+          leaks={healthOn ? pwned : null}
           onClose={() => setAppsOpen(false)}
           onCreate={(app) => {
             setAppsOpen(false);

@@ -117,15 +117,38 @@ In de webkluis staat links onder **Gezondheid**:
 - **Zwakke wachtwoorden**: kort, voorspelbaar (`qwerty`, `1234`, een jaartal) of een bekend
   woord. Een ruwe schatting in de browser; VaultX weigert nooit een wachtwoord bij het opslaan.
 - **Dubbele wachtwoorden**: hetzelfde wachtwoord bij meer dan één item.
-- **Gelekte wachtwoorden**: pas na een klik op *Nu controleren*. De browser berekent de SHA-1
-  van elk wachtwoord en stuurt enkel de eerste 5 tekens naar VaultX
-  (`GET /api/v1/password-health/pwned/<5 tekens>`). VaultX haalt bij Have I Been Pwned alle
-  hashes met dat begin op (met opvulling) en de browser zoekt zelf of de rest erin staat
-  (k-anonimiteit). VaultX en HIBP zien dus nooit het wachtwoord of de volledige hash. VaultX
-  onthoudt antwoorden een uur.
+- **Gelekte wachtwoorden**: de browser berekent de SHA-1 van elk wachtwoord en stuurt enkel de
+  eerste 5 tekens naar VaultX (`GET /api/v1/password-health/pwned/<5 tekens>`). VaultX haalt bij
+  Have I Been Pwned alle hashes met dat begin op (met opvulling) en de browser zoekt zelf of de
+  rest erin staat (k-anonimiteit). VaultX en HIBP zien dus nooit het wachtwoord of de volledige
+  hash. VaultX onthoudt antwoorden een uur.
 
-Uitzetten: `VAULTX_HIBP_ENABLED=false` (de knop geeft dan een melding). De server moet
-`api.pwnedpasswords.com` over https kunnen bereiken.
+### Vanzelf controleren, onthouden en melden
+
+- De webkluis controleert **vanzelf hoogstens één keer per dag**, op de achtergrond nadat je de
+  kluis ontgrendelt (de server zegt of de laatste controle ouder is dan 24 uur).
+  *Opnieuw controleren* kan altijd.
+- Na een volledige controle krijgt de server enkel **welke items** gelekt zijn (ids) en hoeveel
+  wachtwoorden gecontroleerd werden: geen wachtwoord, geen hash en geen aantal keer gelekt
+  (`PUT /api/v1/password-health/leaks`, tabellen `vault_leak_marks` en `vault_leak_checks`).
+  Zo blijft *Gelekte wachtwoorden* gevuld na herladen (zonder aantal: *gelekt*), en weet
+  SSO > Overzicht het ook als de kluis dicht is.
+- Een item waarvan je het wachtwoord na de controle wijzigt of dat in de prullenbak staat, telt
+  meteen niet meer mee; de volgende controle ruimt het ook bij de server op.
+- **Melding**: vindt een controle een item dat de vorige keer nog niet gelekt was, dan stuurt
+  VaultX *Gelekt wachtwoord in je kluis* via ntfy (prioriteit 4, enkel het aantal, geen namen),
+  en *Opgelost* als er geen gelekte wachtwoorden meer zijn. Enkel voor de kluis van een
+  instantiebeheerder, zoals de andere meldingen over je eigen kluis
+  ([ntfy.md](ntfy.md)).
+- **Per app**: *Apps controleren…* zet apps met een zwak, hergebruikt of gelekt wachtwoord
+  bovenaan, met een badge per probleem. SSO > Overzicht toont dezelfde badges bij het
+  autofill-account en de noodlogin van elke app (gelekt ook met de kluis dicht; zwak en
+  hergebruikt enkel met een ontgrendelde kluis).
+
+Uitzetten: `VAULTX_HIBP_ENABLED=false` of Integraties > *Have I Been Pwned* (de knop geeft dan
+een melding en de webkluis controleert niet meer vanzelf). De server moet
+`api.pwnedpasswords.com` over https kunnen bereiken. De e2e-tests zetten het uit (`e2e/run.sh`)
+of praten met een nep-HIBP in de browser.
 
 ## Noodkit
 

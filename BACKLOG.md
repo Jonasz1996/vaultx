@@ -28,9 +28,11 @@ als plugin (aan/uit, niets in de kern als hij uit staat).
      `fido2Credentials` van Bitwarden-apps al versleuteld. Ontbreekt: tonen/beheren in de webkluis en
      WebAuthn-aanmelden via de Invuller (navigator.credentials afvangen, ondertekenen met de sleutel uit
      de kluis), eerst voor sites die een passkey in de kluis hebben.
-117. [ ] **Wachtwoordgezondheid**: zwak, hergebruikt en gelekt (HIBP k-anonymity) bestaat al als plugin
+117. [x] **Wachtwoordgezondheid**: zwak, hergebruikt en gelekt (HIBP k-anonymity) bestaat al als plugin
      `wachtwoordgezondheid` (#76). Nagaan tegen zijn omschrijving; ontbreekt hoogstens: overzicht per
-     app uit SSO-beheer en een melding bij een nieuw gelekt wachtwoord.
+     app uit SSO-beheer en een melding bij een nieuw gelekt wachtwoord. *Gedaan in #224: dagelijkse
+     controle na het ontgrendelen, de server onthoudt enkel ids van gelekte items, ntfy bij een nieuw
+     lek (+ Opgelost), badges per app in Apps controleren… en SSO > Overzicht.*
 118. [ ] **SSH-kluis**: SSH-sleutels als items (Bitwarden-type 5 bestaat in de webkluis), te koppelen
      aan een login uit de gewone kluis, plus een SSH-agent zonder sleutels op schijf (agent op het
      toestel die de sleutels uit de ontgrendelde kluis enkel in het geheugen houdt; `SSH_AUTH_SOCK`).

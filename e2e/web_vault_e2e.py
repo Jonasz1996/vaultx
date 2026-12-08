@@ -40,6 +40,19 @@ EMAIL = "jonas@example.com"
 PASSWORD = "webkluis-master-password"
 TOTP_SECRET = "JBSWY3DPEHPK3PXP"
 ATTACHMENT = b"Dit is een geheim bijlagebestand.\n" * 50
+# Nep-Have I Been Pwned (backlog 117): wachtwoord -> aantal keer gelekt. De browser vraagt enkel de
+# eerste 5 tekens van de SHA-1; dit antwoordt zoals de echte range-API.
+LEAKED: dict[str, int] = {"eerste-wachtwoord": 42, "nas-geheim-123": 3}
+
+
+def fake_hibp(route) -> None:
+    prefix = route.request.url.rsplit("/", 1)[-1].upper()
+    lines = ["0000000000000000000000000000000000A:1"]
+    for pw, n in LEAKED.items():
+        digest = hashlib.sha1(pw.encode(), usedforsecurity=False).hexdigest().upper()
+        if digest.startswith(prefix):
+            lines.append(f"{digest[5:]}:{n}")
+    route.fulfill(status=200, content_type="text/plain", body="\r\n".join(lines))
 
 
 class PyClient:
@@ -156,6 +169,8 @@ def main() -> None:
         "VAULTX_NPM_SYNC_INTERVAL_MINUTES": "0",
         "VAULTX_VAULT_ICONS": "false",
         "VAULTX_LOG_LEVEL": "WARNING",
+        # Gelekte wachtwoorden aan; de browser praat met fake_hibp, niet met internet.
+        "VAULTX_HIBP_ENABLED": "true",
     }
     subprocess.run([sys.executable, "-m", "alembic", "downgrade", "base"], cwd=BACKEND, env=env, check=True)
     subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], cwd=BACKEND, env=env, check=True)
@@ -192,6 +207,17 @@ def main() -> None:
                 "console", lambda m: errors.append(m.text) if "Content Security Policy" in m.text else None
             )
             page.on("dialog", lambda d: d.accept())
+            ctx.route("**/api/v1/password-health/pwned/*", fake_hibp)
+            # Wat de webkluis over gelekte wachtwoorden aan de server meldt (enkel ids, backlog 117).
+            leak_puts: list[dict] = []
+            page.on(
+                "request",
+                lambda r: (
+                    leak_puts.append(r.post_data_json)
+                    if r.method == "PUT" and r.url.endswith("/api/v1/password-health/leaks")
+                    else None
+                ),
+            )
 
             step("Inloggen via (nep-)Authentik en kluis activeren")
             fake.next_claims = {
@@ -399,7 +425,49 @@ def main() -> None:
             assert client.dec(kuma["login"]["uris"][0]["uri"], kuma_key) == "http://kuma.lan:3001"
             page.get_by_role("button", name="Apps controleren…").click()
             expect(dialog.get_by_role("region", name="Ontbreekt in je kluis")).to_have_count(0)
+            expect(dialog).to_contain_text("Geen enkele app in je kluis heeft een zwak, hergebruikt")
             dialog.get_by_role("button", name="Sluiten").click()
+
+            step("Gelekte wachtwoorden: vanzelf gecontroleerd na ontgrendelen, onthouden, per app")
+            grafana_id = client.by_name("Grafana")[0]["id"]
+            nas_id = client.by_name("NAS")[0]["id"]
+            # Bij het ontgrendelen stond enkel Grafana in de kluis, met een gelekt wachtwoord.
+            assert leak_puts == [{"items": [grafana_id], "passwords": 1}], leak_puts
+            state = page.request.get(f"{ui}/api/v1/password-health/leaks").json()
+            assert [i["cipher_id"] for i in state["items"]] == [grafana_id], state
+            assert state["checked_at"] and state["due"] is False, state
+            page.locator(".wv-nav button", has_text="Gelekte wachtwoorden").click()
+            expect(page.get_by_text(re.compile("Laatst gecontroleerd"))).to_be_visible()
+            # Het wachtwoord van Grafana is daarna gewijzigd: dat telt niet meer als gelekt.
+            expect(page.get_by_text("Niets gevonden: goed zo.")).to_be_visible()
+            LEAKED[new_pw] = 7
+            with page.expect_response(
+                lambda r: r.request.method == "PUT" and r.url.endswith("/api/v1/password-health/leaks")
+            ) as answer:
+                page.get_by_role("button", name=re.compile("^Opnieuw controleren")).click()
+            sent = answer.value.request.post_data_json
+            assert set(sent) == {"items", "passwords"} and sent["passwords"] == 2, sent
+            assert set(sent["items"]) == {grafana_id, nas_id}, sent
+            out = answer.value.json()
+            assert out["new"] == 1 and out["resolved"] == 0, out
+            since = {i["cipher_id"]: i["since"] for i in out["items"]}
+            assert since[grafana_id] < since[nas_id], since
+            listed = page.locator(".wv-items button")
+            expect(listed.filter(has_text="NAS")).to_contain_text("3× gelekt", timeout=30_000)
+            expect(listed.filter(has_text="Grafana")).to_contain_text("7× gelekt")
+            expect(page.locator(".wv-items .wv-row")).to_have_count(2)
+            a11y_check(page, "webkluis: gelekte wachtwoorden")
+            shot(page, "04b-gelekte-wachtwoorden")
+            page.get_by_role("button", name="Apps controleren…").click()
+            in_vault = dialog.get_by_role("region", name="In je kluis", exact=True)
+            expect(in_vault.locator(".wv-app-row").first).to_contain_text("Grafana")
+            expect(in_vault.locator(".wv-app-row", has_text="Grafana")).to_contain_text("gelekt")
+            expect(in_vault.locator(".wv-app-row", has_text="Uptime Kuma")).not_to_contain_text("gelekt")
+            expect(dialog).to_contain_text("1 van de 2 apps in je kluis heeft een zwak, hergebruikt")
+            a11y_check(page, "webkluis: apps met een gelekt wachtwoord")
+            shot(page, "04c-apps-gelekt")
+            dialog.get_by_role("button", name="Sluiten").click()
+            page.locator(".wv-nav button", has_text="Alle items").click()
 
             step("Sneltoetsen en kopiëren vanuit de lijst")
             ctx.grant_permissions(["clipboard-read", "clipboard-write"], origin=ui)
@@ -482,6 +550,17 @@ def main() -> None:
             expect(card.locator("p", has_text="zonder adres")).to_contain_text("Zonder adres")
             expect(card.locator("p", has_text="enkel http")).to_contain_text("Router")
             shot(page, "06-invuller-inzicht", card)
+
+            step("Na herladen: VaultX onthield welke items gelekt zijn, zonder nieuwe controle")
+            page.get_by_role("link", name="Items", exact=True).click()
+            page.locator(".wv-nav button", has_text="Gelekte wachtwoorden").click()
+            for name in ("NAS", "Grafana"):
+                row = page.locator(".wv-items button", has_text=name)
+                expect(row).to_contain_text("gelekt", timeout=30_000)
+                expect(row).not_to_contain_text("×")
+            expect(page.locator(".wv-items .wv-row")).to_have_count(2)
+            assert len(leak_puts) == 2, leak_puts
+            page.get_by_role("link", name="Apps, apparaten en beveiliging").click()
 
             step("Tweestapsverificatie aan: de webkluis vraagt de code bij ontgrendelen")
             card = page.locator(".card", has=page.get_by_role("heading", name="Tweestapsverificatie"))

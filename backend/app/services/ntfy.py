@@ -34,7 +34,7 @@ import hashlib
 import logging
 import re
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Coroutine
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -467,6 +467,19 @@ def later(
         )
     except Exception as exc:  # noqa: BLE001
         log.warning("ntfy-melding '%s' overgeslagen: %s", title[:80], type(exc).__name__)
+        return
+    _tasks.add(task)
+    task.add_done_callback(_tasks.discard)
+
+
+def in_background(work: Coroutine[Any, Any, Any]) -> None:
+    """Een :func:`problem` of :func:`resolved` op de achtergrond, voor code in een request: de
+    request wacht nooit op ntfy. Gooit nooit."""
+    try:
+        task = asyncio.get_running_loop().create_task(work)
+    except Exception as exc:  # noqa: BLE001
+        work.close()
+        log.warning("ntfy-melding overgeslagen: %s", type(exc).__name__)
         return
     _tasks.add(task)
     task.add_done_callback(_tasks.discard)

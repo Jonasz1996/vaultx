@@ -31,7 +31,7 @@ uitzet bij *Instellingen > Plugins* (menu *Plugins*, enkel voor instantiebeheerd
 | `gedeelde-kluizen` | Gedeelde kluizen | Kluizen delen met je organisatie zoals Bitwarden-organisaties (collecties, rechten per persoon of team). Uit = de Bitwarden-apps en de webkluis zien enkel je eigen items; niets wordt gewist. |  |  |  |
 | `sends` | Send | Tekst, bestanden en kluisitems veilig delen met een link, ook eenmalig (ook vanuit de Bitwarden-apps). |  |  |  |
 | `noodtoegang` | Noodtoegang | Een vertrouwde persoon krijgt na een wachttijd toegang tot je kluis. |  |  |  |
-| `wachtwoordgezondheid` | Wachtwoordgezondheid | Zwakke, hergebruikte en gelekte wachtwoorden (Have I Been Pwned met k-anonimiteit). |  |  | `VAULTX_HIBP_ENABLED`, Integraties: *hibp* |
+| `wachtwoordgezondheid` | Wachtwoordgezondheid | Zwakke, hergebruikte en gelekte wachtwoorden (Have I Been Pwned met k-anonimiteit), dagelijks gecontroleerd, per app en met een melding bij een nieuw lek. |  |  | `VAULTX_HIBP_ENABLED`, Integraties: *hibp* |
 | `rotatie` | Wachtwoorden roteren | Wachtwoorden vervangen via de API van de app (Proxmox, NPM, OPNsense). |  |  |  |
 | `notities` | Notities | Versleutelde notities zoals Obsidian: links, backlinks, grafiek, canvas, taken, bijlagen. |  |  | `VAULTX_VAULT_NOTE_FILE_MAX_MB`, `VAULTX_VAULT_NOTE_STORAGE_MB` |
 | `obsidian-sync` | Obsidian (VaultX Sync) | De Obsidian-plugin VaultX Sync downloaden en je notities end-to-end versleuteld synchroniseren met een Obsidian-kluis. Uit = de notitie-API aanvaardt geen tokens van VaultX Sync meer. | `notities` |  | `VAULTX_NOTES_SYNC_RATE_PER_MINUTE` |

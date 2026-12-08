@@ -25,7 +25,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "e2e"))
 
 from notes_e2e import BACKEND, DB, FRONTEND, free_port, step, wait_http  # noqa: E402
-from web_vault_e2e import EMAIL, PASSWORD, PyClient  # noqa: E402
+from web_vault_e2e import EMAIL, PASSWORD, PyClient, fake_hibp  # noqa: E402
 
 CSRF = {"X-VaultX-CSRF": "1"}
 
@@ -64,6 +64,8 @@ def main() -> None:
         "VAULTX_NPM_SYNC_INTERVAL_MINUTES": "0",
         "VAULTX_VAULT_ICONS": "false",
         "VAULTX_LOG_LEVEL": "WARNING",
+        # Gelekte wachtwoorden aan; de browser praat met fake_hibp, niet met internet.
+        "VAULTX_HIBP_ENABLED": "true",
     }
     subprocess.run([sys.executable, "-m", "alembic", "downgrade", "base"], cwd=BACKEND, env=env, check=True)
     subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], cwd=BACKEND, env=env, check=True)
@@ -94,6 +96,7 @@ def main() -> None:
             browser = pw.chromium.launch()
             errors: list[str] = []
             ctx = browser.new_context(viewport={"width": 1400, "height": 1000}, locale="nl-BE")
+            ctx.route("**/api/v1/password-health/pwned/*", fake_hibp)
             page = ctx.new_page()
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.on(
@@ -193,6 +196,19 @@ def main() -> None:
             shot(page, "03-dry-run", dialog)
             dialog.get_by_role("button", name="Sluiten").click()
             expect(rows.filter(has_text="Proxmox")).to_contain_text("getest")
+
+            step("SSO > Overzicht: een gelekt wachtwoord van de noodlogin valt op, ook met de kluis dicht")
+            # Zoals na een controle in de webkluis die dit item gelekt vond: de server krijgt enkel het id.
+            body = {"items": [item["id"]], "passwords": 1}
+            r = page.request.put(f"{ui}/api/v1/password-health/leaks", data=body, headers=CSRF)
+            assert r.ok, r.text()
+            page.goto(f"{ui}/sso")
+            proxmox = page.locator("tbody tr", has_text="Proxmox")
+            expect(proxmox).to_contain_text("breakglass@pve", timeout=30_000)
+            expect(proxmox.locator(".badge", has_text="gelekt")).to_be_visible()
+            opnsense = page.locator("tbody tr", has_text="OPNsense")
+            expect(opnsense.locator(".badge", has_text="gelekt")).to_have_count(0)
+            shot(page, "04-overzicht-gelekt")
 
             assert not errors, errors
             browser.close()

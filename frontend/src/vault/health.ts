@@ -123,3 +123,66 @@ export async function checkPwned(
   }
   return out;
 }
+
+// --- Gelekte wachtwoorden onthouden (backlog 117) ---------------------------------------------
+
+/** Wat VaultX van de laatste volledige controle weet: enkel welke items, niet hoe vaak. */
+export interface LeakState {
+  checked_at: string | null;
+  passwords: number;
+  /** HIBP aan (Integraties)? Uit: niet vanzelf controleren. */
+  enabled: boolean;
+  /** Langer dan een dag geleden (of nooit), en HIBP aan: de webkluis controleert dan vanzelf. */
+  due: boolean;
+  items: { cipher_id: string; since: string }[];
+}
+
+export const LEAKS_KEY = ["webvault", "leaks"];
+
+/** De ids van gelekte items voor de server: geen wachtwoord, geen hash, geen aantal. */
+export function leakReport(found: Map<string, number>, checked: number): { items: string[]; passwords: number } {
+  return { items: [...found.keys()], passwords: checked };
+}
+
+/** Een controle in deze browser: wanneer, en item-id -> aantal keer gelekt. */
+export interface FreshLeaks {
+  at: string;
+  found: Map<string, number>;
+}
+
+/**
+ * Gelekt-stand om te tonen: een verse controle (met aantallen) of wat de server onthield (aantal 0 =
+ * onbekend). Een item in de prullenbak, of waarvan het wachtwoord na die controle wijzigde, telt niet
+ * meer mee; de volgende controle ruimt het ook bij de server op.
+ */
+export function knownLeaks(
+  fresh: FreshLeaks | null,
+  saved: LeakState | undefined,
+  items: ItemView[] = [],
+): Map<string, number> | null {
+  const base = fresh ?? (saved?.checked_at ? { at: saved.checked_at, found: new Map(saved.items.map((i) => [i.cipher_id, 0])) } : null);
+  if (!base) return null;
+  const at = Date.parse(base.at);
+  const still = new Set(
+    items
+      .filter((i) => !i.deletedDate && !(i.login?.passwordRevisionDate && Date.parse(i.login.passwordRevisionDate) > at))
+      .map((i) => i.id),
+  );
+  // Nog geen items (kluis laadt): toon wat bekend is.
+  if (items.length === 0 || [...base.found.keys()].every((id) => still.has(id))) return base.found;
+  return new Map([...base.found].filter(([id]) => still.has(id)));
+}
+
+/** "12× gelekt", of "gelekt" als enkel bekend is dat het gelekt is. */
+export function leakLabel(count: number | undefined): string {
+  return count ? `${count.toLocaleString("nl")}× gelekt` : "gelekt";
+}
+
+/** Wat er mis is met het wachtwoord van dit item (overzicht per app). Kluis dicht (geen rapport): enkel gelekt. */
+export function problemsOf(id: string, health: HealthReport | null, leaks: Map<string, number> | null): string[] {
+  const out: string[] = [];
+  if (leaks?.has(id)) out.push("gelekt");
+  if (health?.weak.has(id)) out.push("zwak");
+  if (health?.reused.has(id)) out.push("hergebruikt");
+  return out;
+}

@@ -516,7 +516,7 @@ async def set_marks(db: AsyncSession, user_id: UUID, marks: list[tuple[UUID, dat
     """De vervaldata van de kluisitems van deze gebruiker vervangen door wat de webkluis doorgeeft.
     Enkel items die de gebruiker ziet (eigen items en items van gedeelde kluizen) tellen; per item de
     vroegste datum."""
-    from app.services.vault_orgs import access_for, visible_org_ciphers
+    from app.services.vault_orgs import visible_cipher_ids
 
     wanted: dict[UUID, tuple[date, str]] = {}
     for cipher_id, expires_on, source in marks[:MAX_MARKS]:
@@ -525,20 +525,7 @@ async def set_marks(db: AsyncSession, user_id: UUID, marks: list[tuple[UUID, dat
         old = wanted.get(cipher_id)
         if old is None or expires_on < old[0]:
             wanted[cipher_id] = (expires_on, source)
-    allowed: set[UUID] = set()
-    if wanted:
-        own = await db.scalars(
-            select(VaultCipher.id).where(
-                VaultCipher.id.in_(wanted.keys()),
-                VaultCipher.user_id == user_id,
-                VaultCipher.deleted_at.is_(None),
-            )
-        )
-        allowed = set(own.all())
-        rest = set(wanted) - allowed
-        if rest:
-            org_ciphers, _ = await visible_org_ciphers(db, await access_for(db, user_id))
-            allowed |= {c.id for c in org_ciphers if c.id in rest and c.deleted_at is None}
+    allowed = await visible_cipher_ids(db, user_id, set(wanted))
     gone = delete(VaultExpiryMark).where(VaultExpiryMark.user_id == user_id)
     if allowed:
         gone = gone.where(VaultExpiryMark.cipher_id.not_in(allowed))
