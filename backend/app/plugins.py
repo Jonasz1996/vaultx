@@ -322,6 +322,16 @@ PLUGINS: tuple[Plugin, ...] = (
         requires=("notities",),
     ),
     Plugin(
+        "kanban",
+        "Obsidian Kanban",
+        "Kanban-borden uit Obsidian (een notitie met kanban-plugin in de eigenschappen) tonen in Notities "
+        "als bord: kaarten verslepen, afvinken, toevoegen, bewerken en archiveren. VaultX schrijft dezelfde "
+        "Markdown terug als de Kanban-plugin, zodat Obsidian het bord ongewijzigd opent. Uit = je ziet de "
+        "Markdown, zoals in Obsidian zonder de plugin.",
+        "kennis",
+        requires=("notities",),
+    ),
+    Plugin(
         "links",
         "Links",
         "Bladwijzers en archief zoals Linkwarden (collecties, tags, leesbare versie, import).",

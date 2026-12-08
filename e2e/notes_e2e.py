@@ -564,17 +564,82 @@ def main() -> None:
             open_note(page, "Grafana runbook")
             expect(page.locator(".backlinks")).to_contain_text("Infra-overzicht")
 
+            step("Kanban-bord zoals Obsidian: toevoegen, verslepen, toetsenbord en archief (backlog 191)")
+            page.locator("button[aria-label=Meer]").click()
+            page.get_by_role("button", name="Nieuw Kanban-bord").click()
+            title = page.locator(".note-title")
+            expect(title).to_be_focused()
+            title.fill("Sprintbord")
+            title.press("Enter")
+            # Het bord laadt apart (import()), pas als een notitie een bord is.
+            lanes = page.locator(".kanban-lane")
+            expect(lanes.locator("h2")).to_have_text(["Te doen", "Bezig", "Klaar"], timeout=10_000)
+            page.get_by_role("button", name="+ Kaart toevoegen aan Te doen").click()
+            new_card = page.get_by_role("textbox", name="Nieuwe kaart in Te doen")
+            new_card.fill("Back-up testen")
+            new_card.press("Enter")
+            new_card.fill("Certificaat vernieuwen, zie [[Grafana runbook]]")
+            new_card.press("Enter")
+            new_card.press("Escape")
+            todo = lanes.nth(0).locator(".kanban-card")
+            expect(todo).to_have_count(2)
+            # Verslepen naar Klaar, een kolom met **Complete**: de kaart wordt afgevinkt.
+            c = todo.first.bounding_box()
+            d = lanes.nth(2).locator(".kanban-cards").bounding_box()
+            page.mouse.move(c["x"] + c["width"] / 2, c["y"] + c["height"] / 2)
+            page.mouse.down()
+            page.mouse.move(d["x"] + d["width"] / 2, d["y"] + 8, steps=12)
+            expect(page.locator(".kanban-ghost")).to_be_visible()
+            page.mouse.up()
+            done_cards = lanes.nth(2).locator(".kanban-card")
+            expect(done_cards).to_have_count(1)
+            expect(done_cards.first).to_contain_text("Back-up testen")
+            expect(done_cards.first.locator("input.kanban-check")).to_be_checked()
+            # Toetsenbord: Alt+pijl rechts verplaatst, de focus volgt de kaart, spatie vinkt af.
+            todo.first.focus()
+            page.keyboard.press("Alt+ArrowRight")
+            busy = lanes.nth(1).locator(".kanban-card")
+            expect(busy).to_have_count(1)
+            expect(busy.first).to_be_focused()
+            expect(page.locator(".kanban [aria-live]")).to_contain_text("staat nu in Bezig, plaats 1 van 1")
+            page.keyboard.press(" ")
+            expect(busy.first.locator("input.kanban-check")).to_be_checked()
+            saved(page)
+            shot(page, "10-kanban")
+            a11y_check(page, "notities (kanban-bord)")
+            # Dezelfde Markdown als de Kanban-plugin van Obsidian schrijft.
+            page.get_by_role("button", name="Naast elkaar").click()
+            value = page.locator("textarea.editor").input_value()
+            head = "---\n\nkanban-plugin: board\n\n---\n\n## Te doen\n\n\n\n## Bezig\n\n"
+            assert value.startswith(head), value
+            busy_md = "## Bezig\n\n- [x] Certificaat vernieuwen, zie [[Grafana runbook]]\n\n\n## Klaar"
+            assert busy_md in value, value
+            assert "## Klaar\n\n**Complete**\n- [x] Back-up testen\n" in value, value
+            # Archiveren via het menu van de kaart.
+            page.get_by_role("button", name="Bord", exact=True).click()
+            page.get_by_role("button", name="Acties voor Back-up testen").click()
+            page.get_by_role("button", name="Archiveren").click()
+            expect(page.locator(".kanban-archive summary")).to_have_text("Archief (1)")
+            expect(done_cards).to_have_count(0)
+            saved(page)
+            # Een link op een kaart opent de notitie.
+            busy.first.locator("a.wikilink").click()
+            expect(page.locator(".note-title")).to_have_value("Grafana runbook")
+            value = body_of(page, "Sprintbord")
+            assert "\n***\n\n## Archive\n\n- [x] Back-up testen" in value, value
+
             step("Server ziet enkel versleutelde tekst")
             notes = page.request.get(f"{ui}/api/v1/me/notes").json()
-            assert len(notes) == 7 and all(n["content"].startswith("2.") for n in notes), notes
+            assert len(notes) == 8 and all(n["content"].startswith("2.") for n in notes), notes
             dsn = DB.replace("postgresql+psycopg://", "postgresql://")
             with psycopg.connect(dsn) as conn:
                 rows = conn.execute(
                     "SELECT content FROM vault_notes UNION ALL SELECT content FROM vault_note_versions"
                 ).fetchall()
             assert rows
+            plains = ("Proxmox", "Grafana", "geheim-wifi", "Welkom", "infra", "Certificaten", "Sprintbord")
             for (content,) in rows:
-                for plain in ("Proxmox", "Grafana", "geheim-wifi", "Welkom", "infra", "Certificaten"):
+                for plain in (*plains, "kanban"):
                     assert plain not in content, f"klare tekst '{plain}' in de database"
             print(f"    {len(rows)} versleutelde blobs in de database, geen klare tekst")
             with psycopg.connect(dsn) as conn:
@@ -590,10 +655,13 @@ def main() -> None:
             expect(page.get_by_role("heading", name="Kluis ontgrendelen")).to_be_visible()
             page.locator("input[type=password]").fill(PASSWORD)
             page.get_by_role("button", name="Ontgrendelen").click()
-            expect(page.locator(".tree .tree-item")).to_have_count(8, timeout=30_000)
+            expect(page.locator(".tree .tree-item")).to_have_count(9, timeout=30_000)
             open_note(page, "Infra-overzicht")
             expect(page.locator(".canvas-node")).to_have_count(2)
             expect(page.locator(".canvas-edge")).to_have_count(1)
+            open_note(page, "Sprintbord")
+            expect(page.locator(".kanban-lane h2")).to_have_count(3, timeout=10_000)
+            expect(page.locator(".kanban-archive summary")).to_have_text("Archief (1)")
             open_note(page, "Wifi thuis")
             page.get_by_role("button", name="Lezen").click()
             expect(page.locator(".preview .secret")).to_have_text("geheim-wifi")

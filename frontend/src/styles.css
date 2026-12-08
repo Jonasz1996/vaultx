@@ -511,6 +511,45 @@ details.callout summary { color: inherit; }
 .md-toolbar .canvas-swatch[class*="canvas-c"] { background: var(--cc); border-color: var(--cc); }
 .canvas-icon { color: var(--muted); }
 
+/* Kanban-borden in Notities (backlog 191) */
+.kanban { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+.kanban-help { margin: 0; }
+.kanban-lanes { flex: 1; min-height: 0; display: flex; align-items: flex-start; gap: 12px; overflow-x: auto; overflow-y: hidden; padding-bottom: 8px; }
+.kanban-lane { flex: 0 0 var(--kanban-lane, 272px); max-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 8px; }
+.kanban-lane.drop { border-color: var(--primary); }
+.kanban-lane-head { display: flex; align-items: baseline; gap: 8px; padding: 2px 4px 4px; }
+.kanban-lane-head h2 { flex: 1; margin: 0; font-size: 14px; overflow-wrap: anywhere; }
+.kanban-count { font-size: 12px; font-weight: 600; color: var(--muted); }
+.kanban-count.over { color: var(--bad-fg); }
+.kanban-complete { font-weight: 700; color: var(--good-fg); }
+.kanban-cards { list-style: none; margin: 0; padding: 6px 2px 2px; min-height: 12px; overflow-y: auto; }
+.kanban-card { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 6px; padding: 8px 4px 8px 10px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow); cursor: grab; user-select: none; outline: none; }
+.kanban-card + .kanban-card { margin-top: 8px; }
+.kanban-card:hover { border-color: color-mix(in srgb, var(--primary) 45%, var(--border)); }
+.kanban-card:focus-visible { box-shadow: 0 0 0 2px var(--primary); }
+.kanban-card.dragging { opacity: 0.4; }
+.kanban-card.done .kanban-card-body { color: var(--muted); }
+.kanban-card.drop-before::before { content: ""; position: absolute; left: 4px; right: 4px; top: -6px; height: 3px; border-radius: 2px; background: var(--primary); }
+.kanban-cards.drop-end::after { content: ""; display: block; height: 3px; margin-top: 4px; border-radius: 2px; background: var(--primary); }
+.kanban-check { margin: 3px 0 0; }
+.kanban-card-body { font-size: 14px; overflow-wrap: anywhere; }
+.kanban-card-body > :first-child, .kanban-archive .md > :first-child { margin-top: 0; }
+.kanban-card-body > :last-child, .kanban-archive .md > :last-child { margin-bottom: 0; }
+.kanban-card-body img, .kanban-card-body a, .kanban-ghost img { -webkit-user-drag: none; }
+.kanban-card-menu > .btn { padding: 0 6px; min-height: 0; line-height: 1.5; }
+.kanban-card-menu .menu { min-width: 200px; }
+.kanban-editor { grid-column: 1 / -1; width: 100%; box-sizing: border-box; font: inherit; font-size: 14px; resize: vertical; padding: 6px 8px; border: 1px solid var(--primary); border-radius: 6px; background: var(--surface); color: var(--text); user-select: text; }
+.kanban-add { justify-content: flex-start; margin-top: 6px; color: var(--muted); }
+.kanban-new { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.kanban-ghost { position: fixed; z-index: 50; pointer-events: none; box-sizing: border-box; padding: 8px 10px; font-size: 14px; background: var(--surface); border: 1px solid var(--primary); border-radius: 8px; box-shadow: 0 12px 28px rgba(16, 24, 40, 0.25); transform: rotate(2deg); opacity: 0.95; }
+.kanban-ghost > :first-child { margin-top: 0; }
+.kanban-ghost > :last-child { margin-bottom: 0; }
+.kanban-archive { flex: 0 0 auto; }
+.kanban-archive summary { cursor: pointer; font-weight: 600; }
+.kanban-archive ul { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 30vh; overflow: auto; }
+.kanban-archive li { padding: 6px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); font-size: 14px; }
+.kanban-archive li.done { color: var(--muted); }
+
 /* Loginpagina met wachtwoordformulier (fase 8) */
 .login-form { width: 100%; text-align: left; }
 .login-divider { width: 100%; display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; }

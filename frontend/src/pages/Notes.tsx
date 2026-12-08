@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { api } from "../api/client";
 import { usePluginOn } from "../api/hooks";
@@ -27,6 +27,7 @@ import {
   isoDate,
   notePath,
   isCanvas,
+  isKanban,
   renameInDoc,
   slug,
   splitFrontmatter,
@@ -58,6 +59,9 @@ import { allTasks, appendTask, locateTask, parseTaskRef, runQuery, taskLine, tog
 import { TasksView } from "../notes/TasksView";
 import { ObsidianDialog } from "../notes/ObsidianDialog";
 import type { UserKey } from "../vault/crypto";
+
+// Het Kanban-bord laadt pas als een notitie een bord is (plugin Kanban, backlog 191).
+const KanbanBoard = lazy(() => import("../notes/Kanban"));
 
 type Mode = "edit" | "split" | "read";
 type View = "note" | "graph" | "trash" | "tasks";
@@ -142,6 +146,29 @@ Een pincode of herstelcode? Zet ze tussen dubbele strepen: ||1234-5678||. Ze bli
 %%Dit is commentaar: je ziet het alleen tijdens het bewerken.%%
 `;
 
+/** Een nieuw bord zoals de Kanban-plugin het schrijft: drie kolommen, Klaar vinkt af. */
+const KANBAN_NEW = `---
+
+kanban-plugin: board
+
+---
+
+## Te doen
+
+
+
+## Bezig
+
+
+
+## Klaar
+
+**Complete**
+
+
+
+`;
+
 const DAILY_DEFAULT = `# {{date}}
 
 ## Taken
@@ -169,6 +196,9 @@ function Workspace({ userKey }: { userKey: UserKey }) {
   const obsidianOn = usePluginOn("obsidian-sync");
   const dataviewOn = usePluginOn("dataview");
   const basesOn = usePluginOn("bases");
+  const kanbanOn = usePluginOn("kanban");
+  // Een bord toont als bord, tenzij je voor deze notitie Bewerken, Naast elkaar of Lezen koos.
+  const [markdownOf, setMarkdownOf] = useState<string | null>(null);
   // De Bases-engine laadt pas als een notitie een base toont: Notities zelf blijft even klein.
   const [basesEngine, setBasesEngine] = useState<BasesEngine | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -360,6 +390,17 @@ function Workspace({ userKey }: { userKey: UserKey }) {
     run(async () => {
       await createNote("Naamloos");
       setMode(mode === "read" ? "split" : mode);
+      setTimeout(() => {
+        const t = document.querySelector<HTMLInputElement>(".note-title");
+        t?.focus();
+        t?.select();
+      }, 50);
+    });
+
+  const newBoard = () =>
+    run(async () => {
+      setMenu(false);
+      await createNote("Naamloos bord", undefined, KANBAN_NEW);
       setTimeout(() => {
         const t = document.querySelector<HTMLInputElement>(".note-title");
         t?.focus();
@@ -561,7 +602,8 @@ function Workspace({ userKey }: { userKey: UserKey }) {
         setSwitcher(true);
       } else if (mod && e.key === "e" && current) {
         e.preventDefault();
-        setMode(mode === "read" ? "split" : "read");
+        if (showBoard) setMarkdownOf(current.id);
+        else setMode(mode === "read" ? "split" : "read");
       } else if (mod && e.key === "s") {
         e.preventDefault();
         void flush();
@@ -622,10 +664,21 @@ function Workspace({ userKey }: { userKey: UserKey }) {
     });
 
   // self: `this` in een base is de open notitie.
+  const selfCtx = useMemo(() => (currentId ? { ...ctx, self: currentId } : ctx), [ctx, currentId]);
+  const isBoard = kanbanOn && !!draft && !isCanvas(draft) && isKanban(draft.body);
+  const showBoard = isBoard && markdownOf !== currentId;
   const rendered = useMemo(
-    () => (draft && !isCanvas(draft) ? renderNote(draft.body, currentId ? { ...ctx, self: currentId } : ctx) : null),
-    [draft, ctx, currentId],
+    () => (draft && !isCanvas(draft) && !showBoard ? renderNote(draft.body, selfCtx) : null),
+    [draft, selfCtx, showBoard],
   );
+
+  /** Van het bord naar de Markdown, met de cursor op een kaart. */
+  const showLine = (line: number) => {
+    if (!current) return;
+    setMarkdownOf(current.id);
+    if (mode === "read") setMode("split");
+    setTimeout(() => editor.current?.scrollToLine(line), 50);
+  };
   const previewRef = useRef<HTMLDivElement>(null);
 
   const scrollToHeading = useCallback((s: string) => {
@@ -732,6 +785,11 @@ function Workspace({ userKey }: { userKey: UserKey }) {
                 <button className="menu-item" onClick={newCanvas}>
                   Nieuw canvas
                 </button>
+                {kanbanOn && (
+                  <button className="menu-item" onClick={newBoard}>
+                    Nieuw Kanban-bord
+                  </button>
+                )}
                 <label className="menu-item">
                   Markdown-bestanden importeren
                   <input type="file" accept=".md,.markdown,.txt,.canvas" multiple hidden onChange={(e) => startImport(e.target.files)} />
@@ -879,8 +937,20 @@ function Workspace({ userKey }: { userKey: UserKey }) {
                 </span>
                 <div className="note-actions">
                   {!isCanvas(draft) && <div className="seg" role="group" aria-label="Weergave">
+                    {isBoard && (
+                      <button className={showBoard ? "active" : undefined} onClick={() => setMarkdownOf(null)}>
+                        Bord
+                      </button>
+                    )}
                     {(["edit", "split", "read"] as Mode[]).map((m) => (
-                      <button key={m} className={mode === m ? "active" : undefined} onClick={() => setMode(m)}>
+                      <button
+                        key={m}
+                        className={!showBoard && mode === m ? "active" : undefined}
+                        onClick={() => {
+                          setMode(m);
+                          if (isBoard) setMarkdownOf(current.id);
+                        }}
+                      >
                         {{ edit: "Bewerken", split: "Naast elkaar", read: "Lezen" }[m]}
                       </button>
                     ))}
@@ -935,6 +1005,17 @@ function Workspace({ userKey }: { userKey: UserKey }) {
                 onContentClick={onPreviewClick}
                 onOpen={openNote}
               />
+            ) : showBoard ? (
+              <Suspense fallback={<Loading />}>
+                <KanbanBoard
+                  key={current.id}
+                  body={draft.body}
+                  ctx={selfCtx}
+                  onChange={(body) => edit({ body })}
+                  onContentClick={onPreviewClick}
+                  onMarkdown={showLine}
+                />
+              </Suspense>
             ) : (<>
             {mode !== "read" && (
               <div className="md-toolbar">
@@ -1029,7 +1110,9 @@ function Workspace({ userKey }: { userKey: UserKey }) {
           note={current}
           draft={draft}
           onOpen={openNote}
-          onHeading={(h: Heading) => (mode === "read" ? scrollToHeading(slug(h.text)) : editor.current?.scrollToLine(h.line))}
+          onHeading={(h: Heading) =>
+            showBoard ? showLine(h.line) : mode === "read" ? scrollToHeading(slug(h.text)) : editor.current?.scrollToLine(h.line)
+          }
           onLinkMention={linkMention}
           onTag={(t) => setQuery(`#${t}`)}
         />
