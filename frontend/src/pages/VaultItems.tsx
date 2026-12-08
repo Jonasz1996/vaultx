@@ -69,6 +69,7 @@ import { getAssertion, webAuthnSupported } from "../webauthn";
 import { EmergencyBanner, EmergencyDialog } from "../vault/emergency";
 import { SendsDialog } from "../vault/sendsDialog";
 import { ShareItemDialog } from "../vault/shareItemDialog";
+import { SshKeyEditor, SshLinks, isSshLinkField } from "../vault/sshItem";
 import { SHORTCUT_HELP, isTyping, shortcutFor, step } from "../vault/shortcuts";
 import { PendingMembersBanner, SharedVaultsDialog } from "../vault/sharedVaults";
 import { useMe, usePluginOn } from "../api/hooks";
@@ -751,6 +752,7 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
             initial={editing}
             folders={folders}
             orgs={orgs}
+            items={items}
             userKey={userKey}
             onCancel={() => setEditing(null)}
             onSaved={(id) => {
@@ -764,9 +766,11 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
             item={selected}
             folders={folders}
             orgs={orgs}
+            items={items}
             userKey={userKey}
             onEdit={() => setEditing(selected)}
             onGone={() => setSelectedId(null)}
+            onOpen={(id) => setSelectedId(id)}
           />
         ) : (
           <div className="wv-placeholder muted">Kies een item, of maak een nieuw item aan.</div>
@@ -1253,6 +1257,8 @@ function RotateDialog({ item, userKey, onClose }: { item: ItemView; userKey: Use
 
 function NewItemMenu({ onPick }: { onPick: (t: CipherType) => void }) {
   const [open, setOpen] = useState(false);
+  // Een SSH-sleutel maken kan met de plugin SSH-kluis (de webkluis maakt of leest de sleutel).
+  const sshOn = usePluginOn("ssh-kluis");
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -1268,7 +1274,7 @@ function NewItemMenu({ onPick }: { onPick: (t: CipherType) => void }) {
       {open && (
         <div className="wv-menu-list" role="menu">
           {(Object.keys(CIPHER_TYPES).map(Number) as CipherType[])
-            .filter((t) => t !== 5)
+            .filter((t) => t !== 5 || sshOn)
             .map((t) => (
               <button
                 key={t}
@@ -1427,18 +1433,24 @@ function ItemDetail({
   item,
   folders,
   orgs,
+  items,
   userKey,
   onEdit,
   onGone,
+  onOpen,
 }: {
   item: ItemView;
   folders: FolderView[];
   orgs: OrgView[];
+  /** Alle items (voor de koppeling tussen SSH-sleutels en logins). */
+  items: ItemView[];
   userKey: UserKey;
   onEdit: () => void;
   onGone: () => void;
+  onOpen: (id: string) => void;
 }) {
   const rotateOn = usePluginOn("rotatie");
+  const sshOn = usePluginOn("ssh-kluis");
   const sendsOn = usePluginOn("sends");
   const passkeysOn = usePluginOn("passkeys");
   const { request, verifyMasterPassword } = useWebVault();
@@ -1466,6 +1478,8 @@ function ItemDetail({
     },
   });
   const folder = folders.find((f) => f.id === item.folderId);
+  // De koppelingen van een SSH-sleutel (vx:login) staan onder "Hoort bij", niet bij Eigen velden.
+  const shownFields = sshOn ? item.fields.filter((f) => !isSshLinkField(item, f.name)) : item.fields;
   const row = (label: string, value: string, opts: Partial<Parameters<typeof FieldRow>[0]> = {}) => (
     <FieldRow key={label} label={label} value={value} copy={copy} copied={copied} {...opts} />
   );
@@ -1628,11 +1642,12 @@ function ItemDetail({
               {row("Private sleutel", item.sshKey.privateKey, { secret: true, multiline: true })}
             </div>
           )}
+          {sshOn && <SshLinks item={item} items={items} onOpen={onOpen} />}
           {item.notes && <div className="wv-group">{row("Notities", item.notes, { multiline: true })}</div>}
-          {item.fields.length > 0 && (
+          {shownFields.length > 0 && (
             <div className="wv-group">
               <div className="wv-group-head">Eigen velden</div>
-              {item.fields.map((f, n) => (
+              {shownFields.map((f, n) => (
                 <FieldRow
                   key={n}
                   label={f.name || `Veld ${n + 1}`}
@@ -1803,6 +1818,7 @@ function ItemEditor({
   initial,
   folders,
   orgs,
+  items,
   userKey,
   onCancel,
   onSaved,
@@ -1810,6 +1826,7 @@ function ItemEditor({
   initial: ItemView;
   folders: FolderView[];
   orgs: OrgView[];
+  items: ItemView[];
   userKey: UserKey;
   onCancel: () => void;
   onSaved: (id: string) => void;
@@ -1817,6 +1834,7 @@ function ItemEditor({
   const { request } = useWebVault();
   const qc = useQueryClient();
   const passkeysOn = usePluginOn("passkeys");
+  const sshOn = usePluginOn("ssh-kluis");
   const [v, setV] = useState<ItemView>(() => structuredClone({ ...initial, raw: null }));
   const isNew = !initial.id;
   const writableOrgs = orgs.filter((o) => o.manager || writableCollections(o).length > 0);
@@ -2035,7 +2053,8 @@ function ItemEditor({
         </div>
       )}
 
-      {v.type === 5 && (
+      {v.type === 5 && sshOn && <SshKeyEditor v={v} setV={setV} items={items} />}
+      {v.type === 5 && !sshOn && (
         <>
           <label className="field">
             <span>Private sleutel</span>
@@ -2060,6 +2079,7 @@ function ItemEditor({
       <div className="field">
         <span>Eigen velden</span>
         {v.fields.map((f, n) => {
+          if (sshOn && isSshLinkField(v, f.name)) return null; // bij "Hoort bij" hierboven
           const update = (patch: Partial<typeof f>) => set({ fields: v.fields.map((x, i) => (i === n ? { ...x, ...patch } : x)) });
           return (
             <div key={n} className="row">

@@ -472,6 +472,11 @@ jobs:
         env:
           VAULTX_DATABASE_URL: postgresql+psycopg://vaultx:vaultx@localhost:5432/vaultx_e2e
         run: e2e/run.sh e2e/web_vault_e2e.py notes-shots/webkluis
+      - name: SSH-kluis in Chromium (sleutel maken en plakken, nagekeken met ssh-keygen, koppelen aan een login)
+        if: matrix.group == 'kluis'
+        env:
+          VAULTX_DATABASE_URL: postgresql+psycopg://vaultx:vaultx@localhost:5432/vaultx_e2e
+        run: e2e/run.sh e2e/ssh_kluis_e2e.py notes-shots/ssh-kluis
       - name: Rooktest van alle pagina's in Chromium (rechtstreeks en via de zijbalk, met de CSP van productie)
         if: matrix.group == 'beheer'
         env:

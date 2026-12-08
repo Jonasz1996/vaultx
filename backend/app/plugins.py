@@ -189,6 +189,14 @@ PLUGINS: tuple[Plugin, ...] = (
         "kluis",
     ),
     Plugin(
+        "ssh-kluis",
+        "SSH-kluis",
+        "SSH-sleutels als kluisitems: een nieuwe sleutel maken in de webkluis (Ed25519 of RSA), publieke "
+        "sleutel en vingerafdruk uit een geplakte private sleutel, en de sleutel koppelen aan de logins "
+        "van de servers waar hij op staat. Uit = SSH-items blijven gewoon zichtbaar, zoals in Bitwarden.",
+        "kluis",
+    ),
+    Plugin(
         "gedeelde-kluizen",
         "Gedeelde kluizen",
         "Kluizen delen met je organisatie zoals Bitwarden-organisaties (collecties, rechten per persoon "
