@@ -155,9 +155,15 @@ interface EncryptedNote {
   deleted_at: string | null;
 }
 
+/** Hoe vaak VaultX Sync na een 429 opnieuw probeert, per aanvraag. */
+export const RATE_RETRIES = 5;
+
 /** Notitie-API van VaultX met versleuteling in de client (zelfde formaat als de webinterface). */
 export class VaultXRemote implements Remote {
   private base: string;
+  /** Vóór elke wachttijd na een 429 (seconden, poging 1..RATE_RETRIES): Obsidian of de CLI toont dat
+   * de sync wacht, in plaats van stil tot een minuut te blijven staan. */
+  onWait?: (seconds: number, attempt: number) => void;
 
   constructor(
     private http: Http,
@@ -190,14 +196,20 @@ export class VaultXRemote implements Remote {
     }
     // Te veel aanvragen (VaultX limiteert per toestel): wachten zoals de server vraagt, hoogstens
     // een minuut per keer, en een paar keer opnieuw proberen. Een grote eerste sync gaat dan trager.
-    for (let tries = 0; r.status === 429 && tries < 5; tries++) {
+    for (let tries = 0; r.status === 429 && tries < RATE_RETRIES; tries++) {
       let wait = 5;
       try {
         wait = Number(json(r).retry_after) || 5;
       } catch {
         // geen JSON: standaardwachttijd
       }
-      await this.sleep(Math.min(60, Math.max(1, wait)) * 1000);
+      const seconds = Math.min(60, Math.max(1, Math.ceil(wait)));
+      try {
+        this.onWait?.(seconds, tries + 1);
+      } catch {
+        // tonen mag de sync nooit breken
+      }
+      await this.sleep(seconds * 1000);
       r = await send();
     }
     if (r.status >= 400 && r.status !== 409) throw new VaultXError(errorText(r), r.status);

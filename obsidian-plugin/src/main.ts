@@ -235,6 +235,19 @@ export default class VaultXSync extends Plugin {
         this.settings.refreshToken = fresh.credentials.refreshToken;
         return fresh;
       }, this.manifest.version);
+      // Backlog 126: VaultX limiteert per toestel. Wacht de sync, dan staat dat in de statusbalk, met
+      // één melding per sync (niet bij elke 429 van een grote eerste sync).
+      let told = false;
+      remote.onWait = (seconds) => {
+        this.setStatus(`VaultX: wacht ${seconds} s (limiet)`);
+        window.setTimeout(() => {
+          if (this.running) this.setStatus("VaultX: bezig…");
+        }, seconds * 1000);
+        if (!told) {
+          told = true;
+          new Notice(`VaultX: te veel aanvragen van dit toestel. VaultX Sync wacht ${seconds} s en gaat dan verder.`);
+        }
+      };
       const pluginDir = `${this.app.vault.configDir}/plugins/${this.manifest.id}`;
       const { state, report } = await syncOnce(new ObsidianFs(this.app), remote, this.settings.state, {
         syncConfig: this.settings.syncConfig,

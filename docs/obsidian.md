@@ -115,7 +115,10 @@ in Obsidian *Map openen als kluis*. De zip is **niet versleuteld**.
   (`VAULTX_NOTES_SYNC_RATE_PER_MINUTE`, 0 = geen limiet), zodat een verkeerd ingestelde plugin de
   server niet overspoelt. Daarboven antwoordt VaultX `429` met `Retry-After`; VaultX Sync 0.2.1
   (en `vaultx-notes`) wacht dan zo lang als gevraagd, hoogstens een minuut per keer en vijf keer per
-  aanvraag, en gaat verder (een grote eerste sync duurt dan wat langer). *Je toestellen* toont
+  aanvraag, en gaat verder (een grote eerste sync duurt dan wat langer). Vanaf 0.2.2 zie je dat het
+  wacht: in Obsidian één melding per sync ("te veel aanvragen van dit toestel, VaultX Sync wacht
+  12 s") en *VaultX: wacht 12 s (limiet)* in de statusbalk; `vaultx-notes` schrijft per wachttijd een
+  regel (`… 12 s wachten (poging 1 van 5)…`). *Je toestellen* toont
   een melding "te veel aanvragen" als het de laatste 24 uur gebeurde; de webinterface heeft geen limiet.
   De dialoog noemt de limiet; `doctor` meldt (als info) hoeveel toestellen er de laatste 24 uur tegenaan liepen.
 

@@ -25,7 +25,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
      bewaart het. Ook `deploy/sso-plugin-install.sh status`.
 125. [x] (#243) **Media: laatste `media-verify` in *Integraties*** (wanneer, resultaat, fout). `media_sync.health`
      kent het al voor `doctor`, de kaart toont het nog niet.
-126. [ ] **VaultX Sync en vaultx-notes: tonen dat ze wachten** bij een `429` (melding in Obsidian, regel
+126. [x] (#245) **VaultX Sync en vaultx-notes: tonen dat ze wachten** bij een `429` (melding in Obsidian, regel
      in de CLI), in plaats van stil tot een minuut te wachten.
 127. [ ] **Bitwarden: nieuwste CLI nu al lokaal tegen VaultX** (niet wachten op de workflow van maandag):
      breuken fixen, en slaagt ze, de geteste versie ophogen met `.github/scripts/bitwarden_tested.py`.

@@ -15,7 +15,7 @@ import { hostname } from "node:os";
 import { resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
 import manifest from "../manifest.json";
-import { NeedsTwoFactor, type Session, VaultXError, VaultXRemote, login, refreshSession } from "./api";
+import { NeedsTwoFactor, RATE_RETRIES, type Session, VaultXError, VaultXRemote, login, refreshSession } from "./api";
 import { type SyncOptions, renamesByContent, syncOnce, syncable } from "./engine";
 import {
   type FolderConfig,
@@ -187,6 +187,9 @@ async function syncFolder(folder: string, cfg: FolderConfig, o: CliOptions, rele
     },
     `${VERSION}-cli`,
   );
+  // Backlog 126: tonen dat de sync wacht op de limiet van VaultX, in plaats van stil te staan.
+  remote.onWait = (seconds, attempt) =>
+    say(`VaultX: te veel aanvragen van dit toestel, ${seconds} s wachten (poging ${attempt} van ${RATE_RETRIES})…`);
   const opt: SyncOptions = {
     syncConfig: cfg.syncConfig,
     maxFileBytes: Math.round(o.maxMb * 1024 * 1024),
