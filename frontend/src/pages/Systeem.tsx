@@ -9,6 +9,7 @@ import { Badge, Card, Empty, ErrorBox, Loading, PageHeader } from "../components
 import { formatDate, relative } from "../format";
 import { HubFixDialog } from "./systemHubFix";
 import { ReleaseCard, useReleases } from "./systemReleases";
+import { UpdatesCard } from "./systemUpdates";
 import {
   headline,
   hubHostsFor,
@@ -42,6 +43,7 @@ export function SysteemPage() {
     staleTime: 30_000,
   });
   const news = useReleases(admin);
+  const updatesOn = usePluginOn("updates");
   const busy = checks.isFetching || nodes.isFetching;
 
   if (me && !admin) {
@@ -72,6 +74,7 @@ export function SysteemPage() {
       {checks.isLoading && <Loading />}
       {/* Na een update eerst wat er nieuw is (backlog 183); al gezien: onderaan. */}
       {news.data?.unseen && <ReleaseCard overview={news.data} />}
+      {admin && updatesOn && <UpdatesCard />}
       {checks.data && <Checks report={checks.data} />}
       {nodes.data && <Nodes overview={nodes.data} />}
       {news.data && !news.data.unseen && <ReleaseCard overview={news.data} />}

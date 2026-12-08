@@ -190,17 +190,23 @@ def _title(what: str, limit: int = 140) -> str:
 
 
 def changelog(root: Path) -> list[dict[str, Any]] | None:
-    """De PR-rijen van ``CHANGELOG.md`` (backlog 133), zoals ze in het bestand staan (nieuwste
-    eerst): ``pr``, ``title`` (kern van *Wat*), ``migration`` en ``on_update`` (*Bij de update*,
-    markdown). Per tabel volgens de kop, want oudere tabellen hebben andere kolommen. None zonder
+    """De PR-rijen van ``CHANGELOG.md`` (backlog 133), zie :func:`parse_changelog`. None zonder
     ``CHANGELOG.md`` (een kleine bundel voor de API)."""
     path = root / "CHANGELOG.md"
     if not path.is_file():
         return None
+    return parse_changelog(path.read_text(encoding="utf-8"))
+
+
+def parse_changelog(text: str) -> list[dict[str, Any]]:
+    """De PR-rijen van een ``CHANGELOG.md``, zoals ze in het bestand staan (nieuwste eerst): ``pr``,
+    ``title`` (kern van *Wat*), ``migration`` en ``on_update`` (*Bij de update*, markdown). Per tabel
+    volgens de kop, want oudere tabellen hebben andere kolommen. Ook voor de CHANGELOG.md van GitHub
+    (backlog 184): enkel tekst, er wordt niets uitgevoerd."""
     rows: list[dict[str, Any]] = []
     seen: set[int] = set()
     header: list[str] | None = None
-    for raw in path.read_text(encoding="utf-8").splitlines():
+    for raw in text.splitlines():
         line = raw.strip()
         if not line.startswith("|"):
             header = None

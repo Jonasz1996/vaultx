@@ -43,7 +43,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 183. [x] **Na een update: "Nieuw in deze versie"** (#307) op Systeemstatus en een melding op het dashboard voor
      beheerders: de rijen uit `CHANGELOG.md` sinds de vorige versie die deze VaultX draaide, met *Bij de
      update* en *Gezien*. Zo zie je na een update via ClusterForge wat er nieuw is en wat je kan testen.
-184. [ ] **Systeemstatus: is er een nieuwere VaultX?** (plugin `updates`): de commit op `main` van GitHub,
+184. [x] **Systeemstatus: is er een nieuwere VaultX?** (#308) (plugin `updates`): de commit op `main` van GitHub,
      de PR's die erbij komen (uit de `CHANGELOG.md` van GitHub), migraties en *Te doen*, en de commit om in
      ClusterForge te zetten. Enkel als een beheerder kijkt, een uur in de cache; GitHub plat = niets mis.
 185. [ ] **Tests: geen DeprecationWarnings uit eigen code** (pytest maakt er een fout van voor `app.*`), en

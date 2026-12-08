@@ -7,6 +7,7 @@ commit draait en wanneer hij zich laatst meldde.
 
 ``GET /system/releases`` (backlog 183): wat er nieuw is sinds de vorige versie die deze VaultX draaide,
 met *Gezien* per beheerder (``POST /system/releases/seen``), zie app/services/releases.py.
+``GET /system/updates`` (backlog 184, ook plugin updates): staat er op GitHub een nieuwere VaultX?
 
 ``/system/live-sync/npm`` (backlog 174, ook plugin NPM): de proxy hosts van VaultX waar NPM de
 WebSocket-upgrade naar de hub laat vallen, met een voorbeeld en het herstel in één klik via NPM beheren
@@ -28,13 +29,15 @@ from app.api.v1.npm_manage import ManageDep, plan_out
 from app.core.build import commit
 from app.core.errors import InvalidOperationError, NotFoundError, PermissionDeniedError
 from app.schemas.npm_manage import ManageChangeOut, ManagePlanOut
-from app.services import nodes, releases
+from app.services import nodes, releases, updates
 from app.services.doctor import parse_only, report, run_checks
 from app.services.live_sync_fix import LiveSyncFixService
 
 router = APIRouter(tags=["systeemstatus"])
 # Ook met de plugin NPM (app/api/v1/__init__.py): het herstel schrijft via NPM beheren.
 live_sync_router = APIRouter(prefix="/system/live-sync", tags=["systeemstatus"])
+# Ook met de plugin updates (standaard uit): VaultX vraagt dan GitHub (backlog 184).
+updates_router = APIRouter(tags=["systeemstatus"])
 
 
 @router.get("/system/checks", summary="De controles van doctor op deze node (instantiebeheerders)")
@@ -127,6 +130,23 @@ async def system_releases_seen(body: ReleaseSeenIn, p: CurrentPrincipal, db: DbS
     if not await releases.mark_seen(db, p.user.id, body.release_id):
         raise NotFoundError("Die versie kent VaultX niet.")
     await db.commit()
+
+
+@updates_router.get(
+    "/system/updates",
+    summary="Is er een nieuwere VaultX op GitHub? (plugin updates, instantiebeheerders)",
+)
+async def system_updates(
+    p: CurrentPrincipal,
+    settings: SettingsDep,
+    vernieuwen: Annotated[bool, Query(description="Niet uit de cache (max. 1x per minuut)")] = False,
+) -> dict[str, Any]:
+    """Backlog 184: de commit op de branch van GitHub, de PR's uit zijn ``CHANGELOG.md`` die hier nog
+    niet draaien (met migratie en *Bij de update*) en de commit voor ClusterForge. ``status``:
+    ``nieuwer``, ``actueel`` of ``onbekend`` (GitHub niet bereikbaar: nooit een fout)."""
+    if not p.is_admin:
+        raise PermissionDeniedError("Enkel instantiebeheerders zien of er een nieuwere versie is.")
+    return await updates.check(settings, refresh=vernieuwen)
 
 
 class HubHostOut(BaseModel):

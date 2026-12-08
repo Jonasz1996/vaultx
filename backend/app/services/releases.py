@@ -83,7 +83,8 @@ def kind(on_update: str) -> str:
     return preflight.update_kind(on_update)
 
 
-def _item(pr: int, by_pr: dict[int, dict[str, Any]]) -> dict[str, Any]:
+def item(pr: int, by_pr: dict[int, dict[str, Any]], repo: str = REPO) -> dict[str, Any]:
+    """Een PR zoals de webinterface hem toont (ook voor de plugin updates, backlog 184)."""
     row = by_pr.get(pr)
     if row is None:  # niet (meer) in de CHANGELOG.md van deze code
         row = {"title": None, "migration": "", "on_update": ""}
@@ -93,7 +94,7 @@ def _item(pr: int, by_pr: dict[int, dict[str, Any]]) -> dict[str, Any]:
         "migration": row["migration"],
         "on_update": row["on_update"],
         "kind": kind(row["on_update"]),
-        "url": f"{REPO}/pull/{pr}",
+        "url": f"{repo}/pull/{pr}",
     }
 
 
@@ -125,7 +126,7 @@ async def overview(
             "commit": r.commit_sha,
             "commit_short": r.commit_sha[:7] if r.commit_sha else None,
             "version": r.version,
-            "items": [_item(pr, by_pr) for pr in r.prs],
+            "items": [item(pr, by_pr) for pr in r.prs],
         }
         for r in shown
     ]

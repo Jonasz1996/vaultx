@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { inlineMarkdown, releaseHeadline, type ReleaseOverview } from "./releaseModel";
+import { countsText, inlineMarkdown, releaseHeadline, type ReleaseOverview } from "./releaseModel";
 
 const overview = (counts: ReleaseOverview["counts"]): ReleaseOverview => ({
   since: "2026-12-08T10:00:00Z",
@@ -23,6 +23,8 @@ describe("nieuw in deze versie (backlog 183)", () => {
     expect(releaseHeadline(overview({ prs: 0, doen: 0, weten: 0, migrations: 0 }))).toBe(
       "Niets nieuw sinds de vorige versie.",
     );
+    // Ook voor de plugin updates (backlog 184): "Erbij: …".
+    expect(countsText({ prs: 2, doen: 0, weten: 2, migrations: 0 })).toBe("2 PR's nieuw");
   });
 
   it("kent net genoeg markdown, nooit HTML", () => {
