@@ -569,6 +569,24 @@ def main() -> None:
             page.get_by_label("Zoeken in de kluis").fill("")
             shot(page, "04b-sneltoetsen")
 
+            step("Verificatiecodes: de code van nu in elke rij, klikken kopieert (backlog 188)")
+            page.locator(".wv-nav button", has_text="Verificatiecodes").click()
+            expect(page.locator(".wv-items .wv-row", has_text="NAS")).to_have_count(0)  # geen TOTP-sleutel
+            code_btn = page.locator(".wv-row", has_text="Grafana").get_by_role(
+                "button", name="Verificatiecode van Grafana kopiëren"
+            )
+            expect(code_btn).to_be_visible()  # ook zonder hover
+            expect(code_btn.locator(".mono")).to_have_text(re.compile(r"^\d{3} \d{3}$"), timeout=10_000)
+            valid = {totp.code_at(TOTP_SECRET, time.time() + d) for d in (-30, 0, 30)}
+            assert code_btn.locator(".mono").inner_text().replace(" ", "") in valid
+            expect(code_btn.locator(".wv-code-left")).to_have_text(re.compile(r"^\d{1,2}s$"))
+            code_btn.click()
+            expect(page.locator(".wv-keys")).to_contain_text("Verificatiecode gekopieerd")
+            assert page.evaluate("navigator.clipboard.readText()") in valid
+            a11y_check(page, "webkluis: verificatiecodes")
+            shot(page, "04c-verificatiecodes")
+            page.locator(".wv-nav button", has_text="Alle items").click()
+
             step("Ctrl+O: item openen op naam, gebruikersnaam of website, recent bovenaan (backlog 163)")
             search_box = page.get_by_label("Zoeken in de kluis")
             search_box.fill("grafana")  # NAS staat nu niet in de lijst

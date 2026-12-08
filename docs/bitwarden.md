@@ -124,6 +124,15 @@ gebruikersnamen of adressen. Staat het item niet in de lijst die je bekijkt (and
 archief), dan toont de lijst *Alle items* (of het *Archief*) zonder zoekterm. De focus staat daarna op
 het item: `u`, `p` en `t` kopiëren meteen. De prullenbak doet niet mee.
 
+### Verificatiecodes (plugin `verificatiecodes`)
+
+Links bij *Alle items* en *Favorieten* staat **Verificatiecodes** zodra een item een leesbare
+TOTP-sleutel heeft, zoals het tabblad in de Bitwarden-app op gsm. De lijst toont dan per item de code
+van nu en de seconden die nog resten (de laatste 5 in een andere kleur); een klik op de code kopieert
+ze, net als `t` op het geselecteerde item. Zoeken werkt zoals altijd. Een item met *Master password
+opnieuw vragen* toont geen code in de lijst: open het item. Staat de plugin uit, dan verdwijnt enkel
+dit overzicht; de code staat nog gewoon bij elk item.
+
 ### Wachtwoord of wachtzin genereren
 
 Bij een wachtwoord klik je *Genereren*; met ⚙ kies je de soort. Een **wachtwoord** (standaard 20

@@ -192,6 +192,14 @@ PLUGINS: tuple[Plugin, ...] = (
         "kluis",
     ),
     Plugin(
+        "verificatiecodes",
+        "Verificatiecodes",
+        "In de webkluis één overzicht met de lopende verificatiecode (TOTP) van elk item, met de seconden "
+        "die nog resten, zoeken en kopiëren met één klik, zoals Verificatiecodes in de Bitwarden-app op gsm. "
+        "Uit = de code staat nog gewoon bij elk item.",
+        "kluis",
+    ),
+    Plugin(
         "ssh-kluis",
         "SSH-kluis",
         "SSH-sleutels als kluisitems: een nieuwe sleutel maken in de webkluis (Ed25519 of RSA), publieke "
