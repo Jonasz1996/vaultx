@@ -111,6 +111,14 @@ OK      npm NPM       http://192.168.10.x:81 aangemeld (NPM 2.16.0)
   dan CI test (`BITWARDEN_TESTED`), met naam, soort, versie en eigenaar, bv. `chrome (Chrome-extensie
   2026.5.0, van jonas@…)`. Ze werken meestal nog; werk ze bij. Afgemelde toestellen en VaultX' eigen
   clients (VaultX Sync, Invuller) tellen niet mee.
+- **nodes LET OP**: niet elke node draait dezelfde commit, bv. `vaultx-1 en vaultx-2: 4f2c9e1;
+  vaultx-3: 8da8021`. Elke service meldt zich bij het opstarten en daarna om de 5 minuten in de
+  database (hostnaam, commit, versie); een node telt mee als hij zich de laatste 15 minuten meldde.
+  Tijdens een rollende update is dit even normaal; blijft het staan, pas de update dan toe op die
+  node of herstart `cf-vaultx.service` daar. Een tweede **LET OP** zegt dat de service op *deze*
+  node nog een oudere commit draait dan de code op schijf: de service herstartte niet na de update.
+  **nodes INFO**: een node die zich al meer dan 15 minuten niet meldt (gestopt of verwijderd); na
+  7 dagen verdwijnt hij uit de lijst. Het dashboard toont dezelfde waarschuwing aan beheerders.
 
 Elke `FOUT` geeft exitcode 1, dus een script kan erop stoppen. Geheimen (wachtwoorden, tokens)
 komen nooit in de uitvoer.
@@ -118,7 +126,7 @@ komen nooit in de uitvoer.
 **Eén controle draaien** (voor een timer, een monitor of ClusterForge): `doctor --only media-sync`,
 of meerdere met komma's of een herhaalde `--only` (`--only npm,authentik`). Namen: `database`,
 `migraties`, `instellingen`, `authentik`, `npm` (alle koppelingen), `api-sleutels`, `plugins`,
-`media-sync`, `ntfy`, `bitwarden`; dezelfde als `x-vaultx-checks` in het contract. De exitcode telt dan enkel die
+`media-sync`, `ntfy`, `bitwarden`, `nodes`; dezelfde als `x-vaultx-checks` in het contract. De exitcode telt dan enkel die
 controles, behalve een onbereikbare database (die staat er altijd bij). Een onbekende naam geeft
 exitcode 2. Via de API: `GET /api/v1/health/details?only=media-sync` (onbekend: 422).
 

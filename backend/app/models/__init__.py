@@ -26,6 +26,7 @@ from app.models.ldap_setup import LdapSetup
 from app.models.leaks import VaultLeakCheck, VaultLeakMark
 from app.models.links import Link, LinkArchive, LinkCollection, LinkTag, link_tag_map
 from app.models.membership import Membership, MembershipSource, OrgRole, TeamRole
+from app.models.node import VaultxNode
 from app.models.notes import VaultNote, VaultNoteFile, VaultNoteVersion
 from app.models.ntfy import NtfyOutbox, NtfyState
 from app.models.organization import Organization, Team
@@ -66,6 +67,7 @@ __all__ = [
     "VaultLeakMark",
     "NtfyOutbox",
     "NtfyState",
+    "VaultxNode",
     "PluginState",
     "IntegrationSetting",
     "VaultAppMark",

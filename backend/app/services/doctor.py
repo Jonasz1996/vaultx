@@ -9,7 +9,9 @@ Controleert, zonder iets te wijzigen:
   versie lezen;
 - API-sleutels zonder vervaldatum, verlopen of (lang) niet gebruikt: "let op", nooit een fout;
 - Bitwarden-apps die de laatste 30 dagen synchroniseerden met een oudere versie dan CI test: "info",
-  met de namen van de toestellen.
+  met de namen van de toestellen;
+- de nodes: draait de service op elke node dezelfde commit, en draait deze node de code die op
+  schijf staat (na een update niet herstart)? "let op", nooit een fout.
 
 Een "fout" geeft exitcode 1, zodat een script of ClusterForge-stap erop kan stoppen. Geheimen komen
 nooit in de uitvoer. ``--json`` en ``GET /api/v1/health/details`` geven hetzelfde als object
@@ -464,6 +466,59 @@ async def _bitwarden(db: AsyncSession, settings: Settings) -> list[Finding]:
     ]
 
 
+async def _nodes(db: AsyncSession) -> list[Finding]:
+    """Backlog 141: elke service meldt zich om de 5 minuten met zijn commit (app.services.nodes)."""
+    from app.core.build import commit
+    from app.services import nodes
+
+    st = await nodes.state(db)
+    out: list[Finding] = []
+    if not st.active:
+        out.append(
+            Finding(
+                "nodes",
+                INFO,
+                "Nog geen enkele node gemeld: de service meldt zich bij het opstarten en daarna om de "
+                "5 minuten",
+            )
+        )
+    elif st.mixed:
+        out.append(
+            Finding(
+                "nodes",
+                WARN,
+                f"Niet alle nodes draaien dezelfde commit: {st.describe()}. Pas de update toe op elke "
+                "node (ClusterForge > Wijzigen > Toepassen) of herstart cf-vaultx.service op de node "
+                "die achterloopt.",
+            )
+        )
+    else:
+        [sha] = st.commits
+        names = ", ".join(r.name for r in st.active)
+        msg = f"{len(st.active)} node(s) actief, allemaal commit {nodes.short(sha)}: {names}"
+        out.append(Finding("nodes", OK, msg))
+    # Na een update staat de nieuwe code op schijf; meldt de service hier de oude, dan herstartte hij niet.
+    here = next((r for r in st.active if r.name == nodes.node_name()), None)
+    disk = commit()
+    if here is not None and disk and here.commit_sha and here.commit_sha != disk:
+        out.append(
+            Finding(
+                "nodes",
+                WARN,
+                f"De service op deze node ({here.name}) draait nog commit {nodes.short(here.commit_sha)}, "
+                f"maar de code hier is {nodes.short(disk)}: herstart cf-vaultx.service.",
+            )
+        )
+    if st.stale:
+        gone = "; ".join(
+            f"{r.name} (laatst {r.last_seen_at.astimezone(UTC):%Y-%m-%d %H:%M} UTC, "
+            f"commit {nodes.short(r.commit_sha)})"
+            for r in st.stale
+        )
+        out.append(Finding("nodes", INFO, f"Meldt zich niet meer (gestopt of verwijderd?): {gone}"))
+    return out
+
+
 CHECKS = (
     "database",
     "migraties",
@@ -475,6 +530,7 @@ CHECKS = (
     "media-sync",
     "ntfy",
     "bitwarden",
+    "nodes",
 )
 """Namen voor ``doctor --only`` en ``/health/details?only=``; ``npm`` dekt alle ``npm <koppeling>``."""
 
@@ -526,6 +582,8 @@ async def run_checks(
         findings += await _ntfy(db, settings)
     if want("bitwarden"):
         findings += await _bitwarden(db, settings)
+    if want("nodes"):
+        findings += await _nodes(db)
     return findings
 
 

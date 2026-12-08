@@ -74,7 +74,9 @@ alias vx='/opt/vaultx/venv/bin/python -m app.cli'
    curl -fsS http://192.168.115.157/health/ready; curl -fsS http://192.168.115.158/health/ready; curl -fsS http://192.168.115.159/health/ready
    ```
 
-   Verwacht overal `OK` en `"migrations": "ok"`. Daarna in de Bitwarden-extensie *Synchroniseren*.
+   Verwacht overal `OK` en `"migrations": "ok"`. De controle `nodes` zegt of elke node dezelfde
+   commit draait (en of de service hier herstartte); een node die achterloopt staat er als *LET OP*,
+   ook op het dashboard. Daarna in de Bitwarden-extensie *Synchroniseren*.
 
 **Tijdens** de update draaien even oude en nieuwe nodes naast elkaar. Een node met oude code ziet
 dat het schema al nieuwer is en weigert dan wijzigingen met "VaultX wordt bijgewerkt" (503, de
@@ -198,6 +200,7 @@ Bitwarden-apps synchroniseren daarna gewoon (items die je na de dump maakte, zij
 |---|---|---|
 | `cf-vaultx` start niet na een update, `ModuleNotFoundError` in de log | de nieuwe versie heeft Python-pakketten die de venv niet heeft (preflight: `pip_install: true`) | `/opt/vaultx/venv/bin/pip install -r /opt/vaultx/backend/requirements.txt && systemctl restart cf-vaultx` op die node |
 | "VaultX wordt bijgewerkt" blijft staan | een node draait nog oude code op een nieuwer schema | werk die node bij in ClusterForge, of draai terug (zie boven) |
+| `doctor`: **nodes LET OP**, nodes met een andere commit | de update is niet op elke node toegepast, of een service herstartte niet | die node opnieuw laten bouwen in ClusterForge, of `systemctl restart cf-vaultx` op de node die achterloopt |
 | `doctor`: **migraties FOUT** | code nieuwer dan het schema, de migratie liep niet | ClusterForge-log nakijken; `alembic upgrade head` op één node |
 | `doctor`: **npm ... niet te ontsleutelen** | andere `VAULTX_SECRET_KEY` op deze node | overal dezelfde sleutel zetten |
 | `verify-backup`: **geheime sleutel FOUT** | de dump hoort bij een andere `VAULTX_SECRET_KEY` | bewaar de `.env` van dezelfde nacht bij de dump |

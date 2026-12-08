@@ -317,7 +317,25 @@ class AuditQueryService:
                 )
             )
         out += await self._certificate_warnings(org_ids)
+        if org_ids is None:
+            out += await self._node_warnings()
         return out
+
+    async def _node_warnings(self) -> list[DashboardWarning]:
+        """Backlog 141: nodes met een andere commit (een update die niet overal toegepast is)."""
+        from app.services import nodes
+
+        st = await nodes.state(self.db)
+        if not st.mixed:
+            return []
+        return [
+            DashboardWarning(
+                kind="nodes",
+                message=f"Niet alle nodes draaien dezelfde versie van VaultX ({st.describe()}). Pas de "
+                "update in ClusterForge toe op elke node, of herstart de service op de node die achterloopt.",
+                ref="nodes",
+            )
+        ]
 
     async def _certificate_warnings(self, org_ids: list[UUID] | None) -> list[DashboardWarning]:
         """Certificaten in gebruik die binnen CERT_WARN_DAYS verlopen (of al verlopen zijn), één per cert.
