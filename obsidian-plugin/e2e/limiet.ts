@@ -30,6 +30,9 @@ const sleep = async (ms: number) => {
 
 const session = await login(http, server, email, password, { deviceId: "obsidian-limiet" }, "Obsidian e2e limiet", 8);
 const remote = new VaultXRemote(http, server, session, (s) => refreshSession(http, server, s), "0.0.0-limiet", sleep);
+// Backlog 126: wat Obsidian en de CLI tonen terwijl de sync wacht.
+const shown: [number, number][] = [];
+remote.onWait = (seconds, attempt) => shown.push([seconds, attempt]);
 
 console.log(`Limiet ${limit} per minuut: het toestel gebruikt ze eerst allemaal op`);
 for (let i = 0; i < limit; i++) await remote.listNotes();
@@ -46,6 +49,10 @@ assert(after.at(-1) === 200, `laatste aanvraag: ${after.at(-1)}`);
 assert(retryAfter.every((s) => s >= 1 && s <= 60), `retry_after ${retryAfter.join(",")}`);
 assert(waits.length === retryAfter.length, `${waits.length} keer gewacht, ${retryAfter.length} keer 429`);
 assert(waits.every((ms, i) => ms === retryAfter[i] * 1000), `wachttijden ${waits.join(",")} ms`);
+assert(
+  shown.length === waits.length && shown.every(([s, n], i) => s * 1000 === waits[i] && n >= 1 && n <= 5),
+  `getoond: ${JSON.stringify(shown)}`,
+);
 assert(report.pulled > 0 && report.conflicts.length === 0, `rapport ${JSON.stringify(report)}`);
 assert(typeof fs.files.get("Infra/Proxmox.md") === "string", "Infra/Proxmox.md ontbreekt na de sync");
 const png = fs.files.get("Bijlagen/schema.png");
