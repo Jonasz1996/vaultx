@@ -25,10 +25,11 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
      `grant_type=authorization_code` op `/identity/connect/token`. Enkel een **gekoppeld** Authentik-account
      (nooit een nieuw account), de tweede stap van de kluis blijft gelden en het master password blijft nodig
      om te ontgrendelen. Lokaal inloggen verandert niet. *Mijn kluis* > apparaten toont hoe een app aanmeldde.
-178. [ ] **Bitwarden-apps via Authentik: de extensie, de desktop-app en de CLI.** `/#/sso` in de webapp
+178. [x] (#302) **Bitwarden-apps via Authentik: de extensie, de desktop-app en de CLI.** `/#/sso` in de webapp
      (stuurt door naar `/identity/connect/authorize`) en `/sso-connector.html` (geeft de code aan de
      extensie, zoals de webkluis van Bitwarden). e2e: `bw login --sso` tegen een nep-Authentik, dan
-     `bw unlock` en `bw list items`; de connector-pagina met een nagebootste extensie.
+     `bw unlock` en `bw list items`; de connector-pagina met een nagebootste extensie. Ook
+     `POST /api/organizations/domain/sso/verified`: de apps vullen de SSO-identificatie (`vaultx`) zelf in.
 179. [ ] **Bitwarden-apps via Authentik: `doctor` en docs.** Controle `bitwarden-sso` (plugin aan maar
      Authentik-login niet ingesteld of niet op de publieke URL); `docs/bitwarden-gsm.md` en
      `docs/bitwarden.md`: *Eenmalige aanmelding* in elke app (SSO-identificatie vrij te kiezen, bv. `vaultx`).
