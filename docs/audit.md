@@ -5,6 +5,16 @@ append-only: elke regel bevat de SHA-256-hash van de vorige regel in dezelfde ke
 organisatie en één voor de instantie). Een databasetrigger verbiedt wijzigen en wissen; **Keten
 controleren** rekent de hele keten na en toont de eerste regel die niet klopt.
 
+## Kolom *Wat*
+
+De tabel toont per regel een korte zin in gewoon Nederlands met de details samengevat, bv.
+*Configs exporteren: 8 bestanden, hele kluis* of *Aanmelden met wachtwoord: wachtwoord onjuist*.
+De technische actie (`vault.config.export`) staat er klein onder; daarop filtert *Actie-prefix*.
+Bij een mislukte of geweigerde poging komt de reden achter de zin, bij kluisacties de client
+(*via Edge-extensie*). Resultaten heten *gelukt*, *mislukt* en *geweigerd*. Een actie die VaultX
+(nog) niet kent, toont enkel de code; de details staan altijd volledig onder *bekijk*. De CSV-export
+blijft technisch (actie en details als JSON).
+
 ## Exports en imports van je gegevens
 
 Exports en imports gebeuren in de browser (de server ziet de inhoud nooit), maar staan wel in de

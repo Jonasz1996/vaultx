@@ -15,6 +15,13 @@ export function relative(value: string | null | undefined): string {
   return rtf.format(Math.round(diff / 86400), "day");
 }
 
+export function formatSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} kB`;
+  if (bytes < 1024 ** 3) return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+  return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
+}
+
 export function userLabel(u: { display_name: string | null; email: string | null; username: string | null }) {
   return u.display_name || u.email || u.username || "(onbekend)";
 }

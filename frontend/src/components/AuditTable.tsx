@@ -1,5 +1,6 @@
 import { Link } from "react-router";
 import type { AuditEntry } from "../api/types";
+import { describeAudit, outcomeLabels } from "../auditText";
 import { formatDate } from "../format";
 import { Badge } from "./ui";
 
@@ -12,7 +13,7 @@ export function AuditTable({ items, compact = false }: { items: AuditEntry[]; co
         <thead>
           <tr>
             <th>Tijd</th>
-            <th>Actie</th>
+            <th>Wat</th>
             <th>Actor</th>
             <th>Resultaat</th>
             {!compact && <th>Doel</th>}
@@ -21,48 +22,53 @@ export function AuditTable({ items, compact = false }: { items: AuditEntry[]; co
           </tr>
         </thead>
         <tbody>
-          {items.map((e) => (
-            <tr key={e.id}>
-              <td className="nowrap">{formatDate(e.occurred_at)}</td>
-              <td>
-                <code>{e.action}</code>
-              </td>
-              <td>
-                {e.actor_user_id ? (
-                  <Link to={`/users/${e.actor_user_id}`}>{e.actor_label ?? e.actor_user_id}</Link>
-                ) : (
-                  <span className="muted">
-                    {e.actor_type}
-                    {e.actor_label ? `: ${e.actor_label}` : ""}
-                  </span>
-                )}
-              </td>
-              <td>
-                <Badge tone={outcomeTone[e.outcome]}>{e.outcome}</Badge>
-              </td>
-              {!compact && (
-                <td className="small">
-                  {e.target_type && (
-                    <>
-                      {e.target_type} <span className="muted mono">{e.target_id?.slice(0, 8)}</span>
-                    </>
-                  )}
-                </td>
-              )}
-              {!compact && <td className="small mono">{e.ip_address}</td>}
-              {!compact && (
+          {items.map((e) => {
+            // Leesbare zin (backlog 138) met de technische actie eronder; onbekend = enkel de code.
+            const what = describeAudit(e);
+            return (
+              <tr key={e.id}>
+                <td className="nowrap">{formatDate(e.occurred_at)}</td>
                 <td>
-                  {Object.keys(e.details).length > 0 && (
-                    <details>
-                      <summary>bekijk</summary>
-                      <pre>{JSON.stringify(e.details, null, 2)}</pre>
-                      <div className="muted small mono">hash {e.hash.slice(0, 16)}…</div>
-                    </details>
+                  {what && <div>{what}</div>}
+                  <code className={what ? "small muted" : undefined}>{e.action}</code>
+                </td>
+                <td>
+                  {e.actor_user_id ? (
+                    <Link to={`/users/${e.actor_user_id}`}>{e.actor_label ?? e.actor_user_id}</Link>
+                  ) : (
+                    <span className="muted">
+                      {e.actor_type}
+                      {e.actor_label ? `: ${e.actor_label}` : ""}
+                    </span>
                   )}
                 </td>
-              )}
-            </tr>
-          ))}
+                <td>
+                  <Badge tone={outcomeTone[e.outcome]}>{outcomeLabels[e.outcome] ?? e.outcome}</Badge>
+                </td>
+                {!compact && (
+                  <td className="small">
+                    {e.target_type && (
+                      <>
+                        {e.target_type} <span className="muted mono">{e.target_id?.slice(0, 8)}</span>
+                      </>
+                    )}
+                  </td>
+                )}
+                {!compact && <td className="small mono">{e.ip_address}</td>}
+                {!compact && (
+                  <td>
+                    {Object.keys(e.details).length > 0 && (
+                      <details>
+                        <summary>bekijk</summary>
+                        <pre>{JSON.stringify(e.details, null, 2)}</pre>
+                        <div className="muted small mono">hash {e.hash.slice(0, 16)}…</div>
+                      </details>
+                    )}
+                  </td>
+                )}
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>

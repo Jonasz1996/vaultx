@@ -24,7 +24,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 137. [x] (#258) **ntfy-melding bij een volledige export** (hele Configs-kluis, alle notities, noodkit): een
      struikeldraad als iemand anders je sessie gebruikt. Zonder naam of inhoud, met een link naar de
      auditlog; uit te zetten in *Integraties*.
-138. [ ] **Auditlog leesbaar**: een kolom *Wat* in gewoon Nederlands met de details samengevat
+138. [x] (#259) **Auditlog leesbaar**: een kolom *Wat* in gewoon Nederlands met de details samengevat
      ("exporteerde 8 configs, hele kluis"), naast de technische actie.
 139. [ ] **Configs-kluis: *Nieuw bestand uit dit template…*** in het ⋯-menu van een template, met de
      invulvelden van #253 meteen in beeld.

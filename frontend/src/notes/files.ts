@@ -6,6 +6,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, api } from "../api/client";
 import type { EncryptedNoteFile, EncryptedNoteFiles } from "../api/types";
 export { looksLikeFile } from "./model";
+export { formatSize } from "../format";
+import { formatSize } from "../format";
 import { decryptBytes, decryptText, encryptBytes, encryptText, type UserKey } from "../vault/crypto";
 
 const BASE = "/api/v1/me/notes/files";
@@ -48,13 +50,6 @@ export const baseName = (name: string) => name.split("/").pop() ?? name;
 export function findFile<T extends { name: string }>(list: readonly T[], name: string): T | null {
   const n = name.trim().toLowerCase();
   return list.find((f) => f.name.toLowerCase() === n) ?? list.find((f) => baseName(f.name).toLowerCase() === baseName(n)) ?? null;
-}
-
-export function formatSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} kB`;
-  if (bytes < 1024 ** 3) return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-  return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
 }
 
 /** Wat de Markdown-weergave nodig heeft om bijlagen te tonen. */

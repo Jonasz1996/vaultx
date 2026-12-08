@@ -1,0 +1,428 @@
+// Auditregels in gewoon Nederlands (backlog 138): een korte zin per actie, met de details
+// samengevat ("Configs exporteren: 8 bestanden, hele kluis"). De technische actie blijft eronder
+// staan in de tabel. Zinnen staan in de onbepaalde wijs ("Kluis ontgrendelen"), zodat ze kloppen
+// naast elk resultaat: gelukt, mislukt of geweigerd. Een onbekende actie geeft null en dan toont
+// de tabel enkel de code; nieuwe acties krijgen hier dus best meteen een zin.
+
+import type { AuditEntry } from "./api/types";
+import { formatSize, roleLabels } from "./format";
+
+type Details = Record<string, unknown>;
+type Part = string | null | undefined | false;
+type Phrase = string | ((d: Details) => string);
+
+const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
+const str = (v: unknown): string | null => (typeof v === "string" && v.trim() ? v.trim() : null);
+const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+const bytes = (v: unknown): string | null => (num(v) === null ? null : formatSize(num(v) ?? 0));
+/** Een aantal uit een getal of uit de lengte van een lijst. */
+const size = (v: unknown): number | null => (Array.isArray(v) ? v.length : num(v));
+
+/** "1 bestand", "8 bestanden"; null zonder getal. */
+export function amount(v: unknown, one: string, many = one): string | null {
+  const n = size(v);
+  return n === null ? null : `${n} ${n === 1 ? one : many}`;
+}
+
+/** Zoals amount, maar 0 telt niet mee (bv. "0 overgeslagen"). */
+const some = (v: unknown, one: string, many = one) => (size(v) ? amount(v, one, many) : null);
+
+/** "Zin: deel, deel"; lege delen vallen weg. */
+function sum(base: string, ...parts: Part[]): string {
+  const rest = parts.filter((p): p is string => typeof p === "string" && p !== "");
+  return rest.length ? `${base}: ${rest.join(", ")}` : base;
+}
+
+const ITEM_TYPES: Record<number, string> = {
+  1: "login",
+  2: "veilige notitie",
+  3: "kaart",
+  4: "identiteit",
+  5: "SSH-sleutel",
+};
+
+const METHODS: Record<string, string> = {
+  password: "met wachtwoord",
+  ldap: "via LDAP",
+  api_key: "met API-sleutel",
+  beveiligingssleutel: "met beveiligingssleutel",
+  "authenticator-app": "met authenticator-app",
+  authenticator: "met authenticator-app",
+};
+
+const NPM_KINDS: Record<string, string> = {
+  proxy_host: "proxyhost",
+  redirection_host: "doorverwijzing",
+  dead_host: "404-host",
+  stream: "stream",
+  access_list: "access list",
+  certificate: "certificaat",
+};
+
+const NPM_ACTIONS: Record<string, string> = {
+  create: "aanmaken",
+  update: "wijzigen",
+  delete: "verwijderen",
+  enable: "aanzetten",
+  disable: "uitzetten",
+  renew: "vernieuwen",
+  upload: "uploaden",
+  read: "bekijken",
+  preview: "voorbeeld bekijken",
+  journal: "journaal bekijken",
+};
+
+const itemType = (d: Details) => {
+  const t = num(d.type);
+  return t === null ? null : (ITEM_TYPES[t] ?? null);
+};
+
+function login(d: Details): string {
+  const method = str(d.method);
+  const how = method
+    ? (METHODS[method] ?? `via ${method}`)
+    : str(d.via) === "gekoppelde identiteit"
+      ? "via Authentik (gekoppeld account)"
+      : "via Authentik";
+  return sum(
+    `Aanmelden ${how}`,
+    d.van_buitenaf === true && "van buitenaf",
+    str(d.second_step) && `tweede stap ${str(d.second_step)}`,
+    num(d.locked_minutes) !== null && `${num(d.locked_minutes)} min geblokkeerd`,
+  );
+}
+
+function secondStepAdded(base: string) {
+  return (d: Details) => {
+    const method = str(d.method) === "authenticator" ? "authenticator-app" : str(d.method);
+    const name = str(d.name);
+    return sum(base, d.passkey === true ? "passkey" : method, name !== method && name);
+  };
+}
+
+function secondStepRemoved(base: string) {
+  return (d: Details) =>
+    sum(
+      base,
+      str(d.name),
+      some(d.keys, "sleutel", "sleutels"),
+      d.authenticator_app === true && "authenticator-app",
+      str(d.via) === "beheerder" && "door een beheerder",
+      d.two_factor_off === true && "geen tweede stap meer",
+    );
+}
+
+const plugins = (d: Details) =>
+  sum(
+    "Plugins wijzigen",
+    ...Object.entries(d).map(([key, v]) => `${key} ${v === true ? "aan" : v === false ? "uit" : "standaard"}`),
+  );
+
+const counts = {
+  configs: (d: Details) => amount(d.count, "bestand", "bestanden"),
+  notes: (d: Details) => amount(d.notes ?? d.count, "notitie", "notities"),
+  attachments: (d: Details) => some(d.attachments, "bijlage", "bijlagen"),
+  skipped: (d: Details) => some(d.skipped, "overgeslagen"),
+};
+
+const ACTIONS: Record<string, Phrase> = {
+  // Aanmelden bij VaultX
+  "auth.login": login,
+  "auth.logout": "Afmelden",
+  "auth.logout_everywhere": "Overal afmelden",
+  "auth.backchannel_logout": "Afmelden vanuit Authentik",
+  "auth.2fa.enable": secondStepAdded("Tweede stap toevoegen"),
+  "auth.2fa.disable": secondStepRemoved("Tweede stap verwijderen"),
+  "session.revoked_all": (d) => sum("Alle sessies van een gebruiker beëindigen", amount(d.count, "sessie", "sessies")),
+  "session.revoke_all": "Alle sessies van een gebruiker beëindigen",
+
+  // Kluis
+  "vault.enroll": "Kluis aanmaken",
+  "vault.login": (d) => (str(d.method) === "api_key" ? "Aanmelden bij de kluis met API-sleutel" : "Aanmelden bij de kluis"),
+  "vault.unlock": "Kluis ontgrendelen",
+  "vault.password.change": (d) =>
+    sum("Masterwachtwoord wijzigen", some(d.devices_signed_out, "toestel afgemeld", "toestellen afgemeld")),
+  "vault.export": (d) =>
+    sum(
+      str(d.format) === "noodkit" || !d.format ? "Noodkit maken" : `Kluis exporteren (${str(d.format)})`,
+      amount(d.items, "item", "items"),
+      some(d.notes, "notitie", "notities"),
+    ),
+  "vault.import": (d) => sum("Kluis importeren", amount(d.items, "item", "items"), some(d.folders, "map", "mappen")),
+  "vault.reset": (d) => sum("Kluis leegmaken", some(d.items_deleted, "item verwijderd", "items verwijderd")),
+  "vault.rotate": "Kluissleutel vernieuwen",
+  "vault.2fa.enable": secondStepAdded("Tweede stap van de kluis toevoegen"),
+  "vault.2fa.disable": secondStepRemoved("Tweede stap van de kluis verwijderen"),
+  "vault.api_key.create": "API-sleutel van de kluis aanmaken",
+  "vault.api_key.view": "API-sleutel van de kluis bekijken",
+  "vault.api_key.rotate": "API-sleutel van de kluis vernieuwen",
+  "vault.device.revoke": (d) => sum("Toestel afmelden", str(d.device)),
+  "vault.device_unlock.register": "Ontgrendelen via Authentik aanzetten op een toestel",
+  "vault.device_unlock.open": "Kluis ontgrendelen via Authentik",
+  "vault.device_unlock.revoke": (d) => sum("Ontgrendelen via Authentik intrekken", str(d.device)),
+  "vault.device_unlock.settings": "Instellingen voor ontgrendelen via Authentik wijzigen",
+  "vault.user_key_id.set": "Sleutel-ID van de kluis vastleggen",
+  "vault.org_enable": "Gedeelde kluis aanzetten",
+  "vault.org_confirm": "Lid van een gedeelde kluis bevestigen",
+  "vault.collection_create": "Collectie aanmaken",
+  "vault.collection_update": "Collectie wijzigen",
+  "vault.collection_delete": "Collectie verwijderen",
+  "vault.item.create": (d) => sum("Kluisitem aanmaken", itemType(d), some(d.collecties, "collectie", "collecties")),
+  "vault.item.update": (d) => sum("Kluisitem wijzigen", itemType(d)),
+  "vault.item.trash": "Kluisitem naar de prullenbak",
+  "vault.item.restore": "Kluisitem terugzetten uit de prullenbak",
+  "vault.item.delete": "Kluisitem definitief verwijderen",
+  "vault.item.purge": (d) =>
+    sum("Kluisitem automatisch uit de prullenbak wissen", num(d.days) !== null && `na ${num(d.days)} dagen`),
+  "vault.item.restore_version": "Oudere versie van een kluisitem terugzetten",
+  "vault.item.share": (d) =>
+    sum("Kluisitem naar een gedeelde kluis verplaatsen", some(d.collecties, "collectie", "collecties")),
+  "vault.item.collections": (d) =>
+    sum("Collecties van een kluisitem wijzigen", amount(d.collecties, "collectie", "collecties")),
+  "vault.folder.create": "Map aanmaken",
+  "vault.folder.update": "Map hernoemen",
+  "vault.folder.delete": "Map verwijderen",
+  "vault.attachment.upload": (d) => sum("Bijlage toevoegen", bytes(d.size)),
+  "vault.attachment.delete": "Bijlage verwijderen",
+  "vault.send.create": (d) => sum("Send maken", d.password === true && "met wachtwoord"),
+  "vault.send.update": "Send wijzigen",
+  "vault.send.delete": "Send verwijderen",
+  "vault.send.remove_password": "Wachtwoord van een Send weghalen",
+  "vault.send.access": (d) => sum("Send openen", num(d.access_count) !== null && `${num(d.access_count)}e keer`),
+  "vault.emergency.grant": "Noodcontact aanduiden",
+  "vault.emergency.update": "Noodtoegang wijzigen",
+  "vault.emergency.request": "Noodtoegang aanvragen",
+  "vault.emergency.approve": "Noodtoegang goedkeuren",
+  "vault.emergency.reject": "Noodtoegang weigeren",
+  "vault.emergency.revoke": "Noodtoegang intrekken",
+  "vault.emergency.view": "Kluis bekijken via noodtoegang",
+  "vault.emergency.takeover": "Kluis overnemen via noodtoegang",
+
+  // Notities en Configs-kluis
+  "vault.note.create": "Notitie aanmaken",
+  "vault.note.trash": "Notitie naar de prullenbak",
+  "vault.note.restore": "Notitie terugzetten",
+  "vault.note.delete": "Notitie definitief verwijderen",
+  "vault.note.file.upload": "Bijlage bij een notitie toevoegen",
+  "vault.note.file.delete": "Bijlage van een notitie verwijderen",
+  "vault.note.import": (d) => sum("Notities importeren", counts.notes(d)),
+  "vault.note.import.done": (d) =>
+    sum("Notities importeren", counts.notes(d), counts.attachments(d), counts.skipped(d)),
+  "vault.note.export": (d) => sum("Notities exporteren", counts.notes(d), counts.attachments(d)),
+  "notes.sync_throttled": "Obsidian-sync afgeremd: te veel verzoeken",
+  "vault.config.create": "Config aanmaken",
+  "vault.config.trash": "Config naar de prullenbak",
+  "vault.config.restore": "Config terugzetten",
+  "vault.config.delete": "Config definitief verwijderen",
+  "vault.config.import": (d) => sum("Configs importeren", counts.configs(d)),
+  "vault.config.import.done": (d) =>
+    sum(
+      "Configs importeren",
+      some(d.created, "nieuw"),
+      some(d.updated, "bijgewerkt"),
+      some(d.unchanged, "ongewijzigd"),
+      counts.skipped(d),
+    ),
+  "vault.config.export": (d) =>
+    sum(
+      "Configs exporteren",
+      counts.configs(d),
+      str(d.scope) === "alles" ? "hele kluis" : str(d.scope) === "map" ? "één map" : null,
+    ),
+
+  // Gebruikers, teams en organisaties
+  "user.created": (d) => sum("Gebruiker aanmaken", str(d.username) ?? str(d.email)),
+  "user.create": "Gebruiker aanmaken",
+  "user.provisioned": (d) => sum("Gebruiker aanmaken via Authentik", str(d.email)),
+  "user.updated": "Gebruiker wijzigen",
+  "user.update": "Gebruiker wijzigen",
+  "user.activated": "Gebruiker activeren",
+  "user.deactivated": (d) => sum("Gebruiker deactiveren", some(d.sessions_revoked, "sessie beëindigd", "sessies beëindigd")),
+  "user.deleted": "Gebruiker verwijderen",
+  "user.list": "Gebruikers opvragen",
+  "user.admin_changed": (d) =>
+    sum(
+      `Beheerdersrechten ${d.is_admin === true ? "geven" : d.is_admin === false ? "afnemen" : "wijzigen"}`,
+      str(d.source) === "idp_groups" && "via Authentik-groepen",
+    ),
+  "user.password_set": "Wachtwoord instellen voor een gebruiker",
+  "user.password_reset": "Wachtwoord van een gebruiker opnieuw instellen",
+  "user.password_removed": "Wachtwoord van een gebruiker weghalen",
+  "user.password_changed": "Eigen wachtwoord wijzigen",
+  "user.password_change": "Eigen wachtwoord wijzigen",
+  "user.account_reset": "Accountherstel",
+  "user.identity_linked": (d) => sum("Authentik-account koppelen", str(d.identity)),
+  "user.identity_unlinked": (d) => sum("Authentik-account ontkoppelen", str(d.identity)),
+  "user.idp_groups_unmatched": (d) =>
+    sum("Onbekende Authentik-groepen bij het aanmelden", strings(d.unknown).join(", ")),
+  "organization.created": (d) => sum("Organisatie aanmaken", str(d.name)),
+  "organization.create": "Organisatie aanmaken",
+  "organization.updated": "Organisatie wijzigen",
+  "organization.update": "Organisatie wijzigen",
+  "organization.deleted": (d) => sum("Organisatie verwijderen", str(d.name)),
+  "organization.delete": "Organisatie verwijderen",
+  "team.created": (d) => sum("Team aanmaken", str(d.name)),
+  "team.create": "Team aanmaken",
+  "team.updated": "Team wijzigen",
+  "team.update": "Team wijzigen",
+  "team.deleted": (d) => sum("Team verwijderen", str(d.name)),
+  "team.delete": "Team verwijderen",
+  "membership.created": (d) => sum("Lid toevoegen aan een team", roleLabels[str(d.role) ?? ""]),
+  "membership.create": "Lid toevoegen aan een team",
+  "membership.updated": (d) => {
+    const from = roleLabels[str(d.from) ?? ""];
+    const to = roleLabels[str(d.to) ?? ""];
+    return sum("Rol van een teamlid wijzigen", from && to && `${from} → ${to}`);
+  },
+  "membership.update": "Rol van een teamlid wijzigen",
+  "membership.deleted": "Lid uit een team verwijderen",
+  "membership.idp_sync": "Teams bijwerken vanuit Authentik-groepen",
+  "api_key.create": (d) => sum("API-sleutel aanmaken", str(d.name)),
+  "api_key.revoke": (d) => sum("API-sleutel intrekken", str(d.name)),
+  "access_request.create": (d) => sum("Toegang aanvragen", str(d.application)),
+  "access_request.approve": "Toegangsaanvraag goedkeuren",
+  "access_request.decide": "Toegangsaanvraag beoordelen",
+  "access_request.list": "Toegangsaanvragen bekijken",
+  "access_request.deny": "Toegangsaanvraag weigeren",
+  "access_request.expire": "Toegangsaanvraag verlopen",
+  "access_request.revoke": "Toegang intrekken",
+  "access_overview.view": "Toegangsoverzicht bekijken",
+
+  // Auditlog
+  "audit.read": "Auditlog bekijken",
+  "audit.verify": "Auditketen controleren",
+  "audit.export": (d) => sum("Auditlog exporteren", amount(d.rows, "regel", "regels"), d.truncated === true && "afgekapt"),
+  "audit.prune": (d) =>
+    sum(
+      "Oude auditregels opruimen",
+      some(d.deleted, "regel", "regels"),
+      num(d.days) !== null && `ouder dan ${num(d.days)} dagen`,
+    ),
+
+  // Instellingen, plugins en integraties
+  "plugin.updated": plugins,
+  "integration.updated": (d) =>
+    sum(
+      "Integraties wijzigen",
+      strings(d.keys).join(", "),
+      strings(d.cleared).length > 0 && `gewist: ${strings(d.cleared).join(", ")}`,
+    ),
+  "config_export.create": "Configuratieback-up maken",
+  "config_export.download": "Configuratieback-up downloaden",
+  "browser_extension.upload": "Browserextensie uploaden",
+  "browser_extension.delete": "Browserextensie verwijderen",
+  "security.csp_violation": "CSP-melding van een browser",
+  "inventory.clusterforge.sync": "Inventaris uit ClusterForge ophalen",
+  "media_sync.start": "Sync met media starten",
+  "media_sync.push": (d) =>
+    sum(
+      "Momentopname naar media sturen",
+      amount(d.items, "item", "items"),
+      some(d.notes, "notitie", "notities"),
+      bytes(d.size),
+      some(d.pruned, "oude opgeruimd"),
+    ),
+  "media_sync.verify": "Momentopname bij media controleren",
+  "media_sync.restore": "Momentopname van media terugzetten",
+
+  // NPM, apps en Authentik
+  "npm.sync": "NPM-hosts synchroniseren",
+  "npm.quick_setup": "NPM snel instellen",
+  "npm.network_change": (d) =>
+    sum(
+      "Netwerkwijziging doorvoeren in NPM",
+      str(d.from) && str(d.to) && `${str(d.from)} → ${str(d.to)}`,
+      amount(d.applied, "host aangepast", "hosts aangepast"),
+    ),
+  "npm_connection.created": "NPM-verbinding toevoegen",
+  "npm_connection.updated": "NPM-verbinding wijzigen",
+  "npm_connection.deleted": "NPM-verbinding verwijderen",
+  "npm_host.publish": (d) => sum("App publiceren via NPM", str(d.domain)),
+  "npm_host.unpublish": (d) => sum("Publicatie via NPM weghalen", str(d.domain)),
+  "npm_host.update": "NPM-host wijzigen",
+  "npm_host.updated": "NPM-host wijzigen",
+  "npm_host.protect": (d) => sum("NPM-host beschermen met Authentik", str(d.domain)),
+  "npm_host.unprotect": (d) => sum("Authentik-bescherming van een NPM-host weghalen", str(d.domain)),
+  "npm_host.header_login": "Aanmelden via headers instellen op een NPM-host",
+  "application.created": (d) => sum("App toevoegen", str(d.name)),
+  "application.updated": "App wijzigen",
+  "application.deleted": (d) => sum("App verwijderen", str(d.name)),
+  "app.health": (d) => sum("App-controle", str(d.domain), str(d.message)),
+  "app_login.configure": "Automatisch aanmelden instellen voor een app",
+  "app_login.config_viewed": "Instellingen voor automatisch aanmelden bekijken",
+  "app_login.remove": "Automatisch aanmelden weghalen",
+  "authentik_events.view": "Authentik-gebeurtenissen bekijken",
+  "authentik_group.create": (d) => sum("Authentik-groep aanmaken", str(d.group)),
+  "authentik_group.sync": (d) =>
+    sum(
+      "Authentik-groep bijwerken",
+      str(d.group),
+      some(d.added, "lid toegevoegd", "leden toegevoegd"),
+      some(d.removed, "lid weggehaald", "leden weggehaald"),
+    ),
+  "ldap.setup": "LDAP-outpost opzetten",
+  "ldap.update": "LDAP-outpost wijzigen",
+  "ldap.remove": "LDAP-outpost verwijderen",
+  "ldap.test": "LDAP-outpost testen",
+  "ldap.health": "LDAP-controle",
+  "ldap.config_viewed": "LDAP-instellingen bekijken",
+  "ldap.deployment_viewed": "Uitrol van de LDAP-outpost bekijken",
+  "ldap.mfa_enforce": "MFA verplichten op de LDAP-outpost",
+  "ldap.mfa_relax": "MFA-plicht op de LDAP-outpost weghalen",
+  "sso_migration.apply": "SSO-migratie doorvoeren",
+  "sso_migration.rollback": "SSO-migratie terugdraaien",
+  "sso_migration.status": "Status van een SSO-migratie wijzigen",
+  "sso_migration.target": "Doel van een SSO-migratie kiezen",
+  "sso_migration.breakglass": "Break-glass-item maken",
+  "sso_migration.breakglass_tested": "Break-glass-login testen",
+  "sso_beheer.authentik": "Authentik instellen vanuit SSO-beheer",
+  "sso_beheer.app": "App koppelen in SSO-beheer",
+  "sso_beheer.autofill": "Kluisitem koppelen in SSO-beheer",
+  "sso_plugin.install": (d) => sum("SSO-plugin uitrollen", str(d.plugin), str(d.version), str(d.host)),
+  "sso_plugin.uninstall": (d) => sum("SSO-plugin verwijderen van een toestel", str(d.plugin), str(d.host)),
+  "sso_plugin.target_created": "Toestel toevoegen bij SSO-plugins",
+  "sso_plugin.target_updated": "Toestel wijzigen bij SSO-plugins",
+  "sso_plugin.target_deleted": "Toestel verwijderen bij SSO-plugins",
+  "sso_plugin.host_key_confirmed": "SSH-hostsleutel van een toestel bevestigen",
+  "sso_plugin.inspect": "Toestel nakijken bij SSO-plugins",
+  "sso_plugin.report": "Rapport van een toestel bij SSO-plugins",
+  "sso_plugin.status": (d) => sum("Status van een SSO-plugin wijzigen", str(d.plugin)),
+  "sso_plugin.daily": "Dagelijkse controle van de SSO-plugins",
+};
+
+/** npm_manage.<actie> en npm_manage.<soort>.<actie> (NPM beheren). */
+function npmManage(action: string, d: Details): string | null {
+  const parts = action.split(".").slice(1);
+  if (parts.length === 1) {
+    const verb = NPM_ACTIONS[parts[0]];
+    return verb ? `NPM beheren: ${verb}` : null;
+  }
+  const [kind, act] = parts;
+  const what = NPM_KINDS[kind];
+  const verb = NPM_ACTIONS[act];
+  if (!what || !verb || parts.length !== 2) return null;
+  return sum(`${what[0].toUpperCase()}${what.slice(1)} ${verb} in NPM`, str(d.object));
+}
+
+/** Leesbare zin voor een auditregel, of null als VaultX de actie niet kent. */
+export function describeAudit(e: Pick<AuditEntry, "action" | "outcome" | "details">): string | null {
+  const d: Details = e.details && typeof e.details === "object" ? e.details : {};
+  const phrase = ACTIONS[e.action];
+  let text: string | null = typeof phrase === "function" ? phrase(d) : (phrase ?? null);
+  if (text === null && e.action.startsWith("npm_manage.")) text = npmManage(e.action, d);
+  if (text === null) return null;
+  const extra: Part[] = [];
+  // Waarom het misliep: de backend schrijft de reden al in het Nederlands.
+  if (e.outcome !== "success") extra.push(str(d.reason) ?? str(d.error) ?? str(d.refused) ?? str(d.message));
+  // Vanuit welke client (webkluis, extensie, app): bij kluisacties.
+  if (e.action.startsWith("vault.")) extra.push(str(d.client) && `via ${str(d.client)}`);
+  const rest = extra.filter((p): p is string => typeof p === "string" && p !== "");
+  if (!rest.length) return text;
+  return text.includes(": ") ? `${text}, ${rest.join(", ")}` : `${text}: ${rest.join(", ")}`;
+}
+
+export const outcomeLabels: Record<AuditEntry["outcome"], string> = {
+  success: "gelukt",
+  failure: "mislukt",
+  denied: "geweigerd",
+};

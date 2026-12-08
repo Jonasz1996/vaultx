@@ -109,9 +109,9 @@ export function AuditPageView() {
             />
             <select aria-label="Resultaat" value={filters.outcome} onChange={(e) => set("outcome", e.target.value)}>
               <option value="">Alle resultaten</option>
-              <option value="success">success</option>
-              <option value="failure">failure</option>
-              <option value="denied">denied</option>
+              <option value="success">Gelukt</option>
+              <option value="failure">Mislukt</option>
+              <option value="denied">Geweigerd</option>
             </select>
             {canVerify && (
               <button className="btn" onClick={() => verify.mutate()} disabled={verify.isPending}>

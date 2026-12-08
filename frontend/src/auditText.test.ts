@@ -1,0 +1,104 @@
+import { describe, expect, it } from "vitest";
+import type { AuditEntry } from "./api/types";
+import { amount, describeAudit } from "./auditText";
+
+const entry = (action: string, details: Record<string, unknown> = {}, outcome: AuditEntry["outcome"] = "success") => ({
+  action,
+  outcome,
+  details,
+});
+
+describe("describeAudit", () => {
+  it("vat exports en imports samen met aantallen", () => {
+    expect(describeAudit(entry("vault.config.export", { count: 8, scope: "alles" }))).toBe(
+      "Configs exporteren: 8 bestanden, hele kluis",
+    );
+    expect(describeAudit(entry("vault.config.export", { count: 1, scope: "map" }))).toBe(
+      "Configs exporteren: 1 bestand, één map",
+    );
+    expect(
+      describeAudit(entry("vault.config.import.done", { created: 3, updated: 1, unchanged: 0, skipped: 2 })),
+    ).toBe("Configs importeren: 3 nieuw, 1 bijgewerkt, 2 overgeslagen");
+    expect(describeAudit(entry("vault.note.export", { notes: 12, attachments: 0 }))).toBe(
+      "Notities exporteren: 12 notities",
+    );
+    expect(describeAudit(entry("vault.note.import.done", { notes: 1, attachments: 2, skipped: 0 }))).toBe(
+      "Notities importeren: 1 notitie, 2 bijlagen",
+    );
+    expect(describeAudit(entry("vault.export", { format: "noodkit", items: 40, notes: 3 }))).toBe(
+      "Noodkit maken: 40 items, 3 notities",
+    );
+    expect(describeAudit(entry("audit.export", { rows: 5000, truncated: true }))).toBe(
+      "Auditlog exporteren: 5000 regels, afgekapt",
+    );
+  });
+
+  it("noemt de manier van aanmelden en de reden van een mislukte poging", () => {
+    expect(describeAudit(entry("auth.login", { groups: ["admins"], is_admin: true }))).toBe("Aanmelden via Authentik");
+    expect(describeAudit(entry("auth.login", { method: "password", van_buitenaf: true }))).toBe(
+      "Aanmelden met wachtwoord: van buitenaf",
+    );
+    expect(describeAudit(entry("auth.login", { method: "ldap", reason: "account geblokkeerd" }, "failure"))).toBe(
+      "Aanmelden via LDAP: account geblokkeerd",
+    );
+    expect(
+      describeAudit(entry("auth.login", { method: "password", reason: "wachtwoord onjuist", locked_minutes: 15 }, "denied")),
+    ).toBe("Aanmelden met wachtwoord: 15 min geblokkeerd, wachtwoord onjuist");
+    // Bij een gelukte actie is "reason" geen foutmelding (bv. de reden van een toegangsaanvraag).
+    expect(describeAudit(entry("access_request.create", { application: "Grafana", reason: "nodig" }))).toBe(
+      "Toegang aanvragen: Grafana",
+    );
+  });
+
+  it("zet de client achter kluisacties", () => {
+    expect(describeAudit(entry("vault.item.update", { type: 1, client: "Edge-extensie" }))).toBe(
+      "Kluisitem wijzigen: login, via Edge-extensie",
+    );
+    expect(describeAudit(entry("vault.unlock", { client: "Webkluis" }))).toBe("Kluis ontgrendelen: via Webkluis");
+    expect(describeAudit(entry("vault.login", { reason: "fout master password", client: "CLI" }, "failure"))).toBe(
+      "Aanmelden bij de kluis: fout master password, via CLI",
+    );
+  });
+
+  it("toont plugins, integraties en tweede stappen leesbaar", () => {
+    expect(describeAudit(entry("plugin.updated", { ntfy: true, passkeys: false, sends: null }))).toBe(
+      "Plugins wijzigen: ntfy aan, passkeys uit, sends standaard",
+    );
+    expect(describeAudit(entry("integration.updated", { keys: ["ntfy_token", "ntfy_url"], cleared: ["ntfy_token"] }))).toBe(
+      "Integraties wijzigen: ntfy_token, ntfy_url, gewist: ntfy_token",
+    );
+    expect(describeAudit(entry("auth.2fa.enable", { method: "beveiligingssleutel", name: "YubiKey", passkey: true }))).toBe(
+      "Tweede stap toevoegen: passkey, YubiKey",
+    );
+    expect(describeAudit(entry("auth.2fa.disable", { via: "beheerder", keys: 2, authenticator_app: true }))).toBe(
+      "Tweede stap verwijderen: 2 sleutels, authenticator-app, door een beheerder",
+    );
+    expect(describeAudit(entry("membership.updated", { from: "member", to: "admin" }))).toBe(
+      "Rol van een teamlid wijzigen: Lid → Beheerder",
+    );
+  });
+
+  it("kent NPM beheren en geeft null voor onbekende acties", () => {
+    expect(describeAudit(entry("npm_manage.proxy_host.update", { object: "app.example.org" }))).toBe(
+      "Proxyhost wijzigen in NPM: app.example.org",
+    );
+    expect(describeAudit(entry("npm_manage.preview"))).toBe("NPM beheren: voorbeeld bekijken");
+    expect(describeAudit(entry("npm_manage.iets.raars"))).toBeNull();
+    expect(describeAudit(entry("bestaat.niet"))).toBeNull();
+  });
+
+  it("struikelt niet over rare details", () => {
+    expect(describeAudit(entry("vault.config.export", { count: "acht", scope: 3 }))).toBe("Configs exporteren");
+    expect(describeAudit(entry("media_sync.push", { size: 1536, items: 2, notes: 0, pruned: 0 }))).toBe(
+      "Momentopname naar media sturen: 2 items, 2 kB",
+    );
+  });
+});
+
+describe("amount", () => {
+  it("telt getallen en lijsten", () => {
+    expect(amount(1, "regel", "regels")).toBe("1 regel");
+    expect(amount(["a", "b"], "lid", "leden")).toBe("2 leden");
+    expect(amount(undefined, "regel")).toBeNull();
+  });
+});
