@@ -3,6 +3,8 @@
 # greenlet, af en toe op GitHub-runners), dan één keer opnieuw. Een gewone fout faalt meteen.
 set -u
 export PYTHONFAULTHANDLER=1
+# Niet naar Have I Been Pwned op internet: de webkluis controleert anders vanzelf (backlog 117).
+export VAULTX_HIBP_ENABLED="${VAULTX_HIBP_ENABLED:-false}"
 python "$@"
 code=$?
 if [ "$code" -eq 139 ]; then

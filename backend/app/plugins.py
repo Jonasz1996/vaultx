@@ -203,7 +203,8 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         "wachtwoordgezondheid",
         "Wachtwoordgezondheid",
-        "Zwakke, hergebruikte en gelekte wachtwoorden (Have I Been Pwned met k-anonimiteit).",
+        "Zwakke, hergebruikte en gelekte wachtwoorden (Have I Been Pwned met k-anonimiteit), dagelijks "
+        "gecontroleerd, per app en met een melding bij een nieuw lek.",
         "kluis",
         integration_groups=("hibp",),
         env=("hibp_enabled",),
