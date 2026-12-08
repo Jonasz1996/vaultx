@@ -73,6 +73,9 @@ Wat betekent een melding?
 
 Zoeken: actie-prefix `security.` op de pagina *Audit*.
 
+Of de CSP en `Reporting-Endpoints` de browser echt bereiken (en NPM er geen tweede CSP bij zet), zegt
+`doctor` met de controle `proxy` ([bewaking.md](bewaking.md#na-een-update-doctor)).
+
 ## Bewaartermijn
 
 Standaard bewaart VaultX alles. Met een bewaartermijn ruimt hij elke nacht oudere regels op:

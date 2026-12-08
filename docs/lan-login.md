@@ -75,6 +75,7 @@ op de domeinnaam altijd als "van buitenaf".
 `X-Forwarded-Proto` (http of https) gelooft de nginx van VaultX enkel als het verzoek via een
 adres uit `set_real_ip_from` kwam. Wie rechtstreeks op de node verbindt en zelf
 `X-Forwarded-Proto: https` meestuurt, krijgt het echte schema. Een test in CI (job *docker*)
-controleert dat.
+controleert dat. Of het via NPM klopt, zegt `doctor` (controle `proxy`): staat er *VaultX ziet
+verzoeken als http*, dan staat het IP van NPM niet in `set_real_ip_from`.
 
 

@@ -146,13 +146,25 @@ OK      npm NPM       http://192.168.10.x:81 aangemeld (NPM 2.16.0)
   zet zelf `proxy_set_header` (bv. voor een CSS-thema met `sub_filter`) en erft daardoor de
   websocket-regels van NPM niet. De melding geeft een `location /notifications/hub` om in Advanced
   te plakken.
+- **proxy LET OP**: wat vóór VaultX staat (NPM, de nginx op de nodes), gezien via
+  `VAULTX_PUBLIC_URL` zoals een browser. *VaultX ziet verzoeken als http, niet https*: de nginx op de
+  nodes gelooft `X-Forwarded-Proto` van NPM niet. Zet het IP van NPM in
+  `/etc/vaultx/nginx-realip.conf` (`set_real_ip_from`) of, met de nginx-template van ClusterForge, de
+  map `$vaultx_proto` en `proxy_set_header X-Forwarded-Proto $vaultx_proto` zoals
+  `deploy/debian/nginx-vaultx.conf` (#84). *Geen Content-Security-Policy*: de browser beschermt de
+  webkluis niet tegen ingevoegde scripts. *Een CSP staat geen WebAssembly toe*: een account met
+  Argon2id ontgrendelt de webkluis niet (vaak een tweede CSP uit Advanced in NPM).
+  **proxy INFO**: meer dan één CSP (de browser past ze allemaal toe; laat ze enkel op de nodes), de
+  CSP meldt geblokkeerde inhoud niet aan VaultX (`report-uri`/`report-to` of de header
+  `Reporting-Endpoints` ontbreekt, #119), geen HSTS over https (NPM, tab SSL, *HSTS Enabled*), of
+  deze node bereikt de publieke URL niet. `proto` in `/health` zegt welk schema VaultX ziet.
 
 Elke `FOUT` geeft exitcode 1, dus een script kan erop stoppen. Geheimen (wachtwoorden, tokens)
 komen nooit in de uitvoer.
 
 **Eén controle draaien** (voor een timer, een monitor of ClusterForge): `doctor --only media-sync`,
 of meerdere met komma's of een herhaalde `--only` (`--only npm,authentik`). Namen: `database`,
-`migraties`, `instellingen`, `authentik`, `authentik-provider`, `npm` (alle koppelingen), `live-sync`, `api-sleutels`,
+`migraties`, `instellingen`, `authentik`, `authentik-provider`, `npm` (alle koppelingen), `live-sync`, `proxy`, `api-sleutels`,
 `plugins`, `media-sync`, `ntfy`, `bitwarden`, `nodes`; dezelfde als `x-vaultx-checks` in het contract. De exitcode telt dan enkel die
 controles, behalve een onbereikbare database (die staat er altijd bij). Een onbekende naam geeft
 exitcode 2. Via de API: `GET /api/v1/health/details?only=media-sync` (onbekend: 422).
