@@ -515,6 +515,12 @@ Authenticator, ...) en een eerste code invullen. Je krijgt dan eenmalig een
 Daarna vragen de Bitwarden-apps na het master password een code. Met *Onthoud mij*
 slaat een apparaat dat 30 dagen over. De CLI: `bw login <e-mail> --method 0 --code 123456`.
 
+*Onthoud mij* vervalt op elk apparaat zodra je de tweede stap wijzigt: een authenticator-app of
+beveiligingssleutel erbij of weg, tweestapsverificatie uit, of een login met de herstelcode
+(backlog 147, zoals Vaultwarden). Ook een nieuw master password, *Overal afmelden* en een
+afgemeld apparaat laten het vervallen. Vervang je een authenticator omdat de oude gelekt kan zijn,
+dan vraagt dus elk apparaat opnieuw een code. De auditregel telt hoeveel apparaten het vergaten.
+
 - Een code werkt maar één keer; foute codes tellen mee voor de vergrendeling
   (10 fouten = 15 minuten dicht, samen met foute master passwords).
 - Het geheim staat versleuteld met `VAULTX_SECRET_KEY` in de database.

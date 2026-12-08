@@ -59,6 +59,7 @@ from app.services.vault_auth import (
     clear_two_factor,
     clear_vault_two_factor,
     device_type_name,
+    forget_remembered_devices,
     normalize_email,
     totp_context,
 )
@@ -414,11 +415,14 @@ class VaultService:
         recovery = totp.new_recovery_code()
         account.recovery_code_hash = hash_token(totp.normalize_recovery_code(recovery))
         account.two_factor_enabled_at = datetime.now(UTC)
-        # Oude "onthoud mij"-tokens uit een vorige periode gelden niet meer.
-        for device in await self.devices.for_user(account.user_id):
-            device.remember_token_hash = None
-            device.remember_until = None
         return recovery
+
+    async def _second_step_changed(self, account: VaultAccount, details: dict[str, Any]) -> None:
+        """Backlog 147: elke wijziging van de tweede stap laat *2FA onthouden* op alle toestellen
+        vervallen (zoals Vaultwarden 1.37.3); het aantal komt in de auditregel."""
+        forgotten = await forget_remembered_devices(self.db, account.user_id)
+        if forgotten:
+            details["remember_revoked"] = forgotten
 
     async def _turn_off_if_empty(self, account: VaultAccount, settings: Settings) -> bool:
         if account.totp_secret is not None or await self.security_keys(account.user_id, settings):
@@ -531,12 +535,10 @@ class VaultService:
         account.totp_pending = None
         account.totp_last_step = step
         recovery = await self._turn_on(account)
+        details: dict[str, Any] = {"method": "authenticator"}
+        await self._second_step_changed(account, details)
         await self.audit.record(
-            "vault.2fa.enable",
-            p.actor,
-            target_type="vault",
-            target_id=p.user.id,
-            details={"method": "authenticator"},
+            "vault.2fa.enable", p.actor, target_type="vault", target_id=p.user.id, details=details
         )
         await self.db.commit()
         return recovery
@@ -559,13 +561,9 @@ class VaultService:
         account.totp_pending = None
         account.totp_last_step = None
         off = await self._turn_off_if_empty(account, settings)
-        await self.audit.record(
-            action,
-            p.actor,
-            target_type="vault",
-            target_id=p.user.id,
-            details={"method": "authenticator", "via": via, "two_factor_off": off},
-        )
+        details: dict[str, Any] = {"method": "authenticator", "via": via, "two_factor_off": off}
+        await self._second_step_changed(account, details)
+        await self.audit.record(action, p.actor, target_type="vault", target_id=p.user.id, details=details)
         await self.db.commit()
 
     async def disable_two_factor(
@@ -582,9 +580,11 @@ class VaultService:
         if not account.two_factor_enabled:
             raise InvalidOperationError("Tweestapsverificatie staat niet aan")
         via = await self._verify_second_factor(p, account, settings, "vault.2fa.disable", code, security_key)
-        await clear_vault_two_factor(self.db, settings, account)
+        details: dict[str, Any] = {"via": via}
+        if forgotten := await clear_vault_two_factor(self.db, settings, account):
+            details["remember_revoked"] = forgotten
         await self.audit.record(
-            "vault.2fa.disable", p.actor, target_type="vault", target_id=p.user.id, details={"via": via}
+            "vault.2fa.disable", p.actor, target_type="vault", target_id=p.user.id, details=details
         )
         await self.db.commit()
 
@@ -616,12 +616,14 @@ class VaultService:
         except WebAuthnError as exc:
             raise InvalidOperationError(str(exc)) from exc
         recovery = await self._turn_on(account)
+        details: dict[str, Any] = {
+            "method": "beveiligingssleutel",
+            "name": cred.name,
+            "passkey": cred.backed_up,
+        }
+        await self._second_step_changed(account, details)
         await self.audit.record(
-            "vault.2fa.enable",
-            p.actor,
-            target_type="vault",
-            target_id=p.user.id,
-            details={"method": "beveiligingssleutel", "name": cred.name, "passkey": cred.backed_up},
+            "vault.2fa.enable", p.actor, target_type="vault", target_id=p.user.id, details=details
         )
         await self.db.commit()
         return cred, recovery
@@ -645,13 +647,14 @@ class VaultService:
         await self.db.delete(cred)
         await self.db.flush()
         off = await self._turn_off_if_empty(account, settings)
-        await self.audit.record(
-            action,
-            p.actor,
-            target_type="vault",
-            target_id=p.user.id,
-            details={"method": "beveiligingssleutel", "name": name, "via": via, "two_factor_off": off},
-        )
+        details: dict[str, Any] = {
+            "method": "beveiligingssleutel",
+            "name": name,
+            "via": via,
+            "two_factor_off": off,
+        }
+        await self._second_step_changed(account, details)
+        await self.audit.record(action, p.actor, target_type="vault", target_id=p.user.id, details=details)
         await self.db.commit()
 
     async def admin_reset_two_factor(self, p: Principal, user_id: UUID, settings: Settings) -> None:
@@ -661,13 +664,11 @@ class VaultService:
         account = await self.accounts.lock(user_id)
         if account is None or not account.two_factor_enabled:
             raise NotFoundError("Deze gebruiker heeft geen tweestapsverificatie op de kluis")
-        await clear_vault_two_factor(self.db, settings, account)
+        details: dict[str, Any] = {"via": "beheerder"}
+        if forgotten := await clear_vault_two_factor(self.db, settings, account):
+            details["remember_revoked"] = forgotten
         await self.audit.record(
-            "vault.2fa.disable",
-            p.actor,
-            target_type="vault",
-            target_id=user_id,
-            details={"via": "beheerder"},
+            "vault.2fa.disable", p.actor, target_type="vault", target_id=user_id, details=details
         )
         await self.db.commit()
 

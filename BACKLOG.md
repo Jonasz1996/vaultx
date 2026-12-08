@@ -22,7 +22,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
      het voor elke workflow.
 146. [x] (#267) **e2e: `ws` 7.5.14** (GHSA-37g9-w4hg-h9qr, geheugen opblazen via automatische pongs) in de
      SignalR-client van de e2e-tests. Enkel tests, maar `npm audit` moet weer leeg zijn.
-147. [ ] **2FA *onthouden* vervalt bij elke wijziging van de tweede stap** (authenticator vervangen of
+147. [x] (#268) **2FA *onthouden* vervalt bij elke wijziging van de tweede stap** (authenticator vervangen of
      weg, beveiligingssleutel erbij of weg, herstelcode gebruikt), zoals Vaultwarden 1.37.3. Nu vervalt
      het enkel bij een nieuw wachtwoord, het aanzetten van 2FA, *Overal afmelden* of een ingetrokken
      apparaat.
