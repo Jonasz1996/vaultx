@@ -135,6 +135,12 @@ class VaultDevice(Base):
     client_version: Mapped[str | None] = mapped_column(String(32))
     # Welke client die versie meldde: "vaultx-sync" of de Bitwarden-Client-Name (browser, cli, ...).
     client_name: Mapped[str | None] = mapped_column(String(32))
+    # Pushmeldingen via de relay van Bitwarden (plugin push, backlog 176): het token dat de app op
+    # Android of iPhone meldt, een eigen willekeurige id voor de relay, en bij welke installatie
+    # ("regio:installatie-id") het aangemeld is. Leeg = niet aangemeld.
+    push_token: Mapped[str | None] = mapped_column(Text)
+    push_uuid: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    push_registered_for: Mapped[str | None] = mapped_column(String(80))
 
 
 class VaultFolder(Base):

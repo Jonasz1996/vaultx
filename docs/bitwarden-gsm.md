@@ -84,7 +84,8 @@ Welke login bij welke site of app hoort, volgt uit de URI's van het item, zoals 
 De extensie, de desktop-app en de webkluis horen een wijziging meteen, via een WebSocket naar
 VaultX (zie [bitwarden.md](bitwarden.md#live-synchronisatie)). De app op je gsm niet: daar lopen live
 meldingen bij Bitwarden via pushmeldingen van Google en Apple, over de relay van Bitwarden. VaultX
-gebruikt die relay niet. Wat dat in de praktijk betekent:
+gebruikt die relay enkel met de plugin *Pushmeldingen op gsm*, en die staat standaard uit (zie
+[Pushmeldingen](#pushmeldingen-plugin-push)). Zonder die plugin:
 
 - De app synchroniseert bij het inloggen en geregeld zolang ze ontgrendeld is.
 - **Meteen synchroniseren**: in de app *Instellingen* > *Overige* > *Nu synchroniseren*.
@@ -92,6 +93,62 @@ gebruikt die relay niet. Wat dat in de praktijk betekent:
   vernieuwen toestaan* (Allow sync on refresh) aanzet.
 - Wat je **op je gsm** opslaat, gaat meteen naar VaultX, en de extensie en de desktop-app krijgen het
   live. Andersom, van je pc naar je gsm, ziet de app het pas na een synchronisatie.
+
+## Pushmeldingen (plugin push)
+
+Met de plugin **Pushmeldingen op gsm** (`push`) hoort de app op je gsm een wijziging meteen, zoals de
+extensie. Na elke wijziging stuurt VaultX een korte melding naar de relay van Bitwarden, die ze via
+Google (Android) of Apple (iPhone) aan je gsm geeft. De app haalt het item daarna zelf bij VaultX.
+De plugin staat standaard **uit**: dan gaat er niets naar Bitwarden.
+
+Aanzetten (een instantiebeheerder):
+
+1. Vraag op [bitwarden.com/host](https://bitwarden.com/host/) gratis een **installatie-id en
+   -sleutel** aan. Het formulier vraagt een e-mailadres en een *Data Region*: *bitwarden.com (United
+   States)* of *bitwarden.eu (European Union)*. Een account bij Bitwarden heb je er niet voor nodig.
+2. Zet in VaultX de plugin *Pushmeldingen op gsm* aan (*Instellingen > Plugins*, groep Kluis).
+3. *Integraties* > **Pushmeldingen op gsm (Bitwarden-relay)**: dezelfde regio, de installatie-id en
+   de sleutel > **Verbinding testen** > *Opslaan*. Zonder ClusterForge of webinterface kan het ook
+   met `VAULTX_PUSH_REGION` (1 VS, 2 EU), `VAULTX_PUSH_INSTALLATION_ID` en
+   `VAULTX_PUSH_INSTALLATION_KEY` (zie [integraties.md](integraties.md)).
+4. **Log op je gsm uit en opnieuw in** in de Bitwarden-app. De app meldt haar pushtoken enkel bij het
+   inloggen of als het verandert, en vroeger gooide VaultX het weg.
+5. Op *Mijn kluis* > *Apparaten* staat je gsm daarna met **push**. Test het: wijzig een item in de
+   extensie of de webkluis, en binnen enkele seconden staat het op je gsm.
+
+Wat naar Bitwarden gaat:
+
+- **Per gsm**: een eigen willekeurige id (niet die van het apparaat in VaultX), het pushtoken van de
+  app, het soort toestel en de id van je account in VaultX (ook een willekeurige id).
+- **Per wijziging**: het soort (item, map, Send, afmelden), de id van dat item of die map en een
+  datum. Nooit namen, e-mailadressen, adressen van websites of inhoud.
+- Een fout of trage relay houdt nooit een wijziging tegen: VaultX stuurt na het opslaan, met een
+  timeout van 5 seconden, en de app synchroniseert ook zonder melding.
+
+Afmelden:
+
+- Meld je de gsm af op *Mijn kluis* > *Apparaten*, dan verdwijnt hij meteen uit de relay. Gericht
+  één toestel verwittigen kan de relay niet: de app merkt het bij haar volgende contact met VaultX.
+- Bij **Overal afmelden**, een nieuw master password, het wissen van je kluis of een gedeactiveerd
+  account krijgt de app eerst nog een pushmelding om zich af te melden; daarna verdwijnt de gsm uit
+  de relay.
+- Zet je de plugin uit, dan stuurt VaultX niets meer naar Bitwarden. Een andere installatie-id of
+  regio: de gsm's melden zich bij de volgende wijziging vanzelf opnieuw aan.
+
+Werkt het niet?
+
+- Enkel de apps uit de **Play Store** en de **App Store** (ook via Aurora Store) krijgen
+  pushmeldingen. Een build van F-Droid of een andere winkel niet.
+- Blokkeer `firebaseinstallations.googleapis.com` niet (Pi-hole, AdGuard, een DNS-filter): Android
+  heeft het nodig.
+- De nodes van VaultX moeten `identity.bitwarden.com` en `push.bitwarden.com` (of de `.eu`-adressen)
+  over https bereiken. `python -m app.cli doctor --only push` en *Systeemstatus* (controle `push`)
+  zeggen of Bitwarden de id en sleutel aanvaardt, hoeveel gsm's aangemeld zijn en of de laatste
+  poging op die node lukte.
+- Regio EU en toch een HTTP-fout van de relay: Vaultwarden gebruikt voor de EU
+  `https://api.bitwarden.eu` als relay. Zet dat dan in `VAULTX_PUSH_RELAY_URI`.
+- Staat er geen **push** bij je gsm: log nog eens uit en in. De auditlog toont *Pushmeldingen
+  aangevraagd door een gsm-app* (`vault.device.push`) als de app haar token meldde.
 
 ## Zonder verbinding
 
@@ -122,9 +179,10 @@ VaultX (`/identity/connect/token`). Dat is bewust:
 
 - **Afmelden**: *Mijn kluis* > *Apps, apparaten en beveiliging* > *Apparaten* > **Afmelden** bij je
   gsm. Bij het volgende contact met VaultX is de app afgemeld, en *Onthoud mij* vervalt. De kopie op
-  het toestel blijft versleuteld met je master password.
+  het toestel blijft versleuteld met je master password. Met
+  [pushmeldingen](#pushmeldingen-plugin-push) verdwijnt de gsm ook meteen uit de relay.
 - Vrees je dat iemand je master password kent, wijzig het dan op *Mijn kluis*. Dat meldt alle
-  apparaten af.
+  apparaten af; met pushmeldingen krijgt de app op je gsm dat meteen te horen.
 - **Authenticator-app stond op die gsm**: log in met de herstelcode als code, of laat een beheerder
   de tweede stap uitzetten (zie [bitwarden.md](bitwarden.md#tweestapsverificatie)).
 - **Nieuwe gsm**: gewoon opnieuw inloggen zoals hierboven. De oude meld je af.
@@ -137,5 +195,5 @@ VaultX (`/identity/connect/token`). Dat is bewust:
 | Fout met het certificaat | Je gebruikt het IP-adres of een adres zonder geldig certificaat: gebruik de domeinnaam van NPM. |
 | Login geweigerd | Kijk de auditlog na (`vault.login`). Is je kluis geactiveerd en je account actief? Na 10 foute pogingen is de kluis 15 minuten dicht. |
 | De app vraagt elke keer een code | *Onthoud mij* vervalt als de tweede stap wijzigt of als je gsm afgemeld werd. |
-| Een wijziging van je pc staat er nog niet | Normaal, zie [Synchroniseren zonder push](#synchroniseren-zonder-push): *Nu synchroniseren*. |
+| Een wijziging van je pc staat er nog niet | Zonder pushmeldingen normaal, zie [Synchroniseren zonder push](#synchroniseren-zonder-push): *Nu synchroniseren*. Met de plugin: zie [Pushmeldingen](#pushmeldingen-plugin-push). |
 | De app werkt niet goed na een update | Staat ze op *Mijn kluis* als **ouder dan getest**, werk ze dan bij. Is ze nieuwer dan wat VaultX test, kijk dan in [bitwarden.md](bitwarden.md#compatibiliteit-bijhouden). |

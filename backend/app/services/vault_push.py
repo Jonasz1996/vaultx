@@ -9,6 +9,9 @@ eigen token, of doet een sync.
 Meldingen gaan via PostgreSQL NOTIFY in dezelfde transactie als de wijziging: ze
 vertrekken pas na de commit (en nooit bij een rollback), en elke VaultX-instantie
 die LISTEN doet krijgt ze, ook met meerdere workers of meerdere nodes.
+
+Met de plugin push gaan ze na de commit ook naar de gsm's, via de relay van Bitwarden
+(push_relay, backlog 176): enkel vanaf de node die de wijziging deed, dus één keer.
 """
 
 from __future__ import annotations
@@ -26,9 +29,12 @@ from uuid import UUID
 
 import msgpack
 import psycopg
-from sqlalchemy import text
+from sqlalchemy import event, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import Session
+
+from app import plugins
 
 log = logging.getLogger(__name__)
 
@@ -87,6 +93,33 @@ async def publish(
         "d": str(device_id) if device_id else None,
     }
     await db.execute(text("SELECT pg_notify(:channel, :msg)"), {"channel": CHANNEL, "msg": json.dumps(msg)})
+    # Pushmeldingen op gsm (plugin push): na de commit naar de relay van Bitwarden. Een melding
+    # voor één apparaat (afmelden) kan de relay niet gericht sturen: dan verdwijnt dat apparaat enkel
+    # uit de relay, en de app merkt het bij de volgende aanvraag.
+    if plugins.is_enabled("push"):
+        relay = dict(msg)
+        if type_ == PushType.LOG_OUT and device_id is None:
+            from app.services.push_relay import registrations
+
+            relay["reg"] = await registrations(db, user_id)
+        db.info.setdefault(RELAY_PENDING, []).append(relay)
+
+
+RELAY_PENDING = "vaultx_push_relay"
+
+
+@event.listens_for(Session, "after_commit")
+def _relay_after_commit(session: Session) -> None:
+    pending = session.info.pop(RELAY_PENDING, None)
+    if pending:
+        from app.services import push_relay
+
+        push_relay.schedule(pending)
+
+
+@event.listens_for(Session, "after_rollback")
+def _relay_after_rollback(session: Session) -> None:
+    session.info.pop(RELAY_PENDING, None)
 
 
 # --- SignalR-protocol -------------------------------------------------------------------

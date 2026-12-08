@@ -30,6 +30,7 @@ uitzet bij *Instellingen > Plugins* (menu *Plugins*, enkel voor instantiebeheerd
 | `vaultx-profiel` | VaultX-profiel | VaultX Invuller synct je bladwijzers (balk en mappen) en de instellingen van de extensie tussen je browsers, met VaultX als bron. End-to-end versleuteld met je kluissleutel; de server ziet enkel een versleutelde blob. De laatste versies blijven bewaard om terug te zetten. Per browser aan te zetten in het venster van de extensie. |  |  | `VAULTX_PROFILE_KEEP`, `VAULTX_PROFILE_MAX_KB` |
 | `passkeys` | Passkeys | Passkeys (FIDO2) die de Bitwarden-apps in je kluis bewaren: tonen en verwijderen in de webkluis, mee in de noodkit, en aanmelden met een passkey uit de kluis via VaultX Invuller. De sleutel blijft end-to-end versleuteld; enkel de browser ondertekent. |  |  |  |
 | `ssh-kluis` | SSH-kluis | SSH-sleutels als kluisitems: een nieuwe sleutel maken in de webkluis (Ed25519 of RSA), publieke sleutel en vingerafdruk uit een geplakte private sleutel, de sleutel koppelen aan de logins van de servers waar hij op staat, en vaultx-ssh-agent: ssh en git gebruiken de sleutels zonder dat ze op schijf komen. Uit = SSH-items blijven gewoon zichtbaar, zoals in Bitwarden, en de agent stopt. |  |  |  |
+| `push` | Pushmeldingen op gsm | De Bitwarden-apps op Android en iPhone horen een wijziging meteen, via de pushrelay van Bitwarden (VS of EU) met een gratis installatie-id en -sleutel van bitwarden.com/host. Naar Bitwarden gaan enkel willekeurige id's, het soort wijziging en het pushtoken van de app, nooit namen of inhoud. Standaard uit. Uit = er gaat niets naar Bitwarden en de apps synchroniseren zoals voorheen. |  |  | `VAULTX_PUSH_INSTALLATION_ID`, `VAULTX_PUSH_INSTALLATION_KEY`, `VAULTX_PUSH_REGION`, `VAULTX_PUSH_RELAY_URI`, `VAULTX_PUSH_IDENTITY_URI`, Integraties: *push* |
 | `gedeelde-kluizen` | Gedeelde kluizen | Kluizen delen met je organisatie zoals Bitwarden-organisaties (collecties, rechten per persoon of team). Uit = de Bitwarden-apps en de webkluis zien enkel je eigen items; niets wordt gewist. |  |  |  |
 | `sends` | Send | Tekst, bestanden en kluisitems veilig delen met een link, ook eenmalig (ook vanuit de Bitwarden-apps). |  |  |  |
 | `noodtoegang` | Noodtoegang | Een vertrouwde persoon krijgt na een wachttijd toegang tot je kluis. |  |  |  |
@@ -48,7 +49,9 @@ uitzet bij *Instellingen > Plugins* (menu *Plugins*, enkel voor instantiebeheerd
 | `dashboard-api` | Dashboard-API | Leesbare cijfers voor je eigen dashboard (GET /api/v1/stats met een API-sleutel). |  |  | `VAULTX_DASHBOARD_ORIGINS` |
 <!-- plugins:end -->
 
-Alles staat standaard aan. Een plugin die uit staat:
+Alles staat standaard aan, behalve *Pushmeldingen op gsm* (`push`): die stuurt id's naar de relay
+van Bitwarden en zet je dus zelf aan (zie [bitwarden-gsm.md](bitwarden-gsm.md#pushmeldingen-plugin-push)).
+Een plugin die uit staat:
 
 - geeft `404` op zijn API-routes (met de melding dat de plugin uit staat),
 - verdwijnt uit het menu,

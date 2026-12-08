@@ -45,7 +45,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
      het voorbeeld, de controle en het terugdraaien van NPM beheren (#44). Enkel op klik van een beheerder.
 175. [x] (#297) **Docs: de Bitwarden-apps op je gsm** (Android, iOS): server-URL, tweede stap, passkeys, wat er zonder
      push gebeurt (trekken om te synchroniseren) en waarom Authentik daar niet meedoet (lokaal inloggen).
-176. [ ] **Mobiele apps: push via de relay van Bitwarden** (plugin `push`, standaard uit). VaultX bewaart het
+176. [x] (#298) **Mobiele apps: push via de relay van Bitwarden** (plugin `push`, standaard uit). VaultX bewaart het
      pushtoken van de apps (nu aanvaard en weggegooid, #278) en meldt wijzigingen via de relay van Bitwarden
      (VS of EU), met een installation id en key van bitwarden.com/host die Jonas in *Integraties* zet. Zonder
      id en key gaat er niets naar buiten.

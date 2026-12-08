@@ -9,6 +9,7 @@ in de webinterface, zonder env-bestand en zonder ClusterForge. Menu links: **Int
 | Authentik-API | URL, API-token, publieke URL, TLS controleren | `VAULTX_AUTHENTIK_API_URL`, `VAULTX_AUTHENTIK_API_TOKEN`, `VAULTX_AUTHENTIK_PUBLIC_URL`, `VAULTX_AUTHENTIK_VERIFY_TLS` |
 | Meldingen (ntfy) | server, access token, topic, minimale prioriteit, melding bij een volledige export, ook infra melden | `NTFY_URL`, `NTFY_TOKEN`, `NTFY_TOPIC` (of `VAULTX_NTFY_*`), `VAULTX_NTFY_MIN_PRIORITY`, `VAULTX_NTFY_EXPORTS`, `VAULTX_NTFY_INFRA`; zie [ntfy.md](ntfy.md) |
 | Have I Been Pwned | gelekte wachtwoorden opzoeken aan/uit | `VAULTX_HIBP_ENABLED` |
+| Pushmeldingen op gsm (Bitwarden-relay) | regio, installatie-id en -sleutel; enkel met de plugin *Pushmeldingen op gsm* (standaard uit) | `VAULTX_PUSH_REGION`, `VAULTX_PUSH_INSTALLATION_ID`, `VAULTX_PUSH_INSTALLATION_KEY`; zie [bitwarden-gsm.md](bitwarden-gsm.md#pushmeldingen-plugin-push) |
 
 **Nginx Proxy Manager** staat ook op deze pagina: de bestaande koppelingen met hun status en een
 knop *Verbinding testen*, en een formulier om NPM te koppelen (en meteen de catalogus te vullen),
@@ -30,13 +31,14 @@ accountpagina.
 - **Alle nodes**: de node waarop je opslaat, gebruikt de waarde meteen; de andere nodes lezen de
   tabel opnieuw binnen 15 seconden (`VAULTX_INTEGRATION_REFRESH_SECONDS`).
 - **Auditlog**: `integration.updated` met welke instellingen wijzigden, nooit de waarden.
-- **Nooit eindeloos laden**: elke testknop (Authentik, ntfy, NPM, de LDAP-bind) geeft na 10
+- **Nooit eindeloos laden**: elke testknop (Authentik, ntfy, NPM, de LDAP-bind, de pushrelay) geeft na 10
   seconden op met een duidelijke fout, bv. *Geen verbinding met https://authentik.jbogaert.be
   (time-out na 10 s)*. Krijg je die, dan bereikt de VaultX-node dat adres niet (DNS, firewall,
   NPM ervoor): test vanaf de node met `curl -sS -m 10 <url>/api/v3/root/config/`.
-- **Testen**: *Verbinding testen* (Authentik: token geldig, outposts leesbaar, versie) en
-  *Testmelding sturen* (ntfy) gebruiken wat in het formulier staat, of anders de opgeslagen
-  waarde. Zo test je een nieuw token vóór je het opslaat.
+- **Testen**: *Verbinding testen* (Authentik: token geldig, outposts leesbaar, versie; pushrelay:
+  Bitwarden aanvaardt de installatie-id en -sleutel) en *Testmelding sturen* (ntfy) gebruiken wat in
+  het formulier staat, of anders de opgeslagen waarde. Zo test je een nieuw token vóór je het
+  opslaat. Een opgeslagen sleutel gaat enkel mee met de opgeslagen installatie-id en regio.
 
 ## Authentik-API-token maken
 

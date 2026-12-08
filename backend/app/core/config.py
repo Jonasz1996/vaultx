@@ -142,6 +142,17 @@ class Settings(BaseSettings):
     # Ook infra melden (dienst up/down, back-up, certificaten van hosts, LDAP-outpost). Uit: dat meldt
     # ClusterForge (rolverdeling 8/12). Enkel aanzetten als VaultX zonder ClusterForge draait.
     ntfy_infra: bool = False
+    # Pushmeldingen naar de Bitwarden-apps op gsm via de relay van Bitwarden (plugin push, backlog
+    # 176, docs/bitwarden-gsm.md). Installatie-id en -sleutel van bitwarden.com/host (Data Region VS
+    # of EU), ook via Instellingen > Integraties. Zonder beide gaat er niets naar buiten.
+    push_installation_id: str | None = None
+    push_installation_key: SecretStr | None = None
+    # Regio van die installatie: 1 = VS (bitwarden.com), 2 = EU (bitwarden.eu).
+    push_region: int = Field(1, ge=1, le=2)
+    # Enkel voor een uitzondering (bv. een eigen relay, of https://api.bitwarden.eu zoals Vaultwarden
+    # voor de EU); anders volgen ze uit de regio.
+    push_relay_uri: str | None = None
+    push_identity_uri: str | None = None
     # Sync met media (docs/media-sync.md): URL, token en wachtzin ook via Integraties.
     media_sync_url: str | None = None
     media_sync_token: SecretStr | None = None

@@ -8,7 +8,7 @@ Nieuw? Begin met [aan-de-slag.md](aan-de-slag.md). Wat elke versie bracht: [../C
 |-------------|----------|
 | [aan-de-slag.md](aan-de-slag.md) | Kluis activeren, een app koppelen, tweestapsverificatie, noodtoegang |
 | [bitwarden.md](bitwarden.md) | De kluis: Bitwarden-apps, webkluis, gedeelde kluizen, Sends, noodtoegang, import, beperkingen |
-| [bitwarden-gsm.md](bitwarden-gsm.md) | De Bitwarden-app op je gsm: inloggen, tweede stap, passkeys, synchroniseren zonder push, waarom zonder Authentik |
+| [bitwarden-gsm.md](bitwarden-gsm.md) | De Bitwarden-app op je gsm: inloggen, tweede stap, passkeys, synchroniseren, pushmeldingen (plugin `push`), waarom zonder Authentik |
 | [invuller.md](invuller.md) | VaultX Invuller: de eigen browserextensie die overal invult |
 | [ssh-kluis.md](ssh-kluis.md) | SSH-sleutels in de kluis: maken, plakken, koppelen aan de login van de server |
 | [vaultx-profiel.md](vaultx-profiel.md) | VaultX-profiel: bladwijzers en instellingen van de Invuller syncen tussen browsers, policies |

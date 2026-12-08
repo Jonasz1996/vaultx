@@ -18,7 +18,11 @@ async def test_all_plugins_on_by_default_and_overview_for_admin(admin):
     r = await admin.get("/api/v1/plugins")
     assert r.status_code == 200, r.text
     body = r.json()
-    assert set(body["enabled"]) == set(plugins.BY_KEY)
+    # Alles aan, behalve wat iets naar buiten stuurt (push: de relay van Bitwarden, backlog 176).
+    assert {p.key for p in plugins.PLUGINS if not p.default_enabled} == {"push"}
+    assert set(body["enabled"]) == set(plugins.BY_KEY) - {"push"}
+    push = next(p for p in body["plugins"] if p["key"] == "push")
+    assert not push["enabled"] and not push["switched_on"] and push["source"] == "standaard"
     npm = next(p for p in body["plugins"] if p["key"] == "npm")
     assert npm["enabled"] and npm["source"] == "standaard" and "/npm" in npm["pages"]
 

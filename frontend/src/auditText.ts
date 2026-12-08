@@ -175,6 +175,10 @@ const ACTIONS: Record<string, Phrase> = {
   "vault.api_key.view": "API-sleutel van de kluis bekijken",
   "vault.api_key.rotate": "API-sleutel van de kluis vernieuwen",
   "vault.device.revoke": (d) => sum("Toestel afmelden", str(d.device)),
+  "vault.device.push": (d) =>
+    d.gewist === true
+      ? sum("Pushmeldingen uit voor een gsm-app", str(d.client))
+      : sum("Pushmeldingen aangevraagd door een gsm-app", str(d.client), d.relay === false && "nog geen installatie-id"),
   "vault.device_unlock.register": "Ontgrendelen via Authentik aanzetten op een toestel",
   "vault.device_unlock.open": "Kluis ontgrendelen via Authentik",
   "vault.device_unlock.revoke": (d) => sum("Ontgrendelen via Authentik intrekken", str(d.device)),

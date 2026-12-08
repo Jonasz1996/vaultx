@@ -707,6 +707,9 @@ class VaultService:
             if account is None:
                 raise NotFoundError("Je hebt nog geen kluis")
         items, trash = await self.ciphers.counts(account.user_id)
+        # Vóór het wissen: de apparaten verdwijnen met de kluis, en de relay (plugin push) moet nog
+        # weten welke gsm's de afmelding krijgen.
+        await publish(self.db, p.user.id, PushType.LOG_OUT)
         await WebAuthnCredentialRepository(self.db).delete_all(account.user_id, SCOPE_VAULT)
         await self.accounts.delete(account)
         await self.audit.record(
@@ -716,7 +719,6 @@ class VaultService:
             target_id=p.user.id,
             details={"items_deleted": items + trash},
         )
-        await publish(self.db, p.user.id, PushType.LOG_OUT)
         await self.db.commit()
 
     async def revoke_device(self, p: Principal, device_id: UUID) -> VaultDevice:
