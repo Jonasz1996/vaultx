@@ -14,6 +14,7 @@ import { Empty, ErrorBox, Loading, Modal } from "../components/ui";
 import { VaultNotEnrolled, VaultUnlock } from "../components/VaultUnlock";
 import { DiffView } from "../configs/code";
 import {
+  CompareDialog,
   ConfigTree,
   FileSwitcher,
   FileView,
@@ -84,7 +85,8 @@ type Dialog =
   | { kind: "move-folder"; path: string }
   | { kind: "versions"; file: ConfigFile }
   | { kind: "import"; plan: ImportPlan; target: string }
-  | { kind: "conflict"; theirs: ConfigFile; mine: string };
+  | { kind: "conflict"; theirs: ConfigFile; mine: string }
+  | { kind: "compare"; first: ConfigFile; second: ConfigFile };
 
 const newId = () => crypto.randomUUID();
 
@@ -170,6 +172,8 @@ function Workspace({ userKey }: { userKey: UserKey }) {
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [menu, setMenu] = useState<"main" | "file" | null>(null);
   const [switcher, setSwitcher] = useState(false);
+  // Vergelijk met ander bestand… (backlog 161): het bestand waarvoor de snelkiezer het andere kiest.
+  const [comparing, setComparing] = useState<ConfigFile | null>(null);
   const [recent, setRecent] = useState<string[]>([]);
   const openSwitcher = useCallback(() => {
     setMenu(null);
@@ -730,6 +734,9 @@ function Workspace({ userKey }: { userKey: UserKey }) {
                 setMenu(null);
                 setDialog({ kind: "new-file", folder: "", path: uniquePath(taken(), fromTemplatePath(file.path)), template: file.id });
               }}
+              onCompare={
+                live.filter((f) => f.kind === "file").length > 1 ? () => (setMenu(null), setComparing(file)) : undefined
+              }
               onTrash={() => (setMenu(null), void trashFile(file))}
               onRestore={() => void restoreFile(file)}
               onShowConflict={(theirs) => draft && setDialog({ kind: "conflict", theirs, mine: draft.body })}
@@ -768,6 +775,27 @@ function Workspace({ userKey }: { userKey: UserKey }) {
         onOpen={(id) => openFile(id)}
         onClose={() => setSwitcher(false)}
       />
+      <FileSwitcher
+        open={comparing !== null}
+        compare
+        files={all}
+        recent={recent}
+        currentId={comparing?.id ?? null}
+        onOpen={(id) => {
+          const second = store.files?.get(id);
+          if (comparing && second) setDialog({ kind: "compare", first: comparing, second });
+          setComparing(null);
+        }}
+        onClose={() => setComparing(null)}
+      />
+      {dialog?.kind === "compare" && (
+        <CompareDialog
+          first={dialog.first}
+          second={dialog.second}
+          onOpen={(id) => (setDialog(null), openFile(id))}
+          onClose={() => setDialog(null)}
+        />
+      )}
       {dialog?.kind === "new-file" && (
         <PathDialog
           title="Nieuw bestand"

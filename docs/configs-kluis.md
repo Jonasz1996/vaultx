@@ -97,6 +97,14 @@ maken een versie. **Versies** toont ze, nieuwste eerst:
 - **Deze versie terugzetten** maakt van die inhoud een nieuwe versie; de huidige blijft in de lijst
   staan, er gaat dus niets verloren.
 
+## Twee bestanden vergelijken
+
+**⋯ > Vergelijk met ander bestand…** (vanaf twee bestanden) opent de snelkiezer zonder het huidige
+bestand; kies het andere en druk Enter. Je ziet het verschil tussen beide, bv. de nginx-config van
+twee hosts: rood staat enkel in het eerste, groen enkel in het tweede. **Omwisselen** draait de
+richting om, **<naam> openen** opent het andere bestand. Lange regels lopen door op de volgende
+regel. De vergelijking gebeurt in je browser, de server ziet ze niet.
+
 ## Op twee toestellen tegelijk
 
 Elke bewaring vertelt de server op welke versie ze gebaseerd is. Heeft een ander tabblad of toestel

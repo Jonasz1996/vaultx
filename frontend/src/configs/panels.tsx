@@ -211,6 +211,7 @@ export function FileView({
   onMove,
   onDuplicate,
   onFromTemplate,
+  onCompare,
   onTrash,
   onRestore,
   onShowConflict,
@@ -237,6 +238,8 @@ export function FileView({
   onDuplicate: () => void;
   /** Enkel bij een template: nieuw bestand met dit template al gekozen (backlog 139). */
   onFromTemplate?: () => void;
+  /** Enkel als er nog een ander bestand is: dit bestand naast een ander leggen (backlog 161). */
+  onCompare?: () => void;
   onTrash: () => void;
   onRestore: () => void;
   onShowConflict: (theirs: ConfigFile) => void;
@@ -299,6 +302,11 @@ export function FileView({
               </button>
               {menuOpen && (
                 <div className="menu menu-right" onKeyDown={(e) => e.key === "Escape" && onMenu(false)}>
+                  {onCompare && (
+                    <button className="menu-item" onClick={onCompare}>
+                      Vergelijk met ander bestand…
+                    </button>
+                  )}
                   {onFromTemplate && isTemplate(file.path) && (
                     <button className="menu-item" onClick={onFromTemplate}>
                       Nieuw bestand uit dit template…
@@ -853,6 +861,7 @@ export function FileSwitcher({
   files,
   recent,
   currentId,
+  compare = false,
   onOpen,
   onClose,
 }: {
@@ -861,25 +870,29 @@ export function FileSwitcher({
   /** Recent geopende id's (op dit toestel), nieuwste eerst. */
   recent: string[];
   currentId: string | null;
+  /** Kiezen om mee te vergelijken (backlog 161): het huidige bestand staat er nooit in. */
+  compare?: boolean;
   onOpen: (id: string) => void;
   onClose: () => void;
 }) {
   const options = useCallback(
     (q: string): PickerOption[] =>
-      fileSwitcherItems(files, q, recent, currentId).map(({ file, recent: r }) => ({
-        key: file.id,
-        label: baseName(file.path),
-        hint: [dirName(file.path), r ? "recent geopend" : ""].filter(Boolean).join(" · ") || undefined,
-      })),
-    [files, recent, currentId],
+      fileSwitcherItems(files, q, recent, currentId)
+        .filter(({ file }) => !compare || file.id !== currentId)
+        .map(({ file, recent: r }) => ({
+          key: file.id,
+          label: baseName(file.path),
+          hint: [dirName(file.path), r ? "recent geopend" : ""].filter(Boolean).join(" · ") || undefined,
+        })),
+    [files, recent, currentId, compare],
   );
   return (
     <QuickPicker
-      title="Bestand openen"
+      title={compare ? "Vergelijken met" : "Bestand openen"}
       open={open}
       inputLabel="Bestand zoeken op naam of pad"
       listLabel="Bestanden"
-      placeholder="Typ een naam of pad… (Enter opent)"
+      placeholder={compare ? "Typ een naam of pad… (Enter vergelijkt)" : "Typ een naam of pad… (Enter opent)"}
       options={options}
       empty={(q) =>
         q.trim()
@@ -888,10 +901,49 @@ export function FileSwitcher({
             ? "Geen andere bestanden."
             : "Nog geen bestanden."
       }
-      footer="Sneltoets: Ctrl+O (⌘ op Mac). Recent geopende bestanden (op dit toestel) staan bovenaan; Ctrl+K zoekt ook in de inhoud."
+      footer={
+        compare
+          ? "Kies het bestand om naast dit bestand te leggen. Recent geopende bestanden (op dit toestel) staan bovenaan."
+          : "Sneltoets: Ctrl+O (⌘ op Mac). Recent geopende bestanden (op dit toestel) staan bovenaan; Ctrl+K zoekt ook in de inhoud."
+      }
       onPick={(o) => onOpen(o.key)}
       onClose={onClose}
     />
+  );
+}
+
+/**
+ * Twee bestanden naast elkaar (backlog 161), bv. de nginx-config van twee hosts: rood staat enkel in
+ * het eerste, groen enkel in het tweede. *Omwisselen* draait de richting om.
+ */
+export function CompareDialog({
+  first,
+  second,
+  onOpen,
+  onClose,
+}: {
+  first: ConfigFile;
+  second: ConfigFile;
+  onOpen: (id: string) => void;
+  onClose: () => void;
+}) {
+  const [swapped, setSwapped] = useState(false);
+  const [a, b] = swapped ? [second, first] : [first, second];
+  return (
+    <Modal title={`${baseName(first.path)} en ${baseName(second.path)} vergelijken`} open wide onClose={onClose}>
+      <p className="muted small">
+        Rood staat enkel in <span className="mono">{a.path}</span>, groen enkel in <span className="mono">{b.path}</span>.
+      </p>
+      <DiffView before={a.body} after={b.body} label={`Verschil tussen ${a.path} en ${b.path}`} />
+      <div className="form-actions">
+        <button className="btn" onClick={() => setSwapped((x) => !x)}>
+          Omwisselen
+        </button>
+        <button className="btn" onClick={() => onOpen(second.id)}>
+          {baseName(second.path)} openen
+        </button>
+      </div>
+    </Modal>
   );
 }
 

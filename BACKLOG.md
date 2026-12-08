@@ -40,7 +40,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
      zonder *Websockets Support* in NPM geeft *LET OP* met de oplossing (de 404's op
      `/notifications/hub` in de log). Een proef via de publieke URL ziet ook een nginx ertussen die
      de upgrade laat vallen.
-161. [ ] **Configs-kluis: twee bestanden vergelijken.** In het ⋯-menu *Vergelijk met ander bestand…*,
+161. [x] **Configs-kluis: twee bestanden vergelijken.** (#284) In het ⋯-menu *Vergelijk met ander bestand…*,
      met de snelkiezer om het andere bestand te kiezen (bv. de nginx-config van twee hosts).
 162. [ ] **`doctor`: de OIDC-provider van VaultX in Authentik nakijken**: de redirect-URI van
      `VAULTX_PUBLIC_URL`, de scopes en een e-mailmapping die `email_verified` doorgeeft (#82). Zonder
