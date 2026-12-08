@@ -47,7 +47,7 @@ async def test_leaks_are_remembered_per_user_and_notified_once(admin, make_clien
     assert body["new"] == 2 and body["due"] is False and body["passwords"] == 3
     await ntfy_box.drain()
     [msg] = [m for m in ntfy_box.sent if m["title"] == "Gelekt wachtwoord in je kluis"]
-    assert msg["priority"] == 4 and msg["click"].endswith("/vault")
+    assert msg["priority"] == 3 and msg["click"].endswith("/vault")
     assert "2 nieuw gelekte wachtwoorden" in msg["message"] and "NAS" not in msg["message"]
 
     # Dezelfde stand opnieuw: niets nieuws, geen tweede melding.

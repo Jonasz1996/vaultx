@@ -85,8 +85,9 @@ async def test_event_once_per_hour_with_count(ntfy_box):
         "title": "Titel é",
         "message": "Tekst",
         "priority": 4,
-        "tags": ["lock"],
+        "tags": ["lock", "melding"],
         "click": "http://testserver/audit",
+        "sequence_id": "vaultx-k1",
     }
     req = ntfy_box.requests[0]
     assert str(req.url) == "https://ntfy.example.org/"
@@ -125,8 +126,12 @@ async def test_problem_once_then_resolved_once(ntfy_box):
     assert not await ntfy.resolved(s, "p1")
     first, worse, done = ntfy_box.sent
     assert (first["priority"], worse["priority"]) == (4, 5)
-    assert done["title"] == "Opgelost: Outpost plat" and done["message"] == "Werkt weer."
-    assert done["priority"] == 3 and done["tags"] == ["white_check_mark"] and done["click"] == first["click"]
+    pid = ntfy.problem_id("p1")
+    assert first["sequence_id"] == worse["sequence_id"] == done["sequence_id"] == pid
+    assert first["message"].endswith(f"Probleem-ID: {pid}") and "probleem" in first["tags"]
+    assert done["title"] == "Opgelost: Outpost plat" and done["message"] == f"Werkt weer.\nProbleem-ID: {pid}"
+    assert done["priority"] == 2 and done["tags"] == ["white_check_mark", "opgelost"]
+    assert done["click"] == first["click"]
     # Meteen terug (flapperen): binnen het uur geen nieuwe melding, en dan ook geen tweede Opgelost.
     assert not await ntfy.problem(s, "p1", "Outpost plat", "terug", priority=4)
     assert not await ntfy.resolved(s, "p1")
@@ -218,7 +223,8 @@ async def test_new_vault_device_and_lockout(make_client, admin, ntfy_box, monkey
     await ntfy_box.drain()
     [msg] = ntfy_box.sent
     assert msg["title"] == "Nieuw toestel bij een kluis" and "Linux-CLI" in msg["message"]
-    assert msg["click"] == "http://testserver/vault/settings" and msg["priority"] == 4
+    assert msg["click"] == "http://testserver/vault/settings" and msg["priority"] == 3
+    assert msg["sequence_id"] == "vaultx-toestel" and "melding" in msg["tags"]  # gebundeld per soort
     assert "Jonas" not in msg["message"] and "jonas" not in msg["message"]
 
     monkeypatch.setattr(get_settings(), "local_login_max_failed", 2)
@@ -231,8 +237,10 @@ async def test_new_vault_device_and_lockout(make_client, admin, ntfy_box, monkey
     assert "carol" not in ntfy_box.sent[-1]["message"]
 
 
-async def test_dashboard_warnings_become_problems_and_resolve(ntfy_box, admin):
+async def test_dashboard_warnings_become_problems_and_resolve(ntfy_box, admin, monkeypatch):
+    """Met VAULTX_NTFY_INFRA (VaultX zonder ClusterForge) meldt de bewaking ook infra."""
     s = get_settings()
+    monkeypatch.setattr(s, "ntfy_infra", True)
     async with get_sessionmaker()() as db:
         db.add(ConfigExport(trigger="nightly", status="error", errors=["NPM: 401 voor token=geheim123"]))
         await db.commit()
@@ -301,10 +309,14 @@ async def test_doctor_reports_ntfy(ntfy_box, admin, monkeypatch):
         assert await doctor._ntfy(db, s) == []
 
 
-async def test_verify_backup_and_cli_test(ntfy_box):
+async def test_verify_backup_and_cli_test(ntfy_box, monkeypatch):
     from app import cli
     from app.services.doctor import FAIL, OK, Finding
 
+    # Back-ups zijn infra (ClusterForge): standaard meldt VaultX ze niet.
+    assert not await cli.backup_notify([Finding("back-up", FAIL, "pg_restore: dump is beschadigd")])
+    assert ntfy_box.sent == []
+    monkeypatch.setattr(get_settings(), "ntfy_infra", True)  # VaultX zonder ClusterForge
     assert await cli.backup_notify([Finding("back-up", FAIL, "pg_restore: dump is beschadigd")])
     assert not await cli.backup_notify([Finding("back-up", FAIL, "nog steeds")])
     assert await cli.backup_notify([Finding("back-up", OK, "Teruggezet en gecontroleerd")])
@@ -312,3 +324,49 @@ async def test_verify_backup_and_cli_test(ntfy_box):
     assert "beschadigd" in ntfy_box.sent[0]["message"]
     assert await cli.ntfy_test() == 0
     assert ntfy_box.titles()[-1] == "Testmelding van VaultX"
+
+
+def test_problem_id_is_stable_and_valid_sequence_id():
+    import re
+
+    ok = re.compile(r"^[-_A-Za-z0-9]{1,64}$")  # sequenceIDRegex van ntfy (= topicRegex)
+    a = ntfy.problem_id("dashboard:host_drift:8f1c0e9a-0000-4000-8000-000000000000")
+    assert a == ntfy.problem_id("dashboard:host_drift:8f1c0e9a-0000-4000-8000-000000000000")
+    assert a.startswith("vaultx-dashboard-host_drift-") and ok.match(a)
+    assert a != ntfy.problem_id("dashboard:host_drift:ander")
+    long = ntfy.problem_id("x" * 300 + ":é/ü")
+    assert ok.match(long) and len(long) <= 64
+    assert ntfy.problem_id("login-buitenaf:1:abc", bundle=True) == "vaultx-login-buitenaf"
+
+
+async def test_priority_table():
+    assert (ntfy.PLAT, ntfy.DEGRADED, ntfy.WAARSCHUWING, ntfy.INFO, ntfy.GELUKT) == (5, 4, 3, 2, 1)
+    assert get_settings().model_fields["ntfy_min_priority"].default == 2
+    assert ntfy.RESOLVED_PRIORITY == ntfy.INFO
+
+
+async def test_event_repeats_bundled_under_one_id(ntfy_box):
+    s = get_settings()
+    assert await ntfy.event(s, "login-ip-limiet:aaa", "Geblokkeerd", "x", priority=3)
+    assert await ntfy.event(s, "login-ip-limiet:bbb", "Geblokkeerd", "y", priority=3)
+    assert [m["sequence_id"] for m in ntfy_box.sent] == ["vaultx-login-ip-limiet"] * 2
+
+
+async def test_infra_is_clusterforge_domain(ntfy_box, admin, monkeypatch):
+    """Rolverdeling 8/12: infra (back-up-job, certificaten, outpost, app down) meldt ClusterForge.
+    Een probleem dat nog openstond, sluit VaultX één keer met dezelfde ID."""
+    s = get_settings()
+    monkeypatch.setattr(s, "ntfy_infra", True)
+    async with get_sessionmaker()() as db:
+        db.add(ConfigExport(trigger="nightly", status="error", errors=["NPM: 401"]))
+        await db.commit()
+    assert (await ntfy.watch_round(s))["sent"] == 1
+    monkeypatch.setattr(s, "ntfy_infra", False)
+    assert (await ntfy.watch_round(s)) == {"warnings": 0, "sent": 0, "resolved": 1}
+    first, done = ntfy_box.sent
+    assert done["title"] == "Opgelost: Nachtelijke config-export mislukt"
+    assert "ClusterForge" in done["message"] and done["sequence_id"] == first["sequence_id"]
+    assert (await ntfy.watch_round(s)) == {"warnings": 0, "sent": 0, "resolved": 0}
+    assert ntfy.is_infra("host_unreachable") and ntfy.is_infra("ldap_outpost")
+    assert not ntfy.is_infra("host_drift") and not ntfy.is_infra("host_unprotected")
+    assert not ntfy.is_infra("media_sync") and not ntfy.is_infra("access_request")

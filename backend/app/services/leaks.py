@@ -94,7 +94,7 @@ async def report(
                     _key(user.id),
                     "Gelekt wachtwoord in je kluis",
                     text,
-                    priority=ntfy.HIGH,
+                    priority=ntfy.WAARSCHUWING,
                     tags=("warning",),
                     click="/vault",
                     renotify=True,

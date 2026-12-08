@@ -21,6 +21,8 @@ export interface ExpiryRow {
   status: "verlopen" | "dringend" | "binnenkort" | "ok" | "nooit";
   link: string;
   reminders: boolean;
+  /** Herinneringen komen van ClusterForge (infra, rolverdeling van de meldingen). */
+  reminders_by?: "clusterforge";
   cipher_id: string | null;
   source: "veld" | "kaart" | null;
 }
@@ -81,7 +83,7 @@ export function VerloopPage() {
     <>
       <PageHeader
         title="Verloopoverzicht"
-        subtitle="Alles wat verloopt: certificaten, het Authentik-token van VaultX, API-sleutels en kluisitems met een vervaldatum. Herinneringen gaan 30, 7 en 1 dag vooraf via ntfy, en als het vernieuwd is volgt Opgelost."
+        subtitle="Alles wat verloopt: certificaten, het Authentik-token van VaultX, API-sleutels en kluisitems met een vervaldatum. Herinneringen gaan 30, 7 en 1 dag vooraf via ntfy, en als het vernieuwd is volgt Opgelost. Certificaten zijn infra: die meldt ClusterForge."
         actions={
           <button
             className="btn"
@@ -160,7 +162,11 @@ export function VerloopPage() {
                       </td>
                       <td>
                         <Badge tone={st.tone}>{st.label}</Badge>
-                        {!r.reminders && r.expires_at && <div className="small muted">geen herinneringen</div>}
+                        {!r.reminders && r.expires_at && (
+                          <div className="small muted">
+                            {r.reminders_by === "clusterforge" ? "meldt ClusterForge" : "geen herinneringen"}
+                          </div>
+                        )}
                       </td>
                       <td className="small">{r.kind === "kluisitem" ? "Een item in je kluis." : r.detail}</td>
                       <td>

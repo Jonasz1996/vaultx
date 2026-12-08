@@ -247,7 +247,7 @@ class EmergencyService:
             "Noodtoegang aangevraagd",
             "Iemand vroeg noodtoegang tot een kluis. Zonder weigeren krijgt die na "
             f"{days} dag{'en' if days != 1 else ''} toegang. Weigeren kan in de webkluis (Noodtoegang).",
-            priority=ntfy.HIGH,
+            priority=ntfy.WAARSCHUWING,
             tags=("sos",),
             click="/vault",
         )

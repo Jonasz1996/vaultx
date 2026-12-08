@@ -82,9 +82,10 @@ class Expiring:
     link: str
     remind: bool = True
     stages: tuple[int, ...] = STAGES
-    # Prioriteit van de eerste herinnering (30 of 14 dagen); 7 en 1 dag zijn altijd hoog.
-    early_priority: int = ntfy.DEFAULT
-    # Verlopen = dienst plat (certificaat van een site): dringend.
+    # Prioriteit van de eerste herinnering (30 of 14 dagen, info); 7 en 1 dag zijn een waarschuwing,
+    # verlopen is degraded (vaste prioriteitentabel, docs/ntfy.md).
+    early_priority: int = ntfy.INFO
+    # Verlopen = dienst plat of dataverlies (certificaat van een site, kluis overgenomen): 5.
     urgent_when_expired: bool = False
     cipher_id: UUID | None = None
     source: str | None = None
@@ -147,11 +148,15 @@ def stage_for(expires_at: datetime, now: datetime, stages: tuple[int, ...] = STA
     return min(inside) if inside else None
 
 
+# Certificaten van hosts en van Authentik: infra, meldt ClusterForge (tenzij VAULTX_NTFY_INFRA).
+INFRA_KINDS = frozenset({"npm-certificaat", "authentik-certificaat"})
+
+
 def priority_for(item: Expiring, stage: int) -> int:
     if stage == 0:
-        return ntfy.URGENT if item.urgent_when_expired else ntfy.HIGH
+        return ntfy.PLAT if item.urgent_when_expired else ntfy.DEGRADED
     if stage <= 7:
-        return ntfy.HIGH
+        return ntfy.WAARSCHUWING
     return item.early_priority
 
 
@@ -230,7 +235,7 @@ async def _npm_certificates(db: AsyncSession, settings: Settings, out: Collected
                 expires_at=h.cert_expires_at,
                 link=f"/npm/{h.organization_id}/{connection_id}/beheer?tab=certificate",
                 stages=LE_STAGES if le else STAGES,
-                early_priority=ntfy.HIGH if le else ntfy.DEFAULT,
+                early_priority=ntfy.WAARSCHUWING if le else ntfy.INFO,
                 urgent_when_expired=True,
             )
         )
@@ -502,8 +507,13 @@ async def overview(
     marked = await db.scalar(
         select(func.max(VaultExpiryMark.updated_at)).where(VaultExpiryMark.user_id == user.id)
     )
+    items = [i.as_dict(now) for i in out.items]
+    if not ntfy.infra_on(settings):
+        for i in items:
+            if i["kind"] in INFRA_KINDS and i["reminders"]:
+                i["reminders"], i["reminders_by"] = False, "clusterforge"
     return {
-        "items": [i.as_dict(now) for i in out.items],
+        "items": items,
         "errors": out.errors,
         "is_admin": bool(user.is_admin),
         # Herinneringen gaan via ntfy, en enkel over dingen van instantiebeheerders.
@@ -604,10 +614,19 @@ async def reminder_round(
         items = {i.key: i for i in out.items if i.remind and i.expires_at is not None}
         rows = {r.key: r for r in (await db.scalars(select(ExpiryReminder))).all()}
         sent = closed = 0
+        infra = ntfy.infra_on(settings)
         for key, item in items.items():
             assert item.expires_at is not None
-            stage = stage_for(item.expires_at, now, item.stages)
             row = rows.get(key)
+            if not infra and item.kind in INFRA_KINDS:
+                # Certificaten zijn infra: die meldt ClusterForge (rolverdeling 8/12). De pagina toont
+                # ze wel. Stond er nog een herinnering open, dan één keer sluiten.
+                if row is not None and row.stage is not None:
+                    if await ntfy.resolved(settings, key, ntfy.HANDOVER, click=item.link):
+                        closed += 1
+                    row.stage, row.updated_at = None, now
+                continue
+            stage = stage_for(item.expires_at, now, item.stages)
             if row is None:
                 row = ExpiryReminder(key=key, expires_at=item.expires_at, stage=None, updated_at=now)
                 db.add(row)
