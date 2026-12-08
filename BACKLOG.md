@@ -46,7 +46,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 184. [x] **Systeemstatus: is er een nieuwere VaultX?** (#308) (plugin `updates`): de commit op `main` van GitHub,
      de PR's die erbij komen (uit de `CHANGELOG.md` van GitHub), migraties en *Te doen*, en de commit om in
      ClusterForge te zetten. Enkel als een beheerder kijkt, een uur in de cache; GitHub plat = niets mis.
-185. [ ] **Tests: geen DeprecationWarnings uit eigen code** (pytest maakt er een fout van voor `app.*`), en
+185. [x] **Tests: geen DeprecationWarnings uit eigen code** (#309) (pytest maakt er een fout van voor `app.*`), en
      Alembic krijgt `path_separator = os` (nu de enige waarschuwing uit de eigen configuratie).
 186. [ ] **Frontend-lint zonder waarschuwingen** (`--max-warnings 0` in CI): *Links* rekent de kolommen niet
      meer bij elke render uit; de bewuste uitzonderingen krijgen een regel uitleg.

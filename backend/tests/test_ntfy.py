@@ -341,7 +341,7 @@ def test_problem_id_is_stable_and_valid_sequence_id():
 
 async def test_priority_table():
     assert (ntfy.PLAT, ntfy.DEGRADED, ntfy.WAARSCHUWING, ntfy.INFO, ntfy.GELUKT) == (5, 4, 3, 2, 1)
-    assert get_settings().model_fields["ntfy_min_priority"].default == 2
+    assert type(get_settings()).model_fields["ntfy_min_priority"].default == 2
     assert ntfy.RESOLVED_PRIORITY == ntfy.INFO
 
 

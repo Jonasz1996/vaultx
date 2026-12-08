@@ -215,16 +215,12 @@ async def password_hint(body: PasswordHintIn) -> None:
     )
 
 
-@router.api_route(
-    "/devices/identifier/{identifier}/token",
-    methods=["PUT", "POST"],
-    summary="Pushtoken van een mobiele app (VaultX bewaart het niet)",
-)
-@router.api_route(
-    "/devices/identifier/{identifier}/clear-token",
-    methods=["PUT", "POST"],
-    summary="Pushtoken van een mobiele app wissen",
-)
+# Eén route per methode: met api_route(methods=[PUT, POST]) kregen PUT en POST dezelfde operationId
+# in de OpenAPI (FastAPI waarschuwde "Duplicate Operation ID", backlog 185).
+@router.put("/devices/identifier/{identifier}/token", summary="Pushtoken van een mobiele app melden")
+@router.post("/devices/identifier/{identifier}/token", summary="Pushtoken van een mobiele app melden")
+@router.put("/devices/identifier/{identifier}/clear-token", summary="Pushtoken van een mobiele app wissen")
+@router.post("/devices/identifier/{identifier}/clear-token", summary="Pushtoken van een mobiele app wissen")
 async def device_push_token(
     identifier: str, request: Request, c: Caller, db: DbSession, settings: SettingsDep
 ) -> Response:
