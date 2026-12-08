@@ -60,6 +60,25 @@ verdween. Is ze echt weg, verwijder ze dan uit de catalogus. Komt de host terug 
 app na het volgende uitlezen weer gewoon actief. Apps die je met de hand in de catalogus zette
 (zonder NPM-host), worden nooit verouderd.
 
+## Opruimen in Authentik
+
+Onderaan de pagina staat voor instantiebeheerders de kaart **Opruimen in Authentik**: wat in
+Authentik waarschijnlijk weg mag, met een link naar het object in de beheerinterface. VaultX leest
+enkel; verwijderen doe je in Authentik zelf.
+
+| Waarom | Wanneer |
+|---|---|
+| *staat niet meer in NPM* | een host van de applicatie (adres, external host, redirect URI of ACS-URL) stond als proxy host in NPM en is daar weg, en geen enkele host van die app staat nog in NPM (ook niet onder een wildcard). Apps die nooit achter NPM stonden, komen er niet in. |
+| *geen aanmelding in 90 dagen* | Authentik heeft geen `authorize_application`-gebeurtenis voor de app in 90 dagen (of nooit, binnen wat Authentik bewaart). Enkel voor OIDC, SAML en forward-auth: een LDAP-bind geeft die gebeurtenis niet. Bewaart Authentik gebeurtenissen korter dan 90 dagen (*System > Settings > Event retention*), dan zegt de kaart dat. |
+| *provider zonder applicatie* | een provider die aan geen applicatie hangt (backchannel-providers niet meegerekend). |
+
+Nooit in de lijst: de applicatie en provider waarmee je in VaultX aanmeldt (de slug uit
+`VAULTX_OIDC_ISSUER`) en wat Authentik zelf meebrengt (naam begint met *authentik*). Rechten van
+het token: lezen van applicaties en providers (al nodig voor de rest), plus
+`authentik_events.view_event` voor de aanmeldingen en `authentik_core.view_provider` voor de
+providers zonder applicatie. Mist er een, dan staat dat als waarschuwing op de kaart en valt enkel
+dat stuk weg. API: `GET /api/v1/sso-migration/opruimen`.
+
 ## SSO-inventaris
 
 Bovenaan de pagina staat de **SSO-inventaris**: hoeveel apps naar OIDC, de LDAP-outpost,

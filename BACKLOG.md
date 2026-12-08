@@ -28,7 +28,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 200. [x] (#326) **Authentik: wie heeft geen tweede factor?** (op *Toegang*): de actieve Authentik-gebruikers zonder
      TOTP, WebAuthn of ander MFA-toestel, eerst de beheerders, met een link naar de gebruiker in Authentik.
      Alleen lezen. Mist de token het recht om toestellen te lezen, dan zegt VaultX welk recht.
-201. [ ] **Authentik: opruimlijst** (op *SSO-migratie*): applicaties waarvan de host niet meer in NPM staat,
+201. [x] (#327) **Authentik: opruimlijst** (op *SSO-migratie*): applicaties waarvan de host niet meer in NPM staat,
      providers zonder applicatie en applicaties zonder aanmelding in 90 dagen (uit de events), met een link
      naar Authentik. Alleen lezen; de provider van VaultX en de ingebouwde van Authentik staan er nooit in.
 202. [ ] **Sleutelrotatie van de user key, de server** (backlog 48): één endpoint dat alles wat met de user key

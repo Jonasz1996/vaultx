@@ -114,7 +114,8 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         "sso-migratie",
         "SSO-migratie",
-        "Je apps één voor één naar Authentik omzetten, met break-glass accounts, dry-run en terugdraaien.",
+        "Je apps één voor één naar Authentik omzetten, met break-glass accounts, dry-run en terugdraaien, "
+        "en een opruimlijst voor Authentik.",
         "integratie",
         pages=("/sso/migratie",),
         requires=("npm", "authentik"),

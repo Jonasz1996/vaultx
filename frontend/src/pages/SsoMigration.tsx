@@ -8,6 +8,7 @@ import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { api } from "../api/client";
 import { useMe } from "../api/hooks";
+import { AuthentikCleanupCard } from "../components/authentikCleanup";
 import type {
   Organization,
   Page,
@@ -857,6 +858,7 @@ export function SsoMigrationPage() {
           </label>
         )}
       </Card>
+      {me?.is_admin && data.data?.authentik_configured && <AuthentikCleanupCard />}
       {open && <DetailDialog initial={open} onClose={() => setOpen(null)} />}
     </>
   );

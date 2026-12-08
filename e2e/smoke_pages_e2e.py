@@ -576,6 +576,65 @@ def main() -> None:
             if shots:
                 page.screenshot(path=str(shots / "integraties-ingesteld.png"), full_page=True)
 
+            step("SSO-migratie: opruimlijst voor Authentik (backlog 201; Authentik nagebootst)")
+            where["url"] = "/sso/migratie (opruimen)"
+            base_ak = "https://authentik.example.org/if/admin/#/core"
+            cleanup = {
+                "authentik": True,
+                "error": None,
+                "days": 90,
+                "retention_days": 365,
+                "warnings": [],
+                "checked": {"applications": 6, "with_events": 5},
+                "items": [
+                    {
+                        "type": "application",
+                        "name": "Plex",
+                        "slug": "plex",
+                        "provider_pk": 3,
+                        "method_label": "forward-auth",
+                        "link": f"{base_ak}/applications/plex",
+                        "reasons": [
+                            {
+                                "code": "host_weg",
+                                "message": "plex.example.com staat niet meer in NPM",
+                                "since": "2026-11-02T10:00:00Z",
+                            },
+                            {
+                                "code": "geen_aanmelding",
+                                "message": "Nog geen aanmelding in de gebeurtenissen die Authentik bewaart",
+                                "since": None,
+                            },
+                        ],
+                    },
+                    {
+                        "type": "provider",
+                        "name": "oude-app",
+                        "slug": None,
+                        "provider_pk": 12,
+                        "method_label": "OAuth2/OpenID Provider",
+                        "link": f"{base_ak}/providers/12",
+                        "reasons": [
+                            {"code": "zonder_app", "message": "Provider zonder applicatie", "since": None}
+                        ],
+                    },
+                ],
+            }
+            page.route(
+                "**/api/v1/sso-migration/opruimen",
+                lambda route: route.fulfill(
+                    status=200, content_type="application/json", body=json.dumps(cleanup)
+                ),
+            )
+            page.goto(f"{ui}/sso/migratie")
+            card = page.locator(".card", has=page.get_by_role("heading", name="Opruimen in Authentik"))
+            expect(card.locator("tr", has_text="Plex")).to_contain_text("niet meer in NPM", timeout=30_000)
+            expect(card.locator("tr", has_text="oude-app")).to_contain_text("Provider zonder applicatie")
+            a11y += a11y_problems(page, "/sso/migratie (opruimen)")
+            if shots:
+                card.screenshot(path=str(shots / "sso-migratie-opruimen.png"))
+            page.unroute("**/api/v1/sso-migration/opruimen")
+
             step("Via de zijbalk (lazy geladen pagina's na elkaar)")
             page.goto(f"{ui}/")
             links = page.locator("aside nav a[href^='/']")
