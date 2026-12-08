@@ -1,5 +1,6 @@
-// Bouwt main.js voor Obsidian (één CommonJS-bestand; obsidian zelf levert de app) en
-// vaultx-notes.mjs, het commando om een gewone map te synchroniseren zonder Obsidian-plugin (Node 20+).
+// Bouwt main.js voor Obsidian (één CommonJS-bestand; obsidian zelf levert de app),
+// vaultx-notes.mjs, het commando om een gewone map te synchroniseren zonder Obsidian-plugin, en
+// vaultx-ssh-agent.mjs, de SSH-agent met de sleutels uit de kluis (beide Node 20+).
 import { resolve } from "node:path";
 import { build } from "esbuild";
 
@@ -30,6 +31,21 @@ await build({
   banner: { js: "#!/usr/bin/env node" },
   sourcemap: false,
   // Leesbaar gelaten: wie het master password intypt, kan nalezen wat ermee gebeurt.
+  minify: false,
+  nodePaths,
+  logLevel: "info",
+});
+
+await build({
+  entryPoints: ["src/vaultx-ssh-agent.ts"],
+  bundle: true,
+  format: "esm",
+  platform: "node",
+  target: "node20",
+  outfile: "vaultx-ssh-agent.mjs",
+  banner: { js: "#!/usr/bin/env node" },
+  sourcemap: false,
+  // Leesbaar gelaten, om dezelfde reden als vaultx-notes.mjs.
   minify: false,
   nodePaths,
   logLevel: "info",

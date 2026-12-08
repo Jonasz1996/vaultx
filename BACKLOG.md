@@ -37,11 +37,13 @@ als plugin (aan/uit, niets in de kern als hij uit staat).
      app uit SSO-beheer en een melding bij een nieuw gelekt wachtwoord. *Gedaan in #224: dagelijkse
      controle na het ontgrendelen, de server onthoudt enkel ids van gelekte items, ntfy bij een nieuw
      lek (+ Opgelost), badges per app in Apps controleren… en SSO > Overzicht.*
-118. [ ] **SSH-kluis**: SSH-sleutels als items (Bitwarden-type 5 bestaat in de webkluis), te koppelen
+118. [x] **SSH-kluis**: SSH-sleutels als items (Bitwarden-type 5 bestaat in de webkluis), te koppelen
      aan een login uit de gewone kluis, plus een SSH-agent zonder sleutels op schijf (agent op het
      toestel die de sleutels uit de ontgrendelde kluis enkel in het geheugen houdt; `SSH_AUTH_SOCK`).
      Ontbreekt: koppeling item-login, de agent, docs. *Deel 1 in #230: sleutel maken en plakken in de
-     webkluis, koppelen aan logins, docs/ssh-kluis.md. Deel 2: vaultx-ssh-agent.*
+     webkluis, koppelen aan logins, docs/ssh-kluis.md. Deel 2 in #231: vaultx-ssh-agent (sleutels enkel
+     in het geheugen, ssh_config per gekoppelde login, vergrendelen na 8 uur, stopt bij plugin uit),
+     getest met de echte ssh-add, ssh-keygen -Y sign, ssh -G en een SSH-login op OpenSSH 10.6.*
 119. [x] **Delen met vervaldatum via eenmalige link**: Send (#100/#113) heeft vervaldatum en maximaal
      aantal keer openen. Ontbreekt: "eenmalig" als één klik (max 1, daarna weg), een kluisitem rechtstreeks
      delen als Send, en een overzicht van open links. *Gedaan in #223: de inhoud wordt na het openen van

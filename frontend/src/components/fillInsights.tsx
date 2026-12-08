@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { NavLink } from "react-router";
+import { Link } from "react-router";
 import { api } from "../api/client";
 import { relative } from "../format";
 import { loadWebVault, SYNC_KEY } from "../pages/VaultItems";
@@ -87,7 +87,7 @@ export function FillInsightCard() {
       {!key && (
         <p className="muted small">
           VaultX ziet enkel het id van een item en de host: de namen en adressen zijn versleuteld.{" "}
-          <NavLink to="/vault">Open de webkluis</NavLink> om hier de namen en items zonder adres te zien.
+          <Link to="/vault">Open de webkluis</Link> om hier de namen en items zonder adres te zien.
         </p>
       )}
       {failed.length > 0 && (

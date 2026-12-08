@@ -193,7 +193,14 @@ describe("in de webkluis", () => {
   it("leest ssh://-adressen van een login", () => {
     expect(
       sshTargets(
-        ["https://proxmox.example:8006", "ssh://192.168.1.5", "ssh://admin@nas.lan:2222/", "ssh://[fe80::1]:22", "ssh://x y"],
+        [
+          "https://proxmox.example:8006",
+          "ssh://192.168.1.5",
+          "ssh://admin@nas.lan:2222/",
+          "ssh://[fe80::1]:22",
+          "ssh://x y",
+          "ssh://%zz@kapot.lan",
+        ],
         " root ",
       ),
     ).toEqual([

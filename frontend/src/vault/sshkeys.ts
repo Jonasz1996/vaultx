@@ -521,8 +521,14 @@ export function sshTargets(uris: string[], defaultUser: string): { user: string;
     const m = /^ssh:\/\/(?:([^@/\s]+)@)?(\[[0-9a-fA-F:.]+\]|[^:/\s]+)(?::(\d{1,5}))?\/?$/.exec(raw.trim());
     if (!m) continue;
     const port = m[3] ? Number(m[3]) : null;
+    let user = defaultUser.trim();
+    try {
+      if (m[1]) user = decodeURIComponent(m[1]);
+    } catch {
+      continue; // %-codering die niet klopt: geen bruikbaar adres
+    }
     out.push({
-      user: m[1] ? decodeURIComponent(m[1]) : defaultUser.trim(),
+      user,
       host: m[2].replace(/^\[|\]$/g, ""),
       port: port && port !== 22 && port < 65536 ? port : null,
     });
