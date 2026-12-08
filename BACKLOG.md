@@ -42,6 +42,9 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 133. [x] (#248) **ClusterForge: preflight toont wat er *Bij de update* moet gebeuren**: de CHANGELOG-rijen van de
      nieuwe commit die er nog niet waren, met hun kolom *Bij de update* (API en CLI), zodat stap 2 van
      het runbook vanzelf gaat.
+134. [x] (#252) **CI: runs van al gemergde PR's overslaan.** Op 8/12 stonden 21 PR-runs (14 jobs elk) van al
+     gemergde PR's in de rij en wachtte main uren. Een eerste job kijkt of de PR nog open is; zo niet,
+     dan slaan alle jobs over (de run op main test dezelfde code). Lukt die controle niet, dan loopt alles.
 
 ## Ronde 12 (Jonas 7/12 00:44): zeven functies, elk als plugin, na de update naar SSO-beheer (`0af3ce0`)
 
