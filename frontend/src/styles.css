@@ -391,6 +391,12 @@ li.task-cancelled { text-decoration: line-through; opacity: 0.6; }
 .attachment-detail { padding: 4px 8px 8px 16px; display: grid; gap: 4px; }
 .attachment-detail ul { margin: 0; padding-left: 16px; }
 .embed-missing { display: inline-block; color: var(--muted); font-size: 12.5px; border: 1px dashed var(--border); border-radius: 6px; padding: 2px 8px; }
+/* Excalidraw-tekeningen (plugin excalidraw): de eigen SVG heeft de achtergrond van de tekening. */
+.md .excalidraw img.note-img { display: block; border: 1px solid var(--border); }
+.md .excalidraw .excalidraw-hint { margin: 6px 0 0; }
+.md .excalidraw-texts { margin-top: 4px; font-size: 13px; }
+.md .excalidraw-texts summary { cursor: pointer; }
+.md .excalidraw-texts ul { margin: 4px 0 0; }
 .callout { border-radius: 8px; padding: 8px 14px; margin: 0.7em 0; border-left: 4px solid; }
 .callout-title { font-weight: 700; margin-bottom: 2px; }
 .callout-body > :first-child { margin-top: 0; }

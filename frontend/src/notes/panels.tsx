@@ -326,6 +326,7 @@ export function MetaPanel({
   index,
   note,
   draft,
+  drawing = false,
   onOpen,
   onHeading,
   onLinkMention,
@@ -334,6 +335,8 @@ export function MetaPanel({
   index: NoteIndex;
   note: Note;
   draft: NoteDoc;
+  /** Een Excalidraw-tekening die als tekening getoond wordt: de koppen van haar data horen niet in Inhoud. */
+  drawing?: boolean;
   onOpen: (id: string) => void;
   onHeading: (h: Heading) => void;
   onLinkMention: (b: Backlink) => void;
@@ -341,7 +344,11 @@ export function MetaPanel({
 }) {
   const backlinks = index.backlinks.get(note.id) ?? [];
   const mentions = useMemo(() => unlinkedMentions(index, note), [index, note]);
-  const headings = useMemo(() => extractHeadings(textOf(draft)), [draft]);
+  const headings = useMemo(() => {
+    const all = extractHeadings(textOf(draft));
+    const data = drawing ? all.findIndex((h) => /^(?:Excalidraw Data|Text Elements|Drawing)$/.test(h.text.trim())) : -1;
+    return data >= 0 ? all.slice(0, data) : all;
+  }, [draft, drawing]);
   const outgoing = (index.outgoing.get(note.id) ?? []).filter((l) => l.target && !isAppLink(l.target));
   const tags = index.tagsOf.get(note.id) ?? [];
   const uniqueOut = [...new Map(outgoing.map((l) => [l.target.toLowerCase(), l])).values()];

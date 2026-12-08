@@ -44,7 +44,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 195. [x] (#319) **Inloggen met apparaat, goedkeuren in de webkluis**: een aanvraag verschijnt bovenaan de webkluis met
      toestel, IP-adres, tijd en de vingerafdrukzin (dezelfde als op het nieuwe toestel), met *Bevestigen* en
      *Weigeren*. Docs en een e2e met een Bitwarden-client die zo inlogt.
-196. [ ] **Notities: Excalidraw-tekeningen tonen** (plugin `excalidraw`, standaard aan, vereist *Notities*):
+196. [x] (#320) **Notities: Excalidraw-tekeningen tonen** (plugin `excalidraw`, standaard aan, vereist *Notities*):
      `![[tekening.excalidraw]]` en `.excalidraw.md` tonen de tekening, alleen lezen: de SVG of PNG die
      Obsidian Excalidraw meebewaart, anders een eenvoudige eigen weergave van vormen, pijlen en tekst.
 197. [ ] **Runbook: is de server overgenomen?** (`docs/runbook-server-overgenomen.md`): waaraan je het merkt,

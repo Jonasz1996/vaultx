@@ -16,6 +16,7 @@ klare tekst van de notities staat.
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import shutil
@@ -90,6 +91,31 @@ def body_of(page: Page, title: str) -> str:
     return page.locator("textarea.editor").input_value()
 
 
+def shape(kind: str, x: float, y: float, w: float, h: float, **extra) -> dict:
+    """Een element zoals Excalidraw het bewaart (enkel de velden die VaultX gebruikt)."""
+    base = {"type": kind, "x": x, "y": y, "width": w, "height": h, "angle": 0, "strokeColor": "#1e1e1e"}
+    return {**base, "backgroundColor": "transparent", "fillStyle": "solid", "strokeWidth": 2, **extra}
+
+
+def excalidraw_md() -> str:
+    """Een X.excalidraw.md zoals Obsidian Excalidraw ze schrijft (hier zonder compressie)."""
+    elements = [
+        shape("text", 0, -40, 160, 25, text="Thuisnetwerk", fontSize=20, fontFamily=5),
+        shape("rectangle", 0, 0, 160, 80, backgroundColor="#a5d8ff", fillStyle="hachure", roundness={"type": 3}),
+        shape("text", 40, 28, 80, 25, text="Router", fontSize=20, fontFamily=5, textAlign="center"),
+        shape("arrow", 160, 40, 140, 0, points=[[0, 0], [140, 0]], endArrowhead="arrow"),
+        shape("ellipse", 300, 0, 160, 80, backgroundColor="#b2f2bb"),
+        shape("text", 340, 28, 80, 25, text="VaultX", fontSize=20, fontFamily=5, textAlign="center"),
+    ]
+    scene = {"type": "excalidraw", "version": 2, "elements": elements, "appState": {"viewBackgroundColor": "#ffffff"}}
+    return (
+        "---\nexcalidraw-plugin: parsed\ntags: [excalidraw]\n---\n"
+        "==⚠  Switch to EXCALIDRAW VIEW in the MORE OPTIONS menu of this document. ⚠==\n\n"
+        "Uitleg bij het netwerk.\n\n# Excalidraw Data\n\n## Text Elements\nThuisnetwerk ^a1\n\nRouter ^a2\n\n"
+        "VaultX ^a3\n\n%%\n## Drawing\n```json\n" + json.dumps(scene, indent=2) + "\n```\n%%"
+    )
+
+
 def open_note(page: Page, title: str) -> None:
     page.keyboard.press("Control+o")
     page.get_by_placeholder("Typ een titel").fill(title)
@@ -158,6 +184,15 @@ def main() -> None:
     (importdir / "foto.png").write_bytes(png(40, 20, (200, 40, 40)))
     (importdir / "netwerkschema.png").write_bytes(png(320, 120, (40, 120, 200)))
     (importdir / "wachtwoorden-router.txt").write_text("admin / geheim-router\n")
+    drawings = Path(tempfile.mkdtemp(prefix="notes-excalidraw-"))
+    (drawings / "Schets.excalidraw.md").write_text(excalidraw_md())
+    (drawings / "Oud.excalidraw").write_text(
+        json.dumps({"type": "excalidraw", "elements": [shape("ellipse", 0, 0, 120, 60)], "appState": {}})
+    )
+    (drawings / "Oud.svg").write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="60">'
+        '<rect width="120" height="60" fill="#ffd43b"/></svg>'
+    )
     try:
         wait_http(f"http://127.0.0.1:{api_port}/health", "backend")
         wait_http(ui, "webinterface")
@@ -628,23 +663,69 @@ def main() -> None:
             value = body_of(page, "Sprintbord")
             assert "\n***\n\n## Archive\n\n- [x] Back-up testen" in value, value
 
+            step("Excalidraw-tekeningen: eigen weergave, export uit Obsidian en ingesloten (backlog 196)")
+            page.locator("button[aria-label=Meer]").click()
+            page.locator("input[accept='.md,.markdown,.txt,.canvas']").set_input_files(
+                [str(drawings / "Schets.excalidraw.md"), str(drawings / "Oud.excalidraw"), str(drawings / "Oud.svg")]
+            )
+            expect(page.locator(".modal-card")).to_contain_text("1 notitie en 2 bijlagen worden")
+            page.locator(".modal-card").get_by_role("button", name="Importeren").click()
+            expect(page.locator(".toast")).to_contain_text("1 notities en 2 bijlagen geïmporteerd")
+            open_note(page, "Schets.excalidraw")
+            page.get_by_role("button", name="Lezen").click()
+            preview = page.locator(".preview .md")
+            # De tekenmodule laadt apart (import()), pas als een notitie een tekening toont.
+            drawing = preview.locator(".excalidraw img.excalidraw-img")
+            expect(drawing).to_have_attribute("src", re.compile(r"^data:image/svg\+xml;base64,"), timeout=10_000)
+            expect(drawing).to_have_attribute("alt", "Tekening Schets")
+            expect(drawing).to_have_js_property("complete", True)
+            assert drawing.evaluate("i => i.naturalWidth") > 400  # de browser leest de SVG
+            expect(preview.locator(".excalidraw-texts summary")).to_have_text("Tekst in de tekening (3)")
+            preview.locator(".excalidraw-texts summary").click()
+            expect(preview.locator(".excalidraw-texts li")).to_have_text(["Thuisnetwerk", "Router", "VaultX"])
+            expect(preview).to_contain_text("Uitleg bij het netwerk.")
+            expect(preview).not_to_contain_text("Excalidraw Data")
+            expect(preview).not_to_contain_text("Switch to EXCALIDRAW VIEW")
+            expect(page.locator(".outline")).to_have_count(0)  # Inhoud zonder de koppen van de data
+            shot(page, "11-excalidraw")
+            a11y_check(page, "notities (Excalidraw-tekening)")
+            # Ingesloten: de eigen weergave, en voor de oudere tekening de export Oud.svg uit Obsidian.
+            page.get_by_role("button", name="+ Nieuw").click()
+            title = page.locator(".note-title")
+            expect(title).to_be_focused()
+            title.fill("Tekeningen")
+            title.press("Enter")
+            page.get_by_role("button", name="Naast elkaar").click()
+            page.locator("textarea.editor").fill("![[Schets.excalidraw|300]]\n\n![[Oud.excalidraw]]\n")
+            saved(page)
+            embeds = preview.locator(".embed.excalidraw")
+            expect(embeds).to_have_count(2)
+            expect(embeds.nth(0).locator("img.excalidraw-img")).to_have_attribute("width", "300")
+            exported = embeds.nth(1).locator("img.note-img")
+            expect(exported).to_have_attribute("src", re.compile(r"^data:image/svg\+xml;base64,"), timeout=15_000)
+            expect(exported).to_have_attribute("alt", "Tekening Oud")
+            expect(exported).to_have_js_property("naturalWidth", 120)
+            expect(embeds.nth(1)).not_to_contain_text("Eenvoudige weergave")
+            embeds.nth(0).locator("a.wikilink").click()
+            expect(page.locator(".note-title")).to_have_value("Schets.excalidraw")
+
             step("Server ziet enkel versleutelde tekst")
             notes = page.request.get(f"{ui}/api/v1/me/notes").json()
-            assert len(notes) == 8 and all(n["content"].startswith("2.") for n in notes), notes
+            assert len(notes) == 10 and all(n["content"].startswith("2.") for n in notes), notes
             dsn = DB.replace("postgresql+psycopg://", "postgresql://")
             with psycopg.connect(dsn) as conn:
                 rows = conn.execute(
                     "SELECT content FROM vault_notes UNION ALL SELECT content FROM vault_note_versions"
                 ).fetchall()
             assert rows
-            plains = ("Proxmox", "Grafana", "geheim-wifi", "Welkom", "infra", "Certificaten", "Sprintbord")
+            plains = ("Proxmox", "Grafana", "geheim-wifi", "Welkom", "infra", "Certificaten", "Sprintbord", "Thuisnetwerk")
             for (content,) in rows:
-                for plain in (*plains, "kanban"):
+                for plain in (*plains, "kanban", "excalidraw"):
                     assert plain not in content, f"klare tekst '{plain}' in de database"
             print(f"    {len(rows)} versleutelde blobs in de database, geen klare tekst")
             with psycopg.connect(dsn) as conn:
                 files = conn.execute("SELECT name, data FROM vault_note_files").fetchall()
-            assert len(files) == 3, files
+            assert len(files) == 5, files
             for name, data in files:
                 assert name.startswith("2.") and "png" not in name and "router" not in name, name
                 assert data[0] == 2 and b"PNG" not in data[:64] and b"geheim-router" not in data
@@ -655,13 +736,15 @@ def main() -> None:
             expect(page.get_by_role("heading", name="Kluis ontgrendelen")).to_be_visible()
             page.locator("input[type=password]").fill(PASSWORD)
             page.get_by_role("button", name="Ontgrendelen").click()
-            expect(page.locator(".tree .tree-item")).to_have_count(9, timeout=30_000)
+            expect(page.locator(".tree .tree-item")).to_have_count(11, timeout=30_000)
             open_note(page, "Infra-overzicht")
             expect(page.locator(".canvas-node")).to_have_count(2)
             expect(page.locator(".canvas-edge")).to_have_count(1)
             open_note(page, "Sprintbord")
             expect(page.locator(".kanban-lane h2")).to_have_count(3, timeout=10_000)
             expect(page.locator(".kanban-archive summary")).to_have_text("Archief (1)")
+            open_note(page, "Tekeningen")
+            expect(page.locator(".preview .embed.excalidraw img")).to_have_count(2, timeout=15_000)
             open_note(page, "Wifi thuis")
             page.get_by_role("button", name="Lezen").click()
             expect(page.locator(".preview .secret")).to_have_text("geheim-wifi")

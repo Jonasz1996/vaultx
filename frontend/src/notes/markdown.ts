@@ -9,13 +9,16 @@ import markedFootnote from "marked-footnote";
 import type { DiagramResolver } from "./diagrams";
 import { loadedExtras, loadExtras } from "./extras";
 import type { BaseCell, BaseResult } from "./bases";
+import type { DrawingKind, DrawingResult } from "./excalidraw";
 import type { DvResult, DvValue } from "./dataview";
 import { taskRef, type QueryResult, type Task } from "./tasks";
 import {
   appLinkName,
   BLOCK_ID_RE,
   isAppLink,
+  isExcalidraw,
   maskCode,
+  notePath,
   parseLinkInner,
   sectionOf,
   slug,
@@ -44,6 +47,11 @@ export interface RenderContext {
   dataview?: (source: string) => DvResult;
   /** Obsidian Bases (plugin Bases): ```base-blokken en ![[X.base]]; zonder blijft het broncode of een bijlage. */
   bases?: (source: string, opts: { view?: string | null; self?: string }) => BaseResult | null;
+  /**
+   * Excalidraw-tekeningen (plugin Excalidraw): ![[X.excalidraw]] en een geopende X.excalidraw.md tonen de
+   * tekening. null = de tekenmodule laadt nog. Zonder blijft het tekst of een bijlage, zoals voorheen.
+   */
+  excalidraw?: (source: string, kind: DrawingKind, images: ReadonlyMap<string, string>) => DrawingResult | null;
   /** Id van de getoonde notitie: `this` in een base. Ingesloten notities staan achteraan in `trail`. */
   self?: string;
   /** Diepte van ingesloten notities; stopt bij 2 (en bij lussen). */
@@ -98,7 +106,7 @@ function widthAttr(alias: string | null | undefined): string {
   return m ? ` width="${m[1]}"${m[2] ? ` height="${m[2]}"` : ""}` : "";
 }
 
-function fileHtml(target: string, ctx: RenderContext, embed: boolean, alias?: string | null): string | null {
+function fileHtml(target: string, ctx: RenderContext, embed: boolean, alias?: string | null, alt?: string): string | null {
   const f = ctx.files?.find(target);
   if (!f) {
     if (!looksLikeFile(target)) return null;
@@ -106,7 +114,7 @@ function fileHtml(target: string, ctx: RenderContext, embed: boolean, alias?: st
   }
   if (embed && isImage(f.name)) {
     const url = ctx.files!.dataUrl(f.id);
-    if (url) return `<img class="note-img" src="${esc(url)}" alt="${esc(alias && !widthAttr(alias) ? alias : f.name)}"${widthAttr(alias)}>`;
+    if (url) return `<img class="note-img" src="${esc(url)}" alt="${esc(alias && !widthAttr(alias) ? alias : alt ?? f.name)}"${widthAttr(alias)}>`;
     if (ctx.files!.broken(f.id)) return `<span class="embed-missing">Afbeelding ${esc(f.name)} kon niet ontsleuteld worden.</span>`;
     ctx.files!.request(f.id);
     return `<span class="file-loading">Afbeelding ${esc(f.name)} ontsleutelen…</span>`;
@@ -156,9 +164,107 @@ const BASE_MAX_BYTES = 1024 * 1024;
 
 const selfOf = (ctx: RenderContext) => (ctx.trail?.length ? ctx.trail[ctx.trail.length - 1] : ctx.self);
 
+// ------------------------------------------------------------ Excalidraw (plugin excalidraw)
+
+/** De export die Obsidian Excalidraw naast de tekening bewaart (Auto-export SVG/PNG), op naam. */
+const EXPORTS = ["svg", "light.svg", "png", "light.png", "dark.svg", "dark.png"];
+
+function drawingExport(stem: string, ctx: RenderContext) {
+  if (!stem) return null;
+  for (const ext of EXPORTS) {
+    const f = ctx.files?.find(`${stem}.${ext}`);
+    if (f) return f;
+  }
+  return null;
+}
+
+/** Afbeeldingen uit "## Embedded Files" (`id: [[foto.png]]`) die al ontsleuteld zijn; de rest wordt gevraagd. */
+function drawingImages(md: string, ctx: RenderContext): Map<string, string> {
+  const images = new Map<string, string>();
+  const at = md.search(/^#{1,2} Embedded files?\s*$/im);
+  if (at < 0 || !ctx.files) return images;
+  for (const m of md.slice(at).matchAll(/^([\w-]+):\s*!?\[\[([^\]|#]+)[^\]]*\]\]/gm)) {
+    const f = ctx.files.find(m[2].trim());
+    if (!f || !isImage(f.name)) continue;
+    const url = ctx.files.dataUrl(f.id);
+    if (url) images.set(m[1], url);
+    else if (!ctx.files.broken(f.id)) ctx.files.request(f.id);
+  }
+  return images;
+}
+
+/** Notitietekst boven de tekening (vóór "# Excalidraw Data"), zonder de waarschuwing van de plugin. */
+function drawingIntro(content: string): string {
+  const cut = content.search(/^(?:%%[ \t]*\r?\n(?:[ \t]*\r?\n)*)?#{1,2} (?:Excalidraw Data|Text Elements|Drawing)[ \t]*$/m);
+  return (cut >= 0 ? content.slice(0, cut) : "").replace(/^==⚠\s+Switch to EXCALIDRAW VIEW[^\n]*$/gm, "").trim();
+}
+
+/**
+ * Een tekening: de export uit Obsidian als die er is, anders de eigen weergave. `read` geeft de bron
+ * (Markdown of JSON) of, zolang een bijlage ontsleutelt, kant-en-klare HTML.
+ */
+function drawingHtml(
+  opts: { stem: string; title: string; head: string; alias?: string | null; kind: DrawingKind },
+  read: () => string | { html: string },
+  ctx: RenderContext,
+): string {
+  const { stem, title, head, alias, kind } = opts;
+  const wrap = (inner: string) => `<div class="${head ? "embed excalidraw" : "excalidraw"}">${head}${inner}</div>`;
+  const exported = drawingExport(stem, ctx);
+  if (exported) return wrap(fileHtml(exported.name, ctx, true, alias, `Tekening ${title}`) ?? "");
+  const source = read();
+  if (typeof source !== "string") return wrap(source.html);
+  const result = ctx.excalidraw!(source, kind, kind === "md" ? drawingImages(source, ctx) : new Map());
+  if (!result) return wrap(`<span class="file-loading">Tekening ${esc(title)} laden…</span>`);
+  if (result.error) return wrap(`<span class="embed-missing">Tekening ${esc(title)}: ${esc(result.error)}.</span>`);
+  const img = result.url
+    ? `<img class="note-img excalidraw-img" src="${esc(result.url)}" alt="${esc(`Tekening ${title}`)}"${widthAttr(alias)}>`
+    : `<p class="small muted">Lege tekening.</p>`;
+  const extra = result.notices.length ? ` (${esc(result.notices.join(", "))})` : "";
+  const note =
+    `<p class="small muted excalidraw-hint">Eenvoudige weergave door VaultX${extra}. Zet in Obsidian Excalidraw ` +
+    `<em>Auto-export SVG</em> aan voor de echte tekening.</p>`;
+  const texts = result.texts.length
+    ? `<details class="excalidraw-texts"><summary>Tekst in de tekening (${result.texts.length})</summary><ul>` +
+      result.texts.map((t) => `<li>${esc(t)}</li>`).join("") +
+      "</ul></details>"
+    : "";
+  return wrap(img + note + texts);
+}
+
+/** ![[X.excalidraw]] als bijlage: een oudere tekening (enkel JSON), naast een eventuele export X.svg. */
+function drawingFileHtml(target: string, alias: string | null | undefined, ctx: RenderContext): string | null {
+  const f = ctx.files?.find(target);
+  if (!f) return null;
+  const stem = f.name.replace(/\.excalidraw$/i, "");
+  const title = baseName(stem);
+  const head = `<div class="embed-title"><a class="file-link" data-file="${esc(f.id)}" title="Ontsleutelen en downloaden">${esc(baseName(f.name))}</a></div>`;
+  return drawingHtml({ stem, title, head, alias, kind: "json" }, () => {
+    if (f.size > DRAWING_MAX_BYTES) return { html: `<span class="embed-missing">Tekening ${esc(f.name)} is te groot om te tonen.</span>` };
+    const url = ctx.files!.dataUrl(f.id);
+    const source = url ? textOfDataUrl(url) : null;
+    if (url && source === null) return { html: `<span class="embed-missing">Tekening ${esc(f.name)} is geen leesbare tekst.</span>` };
+    if (source !== null) return source;
+    if (ctx.files!.broken(f.id)) return { html: `<span class="embed-missing">Tekening ${esc(f.name)} kon niet ontsleuteld worden.</span>` };
+    ctx.files!.request(f.id);
+    return { html: `<span class="file-loading">Tekening ${esc(f.name)} ontsleutelen…</span>` };
+  }, ctx);
+}
+
+/** Een tekening als bijlage ontsleutelt en leest de browser zelf; groter laat hij liggen. */
+const DRAWING_MAX_BYTES = 16 * 1024 * 1024;
+
 function embedHtml(inner: string, ctx: RenderContext): string {
   const { target, heading, alias } = parseLinkInner(inner);
   const note = ctx.index.resolve(target);
+  if (note && ctx.excalidraw && note.kind !== "canvas" && isExcalidraw(note)) {
+    const head = `<div class="embed-title"><a class="wikilink" data-note="${esc(note.id)}">${esc(note.title)}</a></div>`;
+    return drawingHtml({ stem: notePath(note), title: note.title.replace(/\.excalidraw$/i, ""), head, alias, kind: "md" }, () => note.body, ctx);
+  }
+  if (!note && ctx.excalidraw && extOf(target) === "excalidraw") {
+    const drawing = drawingFileHtml(target, alias, ctx);
+    if (drawing) return drawing;
+  }
   if (!note && ctx.bases && extOf(target) === "base") {
     const base = baseEmbedHtml(target, heading, ctx);
     if (base) return base;
@@ -533,14 +639,24 @@ function taskStatuses(html: string): string {
 export function renderBody(content: string, ctx: RenderContext): string {
   const withoutComments = inlineFootnotes(blockAnchors(content.replace(/%%[\s\S]*?%%/g, "")));
   const html = taskStatuses(makeMarked(ctx).parse(withoutComments, { async: false }) as string);
-  return DOMPurify.sanitize(html, {
-    ADD_ATTR: ["target", "tabindex", "encoding", "displaystyle", "mathvariant", "stretchy", "fence", "separator", "lspace", "rspace", "accent", "columnalign"],
-    ADD_TAGS: ["details", "summary"],
-    FORBID_TAGS: ["style", "form", "iframe", "object", "embed"],
-  });
+  return DOMPurify.sanitize(html, PURIFY);
 }
+
+const PURIFY = {
+  ADD_ATTR: ["target", "tabindex", "encoding", "displaystyle", "mathvariant", "stretchy", "fence", "separator", "lspace", "rspace", "accent", "columnalign"],
+  ADD_TAGS: ["details", "summary"],
+  FORBID_TAGS: ["style", "form", "iframe", "object", "embed"],
+};
 
 export function renderNote(body: string, ctx: RenderContext): { props: Properties; html: string } {
   const { props, content } = splitFrontmatter(body);
+  const self = ctx.self ? ctx.index.byId.get(ctx.self) : undefined;
+  if (ctx.excalidraw && isExcalidraw({ title: self?.title ?? "", body }) && /(?:^|\n)#{1,2} Drawing\r?\n/.test(body)) {
+    // De geopende tekening: de tekening zelf, met de eigen notitietekst eronder.
+    const title = (self?.title ?? "tekening").replace(/\.excalidraw$/i, "");
+    const drawing = drawingHtml({ stem: self ? notePath(self) : "", title, head: "", kind: "md" }, () => body, ctx);
+    const intro = drawingIntro(content);
+    return { props, html: DOMPurify.sanitize(drawing, PURIFY) + (intro ? renderBody(intro, ctx) : "") };
+  }
   return { props, html: renderBody(content, ctx) };
 }

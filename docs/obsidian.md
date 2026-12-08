@@ -102,6 +102,9 @@ in Obsidian *Map openen als kluis*. De zip is **niet versleuteld**.
   ze insluit (`![[Boeken.base]]`), met de plugin *Obsidian Bases*: zie [notes.md](notes.md#obsidian-bases).
 - Borden van de Kanban-plugin zijn gewone notities. VaultX toont ze als bord en schrijft dezelfde
   Markdown terug, met de plugin *Obsidian Kanban*: zie [notes.md](notes.md#obsidian-kanban).
+- Tekeningen van Excalidraw (`.excalidraw.md`) zijn gewone notities, de oudere `.excalidraw` en de
+  exports (`.svg`, `.png`) bijlagen. VaultX toont ze als tekening, alleen lezen, met de plugin
+  *Obsidian Excalidraw*: zie [notes.md](notes.md#obsidian-excalidraw).
 
 ## Veiligheid
 
