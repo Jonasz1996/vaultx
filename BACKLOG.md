@@ -35,7 +35,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
      ClusterForge-update.
 142. [x] (#263) **e2e notities: Ctrl+O met recent geopende notities** (#250) in de browser, met een
      toegankelijkheidscontrole van de snelkiezer.
-143. [ ] **Docs ClusterForge**: de preflight toont *Bij de update* pas vanaf de update ná #248 (hij draait
+143. [x] (#264) **Docs ClusterForge**: de preflight toont *Bij de update* pas vanaf de update ná #248 (hij draait
      de geïnstalleerde code); uitleg en voorbeeld in `docs/clusterforge.md`.
 144. [ ] **Configs-kluis: snelkiezer (Ctrl+O)** met de recent geopende bestanden eerst, zoals in
      Notities.
