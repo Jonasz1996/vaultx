@@ -39,7 +39,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
      van Obsidian), daarna de rest.
 132. [x] (#246) **doctor: hoeveel Bitwarden-apps ouder zijn dan de geteste versie** (INFO, met de namen van de
      toestellen), zodat je ziet welke app een update nodig heeft.
-133. [ ] **ClusterForge: preflight toont wat er *Bij de update* moet gebeuren**: de CHANGELOG-rijen van de
+133. [x] (#248) **ClusterForge: preflight toont wat er *Bij de update* moet gebeuren**: de CHANGELOG-rijen van de
      nieuwe commit die er nog niet waren, met hun kolom *Bij de update* (API en CLI), zodat stap 2 van
      het runbook vanzelf gaat.
 

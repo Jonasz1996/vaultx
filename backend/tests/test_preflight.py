@@ -17,7 +17,24 @@ PREFLIGHT = _validator("preflight.schema.json")
 REPO = Path(__file__).resolve().parents[2]
 
 
-def _checkout(tmp: Path, *, migration: bool = False, extra_req: str | None = None) -> Path:
+# Twee nieuwe PR's bovenaan de eerste tabel van CHANGELOG.md: één vraagt iets bij de update.
+NEW_ROWS = (
+    "| #9999 | **Testfunctie voor preflight** ([docs](docs/x.md)), met een \\| in de tekst | 9999 "
+    "| `VAULTX_TEST=1` zetten in *ClusterForge* |\n"
+    "| #9998 | Kleine fix: niets bijzonders | geen | niets |\n"
+)
+
+
+def _changelog_with_new_rows() -> str:
+    text = (REPO / "CHANGELOG.md").read_text(encoding="utf-8")
+    sep = "|----|-----|----------|---------------|\n"
+    assert sep in text
+    return text.replace(sep, sep + NEW_ROWS, 1)
+
+
+def _checkout(
+    tmp: Path, *, migration: bool = False, extra_req: str | None = None, changelog: str | None = None
+) -> Path:
     root = tmp / "nieuw"
     backend = root / "backend"
     shutil.copytree(
@@ -29,6 +46,8 @@ def _checkout(tmp: Path, *, migration: bool = False, extra_req: str | None = Non
     if extra_req:
         req += extra_req + "\n"
     (backend / "requirements.txt").write_text(req)
+    if changelog is not None:
+        (root / "CHANGELOG.md").write_text(changelog, encoding="utf-8")
     if migration:
         heads, _ = pf.migrations(REPO)
         (backend / "alembic" / "versions" / "20990101_9999_test.py").write_text(
@@ -43,7 +62,59 @@ def test_same_code_has_nothing_to_do():
     r = pf.compare(REPO)
     _valid(PREFLIGHT, r)
     assert not r["migrations"]["added"] and not r["pip_install"] and not r["downgrade"]
-    assert "enkel code" in r["notes"][0]
+    assert "enkel code" in r["notes"][0] and len(r["notes"]) == 1
+    assert r["changelog"] == {"added": []}
+
+
+def test_changelog_rows_follow_each_table_header():
+    """Backlog 133: elke PR-rij van CHANGELOG.md, ook uit oudere tabellen met andere kolommen."""
+    rows = pf.changelog(REPO)
+    assert rows is not None and len(rows) > 150
+    prs = [r["pr"] for r in rows]
+    assert len(prs) == len(set(prs)) and prs[0] == max(prs), "nieuwste eerst, elke PR één keer"
+    by_pr = {r["pr"]: r for r in rows}
+    assert (
+        by_pr[244]["migration"] == "0056" and by_pr[244]["title"] == "SSO-plugins: gewijzigd op het toestel"
+    )
+    assert by_pr[246]["on_update"] == "niets" and not pf.needs_action(by_pr[246]["on_update"])
+    assert pf.needs_action(by_pr[244]["on_update"]), "niets. Maar … vraagt wel iets"
+    # Tabel "Op main": PR | Datum | Wat | Migratie (geen kolom Bij de update).
+    assert (
+        by_pr[48]["title"] == "Invuller M4"
+        and by_pr[48]["migration"] == "0018"
+        and by_pr[48]["on_update"] == ""
+    )
+    assert pf.changelog(REPO / "backend") is None
+
+
+def test_changelog_in_preflight(tmp_path):
+    """Backlog 133: de nieuwe PR's met hun kolom Bij de update, zodat stap 2 van het runbook vanzelf gaat."""
+    target = _checkout(tmp_path, changelog=_changelog_with_new_rows())
+    r = pf.compare(target)
+    _valid(PREFLIGHT, r)
+    assert r["changelog"]["added"] == [
+        {
+            "pr": 9999,
+            "title": "Testfunctie voor preflight",
+            "migration": "9999",
+            "on_update": "`VAULTX_TEST=1` zetten in *ClusterForge*",
+            "action": True,
+        },
+        {"pr": 9998, "title": "Kleine fix", "migration": "geen", "on_update": "niets", "action": False},
+    ]
+    assert r["notes"][0].startswith("Geen migraties") and "(#9999)" in r["notes"][1]
+    text = pf.render(r)
+    assert "Bij de update (CHANGELOG.md, 2 nieuwe PR('s)):" in text
+    assert (
+        "  #9999 Testfunctie voor preflight, migratie 9999\n      -> VAULTX_TEST=1 zetten in ClusterForge"
+        in text
+    )
+    assert "Niets te doen voor #9998." in text
+
+    # Zonder CHANGELOG.md in de nieuwe checkout (of de huidige): geen changelog, geen gok.
+    (target / "CHANGELOG.md").unlink()
+    assert "changelog" not in pf.compare(target)
+    assert "changelog" not in pf.compare(REPO, current=target)
 
 
 def test_new_migration_and_dependency(tmp_path):
@@ -135,7 +206,7 @@ def test_unpack_bundle_is_safe(tmp_path):
 
 
 async def test_preflight_api(tmp_path, admin, make_client):
-    target = _checkout(tmp_path, migration=True, extra_req="pyyaml>=6")
+    target = _checkout(tmp_path, migration=True, extra_req="pyyaml>=6", changelog=_changelog_with_new_rows())
     token = (await admin.post_json("/api/v1/me/api-keys", {"name": "ClusterForge"})).json()["token"]
     bot = await make_client()
     auth = {"Authorization": f"Bearer {token}", "Content-Type": "application/gzip"}
@@ -145,6 +216,7 @@ async def test_preflight_api(tmp_path, admin, make_client):
     _valid(PREFLIGHT, out)
     assert [m["id"] for m in out["migrations"]["added"]] == ["9999"] and out["pip_install"]
     assert out["database"]["matches_current"] and r.headers["cache-control"] == "no-store"
+    assert [c["pr"] for c in out["changelog"]["added"]] == [9999, 9998]  # CHANGELOG.md in de bundel
 
     assert (await bot.post("/api/v1/health/preflight", content=b"x", headers=auth)).status_code == 422
     assert (await bot.post("/api/v1/health/preflight", content=b"", headers=auth)).status_code == 422
@@ -169,7 +241,13 @@ def test_runbook_explains_every_decision():
     rows = [line for line in first.splitlines() if line.strip().startswith("| `")]
     fields = {m for line in rows for m in re.findall(r"`([a-z_.]+)", line.split("|")[1])}
     schema = json.loads((CONTRACT / "preflight.schema.json").read_text(encoding="utf-8"))
-    for field in ("pip_install", "downgrade", "migrations.added", "database.matches_current"):
+    for field in (
+        "pip_install",
+        "downgrade",
+        "migrations.added",
+        "database.matches_current",
+        "changelog.added",
+    ):
         top = field.split(".")[0]
         assert top in schema["properties"], field
         assert field in fields, f"{field} ontbreekt in de tabel van stap 1 in docs/clusterforge.md"

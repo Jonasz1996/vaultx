@@ -160,7 +160,8 @@ async def health_details(
     description=(
         "Zoals `python -m app.cli preflight <map> --json`, maar zonder SSH naar een node: stuur een "
         "tar of tar.gz van de nieuwe commit als body (`Content-Type: application/gzip`). Genoeg is "
-        "`git archive <commit> backend/requirements.txt backend/app/__init__.py backend/alembic/versions`. "
+        "`git archive <commit> CHANGELOG.md backend/requirements.txt backend/app/__init__.py "
+        "backend/alembic/versions` (zonder CHANGELOG.md geen `changelog` in het antwoord). "
         "Migraties worden gelezen, niet uitgevoerd. Antwoord volgt `docs/contract/preflight.schema.json`; "
         "422 als het geen VaultX-bundel is. Wijzigt niets."
     ),
