@@ -42,7 +42,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
      de upgrade laat vallen.
 161. [x] **Configs-kluis: twee bestanden vergelijken.** (#284) In het ⋯-menu *Vergelijk met ander bestand…*,
      met de snelkiezer om het andere bestand te kiezen (bv. de nginx-config van twee hosts).
-162. [ ] **`doctor`: de OIDC-provider van VaultX in Authentik nakijken**: de redirect-URI van
+162. [x] **`doctor`: de OIDC-provider van VaultX in Authentik nakijken** (#286): de redirect-URI van
      `VAULTX_PUBLIC_URL`, de scopes en een e-mailmapping die `email_verified` doorgeeft (#82). Zonder
      leesrecht op providers: *INFO*, nooit *FOUT*.
 163. [x] **Webkluis: Ctrl+O opent een item** (#285) op naam, gebruikersnaam of website, met de recent

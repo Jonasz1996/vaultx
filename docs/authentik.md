@@ -35,6 +35,13 @@ return {"email": request.user.email, "email_verified": True}
 en kies die in de provider in plaats van de standaard `email`-mapping. Anders laat
 je de standaard staan, of zet je `VAULTX_VAULT_REQUIRE_VERIFIED_EMAIL=false`.
 
+**Nakijken.** `python -m app.cli doctor --only authentik-provider` (of *Systeemstatus*) leest de
+provider met het API-token van *Integraties > Authentik-API* en zegt wat hier ontbreekt: de
+redirect-URI's, de scopes, de signing key, *Include claims in id_token*, grant type
+`authorization_code`, of de e-mailmapping `email_verified` doorgeeft, en het afmelden. Het
+serviceaccount heeft daarvoor leesrecht nodig op de OAuth2-provider (`view_oauth2provider`) en op
+de scope-mappings (`view_scopemapping`); zonder dat zegt de controle *INFO*, nooit *FOUT*.
+
 Open je VaultX ook op een ander adres (bv. `https://vaultx.lan` of
 `http://192.168.0.50`)? Inloggen met een VaultX-wachtwoord werkt daar zonder meer.
 Voor Authentik op dat adres zet je het in `VAULTX_EXTRA_ORIGINS` (kommagescheiden) en

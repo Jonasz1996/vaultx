@@ -106,7 +106,19 @@ OK      npm NPM       http://192.168.10.x:81 aangemeld (NPM 2.16.0)
 - **npm ... Wachtwoord niet te ontsleutelen**: deze node heeft een andere `VAULTX_SECRET_KEY` dan
   de node waarop de koppeling gemaakt werd. Zet op elke node dezelfde sleutel.
 - **authentik FOUT**: token verlopen of ingetrokken, of Authentik onbereikbaar
-  (zie [runbook-authentik-plat.md](runbook-authentik-plat.md)).
+  (zie [runbook-authentik-plat.md](runbook-authentik-plat.md)). Het token mag in de omgeving of in
+  *Integraties > Authentik-API* staan; ook `doctor` op de commandolijn leest Integraties.
+- **authentik-provider LET OP**: de OAuth2-provider van VaultX in Authentik (gevonden op
+  `VAULTX_OIDC_CLIENT_ID`) mist iets waardoor inloggen via Authentik faalt: de redirect-URI
+  `<adres>/auth/callback` van `VAULTX_PUBLIC_URL` of van een adres in `VAULTX_EXTRA_ORIGINS`
+  (Authorization, zoals Authentik vergelijkt: strict letterlijk, regex als volledige match), een
+  scope van `VAULTX_OIDC_SCOPES` (zonder `email` geen kluis, zonder `profile` geen groepen), de
+  signing key (VaultX weigert HS256), *Include claims in id_token* of grant type
+  `authorization_code`. Lokaal inloggen werkt intussen gewoon. **authentik-provider INFO**: de
+  e-mailmapping geeft `email_verified: false` (de standaard van Authentik; zie
+  [authentik.md](authentik.md#provider-applications--providers--oauth2openid-provider)), er is geen
+  Logout-redirect-URI `<adres>/login?logged_out=1` of geen back-channel logout, of het API-token mag
+  de provider of de scope-mappings niet lezen. Nooit een fout.
 - **bitwarden INFO**: Bitwarden-apps die de laatste 30 dagen synchroniseerden met een oudere versie
   dan CI test (`BITWARDEN_TESTED`), met naam, soort, versie en eigenaar, bv. `chrome (Chrome-extensie
   2026.5.0, van jonas@…)`. Ze werken meestal nog; werk ze bij. Afgemelde toestellen en VaultX' eigen
@@ -140,7 +152,7 @@ komen nooit in de uitvoer.
 
 **Eén controle draaien** (voor een timer, een monitor of ClusterForge): `doctor --only media-sync`,
 of meerdere met komma's of een herhaalde `--only` (`--only npm,authentik`). Namen: `database`,
-`migraties`, `instellingen`, `authentik`, `npm` (alle koppelingen), `live-sync`, `api-sleutels`,
+`migraties`, `instellingen`, `authentik`, `authentik-provider`, `npm` (alle koppelingen), `live-sync`, `api-sleutels`,
 `plugins`, `media-sync`, `ntfy`, `bitwarden`, `nodes`; dezelfde als `x-vaultx-checks` in het contract. De exitcode telt dan enkel die
 controles, behalve een onbereikbare database (die staat er altijd bij). Een onbekende naam geeft
 exitcode 2. Via de API: `GET /api/v1/health/details?only=media-sync` (onbekend: 422).

@@ -208,6 +208,11 @@ class AuthentikClient:
     async def delete_oauth2_provider(self, pk: int) -> None:
         await self._request("DELETE", f"/providers/oauth2/{int(pk)}/")
 
+    async def oauth2_providers_by_client_id(self, client_id: str) -> list[dict[str, Any]]:
+        """De OAuth2-provider(s) met deze client-id (doctor authentik-provider). Authentik toont enkel
+        wat het token mag zien: zonder leesrecht een lege lijst."""
+        return await self._list("/providers/oauth2/", {"client_id": client_id})
+
     async def scope_mappings(self) -> list[dict[str, Any]]:
         return await self._list("/propertymappings/provider/scope/")
 
