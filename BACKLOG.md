@@ -14,6 +14,32 @@ de standaardknop; lokaal inloggen kan altijd via "Inloggen zonder Authentik". Ge
 zonder bevestiging voor een onbekende Authentik-identiteit. En standalone: elke integratie is in
 VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 
+## Ronde 14 (8/12, zelf opgesteld na ronde 13: beveiliging, audit, Configs-kluis, ClusterForge)
+
+135. [x] (#256) **API-antwoorden nooit in een cache**: `Cache-Control: no-store` en `X-Content-Type-Options:
+     nosniff` op elk antwoord van de backend, zoals Vaultwarden; een route met een eigen
+     `Cache-Control` (pictogrammen, notitiebestanden) houdt die.
+136. [ ] **Noodkit en notities in de auditlog**: exporteren (noodkit, notities-zip) en importeren
+     (notities) met enkel aantallen, zoals de Configs-kluis sinds #251.
+137. [ ] **ntfy-melding bij een volledige export** (hele Configs-kluis, alle notities, noodkit): een
+     struikeldraad als iemand anders je sessie gebruikt. Zonder naam of inhoud, met een link naar de
+     auditlog; uit te zetten in *Integraties*.
+138. [ ] **Auditlog leesbaar**: een kolom *Wat* in gewoon Nederlands met de details samengevat
+     ("exporteerde 8 configs, hele kluis"), naast de technische actie.
+139. [ ] **Configs-kluis: *Nieuw bestand uit dit template…*** in het ⋯-menu van een template, met de
+     invulvelden van #253 meteen in beeld.
+140. [ ] **Configs-kluis: verschil per bestand in het importvenster** voor de bestanden die een import
+     zou bijwerken, voor je op *Importeren* klikt.
+141. [ ] **doctor: draaien alle nodes dezelfde commit?** Elke node meldt zich in de database (naam,
+     commit, laatst gezien); `doctor` en het dashboard tonen een node die achterloopt na een
+     ClusterForge-update.
+142. [ ] **e2e notities: Ctrl+O met recent geopende notities** (#250) in de browser, met een
+     toegankelijkheidscontrole van de snelkiezer.
+143. [ ] **Docs ClusterForge**: de preflight toont *Bij de update* pas vanaf de update ná #248 (hij draait
+     de geïnstalleerde code); uitleg en voorbeeld in `docs/clusterforge.md`.
+144. [ ] **Configs-kluis: snelkiezer (Ctrl+O)** met de recent geopende bestanden eerst, zoals in
+     Notities.
+
 ## Ronde 13 (8/12, zelf opgesteld na ronde 11 en 12: bugfixes, media, ClusterForge; nieuwe functies als plugin)
 
 123. [x] (#242) **CI: runs op main niet meer afbreken.** Alle CI-runs op main van 8/12 werden geannuleerd door de
