@@ -1,8 +1,10 @@
 """Bitwarden-apps via Authentik: het begin van *Eenmalige aanmelding* (plugin bitwarden-sso, backlog 177).
 
 ``/identity/sso/prevalidate`` en ``/identity/connect/authorize`` zoals de clients van Bitwarden ze
-aanroepen. Het vervolg (terug van Authentik) zit in ``/auth/callback``, het inruilen van de code in
-``/identity/connect/token`` (``grant_type=authorization_code``). Zie app/services/bitwarden_sso.py.
+aanroepen, plus ``/api/organizations/domain/sso/verified`` (backlog 178) zodat de apps de
+SSO-identificatie zelf invullen. Het vervolg (terug van Authentik) zit in ``/auth/callback``, het
+inruilen van de code in ``/identity/connect/token`` (``grant_type=authorization_code``). Zie
+app/services/bitwarden_sso.py.
 """
 
 from __future__ import annotations
@@ -13,6 +15,7 @@ from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import JSONResponse, RedirectResponse
+from pydantic import BaseModel, Field
 
 from app import plugins
 from app.api.auth import STATE_COOKIE, STATE_MAX_AGE, _authentik_origin, _cookie_secure, _serializer
@@ -26,6 +29,7 @@ from app.services.oidc import OIDCError
 log = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/identity", tags=["bitwarden-identity"], dependencies=[Depends(vault_enabled)])
+api_router = APIRouter(prefix="/api", tags=["bitwarden-api"], dependencies=[Depends(vault_enabled)])
 
 
 def _to_login(code: str) -> RedirectResponse:
@@ -111,3 +115,35 @@ async def authorize(
         samesite="lax",
     )
     return resp
+
+
+class SsoEmailIn(BaseModel):
+    email: str = Field(default="", max_length=256)
+
+
+@api_router.post(
+    "/organizations/domain/sso/verified",
+    summary="Bitwarden-apps via Authentik: de SSO-identificatie bij een e-mailadres",
+)
+async def verified_domains(settings: SettingsDep, body: SsoEmailIn | None = None) -> Any:
+    """Na *Eenmalige aanmelding gebruiken* vraagt de app (webkluis-pagina, Android, iPhone) hiermee
+    de SSO-identificatie bij het e-mailadres. Met de plugin aan is dat altijd ``vaultx``: de app
+    vult ze in en gaat meteen verder. Elk adres krijgt hetzelfde antwoord, dus niemand kan zo nagaan
+    wie een account heeft. Plugin uit: 404, zoals vroeger; de app vraagt de identificatie dan zelf,
+    zonder foutmelding."""
+    if not plugins.is_enabled(bitwarden_sso.PLUGIN, settings):
+        return JSONResponse(api_error_json(bitwarden_sso.OFF), status_code=404)
+    email = body.email.strip().lower() if body else ""
+    domain = email.rpartition("@")[2] if "@" in email else ""
+    return {
+        "object": "list",
+        "data": [
+            {
+                "organizationName": "VaultX",
+                "organizationIdentifier": bitwarden_sso.IDENTIFIER,
+                "domainName": domain,
+                "object": "verifiedOrganizationDomainSsoDetails",
+            }
+        ],
+        "continuationToken": None,
+    }

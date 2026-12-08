@@ -563,6 +563,13 @@ jobs:
         env:
           VAULTX_DATABASE_URL: postgresql+psycopg://vaultx:vaultx@localhost:5432/vaultx_e2e
         run: e2e/run.sh e2e/webauthn_e2e.py notes-shots/webauthn
+      - name: Bitwarden CLI via Authentik in Chromium (bw login --sso, unlock, terugkeerpagina voor de extensie)
+        if: matrix.group == 'kluis'
+        env:
+          VAULTX_DATABASE_URL: postgresql+psycopg://vaultx:vaultx@localhost:5432/vaultx_e2e
+        run: |
+          npm install -g "@bitwarden/cli@$(cat .github/bitwarden-cli-version)"
+          e2e/run.sh e2e/bitwarden_sso_e2e.py notes-shots/bitwarden-sso
       - name: Viewer van de media-snapshot in Chromium (wachtzin, master password, item, notitie, bijlage)
         if: matrix.group == 'notities'
         run: e2e/run.sh e2e/media_viewer_e2e.py notes-shots/media

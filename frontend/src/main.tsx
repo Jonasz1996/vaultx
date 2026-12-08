@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { RouterProvider } from "react-router/dom";
 import { ApiError, rememberLocal } from "./api/client";
 import { router } from "./App";
+import { isSsoHash, startBitwardenSso } from "./bitwardenSso";
 import "./styles.css";
 
 const queryClient = new QueryClient({
@@ -16,10 +17,20 @@ const queryClient = new QueryClient({
   },
 });
 
-// Standalone (1/12): de webapp stuurt nooit door naar een ander adres (vroeger plain http op een
-// IP naar de domeinnaam). ?lokaal=1 onthouden we voor dit tabblad (zie isLocal).
-rememberLocal();
-render();
+// Een Bitwarden-app (extensie, desktop, CLI) die via Authentik aanmeldt, opent {webkluis}/#/sso?…:
+// geen webinterface, meteen door naar /identity/connect/authorize (plugin bitwarden-sso, zie
+// bitwardenSso.ts). Komt die hash in een tabblad waar VaultX al open staat, dan opnieuw laden.
+window.addEventListener("hashchange", () => {
+  if (isSsoHash(window.location.hash)) window.location.reload();
+});
+if (isSsoHash(window.location.hash)) {
+  void startBitwardenSso(window.location.hash, document.getElementById("root")!);
+} else {
+  // Standalone (1/12): de webapp stuurt nooit door naar een ander adres (vroeger plain http op een
+  // IP naar de domeinnaam). ?lokaal=1 onthouden we voor dit tabblad (zie isLocal).
+  rememberLocal();
+  render();
+}
 
 function render() {
   createRoot(document.getElementById("root")!).render(

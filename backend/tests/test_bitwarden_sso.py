@@ -117,6 +117,29 @@ async def test_off_by_default(make_client):
     assert r.status_code == 303 and r.headers["location"] == "/login?error=bitwarden_sso_off"
     r = await _redeem(c, "bestaat-niet", new_token(48))
     assert r.status_code == 400 and r.json()["error"] == "invalid_grant"
+    # De apps vragen de SSO-identificatie: 404 = "vraag ze zelf", zonder foutmelding in de app.
+    r = await c.post("/api/organizations/domain/sso/verified", json={"email": "jonas@example.com"})
+    assert r.status_code == 404
+
+
+async def test_apps_get_the_identifier_for_any_address(make_client, admin):
+    """Backlog 178: de app vult de SSO-identificatie zelf in, voor elk adres hetzelfde antwoord."""
+    await _plugin(admin)
+    anon = await make_client()  # de app is nog niet aangemeld
+    known = await anon.post("/api/organizations/domain/sso/verified", json={"email": "Admin@Example.com"})
+    unknown = await anon.post("/api/organizations/domain/sso/verified", json={"email": "niemand@elders.be"})
+    empty = await anon.post("/api/organizations/domain/sso/verified", json={})
+    assert known.status_code == unknown.status_code == empty.status_code == 200, known.text
+    [entry] = known.json()["data"]
+    assert entry == {
+        "organizationName": "VaultX",
+        "organizationIdentifier": bitwarden_sso.IDENTIFIER,
+        "domainName": "example.com",
+        "object": "verifiedOrganizationDomainSsoDetails",
+    }
+    assert unknown.json()["data"][0]["organizationIdentifier"] == "vaultx"
+    assert unknown.json()["data"][0]["domainName"] == "elders.be"
+    assert empty.json()["data"][0]["domainName"] == ""
 
 
 async def test_cli_logs_in_via_authentik_then_unlocks_with_master_password(make_client, admin):

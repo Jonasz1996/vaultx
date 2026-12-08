@@ -49,6 +49,9 @@ from app.services.principal import Actor
 log = logging.getLogger(__name__)
 
 PLUGIN = "bitwarden-sso"
+# De SSO-identificatie die VaultX de apps voorstelt (POST /api/organizations/domain/sso/verified).
+# Een andere mag ook: VaultX kent één identity provider en kijkt er niet naar.
+IDENTIFIER = "vaultx"
 # De soorten Bitwarden-apps die zo aanmelden; de webkluis van VaultX zelf heeft zijn eigen login.
 SSO_CLIENTS = ("browser", "desktop", "mobile", "cli")
 APP_CALLBACK = "bitwarden://sso-callback"
