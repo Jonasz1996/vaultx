@@ -7,7 +7,7 @@ code terug naar de CLI op http://localhost:8065 en de CLI ruilt ze in. Daarna `b
 master password en een item maken en lezen. Ook: de plugin staat standaard uit (de pagina zegt dat),
 en /sso-connector.html geeft de code aan een (nagebootste) extensie zoals de webkluis van Bitwarden.
 
-    npm install -g @bitwarden/cli        # of: BW=/pad/naar/bw
+    npm install -g --ignore-scripts @bitwarden/cli   # of: BW=/pad/naar/bw
     cd frontend && npm run build
     cd backend && python ../e2e/bitwarden_sso_e2e.py [map-voor-screenshots]
 

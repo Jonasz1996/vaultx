@@ -461,7 +461,7 @@ jobs:
       - run: pip install -r backend/requirements-dev.txt
       # Vaste versie (.github/bitwarden-cli-version, gelijk aan BITWARDEN_TESTED): een nieuwe
       # clientversie komt hier pas als bitwarden-latest ermee slaagt (die opent dan een PR).
-      - run: npm install -g "@bitwarden/cli@$(cat .github/bitwarden-cli-version)"
+      - run: npm install -g --ignore-scripts "@bitwarden/cli@$(cat .github/bitwarden-cli-version)"
       # De e2e draait de browsercode (Argon2id via hash-wasm) in Node.
       - run: npm ci
         working-directory: frontend
@@ -568,7 +568,7 @@ jobs:
         env:
           VAULTX_DATABASE_URL: postgresql+psycopg://vaultx:vaultx@localhost:5432/vaultx_e2e
         run: |
-          npm install -g "@bitwarden/cli@$(cat .github/bitwarden-cli-version)"
+          npm install -g --ignore-scripts "@bitwarden/cli@$(cat .github/bitwarden-cli-version)"
           e2e/run.sh e2e/bitwarden_sso_e2e.py notes-shots/bitwarden-sso
       - name: Viewer van de media-snapshot in Chromium (wachtzin, master password, item, notitie, bijlage)
         if: matrix.group == 'notities'

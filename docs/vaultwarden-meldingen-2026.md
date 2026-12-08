@@ -4,8 +4,10 @@ VaultX spreekt dezelfde Bitwarden-API als Vaultwarden. Wat bij Vaultwarden misli
 controlelijst voor VaultX. Hieronder staat elke beveiligingsmelding van Vaultwarden in 2026, tot en
 met **1.37.5 (1 november 2026)**, met waarom VaultX er (niet) onder valt.
 
-Nagekeken op **8 december 2026** tegen `main` na #273 (backlog 153), en opnieuw na #286 (backlog 166,
-zie GHSA-69q9-v8p6-xvx3). Bronnen: de
+Nagekeken op **8 december 2026** tegen `main` na #273 (backlog 153), opnieuw na #286 (backlog 166,
+zie GHSA-69q9-v8p6-xvx3), en de SSO-meldingen van 1.36.0 nog eens na #303 (backlog 180): sindsdien
+kunnen de Bitwarden-apps via Authentik aanmelden. De meldingen van Bitwarden zelf staan in
+[bitwarden-meldingen-2026.md](bitwarden-meldingen-2026.md). Bronnen: de
 [releases van Vaultwarden](https://github.com/dani-garcia/vaultwarden/releases) en de GitHub
 Advisory Database (zoek op het GHSA-nummer). De details van de meldingen van 1.37.4 en 1.37.5 houdt
 Vaultwarden nog privé tot er een CVE-nummer is. Daar is enkel het onderwerp bekend en is dat hele
@@ -19,13 +21,14 @@ onderdeel van VaultX nagekeken.
   wijziging van de tweede stap (#268), en prelogin heeft een grens per IP-adres (#269).
 - **Veel meldingen gaan over onderdelen die VaultX niet heeft**, wat het aanvalsoppervlak klein
   houdt:
-  - SSO voor de Bitwarden-apps, met SSO-discovery;
   - e-mail als tweede stap;
   - *inloggen met een ander toestel* (auth requests);
   - een API-sleutel per organisatie, policies en import via Directory Connector;
   - de eventlog-API van Bitwarden;
   - uitnodigingen per e-mail, groepen en de managerrol;
   - `/ciphers/organization-details` en een gedeelde kluis leegmaken (*purge*).
+- **SSO voor de Bitwarden-apps** heeft VaultX sinds #300 wel (plugin `bitwarden-sso`, standaard
+  uit). De SSO-meldingen van 1.36.0 zijn daarom opnieuw nagekeken: niet kwetsbaar, zie hieronder.
 - **Eén ontwerpkeuze om te weten** staat bij GHSA-69q9-v8p6-xvx3 (1.37.4): een bewaarde
   organisatiesleutel blijft staan als iemand enkel uit zijn Authentik-groep valt. Haalt een
   beheerder hem in VaultX uit de organisatie, dan verdwijnt de sleutel wel (#277).
@@ -48,9 +51,9 @@ onderdeel van VaultX nagekeken.
 
 | Melding | Waarover | VaultX |
 |---|---|---|
-| GHSA-pfp2-jhgq-6hg5, GHSA-w6h6-8r66-hcv7 | CSRF bij aanmelden met SSO | **Niet van toepassing** op de Bitwarden-apps: VaultX biedt hen geen SSO. De eigen login via Authentik gebruikt een state in een ondertekend cookie (vergeleken in constante tijd), een nonce en PKCE. |
-| CVE-2026-47159 (GHSA-hxqh-ff5p-wfr3) | SSO-discovery verraadde organisaties en gaf een pre-validatietoken | **Niet van toepassing:** geen SSO-discovery. Prelogin geeft voor een onbekend adres de standaardwaarden. Een account met andere KDF-instellingen (bv. Argon2id) valt daar wel tussen op, zoals bij Bitwarden zelf. Sinds #269 geldt er een grens per IP-adres. |
-| GHSA-j4j8-gpvj-7fqr, GHSA-6x5c-84vm-5j56 | SSO koppelde zich aan een bestaand account | **Niet kwetsbaar.** Een Authentik-account wordt enkel gekoppeld als de gebruiker dat zelf doet (gebruikersmenu > *Authentik-accounts*). Een onbekend Authentik-account krijgt een keuzescherm, nooit automatisch een bestaand account op basis van het e-mailadres (#128, #136). |
+| GHSA-pfp2-jhgq-6hg5, GHSA-w6h6-8r66-hcv7 | CSRF bij aanmelden met SSO | **Niet kwetsbaar.** De eigen login via Authentik gebruikt een state in een ondertekend cookie (vergeleken in constante tijd), een nonce en PKCE. Voor de Bitwarden-apps via Authentik (sinds #300, plugin `bitwarden-sso`) gaat ook de state van de app mee in dat cookie. PKCE S256 is verplicht, elke soort app heeft een vaste terugkeer-URL, en de code werkt één keer en 10 minuten lang. De app controleert daarna zelf zijn state. |
+| CVE-2026-47159 (GHSA-hxqh-ff5p-wfr3) | SSO-discovery verraadde organisaties en gaf een pre-validatietoken | **Niet kwetsbaar.** Met de plugin `bitwarden-sso` geeft `/api/organizations/domain/sso/verified` voor elk adres dezelfde SSO-identificatie `vaultx`: geen organisaties, en ook niet of het adres bestaat. Het token van `/identity/sso/prevalidate` is willekeurig en geeft geen enkel recht (authorize gebruikt het niet). Prelogin geeft voor een onbekend adres vaste KDF-instellingen per adres (#276), met een grens per IP-adres (#269). |
+| GHSA-j4j8-gpvj-7fqr, GHSA-6x5c-84vm-5j56 | SSO koppelde zich aan een bestaand account | **Niet kwetsbaar.** Een Authentik-account wordt enkel gekoppeld als de gebruiker dat zelf doet (gebruikersmenu > *Authentik-accounts*). Een onbekend Authentik-account krijgt een keuzescherm, nooit automatisch een bestaand account op basis van het e-mailadres (#128, #136). De Bitwarden-apps via Authentik melden enkel aan op een gekoppeld account, nooit op e-mailadres (test in `tests/test_bitwarden_advisories.py`). |
 | GHSA-72vh-x5jq-m82g | SSRF via pictogrammen | **Niet kwetsbaar**, zie [Pictogrammen](#pictogrammen-ssrf). |
 
 ## 1.37.0 (juli)

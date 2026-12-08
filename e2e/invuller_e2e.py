@@ -826,7 +826,9 @@ def _prompt(cdp) -> dict | None:
 
 
 def prompt_click(ctx, page: Page, label: str) -> None:
-    """Een echte klik (isTrusted) op een knop van de vraag, midden op de knop."""
+    """Een echte klik (isTrusted) op een knop van de vraag, midden op de knop. Niet in de eerste
+    halve seconde: zo'n klik negeert de Invuller (clickjacking, backlog 180)."""
+    page.wait_for_timeout(600)
     cdp = ctx.new_cdp_session(page)
     try:
         info = _prompt(cdp)
@@ -1643,6 +1645,38 @@ def main() -> None:
             shot(p, "04-keuzemenu")
             assert not sites.posted("multi")
             assert p.locator("input[name=password]").input_value() == ""
+
+            step("Clickjacking: een klik op het doorzichtige of bedekte keuzemenu vult niets in")
+            # CERT VU#516608 (backlog 180): de pagina maakt het menu onzichtbaar, of legt er een
+            # lokaas over dat de klik doorlaat, en de gebruiker klikt op het eerste item zonder het te zien.
+            box = menu.bounding_box()
+            assert box and box["height"] > 60, box
+            first = (box["x"] + 60, box["y"] + 55)
+            hide = p.add_style_tag(content="vaultx-invuller{opacity:0 !important}")
+            p.wait_for_timeout(300)
+            p.mouse.click(*first)
+            p.wait_for_timeout(800)
+            hide.evaluate("s => s.remove()")
+            p.evaluate(
+                """() => {
+                  const d = document.createElement('div');
+                  d.id = 'lokaas';
+                  d.textContent = 'Klik hier om de cookies te aanvaarden';
+                  d.style.cssText = 'position:fixed;inset:0;z-index:2147483647;pointer-events:none;'
+                    + 'background:#fff;font:20px sans-serif;padding:40px';
+                  document.documentElement.append(d);
+                }"""
+            )
+            p.wait_for_timeout(600)
+            shot(p, "04b-lokaas-over-het-menu")
+            p.mouse.click(*first)
+            p.wait_for_timeout(800)
+            p.evaluate("() => document.getElementById('lokaas').remove()")
+            assert not sites.posted("multi"), sites.posted("multi")
+            assert p.locator("input[name=password]").input_value() == ""
+            expect(menu).to_have_count(1)
+            p.wait_for_timeout(600)
+            shot(p, "04c-klik-genegeerd")
             # Het menu zit in een gesloten shadow root (de pagina kan het niet lezen): met het toetsenbord.
             p.locator("input[name=password]").focus()
             p.keyboard.press("ArrowDown")

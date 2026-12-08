@@ -4,7 +4,8 @@ name: Nieuwste Bitwarden-CLI
 # (.github/bitwarden-cli-version). Zo valt een breuk op vóór de Bitwarden-apps op je toestellen
 # bijwerken. Faalt deze job, dan mailt GitHub de eigenaar van de repo; de samenvatting toont welke
 # endpoints de nieuwe client mist. Slaagt een nieuwere versie, dan opent de job "ophogen" een PR die
-# de vaste versie en BITWARDEN_TESTED samen ophoogt (backlog 112).
+# de vaste versie en BITWARDEN_TESTED samen ophoogt (backlog 112). Een versie komt pas aan de beurt
+# als ze 3 dagen op npm staat, en installeert zonder scripts (backlog 180, CVE-2026-42994).
 on:
   schedule:
     - cron: "17 5 * * 1" # maandag 05:17 UTC
@@ -49,12 +50,20 @@ jobs:
         with:
           node-version: "22"
       - run: pip install -r backend/requirements-dev.txt
-      - name: Nieuwste Bitwarden-CLI
+      - name: Nieuwste Bitwarden-CLI (minstens 3 dagen op npm, zonder installatiescripts)
         id: cli
         run: |
-          npm install -g @bitwarden/cli@latest
+          # Backlog 180, CVE-2026-42994: @bitwarden/cli 2026.4.0 stond anderhalf uur op npm met
+          # malware in een preinstall-script. Daarom geen installatiescripts (de CLI heeft er geen
+          # nodig) en enkel wat al 3 dagen op npm staat, ook voor de afhankelijkheden (--before).
+          before=$(date -u -d '3 days ago' +%Y-%m-%dT%H:%M:%SZ)
+          npm install -g --ignore-scripts --before="$before" @bitwarden/cli@latest
+          # Uit package.json, vóór er iets van het pakket draait: nooit een gekende besmette versie.
+          latest=$(python -c 'import json, sys; print(json.load(open(sys.argv[1]))["version"])' \
+            "$(npm root -g)/@bitwarden/cli/package.json")
+          python .github/scripts/bitwarden_tested.py --check "$latest"
+          [ "$(bw --version | head -n 1 | tr -cd '0-9.')" = "$latest" ]
           pinned=$(tr -cd '0-9.' < .github/bitwarden-cli-version)
-          latest=$(bw --version | head -n 1 | tr -cd '0-9.')
           newer=false
           if [[ "$latest" =~ ^20[0-9]{2}\.[0-9]{1,2}\.[0-9]{1,3}$ ]] && [ "$latest" != "$pinned" ] \
             && [ "$(printf '%s\n%s\n' "$pinned" "$latest" | sort -V | tail -n 1)" = "$latest" ]; then

@@ -7,7 +7,7 @@ login, sync, items en mappen aanmaken, wijzigen, prullenbak, terugzetten,
 definitief verwijderen, lock/unlock. Tot slot wordt de gebruiker in VaultX
 gedeactiveerd en moet `bw sync` en een nieuwe login falen.
 
-    npm install -g @bitwarden/cli        # of: BW=/pad/naar/bw
+    npm install -g --ignore-scripts @bitwarden/cli   # of: BW=/pad/naar/bw
     cd backend && python ../e2e/bitwarden_e2e.py
 
 Vereist een lege PostgreSQL-database in VAULTX_DATABASE_URL (standaard die van de tests).

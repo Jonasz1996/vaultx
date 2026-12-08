@@ -526,8 +526,9 @@ def test_tested_bitwarden_version_matches_ci():
     # mag de workflow die ophoogt niet pushen).
     for wf in (root / ".github" / "workflows").glob("*.yml"):
         assert not re.findall(r"@bitwarden/cli@[0-9]", wf.read_text()), f"vaste versie in {wf.name}"
+    # Zonder installatiescripts (backlog 180, CVE-2026-42994: malware in een preinstall-script).
     assert (
-        'npm install -g "@bitwarden/cli@$(cat .github/bitwarden-cli-version)"'
+        'npm install -g --ignore-scripts "@bitwarden/cli@$(cat .github/bitwarden-cli-version)"'
         in (root / ".github" / "workflows" / "ci.yml").read_text()
     )
 

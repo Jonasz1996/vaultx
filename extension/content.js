@@ -209,7 +209,61 @@
     style.textContent = styles;
     shadow.append(style);
     document.documentElement.append(el);
-    return { el, shadow };
+    return guard({ el, shadow });
+  }
+
+  // DOM-clickjacking (CERT VU#516608, DEF CON 33, augustus 2025): een pagina maakt de elementen van
+  // een extensie onzichtbaar, of legt er iets over dat de klik doorlaat (pointer-events: none), en
+  // lokt zo een klik uit. Een muisklik in het keuzemenu of op "Opslaan in VaultX?" telt daarom enkel
+  // als die er al even staat, de pagina ze (en <html>) niet doorzichtig, verborgen, gefilterd of
+  // bijgesneden heeft, en de browser ze niet bedekt ziet (IntersectionObserver v2, Chromium; andere
+  // browsers kennen dat niet). Met het toetsenbord (↓ en Enter) volstaat het eigen element.
+  const MIN_SHOWN_MS = 500;
+
+  function guard(ui) {
+    ui.shownAt = performance.now();
+    ui.covered = false;
+    try {
+      ui.io = new IntersectionObserver(
+        (entries) => {
+          for (const en of entries) if (typeof en.isVisible === "boolean") ui.covered = !en.isVisible;
+        },
+        { trackVisibility: true, delay: 100 },
+      );
+      ui.io.observe(ui.el);
+    } catch {
+      ui.io = null; // geen IntersectionObserver v2: de andere controles blijven
+    }
+    return ui;
+  }
+
+  function unguard(ui) {
+    if (ui && ui.io) ui.io.disconnect();
+  }
+
+  function untouched(el, all) {
+    const st = getComputedStyle(el);
+    if (st.opacity !== "1" || st.visibility !== "visible" || st.display === "none") return false;
+    if (!all) return true;
+    return (
+      st.filter === "none" &&
+      st.clipPath === "none" &&
+      (st.maskImage || "none") === "none" &&
+      st.mixBlendMode === "normal"
+    );
+  }
+
+  /**
+   * Telt deze klik op een knop in `ui`? "" = ja; "vroeg" = binnen MIN_SHOWN_MS na het tonen
+   * (stil negeren, nog eens klikken lukt); "verborgen" = de pagina verbergt of bedekt het; "nep".
+   */
+  function clickProblem(ui, e) {
+    if (!e || !e.isTrusted || !ui || !ui.el.isConnected) return "nep";
+    if (!untouched(ui.el, true)) return "verborgen";
+    if (e.detail === 0) return ""; // Enter of spatie op de knop met de focus
+    if (performance.now() - ui.shownAt < MIN_SHOWN_MS) return "vroeg";
+    if (ui.covered || !untouched(document.documentElement, false)) return "verborgen";
+    return "";
   }
 
   const MENU_CSS = `
@@ -219,10 +273,12 @@
     .head span{flex:1}.x{all:unset;cursor:pointer;padding:0 4px;color:#fff}
     button.item{all:unset;display:block;box-sizing:border-box;width:100%;padding:7px 10px;cursor:pointer;border-top:1px solid #eef1f7}
     button.item:hover,button.item:focus{background:#eef3ff}
-    .name{font-weight:600}.user{color:#5b6476;font-size:12px}`;
+    .name{font-weight:600}.user{color:#5b6476;font-size:12px}
+    .hint{padding:7px 10px;border-top:1px solid #eef1f7;color:#8a4b00;font-size:12px}.hint[hidden]{display:none}`;
 
   function closeMenu() {
     if (menu) {
+      unguard(menu);
       menu.el.remove();
       menu.field.removeEventListener("keydown", menu.onKey, true);
     }
@@ -232,7 +288,8 @@
   function showMenu(found, items) {
     closeMenu();
     if (!items.length) return;
-    menu = host(MENU_CSS);
+    const ui = host(MENU_CSS);
+    menu = ui;
     const r = found.field.getBoundingClientRect();
     menu.el.style.left = `${Math.max(4, r.left)}px`;
     menu.el.style.top = `${Math.min(window.innerHeight - 40, r.bottom + 4)}px`;
@@ -251,6 +308,11 @@
     x.onclick = closeMenu;
     head.append(x);
     box.append(head);
+    const hint = document.createElement("div");
+    hint.className = "hint";
+    hint.setAttribute("role", "status");
+    hint.hidden = true;
+    hint.textContent = t("Klik genegeerd: de pagina bedekt of verbergt dit menu. Kies met ↓ en Enter.");
     for (const item of items) {
       const b = document.createElement("button");
       b.className = "item";
@@ -262,13 +324,17 @@
       u.className = "user";
       u.textContent = item.username || "";
       b.append(n, u);
-      b.onclick = async () => {
+      b.onclick = async (e) => {
+        const problem = clickProblem(ui, e);
+        if (problem === "verborgen") hint.hidden = false;
+        if (problem) return;
         closeMenu();
         const answer = await send({ type: "vx-choose", itemId: item.id, stage: found.stage });
         if (answer?.mode === "fill") await fill(found, answer);
       };
       box.append(b);
     }
+    box.append(hint);
     menu.shadow.append(box);
     // Met het toetsenbord: pijl omlaag vanuit het veld, pijlen in het menu, Enter kiest, Escape sluit.
     const buttons = [...box.querySelectorAll("button.item")];
@@ -307,7 +373,11 @@
     const x = document.createElement("button");
     x.className = "x";
     x.textContent = "×";
-    x.onclick = () => b.el.remove();
+    const close = () => {
+      unguard(b);
+      b.el.remove();
+    };
+    x.onclick = close;
     const title = document.createElement("div");
     title.className = "t";
     title.textContent = t("VaultX: inloggen lukte niet");
@@ -317,7 +387,7 @@
       : t("Wachtwoord klopt niet meer? VaultX probeert het niet opnieuw. Pas het item aan in je kluis.");
     div.append(x, title, p);
     b.shadow.append(div);
-    setTimeout(() => b.el.remove(), 30000);
+    setTimeout(close, 30000);
   }
 
 
@@ -503,7 +573,10 @@
   let savePrompt = null; // { el, id, state: "open" | "busy" | "done", shownAt }
 
   function closeSavePrompt() {
-    if (savePrompt) savePrompt.el.remove();
+    if (savePrompt) {
+      unguard(savePrompt.ui);
+      savePrompt.el.remove();
+    }
     savePrompt = null;
   }
 
@@ -524,7 +597,7 @@
     closeSavePrompt();
     const update = view.kind === "update";
     const ui = host(PROMPT_CSS);
-    const me = { el: ui.el, id: view.id, state: "open", shownAt: Date.now() };
+    const me = { el: ui.el, ui, id: view.id, state: "open", shownAt: Date.now() };
     savePrompt = me;
     // Voor schermlezers (en de test): wat er gevraagd wordt, op het element zelf.
     ui.el.setAttribute("role", "dialog");
@@ -554,7 +627,9 @@
       const b = make("button", `b ${cls}`.trim(), text);
       b.type = "button";
       b.addEventListener("click", (e) => {
-        if (e.isTrusted) answer(choice);
+        const problem = clickProblem(ui, e);
+        if (!problem) answer(choice);
+        else if (problem === "verborgen" && me.state === "open") say(t("Klik genegeerd: de pagina bedekt of verbergt deze vraag. Gebruik het VaultX-icoon in de werkbalk."), false);
       });
       buttons.push(b);
       row.append(b);
