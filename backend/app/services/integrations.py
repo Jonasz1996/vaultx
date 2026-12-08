@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import time
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -25,7 +26,7 @@ from pydantic import SecretStr
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.config import Settings
+from app.core.config import Settings, env_names
 from app.core.errors import InvalidOperationError
 from app.core.security import open_secret, seal_secret
 from app.models import IntegrationSetting
@@ -40,14 +41,19 @@ class FieldDef:
     key: str
     group: str
     label: str
-    kind: str  # url | secret | bool
+    kind: str  # url | secret | bool | text | choice
     help: str = ""
+    # kind "choice": toegelaten waarden (int) met hun label
+    options: tuple[tuple[int, str], ...] = ()
+    # kind "text": toegelaten tekens (regex), en de waarde als het veld leeg is
+    pattern: str | None = None
+    placeholder: str = ""
 
 
 GROUPS: dict[str, str] = {
     "authentik": "Authentik-API",
     "login": "Inloggen via Authentik",
-    "ntfy": "Meldingen via ntfy",
+    "ntfy": "Meldingen (ntfy)",
     "hibp": "Have I Been Pwned",
     "media": "Sync met media",
 }
@@ -87,11 +93,37 @@ FIELDS: tuple[FieldDef, ...] = (
     FieldDef(
         "ntfy_url",
         "ntfy",
-        "Topic-URL",
+        "Server",
         "url",
-        "Bv. https://ntfy.sh/mijn-geheim-topic of https://ntfy.jbogaert.be/vaultx.",
+        "Leeg = http://192.168.109.10 (de centrale ntfy van ClusterForge). Een volledige topic-URL "
+        "zoals https://ntfy.sh/mijn-geheim-topic kan ook (dan zonder topic hieronder).",
+        placeholder="http://192.168.109.10",
     ),
-    FieldDef("ntfy_token", "ntfy", "Access token", "secret", "Enkel als je ntfy-server een token vraagt."),
+    FieldDef(
+        "ntfy_token",
+        "ntfy",
+        "Access token",
+        "secret",
+        "Schrijf-token van het app-account (app-vaultx). Zonder token staat melden uit.",
+    ),
+    FieldDef(
+        "ntfy_topic",
+        "ntfy",
+        "Topic",
+        "text",
+        "Leeg = vaultx. Het token mag enkel schrijven op vaultx en vaultx-*.",
+        pattern=r"^[A-Za-z0-9_-]{1,64}$",
+        placeholder="vaultx",
+    ),
+    FieldDef(
+        "ntfy_min_priority",
+        "ntfy",
+        "Minimale prioriteit",
+        "choice",
+        "Meldingen met een lagere prioriteit gaan niet weg. Dringend = dienst plat, dataverlies of "
+        "beveiliging; hoog = vandaag bekijken; standaard = info.",
+        options=((1, "1 min"), (2, "2 laag"), (3, "3 standaard"), (4, "4 hoog"), (5, "5 dringend")),
+    ),
     FieldDef(
         "hibp_enabled",
         "hibp",
@@ -150,6 +182,8 @@ def _decode(fd: FieldDef, raw: Any) -> Any:
         return SecretStr(raw) if raw else None
     if fd.kind == "bool":
         return bool(raw)
+    if fd.kind == "choice":
+        return int(raw)
     return raw or None
 
 
@@ -182,9 +216,18 @@ def _clean(fd: FieldDef, value: Any) -> Any:
         if not isinstance(value, bool):
             raise InvalidOperationError(f"{fd.label}: aan of uit")
         return value
+    if fd.kind == "choice":
+        allowed = [v for v, _ in fd.options]
+        if isinstance(value, str) and value.strip().isdigit():
+            value = int(value.strip())
+        if isinstance(value, bool) or value not in allowed:
+            raise InvalidOperationError(f"{fd.label}: kies uit {', '.join(map(str, allowed))}")
+        return value
     if not isinstance(value, str):
         raise InvalidOperationError(f"{fd.label}: tekst verwacht")
     value = value.strip()
+    if fd.kind == "text" and value and fd.pattern and not re.match(fd.pattern, value):
+        raise InvalidOperationError(f"{fd.label}: enkel letters, cijfers, - en _")
     if fd.kind == "url":
         value = value.rstrip("/")
         parts = urlsplit(value)
@@ -203,25 +246,37 @@ class IntegrationService:
         self.settings = settings
 
     async def overview(self) -> list[dict[str, Any]]:
+        from app import plugins
+
         await load(self.db, self.settings)
         rows = {r.key: r for r in (await self.db.execute(select(IntegrationSetting))).scalars().all()}
+        # Een groep van een plugin die uit staat, verdwijnt van de pagina (de waarden blijven bewaard).
+        owner = {g: p.key for p in plugins.PLUGINS for g in p.integration_groups}
         groups: list[dict[str, Any]] = []
         for gid, label in GROUPS.items():
+            if gid in owner and not plugins.is_enabled(owner[gid], self.settings):
+                continue
             fields = []
             for fd in (f for f in FIELDS if f.group == gid):
                 row = rows.get(fd.key)
                 env = env_value(self.settings, fd.key)
                 env_set = bool(env.get_secret_value() if isinstance(env, SecretStr) else env)
                 current = getattr(self.settings, fd.key)
+                names = env_names(fd.key)
                 item: dict[str, Any] = {
                     "key": fd.key,
                     "label": fd.label,
                     "kind": fd.kind,
                     "help": fd.help,
-                    "env_name": f"VAULTX_{fd.key.upper()}",
-                    "source": "vaultx" if row else ("env" if env_set or fd.kind == "bool" else "leeg"),
+                    "env_name": " of ".join(names),
+                    "source": "vaultx"
+                    if row
+                    else ("env" if env_set or fd.kind in ("bool", "choice") else "leeg"),
                     "updated_at": row.updated_at.isoformat() if row else None,
+                    "placeholder": fd.placeholder,
                 }
+                if fd.options:
+                    item["options"] = [{"value": v, "label": lbl} for v, lbl in fd.options]
                 if fd.kind == "secret":
                     # Een geheim komt nooit terug, enkel of het gezet is (en de laatste 4 tekens).
                     secret = current.get_secret_value() if current else ""

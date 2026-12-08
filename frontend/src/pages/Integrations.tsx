@@ -23,14 +23,16 @@ import { syncSummary } from "./NpmConnections";
 interface FieldInfo {
   key: string;
   label: string;
-  kind: "url" | "secret" | "bool";
+  kind: "url" | "secret" | "bool" | "text" | "choice";
   help: string;
   env_name: string;
   source: "vaultx" | "env" | "leeg";
   updated_at: string | null;
-  value?: string | boolean | null;
+  value?: string | number | boolean | null;
   is_set?: boolean;
   hint?: string | null;
+  placeholder?: string;
+  options?: { value: number; label: string }[];
 }
 
 interface Group {
@@ -50,7 +52,7 @@ const SOURCE: Record<
 
 const TESTS: Record<
   string,
-  { path: string; label: string; url: string; token: string }
+  { path: string; label: string; url: string; token: string; topic?: string }
 > = {
   authentik: {
     path: "/api/v1/integrations/authentik/test",
@@ -63,6 +65,7 @@ const TESTS: Record<
     label: "Testmelding sturen",
     url: "ntfy_url",
     token: "ntfy_token",
+    topic: "ntfy_topic",
   },
 };
 
@@ -71,13 +74,15 @@ const INTRO: Record<string, string> = {
     "VaultX praat met de API van Authentik voor de SSO-migratie, Beschermen met Authentik, de LDAP-outpost en de groepen. Inloggen met Authentik (OIDC) staat hier los van.",
   login:
     "Authentik is een toevoeging: een Authentik-account koppel je altijd zelf aan een bestaand VaultX-account (gebruikersmenu > Authentik-accounts). Enkel de allereerste gebruiker van een lege VaultX komt er vanzelf.",
-  ntfy: "VaultX stuurt beveiligingsmeldingen (bv. een lokale login van buitenaf) naar dit ntfy-topic.",
+  ntfy: "VaultX stuurt meldingen naar je gsm: logins van buitenaf, nieuwe toestellen, vergrendelde accounts, noodtoegang, back-ups en alles wat op het dashboard als waarschuwing staat, met Opgelost als het weg is. Hoogstens één keer per uur dezelfde melding, nooit geheimen of namen. Zonder token staat melden uit; ClusterForge zet NTFY_URL, NTFY_TOKEN en NTFY_TOPIC.",
   hibp: "",
 };
 
 function GroupCard({ group }: { group: Group }) {
   const qc = useQueryClient();
-  const [draft, setDraft] = useState<Record<string, string | boolean>>({});
+  const [draft, setDraft] = useState<Record<string, string | number | boolean>>(
+    {},
+  );
   const [result, setResult] = useState<{ ok: boolean; message: string } | null>(
     null,
   );
@@ -97,9 +102,12 @@ function GroupCard({ group }: { group: Group }) {
   const test = useMutation({
     mutationFn: () => {
       const t = TESTS[group.id];
+      const text = (key?: string) =>
+        key && typeof draft[key] === "string" ? draft[key] : null;
       return api.post<{ ok: boolean; message: string }>(t.path, {
-        url: typeof draft[t.url] === "string" ? draft[t.url] : null,
-        token: typeof draft[t.token] === "string" ? draft[t.token] : null,
+        url: text(t.url),
+        token: text(t.token),
+        ...(t.topic ? { topic: text(t.topic) } : {}),
       });
     },
     onSuccess: setResult,
@@ -157,18 +165,49 @@ function GroupCard({ group }: { group: Group }) {
               </div>
             );
           }
+          if (f.kind === "choice") {
+            const current = Number(draft[f.key] ?? f.value ?? "");
+            return (
+              <label key={f.key} className="field">
+                {head}
+                <select
+                  value={Number.isNaN(current) ? "" : current}
+                  onChange={(e) =>
+                    setDraft({ ...draft, [f.key]: Number(e.target.value) })
+                  }
+                >
+                  {(f.options ?? []).map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+                <small className="muted">
+                  {f.help} Fallback: <code>{f.env_name}</code>.
+                  {f.updated_at && ` Gewijzigd ${formatDate(f.updated_at)}.`}{" "}
+                  {clear}
+                </small>
+              </label>
+            );
+          }
           return (
             <label key={f.key} className="field">
               {head}
               <input
-                type={f.kind === "secret" ? "password" : "url"}
+                type={
+                  f.kind === "secret"
+                    ? "password"
+                    : f.kind === "text"
+                      ? "text"
+                      : "url"
+                }
                 autoComplete={f.kind === "secret" ? "new-password" : "off"}
                 placeholder={
                   f.kind === "secret"
                     ? f.is_set
                       ? `ingesteld${f.hint ? ` (${f.hint})` : ""}; leeg laten = ongewijzigd`
                       : "nog niet ingesteld"
-                    : ""
+                    : (f.placeholder ?? "")
                 }
                 value={
                   (draft[f.key] as string | undefined) ??

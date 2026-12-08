@@ -10,6 +10,7 @@ from app.api.bitwarden.deps import BitwardenRoute, vault_enabled
 from app.api.deps import DbSession, MetaDep, SettingsDep
 from app.core.errors import InvalidOperationError
 from app.schemas.bitwarden import PreloginIn, prelogin_json, token_json
+from app.services import ntfy
 from app.services.login_attempts import IDENTITY_IP, IDENTITY_IP_LIMIT, IDENTITY_IP_WINDOW
 from app.services.vault_auth import IdentityError, TwoFactorInput, VaultAuthService
 from app.services.vault_sends import SendAccessService
@@ -74,6 +75,18 @@ async def token(request: Request, db: DbSession, settings: SettingsDep, meta: Me
     except IdentityError as exc:
         if ip and _counts_as_failure(exc, grant_type):
             IDENTITY_IP.fail(ip)
+            if IDENTITY_IP.blocked(ip, IDENTITY_IP_LIMIT, IDENTITY_IP_WINDOW):
+                ntfy.later(
+                    settings,
+                    f"kluis-ip-limiet:{ntfy.hashed(meta.ip_address)}",
+                    "Aanmeldpogingen op de kluis geblokkeerd",
+                    f"{IDENTITY_IP_LIMIT} mislukte aanmeldingen in {IDENTITY_IP_WINDOW // 60} minuten "
+                    "vanaf één adres (Bitwarden-apps, wachtwoord, API-sleutel of Send): VaultX weigert dat "
+                    "adres even. Details in de auditlog.",
+                    priority=ntfy.HIGH,
+                    tags=("no_entry",),
+                    click="/audit?outcome=failure",
+                )
         raise
 
 

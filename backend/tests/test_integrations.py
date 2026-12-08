@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 import httpx
 import pytest
 from sqlalchemy import select
@@ -131,8 +133,40 @@ async def test_connection_tests(admin, app):
     )
     r = await admin.post_json("/api/v1/integrations/ntfy/test", {})
     assert r.json()["ok"], r.json()
-    assert str(sent[0].url) == "https://ntfy.example.org/vaultx"
+    # Een oude topic-URL blijft werken; VaultX stuurt JSON naar de server (topic in de body).
+    assert str(sent[0].url) == "https://ntfy.example.org/"
+    body = json.loads(sent[0].content)
+    assert body["topic"] == "vaultx" and body["priority"] == 3
+    assert body["click"] == "http://testserver/instellingen/integraties"
     assert sent[0].headers["authorization"] == "Bearer tk_geheim1234567"
+    assert "tk_geheim" not in r.text
+
+    # Zoals ClusterForge: server zonder pad + topic; het formulier gaat voor op wat bewaard is.
+    # Het bewaarde token gaat nooit naar een ander adres: dat moet je dan zelf invullen.
+    r = await admin.post_json(
+        "/api/v1/integrations/ntfy/test", {"url": "http://192.168.109.10", "topic": "vaultx-test"}
+    )
+    assert not r.json()["ok"] and "vul ook het token in" in r.json()["message"]
+    assert len(sent) == 1
+    r = await admin.post_json(
+        "/api/v1/integrations/ntfy/test",
+        {"url": "http://192.168.109.10", "topic": "vaultx-test", "token": "tk_nieuw"},
+    )
+    assert r.json()["ok"], r.json()
+    assert (
+        str(sent[-1].url) == "http://192.168.109.10/"
+        and sent[-1].headers["authorization"] == "Bearer tk_nieuw"
+    )
+    assert json.loads(sent[-1].content)["topic"] == "vaultx-test"
+    r = await admin.post_json("/api/v1/integrations/ntfy/test", {"topic": "a/b"})
+    assert not r.json()["ok"] and "Ongeldig topic" in r.json()["message"]
+
+    def refuse(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(403, json={"error": "forbidden"})
+
+    app.state.ntfy_transport = httpx.MockTransport(refuse)
+    r = await admin.post_json("/api/v1/integrations/ntfy/test", {})
+    assert not r.json()["ok"] and "mag niet schrijven op topic 'vaultx'" in r.json()["message"]
 
 
 @pytest.mark.parametrize("key", ["authentik_api_token", "ntfy_token"])
@@ -189,3 +223,39 @@ async def test_test_buttons_time_out(admin, app):
     app.state.ntfy_transport = httpx.MockTransport(slow)
     r = await admin.post_json("/api/v1/integrations/ntfy/test", {"url": "https://ntfy.example.org/x"})
     assert r.json()["message"] == "Geen verbinding met https://ntfy.example.org/x (time-out na 0.2 s)"
+
+
+async def test_ntfy_fields_topic_and_minimum_priority(admin):
+    """ntfy-handleiding 8/12: blok Meldingen (ntfy) met server, token (verborgen), topic, minimale
+    prioriteit; env-namen zoals ClusterForge ze zet."""
+    settings = get_settings()
+    r = await admin.get("/api/v1/integrations")
+    group = next(g for g in r.json()["groups"] if g["id"] == "ntfy")
+    assert group["label"] == "Meldingen (ntfy)"
+    keys = [f["key"] for f in group["fields"]]
+    assert keys == ["ntfy_url", "ntfy_token", "ntfy_topic", "ntfy_min_priority"]
+    url, token, topic, prio = group["fields"]
+    assert url["env_name"] == "NTFY_URL of VAULTX_NTFY_URL" and token["kind"] == "secret"
+    assert topic["kind"] == "text" and topic["placeholder"] == "vaultx"
+    assert prio["kind"] == "choice" and prio["value"] == 3
+    assert [o["value"] for o in prio["options"]] == [1, 2, 3, 4, 5]
+
+    r = await _put(admin, {"values": {"ntfy_topic": "vaultx-prod", "ntfy_min_priority": 4}})
+    assert r.status_code == 200, r.text
+    assert settings.ntfy_topic == "vaultx-prod" and settings.ntfy_min_priority == 4
+    for bad in ({"ntfy_topic": "vaultx/prod"}, {"ntfy_min_priority": 9}, {"ntfy_min_priority": True}):
+        assert (await _put(admin, {"values": bad})).status_code in (400, 422), bad
+    await _put(admin, {"clear": ["ntfy_topic", "ntfy_min_priority"]})
+    assert settings.ntfy_topic is None and settings.ntfy_min_priority == 3
+
+
+async def test_ntfy_group_and_test_button_follow_the_plugin(admin):
+    """Plugin-regel: met de plugin ntfy uit verdwijnt het blok en geeft de testknop 404."""
+    r = await admin.request(
+        "PUT", "/api/v1/plugins", json={"changes": {"ntfy": False}}, headers=admin.mutating_headers()
+    )
+    assert r.status_code == 200, r.text
+    groups = (await admin.get("/api/v1/integrations")).json()["groups"]
+    assert "ntfy" not in {g["id"] for g in groups} and "authentik" in {g["id"] for g in groups}
+    r = await admin.post_json("/api/v1/integrations/ntfy/test", {"url": "https://ntfy.example.org/x"})
+    assert r.status_code == 404

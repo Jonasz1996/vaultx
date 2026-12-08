@@ -3,7 +3,8 @@ daar altijd met een tweede stap, een limiet per IP en een ntfy-melding. LDAP bli
 
 from __future__ import annotations
 
-import httpx
+import json
+
 import pytest
 
 from app.core.config import get_settings
@@ -32,7 +33,7 @@ async def _with_totp(make_client) -> str:
     return started["secret"]
 
 
-async def test_outside_password_login_needs_second_step_and_alerts(admin, make_client, monkeypatch):
+async def test_outside_password_login_needs_second_step_and_alerts(admin, make_client, ntfy_box):
     await create(admin)
     out = await make_client(OUTSIDE)
     m = (await out.get("/auth/methods")).json()
@@ -45,14 +46,6 @@ async def test_outside_password_login_needs_second_step_and_alerts(admin, make_c
     assert (await out.get("/api/v1/me")).status_code == 401
 
     secret = await _with_totp(make_client)
-    sent: list[httpx.Request] = []
-    monkeypatch.setattr(get_settings(), "ntfy_url", "https://ntfy.example.org/vaultx")
-
-    async def fake_notify(settings, title, message, **kw):
-        sent.append(httpx.Request("POST", settings.ntfy_url, content=f"{title}\n{message}".encode()))
-        return True
-
-    monkeypatch.setattr("app.services.ntfy.notify", fake_notify)
     step = (await pw_login(out, "carol")).json()
     assert step["totp"]
     r = await out.post_json(
@@ -60,7 +53,13 @@ async def test_outside_password_login_needs_second_step_and_alerts(admin, make_c
     )
     assert r.status_code == 200, r.text
     assert (await out.get("/api/v1/me")).json()["username"] == "carol"
-    assert len(sent) == 1 and b"carol@example.com" in sent[0].content and b"code" in sent[0].content
+    # ntfy (plugin): wel wat er gebeurde, nooit wie, vanwaar of welke browser (staat in de auditlog).
+    [msg] = ntfy_box.sent
+    assert msg["title"] == "Login zonder Authentik van buitenaf" and msg["priority"] == 4
+    assert "wachtwoord + code" in msg["message"]
+    assert msg["click"] == f"{OUTSIDE}/audit?action=auth.login"
+    raw = json.dumps(msg)
+    assert "carol" not in raw and "example.com" not in raw and "testclient" not in raw
 
     audit = (await admin.get("/api/v1/audit", params={"action": "auth.login"})).json()["items"]
     ok = [a for a in audit if a["outcome"] == "success" and a["details"].get("van_buitenaf")]
@@ -82,7 +81,7 @@ async def test_lan_session_without_second_step_not_valid_outside(admin, make_cli
     assert (await admin.get("/api/v1/me")).status_code == 200
 
 
-async def test_ip_limit_outside(admin, make_client, monkeypatch):
+async def test_ip_limit_outside(admin, make_client, monkeypatch, ntfy_box):
     await create(admin)
     await create(admin, username="dave", email="dave@example.com")
     monkeypatch.setattr(get_settings(), "external_login_max_failed_per_ip", 3)
@@ -92,6 +91,12 @@ async def test_ip_limit_outside(admin, make_client, monkeypatch):
         assert (await pw_login(out, login, password="fout-fout-fout")).status_code == 401
     r = await pw_login(out, "dave")
     assert r.status_code == 429
+    assert (await pw_login(out, "carol")).status_code == 429
+    # Eén ntfy-melding (ontdubbeld), zonder IP-adres of accountnamen.
+    await ntfy_box.drain()
+    [msg] = ntfy_box.sent
+    assert msg["title"] == "Aanmeldpogingen van buitenaf geblokkeerd" and msg["priority"] == 4
+    assert "carol" not in msg["message"] and "127.0.0.1" not in msg["message"]
     # Thuis telt die limiet niet.
     assert (await pw_login(await make_client(LAN), "dave")).status_code == 200
 

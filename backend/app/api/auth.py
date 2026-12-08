@@ -513,6 +513,17 @@ async def _external_guard(
                 details={"method": how, "reason": "van buitenaf: te veel mislukte pogingen vanaf dit IP"},
             )
             await db.commit()
+            ntfy.later(
+                settings,
+                f"login-ip-limiet:{ntfy.hashed(meta.ip_address)}",
+                "Aanmeldpogingen van buitenaf geblokkeerd",
+                f"{failed} mislukte logins in {settings.external_login_window_minutes} minuten vanaf "
+                "één adres van buitenaf: VaultX weigert dat adres even. Welke accounts geprobeerd werden, "
+                "staat in de auditlog.",
+                priority=ntfy.HIGH,
+                tags=("no_entry",),
+                click="/audit?action=auth.login&outcome=failure",
+            )
             raise TooManyAttemptsError(
                 "Te veel mislukte pogingen vanaf dit adres. Probeer het over een kwartier opnieuw."
             )
@@ -520,21 +531,22 @@ async def _external_guard(
 
 
 def _alert(settings: Settings, user: User, meta: RequestMeta, how: str) -> BackgroundTask | None:
-    """ntfy-melding bij een lokale login van buitenaf (na de response, faalt nooit)."""
-    if not settings.ntfy_url:
+    """ntfy-melding bij een lokale login van buitenaf (na de response, faalt nooit). Zonder
+    persoonsgegevens (ntfy-regel): wie, vanwaar en met welke browser staat in de auditlog. Eén
+    melding per uur per account en toestel (IP + browser, enkel als hash in de sleutel)."""
+    if not ntfy.wanted(settings, ntfy.HIGH):
         return None
-    who = user.email or user.username or str(user.id)
-    when = datetime.now(UTC).strftime("%d/%m/%Y %H:%M UTC")
-    agent = (meta.user_agent or "onbekende browser")[:120]
-    ip = meta.ip_address or "onbekend IP"
-    text = f"{who} logde in zonder Authentik ({how}) vanaf {ip} op {when}.\n{agent}"
     return BackgroundTask(
-        ntfy.notify,
+        ntfy.event,
         settings,
-        "VaultX: login zonder Authentik van buitenaf",
-        text,
+        f"login-buitenaf:{user.id}:{ntfy.hashed(meta.ip_address, meta.user_agent)}",
+        "Login zonder Authentik van buitenaf",
+        f"Iemand logde van buitenaf in met een VaultX-wachtwoord en een tweede stap ({how}), zonder "
+        "Authentik. Was jij dit niet? Meld alle sessies af en wijzig je wachtwoord. Wie, vanwaar en met "
+        "welke browser staat in de auditlog.",
+        priority=ntfy.HIGH,
         tags=("warning", "key"),
-        priority=4,
+        click="/audit?action=auth.login",
     )
 
 

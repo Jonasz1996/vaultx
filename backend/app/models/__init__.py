@@ -25,6 +25,7 @@ from app.models.ldap_setup import LdapSetup
 from app.models.links import Link, LinkArchive, LinkCollection, LinkTag, link_tag_map
 from app.models.membership import Membership, MembershipSource, OrgRole, TeamRole
 from app.models.notes import VaultNote, VaultNoteFile, VaultNoteVersion
+from app.models.ntfy import NtfyOutbox, NtfyState
 from app.models.organization import Organization, Team
 from app.models.plugin import PluginState
 from app.models.session import OidcLogoutToken, UserSession
@@ -54,6 +55,8 @@ from app.models.vault_send import VaultSend
 from app.models.webauthn import WebAuthnCredential
 
 __all__ = [
+    "NtfyOutbox",
+    "NtfyState",
     "PluginState",
     "IntegrationSetting",
     "VaultAppMark",

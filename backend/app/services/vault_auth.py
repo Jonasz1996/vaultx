@@ -40,7 +40,7 @@ from app.core.security import (
 )
 from app.models import User, VaultAccount, VaultDevice
 from app.repositories import UserRepository, VaultAccountRepository, VaultDeviceRepository
-from app.services import totp
+from app.services import ntfy, totp
 from app.services.audit import AuditService
 from app.services.lockout import count_failure
 from app.services.principal import Actor
@@ -485,6 +485,7 @@ class VaultAuthService:
         account.failed_logins = 0
         account.locked_until = None
         refresh_token = new_token()
+        is_new = device is None
         if device is None:
             device = self.devices.add(
                 VaultDevice(
@@ -522,6 +523,20 @@ class VaultAuthService:
             },
         )
         await self.db.commit()
+        if is_new:
+            # ntfy (plugin): enkel het soort toestel, nooit de naam die de client meegeeft (die kan
+            # "iPhone van ..." zijn) of wie.
+            ntfy.later(
+                self.settings,
+                f"toestel:{device.id}",
+                "Nieuw toestel bij een kluis",
+                f"Een nieuw toestel ({device_type_name(device_type)}) meldde zich aan bij een kluis. Was "
+                "jij dit niet? Trek het in bij Mijn kluis > Apps, apparaten en beveiliging en wijzig je "
+                "master password.",
+                priority=ntfy.HIGH,
+                tags=("iphone",),
+                click="/vault/settings",
+            )
         access_token, expires_in = self.tokens.issue(user, account, device, client_id)
         return TokenGrant(access_token, expires_in, refresh_token, account, remember_token)
 

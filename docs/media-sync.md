@@ -30,8 +30,9 @@ Formaat: `VXSNAP1\n<kop als JSON>\n<AES-GCM(gzip(JSON))>`, met de kop als additi
 
 ## Bewaking
 
-- Mislukt een geplande snapshot, dan stuurt VaultX een ntfy-melding (als ntfy ingesteld is bij
-  *Integraties*) en toont het dashboard een waarschuwing tot de volgende snapshot lukt.
+- Mislukt een geplande snapshot, dan stuurt VaultX een ntfy-melding (plugin *Meldingen (ntfy)*,
+  [ntfy.md](ntfy.md)) en toont het dashboard een waarschuwing tot de volgende snapshot lukt; dan
+  volgt *Opgelost*.
 - Ook als er langer dan twee intervallen (+1 uur) geen snapshot lukte, toont het dashboard een waarschuwing.
 - `python -m app.cli doctor` (en `GET /api/v1/health/details`) geeft dan *LET OP* `media-sync`,
   nooit een fout: de node blijft gewoon verkeer krijgen.

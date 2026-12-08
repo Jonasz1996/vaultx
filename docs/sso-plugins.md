@@ -94,7 +94,8 @@ de SSO-knop door naar Authentik? Zonder SSH, dus zonder wachtwoord. Verandert de
 weer goed, nieuwere versie klaar), dan:
 
 - komt er een regel `sso_plugin.status` in de audit;
-- stuurt VaultX een ntfy-melding (als ntfy ingesteld is bij *Integraties*);
+- stuurt VaultX een ntfy-melding per toestel, met *Opgelost* als het weer werkt (plugin
+  *Meldingen (ntfy)*, [ntfy.md](ntfy.md));
 - toont het dashboard een waarschuwing zolang een plugin kapot is.
 
 Staat de plugin *SSO-plugins* uit, dan slaat de controle over.

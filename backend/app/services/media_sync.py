@@ -706,12 +706,16 @@ async def scheduled_round(settings: Settings) -> dict[str, Any] | None:
             await db.commit()
             from app.services import ntfy
 
-            await ntfy.notify(
+            # Meteen melden; "Opgelost" volgt via de dashboardbewaking (zelfde sleutel) zodra de
+            # waarschuwing weg is.
+            await ntfy.problem(
                 settings,
-                "VaultX: sync met media mislukt",
+                ntfy.MEDIA_KEY,
+                "Sync met media mislukt",
                 f"De geplande snapshot naar media lukte niet: {str(exc)[:300]}\n"
                 "Integraties > Sync met media toont de laatste poging.",
-                tags=("warning",),
+                priority=ntfy.HIGH,
+                click="/instellingen/integraties",
             )
             raise
 

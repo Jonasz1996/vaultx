@@ -114,7 +114,7 @@ komen nooit in de uitvoer.
 **Eén controle draaien** (voor een timer, een monitor of ClusterForge): `doctor --only media-sync`,
 of meerdere met komma's of een herhaalde `--only` (`--only npm,authentik`). Namen: `database`,
 `migraties`, `instellingen`, `authentik`, `npm` (alle koppelingen), `api-sleutels`, `plugins`,
-`media-sync`; dezelfde als `x-vaultx-checks` in het contract. De exitcode telt dan enkel die
+`media-sync`, `ntfy`; dezelfde als `x-vaultx-checks` in het contract. De exitcode telt dan enkel die
 controles, behalve een onbereikbare database (die staat er altijd bij). Een onbekende naam geeft
 exitcode 2. Via de API: `GET /api/v1/health/details?only=media-sync` (onbekend: 422).
 

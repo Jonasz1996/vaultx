@@ -237,6 +237,20 @@ class EmergencyService:
         row.updated_at = row.requested_at
         await self._record(p, "vault.emergency.request", row, wait_days=row.wait_days)
         await self.db.commit()
+        from app.core.config import get_settings
+        from app.services import ntfy
+
+        days = row.wait_days
+        ntfy.later(
+            get_settings(),
+            f"noodtoegang:{row.id}:{int(row.requested_at.timestamp())}",
+            "Noodtoegang aangevraagd",
+            "Iemand vroeg noodtoegang tot een kluis. Zonder weigeren krijgt die na "
+            f"{days} dag{'en' if days != 1 else ''} toegang. Weigeren kan in de webkluis (Noodtoegang).",
+            priority=ntfy.HIGH,
+            tags=("sos",),
+            click="/vault",
+        )
         return row
 
     async def decide(self, p: Principal, row_id: UUID, approve: bool) -> VaultEmergencyAccess:

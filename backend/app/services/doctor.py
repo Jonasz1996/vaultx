@@ -340,6 +340,75 @@ async def _media(db: AsyncSession, settings: Settings) -> list[Finding]:
     return out
 
 
+async def _ntfy(db: AsyncSession, settings: Settings) -> list[Finding]:
+    """Meldingen via ntfy: waarheen, bereikbaar, wachtrij. Nooit een fout (de node mag gewoon verkeer
+    krijgen); geen finding als de plugin uit staat. Stuurt zelf geen melding."""
+    import httpx
+
+    from app import plugins
+    from app.services import integrations, ntfy
+
+    try:
+        await integrations.load(db, settings)  # ook wat in Integraties staat (de CLI laadt het niet)
+    except Exception:  # noqa: BLE001 - tabel nog niet gemigreerd: dan enkel de env-variabelen
+        await db.rollback()
+    if not plugins.is_enabled("ntfy", settings):
+        return []
+    t = ntfy.target(settings)
+    if t is None:
+        return [Finding("ntfy", INFO, "Melden staat uit: geen NTFY_TOKEN (of in Integraties > Meldingen)")]
+    level = ntfy.PRIORITY_LABELS.get(settings.ntfy_min_priority, str(settings.ntfy_min_priority))
+    out = [
+        Finding(
+            "ntfy",
+            OK,
+            f"Meldingen naar topic {t.topic} op {t.base} ({'met' if t.token else 'zonder'} token, "
+            f"vanaf prioriteit {level})",
+        )
+    ]
+    # Een oude waarde in Integraties wint van wat ClusterForge zet: dat valt anders niet op.
+    for key, name in (("ntfy_url", "NTFY_URL"), ("ntfy_topic", "NTFY_TOPIC"), ("ntfy_token", "NTFY_TOKEN")):
+        if key not in integrations._applied:
+            continue
+        env = integrations.env_value(settings, key)
+        env = env.get_secret_value() if hasattr(env, "get_secret_value") else env
+        now = getattr(settings, key)
+        now = now.get_secret_value() if hasattr(now, "get_secret_value") else now
+        if env and env != now:
+            out.append(
+                Finding(
+                    "ntfy",
+                    WARN,
+                    f"Integraties > Meldingen (ntfy) overschrijft {name} uit de omgeving; klik daar *Wissen* "
+                    "als ClusterForge de juiste waarde zet",
+                )
+            )
+    try:
+        async with httpx.AsyncClient(timeout=ntfy.TIMEOUT, transport=ntfy.TRANSPORT) as client:
+            r = await client.get(f"{t.base}/v1/health")
+        if r.status_code >= 500:
+            out.append(Finding("ntfy", WARN, f"ntfy op {t.base} antwoordt {r.status_code}"))
+        elif r.status_code == 200 and r.json().get("healthy") is False:
+            out.append(Finding("ntfy", WARN, f"ntfy op {t.base} meldt zichzelf ongezond"))
+    except Exception as exc:  # noqa: BLE001
+        out.append(Finding("ntfy", WARN, f"ntfy op {t.base} niet bereikbaar ({type(exc).__name__})"))
+    try:
+        status = await ntfy.outbox_status()
+    except Exception:  # noqa: BLE001 - tabel nog niet gemigreerd
+        await db.rollback()
+        return out
+    if status["waiting"]:
+        out.append(
+            Finding(
+                "ntfy",
+                WARN,
+                f"{status['waiting']} melding(en) wachten om opnieuw verstuurd te worden "
+                f"(laatste fout: {status['last_error'] or 'onbekend'})",
+            )
+        )
+    return out
+
+
 CHECKS = (
     "database",
     "migraties",
@@ -349,6 +418,7 @@ CHECKS = (
     "api-sleutels",
     "plugins",
     "media-sync",
+    "ntfy",
 )
 """Namen voor ``doctor --only`` en ``/health/details?only=``; ``npm`` dekt alle ``npm <koppeling>``."""
 
@@ -396,6 +466,8 @@ async def run_checks(
         findings += await _plugins(db, settings)
     if want("media-sync"):
         findings += await _media(db, settings)
+    if want("ntfy"):
+        findings += await _ntfy(db, settings)
     return findings
 
 

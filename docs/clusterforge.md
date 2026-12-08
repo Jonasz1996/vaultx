@@ -130,7 +130,21 @@ Met de hand:
 vx verify-backup --into vaultx_verify --upgrade "$(ls -1 /var/backups/vaultx/vaultx-*.dump | tail -n 1)"
 ```
 
-De live database wordt daarbij nooit aangeraakt.
+De live database wordt daarbij nooit aangeraakt (enkel de meldingenstatus van ntfy). Met de
+plugin *Meldingen (ntfy)* krijg je een melding als de controle mislukt, en *Opgelost* als ze weer
+lukt.
+
+## Meldingen (ntfy)
+
+ClusterForge zet in `/etc/vaultx/vaultx.env` van elke node (zie [ntfy.md](ntfy.md)):
+
+```bash
+NTFY_URL=http://192.168.109.10
+NTFY_TOKEN=<schrijf-token van app-vaultx, enkel in ClusterForge>
+NTFY_TOPIC=vaultx
+```
+
+Leeg token = melden uit. Na de update: `vx ntfy-test` op één node, en `vx doctor --only ntfy`.
 
 ## Back-up terugzetten
 
@@ -204,6 +218,7 @@ laatst kreeg; in de audit staat elke keer `inventory.clusterforge.sync`.
 ## Zie ook
 
 - [bewaking.md](bewaking.md): `doctor`, `/health/ready`, `/api/v1/health/details`, metrics
+- [ntfy.md](ntfy.md): meldingen naar je gsm
 - [backup.md](backup.md): back-up, terugzetten en controleren in detail
 - [audit.md](audit.md): auditlog exporteren en bewaartermijn
 - [accounts.md](accounts.md): accountherstel als niemand meer kan inloggen

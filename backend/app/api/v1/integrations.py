@@ -4,12 +4,14 @@ zonder env-bestand of ClusterForge). Enkel voor instantiebeheerders."""
 from __future__ import annotations
 
 from typing import Any
+from urllib.parse import urlsplit
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
+from app import plugins
 from app.api.deps import CurrentPrincipal, DbSession, SettingsDep
 from app.core.deadline import TEST_TIMEOUT, TestTimeout, within
 from app.core.errors import InvalidOperationError, NotFoundError, PermissionDeniedError
@@ -101,33 +103,55 @@ async def test_authentik(
 
 
 class NtfyTest(BaseModel):
-    url: str | None = Field(None, max_length=2048)
-    token: str | None = Field(None, max_length=4096)
+    url: str | None = Field(None, max_length=2048, description="Leeg = de opgeslagen server")
+    token: str | None = Field(None, max_length=4096, description="Leeg = het opgeslagen token")
+    topic: str | None = Field(None, max_length=64, description="Leeg = het opgeslagen topic")
 
 
-@router.post("/ntfy/test", summary="Een testmelding naar ntfy sturen")
+@router.post(
+    "/ntfy/test",
+    summary="Een testmelding naar ntfy sturen",
+    dependencies=[Depends(plugins.require("ntfy"))],
+)
 async def test_ntfy(body: NtfyTest, request: Request, p: CurrentPrincipal, settings: SettingsDep) -> dict:
     _admin(p)
-    target = (body.url or "").strip() or settings.ntfy_url or "ntfy"
+    url = (body.url or "").strip() or None
+    token = (body.token or "").strip() or None
+    if url and token is None and settings.ntfy_token is not None:
+        # Het bewaarde token gaat enkel naar de bewaarde server, nooit naar een ander adres dat
+        # iemand in het formulier typt (een geheim komt nooit terug, ook niet zo).
+        saved = urlsplit((settings.ntfy_url or ntfy.DEFAULT_URL).strip()).netloc.lower()
+        if urlsplit(url).netloc.lower() != saved:
+            token = ""
+    try:
+        target = ntfy.resolve_target(settings, url=url, token=token, topic=(body.topic or "").strip() or None)
+    except ntfy.NtfyError as exc:
+        if token == "":
+            return {"ok": False, "message": "Ander adres dan bewaard: vul ook het token in om te testen"}
+        return {"ok": False, "message": exc.message}
+    msg = ntfy.Message(
+        "Testmelding van VaultX",
+        "Meldingen van VaultX komen hier aan. Verstuurd vanuit Instellingen > Integraties.",
+        ntfy.DEFAULT,
+        ("white_check_mark",),
+        "/instellingen/integraties",
+    )
     try:
         await within(
-            ntfy.send(
-                settings,
-                "VaultX: testmelding",
-                "Deze melding komt uit VaultX > Instellingen > Integraties.",
-                tags=("white_check_mark",),
-                url=(body.url or "").strip() or None,
-                token=(body.token or "").strip() or None,
-                transport=getattr(request.app.state, "ntfy_transport", None),
-            ),
-            target,
+            ntfy.send(settings, msg, to=target, transport=getattr(request.app.state, "ntfy_transport", None)),
+            target.topic_url,
             getattr(request.app.state, "test_timeout", TEST_TIMEOUT),
         )
     except TestTimeout as exc:
         return {"ok": False, "message": exc.message}
     except ntfy.NtfyError as exc:
         return {"ok": False, "message": exc.message}
-    return {"ok": True, "message": "Testmelding verstuurd. Kijk in je ntfy-app."}
+    how = "met token" if target.token else "zonder token"
+    return {
+        "ok": True,
+        "message": f"Testmelding verstuurd naar topic {target.topic} op {target.base} ({how}). "
+        "Kijk in je ntfy-app.",
+    }
 
 
 @router.get("/npm", summary="NPM-koppelingen (zonder wachtwoorden)")

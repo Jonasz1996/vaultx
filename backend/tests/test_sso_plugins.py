@@ -361,10 +361,9 @@ async def test_rollout_with_private_key_and_passphrase(admin, ssh_box, monkeypat
     assert "PRIVATE KEY" not in repr(sp.SshLogin(private_key=CLIENT_KEY_PEM, passphrase=PASSPHRASE))
 
 
-async def test_daily_check_notices_breakage_and_recovery(admin, ssh_box, monkeypatch):
+async def test_daily_check_notices_breakage_and_recovery(admin, ssh_box, monkeypatch, ntfy_box):
     """Backlog 88: dagelijkse controle zonder SSH; statuswijziging in audit, ntfy en dashboard."""
     from app.core.config import get_settings
-    from app.services import ntfy
 
     monkeypatch.setattr(sp, "HTTP_TRANSPORT", _web())
     t = await _create(admin, ssh_box["port"])
@@ -375,13 +374,7 @@ async def test_daily_check_notices_breakage_and_recovery(admin, ssh_box, monkeyp
         headers=_h(admin),
     )
     assert r.json()["ok"], r.json()
-    sent: list[tuple[str, str]] = []
-
-    async def fake_notify(settings, title, message, **kw):
-        sent.append((title, message))
-        return True
-
-    monkeypatch.setattr(ntfy, "notify", fake_notify)
+    sent = ntfy_box.sent
     settings = get_settings()
 
     # Alles werkt: geen melding.
@@ -395,7 +388,8 @@ async def test_daily_check_notices_breakage_and_recovery(admin, ssh_box, monkeyp
     monkeypatch.setattr(sp, "HTTP_TRANSPORT", _web(sso=False))
     changes = await sp.scheduled_round(settings)
     assert [(c["before"], c["after"]) for c in changes] == [("geinstalleerd", "fout")]
-    assert "KAPOT" in sent[-1][1] and "Firewall" in sent[-1][1]
+    assert sent[-1]["title"].startswith("SSO-plugin werkt niet: Firewall") and sent[-1]["priority"] == 4
+    assert sent[-1]["click"].endswith("/sso/plugins")
     warnings = (await admin.get("/api/v1/dashboard")).json()["warnings"]
     assert any(w["kind"] == "sso_plugins" and "Firewall" in w["message"] for w in warnings)
 
@@ -403,7 +397,9 @@ async def test_daily_check_notices_breakage_and_recovery(admin, ssh_box, monkeyp
     monkeypatch.setattr(sp, "HTTP_TRANSPORT", _web())
     changes = await sp.scheduled_round(settings)
     assert [(c["before"], c["after"]) for c in changes] == [("fout", "geinstalleerd")]
-    assert "werkt weer" in sent[-1][1]
+    assert sent[-1]["title"].startswith("Opgelost: SSO-plugin werkt niet")
+    assert "werkt weer" in sent[-1]["message"]
+    assert len(sent) == 2
     warnings = (await admin.get("/api/v1/dashboard")).json()["warnings"]
     assert not any(w["kind"] == "sso_plugins" for w in warnings)
     async with get_sessionmaker()() as db:

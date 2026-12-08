@@ -115,6 +115,7 @@
     "npm <koppeling>": "Per actieve NPM-koppeling: wachtwoord te ontsleutelen, aanmelden, versie; fail ook bij forward-auth vóór VaultX zelf.",
     "api-sleutels": "Sleutels zonder vervaldatum, verlopen of ongebruikt. Enkel warn.",
     "plugins": "Uitgeschakelde plugins en plugins die op een andere wachten. Enkel info (of ok).",
-    "media-sync": "Sync met media: laatste snapshot mislukt of te oud, en de laatste media-verify (snapshot geopend en vergeleken). Enkel warn (of ok/info), één of twee findings; geen finding als de plugin uit staat of media niet ingesteld is."
+    "media-sync": "Sync met media: laatste snapshot mislukt of te oud, en de laatste media-verify (snapshot geopend en vergeleken). Enkel warn (of ok/info), één of twee findings; geen finding als de plugin uit staat of media niet ingesteld is.",
+    "ntfy": "Meldingen via ntfy: waarheen (topic, server, met of zonder token), ntfy bereikbaar (/v1/health), Integraties die NTFY_URL/NTFY_TOPIC/NTFY_TOKEN van de omgeving overschrijft, meldingen in de wachtrij. Enkel info, ok of warn; geen finding als de plugin uit staat."
   }
 }

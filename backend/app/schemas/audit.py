@@ -46,6 +46,9 @@ class DashboardWarning(BaseModel):
     message: str
     since: datetime | None = None
     link: str | None = None
+    # Vast kenmerk binnen de soort (host, certificaat, organisatie), voor ntfy: dezelfde waarschuwing
+    # één keer melden en "Opgelost" als ze weg is, ook als de tekst verandert.
+    ref: str | None = None
 
 
 class DashboardOut(BaseModel):
