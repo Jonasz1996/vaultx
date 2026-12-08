@@ -37,7 +37,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
      zonder SSH naar een node. Gebruikt `GET /api/v1/health/details`.
 151. [x] (#272) **Configs-kluis: twee versies vergelijken**, niet enkel een versie met de vorige: in *Versies*
      kies je *Vergelijk met…* om te zien wat er tussen twee willekeurige versies veranderde.
-152. [ ] **Auditlog: elke actie een zin.** Een test zoekt alle auditacties in de backend en eist een
+152. [x] (#273) **Auditlog: elke actie een zin.** Een test zoekt alle auditacties in de backend en eist een
      Nederlandse zin in `auditText.ts`; de ontbrekende komen erbij.
 153. [ ] **Docs: de Vaultwarden-beveiligingsmeldingen van 2026 nagekeken** tegen VaultX (pictogrammen en
      SSRF, Sends tegelijk openen, import in een organisatie, anonieme hub, ingetrokken leden, delen dat

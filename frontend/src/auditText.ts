@@ -2,7 +2,8 @@
 // samengevat ("Configs exporteren: 8 bestanden, hele kluis"). De technische actie blijft eronder
 // staan in de tabel. Zinnen staan in de onbepaalde wijs ("Kluis ontgrendelen"), zodat ze kloppen
 // naast elk resultaat: gelukt, mislukt of geweigerd. Een onbekende actie geeft null en dan toont
-// de tabel enkel de code; nieuwe acties krijgen hier dus best meteen een zin.
+// de tabel enkel de code. backend/tests/test_audit_text.py zoekt elke actie die de backend kan
+// schrijven (ook geweigerde) en faalt als hier een zin ontbreekt (backlog 152).
 
 import type { AuditEntry } from "./api/types";
 import { formatSize, roleLabels } from "./format";
@@ -70,6 +71,15 @@ const NPM_ACTIONS: Record<string, string> = {
   read: "bekijken",
   preview: "voorbeeld bekijken",
   journal: "journaal bekijken",
+  header_login_view: "aanmelden via headers bekijken",
+  header_login_preview: "voorbeeld van aanmelden via headers bekijken",
+  network_preview: "voorbeeld van een netwerkwijziging bekijken",
+};
+
+const LINK_SOURCES: Record<string, string> = {
+  linkwarden: "uit Linkwarden",
+  vaultx: "uit een VaultX-export",
+  bookmarks: "uit bladwijzers",
 };
 
 const itemType = (d: Details) => {
@@ -158,6 +168,7 @@ const ACTIONS: Record<string, Phrase> = {
   "vault.rotate": "Kluissleutel vernieuwen",
   "vault.2fa.enable": secondStepAdded("Tweede stap van de kluis toevoegen"),
   "vault.2fa.disable": secondStepRemoved("Tweede stap van de kluis verwijderen"),
+  "vault.2fa.setup": "Tweede stap van de kluis instellen",
   "vault.api_key.create": "API-sleutel van de kluis aanmaken",
   "vault.api_key.view": "API-sleutel van de kluis bekijken",
   "vault.api_key.rotate": "API-sleutel van de kluis vernieuwen",
@@ -235,6 +246,23 @@ const ACTIONS: Record<string, Phrase> = {
       str(d.scope) === "alles" ? "hele kluis" : str(d.scope) === "map" ? "één map" : null,
     ),
 
+  // Links
+  "links.link.create": (d) => sum("Link toevoegen", str(d.url)),
+  "links.link.delete": (d) => sum("Link verwijderen", str(d.url)),
+  "links.collection.create": (d) => sum("Linkcollectie aanmaken", str(d.name)),
+  "links.collection.delete": (d) => sum("Linkcollectie verwijderen", str(d.name)),
+  "links.tag.rename": (d) => sum("Tag hernoemen", str(d.old) && str(d.new) && `${str(d.old)} → ${str(d.new)}`),
+  "links.tag.delete": (d) => sum("Tag verwijderen", str(d.name)),
+  "links.import": (d) =>
+    sum(
+      ["Links importeren", LINK_SOURCES[str(d.source) ?? ""]].filter(Boolean).join(" "),
+      amount(d.links_created, "nieuwe link", "nieuwe links"),
+      some(d.links_updated, "bijgewerkt"),
+      some(d.collections_created, "nieuwe collectie", "nieuwe collecties"),
+      some(d.archives_added, "archief", "archieven"),
+      counts.skipped(d),
+    ),
+
   // Gebruikers, teams en organisaties
   "user.created": (d) => sum("Gebruiker aanmaken", str(d.username) ?? str(d.email)),
   "user.create": "Gebruiker aanmaken",
@@ -281,6 +309,7 @@ const ACTIONS: Record<string, Phrase> = {
   },
   "membership.update": "Rol van een teamlid wijzigen",
   "membership.deleted": "Lid uit een team verwijderen",
+  "membership.delete": "Lid uit een team verwijderen",
   "membership.idp_sync": "Teams bijwerken vanuit Authentik-groepen",
   "api_key.create": (d) => sum("API-sleutel aanmaken", str(d.name)),
   "api_key.revoke": (d) => sum("API-sleutel intrekken", str(d.name)),
@@ -314,6 +343,7 @@ const ACTIONS: Record<string, Phrase> = {
     ),
   "config_export.create": "Configuratieback-up maken",
   "config_export.download": "Configuratieback-up downloaden",
+  "config_export.list": "Configuratieback-ups bekijken",
   "browser_extension.upload": "Browserextensie uploaden",
   "browser_extension.delete": "Browserextensie verwijderen",
   "security.csp_violation": "CSP-melding van een browser",
@@ -342,6 +372,9 @@ const ACTIONS: Record<string, Phrase> = {
   "npm_connection.created": "NPM-verbinding toevoegen",
   "npm_connection.updated": "NPM-verbinding wijzigen",
   "npm_connection.deleted": "NPM-verbinding verwijderen",
+  "npm_connection.create": "NPM-verbinding toevoegen",
+  "npm_connection.update": "NPM-verbinding wijzigen",
+  "npm_connection.delete": "NPM-verbinding verwijderen",
   "npm_host.publish": (d) => sum("App publiceren via NPM", str(d.domain)),
   "npm_host.unpublish": (d) => sum("Publicatie via NPM weghalen", str(d.domain)),
   "npm_host.update": "NPM-host wijzigen",
@@ -352,11 +385,15 @@ const ACTIONS: Record<string, Phrase> = {
   "application.created": (d) => sum("App toevoegen", str(d.name)),
   "application.updated": "App wijzigen",
   "application.deleted": (d) => sum("App verwijderen", str(d.name)),
+  "application.create": "App toevoegen",
+  "application.update": "App wijzigen",
+  "application.delete": "App verwijderen",
   "app.health": (d) => sum("App-controle", str(d.domain), str(d.message)),
   "app_login.configure": "Automatisch aanmelden instellen voor een app",
   "app_login.config_viewed": "Instellingen voor automatisch aanmelden bekijken",
   "app_login.remove": "Automatisch aanmelden weghalen",
   "authentik_events.view": "Authentik-gebeurtenissen bekijken",
+  "authentik_group.view": "Authentik-groep van een team bekijken",
   "authentik_group.create": (d) => sum("Authentik-groep aanmaken", str(d.group)),
   "authentik_group.sync": (d) =>
     sum(
@@ -371,6 +408,8 @@ const ACTIONS: Record<string, Phrase> = {
   "ldap.test": "LDAP-outpost testen",
   "ldap.health": "LDAP-controle",
   "ldap.config_viewed": "LDAP-instellingen bekijken",
+  "ldap.view": "LDAP-outpost bekijken",
+  "ldap.mfa_view": "MFA-instellingen van de LDAP-outpost bekijken",
   "ldap.deployment_viewed": "Uitrol van de LDAP-outpost bekijken",
   "ldap.mfa_enforce": "MFA verplichten op de LDAP-outpost",
   "ldap.mfa_relax": "MFA-plicht op de LDAP-outpost weghalen",
@@ -378,6 +417,9 @@ const ACTIONS: Record<string, Phrase> = {
   "sso_migration.rollback": "SSO-migratie terugdraaien",
   "sso_migration.status": "Status van een SSO-migratie wijzigen",
   "sso_migration.target": "Doel van een SSO-migratie kiezen",
+  "sso_migration.view": "SSO-migratie bekijken",
+  "sso_migration.preview": "Voorbeeld van een SSO-migratie bekijken",
+  "sso_migration.rollback_preview": "Voorbeeld van het terugdraaien van een SSO-migratie bekijken",
   "sso_migration.breakglass": "Break-glass-item maken",
   "sso_migration.breakglass_tested": "Break-glass-login testen",
   "sso_beheer.authentik": "Authentik instellen vanuit SSO-beheer",
@@ -393,6 +435,15 @@ const ACTIONS: Record<string, Phrase> = {
   "sso_plugin.report": "Rapport van een toestel bij SSO-plugins",
   "sso_plugin.status": (d) => sum("Status van een SSO-plugin wijzigen", str(d.plugin)),
   "sso_plugin.daily": "Dagelijkse controle van de SSO-plugins",
+  // Enkel als beheerdersrechten ontbreken (geweigerd); gelukt heeft een eigen actie hierboven.
+  "sso_plugin.list": "SSO-plugins bekijken",
+  "sso_plugin.bundle": "Bundel van een SSO-plugin downloaden",
+  "sso_plugin.create": "Toestel toevoegen bij SSO-plugins",
+  "sso_plugin.update": "Toestel wijzigen bij SSO-plugins",
+  "sso_plugin.delete": "Toestel verwijderen bij SSO-plugins",
+  "sso_plugin.host_key": "SSH-hostsleutel van een toestel ophalen of bevestigen",
+  "sso_plugin.rollout": "SSO-plugin uitrollen of verwijderen",
+  "sso_plugin.check": "Loginpagina en SSO-knop van een toestel controleren",
 };
 
 /** npm_manage.<actie> en npm_manage.<soort>.<actie> (NPM beheren). */
