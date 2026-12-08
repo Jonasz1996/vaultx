@@ -8,8 +8,8 @@
 5. Nieuw bestand vanuit een template (via *+ Bestand* en via het ⋯-menu van het template, met
    invulveld {{ naam }} ingevuld), hernoemen, een map verplaatsen (met alles erin), slepen.
 6. Zip importeren (binair, te groot en .git blijven buiten), opnieuw importeren toont het verschil
-   per bestand en werkt bij met een versie; alles exporteren als zip (scripts uitvoerbaar, lege map
-   mee).
+   per bestand en werkt bij met een versie; snelkiezer (Ctrl+O) met recent geopend eerst; alles
+   exporteren als zip (scripts uitvoerbaar, lege map mee).
 7. Conflict: een ander toestel bewaart intussen; verschil bekijken en toch bewaren.
 8. Niet-bewaarde wijzigingen overleven vergrendelen (versleuteld in het tabblad).
 9. Prullenbak: bestand en map, terugzetten, leegmaken.
@@ -449,6 +449,22 @@ def main() -> None:
             expect(page.get_by_role("region", name="Inhoud van nginx.conf")).to_contain_text(
                 "worker_processes 4;"
             )
+            # Backlog 144: Ctrl+O, recent geopende bestanden eerst (het open bestand zelf niet).
+            page.keyboard.press("Control+o")
+            box = page.get_by_role("combobox", name="Bestand zoeken op naam of pad")
+            expect(box).to_be_focused()
+            listbox = page.get_by_role("listbox", name="Bestanden")
+            options = listbox.get_by_role("option")
+            expect(options.first).to_contain_text("wiki.example (2).conf")
+            expect(options.first).to_contain_text("templates · recent geopend")
+            expect(listbox).not_to_contain_text("nginx.conf")
+            a11y_check(page, "Configs-kluis snelkiezer")
+            shot(page, "05c-snelkiezer")
+            box.fill("backup")
+            expect(options).to_have_count(2)
+            expect(options.first).to_contain_text("backup.sh")
+            page.keyboard.press("Enter")
+            expect(page.locator("h1.configs-title")).to_have_text("backup.sh")
 
             step("Alles exporteren als zip")
             main_menu(page)

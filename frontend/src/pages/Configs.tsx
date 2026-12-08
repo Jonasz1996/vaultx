@@ -15,6 +15,7 @@ import { VaultNotEnrolled, VaultUnlock } from "../components/VaultUnlock";
 import { DiffView } from "../configs/code";
 import {
   ConfigTree,
+  FileSwitcher,
   FileView,
   FolderView,
   ImportDialog,
@@ -46,6 +47,7 @@ import {
 import { TooLargeError, reportTransfer, useConfigsStore, type ConfigVersion } from "../configs/store";
 import { download, exportable, exportZip, planImport, readInput, readZip, type ImportPlan, type Incoming } from "../configs/transfer";
 import { relative } from "../format";
+import { recentStore } from "../recent";
 import { useVaultKey } from "../notes/session";
 import { decryptText, encryptText, type UserKey } from "../vault/crypto";
 
@@ -85,6 +87,9 @@ type Dialog =
   | { kind: "conflict"; theirs: ConfigFile; mine: string };
 
 const newId = () => crypto.randomUUID();
+
+/** Recent geopende bestanden op dit toestel (enkel id's), voor de snelkiezer (backlog 144). */
+const recentFiles = recentStore("vaultx.configs.recent");
 
 /** Niet-bewaarde wijzigingen, versleuteld in dit tabblad: overleven vergrendelen en herladen. */
 const DRAFT_KEY = "vaultx.configs.concept";
@@ -164,6 +169,18 @@ function Workspace({ userKey }: { userKey: UserKey }) {
   const [conflict, setConflict] = useState<ConfigFile | null>(null);
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [menu, setMenu] = useState<"main" | "file" | null>(null);
+  const [switcher, setSwitcher] = useState(false);
+  const [recent, setRecent] = useState<string[]>([]);
+  const openSwitcher = useCallback(() => {
+    setMenu(null);
+    setRecent(recentFiles.load());
+    setSwitcher(true);
+  }, []);
+  // Wat je opent, komt bovenaan in de snelkiezer (ook via de boom, zoeken of een link).
+  const openedId = file?.id;
+  useEffect(() => {
+    if (openedId) recentFiles.push(openedId);
+  }, [openedId]);
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -243,11 +260,14 @@ function Workspace({ userKey }: { userKey: UserKey }) {
         e.preventDefault();
         searchBox.current?.focus();
         searchBox.current?.select();
+      } else if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "o") {
+        e.preventDefault();
+        openSwitcher();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [openSwitcher]);
 
   // ---------------------------------------------------------------- navigeren
 
@@ -556,6 +576,9 @@ function Workspace({ userKey }: { userKey: UserKey }) {
             </button>
             {menu === "main" && (
               <div className="menu" onKeyDown={(e) => e.key === "Escape" && setMenu(null)}>
+                <button className="menu-item" onClick={openSwitcher}>
+                  Bestand openen… (Ctrl+O)
+                </button>
                 <label className="menu-item">
                   Bestanden importeren…
                   <input type="file" multiple hidden onChange={(e) => e.target.files && void startImport(readInput(e.target.files))} />
@@ -737,6 +760,14 @@ function Workspace({ userKey }: { userKey: UserKey }) {
         )}
       </section>
 
+      <FileSwitcher
+        open={switcher}
+        files={all}
+        recent={recent}
+        currentId={file?.id ?? null}
+        onOpen={(id) => openFile(id)}
+        onClose={() => setSwitcher(false)}
+      />
       {dialog?.kind === "new-file" && (
         <PathDialog
           title="Nieuw bestand"

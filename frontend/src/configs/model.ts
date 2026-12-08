@@ -1,6 +1,8 @@
 // Configs-kluis (backlog 122): het model achter de pagina Configs. Alles hier is puur (geen
 // netwerk, geen sleutels): paden, de boom, de taal voor de syntax-kleuren, zoeken en vergelijken.
 
+import { fuzzyScore } from "../fuzzy";
+
 /** Wat de browser versleutelt; de server ziet enkel de EncString ervan. */
 export interface ConfigDoc {
   v: 1;
@@ -401,6 +403,35 @@ export function textOf(bytes: Uint8Array): string | null {
 }
 
 // ---------------------------------------------------------------- invulvelden in templates (backlog 129)
+
+export interface FileSwitcherItem {
+  file: ConfigFile;
+  recent: boolean;
+}
+
+/**
+ * Wat de snelkiezer (Ctrl+O, backlog 144) toont. Zonder zoekterm: eerst de recent geopende
+ * bestanden (nieuwste eerst), dan de rest (laatst gewijzigd eerst), zonder het bestand dat al open
+ * is. Met een zoekterm: de beste treffers op naam of pad; bij gelijke score gaat recent voor.
+ */
+export function fileSwitcherItems(
+  files: ConfigFile[],
+  query: string,
+  recent: string[],
+  current: string | null = null,
+  limit = 20,
+): FileSwitcherItem[] {
+  const rank = new Map(recent.map((id, i) => [id, i]));
+  const order = (f: ConfigFile) => rank.get(f.id) ?? recent.length;
+  const searching = query.trim() !== "";
+  return files
+    .filter((f) => f.kind === "file" && !f.deleted_at && (searching || f.id !== current))
+    .map((f) => ({ f, s: searching ? Math.max(fuzzyScore(baseName(f.path), query), fuzzyScore(f.path, query) - 1) : 0 }))
+    .filter((x) => x.s >= 0)
+    .sort((a, b) => b.s - a.s || order(a.f) - order(b.f) || b.f.updated_at.localeCompare(a.f.updated_at))
+    .slice(0, limit)
+    .map((x) => ({ file: x.f, recent: rank.has(x.f.id) }));
+}
 
 /** Een invulveld in een template: `{{naam}}` of `{{naam|standaard}}`, spaties mogen. */
 export interface TemplateField {
