@@ -180,6 +180,7 @@ def main() -> None:
                 "/audit",
                 "/config-exports",
                 "/verloop",
+                "/systeem",
                 "/browserextensies",
                 "/toegang",
                 "/mijn-apps",

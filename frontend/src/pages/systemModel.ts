@@ -1,0 +1,70 @@
+// Systeemstatus (plugin systeemstatus, backlog 150): wat GET /api/v1/health/details en
+// GET /api/v1/system/nodes teruggeven, en hoe de pagina het ordent.
+
+export type Level = "ok" | "warn" | "fail" | "info";
+
+export interface Finding {
+  check: string;
+  level: Level;
+  message: string;
+}
+
+/** Zoals `doctor --json` (docs/contract/doctor-report.schema.json). */
+export interface HealthReport {
+  status: "ok" | "warn" | "fail";
+  ready: boolean;
+  version: string;
+  node: string;
+  counts: Record<Level, number>;
+  findings: Finding[];
+}
+
+export interface NodeRow {
+  name: string;
+  commit: string | null;
+  commit_short: string;
+  version: string;
+  started_at: string;
+  last_seen_at: string;
+  active: boolean;
+  /** Draait een andere commit dan de meeste actieve nodes. */
+  odd_commit: boolean;
+}
+
+export interface NodesOverview {
+  here: { name: string; commit: string | null; commit_short: string; version: string };
+  heartbeat_seconds: number;
+  active_minutes: number;
+  mixed: boolean;
+  nodes: NodeRow[];
+}
+
+export const LEVELS: Record<Level, { label: string; tone: "good" | "warn" | "bad" | "info" }> = {
+  fail: { label: "FOUT", tone: "bad" },
+  warn: { label: "LET OP", tone: "warn" },
+  info: { label: "INFO", tone: "info" },
+  ok: { label: "OK", tone: "good" },
+};
+
+const ORDER: Level[] = ["fail", "warn", "info", "ok"];
+
+/** Eerst wat aandacht vraagt (FOUT, LET OP, INFO, OK), binnen een niveau de volgorde van doctor. */
+export function sortFindings(findings: Finding[]): Finding[] {
+  return findings
+    .map((f, i) => ({ f, i }))
+    .sort((a, b) => ORDER.indexOf(a.f.level) - ORDER.indexOf(b.f.level) || a.i - b.i)
+    .map(({ f }) => f);
+}
+
+/** "2 FOUT, 1 LET OP, 12 OK" (niveaus zonder meldingen vallen weg). */
+export function summary(counts: Partial<Record<Level, number>>): string {
+  const parts = ORDER.filter((l) => (counts[l] ?? 0) > 0).map((l) => `${counts[l]} ${LEVELS[l].label}`);
+  return parts.length ? parts.join(", ") : "geen meldingen";
+}
+
+/** Eén zin over het geheel, zoals de bovenkant van `doctor`. */
+export function headline(report: HealthReport): string {
+  if (!report.ready) return "Er is minstens één fout: deze node hoort geen verkeer te krijgen tot die opgelost is.";
+  if (report.status === "warn") return "Alles werkt, maar iets vraagt aandacht.";
+  return "Alles in orde.";
+}

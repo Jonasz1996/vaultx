@@ -53,6 +53,7 @@ const PluginsPage = page(() => import("./pages/Plugins"), "PluginsPage");
 const SsoPluginsPage = page(() => import("./pages/SsoPlugins"), "SsoPluginsPage");
 const SsoBeheerPage = page(() => import("./pages/SsoBeheer"), "SsoBeheerPage");
 const VerloopPage = page(() => import("./pages/Verloop"), "VerloopPage");
+const SysteemPage = page(() => import("./pages/Systeem"), "SysteemPage");
 const NpmConnectionDetailPage = page(() => import("./pages/NpmConnectionDetail"), "NpmConnectionDetailPage");
 const NpmConnectionsPage = page(() => import("./pages/NpmConnections"), "NpmConnectionsPage");
 const NpmManagePage = page(() => import("./pages/NpmManage"), "NpmManagePage");
@@ -143,6 +144,7 @@ export const router = createBrowserRouter([
           { path: "audit", element: <AuditPageView /> },
           { path: "config-exports", element: <ConfigExportsPage /> },
           { path: "verloop", element: <VerloopPage /> },
+          { path: "systeem", element: <SysteemPage /> },
           { path: "browserextensies", element: <BrowserExtensionsPage /> },
           { path: "instellingen/integraties", element: <IntegrationsPage /> },
           { path: "instellingen/plugins", element: <PluginsPage /> },
