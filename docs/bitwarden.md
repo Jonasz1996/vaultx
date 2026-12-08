@@ -631,8 +631,11 @@ Bewust nog niet gebouwd, in deze volgorde voorgesteld:
 
 De Bitwarden-clients veranderen maandelijks. VaultX meldt in `/api/config`
 serverversie `2026.6.0`; de clients zetten op basis daarvan functies aan.
-Werkwijze bij een nieuwe clientversie: de versie in de CI-job `bitwarden-e2e`
-verhogen, `e2e/bitwarden_e2e.py` draaien met `E2E_SERVER_LOG=info`, en in de
+De vaste versie waarmee CI elke PR test, staat in `.github/bitwarden-cli-version`. Ze is gelijk
+aan `BITWARDEN_TESTED` in `backend/app/services/vault_auth.py`; daarmee toont *Mijn kluis* >
+apparaten *ouder dan getest* bij oudere Bitwarden-apps. Een test houdt de twee gelijk, en
+`python .github/scripts/bitwarden_tested.py <versie>` hoogt ze samen op.
+Werkt een nieuwe client niet: `e2e/bitwarden_e2e.py` draaien met `E2E_SERVER_LOG=info` en in de
 serverlog kijken naar 404's op endpoints die de nieuwe client verwacht.
 Zo is bijvoorbeeld `POST /api/accounts/key-management/user-key-id` ontdekt: CLI
 2026.9.1 weigert in te loggen zonder dat endpoint.
@@ -642,6 +645,16 @@ Elke maandag draait de workflow **Nieuwste Bitwarden-CLI**
 dan mailt GitHub je; de samenvatting van de run toont de versie en welke endpoints 404 of 405
 gaven, en de serverlog staat als artefact bij de run. Met *Run workflow* start je hem ook zelf,
 bv. voor je de Bitwarden-apps bijwerkt.
+
+Slaagt een versie die nieuwer is dan de vaste, dan opent de job *ophogen* een PR
+*Bitwarden-CLI &lt;versie> als geteste versie* (branch `bitwarden-cli/<versie>`). Die PR hoogt beide
+samen op, en de job start er CI voor met *Run workflow*: een PR die de workflow zelf opent, start
+geen CI. Alleen die job mag schrijven, en hij installeert niets van npm. Hij pusht ook geen
+workflowbestand: dat mag het token van de workflow niet.
+
+Om de PR te kunnen openen, moet in de repo *Settings > Actions > General > Allow GitHub Actions to
+create and approve pull requests* aan staan. Staat dat uit, dan staat de branch toch klaar, en geeft
+de samenvatting van de run een link om de PR zelf te openen.
 
 ## Endpoints
 

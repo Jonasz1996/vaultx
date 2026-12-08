@@ -1,8 +1,10 @@
 name: Nieuwste Bitwarden-CLI
 
-# Backlog 34: elke week de nieuwste @bitwarden/cli tegen VaultX, naast de vaste versie in ci.yml.
-# Zo valt een breuk op vóór de Bitwarden-apps op je toestellen bijwerken. Faalt deze job, dan mailt
-# GitHub de eigenaar van de repo; de samenvatting toont welke endpoints de nieuwe client mist.
+# Backlog 34: elke week de nieuwste @bitwarden/cli tegen VaultX, naast de vaste versie van ci.yml
+# (.github/bitwarden-cli-version). Zo valt een breuk op vóór de Bitwarden-apps op je toestellen
+# bijwerken. Faalt deze job, dan mailt GitHub de eigenaar van de repo; de samenvatting toont welke
+# endpoints de nieuwe client mist. Slaagt een nieuwere versie, dan opent de job "ophogen" een PR die
+# de vaste versie en BITWARDEN_TESTED samen ophoogt (backlog 112).
 on:
   schedule:
     - cron: "17 5 * * 1" # maandag 05:17 UTC
@@ -21,6 +23,10 @@ concurrency:
 jobs:
   bitwarden-latest:
     runs-on: ubuntu-latest
+    outputs:
+      pinned: ${{ steps.cli.outputs.pinned }}
+      latest: ${{ steps.cli.outputs.latest }}
+      newer: ${{ steps.cli.outputs.newer }}
     services:
       postgres:
         image: postgres:18-alpine
@@ -46,11 +52,19 @@ jobs:
         id: cli
         run: |
           npm install -g @bitwarden/cli@latest
-          pinned=$(grep -oP '@bitwarden/cli@\K[0-9.]+' .github/workflows/ci.yml | head -n 1)
-          latest=$(bw --version)
-          echo "pinned=$pinned" >> "$GITHUB_OUTPUT"
-          echo "latest=$latest" >> "$GITHUB_OUTPUT"
-          echo "Vaste versie in ci.yml: $pinned, nieuwste: $latest"
+          pinned=$(tr -cd '0-9.' < .github/bitwarden-cli-version)
+          latest=$(bw --version | head -n 1 | tr -cd '0-9.')
+          newer=false
+          if [[ "$latest" =~ ^20[0-9]{2}\.[0-9]{1,2}\.[0-9]{1,3}$ ]] && [ "$latest" != "$pinned" ] \
+            && [ "$(printf '%s\n%s\n' "$pinned" "$latest" | sort -V | tail -n 1)" = "$latest" ]; then
+            newer=true
+          fi
+          {
+            echo "pinned=$pinned"
+            echo "latest=$latest"
+            echo "newer=$newer"
+          } >> "$GITHUB_OUTPUT"
+          echo "Vaste versie: $pinned, nieuwste: $latest, nieuwer: $newer"
       - run: npm ci
         working-directory: frontend
       - run: npm ci
@@ -70,7 +84,7 @@ jobs:
           LOG: ${{ runner.temp }}/server.log
         run: |
           {
-            echo "### Bitwarden-CLI $LATEST (vast in ci.yml: $PINNED)"
+            echo "### Bitwarden-CLI $LATEST (vast in CI: $PINNED)"
             if [ "$LATEST" = "$PINNED" ]; then echo "Geen nieuwe versie."; fi
             echo
             echo "Verzoeken met 404 of 405. Nieuwe regels hier zijn endpoints die de client verwacht en VaultX niet kent;"
@@ -87,3 +101,65 @@ jobs:
           name: serverlog-bw-${{ steps.cli.outputs.latest }}
           path: ${{ runner.temp }}/server.log
           if-no-files-found: ignore
+
+  ophogen:
+    # Backlog 112: de nieuwste CLI slaagde en is nieuwer dan de vaste versie. Een PR hoogt
+    # .github/bitwarden-cli-version en BITWARDEN_TESTED samen op (.github/scripts/bitwarden_tested.py).
+    # Aparte job: alleen deze mag schrijven, en ze installeert niets (de job hierboven draait de
+    # nieuwste bw van npm). Geen workflowbestand in de PR: dat mag GITHUB_TOKEN niet pushen.
+    needs: bitwarden-latest
+    if: github.event_name != 'pull_request' && needs.bitwarden-latest.outputs.newer == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    env:
+      LATEST: ${{ needs.bitwarden-latest.outputs.latest }}
+      PINNED: ${{ needs.bitwarden-latest.outputs.pinned }}
+      BASE: ${{ github.event.repository.default_branch }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Versie ophogen, branch, PR en CI
+        run: |
+          [[ "$LATEST" =~ ^20[0-9]{2}\.[0-9]{1,2}\.[0-9]{1,3}$ ]] || { echo "::error::Geen geldige versie: $LATEST"; exit 1; }
+          branch="bitwarden-cli/$LATEST"
+          if git ls-remote --exit-code --heads origin "$branch" > /dev/null; then
+            echo "Branch $branch bestaat al (een eerdere run): geen nieuwe PR." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          python .github/scripts/bitwarden_tested.py "$LATEST"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git commit -am "Bitwarden-CLI $LATEST als geteste versie" \
+            -m "bitwarden-latest slaagde met @bitwarden/cli@$LATEST (vast was $PINNED)."
+          git push origin "$branch"
+          body=$(cat <<TEKST
+          De wekelijkse workflow *Nieuwste Bitwarden-CLI* slaagde met \`@bitwarden/cli@$LATEST\` (vast was $PINNED): [run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID).
+
+          Deze PR hoogt de geteste versie samen op (backlog 112):
+          - \`.github/bitwarden-cli-version\`: CI test elke PR voortaan met $LATEST.
+          - \`BITWARDEN_TESTED\` in \`backend/app/services/vault_auth.py\`: *Mijn kluis* > apparaten toont *ouder dan getest* bij Bitwarden-apps ouder dan $LATEST.
+
+          CI is met de hand gestart op deze branch (een PR van GITHUB_TOKEN start zelf geen CI). Groen = mergen; geen migratie, geen pip.
+          TEKST
+          )
+          if gh api "repos/$GITHUB_REPOSITORY/pulls" -f title="Bitwarden-CLI $LATEST als geteste versie" \
+              -f head="$branch" -f base="$BASE" -f body="$body" --jq .html_url > pr.txt 2> pr.err; then
+            echo "PR geopend: $(cat pr.txt)" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::Geen PR geopend: $(tr '\n' ' ' < pr.err)"
+            {
+              echo "Branch $branch staat klaar, maar GitHub weigerde de PR: $(cat pr.err)"
+              echo
+              echo "Zet *Settings > Actions > General > Allow GitHub Actions to create and approve pull requests* aan,"
+              echo "of open de PR zelf: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/$BASE...$branch?expand=1"
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          # Een push of PR van GITHUB_TOKEN start geen workflow; workflow_dispatch wel.
+          gh workflow run ci.yml --ref "$branch"

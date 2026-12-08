@@ -82,8 +82,9 @@ als plugin (aan/uit, niets in de kern als hij uit staat).
 110. [x] (#204) **VaultX Sync: dialoog toont de limiet** (aanvragen per minuut), en `doctor --only plugins` meldt
      toestellen die de laatste 24 uur begrensd werden.
 111. [x] **Notities: Dataview `TASK` afvinken in de weergave** (zoals ```tasks), met de juiste regel in de juiste notitie. *Gedaan in #238: vinkje met notitie, regel en vingerafdruk van de regel; `TASK` leest het concept van de open notitie.*
-112. [ ] **Bitwarden-latest workflow: `BITWARDEN_TESTED` mee laten bewegen**: als de nieuwste CLI slaagt,
+112. [x] **Bitwarden-latest workflow: `BITWARDEN_TESTED` mee laten bewegen**: als de nieuwste CLI slaagt,
      opent de workflow een PR die de vaste versie in ci.yml en `vault_auth.py` samen ophoogt.
+     *Gedaan in #240: vaste versie in `.github/bitwarden-cli-version` (GITHUB_TOKEN mag geen workflows pushen), job `ophogen`.*
 113. [x] **E2E: VaultX Sync 429** in de Obsidian-e2e (limiet laag zetten, sync moet toch afgerond raken). *Gedaan in #239: tweede VaultX met limiet 10, `obsidian-plugin/e2e/limiet.ts`.*
 114. [x] (#234) **Docs: runbook update met preflight-API** in `docs/clusterforge.md` als vaste stap vóór elke update,
      met wat te doen bij `pip_install: true` en `downgrade: true`.

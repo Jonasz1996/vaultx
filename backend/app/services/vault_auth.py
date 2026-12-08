@@ -280,9 +280,10 @@ def clean_client_version(value: str | None) -> str | None:
     return value if CLIENT_VERSION.match(value) else None
 
 
-# Bitwarden-versie die CI bij elke PR test (vaste @bitwarden/cli in .github/workflows/ci.yml; een
-# test houdt beide gelijk). De wekelijkse workflow bitwarden-latest test ook de nieuwste. Een app
-# die een oudere versie meldt, krijgt een melding in Mijn kluis > apparaten (backlog 99).
+# Bitwarden-versie die CI bij elke PR test (vaste @bitwarden/cli uit .github/bitwarden-cli-version;
+# een test houdt beide gelijk). De wekelijkse workflow bitwarden-latest test ook de nieuwste en opent
+# een PR die beide samen ophoogt als die slaagt (.github/scripts/bitwarden_tested.py, backlog 112).
+# Een app die een oudere versie meldt, krijgt een melding in Mijn kluis > apparaten (backlog 99).
 BITWARDEN_TESTED = "2026.9.1"
 
 
