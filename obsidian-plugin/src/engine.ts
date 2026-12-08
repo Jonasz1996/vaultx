@@ -358,6 +358,40 @@ export async function syncOnce(
   return { state: next, report };
 }
 
+/**
+ * Zonder bestandsgebeurtenissen (vaultx-notes, backlog 115): een notitie die sinds de vorige sync
+ * verdween terwijl er een nieuwe met precies dezelfde inhoud verscheen, is hernoemd of verplaatst.
+ * De stand verhuist dan mee (zoals bij renameInState), zodat VaultX dezelfde notitie hernoemt en de
+ * geschiedenis houdt. Enkel als het eenduidig is: één verdwenen en één nieuwe met die inhoud.
+ */
+export async function renamesByContent(
+  state: SyncState,
+  paths: string[],
+  readText: (path: string) => Promise<string>,
+): Promise<{ state: SyncState; renamed: [string, string][] }> {
+  const present = new Set(paths);
+  const gone = new Map<string, string[]>();
+  for (const [path, st] of Object.entries(state.notes)) {
+    if (!present.has(path)) gone.set(st.hash, [...(gone.get(st.hash) ?? []), path]);
+  }
+  const added = paths.filter((p) => isNotePath(p) && !(p in state.notes));
+  if (!gone.size || !added.length) return { state, renamed: [] };
+  const appeared = new Map<string, string[]>();
+  for (const path of added) {
+    const hash = await sha256(await readText(path));
+    if (gone.has(hash)) appeared.set(hash, [...(appeared.get(hash) ?? []), path]);
+  }
+  let next = state;
+  const renamed: [string, string][] = [];
+  for (const [hash, from] of gone) {
+    const to = appeared.get(hash);
+    if (from.length !== 1 || to?.length !== 1) continue;
+    next = renameInState(next, from[0], to[0]);
+    renamed.push([from[0], to[0]]);
+  }
+  return { state: next, renamed };
+}
+
 /** Obsidian hernoemt een bestand of map: de stand verhuist mee, zodat VaultX dezelfde notitie
  *  hernoemt (met behoud van geschiedenis). Bijlagen zijn onveranderlijk: die worden onder het nieuwe
  *  pad opnieuw opgeladen en de oude weggehaald. */

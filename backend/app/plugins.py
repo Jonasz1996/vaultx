@@ -229,8 +229,9 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         "obsidian-sync",
         "Obsidian (VaultX Sync)",
-        "De Obsidian-plugin VaultX Sync downloaden en je notities end-to-end versleuteld synchroniseren "
-        "met een Obsidian-kluis. Uit = de notitie-API aanvaardt geen tokens van VaultX Sync meer.",
+        "De Obsidian-plugin VaultX Sync (of het commando vaultx-notes voor een gewone map) downloaden en je "
+        "notities end-to-end versleuteld synchroniseren met een Obsidian-kluis. Uit = de notitie-API "
+        "aanvaardt geen tokens van VaultX Sync of vaultx-notes meer.",
         "kennis",
         requires=("notities",),
         env=("notes_sync_rate_per_minute",),

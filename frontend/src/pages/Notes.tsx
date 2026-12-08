@@ -735,7 +735,7 @@ function Workspace({ userKey }: { userKey: UserKey }) {
                   />
                 </label>
                 <button className="menu-item" onClick={doExport}>
-                  Exporteren als zip (Markdown)
+                  Exporteren als Obsidian-kluis (zip)
                 </button>
                 <button className="menu-item" onClick={() => (setMenu(false), setView("trash"))}>
                   Prullenbak{trashCount ? ` (${trashCount})` : ""}

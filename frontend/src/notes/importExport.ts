@@ -68,10 +68,31 @@ export async function planImport(
 
 const safeName = (s: string) => s.replace(/[\\/:*?"<>|]/g, "-").trim() || "Naamloos";
 
-/** Zip met één .md-bestand per notitie, in de mappenstructuur van de notities, plus de bijlagen. */
+/**
+ * Basisinstellingen voor de echte Obsidian-app (backlog 115): links zoals VaultX ze schrijft
+ * ([[wikilinks]], kortste pad, bijwerken bij hernoemen) en een enkele Enter is een nieuwe regel,
+ * zoals de weergave in VaultX. De rest laat Obsidian op zijn standaard.
+ */
+export const OBSIDIAN_APP_SETTINGS = {
+  alwaysUpdateLinks: true,
+  newLinkFormat: "shortest",
+  useMarkdownLinks: false,
+  strictLineBreaks: false,
+};
+
+/**
+ * Zip die de echte Obsidian-app rechtstreeks als kluis opent: één .md-bestand per notitie (met
+ * frontmatter, tags en [[links]] zoals ze zijn), in de mappenstructuur van de notities, de bijlagen
+ * en `.obsidian/app.json`.
+ */
 export function exportZip(notes: Note[], attachments: { name: string; data: Uint8Array }[] = []): Blob {
   const files: Record<string, Uint8Array> = {};
-  for (const a of attachments) files[a.name.split("/").map(safeName).join("/")] = a.data;
+  files[".obsidian/app.json"] = strToU8(JSON.stringify(OBSIDIAN_APP_SETTINGS, null, 2));
+  for (const a of attachments) {
+    const path = a.name.split("/").map(safeName).join("/");
+    // Een bijlage met de naam van de instellingen of in .obsidian zelf overschrijft ze niet.
+    if (!path.startsWith(".obsidian/")) files[path] = a.data;
+  }
   for (const n of notes.filter((x) => !x.deleted_at)) {
     const dir = n.folder ? n.folder.split("/").map(safeName).join("/") + "/" : "";
     const ext = n.kind === "canvas" ? "canvas" : "md";
