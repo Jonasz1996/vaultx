@@ -89,6 +89,10 @@ maken een versie. **Versies** toont ze, nieuwste eerst:
 - **Wijzigingen in deze versie**: wat die bewaring veranderde ten opzichte van de versie ervoor
   (rood weg, groen erbij, met regelnummers en drie regels context).
 - **Verschil met nu**: wat er sindsdien veranderde.
+- **Vergelijk met…** (vanaf drie versies): kies in de keuzelijst een tweede versie, de huidige of
+  een andere bewaarde. Het verschil loopt altijd van de oudste naar de nieuwste van de twee. De
+  keuze blijft staan als je links een andere versie aanklikt, zodat je meerdere versies na elkaar
+  met dezelfde kunt vergelijken.
 - **Volledige tekst**: de versie zelf, met kleuren.
 - **Deze versie terugzetten** maakt van die inhoud een nieuwe versie; de huidige blijft in de lijst
   staan, er gaat dus niets verloren.

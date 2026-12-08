@@ -35,7 +35,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 150. [x] (#271) **Systeemstatus in de webinterface** (plugin, enkel instantiebeheerders): de controles van
      `doctor` (database, migraties, Authentik, NPM, nodes met hun commit, …) met *Opnieuw controleren*,
      zonder SSH naar een node. Gebruikt `GET /api/v1/health/details`.
-151. [ ] **Configs-kluis: twee versies vergelijken**, niet enkel een versie met de vorige: in *Versies*
+151. [x] (#272) **Configs-kluis: twee versies vergelijken**, niet enkel een versie met de vorige: in *Versies*
      kies je *Vergelijk met…* om te zien wat er tussen twee willekeurige versies veranderde.
 152. [ ] **Auditlog: elke actie een zin.** Een test zoekt alle auditacties in de backend en eist een
      Nederlandse zin in `auditText.ts`; de ontbrekende komen erbij.
