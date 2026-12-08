@@ -84,6 +84,8 @@ class FakeAuthentik:
         self.object_permissions: list[dict[str, Any]] = []
         self.roles: dict[str, dict[str, Any]] = {}
         self.service_connections: list[dict[str, Any]] = []
+        # Backlog 189: /outposts/instances/<pk>/health/ per outpost (leeg = geen draaiende instantie).
+        self.outpost_states: dict[str, list[dict[str, Any]]] = {}
         # Verloopoverzicht: wie het token is en welke API-tokens die heeft (sleutel in self.tokens).
         self.me: dict[str, Any] = {"pk": 7, "username": "vaultx-api"}
         self.token_list: list[dict[str, Any]] = []
@@ -296,7 +298,7 @@ class FakeAuthentik:
         if mh := re.fullmatch(r"/outposts/instances/([^/]+)/health/", path):
             if mh.group(1) not in self.outposts:
                 return httpx.Response(404, json={"detail": "No Outpost matches the given query."})
-            return httpx.Response(200, json=[])
+            return httpx.Response(200, json=self.outpost_states.get(mh.group(1), []))
         if (md := re.fullmatch(r"/outposts/instances/([^/]+)/", path)) and m == "DELETE":
             if self.outposts.pop(md.group(1), None) is None:
                 return httpx.Response(404, json={"detail": "No Outpost matches the given query."})

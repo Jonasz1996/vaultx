@@ -8,6 +8,8 @@ Controleert, zonder iets te wijzigen:
   outposts leesbaar;
 - de OAuth2-provider van VaultX in Authentik: redirect-URI's, scopes, signing key, claims in het
   id_token en of de e-mailmapping email_verified doorgeeft. "let op" of "info", nooit een fout;
+- LDAP-login (plugin ldap): antwoordt de outpost, kan het bind-account binden en zoeken, en ziet
+  Authentik een draaiende outpost in de juiste versie? "let op" of "info", nooit een fout;
 - elke actieve NPM-koppeling: wachtwoord te ontsleutelen (VAULTX_SECRET_KEY klopt), aanmelden,
   versie lezen;
 - API-sleutels zonder vervaldatum, verlopen of (lang) niet gebruikt: "let op", nooit een fout;
@@ -30,6 +32,7 @@ nooit in de uitvoer. ``--json`` en ``GET /api/v1/health/details`` geven hetzelfd
 
 from __future__ import annotations
 
+import asyncio
 import functools
 import socket
 from collections.abc import Callable
@@ -45,11 +48,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import __version__
 from app.core.config import Settings
+from app.core.deadline import TestTimeout, within
 from app.core.security import open_secret
-from app.models import NpmConnection, User
+from app.models import LdapSetup, NpmConnection, User
 from app.services import live_sync, oidc_provider, proxy_check
 from app.services.api_keys import ApiKeyService
 from app.services.authentik_client import AuthentikClient, AuthentikError
+from app.services.ldap_probe import ConnectionFactory
 from app.services.npm import ClientFactory, default_client_factory
 from app.services.npm_protect import has_forward_auth, own_hosts, serves_vaultx
 
@@ -210,6 +215,252 @@ async def _authentik_provider(
     result = oidc_provider.check(provider, mappings, settings)
     out = [Finding(name, OK, result.summary)] if result.ok else []
     return out + [Finding(name, level, message) for level, message in result.problems]
+
+
+LDAP_RUNBOOK = "docs/runbook-ldap-login.md"
+LDAP_STALE = timedelta(minutes=10)
+LDAP_TIMEOUT = 15.0
+
+
+async def _ldap(
+    db: AsyncSession,
+    settings: Settings,
+    authentik_factory: Callable[[], AuthentikClient] | None,
+    ldap_factory: ConnectionFactory | None,
+) -> list[Finding]:
+    """Backlog 189: LDAP-login (FR-606) via de LDAP-outpost van Authentik. Nooit FOUT: inloggen via
+    Authentik (OIDC) en met e-mail en master password werkt ook als de outpost plat ligt. Geen finding
+    als de plugin ldap uit staat."""
+    from app import plugins
+    from app.services import ldap_login, ldap_probe
+
+    name = "ldap"
+    try:
+        await plugins.load(db)
+    except Exception:  # noqa: BLE001 - tabel nog niet gemigreerd: dan geldt env/standaard
+        await db.rollback()
+    if not plugins.is_enabled("ldap", settings):
+        return []
+    if not settings.ldap_login_enabled:
+        return [Finding(name, INFO, "LDAP-login staat uit (VAULTX_LDAP_LOGIN_ENABLED of Integraties > LDAP)")]
+    out: list[Finding] = []
+    if settings.ldap_url and not (settings.ldap_base_dn and ldap_probe.valid_ldap_url(settings.ldap_url)):
+        valid = ldap_probe.valid_ldap_url(settings.ldap_url)
+        why = "VAULTX_LDAP_BASE_DN ontbreekt" if valid else "geen geldig ldap:// of ldaps://-adres"
+        out.append(
+            Finding(
+                name,
+                WARN,
+                f"VAULTX_LDAP_URL ({settings.ldap_url}) wordt genegeerd: {why}. VaultX gebruikt de "
+                "geteste outpost van de SSO-migratiepagina, als die er is.",
+            )
+        )
+    source = await ldap_login.ldap_source(db, settings)
+    if source is None:
+        return out + [
+            Finding(
+                name,
+                INFO,
+                "LDAP-login wordt niet gebruikt: geen VAULTX_LDAP_URL en nog geen geteste LDAP-outpost "
+                "op de SSO-migratiepagina",
+            )
+        ]
+    setup = await _ldap_setup(db) if source.origin == "sso-migratie" else None
+    factory = ldap_factory or ldap_probe.default_connection
+    down = (
+        "; LDAP-login lukt nu niet, inloggen via Authentik en met e-mail en master password wel "
+        f"(zie {LDAP_RUNBOOK})"
+    )
+    if source.bind_dn and source.bind_password:
+        try:
+            res = await within(
+                asyncio.to_thread(
+                    ldap_probe.bind_test,
+                    factory,
+                    source.url,
+                    source.verify_tls,
+                    source.bind_dn,
+                    source.bind_password,
+                    source.base_dn,
+                ),
+                source.url,
+                LDAP_TIMEOUT,
+            )
+        except TestTimeout as exc:
+            res = ldap_probe.LdapResult(False, exc.message)
+        if res.ok:
+            out.append(Finding(name, OK, f"Outpost {source.url} (base DN {source.base_dn}): {res.message}"))
+        elif res.bound:
+            # Binden lukt, zoeken niet: aanmelden met de gebruikersnaam werkt, met een e-mailadres niet.
+            out.append(
+                Finding(
+                    name,
+                    WARN,
+                    f"Bind als {source.bind_dn} gelukt, maar het bind-account ziet geen gebruikers "
+                    "(zoekrechten op de LDAP-provider?): via LDAP aanmelden met een e-mailadres lukt niet, "
+                    "met de gebruikersnaam van Authentik wel",
+                )
+            )
+        else:
+            out.append(Finding(name, WARN, res.message.rstrip(".") + down))
+    else:
+        try:
+            ok, msg = await within(
+                asyncio.to_thread(ldap_probe.reachable, factory, source.url, source.verify_tls),
+                source.url,
+                LDAP_TIMEOUT,
+            )
+        except TestTimeout as exc:
+            ok, msg = False, exc.message
+        out.append(Finding(name, OK if ok else WARN, msg if ok else msg + down))
+        if setup is not None and setup.bind_secret_ciphertext:
+            out.append(
+                Finding(
+                    name,
+                    WARN,
+                    "Het bindwachtwoord van de outpost is niet te ontsleutelen (VAULTX_SECRET_KEY "
+                    "gewijzigd?): aanmelden met een e-mailadres via LDAP lukt niet. Zet de outpost op de "
+                    "SSO-migratiepagina opnieuw op.",
+                )
+            )
+        else:
+            out.append(
+                Finding(
+                    name,
+                    INFO,
+                    "Geen bind-account: via LDAP aanmelden kan enkel met de gebruikersnaam van Authentik, "
+                    "niet met het e-mailadres",
+                )
+            )
+    if source.url.startswith("ldap://"):
+        out.append(
+            Finding(
+                name,
+                INFO,
+                "ldap:// zonder TLS: wachtwoorden en codes gaan leesbaar over het netwerk. Gebruik "
+                "ldaps:// (636) als het verkeer niet enkel op een vertrouwd LAN blijft.",
+            )
+        )
+    elif not source.verify_tls:
+        out.append(Finding(name, INFO, "Het certificaat van de outpost wordt niet gecontroleerd"))
+    return out + await _ldap_outpost_health(settings, authentik_factory, setup)
+
+
+async def _ldap_setup(db: AsyncSession) -> LdapSetup | None:
+    """Dezelfde outpost als ldap_source kiest: de oudste geteste met een adres."""
+    return (
+        await db.execute(
+            select(LdapSetup)
+            .where(LdapSetup.last_test_ok.is_(True), LdapSetup.ldap_url.is_not(None))
+            .order_by(LdapSetup.created_at)
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+
+
+async def _ldap_outpost_health(
+    settings: Settings, authentik_factory: Callable[[], AuthentikClient] | None, setup: LdapSetup | None
+) -> list[Finding]:
+    """Wat Authentik over de outpost weet: draait er een instantie, wanneer meldde ze zich, welke versie.
+    Met een adres uit de instellingen kent VaultX de outpost niet en kijkt het naar elke LDAP-outpost."""
+    name = "ldap"
+    if not settings.authentik_api_enabled:
+        return [Finding(name, INFO, "Gezondheid volgens Authentik niet nagekeken: geen API-token")]
+    try:
+        async with _ak_factory(settings, authentik_factory)() as client:
+            if setup is not None and setup.outpost_pk:
+                outposts = [{"pk": setup.outpost_pk, "name": setup.outpost_name or setup.outpost_pk}]
+            else:
+                outposts = await client.ldap_outposts()
+            if not outposts:
+                return [
+                    Finding(name, INFO, "Authentik heeft geen LDAP-outpost, of het API-token ziet ze niet")
+                ]
+            healths = [(o, await client.outpost_health(str(o["pk"]))) for o in outposts]
+    except AuthentikError as exc:
+        if exc.status == 404:
+            which = (
+                f"De outpost {setup.outpost_name}"
+                if setup is not None and setup.outpost_name
+                else "De outpost"
+            )
+            return [
+                Finding(
+                    name,
+                    WARN,
+                    f"{which} bestaat niet meer in Authentik: zet hem op de SSO-migratiepagina opnieuw op",
+                )
+            ]
+        if exc.status == 403:
+            return [
+                Finding(
+                    name,
+                    INFO,
+                    "Gezondheid volgens Authentik niet nagekeken: het API-token mag de outposts niet lezen",
+                )
+            ]
+        return [Finding(name, INFO, f"Gezondheid volgens Authentik niet nagekeken: {exc.message}")]
+    except Exception as exc:  # noqa: BLE001 - de controle authentik meldt een kapotte API al
+        return [Finding(name, INFO, f"Gezondheid volgens Authentik niet nagekeken: {type(exc).__name__}")]
+    out: list[Finding] = []
+    now = datetime.now(UTC)
+    for outpost, states in healths:
+        label = f"Outpost {outpost.get('name') or outpost['pk']}"
+        if not states:
+            out.append(
+                Finding(
+                    name,
+                    WARN,
+                    f"{label}: Authentik ziet geen draaiende instantie. De container draait niet of bereikt "
+                    f"Authentik niet (AUTHENTIK_HOST, token); zie {LDAP_RUNBOOK}, stap 3.",
+                )
+            )
+            continue
+        seen = [_when(s.get("last_seen")) for s in states]
+        latest = max((t for t in seen if t is not None), default=None)
+        hosts = ", ".join(sorted({str(s.get("hostname") or "?") for s in states}))
+        versions = ", ".join(sorted({str(s.get("version") or "?") for s in states}))
+        if latest is not None and now - latest > LDAP_STALE:
+            out.append(
+                Finding(
+                    name,
+                    WARN,
+                    f"{label} ({hosts}) meldde zich laatst om {latest:%Y-%m-%d %H:%M} UTC bij Authentik; "
+                    f"zie {LDAP_RUNBOOK}, stap 3.",
+                )
+            )
+            continue
+        old = [s for s in states if s.get("version_outdated")]
+        if old:
+            should = old[0].get("version_should") or "de versie van Authentik"
+            out.append(
+                Finding(
+                    name,
+                    INFO,
+                    f"{label} ({hosts}) draait versie {versions}, Authentik verwacht {should}: zet het "
+                    "image van de container op die versie (docker compose pull en up -d).",
+                )
+            )
+            continue
+        out.append(
+            Finding(
+                name,
+                OK,
+                f"{label}: Authentik ziet {len(states)} draaiende instantie(s) ({hosts}, versie {versions})",
+            )
+        )
+    return out
+
+
+def _when(value: Any) -> datetime | None:
+    """``last_seen`` van Authentik (ISO 8601) als datetime in UTC; onleesbaar = None."""
+    if not isinstance(value, str):
+        return None
+    try:
+        when = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return when if when.tzinfo else when.replace(tzinfo=UTC)
 
 
 async def _integrations(db: AsyncSession, settings: Settings) -> None:
@@ -821,6 +1072,7 @@ CHECKS = (
     "instellingen",
     "authentik",
     "authentik-provider",
+    "ldap",
     "npm",
     "live-sync",
     "proxy",
@@ -854,6 +1106,7 @@ async def run_checks(
     *,
     authentik_factory: Callable[[], AuthentikClient] | None = None,
     npm_factory: ClientFactory | None = None,
+    ldap_factory: ConnectionFactory | None = None,
     heads: set[str] | None = None,
     only: set[str] | None = None,
 ) -> list[Finding]:
@@ -874,6 +1127,8 @@ async def run_checks(
         findings += await _authentik(settings, authentik_factory)
     if want("authentik-provider"):
         findings += await _authentik_provider(settings, authentik_factory)
+    if want("ldap"):
+        findings += await _ldap(db, settings, authentik_factory, ldap_factory)
     npm_gaps: list[str | None] | None = None
     if want("npm"):
         npm_gaps = []

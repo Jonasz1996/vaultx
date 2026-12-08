@@ -227,6 +227,16 @@ def main() -> None:
             assert health, "de outpost meldt zich bij Authentik"
             print(f"    outpost gezien: {health[0].get('hostname')} versie {health[0].get('version')}")
 
+            step("Systeemstatus: controle ldap bindt en ziet de outpost draaien in Authentik (backlog 189)")
+            r = admin.get("/api/v1/system/checks", params={"only": "ldap"})
+            assert r.status_code == 200, r.text
+            found = [(f["level"], f["message"]) for f in r.json()["findings"] if f["check"] == "ldap"]
+            for level, message in found:
+                print(f"    {level}: {message}")
+            assert not [f for f in found if f[0] in ("fail", "warn")], found
+            assert any(lvl == "ok" and "Bind gelukt" in msg for lvl, msg in found), found
+            assert any(lvl == "ok" and "draaiende instantie" in msg for lvl, msg in found), found
+
         step("Weghalen: alles in Authentik opgeruimd")
         r = admin.post(f"{lbase}/remove", json={})
         assert r.status_code == 200 and r.json() is None, r.text

@@ -25,6 +25,9 @@ Ligt Authentik zelf plat (de webinterface antwoordt niet)? Dan eerst
 
 *Bind testen* op de SSO-migratiepagina (kaart LDAP-outpost) test het bind-account en, als je die
 invult, een gewone gebruiker. De auditlog heeft `ldap.health` bij elke wissel van werkt naar plat.
+*Systeemstatus* (of `python -m app.cli doctor --only ldap` op een node) zegt in één keer of de
+outpost antwoordt, of het bind-account bindt en gebruikers ziet, en of Authentik de outpost ziet
+draaien, met hostnaam, versie en wanneer hij zich laatst meldde.
 
 ## 3. De outpost zelf
 
