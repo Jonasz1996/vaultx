@@ -152,8 +152,12 @@ LIMIT 20
   Dataview: `sleutel:: waarde` op een eigen regel (ook in een lijst of vet) of `[sleutel:: waarde]`
   in een zin; komt een veld meer keer voor, dan is het een lijst
 
-`TASK` toont de taken van de gekozen notities, gegroepeerd per notitie en alleen lezen (afvinken doe je
-in de notitie zelf of in een ```` ```tasks ````-blok). In `WHERE` en `SORT` gelden de taakvelden
+`TASK` toont de taken van de gekozen notities, gegroepeerd per notitie. Een vinkje in het resultaat
+vinkt de taak af in de notitie waar ze staat, net als in een ```` ```tasks ````-blok (met ✅ en de
+datum; een herhalende taak krijgt een nieuwe regel). VaultX onthoudt per vinkje de regel én de tekst
+van die regel: staat de taak intussen elders (regels erbij of eraf, ook nog niet bewaard in de open
+notitie), dan vinkt het die regel af; is de taak zelf gewijzigd, dan vinkt het niets af en zegt het dat.
+In een ingesloten notitie (`![[…]]`) of een canvaskaart werkt dat ook. In `WHERE` en `SORT` gelden de taakvelden
 `completed`, `checked`, `status` (`" "`, `x`, `/`, `-`), `text`, `due`, `scheduled`, `start`,
 `completion`, `created`, `priority` en `tags`; andere velden komen van de notitie. Bijvoorbeeld
 `TASK FROM #werk WHERE !completed SORT due`. DataviewJS wordt niet ondersteund.

@@ -50,8 +50,8 @@ import {
 } from "../notes/panels";
 import { useVaultKey } from "../notes/session";
 import { useNotesStore, type NoteVersion } from "../notes/store";
-import { runDataview } from "../notes/dataview";
-import { allTasks, appendTask, runQuery, taskLine, toggleTaskAt, type Task } from "../notes/tasks";
+import { runDataview, type LiveBody } from "../notes/dataview";
+import { allTasks, appendTask, locateTask, parseTaskRef, runQuery, taskLine, toggleTaskAt, type Task } from "../notes/tasks";
 import { TasksView } from "../notes/TasksView";
 import { ObsidianDialog } from "../notes/ObsidianDialog";
 import type { UserKey } from "../vault/crypto";
@@ -165,6 +165,8 @@ function Workspace({ userKey }: { userKey: UserKey }) {
 
   // Taken uit alle notities (met het concept van de open notitie); ```tasks-blokken lezen dit.
   const tasksRef = useRef<Task[]>([]);
+  // Dataview `TASK` leest de open notitie ook uit het concept, zodat vinkjes de juiste regel raken.
+  const liveBody = useRef<LiveBody | undefined>(undefined);
   const all = useMemo(() => (store.notes ? [...store.notes.values()] : []), [store.notes]);
   const index = useMemo(() => buildIndex(all), [all]);
   const current = currentId ? index.byId.get(currentId) ?? null : null;
@@ -184,7 +186,7 @@ function Workspace({ userKey }: { userKey: UserKey }) {
       files: { find: findFile, dataUrl, request: requestFile, broken: brokenFile },
       diagrams: { get: getDiagram, request: requestDiagram },
       tasks: (source: string) => runQuery(tasksRef.current, source, isoDate()),
-      dataview: dataviewOn ? (source: string) => runDataview(source, index) : undefined,
+      dataview: dataviewOn ? (source: string) => runDataview(source, index, liveBody.current) : undefined,
     }),
     // filesLoaded, diagramsDrawn en extrasReady: opnieuw renderen zodra een afbeelding, diagram of
     // wiskunde en code-kleuren klaar zijn
@@ -538,14 +540,27 @@ function Workspace({ userKey }: { userKey: UserKey }) {
     [index, draft, currentId],
   );
   tasksRef.current = tasks;
+  liveBody.current = draft && currentId ? (n) => (n.id === currentId ? draft.body : n.body) : undefined;
 
-  const toggleTaskRef = (noteId: string, line: number) => {
+  /** Vinkt een taak af vanuit een overzicht (```tasks, Dataview `TASK`, Taken), in haar eigen notitie. */
+  const toggleTaskRef = (noteId: string, line: number, key: string) => {
     const today = isoDate();
-    if (noteId === currentId && draft) return edit({ body: toggleTaskAt(draft.body, line, today) });
+    const toggled = (body: string) => {
+      const at = locateTask(body, line, key);
+      if (at >= 0) return toggleTaskAt(body, at, today);
+      flash("Die taak is intussen gewijzigd. Kijk ze na in de notitie zelf.");
+      return null;
+    };
+    if (noteId === currentId && draft) {
+      const body = toggled(draft.body);
+      return body === null ? undefined : edit({ body });
+    }
     const n = store.notes?.get(noteId);
     if (!n) return;
+    const body = toggled(n.body);
+    if (body === null) return;
     void run(async () => {
-      const res = await store.save(noteId, { ...docOf(n), body: toggleTaskAt(n.body, line, today) });
+      const res = await store.save(noteId, { ...docOf(n), body });
       if (!res.ok) flash("Die notitie werd net ergens anders gewijzigd. Probeer opnieuw.");
     });
   };
@@ -616,8 +631,8 @@ function Workspace({ userKey }: { userKey: UserKey }) {
     }
     if (t instanceof HTMLInputElement && t.dataset.taskRef !== undefined) {
       e.preventDefault();
-      const [id, line] = t.dataset.taskRef.split(":");
-      toggleTaskRef(id, Number(line));
+      const ref = parseTaskRef(t.dataset.taskRef);
+      if (ref) toggleTaskRef(ref.noteId, ref.line, ref.key);
       return;
     }
     if (t instanceof HTMLInputElement && t.dataset.task !== undefined && draft) {
@@ -783,7 +798,7 @@ function Workspace({ userKey }: { userKey: UserKey }) {
             tasks={tasks}
             today={isoDate()}
             inbox={INBOX}
-            onToggle={(t) => toggleTaskRef(t.noteId, t.line)}
+            onToggle={(t) => toggleTaskRef(t.noteId, t.line, t.key)}
             onOpen={openNote}
             onAdd={addTask}
           />
