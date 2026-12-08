@@ -77,6 +77,9 @@ import { ItemSwitcher } from "../vault/itemSwitcher";
 import { RECENT_AFTER_MS, recentItems } from "../vault/quickOpen";
 import { PendingMembersBanner, SharedVaultsDialog } from "../vault/sharedVaults";
 import { useMe, usePluginOn } from "../api/hooks";
+import { useCopy } from "../vault/clipboard";
+import { GeneratorHistoryDialog } from "../vault/generatorHistoryDialog";
+import { addToHistory } from "../vault/generatorHistory";
 
 export function WebVault({ status }: { status: VaultStatus }) {
   const { key } = useWebVault();
@@ -322,6 +325,7 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
   const me = useMe();
   const hasOrgs = sharedOn && (me.data?.memberships.length ?? 0) > 0;
   const [kitOpen, setKitOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [emergencyOpen, setEmergencyOpen] = useState(false);
   const [sendsOpen, setSendsOpen] = useState(false);
   const [appsOpen, setAppsOpen] = useState(false);
@@ -426,7 +430,14 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
     if (code) await listCopy("Verificatiecode", code);
   };
   const dialogOpen =
-    kitOpen || sendsOpen || emergencyOpen || manageOrgs || appsOpen || switcherOpen || folderDialog !== null;
+    kitOpen ||
+    historyOpen ||
+    sendsOpen ||
+    emergencyOpen ||
+    manageOrgs ||
+    appsOpen ||
+    switcherOpen ||
+    folderDialog !== null;
   const onKey = useRef<(e: KeyboardEvent) => void>(() => {});
   onKey.current = (e: KeyboardEvent) => {
     if (e.defaultPrevented) return;
@@ -650,6 +661,9 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
           )}
           <button className="btn btn-ghost" onClick={() => setKitOpen(true)}>
             Noodkit…
+          </button>
+          <button className="btn btn-ghost" onClick={() => setHistoryOpen(true)}>
+            Generatorgeschiedenis…
           </button>
           {sendsOn && (
             <button className="btn btn-ghost" onClick={() => setSendsOpen(true)}>
@@ -875,6 +889,7 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
         )}
       </section>
 
+      {historyOpen && <GeneratorHistoryDialog onClose={() => setHistoryOpen(false)} />}
       {kitOpen && (
         <KitDialog
           items={items.filter((i) => !i.organizationId)}
@@ -1252,7 +1267,7 @@ function BulkBar({
 
 // Wachtwoord roteren in de app zelf (NPM, Proxmox, OPNsense) via VaultX.
 function RotateDialog({ item, userKey, onClose }: { item: ItemView; userKey: UserKey; onClose: () => void }) {
-  const { request } = useWebVault();
+  const { request, email } = useWebVault();
   const qc = useQueryClient();
   const urls = item.login.uris.map((u) => u.uri.trim()).filter(Boolean);
   const [kind, setKind] = useState<RotateKind>(guessKind(item) ?? "npm");
@@ -1281,6 +1296,7 @@ function RotateDialog({ item, userKey, onClose }: { item: ItemView; userKey: Use
       if (!check.ok) throw new Error(check.message);
       check.steps.forEach(say);
       const next = generatePassword({ ...GENERATOR_DEFAULTS, length: 24 });
+      if (email) addToHistory(email, userKey, next).catch(() => undefined);
       const updated = withPasswordHistory(withNewPassword(item, next, kind), item);
       const saved = await save(updated);
       say("Nieuw wachtwoord bewaard in de kluis (het oude staat in de geschiedenis).");
@@ -1425,25 +1441,6 @@ function ItemIcon({ item }: { item: ItemView }) {
 }
 
 // --------------------------------------------------------------------------- bekijken
-
-const CLIPBOARD_CLEAR_MS = 30_000;
-
-function useCopy() {
-  const [copied, setCopied] = useState<string | null>(null);
-  useEffect(() => {
-    if (!copied) return;
-    const t = window.setTimeout(() => setCopied(null), 1500);
-    return () => window.clearTimeout(t);
-  }, [copied]);
-  const copy = async (label: string, value: string) => {
-    await navigator.clipboard.writeText(value);
-    setCopied(label);
-    // Zoals Bitwarden: het klembord na 30 seconden leegmaken, zodat een gekopieerd wachtwoord
-    // of TOTP-code er niet blijft staan na het vergrendelen. Faalt stil zonder focus.
-    window.setTimeout(() => void navigator.clipboard.writeText("").catch(() => {}), CLIPBOARD_CLEAR_MS);
-  };
-  return { copied, copy };
-}
 
 function FieldRow({
   label,
@@ -2305,18 +2302,43 @@ function ItemEditor({
   );
 }
 
+// Na een wijziging van de instellingen telt pas het wachtwoord dat 1 s bleef staan voor de
+// geschiedenis: anders vult elke tik in "Lengte" die met wachtwoorden die niemand zag.
+const HISTORY_SETTLE_MS = 1000;
+
 function PasswordInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const { key, email } = useWebVault();
   const [shown, setShown] = useState(false);
   const [choice, setChoice] = useState<GeneratorChoice>(loadChoice);
   const [showOpts, setShowOpts] = useState(false);
-  const generate = (c = choice) => {
-    onChange(generateSecret(c));
+  const [historyOpen, setHistoryOpen] = useState(false);
+  // Generatorgeschiedenis (backlog 182): elk gemaakt wachtwoord, versleuteld en enkel in deze browser.
+  const pending = useRef<{ value: string; timer: number } | null>(null);
+  const remember = useRef((secret: string) => {
+    if (key && email) addToHistory(email, key, secret).catch(() => undefined);
+  });
+  const settle = () => {
+    const p = pending.current;
+    if (!p) return;
+    window.clearTimeout(p.timer);
+    pending.current = null;
+    remember.current(p.value);
+  };
+  // Annuleren of opslaan binnen die seconde: het laatste wachtwoord telt toch.
+  useEffect(() => settle, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const generate = (c = choice, viaSettings = false) => {
+    const secret = generateSecret(c);
+    onChange(secret);
     setShown(true);
+    if (pending.current) window.clearTimeout(pending.current.timer);
+    pending.current = null;
+    if (viaSettings) pending.current = { value: secret, timer: window.setTimeout(settle, HISTORY_SETTLE_MS) };
+    else remember.current(secret);
   };
   const update = (next: GeneratorChoice) => {
     setChoice(next);
     saveChoice(next);
-    generate(next);
+    generate(next, true);
   };
   const setPw = (patch: Partial<GeneratorOptions>) => update({ ...choice, password: { ...choice.password, ...patch } });
   const setPp = (patch: Partial<PassphraseOptions>) =>
@@ -2425,7 +2447,20 @@ function PasswordInput({ value, onChange }: { value: string; onChange: (v: strin
               <span className="muted">≈ {passphraseBits(pp)} bits</span>
             </>
           )}
+          <button type="button" className="btn-link" onClick={() => setHistoryOpen(true)}>
+            Geschiedenis…
+          </button>
         </div>
+      )}
+      {historyOpen && (
+        <GeneratorHistoryDialog
+          onClose={() => setHistoryOpen(false)}
+          onUse={(secret) => {
+            onChange(secret);
+            setShown(true);
+            setHistoryOpen(false);
+          }}
+        />
       )}
     </div>
   );
