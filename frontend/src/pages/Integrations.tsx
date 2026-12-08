@@ -468,7 +468,11 @@ interface MediaStatus {
   configured: boolean;
   interval_hours: number;
   last: { at: string; outcome: string; id: string | null; details: Record<string, unknown> } | null;
-  snapshots: { id: string; size: number }[] | null;
+  // kept: waarom de snapshot blijft (laatste, week, maand); leeg = weg bij de volgende push.
+  snapshots: { id: string; size: number; kept?: string[] }[] | null;
+  // Alle snapshots op media (de lijst toont de nieuwste 20).
+  snapshot_count?: number | null;
+  retention?: { keep_last: number; weekly: number; monthly: number };
   error: string | null;
   restorable?: boolean;
   health?: {
@@ -506,6 +510,101 @@ function MediaHealth({ h }: { h: NonNullable<MediaStatus["health"]> }) {
       {h.too_big && <Badge tone="warn">groot: kijk naar grote bijlagen</Badge>}
       {h.last_ok === false && h.last_error && <div className="muted">Laatste fout: {h.last_error}</div>}
     </div>
+  );
+}
+
+/** "20261208T031500Z" als datum in de tijdzone van de browser; een ander id blijft zoals het is. */
+function snapshotWhen(id: string): string {
+  const m = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/.exec(id);
+  if (!m) return id;
+  return formatDate(new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6])).toISOString());
+}
+
+const KEPT: Record<string, string> = {
+  laatste: "laatste",
+  week: "week",
+  maand: "maand",
+  alles: "opruimen uit",
+  onbekend: "ander formaat",
+};
+
+/** Wat de laatste gelukte push op media opruimde (uit de audit, zonder media te vragen). */
+function pruneText(last: MediaStatus["last"]): string | null {
+  if (!last || last.outcome !== "success") return null;
+  const d = last.details;
+  if (d.prune_unsupported) return "Bij de laatste push niets opgeruimd: media kent DELETE /snapshots/{id} nog niet.";
+  if (typeof d.prune_error === "string") return `Opruimen bij de laatste push mislukt: ${d.prune_error}`;
+  if (typeof d.pruned !== "number") return null;
+  if (d.pruned === 0) return "Bij de laatste push hoefde er niets opgeruimd te worden.";
+  const ids = Array.isArray(d.pruned_ids) ? (d.pruned_ids as string[]) : [];
+  const span =
+    ids.length > 1
+      ? ` (van ${snapshotWhen(ids[ids.length - 1])} tot ${snapshotWhen(ids[0])})`
+      : ids.length === 1
+        ? ` (${snapshotWhen(ids[0])})`
+        : "";
+  return `Bij de laatste push opgeruimd: ${d.pruned} oudere snapshot(s)${span}.`;
+}
+
+/** De snapshots op media met waarom elk blijft (backlog 105). */
+function MediaSnapshots({ s }: { s: MediaStatus }) {
+  const list = s.snapshots ?? [];
+  const total = s.snapshot_count ?? list.length;
+  const r = s.retention;
+  const pruned = pruneText(s.last);
+  return (
+    <>
+      {pruned && <p className="muted small">{pruned}</p>}
+      <details className="media-snapshots">
+        <summary className="small">
+          {total} snapshot(s) op media, nieuwste {list[0] ? snapshotWhen(list[0].id) : "-"}
+        </summary>
+        {r && (
+          <p className="muted small">
+            {r.keep_last <= 0
+              ? "Opruimen staat uit (VAULTX_MEDIA_SYNC_KEEP_LAST=0): alles blijft op media."
+              : `VaultX houdt de laatste ${r.keep_last}, de nieuwste van elke week (${r.weekly} weken) en van elke maand (${r.monthly} maanden). De rest gaat weg bij de volgende push.`}
+          </p>
+        )}
+        {list.length > 0 && (
+          <div className="table-wrap">
+            <table className="small">
+              <thead>
+                <tr>
+                  <th>Snapshot</th>
+                  <th>Grootte</th>
+                  <th>Bewaard als</th>
+                </tr>
+              </thead>
+              <tbody>
+                {list.map((x) => (
+                  <tr key={x.id}>
+                    <td title={x.id}>{snapshotWhen(x.id)}</td>
+                    <td>{sizeText(x.size)}</td>
+                    <td>
+                      {x.kept === undefined ? (
+                        "—"
+                      ) : x.kept.length > 0 ? (
+                        <span className="row wrap">
+                          {x.kept.map((k) => (
+                            <Badge key={k} tone="info">
+                              {KEPT[k] ?? k}
+                            </Badge>
+                          ))}
+                        </span>
+                      ) : (
+                        <span className="muted">weg bij de volgende push</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {total > list.length && <p className="muted small">En nog {total - list.length} oudere.</p>}
+      </details>
+    </>
   );
 }
 
@@ -646,7 +745,7 @@ function MediaSyncCard() {
           </p>
           {s.health && <MediaHealth h={s.health} />}
           {s.error && <p className="small"><Badge tone="warn">media</Badge> {s.error}</p>}
-          {s.snapshots && <p className="muted small">{s.snapshots.length} snapshot(s) op media, nieuwste {s.snapshots[0]?.id ?? "-"}.</p>}
+          {s.snapshots && <MediaSnapshots s={s} />}
           {restored ? (
             <MediaRestored r={restored} />
           ) : (

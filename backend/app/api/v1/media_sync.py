@@ -54,11 +54,23 @@ async def status(p: CurrentPrincipal, db: DbSession, settings: SettingsDep, remo
         "health": jsonable_encoder(await media_sync.health(db, settings)),
         # Terugzetten kan enkel in een lege VaultX (nog geen enkele kluis).
         "restorable": await media_sync.restorable(db),
+        # Het bewaarbeleid (docs/media-sync.md#bewaren-op-media); 0 laatste = opruimen uit.
+        "retention": {
+            "keep_last": settings.media_sync_keep_last,
+            "weekly": settings.media_sync_keep_weekly,
+            "monthly": settings.media_sync_keep_monthly,
+        },
+        "snapshot_count": None,
     }
     if out["configured"] and remote:
         try:
             client = media_sync.client_from(settings)
-            out["snapshots"] = (await within(client.list_snapshots(), client.url))[:20]
+            snaps = await within(client.list_snapshots(), client.url)
+            snaps = sorted(snaps, key=lambda x: str(x.get("id", "")), reverse=True)
+            # Per snapshot waarom hij blijft (laatste, week, maand), berekend over alle snapshots.
+            why = media_sync.retention_of(settings, [str(x.get("id", "")) for x in snaps])
+            out["snapshots"] = [{**x, "kept": why.get(str(x.get("id", "")), [])} for x in snaps[:20]]
+            out["snapshot_count"] = len(snaps)
         except Exception as exc:  # noqa: BLE001 - media plat of fout: tonen, niet falen
             out["error"] = getattr(exc, "message", None) or str(exc) or type(exc).__name__
     return out

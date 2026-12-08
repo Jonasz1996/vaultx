@@ -336,6 +336,13 @@ def main() -> None:
             expect(card).to_contain_text("1 snapshot(s) op media", timeout=30_000)
             expect(card).to_contain_text("op tijd")
             expect(card).not_to_contain_text("Laatste fout:")
+            # Backlog 105: per snapshot waarom hij blijft, en wat de laatste push opruimde.
+            expect(card).to_contain_text("hoefde er niets opgeruimd te worden")
+            card.locator("details.media-snapshots > summary").click()
+            row = card.locator("details.media-snapshots tbody tr")
+            expect(row).to_have_count(1)
+            expect(row.locator(".badge")).to_have_text(["laatste", "week", "maand"])
+            expect(card.locator("details.media-snapshots")).to_contain_text("VaultX houdt de laatste 14")
             problems = a11y_problems(page, "integraties (media opgeslagen)")
             assert not problems, "\n".join(problems)
             if shots:

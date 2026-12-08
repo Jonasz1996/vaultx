@@ -71,7 +71,7 @@ als plugin (aan/uit, niets in de kern als hij uit staat).
 
 ## Ronde 11 (7/12 avond, zelfde focus: bugfixes, media, ClusterForge; nieuwe functies als plugin)
 
-105. [ ] **Media: snapshot-lijst toont wat opgeruimd werd**: Integraties-kaart *Snapshots op media* met
+105. [x] (#236) **Media: snapshot-lijst toont wat opgeruimd werd**: Integraties-kaart *Snapshots op media* met
      "bewaard: laatste/week/maand" per snapshot en het aantal opgeruimde bij de laatste push.
 106. [ ] **Media: viewer zoekt ook in notitie-inhoud** (nu enkel titels) en toont bijlagen inline (afbeeldingen).
 107. [x] (#202) **doctor: `media-verify` ouder dan 2 dagen = let op**, zodat een stilgevallen timer opvalt.

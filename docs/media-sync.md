@@ -135,5 +135,12 @@ Na elke gelukte push ruimt VaultX op media op (backlog 95): het houdt de laatste
 `VAULTX_MEDIA_SYNC_KEEP_WEEKLY` (12) weken en van elke maand voor `VAULTX_MEDIA_SYNC_KEEP_MONTHLY`
 (12) maanden, en verwijdert de rest met `DELETE /snapshots/{id}`. De nieuwste blijft altijd staan.
 `KEEP_LAST=0` zet het opruimen uit. Een fout bij het opruimen laat de push gewoon slagen; de audit
-(`media_sync.push`) zegt hoeveel er weg zijn (`pruned`) of dat media `DELETE` nog niet kent
-(`prune_unsupported`).
+(`media_sync.push`) zegt hoeveel er weg zijn (`pruned`, met de ids in `pruned_ids`) of dat media
+`DELETE` nog niet kent (`prune_unsupported`).
+
+*Integraties* > *Snapshots op media* toont wat de laatste push opruimde en, uitgeklapt, de nieuwste
+20 snapshots met hun grootte en waarom elk blijft: **laatste** (bij de laatste `KEEP_LAST`),
+**week** (de nieuwste van zijn week) en/of **maand** (de nieuwste van zijn maand). Een snapshot
+zonder reden gaat weg bij de volgende push (bv. nadat je het beleid verkleinde). Dezelfde
+informatie geeft `GET /api/v1/media-sync/status`: `retention`, `snapshot_count` en per snapshot
+`kept`.

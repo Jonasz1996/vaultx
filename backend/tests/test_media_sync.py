@@ -444,3 +444,42 @@ async def test_push_prunes_old_snapshots_on_media(admin, media, monkeypatch):
             select(AuditLog).where(AuditLog.action == "media_sync.push").order_by(AuditLog.occurred_at.desc())
         )
     assert row.details["prune_unsupported"] is True and row.details["pruned"] == 0
+
+
+def test_retention_says_why_each_snapshot_stays():
+    """Backlog 105: per snapshot waarom hij blijft; leeg = weg bij de volgende push."""
+    ids = ["20260105T030000Z", "20260106T030000Z", "20260113T030000Z", "20260201T030000Z", "20260202T030000Z"]
+    why = media_sync.retention([*ids, "latest"], 2, 1, 2)
+    assert why["20260202T030000Z"] == ["laatste", "week", "maand"]  # nieuwste
+    assert why["20260201T030000Z"] == ["laatste"]
+    assert why["20260113T030000Z"] == ["maand"]  # nieuwste van januari
+    assert why["20260106T030000Z"] == [] and why["20260105T030000Z"] == []
+    assert why["latest"] == ["onbekend"]
+    assert media_sync.prune_plan([*ids, "latest"], 2, 1, 2) == ["20260106T030000Z", "20260105T030000Z"]
+    # Opruimen uit: alles blijft.
+    assert all(v == ["alles"] for v in media_sync.retention(ids, 0, 1, 1).values())
+    # De nieuwste blijft altijd, ook met 1 laatste en geen weken of maanden.
+    assert media_sync.retention(ids, 1, 0, 0)["20260202T030000Z"] == ["laatste"]
+
+
+async def test_status_shows_retention_and_last_prune(admin, media, monkeypatch):
+    from app.core.config import get_settings
+
+    media.snapshots.update({f"202601{d:02d}T030000Z": b"oud" for d in range(1, 6)})
+    monkeypatch.setattr(get_settings(), "media_sync_keep_last", 2)
+    monkeypatch.setattr(get_settings(), "media_sync_keep_weekly", 0)
+    monkeypatch.setattr(get_settings(), "media_sync_keep_monthly", 0)
+    s = (await admin.get("/api/v1/media-sync/status")).json()
+    assert s["retention"] == {"keep_last": 2, "weekly": 0, "monthly": 0} and s["snapshot_count"] == 5
+    assert [x["id"] for x in s["snapshots"]] == sorted(media.snapshots, reverse=True)
+    assert [x["kept"] for x in s["snapshots"]] == [["laatste"], ["laatste"], [], [], []]
+
+    r = await admin.post_json("/api/v1/media-sync/push", {})
+    assert r.status_code == 200, r.text
+    s = (await admin.get("/api/v1/media-sync/status")).json()
+    assert s["last"]["details"]["pruned"] == 4
+    assert s["last"]["details"]["pruned_ids"] == [f"202601{d:02d}T030000Z" for d in (4, 3, 2, 1)]
+    assert s["snapshot_count"] == 2 and all(x["kept"] == ["laatste"] for x in s["snapshots"])
+    # Zonder media te vragen: geen lijst, wel het beleid.
+    s = (await admin.get("/api/v1/media-sync/status?remote=false")).json()
+    assert s["snapshots"] is None and s["snapshot_count"] is None and s["retention"]["keep_last"] == 2
