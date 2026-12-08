@@ -255,6 +255,7 @@ Bitwarden-apps synchroniseren daarna gewoon (items die je na de dump maakte, zij
 | `doctor`: **nodes LET OP**, nodes met een andere commit | de update is niet op elke node toegepast, of een service herstartte niet | die node opnieuw laten bouwen in ClusterForge, of `systemctl restart cf-vaultx` op de node die achterloopt |
 | `doctor`: **migraties FOUT** | code nieuwer dan het schema, de migratie liep niet | ClusterForge-log nakijken; `alembic upgrade head` op één node |
 | `doctor`: **npm ... niet te ontsleutelen** | andere `VAULTX_SECRET_KEY` op deze node | overal dezelfde sleutel zetten |
+| `doctor`: **live-sync LET OP**, `GET /notifications/hub 404` in de log | een proxy laat de WebSocket-upgrade vallen: geen live sync voor de apps | staat NPM goed (geen melding **npm … websockets**), dan in het nginx-template een `location /notifications/` met `proxy_http_version 1.1`, `proxy_set_header Upgrade $http_upgrade` en `Connection` zoals in `deploy/debian/nginx-vaultx.conf` |
 | `verify-backup`: **geheime sleutel FOUT** | de dump hoort bij een andere `VAULTX_SECRET_KEY` | bewaar de `.env` van dezelfde nacht bij de dump |
 | `verify-backup`: **dump LET OP, ouder dan 48 uur** | de nachtelijke back-up liep niet | `systemctl status vaultx-backup.timer` op node 157 |
 | *413* bij een bijlage of bestand-Send | de nginx-config van de node laat zo'n grote upload niet toe | in het nginx-template dezelfde `client_max_body_size 110m` voor `/api/ciphers/.../attachment` en `/api/sends/<id>/file/` als in `deploy/debian/nginx-vaultx.conf` |

@@ -36,7 +36,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 159. [ ] **Sync zonder N+1.** Een test telt de SQL-opdrachten van `/sync` met 1 en met 40 items
      (persoonlijk, van een organisatie, met bijlagen, mappen en Sends): het aantal mag niet
      meegroeien. Wat toch meegroeit, wordt gebundeld.
-160. [ ] **`doctor` en Systeemstatus: live sync via NPM nakijken.** De proxy host van VaultX zelf
+160. [x] **`doctor` en Systeemstatus: live sync via NPM nakijken.** (#280) De proxy host van VaultX zelf
      zonder *Websockets Support* in NPM geeft *LET OP* met de oplossing (de 404's op
      `/notifications/hub` in de log). Een proef via de publieke URL ziet ook een nginx ertussen die
      de upgrade laat vallen.

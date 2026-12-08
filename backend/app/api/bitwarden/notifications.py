@@ -3,6 +3,11 @@
 De apps verbinden rechtstreeks met een WebSocket (SignalR met skipNegotiation) op
 /notifications/hub?access_token=<token>. Het token is hetzelfde access token als voor
 de API; daarna houdt de verbinding geen databaseverbinding vast.
+
+Zonder geldig token weigert de hub de handshake met een HTTP-antwoord (401, zoals Bitwarden en
+Vaultwarden) en de header X-VaultX-Hub. Daaraan herkent de proef van ``doctor`` (live-sync,
+app/services/live_sync.py) dat de upgrade tot bij VaultX kwam: een proxy die hem laat vallen,
+geeft een 404 zonder die header.
 """
 
 from __future__ import annotations
@@ -13,12 +18,15 @@ import secrets
 from typing import Any
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect, status
+from fastapi.responses import JSONResponse
 
 from app.api.bitwarden.deps import vault_enabled
 from app.api.deps import SettingsDep
 from app.core.config import get_settings
 from app.core.context import RequestMeta
 from app.core.db import get_sessionmaker
+from app.schemas.bitwarden import api_error_json
+from app.services.live_sync import HUB_HEADER
 from app.services.vault_auth import VaultAuthError, VaultAuthService
 from app.services.vault_push import HANDSHAKE_SECONDS, Connection, NotificationHub, parse_handshake
 
@@ -41,21 +49,40 @@ async def negotiate(settings: SettingsDep) -> dict[str, Any]:
     }
 
 
+async def _deny(ws: WebSocket, code: int, message: str) -> None:
+    """De handshake weigeren met een HTTP-antwoord en het kenmerk van de hub. Een ASGI-server zonder
+    de extensie websocket.http.response krijgt een gewone close (uvicorn antwoordt dan 403)."""
+    if "websocket.http.response" in ws.scope.get("extensions", {}):
+        headers = {HUB_HEADER: "1", "Cache-Control": "no-store"}
+        await ws.send_denial_response(
+            JSONResponse(api_error_json(message), status_code=code, headers=headers)
+        )
+    else:
+        await ws.close(code=status.WS_1008_POLICY_VIOLATION)
+
+
 @router.websocket("/hub")
 async def hub(ws: WebSocket) -> None:
     settings = get_settings()
+    if not settings.vault_enabled:
+        await _deny(ws, 404, "De kluis is uitgeschakeld op deze server")
+        return
+    token = _token(ws)
+    if not token:
+        await _deny(ws, 401, "Geen access token")
+        return
     hub: NotificationHub | None = getattr(ws.app.state, "vault_hub", None)
-    if not settings.vault_enabled or hub is None:
-        await ws.close(code=status.WS_1008_POLICY_VIOLATION)
+    if hub is None:
+        await _deny(ws, 503, "De notificatie-hub draait niet")
         return
     meta = RequestMeta(
         ip_address=ws.client.host if ws.client else None, user_agent=ws.headers.get("user-agent")
     )
     try:
         async with get_sessionmaker()() as db:
-            caller = await VaultAuthService(db, settings).authenticate(_token(ws), meta)
+            caller = await VaultAuthService(db, settings).authenticate(token, meta)
     except VaultAuthError:
-        await ws.close(code=status.WS_1008_POLICY_VIOLATION)
+        await _deny(ws, 401, "Ongeldig of verlopen access token")
         return
 
     await ws.accept()
