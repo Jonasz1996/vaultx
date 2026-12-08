@@ -80,6 +80,7 @@ import { useMe, usePluginOn } from "../api/hooks";
 import { useCopy } from "../vault/clipboard";
 import { GeneratorHistoryDialog } from "../vault/generatorHistoryDialog";
 import { addToHistory } from "../vault/generatorHistory";
+import { prettyCode, useLiveCodes, type LiveCode } from "../vault/liveCodes";
 
 export function WebVault({ status }: { status: VaultStatus }) {
   const { key } = useWebVault();
@@ -218,6 +219,7 @@ type Filter =
   | { kind: "favorites" }
   | { kind: "trash" }
   | { kind: "archive" }
+  | { kind: "totp" }
   | { kind: "type"; type: CipherType }
   | { kind: "folder"; id: string | null }
   | { kind: "health"; which: "weak" | "reused" | "pwned" }
@@ -301,6 +303,7 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
   const emergencyOn = usePluginOn("noodtoegang");
   const sharedOn = usePluginOn("gedeelde-kluizen");
   const expiryOn = usePluginOn("verloopoverzicht");
+  const codesOn = usePluginOn("verificatiecodes");
   const { request, lock } = useWebVault();
   const qc = useQueryClient();
   const sync = useQuery({
@@ -374,6 +377,11 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
     runPwned();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runPwned is een gewone functie van deze render; autoChecked laat dit maar eens lopen
   }, [healthOn, sync.data, leaks.data, pwnedBusy]);
+  // Items met een leesbare TOTP-sleutel: ⏱ in de lijst en `t` (backlog 169).
+  const totpIds = useMemo(
+    () => new Set(items.filter((i) => i.type === 1 && i.login.totp && parseTotp(i.login.totp)).map((i) => i.id)),
+    [items],
+  );
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase();
     return items.filter((i) => {
@@ -385,6 +393,7 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
         if (!i.archivedDate) return false;
       } else if (i.archivedDate && filter.kind !== "trash" && filter.kind !== "health") return false;
       if (filter.kind === "favorites" && !i.favorite) return false;
+      if (filter.kind === "totp" && !totpIds.has(i.id)) return false;
       if (filter.kind === "type" && i.type !== filter.type) return false;
       if (filter.kind === "folder" && (i.folderId !== filter.id || i.organizationId)) return false;
       if (
@@ -402,13 +411,14 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
         s.toLowerCase().includes(q),
       );
     });
-  }, [items, filter, search, health, pwned]);
+  }, [items, filter, search, health, pwned, totpIds]);
   const selected = items.find((i) => i.id === selectedId) ?? null;
   const counts = useMemo(() => {
     const live = items.filter((i) => !i.deletedDate && !i.archivedDate);
     return {
       all: live.length,
       favorites: live.filter((i) => i.favorite).length,
+      totp: live.filter((i) => totpIds.has(i.id)).length,
       trash: items.filter((i) => i.deletedDate).length,
       archive: items.filter((i) => !i.deletedDate && i.archivedDate).length,
       type: (t: CipherType) => live.filter((i) => i.type === t).length,
@@ -416,19 +426,23 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
       org: (id: string, col: string | null) =>
         live.filter((i) => i.organizationId === id && (!col || i.collectionIds.includes(col))).length,
     };
-  }, [items]);
+  }, [items, totpIds]);
 
   const searchRef = useRef<HTMLInputElement>(null);
   const { copied: listCopied, copy: listCopy } = useCopy();
-  // Items met een leesbare TOTP-sleutel: ⏱ in de lijst en `t` (backlog 169).
-  const totpIds = useMemo(
-    () => new Set(items.filter((i) => i.type === 1 && i.login.totp && parseTotp(i.login.totp)).map((i) => i.id)),
-    [items],
-  );
   const copyTotp = async (secret: string) => {
     const code = await currentTotp(secret);
     if (code) await listCopy("Verificatiecode", code);
   };
+  // Backlog 188: in *Verificatiecodes* staat de lopende code in elke rij (niet bij master password opnieuw).
+  const codeSources = useMemo(
+    () =>
+      filter.kind === "totp"
+        ? visible.filter((i) => totpIds.has(i.id) && !i.reprompt).map((i) => ({ id: i.id, secret: i.login.totp }))
+        : [],
+    [filter.kind, visible, totpIds],
+  );
+  const liveCodes = useLiveCodes(codeSources, filter.kind === "totp");
   const dialogOpen =
     kitOpen ||
     historyOpen ||
@@ -585,6 +599,7 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
         <div className="wv-nav">
           {nav({ kind: "all" }, "Alle items", counts.all)}
           {nav({ kind: "favorites" }, "Favorieten", counts.favorites)}
+          {((codesOn && counts.totp > 0) || filter.kind === "totp") && nav({ kind: "totp" }, "Verificatiecodes", counts.totp)}
         </div>
         <div className="wv-nav">
           <div className="wv-nav-head">Soort</div>
@@ -753,6 +768,8 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
               ? "De prullenbak is leeg."
               : filter.kind === "archive"
                 ? "Het archief is leeg."
+                : filter.kind === "totp" && !search
+                ? "Geen items met een verificatiecode."
                 : filter.kind === "health"
                 ? filter.which === "pwned" && !pwned
                   ? "Nog niet gecontroleerd."
@@ -806,8 +823,10 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
                 </button>
                 {i.type === 1 &&
                   !i.deletedDate &&
-                  (i.login.username || ((i.login.password || totpIds.has(i.id)) && !i.reprompt)) && (
-                  <span className="wv-quick">
+                  (i.login.username ||
+                    ((i.login.password || totpIds.has(i.id)) && !i.reprompt) ||
+                    (filter.kind === "totp" && totpIds.has(i.id))) && (
+                  <span className={filter.kind === "totp" ? "wv-quick wv-quick-codes" : "wv-quick"}>
                     {i.login.username && (
                       <button
                         className="btn btn-ghost"
@@ -828,7 +847,7 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
                         🔑
                       </button>
                     )}
-                    {totpIds.has(i.id) && !i.reprompt && (
+                    {totpIds.has(i.id) && !i.reprompt && filter.kind !== "totp" && (
                       <button
                         className="btn btn-ghost"
                         title="Verificatiecode kopiëren (t)"
@@ -837,6 +856,13 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
                       >
                         ⏱️
                       </button>
+                    )}
+                    {filter.kind === "totp" && totpIds.has(i.id) && (
+                      <LiveCodeButton
+                        name={i.name}
+                        live={i.reprompt ? null : (liveCodes.get(i.id) ?? null)}
+                        onCopy={(code) => void listCopy("Verificatiecode", code)}
+                      />
                     )}
                   </span>
                 )}
@@ -1496,6 +1522,28 @@ function FieldRow({
   );
 }
 
+/** Lopende code in een rij van *Verificatiecodes*: klikken kopieert. `live` null = master password eerst. */
+function LiveCodeButton({ name, live, onCopy }: { name: string; live: LiveCode | null; onCopy: (code: string) => void }) {
+  if (!live) return <span className="muted small wv-code-hidden">code na master password</span>;
+  const pretty = live.code ? prettyCode(live.code) : "…";
+  return (
+    // Geen aria-label: de zichtbare code hoort in de toegankelijke naam (axe label-content-name-mismatch).
+    // De seconden zijn verborgen voor schermlezers, anders verandert de naam van de knop elke seconde.
+    <button
+      className="btn btn-ghost wv-code"
+      title="Verificatiecode kopiëren (t)"
+      disabled={!live.code}
+      onClick={() => live.code && onCopy(live.code)}
+    >
+      <span className="sr-only">Verificatiecode van {name} kopiëren: </span>
+      <span className="mono">{pretty}</span>
+      <span className={live.left <= 5 ? "wv-code-left soon" : "wv-code-left"} aria-hidden="true">
+        {live.left}s
+      </span>
+    </button>
+  );
+}
+
 function Totp({ secret, copy, copied }: { secret: string; copy: (l: string, v: string) => Promise<void>; copied: string | null }) {
   const params = useMemo(() => parseTotp(secret), [secret]);
   const [code, setCode] = useState("");
@@ -1518,7 +1566,7 @@ function Totp({ secret, copy, copied }: { secret: string; copy: (l: string, v: s
     };
   }, [params]);
   if (!params) return <FieldRow label="TOTP-sleutel" value={secret} secret mono copy={copy} copied={copied} />;
-  const pretty = code.length === 6 ? `${code.slice(0, 3)} ${code.slice(3)}` : code;
+  const pretty = prettyCode(code);
   return (
     <div className="wv-field">
       <div className="wv-field-label muted small">Verificatiecode (TOTP)</div>

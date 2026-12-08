@@ -14,6 +14,44 @@ de standaardknop; lokaal inloggen kan altijd via "Inloggen zonder Authentik". Ge
 zonder bevestiging voor een onbekende Authentik-identiteit. En standalone: elke integratie is in
 VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 
+## Ronde 19 (8/12, zelf opgesteld na ronde 18: Bitwarden-pariteit, Obsidian, LDAP, snelheid)
+
+188. [x] (#312) **Webkluis: verificatiecodes** (plugin `verificatiecodes`, standaard aan), zoals *Verificatiecodes* in de
+     Bitwarden-app op gsm: één overzicht met de lopende code van elk item met een TOTP-sleutel, de resterende
+     seconden, zoeken en kopiëren met één klik of `Enter`. Een item dat om het master password vraagt, toont
+     zijn code pas na het master password.
+189. [ ] **Systeemstatus: LDAP-login nakijken** (controle `ldap` in `doctor` en Systeemstatus): staat LDAP-login
+     aan, dan kijkt VaultX of de outpost antwoordt, of het serviceaccount kan binden en zoeken, en of Authentik
+     de outpost gezond meldt. Nooit FOUT: LET OP met wat er mis is, INFO als LDAP-login niet gebruikt wordt.
+190. [ ] **Webkluis: vlot met 5000 items**: meten hoe lang openen, zoeken en een ander filter duren met 5000
+     items (e2e met een tijdsgrens); toont de lijst dan te veel tegelijk, dan enkel wat in beeld is (virtueel
+     scrollen), met behoud van toetsenbord, selectie en schermlezer.
+191. [ ] **Notities: Obsidian Kanban-borden** (plugin `kanban`, standaard aan, vereist *Notities*): een notitie
+     met `kanban-plugin: basic` in de frontmatter toont als bord (kolommen = `## `-koppen, kaarten =
+     `- [ ]`-regels), zoals de Kanban-plugin van Obsidian. Verslepen en afvinken schrijft de markdown terug in
+     hetzelfde formaat, zodat Obsidian het bord ongewijzigd opent.
+192. [ ] **Equivalente domeinen** (plugin `domeinen`, standaard aan), zoals Bitwarden: eigen groepen domeinen
+     die bij het invullen als één site gelden (bv. `jbogaert.be` en `192.168.115.160`), te beheren in de
+     webkluis, via `GET/PUT /api/settings/domains` en de sync naar de Bitwarden-apps, en ook in de Invuller.
+193. [ ] **Links: RSS-feeds volgen** (plugin `links-rss`, standaard uit), zoals Linkwarden: per collectie een of
+     meer feeds; VaultX haalt ze elk uur op met dezelfde beveiligde fetch als het archiveren, voegt nieuwe
+     items toe als link met tag `rss` en archiveert ze zoals een gewone link.
+194. [ ] **Inloggen met apparaat, de server** (plugin `inloggen-met-apparaat`, standaard uit), zoals Bitwarden en
+     Vaultwarden: een nieuw toestel vraagt aanmelden aan, een toestel waar je al aangemeld bent keurt goed, en
+     de user key gaat versleuteld voor de publieke sleutel van het nieuwe toestel. `/api/auth-requests`,
+     aanmelden met `authRequest`, het echte antwoord op `knowndevice`, meldingen naar je andere toestellen,
+     15 minuten geldig, eenmalig, rate limits en audit.
+195. [ ] **Inloggen met apparaat, goedkeuren in de webkluis**: een aanvraag verschijnt bovenaan de webkluis met
+     toestel, IP-adres, tijd en de vingerafdrukzin (dezelfde als op het nieuwe toestel), met *Bevestigen* en
+     *Weigeren*. Docs en een e2e met een Bitwarden-client die zo inlogt.
+196. [ ] **Notities: Excalidraw-tekeningen tonen** (plugin `excalidraw`, standaard aan, vereist *Notities*):
+     `![[tekening.excalidraw]]` en `.excalidraw.md` tonen de tekening, alleen lezen: de SVG of PNG die
+     Obsidian Excalidraw meebewaart, anders een eenvoudige eigen weergave van vormen, pijlen en tekst.
+197. [ ] **Runbook: is de server overgenomen?** (`docs/runbook-server-overgenomen.md`): waaraan je het merkt,
+     wat de clients dan nog beschermt (KDF-minimum, MAC, vingerafdrukzin) en wat je doet: apparaten afmelden,
+     master password wijzigen, sleutels en tokens van de integraties vernieuwen, de audit nakijken en
+     terugzetten uit een dump.
+
 ## Ronde 18 (8/12, zelf opgesteld na ronde 17: Authentik voor de Bitwarden-apps, updates, kwaliteit)
 
 177. [x] (#300) **Bitwarden-apps: inloggen via Authentik, de server** (backlog 49; plugin `bitwarden-sso`, standaard
