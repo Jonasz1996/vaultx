@@ -34,8 +34,8 @@ De tweede: **Home Assistant: knop Inloggen met Authentik (sso_login)**, de custo
 5. VaultX kopieert de plugin naar `/root/vaultx-sso/<plugin>/`, draait
    `sh vaultx-install.sh install` (controleert elk bestand tegen `SHA256SUMS` en elk PHP-bestand
    met `php -l`, plaatst de bestanden, maakt `/usr/local/etc/authentik-sso.json` enkel aan als die
-   er nog niet is, en schrijft de hash van de bundel in `/usr/local/etc/authentik-sso.sha256`) en
-   controleert:
+   er nog niet is, en schrijft de hash van de bundel in `/usr/local/etc/authentik-sso.sha256` en
+   `SHA256SUMS` van de bundel in `/usr/local/etc/authentik-sso.sha256sums`) en controleert:
    - staat het gewone loginformulier er nog? Zo niet, dan haalt VaultX de plugin meteen weer weg
      (status *fout*, "teruggedraaid");
    - stuurt `/authentik-sso/login.php` door naar Authentik? Zo niet, dan blijft de plugin staan
@@ -73,6 +73,33 @@ Verwijderen van een toestel blijft kunnen: dat gebruikt de installer die er al s
 zelf weigert ook een bundel waarvan een bestand niet klopt met `SHA256SUMS` (exit 3, er verandert
 niets), dus ook bij een uitrol met de hand of door ClusterForge.
 
+## Gewijzigd op het toestel?
+
+`sh vaultx-install.sh status` vergelijkt elk geplaatst bestand van de plugin met
+`/usr/local/etc/authentik-sso.sha256sums`, de `SHA256SUMS` van de bundel die er geïnstalleerd werd
+(`config.json` telt niet mee: die mag je op het toestel aanpassen). In de JSON staan dan
+`"checked": true` en `"changes"`, bv.
+`[{"path": "/usr/local/www/authentik-sso/login.php", "state": "gewijzigd"}]` (of `"ontbreekt"`).
+`"checked": false` = de plugin staat er niet, of werd geplaatst door een installer van vóór deze
+controle: rol hem eenmaal opnieuw uit.
+
+VaultX weet het na elk contact met het toestel:
+
+- **Nakijken op het toestel…** (bij het toestel, SSH met wachtwoord of sleutel zoals een uitrol):
+  VaultX kopieert de bundel naar `/root/vaultx-sso/<plugin>/` en draait enkel `status`, plus de
+  controle van de loginpagina. Er wordt niets geïnstalleerd. API:
+  `POST /api/v1/sso-plugins/targets/<id>/inspect` (body: `password` of `private_key` + `passphrase`);
+- elke **uitrol** (na `install`: alles hoort te kloppen);
+- het **rapport van [`deploy/sso-plugin-install.sh`](../deploy/sso-plugin-install.sh)**: na elke actie
+  geeft het script de stand van het toestel door (zie *Bundel voor ClusterForge of met de hand*).
+
+Wat het toestel meldt, staat bij het toestel (*gewijzigd op het toestel* met de bestanden, of
+*bestanden ongewijzigd* met de datum), in de audit (`sso_plugin.inspect`, `sso_plugin.report`, met
+`changes`) en op het dashboard. Met de plugin *Meldingen (ntfy)* komt er een probleem
+*SSO-plugin gewijzigd op het toestel* (prioriteit 3) dat open blijft tot de bestanden weer kloppen
+(*Opgelost*), bv. na opnieuw uitrollen of *Van toestel halen*. De dagelijkse controle heeft geen SSH:
+ze toont en meldt wat het toestel bij het laatste contact zei.
+
 ## Het SSH-wachtwoord of de private key
 
 Je geeft het bij elke uitrol in: een wachtwoord, of een private key (OpenSSH- of PEM-formaat,
@@ -108,6 +135,13 @@ Het script haalt de bundel van dat toestel, weigert bij een andere hash of besta
 pluginmap, vervangt `/root/vaultx-sso/<plugin>/` en draait `vaultx-install.sh` (`install`, `status`
 of `uninstall`). Met `VAULTX_PLUGIN_SHA256=<hash van de bundel>` (uit het register) pin je de
 bundel zelf: een andere bundel wordt dan niet uitgerold. De API-sleutel gaat via een tijdelijk bestand naar curl, niet via de proceslijst.
+
+Daarna geeft het script de stand van het toestel door aan VaultX
+(`POST /api/v1/sso-plugins/targets/<id>/report` met de JSON van `status`): versie, bundel en
+gewijzigde bestanden. Zo kent VaultX ook een toestel dat ClusterForge uitrolt, zonder SSH. Laat
+ClusterForge bijvoorbeeld dagelijks `sh sso-plugin-install.sh <doel-id> status` draaien om
+wijzigingen op het toestel te zien. `VAULTX_REPORT=0` slaat het rapport over; lukt het niet, dan
+zegt het script dat, maar de actie zelf is gebeurd.
 Een test (`test_clusterforge_style_install_from_bundle`) installeert zo, met dezelfde afspraken
 als de SSH-uitrol: bestaande config blijft, *uninstall* laat de config staan.
 
@@ -134,6 +168,10 @@ weer goed, nieuwere versie klaar), dan:
 - stuurt VaultX een ntfy-melding per toestel, met *Opgelost* als het weer werkt (plugin
   *Meldingen (ntfy)*, [ntfy.md](ntfy.md));
 - toont het dashboard een waarschuwing zolang een plugin kapot is.
+
+Bestanden die op het toestel gewijzigd zijn, blijven een probleem tot ze weer kloppen (zie
+*Gewijzigd op het toestel?*): de controle kijkt niet via SSH, maar gebruikt wat het toestel het laatst
+meldde.
 
 Staat de plugin *SSO-plugins* uit, dan slaat de controle over.
 

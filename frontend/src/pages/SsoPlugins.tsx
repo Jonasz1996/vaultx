@@ -58,6 +58,9 @@ interface Target {
   };
   installed_version: string | null;
   installed_sha256: string | null;
+  // Backlog 124: geplaatste bestanden die niet meer kloppen met de bundel (null = nog niet nagekeken).
+  device_changes: DeviceChange[] | null;
+  device_checked_at: string | null;
   available_version: string | null;
   available_sha256: string | null;
   status: "nieuw" | "geinstalleerd" | "verouderd" | "fout" | "verwijderd";
@@ -67,6 +70,13 @@ interface Target {
   last_log: string | null;
   authentik: AuthentikHint | null;
 }
+
+interface DeviceChange {
+  path: string;
+  state: "gewijzigd" | "ontbreekt";
+}
+
+type SshAction = "install" | "uninstall" | "inspect";
 
 interface Overview {
   plugins: PluginDef[];
@@ -85,7 +95,7 @@ const KEY = ["sso-plugins"];
 
 export function SsoPluginsPage() {
   const q = useQuery({ queryKey: KEY, queryFn: () => api.get<Overview>("/api/v1/sso-plugins") });
-  const [rollout, setRollout] = useState<{ target: Target; action: "install" | "uninstall" } | null>(null);
+  const [rollout, setRollout] = useState<{ target: Target; action: SshAction } | null>(null);
   const [edit, setEdit] = useState<Target | "new" | null>(null);
   const [preset, setPreset] = useState<DetectedPlugin | null>(null);
   const [log, setLog] = useState<Target | null>(null);
@@ -222,7 +232,7 @@ export function SsoPluginsPage() {
       )}
       {rollout && <RolloutDialog {...rollout} onClose={() => setRollout(null)} />}
       <Modal title={`Logboek: ${log?.name ?? ""}`} open={log !== null} onClose={() => setLog(null)} wide>
-        <pre className="sso-log">{log?.last_log || "Nog niets uitgerold."}</pre>
+        <pre className="sso-log" tabIndex={0}>{log?.last_log || "Nog niets uitgerold."}</pre>
       </Modal>
     </>
   );
@@ -237,7 +247,7 @@ function TargetRow({
 }: {
   t: Target;
   plugin: PluginDef | undefined;
-  onRollout: (a: "install" | "uninstall") => void;
+  onRollout: (a: SshAction) => void;
   onEdit: () => void;
   onLog: () => void;
 }) {
@@ -284,6 +294,7 @@ function TargetRow({
       <td>
         <Badge tone={s.tone}>{s.label}</Badge>
         {t.last_error && <div className="small save-error">{t.last_error}</div>}
+        {!extern && <DeviceChanges t={t} />}
       </td>
       <td className="small">
         {t.installed_version ?? "—"}
@@ -317,6 +328,11 @@ function TargetRow({
           <button className="btn" onClick={() => check.mutate()} disabled={check.isPending}>
             {check.isPending ? "Controleren…" : "Controleren"}
           </button>
+          {!extern && t.status !== "nieuw" && (
+            <button className="btn btn-ghost" onClick={() => onRollout("inspect")}>
+              Nakijken op het toestel…
+            </button>
+          )}
           <button className="btn btn-ghost" onClick={onEdit}>
             Instellingen
           </button>
@@ -341,6 +357,30 @@ function TargetRow({
         {(check.error || remove.error) && <ErrorBox error={check.error ?? remove.error} />}
       </td>
     </tr>
+  );
+}
+
+/** Wat het toestel bij het laatste contact (Nakijken via SSH, een uitrol of het rapport van
+ * deploy/sso-plugin-install.sh) zei over de bestanden van de plugin. */
+function DeviceChanges({ t }: { t: Pick<Target, "device_changes" | "device_checked_at"> }) {
+  if (!t.device_changes) return null;
+  if (t.device_changes.length === 0) {
+    return <div className="muted small">bestanden ongewijzigd ({formatDate(t.device_checked_at)})</div>;
+  }
+  return (
+    <div className="small sso-device-changes">
+      <Badge tone="warn">gewijzigd op het toestel</Badge>
+      <ul aria-label="Gewijzigd op het toestel">
+        {t.device_changes.map((c) => (
+          <li key={c.path}>
+            <code>{c.path}</code> {c.state}
+          </li>
+        ))}
+      </ul>
+      <span className="muted">
+        nagekeken {formatDate(t.device_checked_at)}; opnieuw uitrollen zet de bundel terug
+      </span>
+    </div>
   );
 }
 
@@ -554,7 +594,7 @@ interface RolloutResult {
   target: Target;
 }
 
-function RolloutDialog({ target, action, onClose }: { target: Target; action: "install" | "uninstall"; onClose: () => void }) {
+function RolloutDialog({ target, action, onClose }: { target: Target; action: SshAction; onClose: () => void }) {
   const qc = useQueryClient();
   const [method, setMethod] = useState<"password" | "key">("password");
   const [password, setPassword] = useState("");
@@ -577,12 +617,15 @@ function RolloutDialog({ target, action, onClose }: { target: Target; action: "i
     },
   });
   const run = useMutation({
-    mutationFn: () =>
-      api.post<RolloutResult>(`/api/v1/sso-plugins/targets/${target.id}/rollout`, {
+    mutationFn: () => {
+      const login = method === "password" ? { password } : { private_key: privateKey, passphrase: passphrase || null };
+      if (action === "inspect") return api.post<RolloutResult>(`/api/v1/sso-plugins/targets/${target.id}/inspect`, login);
+      return api.post<RolloutResult>(`/api/v1/sso-plugins/targets/${target.id}/rollout`, {
         action,
-        ...(method === "password" ? { password } : { private_key: privateKey, passphrase: passphrase || null }),
+        ...login,
         breakglass_confirmed: breakglass,
-      }),
+      });
+    },
     onSettled: () => {
       setPassword("");
       setPrivateKey("");
@@ -591,10 +634,22 @@ function RolloutDialog({ target, action, onClose }: { target: Target; action: "i
     },
   });
   const a = target.authentik;
-  const title = action === "install" ? `Uitrollen naar ${target.name}` : `Van ${target.name} halen`;
+  const title =
+    action === "install"
+      ? `Uitrollen naar ${target.name}`
+      : action === "inspect"
+        ? `Nakijken op ${target.name}`
+        : `Van ${target.name} halen`;
   return (
     <Modal title={title} open onClose={onClose} wide>
       <div className="sso-rollout">
+        {action === "inspect" && (
+          <p className="small">
+            VaultX kopieert de bundel naar <code>/root/vaultx-sso/</code> en draait{" "}
+            <code>vaultx-install.sh status</code>: welke versie en bundel er staat en welke bestanden van de plugin niet
+            meer kloppen met de bundel. Er wordt niets geïnstalleerd.
+          </p>
+        )}
         <section>
           <h3>1. Host key</h3>
           {fp ? (
@@ -671,7 +726,7 @@ function RolloutDialog({ target, action, onClose }: { target: Target; action: "i
                 onChange={(e) => setPassword(e.target.value)}
                 required
               />
-              <small className="muted">Enkel voor deze uitrol; VaultX bewaart het nergens.</small>
+              <small className="muted">Enkel voor deze aanvraag; VaultX bewaart het nergens.</small>
             </label>
           ) : (
             <>
@@ -688,7 +743,7 @@ function RolloutDialog({ target, action, onClose }: { target: Target; action: "i
                   required
                 />
                 <small className="muted">
-                  Plak de sleutel (OpenSSH- of PEM-formaat). Enkel voor deze uitrol; VaultX bewaart hem nergens.
+                  Plak de sleutel (OpenSSH- of PEM-formaat). Enkel voor deze aanvraag; VaultX bewaart hem nergens.
                 </small>
               </label>
               <label className="field">
@@ -705,7 +760,13 @@ function RolloutDialog({ target, action, onClose }: { target: Target; action: "i
           )}
           <div className="row">
             <button className="btn btn-primary" disabled={!fp || !(method === "password" ? password : privateKey.trim()) || run.isPending}>
-              {run.isPending ? "Bezig…" : action === "install" ? "Uitrollen" : "Van toestel halen"}
+              {run.isPending
+                ? "Bezig…"
+                : action === "install"
+                  ? "Uitrollen"
+                  : action === "inspect"
+                    ? "Nakijken"
+                    : "Van toestel halen"}
             </button>
           </div>
         </form>
@@ -720,7 +781,17 @@ function RolloutDialog({ target, action, onClose }: { target: Target; action: "i
               )}{" "}
               {run.data.error ?? run.data.target.last_error ?? ""}
             </p>
-            <pre className="sso-log">{run.data.target.last_log}</pre>
+            {action === "inspect" && run.data.ok && (
+              <DeviceChanges t={run.data.target} />
+            )}
+            {action === "inspect" && run.data.ok && !run.data.target.device_changes && (
+              <p className="muted small">
+                {run.data.target.installed_version
+                  ? "Niet na te kijken: de plugin staat er van vóór deze VaultX. Rol hem eenmaal opnieuw uit."
+                  : "De plugin staat niet op het toestel."}
+              </p>
+            )}
+            <pre className="sso-log" tabIndex={0}>{run.data.target.last_log}</pre>
           </section>
         )}
       </div>

@@ -21,6 +21,7 @@ from app.models import AuditLog, SsoPluginTarget
 from app.services import sso_plugins as sp
 
 PASSWORD = "geheim-ssh-wachtwoord-1234"
+DEPLOY_SCRIPT = Path(__file__).resolve().parents[2] / "deploy" / "sso-plugin-install.sh"
 PASSPHRASE = "geheime-passphrase-5678"
 CLIENT_KEY = asyncssh.generate_private_key("ssh-ed25519")
 CLIENT_KEY_PEM = CLIENT_KEY.export_private_key("openssh", PASSPHRASE).decode()
@@ -232,6 +233,7 @@ async def test_rollout_over_ssh_installs_checks_and_uninstalls(admin, ssh_box, m
     assert r.json()["target"]["installed_sha256"] is None
     assert not (fs / "usr/local/www/authentik-sso").exists()
     assert not (fs / "usr/local/etc/authentik-sso.sha256").exists()
+    assert not (fs / "usr/local/etc/authentik-sso.sha256sums").exists()
     assert (fs / "usr/local/etc/authentik-sso.json").exists()  # config blijft staan
 
     # Het wachtwoord staat nergens: niet in de database, niet in de audit, niet in het logboek.
@@ -430,6 +432,208 @@ async def test_daily_check_notices_breakage_and_recovery(admin, ssh_box, monkeyp
         assert len((await db.execute(q)).all()) == 2
 
 
+async def test_inspect_over_ssh_finds_files_changed_on_the_device(admin, ssh_box, monkeypatch, ntfy_box):
+    """Backlog 124: *Nakijken* via SSH vergelijkt de geplaatste bestanden met de geïnstalleerde
+    bundel, zonder iets te installeren. Gewijzigd op het toestel staat bij het toestel, in de audit,
+    op het dashboard en als ntfy-probleem tot opnieuw uitrollen het oplost."""
+    from app.core.config import get_settings
+    from app.services import ntfy
+
+    monkeypatch.setattr(sp, "HTTP_TRANSPORT", _web())
+    plugin = sp.get_plugin("opnsense-authentik")
+    t = await _create(admin, ssh_box["port"])
+    tid = t["id"]
+    assert t["device_changes"] is None and t["device_checked_at"] is None
+    assert (await _confirm(admin, tid, ssh_box["host_key"])).status_code == 200
+    rollout = {"password": PASSWORD, "breakglass_confirmed": True}
+    r = await admin.post(f"/api/v1/sso-plugins/targets/{tid}/rollout", json=rollout, headers=_h(admin))
+    assert r.json()["ok"], r.json()
+    assert r.json()["target"]["device_changes"] == [] and r.json()["target"]["device_checked_at"]
+    fs: Path = ssh_box["fs"]
+    assert (fs / "usr/local/etc/authentik-sso.sha256sums").read_bytes() == sp.sums(plugin)
+
+    # Iemand past login.php aan op de firewall en wist de include.
+    login = fs / "usr/local/www/authentik-sso/login.php"
+    original = login.read_bytes()
+    login.write_bytes(original + b"\n// met de hand\n")
+    (fs / "usr/local/etc/inc/authentik_sso.inc").unlink()
+
+    inspect = f"/api/v1/sso-plugins/targets/{tid}/inspect"
+    r = await admin.post(inspect, json={"password": "fout"}, headers=_h(admin))
+    assert r.status_code == 200 and not r.json()["ok"] and "geweigerd" in r.json()["error"]
+    assert r.json()["target"]["device_changes"] == []  # niets veranderd
+    assert (await admin.post(inspect, json={}, headers=_h(admin))).status_code == 422
+
+    r = await admin.post(inspect, json={"password": PASSWORD}, headers=_h(admin))
+    body = r.json()
+    assert r.status_code == 200 and body["ok"], body
+    assert body["target"]["device_changes"] == [
+        {"path": "/usr/local/etc/inc/authentik_sso.inc", "state": "ontbreekt"},
+        {"path": "/usr/local/www/authentik-sso/login.php", "state": "gewijzigd"},
+    ]
+    assert body["target"]["status"] == "geinstalleerd"
+    assert body["target"]["installed_sha256"] == sp.bundle_sha256(plugin)
+    assert (
+        "Gewijzigd op het toestel: /usr/local/etc/inc/authentik_sso.inc (ontbreekt)"
+        in body["target"]["last_log"]
+    )
+    # Nakijken installeert niets.
+    assert login.read_bytes() != original
+    assert not (fs / "usr/local/etc/inc/authentik_sso.inc").exists()
+    assert not any("install.sh install" in c for c in ssh_box["commands"][-3:])
+    await ntfy.drain()
+    sent = ntfy_box.sent
+    assert sent[-1]["title"] == "SSO-plugin gewijzigd op het toestel: Firewall"
+    assert sent[-1]["priority"] == 3 and sent[-1]["click"].endswith("/sso/plugins")
+    assert "/usr/local/www/authentik-sso/login.php (gewijzigd)" in sent[-1]["message"]
+    warnings = (await admin.get("/api/v1/dashboard")).json()["warnings"]
+    assert any(w["message"].startswith("SSO-plugin gewijzigd op het toestel: Firewall") for w in warnings)
+
+    # De dagelijkse controle (zonder SSH) houdt het probleem open zonder opnieuw te melden.
+    n = len(sent)
+    assert await sp.scheduled_round(get_settings()) == []
+    assert len(sent) == n
+
+    # Opnieuw uitrollen zet de bundel terug: Opgelost, waarschuwing weg.
+    r = await admin.post(f"/api/v1/sso-plugins/targets/{tid}/rollout", json=rollout, headers=_h(admin))
+    assert r.json()["ok"] and r.json()["target"]["device_changes"] == []
+    assert login.read_bytes() == original
+    await ntfy.drain()
+    assert sent[-1]["title"] == "Opgelost: SSO-plugin gewijzigd op het toestel: Firewall"
+    assert "kloppen weer met de bundel" in sent[-1]["message"]
+    warnings = (await admin.get("/api/v1/dashboard")).json()["warnings"]
+    assert not any("gewijzigd op het toestel" in w["message"] for w in warnings)
+
+    # Audit: wie nakeek en wat er gewijzigd was; het wachtwoord staat nergens.
+    async with get_sessionmaker()() as db:
+        q = select(AuditLog).where(AuditLog.action == "sso_plugin.inspect").order_by(AuditLog.occurred_at)
+        rows = (await db.execute(q)).scalars().all()
+        assert [a.outcome for a in rows] == ["failure", "success"]
+        assert [c["state"] for c in rows[-1].details["changes"]] == ["ontbreekt", "gewijzigd"]
+        assert all(PASSWORD not in str(a.details) for a in rows)
+    assert all(PASSWORD not in c for c in ssh_box["commands"])
+
+    # Geplaatst door een installer zonder SHA256SUMS van de bundel (vóór backlog 124): onbekend.
+    (fs / "usr/local/etc/authentik-sso.sha256sums").unlink()
+    r = await admin.post(inspect, json={"password": PASSWORD}, headers=_h(admin))
+    assert r.json()["ok"] and r.json()["target"]["device_changes"] is None
+    assert "rol de plugin eenmaal opnieuw uit" in r.json()["target"]["last_log"]
+
+
+async def test_deploy_script_reports_device_status(admin, make_client, tmp_path):
+    """Backlog 124: deploy/sso-plugin-install.sh geeft na elke actie de stand van het toestel door
+    (POST .../report met de API-sleutel), ook gewijzigde bestanden: zo weet VaultX het zonder SSH."""
+    import json
+    import subprocess
+    import threading
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    plugin = sp.get_plugin("opnsense-authentik")
+    token = (await admin.post_json("/api/v1/me/api-keys", {"name": "ClusterForge"})).json()["token"]
+    target = await _create(admin, 22)
+    tid = target["id"]
+    anon = await make_client()
+    auth = {"Authorization": f"Bearer {token}"}
+    r = await anon.get(f"/api/v1/sso-plugins/targets/{tid}/bundle", headers=auth)
+    bundle, sha = r.content, r.headers["x-vaultx-bundle-sha256"]
+    reports: list[tuple[str, dict, str]] = []
+
+    class Handler(BaseHTTPRequestHandler):
+        """Speelt VaultX voor het script: bundel uitdelen en het rapport opvangen."""
+
+        def log_message(self, *args) -> None:
+            pass
+
+        def do_GET(self) -> None:
+            ok = self.headers.get("Authorization") == f"Bearer {token}"
+            self.send_response(200 if ok else 401)
+            self.send_header("X-VaultX-Bundle-SHA256", sha)
+            self.send_header("Content-Length", str(len(bundle)))
+            self.end_headers()
+            self.wfile.write(bundle)
+
+        def do_POST(self) -> None:
+            data = self.rfile.read(int(self.headers["Content-Length"]))
+            reports.append((self.path, json.loads(data), self.headers.get("Authorization", "")))
+            self.send_response(200)
+            self.send_header("Content-Length", "2")
+            self.end_headers()
+            self.wfile.write(b"{}")
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    script = DEPLOY_SCRIPT
+    fs = tmp_path / "fs"
+    env = {
+        **{k: v for k, v in os.environ.items() if not k.startswith("VAULTX_")},
+        "PREFIX": str(fs),
+        "VAULTX_SSO_DIR": str(tmp_path / "vaultx-sso"),
+        "VAULTX_URL": f"http://127.0.0.1:{server.server_port}/",
+        "VAULTX_API_KEY": token,
+        "NO_PROXY": "127.0.0.1",
+        "no_proxy": "127.0.0.1",
+    }
+
+    def run(action: str, **extra: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            ["sh", str(script), tid, action],
+            env={**env, **extra},
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+
+    report_url = f"/api/v1/sso-plugins/targets/{tid}/report"
+    try:
+        out = run("install")
+        assert out.returncode == 0, out.stderr
+        assert "stand doorgegeven aan VaultX" in out.stderr
+        path, status, authz = reports[-1]
+        assert path == report_url and authz == f"Bearer {token}"
+        assert status["installed"] and status["checked"] and status["changes"] == []
+        assert token not in "".join(p.name for p in tmp_path.rglob("*"))
+        assert not list(tmp_path.rglob("curl.cfg"))  # de sleutel blijft niet achter
+
+        r = await anon.post(report_url, json=status, headers=auth)
+        assert r.status_code == 200, r.text
+        assert r.json()["status"] == "geinstalleerd" and r.json()["installed_version"] == plugin.version
+        assert r.json()["installed_sha256"] == sp.bundle_sha256(plugin)
+        assert r.json()["device_changes"] == [] and r.json()["device_checked_at"]
+
+        # Met de hand aangepast; ClusterForge draait bv. dagelijks `status`.
+        (fs / "usr/local/www/authentik-sso/callback.php").write_text("<?php // anders")
+        out = run("status")
+        assert out.returncode == 0 and '"state": "gewijzigd"' in out.stdout
+        status = reports[-1][1]
+        assert status["changes"] == [
+            {"path": "/usr/local/www/authentik-sso/callback.php", "state": "gewijzigd"}
+        ]
+        r = await anon.post(report_url, json=status, headers=auth)
+        assert r.json()["device_changes"] == status["changes"]
+
+        # Enkel bestanden van deze plugin, en enkel met een sleutel.
+        bad = {**status, "changes": [{"path": "/etc/rc.conf", "state": "gewijzigd"}]}
+        assert (await anon.post(report_url, json=bad, headers=auth)).status_code == 422
+        assert (await anon.post(report_url, json=status)).status_code == 401
+        n = len(reports)
+        assert run("status", VAULTX_REPORT="0").returncode == 0 and len(reports) == n
+
+        # Van het toestel gehaald: verwijderd, niets meer na te kijken.
+        assert run("uninstall").returncode == 0
+        status = reports[-1][1]
+        assert status["installed"] is False and status["checked"] is False
+        r = await anon.post(report_url, json=status, headers=auth)
+        assert r.json()["status"] == "verwijderd" and r.json()["device_changes"] is None
+    finally:
+        server.shutdown()
+    async with get_sessionmaker()() as db:
+        q = select(AuditLog).where(AuditLog.action == "sso_plugin.report").order_by(AuditLog.occurred_at)
+        rows = (await db.execute(q)).scalars().all()
+        assert [bool(a.details["changes"]) for a in rows] == [False, True, False]
+        assert all(token not in str(a.details) for a in rows)
+
+
 async def test_clusterforge_style_install_from_bundle(admin, make_client, tmp_path):
     """Backlog 98: de bundel van een toestel uitpakken en installeren zoals ClusterForge zou doen
     (deploy/sso-plugin-install.sh), zonder SSH vanuit VaultX."""
@@ -487,6 +691,8 @@ def _install_like_clusterforge(target_id: str, content: bytes, sha: str, tmp_pat
         "version": plugin.version,
         "bundle": plugin.version,
         "sha256": sp.bundle_sha256(plugin),
+        "checked": True,
+        "changes": [],
     }
     cfg = json.loads((fs / "usr/local/etc/authentik-sso.json").read_text())
     assert cfg["client_id"] == "opnsense-fw2"

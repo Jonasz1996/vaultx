@@ -684,6 +684,7 @@ async def rollout(
                 target.status = "fout"
                 target.installed_version = None
                 target.installed_sha256 = None
+                target.device_changes = None
                 target.last_error = "Na de installatie was het gewone loginformulier weg; teruggedraaid"
             else:
                 target.installed_version = status.get("version") or plugin.version
@@ -691,6 +692,13 @@ async def rollout(
                 if device and device != expected:
                     log.add(f"LET OP: het toestel meldt bundel sha256 {device}, VaultX stuurde {expected}")
                 target.installed_sha256 = device if re.fullmatch(r"[0-9a-f]{64}", device) else expected
+                target.device_changes = device_changes(plugin, status)
+                target.device_checked_at = datetime.now(UTC)
+                if target.device_changes:
+                    log.add(
+                        "LET OP: na de installatie wijken bestanden af: "
+                        + changes_text(target.device_changes)
+                    )
                 target.status = "geinstalleerd" if web["sso_redirect"] else "fout"
                 target.last_error = (
                     None
@@ -702,6 +710,8 @@ async def rollout(
         else:
             target.installed_version = None
             target.installed_sha256 = None
+            target.device_changes = None
+            target.device_checked_at = None
             target.status = "verwijderd"
             target.last_error = None
             ok = True
@@ -769,6 +779,137 @@ async def check(target: Any, plugin: PluginDef) -> dict[str, Any]:
     return web
 
 
+# ---------------------------------------------------------------- wijzigingen op het toestel (backlog 124)
+
+CHANGE_STATES = ("gewijzigd", "ontbreekt")
+
+
+def plugin_dests(plugin: PluginDef) -> list[str]:
+    """Waar de bestanden van de plugin op het toestel staan (``files[].dest`` in plugin.json)."""
+    return [str(f["dest"]) for f in plugin.manifest.get("files", []) if isinstance(f, dict) and f.get("dest")]
+
+
+def device_changes(plugin: PluginDef, status: dict[str, Any]) -> list[dict[str, str]] | None:
+    """Wat ``vaultx-install.sh status`` als gewijzigd meldt: None als het toestel het niet kon nakijken
+    (``checked`` niet true: de plugin staat er niet via deze installer, of een installer van vóór
+    backlog 124 plaatste hem), anders [{path, state}] met enkel bestanden van deze plugin."""
+    if status.get("checked") is not True:
+        return None
+    dests = plugin_dests(plugin)
+    found: dict[str, str] = {}
+    for c in status.get("changes") or []:
+        if isinstance(c, dict) and c.get("path") in dests and c.get("state") in CHANGE_STATES:
+            found[str(c["path"])] = str(c["state"])
+    return [{"path": d, "state": found[d]} for d in dests if d in found]
+
+
+def changes_text(changes: list[dict[str, str]]) -> str:
+    return ", ".join(f"{c['path']} ({c['state']})" for c in changes)
+
+
+def apply_device_status(target: Any, plugin: PluginDef, status: dict[str, Any]) -> None:
+    """De stand die het toestel zelf meldt (``status`` via SSH, of het rapport van
+    deploy/sso-plugin-install.sh): versie, bundel en gewijzigde bestanden. Zonder plugin op het toestel
+    wordt een uitgerold doel *verwijderd*. De loginpagina controleert :func:`check` apart."""
+    version = str(status.get("version") or "")[:32]
+    sha = str(status.get("sha256") or "")
+    if version or status.get("installed") is True:
+        # Zonder versie: met de hand of met een andere installer geplaatst.
+        target.installed_version = version or target.installed_version or "onbekend"
+        target.installed_sha256 = sha if re.fullmatch(r"[0-9a-f]{64}", sha) else None
+        if target.status in ("nieuw", "verwijderd"):
+            target.status, target.last_error = "geinstalleerd", None
+    else:
+        target.installed_version = None
+        target.installed_sha256 = None
+        if target.status != "nieuw":
+            target.status, target.last_error = "verwijderd", None
+    target.device_changes = device_changes(plugin, status)
+    target.device_checked_at = datetime.now(UTC)
+
+
+async def inspect(
+    target: Any,
+    plugin: PluginDef,
+    settings: Settings,
+    login: SshLogin | str,
+    *,
+    connector: Any = None,
+) -> dict[str, Any]:
+    """Via SSH nakijken wat er op het toestel staat, zonder iets te installeren: VaultX kopieert de
+    bundel opnieuw naar /root/vaultx-sso/<key>/ (zoals een uitrol, zodat ``status`` van de huidige
+    installer komt) en draait ``vaultx-install.sh status``. Daarna de loginpagina zoals
+    *Controleren*. Past ``target`` aan; de caller commit en schrijft de audit."""
+    refuse_extern(plugin, "nakijken via SSH")
+    if not target.host_key:
+        raise InvalidOperationError("Bevestig eerst de host key van het toestel")
+    log = Log()
+    remote: Remote | None = None
+    try:
+        who = f"{target.ssh_user}@{target.host}:{target.ssh_port}"
+        log.add(f"Nakijken: SSH naar {who} ({fingerprint(target.host_key)})")
+        remote = await (connector or connect)(
+            target.host, target.ssh_port, target.ssh_user, login, target.host_key
+        )
+        cfg = config_json(plugin, clean_settings(plugin, target.settings or {}, settings))
+        await upload(remote, plugin, cfg, log)
+        code, out = await run_installer(remote, plugin, "status", log)
+        status = _parse_status(out) if code == 0 else {}
+        if not status:
+            raise UpstreamError("De installer gaf geen status (zie logboek); er is niets veranderd")
+        apply_device_status(target, plugin, status)
+        if target.device_changes:
+            log.add("Gewijzigd op het toestel: " + changes_text(target.device_changes))
+        elif target.device_changes == []:
+            log.add("Bestanden van de plugin: ongewijzigd (kloppen met de geïnstalleerde bundel)")
+        elif target.installed_version:
+            log.add("Bestanden niet na te kijken: rol de plugin eenmaal opnieuw uit met deze VaultX")
+        else:
+            log.add("De plugin staat niet op het toestel")
+        web = await check(target, plugin)
+        log.add(
+            "Controle: gewone login "
+            + ("aanwezig" if web.get("local_login") else "NIET gevonden")
+            + ", SSO-knop "
+            + ("stuurt door naar Authentik" if web.get("sso_redirect") else "werkt niet")
+            + (f" ({web['error']})" if web.get("error") else "")
+        )
+        return {"ok": True, "status": status, "web": web, "changes": target.device_changes}
+    except (UpstreamError, InvalidOperationError) as exc:
+        log.add(f"FOUT: {exc}")
+        raise
+    finally:
+        target.last_log = log.text()
+        if remote is not None:
+            with contextlib.suppress(Exception):
+                await remote.close()
+
+
+async def notify_changes(
+    settings: Settings, target_id: Any, name: str, host: str, changes: list | None
+) -> None:
+    """ntfy (plugin): een probleem zolang bestanden van de plugin op het toestel afwijken van de
+    bundel, *Opgelost* als ze weer kloppen of de plugin weg is. Gooit nooit."""
+    from app.services import ntfy
+
+    key = f"sso-plugin-toestel:{target_id}"
+    if changes:
+        await ntfy.problem(
+            settings,
+            key,
+            f"SSO-plugin gewijzigd op het toestel: {name}",
+            f"{name} ({host}): {changes_text(changes)}.\n"
+            "Iets of iemand paste de plugin op het toestel aan. Opnieuw uitrollen zet de bundel terug; "
+            "de gewone login van het toestel blijft werken.",
+            priority=ntfy.WAARSCHUWING,
+            click="/sso/plugins",
+        )
+    else:
+        await ntfy.resolved(
+            settings, key, f"{name} ({host}): de bestanden kloppen weer met de bundel.", click="/sso/plugins"
+        )
+
+
 # ---------------------------------------------------------------- dagelijkse controle (backlog 88)
 
 CHECK_LOCK_KEY = 7_302_413  # pg_advisory_xact_lock: één node controleert per ronde
@@ -804,6 +945,7 @@ async def scheduled_round(settings: Settings) -> list[dict[str, Any]] | None:
         targets = (await db.scalars(select(SsoPluginTarget).where(SsoPluginTarget.status.in_(CHECKED)))).all()
         known = registry()
         states: list[tuple[str, str, str, str, str | None, str | None]] = []
+        drift: list[tuple[str, str, str, list | None]] = []
         for t in targets:
             plugin = known.get(t.plugin_key)
             if plugin is None:
@@ -816,6 +958,7 @@ async def scheduled_round(settings: Settings) -> list[dict[str, Any]] | None:
                 continue
             newer = plugin.version if t.status == "verouderd" and before != "verouderd" else None
             states.append((str(t.id), t.name, t.host, t.status, t.last_error, newer))
+            drift.append((str(t.id), t.name, t.host, t.device_changes))
             if t.status != before:
                 change = {
                     "name": t.name,
@@ -862,6 +1005,11 @@ async def scheduled_round(settings: Settings) -> list[dict[str, Any]] | None:
                 tags=("arrow_up",),
                 click="/sso/plugins",
             )
+    # Backlog 124: zonder SSH ziet de ronde enkel wat het toestel bij het laatste contact meldde
+    # (Nakijken via SSH of het rapport van deploy/sso-plugin-install.sh); dat blijft een probleem tot
+    # de bestanden weer kloppen.
+    for target_id, name, host, found in drift:
+        await notify_changes(settings, target_id, name, host, found)
     return changes
 
 

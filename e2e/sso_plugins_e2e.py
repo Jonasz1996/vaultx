@@ -307,6 +307,47 @@ def main() -> None:
             row.get_by_role("button", name="Controleren").click()
             expect(row).to_contain_text("geïnstalleerd", timeout=30_000)
 
+            step("Nakijken op het toestel: met de hand gewijzigd bestand, daarna weer in orde")
+            # Backlog 124: status van de installer vergelijkt de geplaatste bestanden met de bundel.
+            login_php = box.fs / "usr/local/www/authentik-sso/login.php"
+            original = login_php.read_bytes()
+            login_php.write_bytes(original + b"\n// met de hand\n")
+
+            def nakijken() -> None:
+                row.get_by_role("button", name="Nakijken op het toestel…").click()
+                dialog = page.get_by_role("dialog")
+                expect(dialog).to_contain_text("Er wordt niets geïnstalleerd")
+                dialog.get_by_role("radio", name="Private key").check()
+                dialog.get_by_label("Private key voor root@127.0.0.1").fill(
+                    CLIENT_KEY.export_private_key("openssh", PASSPHRASE).decode()
+                )
+                dialog.get_by_label("Passphrase (als de sleutel versleuteld is)").fill(
+                    PASSPHRASE
+                )
+                expect(dialog.get_by_role("checkbox")).to_have_count(0)
+                dialog.get_by_role("button", name="Nakijken", exact=True).click()
+                expect(dialog.get_by_text("gelukt", exact=True)).to_be_visible(
+                    timeout=60_000
+                )
+
+            nakijken()
+            dialog = page.get_by_role("dialog")
+            changes = dialog.get_by_role("list", name="Gewijzigd op het toestel")
+            expect(changes).to_contain_text("/usr/local/www/authentik-sso/login.php gewijzigd")
+            problems = a11y_problems(page, "/sso-plugins (nakijken)")
+            assert not problems, "\n".join(problems)
+            if shots:
+                page.screenshot(path=str(shots / "02-nakijken.png"), full_page=True)
+            page.keyboard.press("Escape")
+            expect(row).to_contain_text("gewijzigd op het toestel")
+            expect(row).to_contain_text("/usr/local/www/authentik-sso/login.php")
+            assert login_php.read_bytes() != original  # nakijken installeert niets
+            login_php.write_bytes(original)
+            nakijken()
+            page.keyboard.press("Escape")
+            expect(row).to_contain_text("bestanden ongewijzigd")
+            expect(row).not_to_contain_text("gewijzigd op het toestel")
+
             step("Logboek en van het toestel halen")
             row.get_by_role("button", name="Logboek").click()
             expect(page.get_by_role("dialog")).to_contain_text(
@@ -365,11 +406,12 @@ def main() -> None:
             expect(page.get_by_role("dialog")).to_contain_text("integratie geladen")
             page.keyboard.press("Escape")
             if shots:
-                page.screenshot(path=str(shots / "02-home-assistant.png"), full_page=True)
+                page.screenshot(path=str(shots / "03-home-assistant.png"), full_page=True)
             assert not errors, "\n".join(errors)
             browser.close()
         print(
-            "==> OK: SSO-plugin toegevoegd, uitgerold met een private key, gecontroleerd en verwijderd; "
+            "==> OK: SSO-plugin toegevoegd, uitgerold met een private key, gecontroleerd, op het toestel "
+            "nagekeken (gewijzigd bestand gezien) en verwijderd; "
             "Home Assistant geregistreerd en gecontroleerd"
         )
     finally:

@@ -15,6 +15,11 @@
 # VAULTX_PLUGIN_SHA256=<hash> pint de bundel zelf (SHA-256 van SHA256SUMS, zoals in het register van
 # VaultX en in X-VaultX-Plugin-SHA256): een andere bundel wordt dan niet uitgerold. De installer
 # controleert daarna elk bestand tegen SHA256SUMS.
+#
+# Daarna geeft het script de stand van het toestel door aan VaultX (POST .../targets/<doel-id>/report:
+# versie, bundel en welke geplaatste bestanden niet meer kloppen met de bundel), zodat VaultX dat ook
+# zonder SSH toont en meldt. Bv. dagelijks `... status` vanuit ClusterForge. VAULTX_REPORT=0 = niet
+# doorgeven; offline (VAULTX_BUNDLE_FILE) nooit.
 set -eu
 TARGET=${1:?gebruik: sh sso-plugin-install.sh <doel-id> [install|status|uninstall]}
 ACTION=${2:-install}
@@ -84,3 +89,16 @@ mv "$DEST/$KEY.nieuw" "$DEST/$KEY"
 cd "$DEST/$KEY"
 # Geen exec: dan ruimt de trap $TMP op (ook als de installer faalt, door set -e).
 sh ./vaultx-install.sh "$ACTION"
+
+if [ -z "${VAULTX_BUNDLE_FILE:-}" ] && [ "${VAULTX_REPORT:-1}" != 0 ]; then
+    sh ./vaultx-install.sh status > "$TMP/status.json"
+    printf 'header = "Authorization: Bearer %s"\n' "$VAULTX_API_KEY" > "$TMP/curl.cfg"
+    if curl -fsS -K "$TMP/curl.cfg" -H "Content-Type: application/json" --data-binary "@$TMP/status.json" \
+        -o /dev/null "${VAULTX_URL%/}/api/v1/sso-plugins/targets/$TARGET/report"; then
+        echo "stand doorgegeven aan VaultX" >&2
+    else
+        # De uitrol zelf is gebeurd; enkel VaultX weet het nog niet.
+        echo "stand doorgeven aan VaultX mislukt (de actie zelf is wel uitgevoerd)" >&2
+    fi
+    rm -f "$TMP/curl.cfg"
+fi
