@@ -391,6 +391,20 @@ def shared_vault(
     bw.json("edit", "item", got["id"], bw.encode(got))
     bob_bw.run("sync", "--force")
     assert bob_bw.json("get", "item", created["id"])["login"]["password"] == "gedeeld-2"
+
+    step("Gedeelde kluis: beheerder exporteert alles (bw export --organizationid), een lid niet")
+    export_file = Path(appdata) / "org-export.json"
+    bw.run("export", "--organizationid", org["id"], "--format", "json", "--output", str(export_file))
+    exported = json.loads(export_file.read_text())
+    assert sorted(i["name"] for i in exported["items"]) == ["nas admin", "pve root"], exported
+    assert sorted(c["name"] for c in exported["collections"]) == ["Algemeen", "Servers"], exported
+    pve = next(i for i in exported["items"] if i["name"] == "pve root")
+    assert pve["login"]["password"] == "gedeeld-2" and pve["collectionIds"] == [servers], pve
+    bob_export = str(Path(bob_dir) / "org-export.json")
+    denied = bob_bw.run(
+        "export", "--organizationid", org["id"], "--format", "json", "--output", bob_export, check=False
+    )
+    assert denied.returncode != 0 and not Path(bob_export).exists(), "een lid exporteerde de gedeelde kluis"
     bob_bw.run("logout", check=False)
 
 

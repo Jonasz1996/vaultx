@@ -253,6 +253,10 @@ quotum voor bijlagen (`VAULTX_VAULT_ATTACHMENT_STORAGE_MB`) geldt per gedeelde k
 werkt dit zoals bij Bitwarden (`bw move`, `bw create item --organizationid`,
 `bw create attachment`).
 
+**Exporteren.** Eigenaars en beheerders exporteren de hele gedeelde kluis vanuit de Bitwarden-apps
+(*Exporteren*, kies de organisatie) of met `bw export --organizationid <id>`. Een gewoon lid kan
+dat niet, zoals bij Bitwarden. De export staat in de activiteit.
+
 **Activiteit.** Beheerders zien onderaan in *beheren* wie wat deed in de gedeelde kluis: items
 maken, wijzigen, delen, in de prullenbak zetten of verwijderen, bijlagen, collecties en
 bevestigde leden. Het auditlog van VaultX bewaart enkel ids; je browser zet er de ontsleutelde
@@ -690,7 +694,13 @@ de samenvatting van de run een link om de PR zelf te openen.
 `/identity/accounts/prelogin/password` (en het oude `/prelogin`),
 `/identity/connect/token` (`password`, `refresh_token`, `client_credentials` en `send_access`),
 `/api/config`, `/api/sync`, `/api/accounts/profile`, `/api/accounts/revision-date`,
-`/api/accounts/key-management/user-key-id`, `/api/devices`, `/api/devices/knowndevice`,
+`/api/accounts/key-management/user-key-id`, `/api/accounts/verify-password` (oudere apps, bv. bij
+exporteren), `/api/accounts/password-hint` (antwoordt dat VaultX geen hint bewaart, voor elk adres
+hetzelfde), `/api/devices`, `/api/devices/knowndevice` (altijd "nee", zie hieronder),
+`/api/devices/identifier/{id}/token` en `.../clear-token` (pushtoken van de mobiele apps: aanvaard,
+niet bewaard), `/api/notifications` (meldingencentrum van de apps: altijd leeg, VaultX meldt via
+zijn eigen meldingen en ntfy), `/api/organizations/{id}/export` (hele gedeelde kluis, eigenaars en
+beheerders),
 `/api/ciphers` (aanmaken, lezen, wijzigen, gedeeltelijk wijzigen, prullenbak,
 terugzetten, verwijderen, verplaatsen, ook in bulk), `/api/ciphers/import`,
 `/api/ciphers/{id}/attachment/...` (v2, upload, download, renew, verwijderen),
@@ -699,6 +709,24 @@ terugzetten, verwijderen, verplaatsen, ook in bulk), `/api/ciphers/import`,
 `/api/sends/access/{id}`), bestand-Sends (`/api/sends/file/v2`, uploaden en vernieuwen op
 `/api/sends/{id}/file/{fileId}`, ophalen via `/api/sends/access/file/{fileId}`), `/icons/{domein}/icon.png` en de WebSocket `/notifications/hub`
 (SignalR, MessagePack of JSON; `POST /notifications/hub/negotiate`).
+
+### Wat de apps vragen en VaultX bewust niet kent
+
+De officiële CLI en de apps van 2026 kennen veel meer paden (backlog 164: naast de routes van
+VaultX gelegd, met de CLI-test op 2026.11.1 zonder enige 404). Wat een app voor een persoonlijke
+of gedeelde kluis nodig heeft, staat hierboven. De rest bestaat bewust niet:
+
+| Pad | Waarom niet |
+|---|---|
+| `/api/auth-requests/...` (*Inloggen met apparaat*) | Niet gebouwd. Daarom zegt `/api/devices/knowndevice` altijd "nee": de apps gebruiken dat antwoord enkel om die knop te tonen, en die leidde naar een foutmelding. |
+| `/api/two-factor/...` | De tweede stap stel je in op *Mijn kluis* in VaultX. E-mail, Duo en Yubico OTP bestaan niet (zie *Bekende beperkingen*). |
+| `/api/emergency-access/...` | Noodtoegang zit in VaultX zelf (zie *Noodtoegang*). |
+| `/api/organizations/...` (leden, uitnodigen, beleid, *verlaten*) | Wie lid is, komt uit Authentik of uit de organisatiepagina van VaultX. Enkel `.../export` bestaat. |
+| `/api/ciphers/import-organization` | Importeren rechtstreeks in een gedeelde kluis kan niet: importeer in je eigen kluis en deel daarna (*Delen…* of `bw move`). |
+| `/api/accounts/password`, `.../kdf`, `.../set-password`, `.../key-management/rotate-user-account-keys` | Master password en sleutelafleiding wijzig je op *Mijn kluis*. Sleutelrotatie staat bij de beperkingen. |
+| `/api/accounts/avatar`, `PUT .../profile`, `.../security-stamp`, `.../verify-email`, `.../delete-recover`, premium en facturen | Horen bij de webkluis van Bitwarden of bitwarden.com. Je naam komt uit Authentik; alle apparaten afmelden kan op *Mijn kluis*. |
+| `/api/hibp/breach` | Rapport van de Bitwarden-webkluis. VaultX heeft *Wachtwoordgezondheid*. |
+| `/api/tasks`, `/events/collect`, web push | De apps vragen ze enkel als de server ze aanzet (*Access Intelligence* van een organisatie, `useEvents`, `pushTechnology`). VaultX zet ze niet aan. |
 
 VaultX-eigen API voor de webinterface: `GET/POST /api/v1/me/vault`,
 `POST /api/v1/me/vault/reset` (kluis verwijderen: master password, of zonder als je

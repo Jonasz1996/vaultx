@@ -103,6 +103,10 @@ describe("describeAudit", () => {
     expect(describeAudit(entry("membership.created", { team_id: null, role: "admin" }))).toBe(
       "Lid toevoegen aan de organisatie: Beheerder",
     );
+    // Backlog 164: export van een gedeelde kluis vanuit een Bitwarden-app.
+    expect(describeAudit(entry("vault.org_export", { items: 3, collections: 1 }))).toContain(
+      "Hele gedeelde kluis exporteren: 3 items, 1 collectie",
+    );
   });
 
   it("kent NPM beheren en geeft null voor onbekende acties", () => {

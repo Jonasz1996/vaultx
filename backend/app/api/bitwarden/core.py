@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import base64
 from datetime import datetime
 from typing import Any, Literal
 from uuid import UUID
@@ -18,7 +17,7 @@ from app.api.bitwarden.sends import send_json
 from app.api.deps import DbSession, SettingsDep
 from app.core.config import Settings
 from app.core.errors import ConflictError, InvalidOperationError
-from app.repositories import VaultAccountRepository, VaultDeviceRepository
+from app.repositories import VaultDeviceRepository
 from app.schemas.bitwarden import (
     AttachmentIn,
     CipherCreateIn,
@@ -91,18 +90,11 @@ async def config(settings: SettingsDep) -> dict[str, Any]:
 
 
 @router.get("/devices/knowndevice", summary="Heeft dit e-mailadres al eens ingelogd op dit apparaat?")
-async def known_device(request: Request, db: DbSession) -> bool:
-    raw_email = request.headers.get("x-request-email", "")
-    identifier = request.headers.get("x-device-identifier", "")
-    try:
-        email = base64.urlsafe_b64decode(raw_email + "=" * (-len(raw_email) % 4)).decode().strip().lower()
-    except ValueError:
-        return False
-    account = await VaultAccountRepository(db).by_email(email)
-    if account is None or not identifier:
-        return False
-    device = await VaultDeviceRepository(db).by_identifier(account.user_id, identifier)
-    return device is not None and device.revoked_at is None
+async def known_device() -> bool:
+    """Altijd nee (backlog 164). De apps gebruiken het antwoord enkel om op het aanmeldscherm de knop
+    *Inloggen met apparaat* te tonen, en dat (auth requests) kent VaultX niet: met "ja" leidde die
+    knop naar een foutmelding. Zo zegt het endpoint ook niets meer over welke accounts bestaan."""
+    return False
 
 
 @router.get("/sync", summary="Volledige kluis van de ingelogde gebruiker")
@@ -132,6 +124,26 @@ async def sync(c: Caller, db: DbSession, settings: SettingsDep) -> dict[str, Any
         collections=[collection_json(col, perm) for col, perm in access.collections.values()],
         sends=[send_json(s) for s in await SendService(db, settings).list(c.account.user_id)],
     )
+
+
+@router.get(
+    "/organizations/{org_id}/export", summary="Hele gedeelde kluis exporteren (eigenaars en beheerders)"
+)
+async def organization_export(org_id: UUID, c: Caller, db: DbSession) -> dict[str, Any]:
+    access, ciphers, cols = await OrgCipherService(db).export(c, org_id)
+    return {
+        "collections": [
+            collection_json(col, perm)
+            for col, perm in access.collections.values()
+            if col.organization_id == org_id
+        ],
+        # Zonder bijlagen: een export van een gedeelde kluis neemt ze bij Bitwarden ook niet mee.
+        "ciphers": [
+            cipher_json(x, [], collection_ids=cols[x.id], perm=access.cipher_perm(x, cols[x.id]))
+            for x in ciphers
+        ],
+        "object": "organizationExport",
+    }
 
 
 @router.get("/accounts/profile")
@@ -174,6 +186,52 @@ async def rotate_api_key(
     body: SecretVerificationIn, c: Caller, db: DbSession, settings: SettingsDep
 ) -> dict[str, Any]:
     return await _api_key_out(body, c, db, settings, rotate=True)
+
+
+@router.post("/accounts/verify-password", summary="Master password controleren (oudere apps)")
+async def verify_password(
+    body: SecretVerificationIn, c: Caller, db: DbSession, settings: SettingsDep
+) -> dict[str, Any]:
+    await VaultService(db).verify_password(c, body.master_password_hash, settings)
+    # Geen regels voor de sterkte van het master password: een lege policy, zoals bij het inloggen.
+    return {"object": "masterPasswordPolicy"}
+
+
+class PasswordHintIn(BaseModel):
+    email: str = Field(max_length=320)
+
+
+@router.post("/accounts/password-hint", summary="Wachtwoordhint vragen (VaultX bewaart er geen)")
+async def password_hint(body: PasswordHintIn) -> None:
+    # Hetzelfde antwoord voor elk adres: zegt niets over welke accounts bestaan.
+    raise InvalidOperationError(
+        "VaultX bewaart geen hint voor je master password. Ben je het vergeten, kijk dan in VaultX "
+        "bij Mijn kluis (noodtoegang, of de kluis opnieuw aanmaken)."
+    )
+
+
+@router.api_route(
+    "/devices/identifier/{identifier}/token",
+    methods=["PUT", "POST"],
+    summary="Pushtoken van een mobiele app (VaultX bewaart het niet)",
+)
+@router.api_route(
+    "/devices/identifier/{identifier}/clear-token",
+    methods=["PUT", "POST"],
+    summary="Pushtoken van een mobiele app wissen",
+)
+async def device_push_token(identifier: str, c: Caller) -> Response:
+    """De mobiele apps melden hun pushtoken bij elke start. Pushmeldingen naar iPhone en Android
+    lopen bij Bitwarden via hun relay, die VaultX niet gebruikt; de apps synchroniseren bij openen.
+    Zonder dit endpoint krijgen ze een 404 en proberen ze het telkens opnieuw (backlog 164)."""
+    return Response(status_code=200)
+
+
+@router.get("/notifications", summary="Meldingencentrum van de apps: altijd leeg")
+async def app_notifications(c: Caller) -> dict[str, Any]:
+    """De extensie haalt hier de meldingen van Bitwarden op (backlog 164). VaultX meldt via zijn
+    eigen meldingen en ntfy, dus de lijst is leeg in plaats van een 404."""
+    return list_json([])
 
 
 @router.post("/accounts/key-management/user-key-id", status_code=200)
