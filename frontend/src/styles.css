@@ -638,6 +638,11 @@ details.callout summary { color: inherit; }
 .wv-star { color: #e0a800; margin-left: 6px; }
 .wv-shared { margin-left: 6px; font-weight: 500; }
 .wv-pending { justify-content: space-between; }
+.wv-login-requests { display: flex; flex-direction: column; gap: 8px; }
+.wv-login-title { margin: 0; }
+.wv-login-request { justify-content: space-between; align-items: center; gap: 12px; }
+.wv-login-request > .stack { gap: 4px; }
+.wv-login-done { margin: 0 0 10px; }
 .wv-org, .wv-subnav { display: flex; }
 .wv-subnav { padding-left: 14px; }
 .wv-icon { width: 28px; height: 28px; border-radius: 6px; flex-shrink: 0; object-fit: contain; }

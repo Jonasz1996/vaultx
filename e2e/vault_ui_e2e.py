@@ -1,10 +1,11 @@
 """Fase 9: Mijn kluis in een echte browser (Chromium via Playwright).
 
-Kluis activeren, tweestapsverificatie instellen (QR-code, eerste code, herstelcode),
-het master password wijzigen naar Argon2id (WebAssembly onder de strikte CSP),
-daarna notities ontgrendelen met het nieuwe wachtwoord. Tot slot logt een
-"Bitwarden-client" (Python, onafhankelijke crypto uit backend/tests) in met het
-nieuwe wachtwoord en een TOTP-code.
+Kluis activeren, inloggen met apparaat (backlog 195: een "Bitwarden-client" vraagt aan, de
+webkluis toont de vingerafdrukzin en keurt goed of weigert, de client opent de user key en meldt
+aan), tweestapsverificatie instellen (QR-code, eerste code, herstelcode), het master password
+wijzigen naar Argon2id (WebAssembly onder de strikte CSP), daarna notities ontgrendelen met het
+nieuwe wachtwoord. Tot slot logt de "Bitwarden-client" (Python, onafhankelijke crypto uit
+backend/tests) in met het nieuwe wachtwoord en een TOTP-code.
 
     cd frontend && npm ci && npm run build && cd ..
     VAULTX_DATABASE_URL=postgresql+psycopg://vaultx:vaultx@localhost:5432/vaultx_e2e \\
@@ -13,6 +14,7 @@ nieuwe wachtwoord en een TOTP-code.
 
 from __future__ import annotations
 
+import base64
 import os
 import re
 import subprocess
@@ -21,6 +23,8 @@ import time
 from pathlib import Path
 
 import httpx
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import padding, rsa
 from playwright.sync_api import Page, expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -30,12 +34,146 @@ from a11y import check as a11y_check  # noqa: E402
 from notes_e2e import BACKEND, DB, FRONTEND, free_port, step, wait_http  # noqa: E402
 
 from app.services import totp  # noqa: E402
-from tests.bw_crypto import argon2_master_key, master_password_hash  # noqa: E402
+from tests.bw_crypto import (  # noqa: E402
+    argon2_master_key,
+    decrypt,
+    fingerprint_phrase,
+    master_key,
+    master_password_hash,
+)
 from tests.fake_oidc import FakeOIDCProvider  # noqa: E402
 
 EMAIL = "jonas@example.com"
 OLD_PW = "mijn-eerste-master-password"
 NEW_PW = "mijn-nieuwe-langere-master-password"
+
+
+class Phone:
+    """Een Bitwarden-app die met een ander toestel aanmeldt (inloggen met apparaat), zoals de clients:
+    een eigen RSA-sleutelpaar, een toegangscode van 25 tekens en de aanvraag zonder token."""
+
+    IDENTIFIER = "e2e-gsm"
+
+    def __init__(self, api: str) -> None:
+        self.api = api
+        self.private = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        spki = self.private.public_key().public_bytes(
+            serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo
+        )
+        self.public_key = base64.b64encode(spki).decode()
+        self.code = base64.b32encode(os.urandom(20)).decode()[:25]
+        self.form = {
+            "client_id": "mobile",
+            "deviceType": "0",
+            "deviceIdentifier": self.IDENTIFIER,
+            "deviceName": "Pixel e2e",
+        }
+
+    def login_once(self, password: str) -> None:
+        """Eén keer gewoon aanmelden: daarna is dit toestel bekend."""
+        pre = httpx.post(f"{self.api}/identity/accounts/prelogin/password", json={"email": EMAIL}).json()
+        mkey = master_key(password, pre["salt"], pre["kdfSettings"]["iterations"])
+        login = {"grant_type": "password", "username": EMAIL, "password": master_password_hash(mkey, password)}
+        form = {**self.form, **login}
+        r = httpx.post(f"{self.api}/identity/connect/token", data=form)
+        assert r.status_code == 200, r.text
+        known = httpx.get(
+            f"{self.api}/api/devices/knowndevice",
+            headers={
+                "X-Request-Email": base64.urlsafe_b64encode(EMAIL.encode()).decode(),
+                "X-Device-Identifier": self.IDENTIFIER,
+            },
+        )
+        self.known = known.json()
+
+    def ask(self) -> str:
+        body = {
+            "email": EMAIL,
+            "publicKey": self.public_key,
+            "deviceIdentifier": self.IDENTIFIER,
+            "accessCode": self.code,
+            "type": 0,
+        }
+        r = httpx.post(
+            f"{self.api}/api/auth-requests/", json=body, headers={"Device-Type": "0", "Device-Identifier": self.IDENTIFIER}
+        )
+        assert r.status_code == 200, r.text
+        return r.json()["id"]
+
+    def answer(self, request_id: str) -> dict:
+        r = httpx.get(f"{self.api}/api/auth-requests/{request_id}/response", params={"code": self.code})
+        assert r.status_code == 200, r.text
+        return r.json()
+
+    def open_user_key(self, key: str) -> bytes:
+        assert key.startswith("4."), key
+        oaep = padding.OAEP(mgf=padding.MGF1(hashes.SHA1()), algorithm=hashes.SHA1(), label=None)  # noqa: S303
+        return self.private.decrypt(base64.b64decode(key[2:]), oaep)
+
+    def login_with(self, request_id: str) -> httpx.Response:
+        login = {"grant_type": "password", "username": EMAIL, "password": self.code, "authRequest": request_id}
+        form = {**self.form, **login}
+        return httpx.post(f"{self.api}/identity/connect/token", data=form)
+
+
+def login_with_device(page: Page, ui: str, api: str, shot) -> None:
+    """Backlog 194/195: de webkluis keurt een aanmelding van een bekend toestel goed (en weigert er een)."""
+    expect(page.get_by_role("heading", name="Kluis ontgrendelen")).to_be_visible(timeout=30_000)  # kluis bestaat
+    phone = Phone(api)
+    phone.login_once(OLD_PW)
+    assert phone.known is False  # zonder de plugin toont de app de knop niet
+    r = page.request.put(
+        f"{ui}/api/v1/plugins", headers={"X-VaultX-CSRF": "1"}, data={"changes": {"inloggen-met-apparaat": True}}
+    )
+    assert r.ok, r.text()
+    phone.login_once(OLD_PW)
+    assert phone.known is True
+    page.reload()
+    expect(page.get_by_role("heading", name="Kluis ontgrendelen")).to_be_visible(timeout=30_000)
+    page.get_by_label(re.compile("Master password voor")).fill(OLD_PW)
+    page.get_by_role("button", name="Ontgrendelen").click()
+    expect(page.get_by_role("button", name="+ Nieuw")).to_be_visible(timeout=30_000)
+
+    rid = phone.ask()
+    banner = page.locator(".wv-login-requests")
+    expect(banner.get_by_text("Een toestel vraagt aan te melden")).to_be_visible(timeout=25_000)
+    # Dezelfde vijf woorden als de app op het nieuwe toestel toont (e-mailadres + publieke sleutel).
+    expect(banner.locator("code.wv-phrase")).to_have_text(fingerprint_phrase(EMAIL, phone.public_key))
+    expect(banner.get_by_text("Android", exact=True)).to_be_visible()
+    a11y_check(page, "Webkluis met een aanmeldaanvraag van een ander toestel")
+    shot(page, "00a-aanmeldaanvraag", banner)
+    banner.get_by_role("button", name=re.compile("^Bevestigen")).click()
+    dialog = page.locator("dialog[open]")
+    expect(dialog.locator("code.wv-phrase")).to_have_text(fingerprint_phrase(EMAIL, phone.public_key))
+    dialog.get_by_label("Je master password").fill("fout-wachtwoord")
+    dialog.get_by_role("button", name="Bevestigen", exact=True).click()
+    expect(dialog.get_by_text("Fout master password")).to_be_visible(timeout=30_000)
+    a11y_check(page, "Aanmelding goedkeuren (dialoog)")
+    shot(page, "00b-aanmelding-goedkeuren", dialog)
+    dialog.get_by_label("Je master password").fill(OLD_PW)
+    dialog.get_by_role("button", name="Bevestigen", exact=True).click()
+    expect(page.get_by_text("Goedgekeurd: Android meldt nu aan bij je kluis.")).to_be_visible(timeout=30_000)
+    expect(banner).to_be_hidden()
+
+    # De client opent de user key met zijn private sleutel en meldt één keer aan.
+    answer = phone.answer(rid)
+    assert answer["requestApproved"] is True, answer
+    user_key = phone.open_user_key(answer["key"])
+    r = phone.login_with(rid)
+    assert r.status_code == 200, r.text
+    sync = httpx.get(f"{api}/api/sync", headers={"Authorization": f"Bearer {r.json()['access_token']}"}).json()
+    assert decrypt(sync["profile"]["privateKey"], user_key[:32], user_key[32:])
+    assert phone.login_with(rid).status_code == 400  # eenmalig
+
+    # Een tweede aanvraag weigeren: het toestel hoort het en meldt niet aan.
+    phone.code = base64.b32encode(os.urandom(20)).decode()[:25]
+    rid = phone.ask()
+    expect(banner.get_by_text("Een toestel vraagt aan te melden")).to_be_visible(timeout=25_000)
+    banner.get_by_role("button", name=re.compile("^Weigeren")).click()
+    expect(page.get_by_text("Geweigerd: Android meldt niet aan.")).to_be_visible(timeout=30_000)
+    answer = phone.answer(rid)
+    assert answer["requestApproved"] is False and answer["key"] is None, answer
+    assert phone.login_with(rid).status_code == 400
 
 
 def main() -> None:
@@ -120,8 +258,13 @@ def main() -> None:
             page.get_by_label("Herhaal master password").fill(OLD_PW)
             page.get_by_label("Ik begrijp").check()
             page.get_by_role("button", name="Kluis activeren").click()
+
+            step("Inloggen met apparaat: de webkluis keurt een Bitwarden-client goed en weigert er een")
+            login_with_device(page, ui, f"http://127.0.0.1:{api_port}", shot)
+
             page.get_by_role("link", name="Apps, apparaten en beveiliging").click(timeout=30_000)
             expect(page.get_by_text("Verbinden met een Bitwarden-app")).to_be_visible()
+            expect(page.get_by_text("via ander toestel")).to_be_visible()
 
             step("Tweestapsverificatie instellen")
             card = page.locator(".card", has=page.get_by_role("heading", name="Tweestapsverificatie"))

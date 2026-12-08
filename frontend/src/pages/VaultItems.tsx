@@ -69,6 +69,7 @@ import { useExpiryMarksSync } from "../vault/expiry";
 import { TwoFactorRequired, useWebVault, type TwoFactorAnswer } from "../vault/webSession";
 import { getAssertion, webAuthnSupported } from "../webauthn";
 import { EmergencyBanner, EmergencyDialog } from "../vault/emergency";
+import { LoginRequestsBanner } from "../vault/loginRequests";
 import { SendsDialog } from "../vault/sendsDialog";
 import { ShareItemDialog } from "../vault/shareItemDialog";
 import { SshKeyEditor, SshLinks, isSshLinkField } from "../vault/sshItem";
@@ -305,6 +306,7 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
   const inventoryOn = usePluginOn("app-inventaris");
   const sendsOn = usePluginOn("sends");
   const emergencyOn = usePluginOn("noodtoegang");
+  const loginRequestsOn = usePluginOn("inloggen-met-apparaat");
   const sharedOn = usePluginOn("gedeelde-kluizen");
   const expiryOn = usePluginOn("verloopoverzicht");
   const codesOn = usePluginOn("verificatiecodes");
@@ -610,6 +612,7 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
 
   return (
     <>
+    {loginRequestsOn && <LoginRequestsBanner />}
     {emergencyOn && <EmergencyBanner onOpen={() => setEmergencyOpen(true)} />}
     {hasOrgs && (
       <PendingMembersBanner
