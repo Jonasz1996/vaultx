@@ -172,11 +172,12 @@ async def test_failed_scheduled_push_warns_everywhere(admin, media, monkeypatch)
 
     sent: list[tuple[str, str]] = []
 
-    async def fake_notify(settings, title, message, **kw):
+    async def fake_problem(settings, key, title, message, **kw):
+        assert key == ntfy.MEDIA_KEY and kw["priority"] == ntfy.HIGH
         sent.append((title, message))
         return True
 
-    monkeypatch.setattr(ntfy, "notify", fake_notify)
+    monkeypatch.setattr(ntfy, "problem", fake_problem)
     good = media.handler
 
     def broken(request):

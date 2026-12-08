@@ -24,7 +24,9 @@ import argparse
 import asyncio
 import getpass
 import json
+import logging
 import os
+import socket
 import sys
 from dataclasses import dataclass
 from datetime import datetime
@@ -46,6 +48,8 @@ from app.services.password_login import (
 )
 from app.services.principal import Actor
 from app.services.sessions import SessionService
+
+log = logging.getLogger("app.cli")
 
 
 def _read_password(from_stdin: bool) -> str:
@@ -612,7 +616,84 @@ def verify_backup(args: argparse.Namespace) -> int:
         print(json.dumps(report(findings), ensure_ascii=False, indent=2))
     else:
         print(render(findings))
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:  # gewoon vanaf de commandoregel (of de timer): ook naar ntfy
+
+        async def run_notify() -> None:
+            try:
+                await asyncio.wait_for(backup_notify(findings), 30)
+            finally:
+                await dispose_engine()
+
+        try:
+            asyncio.run(run_notify())
+        except Exception as exc:  # noqa: BLE001 - een melding mag de controle nooit laten falen
+            log.warning("verify-backup niet naar ntfy: %s", type(exc).__name__)
     return exit_code(findings)
+
+
+async def backup_notify(findings) -> bool:  # type: ignore[no-untyped-def]
+    """verify-backup naar ntfy (plugin): een FOUT is een probleem, anders volgt *Opgelost* als er
+    eerder een melding over ging. Enkel de meldingenstatus komt in de live database. Faalt nooit."""
+    from app import plugins
+    from app.services import integrations, ntfy
+    from app.services.doctor import FAIL
+
+    try:
+        settings = get_settings()
+        async with get_sessionmaker()() as db:
+            await integrations.load(db, settings)
+            await plugins.load(db)
+        failed = [f for f in findings if f.level == FAIL]
+        if failed:
+            return await ntfy.problem(
+                settings,
+                ntfy.BACKUP_KEY,
+                "Back-up niet terug te zetten",
+                f"{failed[0].message}\nDe dagelijkse controle (verify-backup) van de nachtelijke dump "
+                "mislukte. Draai ze op de node opnieuw: python -m app.cli verify-backup <dump>.",
+                priority=ntfy.HIGH,
+                tags=("floppy_disk", "warning"),
+                click="/",
+            )
+        return await ntfy.resolved(settings, ntfy.BACKUP_KEY, "De nachtelijke dump is weer terug te zetten.")
+    except Exception as exc:  # noqa: BLE001
+        log.warning("verify-backup niet naar ntfy: %s", type(exc).__name__)
+        return False
+
+
+async def ntfy_test() -> int:
+    """Een testmelding vanaf deze node, met de instellingen van de node (env en Integraties)."""
+    from app import plugins
+    from app.services import integrations, ntfy
+
+    settings = get_settings()
+    async with get_sessionmaker()() as db:
+        await integrations.load(db, settings)
+        await plugins.load(db)
+    if not plugins.is_enabled("ntfy", settings):
+        print("Plugin ntfy staat uit (Instellingen > Plugins).", file=sys.stderr)
+        return 1
+    try:
+        target = ntfy.resolve_target(settings)
+        await ntfy.send(
+            settings,
+            ntfy.Message(
+                "Testmelding van VaultX",
+                f"Verstuurd vanaf node {socket.gethostname()} met python -m app.cli ntfy-test.",
+                ntfy.DEFAULT,
+                ("white_check_mark",),
+                "/instellingen/integraties",
+            ),
+            to=target,
+        )
+    except ntfy.NtfyError as exc:
+        print(f"Fout: {exc.message}", file=sys.stderr)
+        return 1
+    how = "met" if target.token else "zonder"
+    print(f"OK: testmelding naar topic {target.topic} op {target.base} ({how} token).")
+    return 0
 
 
 async def media_command(args) -> int:  # type: ignore[no-untyped-def]
@@ -826,6 +907,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     pf.add_argument("target", help="Map met de nieuwe commit (git worktree of uitgepakte bundel)")
     pf.add_argument("--json", action="store_true", help="Uitvoer volgens docs/contract/preflight.schema.json")
+    sub.add_parser("ntfy-test", help="Testmelding naar ntfy vanaf deze node (plugin ntfy, docs/ntfy.md)")
     pd = sub.add_parser("plugins-docs", help="Tabel met plugins voor docs/plugins.md (uit app/plugins.py)")
     pd.add_argument("--write", action="store_true", help="docs/plugins.md meteen bijwerken")
     args = parser.parse_args(argv)
@@ -842,6 +924,16 @@ def main(argv: list[str] | None = None) -> int:
         doc.write_text(plugin_registry.docs_replace(doc.read_text()))
         print(f"Bijgewerkt: {doc}")
         return 0
+
+    if args.command == "ntfy-test":
+
+        async def run_ntfy_test() -> int:
+            try:
+                return await ntfy_test()
+            finally:
+                await dispose_engine()
+
+        return asyncio.run(run_ntfy_test())
 
     if args.command == "preflight":
 

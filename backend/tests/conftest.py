@@ -69,7 +69,8 @@ TABLES = (
     "npm_changes, inventory_apps, user_identities, integration_settings, plugin_states, sso_plugin_targets, "
     "vault_ciphers, vault_folders, vault_devices, vault_accounts, "
     "npm_hosts, npm_connections, applications, "
-    "user_sessions, memberships, teams, organizations, users, audit_logs, audit_checkpoints"
+    "user_sessions, memberships, teams, organizations, users, audit_logs, audit_checkpoints, "
+    "ntfy_states, ntfy_outbox"
 )
 
 
@@ -120,6 +121,54 @@ def fake_authentik() -> FakeAuthentik:
 @pytest.fixture
 def fake_ldap() -> FakeLdap:
     return FakeLdap()
+
+
+class NtfyBox:
+    """Nep-ntfy-server: ``sent`` = de JSON-bodies die aankwamen, ``status`` != 200 = weigeren."""
+
+    def __init__(self) -> None:
+        self.sent: list[dict[str, Any]] = []
+        self.requests: list[httpx.Request] = []
+        self.status = 200
+
+    def handler(self, request: httpx.Request) -> httpx.Response:
+        import json
+
+        self.requests.append(request)
+        if self.status != 200:
+            return httpx.Response(self.status, json={"error": "nee"})
+        if request.method == "GET":  # doctor: /v1/health
+            return httpx.Response(200, json={"healthy": True})
+        self.sent.append(json.loads(request.content))
+        return httpx.Response(200, json={"id": "x"})
+
+    def titles(self) -> list[str]:
+        return [m["title"] for m in self.sent]
+
+    async def drain(self) -> None:
+        from app.services import ntfy
+
+        await ntfy.drain()
+
+
+@pytest_asyncio.fixture
+async def ntfy_box(monkeypatch):
+    """Melden aan (plugin ntfy staat standaard aan) naar een nep-server, zoals ClusterForge het zet:
+    server + token, topic standaard vaultx."""
+    from pydantic import SecretStr
+
+    from app.services import ntfy
+
+    box = NtfyBox()
+    settings = get_settings()
+    monkeypatch.setattr(settings, "ntfy_url", "https://ntfy.example.org")
+    monkeypatch.setattr(settings, "ntfy_token", SecretStr("tk_testtoken0000000000000000000"))
+    monkeypatch.setattr(settings, "ntfy_topic", None)
+    monkeypatch.setattr(ntfy, "TRANSPORT", httpx.MockTransport(box.handler))
+    ntfy.reset()
+    yield box
+    await ntfy.drain()
+    ntfy.reset()
 
 
 @pytest_asyncio.fixture

@@ -140,6 +140,18 @@ PLUGINS: tuple[Plugin, ...] = (
         env=("sso_plugins_check_hours",),
     ),
     Plugin(
+        "ntfy",
+        "Meldingen (ntfy)",
+        "Meldingen naar je gsm via ntfy (standaard de centrale ntfy van ClusterForge, topic vaultx): "
+        "logins van buitenaf, nieuwe toestellen, vergrendelde accounts, noodtoegang, back-ups en alles "
+        "wat op het dashboard als waarschuwing staat, met Opgelost als het weg is. Hoogstens één keer "
+        "per uur dezelfde melding, nooit geheimen of persoonsgegevens; ntfy plat vertraagt niets.",
+        "integratie",
+        integration_groups=("ntfy",),
+        background=("meldingen opnieuw proberen en het dashboard bewaken",),
+        env=("ntfy_url", "ntfy_token", "ntfy_topic", "ntfy_min_priority"),
+    ),
+    Plugin(
         "app-inventaris",
         "Apps in de kluis",
         "Welke selfhosted apps (bv. doorgegeven door ClusterForge) nog geen kluisitem hebben.",
@@ -293,8 +305,10 @@ def docs_table() -> str:
         "| Sleutel | Naam | Wat | Hangt af van | Achtergrondtaken | Instellingen (env) |",
         "|---------|------|-----|--------------|------------------|--------------------|",
     ]
+    from app.core.config import env_names
+
     for p in PLUGINS:
-        env = [f"`VAULTX_{name.upper()}`" for name in p.env]
+        env = [" / ".join(f"`{n}`" for n in env_names(name)) for name in p.env]
         env += [f"Integraties: *{g}*" for g in p.integration_groups]
         rows.append(
             "| "

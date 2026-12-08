@@ -5,7 +5,7 @@ from functools import lru_cache
 from typing import Annotated
 from urllib.parse import urlsplit
 
-from pydantic import Field, SecretStr, ValidationInfo, field_validator
+from pydantic import AliasChoices, Field, SecretStr, ValidationInfo, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
@@ -30,6 +30,10 @@ class Settings(BaseSettings):
         env_file=".env",
         env_file_encoding="utf-8",
         extra="ignore",
+        # Enkele velden hebben ook een naam zonder VAULTX_ (bv. NTFY_URL van ClusterForge); in code
+        # en tests blijft de veldnaam werken.
+        validate_by_name=True,
+        validate_by_alias=True,
     )
 
     # Algemeen
@@ -116,10 +120,21 @@ class Settings(BaseSettings):
     http_redirect: bool = False
     # Wachtwoordgezondheid: gelekte wachtwoorden opzoeken bij Have I Been Pwned (enkel 5 tekens van de hash).
     hibp_enabled: bool = True
-    # Meldingen via ntfy (bv. https://ntfy.sh/mijn-topic of een eigen ntfy-server), met optioneel
-    # een access token. Ook in te stellen via Instellingen > Integraties.
-    ntfy_url: str | None = None
-    ntfy_token: SecretStr | None = None
+    # Meldingen via ntfy (plugin ntfy, docs/ntfy.md). ClusterForge zet NTFY_URL, NTFY_TOKEN en
+    # NTFY_TOPIC (de namen uit de ntfy-handleiding); VAULTX_NTFY_* werkt ook. Ook in te stellen via
+    # Instellingen > Integraties. Leeg token = melden uit (behalve met een eigen topic-URL zonder
+    # token, bv. https://ntfy.sh/mijn-geheim-topic).
+    # Server, leeg = http://192.168.109.10 (de centrale ntfy van ClusterForge). Een URL met een pad
+    # en zonder NTFY_TOPIC is een volledige topic-URL (zoals vroeger).
+    ntfy_url: str | None = Field(None, validation_alias=AliasChoices("NTFY_URL", "VAULTX_NTFY_URL"))
+    # Schrijf-token van het app-account (app-vaultx), mag enkel schrijven op vaultx en vaultx-*.
+    ntfy_token: SecretStr | None = Field(
+        None, validation_alias=AliasChoices("NTFY_TOKEN", "VAULTX_NTFY_TOKEN")
+    )
+    # Topic, leeg = vaultx.
+    ntfy_topic: str | None = Field(None, validation_alias=AliasChoices("NTFY_TOPIC", "VAULTX_NTFY_TOPIC"))
+    # Lagere prioriteiten gaan niet weg: 1 min, 2 laag, 3 standaard, 4 hoog, 5 dringend.
+    ntfy_min_priority: int = Field(3, ge=1, le=5)
     # Sync met media (docs/media-sync.md): URL, token en wachtzin ook via Integraties.
     media_sync_url: str | None = None
     media_sync_token: SecretStr | None = None
@@ -384,3 +399,14 @@ class Settings(BaseSettings):
 @lru_cache
 def get_settings() -> Settings:
     return Settings()  # type: ignore[call-arg]
+
+
+def env_names(field: str) -> tuple[str, ...]:
+    """De env-variabelen van een instelling, de eerste wint: VAULTX_<NAAM>, of de namen uit
+    ``validation_alias`` (bv. NTFY_URL en VAULTX_NTFY_URL)."""
+    alias = Settings.model_fields[field].validation_alias
+    if isinstance(alias, AliasChoices):
+        return tuple(str(c) for c in alias.choices)
+    if isinstance(alias, str):
+        return (alias,)
+    return (f"VAULTX_{field.upper()}",)

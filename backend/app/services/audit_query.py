@@ -130,6 +130,10 @@ class AuditQueryService:
             warnings=await self._warnings(managed) if managed else [],
         )
 
+    async def instance_warnings(self) -> list[DashboardWarning]:
+        """Alle waarschuwingen zoals een instantiebeheerder ze op het dashboard ziet (ook voor ntfy)."""
+        return await self._warnings(None)
+
     async def _warnings(self, org_ids: list[UUID] | None) -> list[DashboardWarning]:
         """Wat nu aandacht vraagt: LDAP-outpost, apps achter NPM, nachtelijke export."""
         q = (
@@ -148,6 +152,7 @@ class AuditQueryService:
                 f"{s.last_check_message or 'onbekende fout'}",
                 since=s.failing_since,
                 link=f"/sso?organization_id={s.organization_id}",
+                ref=str(s.organization_id),
             )
             for s, name in (await self.db.execute(q)).all()
         ]
@@ -162,6 +167,7 @@ class AuditQueryService:
                     organization_id=org_id,
                     message=f"{n} toegangsaanvra{'gen wachten' if n != 1 else 'ag wacht'} op je beslissing.",
                     link=f"/toegang?organization_id={org_id}",
+                    ref=str(org_id),
                 )
             )
         if org_ids is None:  # enkel instantiebeheerders
@@ -181,6 +187,7 @@ class AuditQueryService:
                         message=f"De nachtelijke export van NPM en Authentik lukte niet helemaal: {first}",
                         since=last.created_at,
                         link="/config-exports",
+                        ref="config-export",
                     )
                 )
         return out
@@ -210,6 +217,7 @@ class AuditQueryService:
                 message=f"SSO-plugin werkt niet op {names}; de gewone login van het toestel blijft werken.",
                 since=since,
                 link="/sso-plugins",
+                ref="sso-plugins",
             )
         ]
 
@@ -241,6 +249,7 @@ class AuditQueryService:
                 message=msg,
                 since=h["last_success_at"],
                 link="/instellingen/integraties",
+                ref="media",
             )
         ]
 
@@ -266,6 +275,7 @@ class AuditQueryService:
                     message=f"{h.primary_domain}: de Authentik-bescherming van VaultX staat niet meer in NPM "
                     "(aangepast buiten VaultX?). De app is zonder Authentik bereikbaar.",
                     link=f"/catalog/{h.organization_id}/{h.application_id}" if h.application_id else None,
+                    ref=str(h.id),
                 )
             )
         failing = list((await self.db.scalars(down)).all())
@@ -282,6 +292,7 @@ class AuditQueryService:
                     message=f"{h.primary_domain}: {h.check_message}",
                     since=h.check_failing_since,
                     link=f"/catalog/{h.organization_id}/{h.application_id}" if h.application_id else None,
+                    ref=str(h.id),
                 )
             )
         out += await self._certificate_warnings(org_ids)
@@ -329,6 +340,7 @@ class AuditQueryService:
                     organization_id=h.organization_id,
                     message=f"Certificaat '{h.cert_name}' {state}, gebruikt door {domains}. {fix}",
                     link=f"/npm/{h.organization_id}/{h.connection_id}/beheer?tab=certificate",
+                    ref=f"{h.connection_id}:{h.cert_id or h.cert_name}",
                 )
             )
         return out

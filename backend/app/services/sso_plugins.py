@@ -549,6 +549,7 @@ async def scheduled_round(settings: Settings) -> list[dict[str, Any]] | None:
             await AuditService(db).record("sso_plugin.daily", actor, target_type="sso_plugin_target")
         targets = (await db.scalars(select(SsoPluginTarget).where(SsoPluginTarget.status.in_(CHECKED)))).all()
         known = registry()
+        states: list[tuple[str, str, str, str, str | None, str | None]] = []
         for t in targets:
             plugin = known.get(t.plugin_key)
             if plugin is None:
@@ -559,6 +560,8 @@ async def scheduled_round(settings: Settings) -> list[dict[str, Any]] | None:
             except Exception as exc:  # noqa: BLE001 - één doel mag de ronde niet stoppen
                 log.warning("SSO-plugin-controle %s mislukt: %s", t.name, exc)
                 continue
+            newer = plugin.version if t.status == "verouderd" and before != "verouderd" else None
+            states.append((str(t.id), t.name, t.host, t.status, t.last_error, newer))
             if t.status != before:
                 change = {
                     "name": t.name,
@@ -577,22 +580,34 @@ async def scheduled_round(settings: Settings) -> list[dict[str, Any]] | None:
                     details={**change, "plugin": plugin.key},
                 )
         await db.commit()
-    if changes:
-        lines = []
-        for c in changes:
-            if c["after"] == "fout":
-                lines.append(f"{c['name']} ({c['host']}): KAPOT: {c['error']}")
-            elif c["after"] == "verouderd":
-                lines.append(f"{c['name']} ({c['host']}): nieuwere versie klaar om uit te rollen")
-            else:
-                lines.append(f"{c['name']} ({c['host']}): werkt weer")
-        await ntfy.notify(
-            settings,
-            "VaultX: SSO-plugins gewijzigd",
-            "\n".join(lines)
-            + "\nDe gewone login van het toestel blijft altijd werken. Zie SSO-plugins in VaultX.",
-            tags=("warning",) if any(c["after"] == "fout" for c in changes) else ("information_source",),
-        )
+    # ntfy (plugin): per toestel een probleem met "Opgelost", ook als het intussen met de knop
+    # Controleren al hersteld was; een nieuwe versie is gewone info.
+    for target_id, name, host, status, error, newer in states:
+        key = f"sso-plugin:{target_id}"
+        if status == "fout":
+            await ntfy.problem(
+                settings,
+                key,
+                f"SSO-plugin werkt niet: {name}",
+                f"{name} ({host}): {error or 'onbekende fout'}\n"
+                "De gewone login van het toestel blijft werken.",
+                priority=ntfy.HIGH,
+                click="/sso/plugins",
+            )
+        else:
+            await ntfy.resolved(
+                settings, key, f"{name} ({host}): de SSO-knop werkt weer.", click="/sso/plugins"
+            )
+        if newer:
+            await ntfy.event(
+                settings,
+                f"sso-plugin-versie:{target_id}:{newer}",
+                "Nieuwe versie van een SSO-plugin",
+                f"{name} ({host}): versie {newer} is klaar om uit te rollen (SSO > SSO-plugins).",
+                priority=ntfy.DEFAULT,
+                tags=("arrow_up",),
+                click="/sso/plugins",
+            )
     return changes
 
 

@@ -13,7 +13,9 @@ Een dump die niet terug te zetten is, is geen back-up. Deze controle:
    je vóór een update dat die op je echte data werkt.
 
 De live database wordt nooit gewijzigd. Exitcode 1 bij een fout, zodat een ClusterForge-taak of
-systemd-timer erop kan alarmeren. Geheimen en kluisinhoud komen nooit in de uitvoer.
+systemd-timer erop kan alarmeren. Geheimen en kluisinhoud komen nooit in de uitvoer. Met de plugin
+ntfy stuurt ``python -m app.cli verify-backup`` daarna ook een melding bij een fout (en *Opgelost*
+als het weer lukt); daarvoor bewaart hij enkel de meldingenstatus (tabel ``ntfy_states``).
 """
 
 from __future__ import annotations

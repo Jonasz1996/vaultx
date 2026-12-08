@@ -17,9 +17,10 @@ extensie, als Authentik of de LDAP-cluster plat ligt, en ook van buitenaf (op af
   - **Limiet per IP**: na 10 mislukte logins vanaf één IP binnen 15 minuten even geen pogingen
     meer (`VAULTX_EXTERNAL_LOGIN_MAX_FAILED_PER_IP`, `VAULTX_EXTERNAL_LOGIN_WINDOW_MINUTES`),
     bovenop de vergrendeling per account (5 fouten, 15 minuten).
-  - **Melding naar ntfy** bij elke geslaagde lokale login van buitenaf (wie, hoe, IP, tijd,
-    browser). Stel het topic in via *Integraties* > *Meldingen via ntfy*
-    ([integraties.md](integraties.md)) of `VAULTX_NTFY_URL`.
+  - **Melding naar ntfy** bij een geslaagde lokale login van buitenaf (hoe: wachtwoord + code of
+    sleutel; per account en toestel hoogstens één keer per uur). Wie, vanaf welk IP en met welke
+    browser staat in de auditlog, niet in de melding. Instellen: plugin *Meldingen (ntfy)*,
+    `NTFY_TOKEN` of *Integraties* > *Meldingen (ntfy)* ([ntfy.md](ntfy.md)).
   - In de auditlog: `auth.login` met `van_buitenaf: true`, of geweigerd met de reden.
   - **LDAP-login en een tijdelijk wachtwoord** (accountherstel) kunnen enkel thuis.
   - Een wachtwoordsessie zonder tweede stap (thuis gestart) werkt van buitenaf niet: daar log
