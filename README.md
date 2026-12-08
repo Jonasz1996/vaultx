@@ -32,6 +32,7 @@ Alle handleidingen: [docs/README.md](docs/README.md). Nieuw? Begin met
 - *Systeemstatus* (plugin `systeemstatus`, enkel instantiebeheerders): de controles van `doctor` in de webinterface (database, migraties, Authentik, NPM, ...) en elke node van het cluster met zijn commit. Een node die achterloopt valt op, zonder SSH ([docs/bewaking.md](docs/bewaking.md#in-de-webinterface-systeemstatus))
 - Auditlog in gewoon Nederlands: elke actie een korte zin met de details samengevat; een test eist een zin voor elke actie die de backend kan schrijven ([docs/audit.md](docs/audit.md))
 - De beveiligingsmeldingen van Vaultwarden in 2026, per melding nagekeken tegen VaultX: geen enkele treft VaultX rechtstreeks ([docs/vaultwarden-meldingen-2026.md](docs/vaultwarden-meldingen-2026.md))
+- Runbook voor als de server overgenomen is: waaraan je het merkt, wat je clients dan nog beschermt en wat je in welke volgorde doet, van afsluiten tot terugzetten uit een dump ([docs/runbook-server-overgenomen.md](docs/runbook-server-overgenomen.md))
 - Updates via ClusterForge met een preflight vooraf (welke migraties, wat je moet doen en wat goed is om te weten) ([docs/clusterforge.md](docs/clusterforge.md))
 
 **Obsidian en sync met media**
