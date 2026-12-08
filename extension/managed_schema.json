@@ -104,6 +104,10 @@
       "title": "Voorstellen om een gewijzigd wachtwoord bij te werken",
       "type": "boolean"
     },
+    "askInPage": {
+      "title": "Die vragen ook in de pagina tonen (Opslaan in VaultX?)",
+      "type": "boolean"
+    },
     "badgeCount": {
       "title": "Aantal passende logins op het icoon tonen",
       "type": "boolean"

@@ -109,6 +109,7 @@ De extensie verschijnt in VaultX bij **Mijn kluis → Apps, apparaten en beveili
 | Automatisch invullen als het adres past | aan | nooit vanzelf; enkel via het keuzemenu of **Invullen** in het popupvenster |
 | Daarna zelf op Enter drukken | aan | wel invullen, niet versturen (behalve items met `vx:enter = ja`) |
 | Meldingen in de pagina tonen (bv. *inloggen lukte niet*) | **uit** (sinds 0.4.1) | geen melding in de pagina; een mislukte login staat wel op *Mijn kluis* > *VaultX Invuller* |
+| Die vragen ook in de pagina zelf tonen (*Opslaan in VaultX?*, 0.9.0) | aan | enkel het **+** op het icoon en de kaart op *Tab* |
 
 De meldingen staan standaard uit: meldingen gaan straks via ntfy. VaultX zelf gebruikt geen
 browsermeldingen of web push (ook de Bitwarden-apps krijgen `pushTechnology 0`: enkel de live
@@ -195,8 +196,9 @@ plugin `sends` uit, dan zegt het tabblad dat.
 Typ je zelf een login op een site waar de kluis er nog geen heeft, of een ander wachtwoord dan in
 het item, dan krijgt het icoon van de extensie een oranje **+**. In het popupvenster staat bovenaan
 **Login opslaan?** of **Wachtwoord bijwerken?** met *Opslaan/Bijwerken*, *Bewerken* (eerst
-aanpassen), *Niet nu* en *Nooit voor deze site*. Er verschijnt niets in de pagina zelf (de
-meldingen in de pagina staan standaard uit). Regels:
+aanpassen), *Niet nu* en *Nooit voor deze site*. Vanaf 0.9.0 vraagt de pagina het ook zelf, na een
+geslaagde login (zie [Opslaan in VaultX? in de pagina](#opslaan-in-vaultx-in-de-pagina-090)).
+Regels:
 
 - enkel als de kluis ontgrendeld is en je zelf op de knop klikte of Enter drukte;
 - het voorstel blijft 10 minuten, enkel in het geheugen van de browser;
@@ -318,6 +320,49 @@ WebCrypto). De instelling heet `passkeys` (ook als beheerdersbeleid).
 
 Geen nieuwe. De twee scripts voor passkeys draaien op dezelfde sites als het invullen.
 
+## Opslaan in VaultX? in de pagina (0.9.0)
+
+Zoals de Bitwarden-extensie: log je in met iets dat nog niet in de kluis staat, dan vraagt de
+pagina na de login rechtsboven **Opslaan in VaultX?** met de gebruikersnaam en de site, en de
+knoppen **Opslaan**, **Niet nu** en **Nooit voor deze site**. Gebruikte je een ander wachtwoord dan
+in het item: **Wachtwoord bijwerken in VaultX?** met **Bijwerken** en **Niet nu**. Chrome, Edge en
+Firefox. Het voorstel zelf is hetzelfde als het oranje **+** op het icoon (hierboven): antwoord je in
+het popupvenster, dan verdwijnt de vraag uit de pagina, en omgekeerd.
+
+- **Opslaan** maakt een login met de site als naam (`newsite.example.com`), de gebruikersnaam, het
+  wachtwoord en het adres; **Bijwerken** zet het nieuwe wachtwoord in het item (het oude gaat naar
+  de wachtwoordgeschiedenis). Daarna *Opgeslagen in VaultX* of *Bijgewerkt in VaultX*.
+- **Niet nu** (of ×, of Escape) laat het voorstel vallen, ook op het icoon. **Nooit voor deze site**
+  zet de site op de lijst *Nooit vragen om op te slaan* (*Instellingen > Invullen*).
+- Een item met *master password opnieuw vragen* werk je bij via het icoon: de pagina zegt dat.
+- **Enkel na een geslaagde login.** Komt het loginformulier van dezelfde site terug (fout
+  wachtwoord), dan vraagt de pagina niets; log je daarna juist in, dan wel. Eerst een tweestapscode?
+  Dan pas op de pagina daarna. In een app zonder nieuwe pagina (React en co.) komt de vraag zodra
+  het loginformulier verdwenen is, zonder nieuw formulier of codeveld.
+- Tot 2 minuten na de login, op elke pagina die dan laadt (tot je antwoordt). Daarna enkel nog het
+  **+** op het icoon (10 minuten).
+- **Nooit het wachtwoord** in de pagina. Op een andere site dan die van de login (bv. terug in de
+  app na Authentik) enkel de host, zonder gebruikersnaam of itemnaam.
+- In een gesloten shadow root, enkel in het hoofdframe; neemt de focus niet over. Enkel een echte
+  klik telt: een script van de pagina kan niet op *Opslaan* drukken.
+- Uit te zetten in *Instellingen > Invullen* > *Die vragen ook in de pagina zelf tonen* (instelling
+  `askInPage`, ook als beheerdersbeleid). Staat de vraag om op te slaan of bij te werken zelf uit,
+  dan komt ze ook niet in de pagina. Los van *Meldingen in de pagina tonen* (standaard uit).
+- Zet de wachtwoordmanager van de browser zelf uit (Chrome/Edge: *Instellingen > Automatisch
+  invullen > Wachtwoorden*, Firefox: *Instellingen > Privacy > Aanmeldingen en wachtwoorden*),
+  anders vragen ze allebei.
+
+Hoe het werkt: de content script meldt een verstuurde login aan de achtergrond (zoals sinds 0.7.0).
+Na het laden van de volgende pagina vraagt het hoofdframe of er iets te vragen is, en zegt erbij of
+er een loginformulier of codeveld staat; de achtergrond beslist (`VXSave.promptState` in
+`lib/save.js`) en geeft enkel host, gebruikersnaam en itemnaam. In een app zonder nieuwe pagina
+kijkt de content script tot 15 seconden (met een codeveld tot 3 minuten) of het loginformulier
+verdwijnt. Opslaan doet de achtergrond, met dezelfde code als de kaart in het popupvenster.
+
+### Toestemmingen (0.9.0)
+
+Geen nieuwe.
+
 ## LDAP-apps: één login voor allemaal (ESSO)
 
 Apps die via de LDAP-outpost van Authentik aanmelden (OPNsense, TrueNAS, Jellyfin, … zie
@@ -394,7 +439,8 @@ laatste 24 uur.
   Komt hetzelfde formulier terug (fout wachtwoord), dan probeert de extensie
   het niet opnieuw en toont ze "wachtwoord klopt niet meer?".
 - De pagina krijgt enkel de gegevens van het ene item dat ingevuld wordt. Het
-  keuzemenu en de melding staan in een gesloten shadow root.
+  keuzemenu, de melding en de vraag *Opslaan in VaultX?* staan in een gesloten
+  shadow root; die vraag toont nooit het wachtwoord.
 
 ## Als iets plat ligt
 

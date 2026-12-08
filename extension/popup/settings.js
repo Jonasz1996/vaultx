@@ -378,6 +378,7 @@
       toggle("notices", t("Meldingen in de pagina tonen (bv. inloggen lukte niet)")),
       toggle("askAdd", t("Vragen om nieuwe logins op te slaan")),
       toggle("askUpdate", t("Vragen om gewijzigde wachtwoorden bij te werken")),
+      toggle("askInPage", t("Die vragen ook in de pagina zelf tonen")),
       toggle("contextMenu", t("VaultX in het contextmenu (rechtermuisknop)")),
       toggle("passkeys", t("Aanmelden met een passkey uit de kluis")),
       h("p", { class: "muted small" }, t("Gebruikt de Bitwarden-extensie in deze browser ook passkeys? Zet het dan in één van beide uit.")),

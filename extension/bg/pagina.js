@@ -1,5 +1,6 @@
 // VaultX Invuller: alles rond de open pagina, zoals in de Bitwarden-extensie:
-//   - login opslaan of bijwerken na een login die je zelf typte (badge + kaart op het tabblad Tab)
+//   - login opslaan of bijwerken na een login die je zelf typte (badge + kaart op het tabblad Tab,
+//     en na een geslaagde login de vraag "Opslaan in VaultX?" in de pagina zelf)
 //   - het aantal passende logins op het icoon van de extensie
 //   - kaarten en identiteiten invullen in een formulier (afrekenen, adres)
 //   - het contextmenu (rechtermuisknop) en de sneltoetsen
@@ -27,6 +28,9 @@ const menus = () => ext.contextMenus || ext.menus;
 
 const lastUsername = new Map(); // tabId -> { origin, username, at } (stap 1 van een login in twee stappen)
 const lastSubmit = new Map(); // tabId -> { sig, at } (één verzending, ook als meerdere events komen)
+// tabId -> lopende onSubmitted. De volgende pagina kan sneller vragen of er iets op te slaan is dan
+// de achtergrond het voorstel bewaarde: die vraag wacht erop.
+const submitting = new Map();
 
 async function allProposals() {
   return (await session.get("proposals")) || {};
@@ -105,6 +109,7 @@ async function onSubmitted(msg, sender) {
   }
   const target = p.itemId ? list.find((i) => i.id === p.itemId) : null;
   await setProposal(tabId, {
+    id: crypto.randomUUID(),
     kind: p.kind,
     itemId: p.itemId || null,
     itemName: target ? target.name : null,
@@ -116,7 +121,28 @@ async function onSubmitted(msg, sender) {
     at: Date.now(),
   });
   updateBadge(tabId);
-  return { ok: true };
+  return { ok: true, proposal: true };
+}
+
+/** onSubmitted, en onthouden dat die loopt (zie submitting). */
+function trackSubmitted(msg, sender) {
+  const job = onSubmitted(msg, sender);
+  const tabId = sender.tab?.id;
+  if (tabId != null) {
+    const jobs = submitting.get(tabId) || new Set();
+    const done = job.catch(() => undefined);
+    jobs.add(done);
+    submitting.set(tabId, jobs);
+    done.then(() => {
+      jobs.delete(done);
+      if (!jobs.size && submitting.get(tabId) === jobs) submitting.delete(tabId);
+    });
+  }
+  return job;
+}
+
+async function submitted(tabId) {
+  await Promise.all([...(submitting.get(tabId) || [])]);
 }
 
 /** Voor het popupvenster: het voorstel zonder het wachtwoord. */
@@ -129,6 +155,8 @@ async function proposalView({ tabId }) {
 async function clearProposal(tabId) {
   await setProposal(tabId, null);
   updateBadge(tabId);
+  // Ook beantwoord in het popupvenster: de vraag in de pagina gaat weg.
+  ext.tabs.sendMessage(tabId, { type: "vx-save-prompt-close" }, { frameId: 0 }).catch(() => undefined);
 }
 
 /** "Opslaan" of "Bijwerken" op de kaart. Een item met "opnieuw vragen" wil het master password. */
@@ -174,6 +202,82 @@ async function neverForSite({ tabId }) {
     if (!VXSave.isNever(list, p.hostname)) await local.set("neverDomains", [...list, p.hostname].slice(-500));
   }
   await clearProposal(tabId);
+  return { ok: true };
+}
+
+// ------------------------------------------------------------------ de vraag in de pagina
+
+/** Het hoofdframe van een pagina van de site zelf (nooit een iframe of een vreemde pagina). */
+async function topFrame(sender) {
+  return sender.frameId === 0 && sender.tab?.id != null && (await frameIsTrusted(sender));
+}
+
+/**
+ * Een pagina is geladen (het hoofdframe vraagt het): is er net ingelogd met iets dat nog niet in de
+ * kluis staat, dan de vraag "Opslaan in VaultX?". msg.login: het loginformulier staat er (weer),
+ * msg.otp: een veld voor een tweestapscode. Staat het formulier van dezelfde site er weer, dan
+ * lukte de login niet: geen vraag in de pagina voor dit voorstel (de kaart op Tab blijft).
+ */
+async function savePromptGet(msg, sender) {
+  if (!(await topFrame(sender))) return null;
+  const tabId = sender.tab.id;
+  await submitted(tabId);
+  const p = await proposalFor(tabId);
+  if (!p) return null;
+  const origin = VXMatch.originOf(sender.url);
+  const page = { origin, login: msg.login === true, otp: msg.otp === true };
+  const state = VXSave.promptState(p, page, Date.now(), await settings());
+  if (state === "failed") {
+    const now = await proposalFor(tabId);
+    if (now && now.at === p.at) await setProposal(tabId, { ...now, quiet: true });
+    return null;
+  }
+  if (state !== "show") return null;
+  return { view: VXSave.promptView(p, origin), lang: VXI18n.getLang() };
+}
+
+/**
+ * Een app zonder nieuwe pagina (SPA): na het versturen verdween het loginformulier, zonder een
+ * nieuw formulier of een veld voor een code. Dan de vraag in het hoofdframe.
+ */
+async function loginDone(msg, sender) {
+  if (!(await frameIsTrusted(sender))) return { ok: false };
+  const tabId = sender.tab.id;
+  await submitted(tabId);
+  const p = await proposalFor(tabId);
+  const origin = VXMatch.originOf(sender.url);
+  if (!p || origin !== p.origin) return { ok: false };
+  const page = { origin, login: false, otp: false };
+  if (VXSave.promptState(p, page, Date.now(), await settings()) !== "show") return { ok: false };
+  try {
+    await ext.tabs.sendMessage(
+      tabId,
+      { type: "vx-save-prompt", view: VXSave.promptView(p, origin), lang: VXI18n.getLang() },
+      { frameId: 0 },
+    );
+  } catch {
+    return { ok: false }; // geen content script in het hoofdframe
+  }
+  return { ok: true };
+}
+
+/**
+ * Het antwoord op de vraag in de pagina: save (Opslaan/Bijwerken), later (Niet nu, ×) of never
+ * (Nooit voor deze site). Enkel voor het voorstel dat getoond werd (id).
+ */
+async function savePromptAnswer(msg, sender) {
+  if (!(await topFrame(sender))) return { gone: true };
+  const tabId = sender.tab.id;
+  const p = await proposalFor(tabId);
+  if (!p || String(p.id || p.at) !== String(msg.id || "")) return { gone: true };
+  if (msg.choice === "save") {
+    // Een item met "master password opnieuw vragen": dat kan enkel in het popupvenster.
+    const res = await acceptProposal({ tabId });
+    if (res.needPassword) return { needPopup: true };
+    return { saved: res.kind };
+  }
+  if (msg.choice === "never") await neverForSite({ tabId });
+  else await clearProposal(tabId);
   return { ok: true };
 }
 
@@ -470,6 +574,7 @@ ext.tabs.onUpdated.addListener((tabId, change, tab) => {
 ext.tabs.onRemoved.addListener((tabId) => {
   lastUsername.delete(tabId);
   lastSubmit.delete(tabId);
+  submitting.delete(tabId);
   badgeRounds.delete(tabId);
   setProposal(tabId, null).catch(() => undefined);
 });
@@ -492,7 +597,10 @@ scheduleMenus();
 
 Object.assign(handlers, {
   // content scripts
-  "vx-submitted": onSubmitted,
+  "vx-submitted": trackSubmitted,
+  "vx-save-prompt-get": savePromptGet,
+  "vx-login-done": loginDone,
+  "vx-save-prompt-answer": savePromptAnswer,
   // popupvenster
   "vx-proposal": (m) => proposalView(m),
   "vx-proposal-save": (m) => acceptProposal(m),

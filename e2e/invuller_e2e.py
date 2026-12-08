@@ -18,8 +18,10 @@ machine). Gecontroleerd:
 - de kluis in het popupvenster (zoals de Bitwarden-extensie): zoeken, item bekijken, master
   password opnieuw vragen, login toevoegen voor de open site (en die daarna invullen), bewerken
   met wachtwoordgeschiedenis, bijlage, map, prullenbak, generator, vergrendelen en Engels;
-- en verder zoals de Bitwarden-extensie: een zelf getypte login opslaan (badge "+", kaart op Tab)
-  en daarna invullen, een gewijzigd wachtwoord bijwerken, het aantal logins op het icoon, een
+- en verder zoals de Bitwarden-extensie: een zelf getypte login opslaan (badge "+", kaart op Tab,
+  en na de login de vraag "Opslaan in VaultX?" in de pagina: Opslaan, Niet nu, Nooit voor deze
+  site; geen vraag na een mislukte login; ook in een app zonder nieuwe pagina) en daarna invullen,
+  een gewijzigd wachtwoord bijwerken (op Tab en in de pagina), het aantal logins op het icoon, een
   kaart en een identiteit invullen (niet in een vreemd iframe), sneltoets en contextmenu, Send
   (de link opent de tekst, VaultX ziet ze niet), pincode en exporteren (JSON en met wachtwoord);
 - passkeys (plugin passkeys): een site vraagt navigator.credentials.get, VaultX Invuller toont een
@@ -82,6 +84,10 @@ GOOD = {
     "created": "created-pw",
     "newsite": "newsite-pw",
     "change": "change-new",
+    "wissel": "wissel-nieuw",
+    "nooit": "nooit-pw",
+    "later": "later-pw",
+    "spanieuw": "spanieuw-pw",
 }
 
 # Afrekenen met een kaart- en een adresformulier; het iframe van een andere site blijft leeg.
@@ -190,7 +196,7 @@ class Sites:
                         <label>E-mail of gebruikersnaam<input name=uid autocomplete=username></label>
                         <button type=submit>Volgende</button></form>""",
                     )
-                if site == "spa" and path == "/":
+                if site in SPA_SITES and path == "/":
                     return self.page("SPA", SPA)
                 if site == "checkout" and path == "/":
                     return self.page("Afrekenen", CHECKOUT.format(frame=sites.url("payframe")))
@@ -252,8 +258,8 @@ class Sites:
                 if site == "mfa" and path == "/otp":
                     ok = totp.verify(TOTP_SECRET, form.get("otp", ""), None) is not None
                     return self.welcome() if ok else self.page("Fout", "<p>foute code</p>", 401)
-                if site == "spa" and path == "/api/login":
-                    ok = form.get("user") == "spa-user" and form.get("pass") == GOOD["spa"]
+                if site in SPA_SITES and path == "/api/login":
+                    ok = form.get("user") == f"{site}-user" and form.get("pass") == GOOD[site]
                     data = b'{"ok":true}' if ok else b'{"ok":false}'
                     self.send_response(200 if ok else 401)
                     self.send_header("Content-Type", "application/json")
@@ -271,6 +277,8 @@ class Sites:
 
 
 # Zoals een React-app: de toestand komt enkel uit input-events, versturen met Enter via fetch.
+# spa heeft een item in de kluis, spanieuw niet (opslaan zonder nieuwe pagina).
+SPA_SITES = {"spa", "spanieuw"}
 SPA = """<div id=root></div><script>
 const state = {user: "", pass: ""};
 const root = document.getElementById("root");
@@ -764,6 +772,76 @@ def wait_until(fn, what: str, timeout: float = 15) -> None:
     raise AssertionError(f"{what}: {last!r}")
 
 
+def prompt(ctx, page: Page) -> dict | None:
+    """De vraag "Opslaan in VaultX?" van de Invuller. Die zit in een gesloten shadow root (de pagina
+    kan er niet aan, Playwright ook niet): tekst en knoppen via CDP (DOM.getDocument met pierce)."""
+    cdp = ctx.new_cdp_session(page)
+    try:
+        return _prompt(cdp)
+    finally:
+        cdp.detach()
+
+
+def _prompt(cdp) -> dict | None:
+    doc = cdp.send("DOM.getDocument", {"depth": -1, "pierce": True})
+
+    def attrs(n: dict) -> dict[str, str]:
+        a = n.get("attributes") or []
+        return dict(zip(a[::2], a[1::2], strict=False))
+
+    def find(n: dict) -> dict | None:
+        if n.get("nodeName") == "VAULTX-INVULLER" and attrs(n).get("role") == "dialog":
+            return n
+        for c in (n.get("children") or []) + (n.get("shadowRoots") or []):
+            hit = find(c)
+            if hit:
+                return hit
+        return None
+
+    def text(n: dict) -> str:
+        if n.get("nodeType") == 3:
+            return n.get("nodeValue") or ""
+        if n.get("nodeName") == "STYLE" or "hidden" in attrs(n):
+            return ""
+        return " ".join(t for t in (text(c) for c in n.get("children") or []) if t.strip())
+
+    host = find(doc["root"])
+    if not host:
+        return None
+    buttons: dict[str, int] = {}
+
+    def collect(n: dict) -> None:
+        if n.get("nodeName") == "BUTTON":
+            buttons[text(n).strip()] = n["nodeId"]
+        for c in n.get("children") or []:
+            collect(c)
+
+    for root in host.get("shadowRoots") or []:
+        collect(root)
+    return {
+        "label": attrs(host).get("aria-label"),
+        "text": " ".join(text(r) for r in host.get("shadowRoots") or []),
+        "buttons": buttons,
+    }
+
+
+def prompt_click(ctx, page: Page, label: str) -> None:
+    """Een echte klik (isTrusted) op een knop van de vraag, midden op de knop."""
+    cdp = ctx.new_cdp_session(page)
+    try:
+        info = _prompt(cdp)
+        assert info and label in info["buttons"], info
+        quad = cdp.send("DOM.getBoxModel", {"nodeId": info["buttons"][label]})["model"]["content"]
+    finally:
+        cdp.detach()
+    page.bring_to_front()
+    page.mouse.click(sum(quad[0::2]) / 4, sum(quad[1::2]) / 4)
+
+
+def prompt_text(ctx, page: Page) -> str:
+    return (prompt(ctx, page) or {}).get("text", "")
+
+
 def send_key(seed: bytes) -> bytes:
     """De Send-sleutel uit de 16 bytes in de link (HKDF-SHA256, zoals de Bitwarden-clients)."""
     from cryptography.hazmat.primitives import hashes
@@ -810,14 +888,29 @@ def page_steps(
             url,
         )
 
+    def no_prompt(page: Page) -> None:
+        """Geen vraag in de pagina (die komt 0,7 s na het laden, of na 1,2 s zonder formulier)."""
+        page.wait_for_timeout(2500)
+        expect(page.locator("vaultx-invuller[role=dialog]")).to_have_count(0)
+
     step(
-        "Login opslaan: zelf getypt op een nieuwe site, badge '+', Opslaan op Tab; daarna vult ze zichzelf in"
+        "Login opslaan: zelf getypt op een nieuwe site; na de login 'Opslaan in VaultX?' in de pagina "
+        "(en badge '+', kaart op Tab), Opslaan in de pagina; daarna vult ze zichzelf in"
     )
     site = visit(sites.url("newsite"))
     site.locator("input[name=username]").fill("new-user")
     site.locator("input[name=password]").fill(GOOD["newsite"])
     site.locator("input[name=password]").press("Enter")
     expect(site.locator("#ok")).to_have_text("Ingelogd op newsite", timeout=15000)
+    vraag = site.locator("vaultx-invuller[role=dialog]")
+    expect(vraag).to_have_attribute("aria-label", "VaultX: login opslaan?", timeout=15000)
+    info = prompt(ctx, site)
+    assert info and "Opslaan in VaultX?" in info["text"], info
+    assert f"new-user op newsite.localhost:{sites.port}" in info["text"], info
+    assert set(info["buttons"]) == {"×", "Opslaan", "Niet nu", "Nooit voor deze site"}, info
+    assert GOOD["newsite"] not in info["text"]
+    assert site.evaluate("document.activeElement === document.body"), "de vraag neemt de focus niet"
+    shot(site, "13-opslaan-in-de-pagina")
     wait_until(lambda: badge(sites.url("newsite")) == "+", "badge met een voorstel")
     popup = open_popup()
     nav(popup, "Tab")
@@ -826,8 +919,9 @@ def page_steps(
     expect(card).to_contain_text("als new-user")
     assert GOOD["newsite"] not in popup.content()
     shot(popup, "13-login-opslaan")
-    card.get_by_role("button", name="Opslaan", exact=True).click()
-    expect(popup.get_by_role("status")).to_have_text("Login opgeslagen", timeout=15000)
+    popup.close()
+    prompt_click(ctx, site, "Opslaan")
+    wait_until(lambda: "Opgeslagen in VaultX" in prompt_text(ctx, site), "Opgeslagen in VaultX")
     saved = [c for c in mine(api, headers, account) if c["name"] == "newsite.localhost"]
     assert saved == [
         {
@@ -839,10 +933,11 @@ def page_steps(
         }
     ], saved
     wait_until(lambda: badge(sites.url("newsite")) == "1", "badge met het aantal logins")
-    popup.close()
+    expect(vraag).to_have_count(0, timeout=10000)  # na 4 s weg
     site.close()
     site = visit(sites.url("newsite"))
     expect(site.locator("#ok")).to_have_text("Ingelogd op newsite", timeout=15000)
+    no_prompt(site)  # ingevuld uit de kluis: niets te vragen
     site.close()
 
     step("Wachtwoord bijwerken: een ander wachtwoord voor een bekende gebruiker, Bijwerken op Tab")
@@ -868,6 +963,12 @@ def page_steps(
     site.locator("input[name=password]").fill(GOOD["change"])
     site.locator("input[name=password]").press("Enter")
     expect(site.locator("#ok")).to_have_text("Ingelogd op change", timeout=15000)
+    vraag = site.locator("vaultx-invuller[role=dialog]")
+    expect(vraag).to_have_attribute("aria-label", "VaultX: wachtwoord bijwerken?", timeout=15000)
+    info = prompt(ctx, site)
+    assert info and "Wachtwoord bijwerken in VaultX?" in info["text"], info
+    assert 'Nieuw wachtwoord voor "Wijzigen" (change-user)' in info["text"], info
+    assert set(info["buttons"]) == {"×", "Bijwerken", "Niet nu"}, info
     popup = open_popup()
     nav(popup, "Tab")
     card = popup.get_by_role("region", name="Wachtwoord bijwerken?")
@@ -877,7 +978,95 @@ def page_steps(
     expect(popup.get_by_role("status")).to_have_text("Wachtwoord bijgewerkt", timeout=15000)
     changed = [c for c in mine(api, headers, account) if c["name"] == "Wijzigen"]
     assert changed[0]["password"] == GOOD["change"] and changed[0]["history"] == "change-old", changed
+    expect(vraag).to_have_count(0, timeout=10000)  # beantwoord op Tab: weg uit de pagina
     popup.close()
+    site.close()
+
+    step("Wachtwoord bijwerken in de pagina: 'Wachtwoord bijwerken in VaultX?', Bijwerken")
+    add_cipher(
+        api,
+        headers,
+        account,
+        {
+            "type": 1,
+            "name": "Wissel",
+            "login": {"username": "wissel-user", "password": "wissel-oud", "uris": [sites.url("wissel")]},
+            "fields": {"vx:invullen": "nee"},
+        },
+    )
+    worker.evaluate("sync()")
+    site = visit(sites.url("wissel"))
+    expect(site.locator("input[name=password]")).to_be_visible()
+    site.locator("input[name=username]").fill("wissel-user")
+    site.locator("input[name=password]").fill(GOOD["wissel"])
+    site.locator("input[name=password]").press("Enter")
+    expect(site.locator("#ok")).to_have_text("Ingelogd op wissel", timeout=15000)
+    vraag = site.locator("vaultx-invuller[role=dialog]")
+    expect(vraag).to_have_attribute("aria-label", "VaultX: wachtwoord bijwerken?", timeout=15000)
+    shot(site, "14-bijwerken-in-de-pagina")
+    prompt_click(ctx, site, "Bijwerken")
+    wait_until(lambda: "Bijgewerkt in VaultX" in prompt_text(ctx, site), "Bijgewerkt in VaultX")
+    changed = [c for c in mine(api, headers, account) if c["name"] == "Wissel"]
+    assert changed[0]["password"] == GOOD["wissel"] and changed[0]["history"] == "wissel-oud", changed
+    site.close()
+
+    step("Nooit voor deze site (in de pagina): daarna geen vraag en geen voorstel meer op die site")
+    site = visit(sites.url("nooit"))
+    site.locator("input[name=username]").fill("nooit-user")
+    site.locator("input[name=password]").fill(GOOD["nooit"])
+    site.locator("input[name=password]").press("Enter")
+    expect(site.locator("#ok")).to_have_text("Ingelogd op nooit", timeout=15000)
+    vraag = site.locator("vaultx-invuller[role=dialog]")
+    expect(vraag).to_have_attribute("aria-label", "VaultX: login opslaan?", timeout=15000)
+    prompt_click(ctx, site, "Nooit voor deze site")
+    expect(vraag).to_have_count(0, timeout=10000)
+    assert "nooit.localhost" in worker.evaluate("neverDomains()")
+    wait_until(lambda: badge(sites.url("nooit")) == "", "geen badge meer")
+    site.close()
+    site = visit(sites.url("nooit"))
+    site.locator("input[name=username]").fill("nooit-user")
+    site.locator("input[name=password]").fill(GOOD["nooit"])
+    site.locator("input[name=password]").press("Enter")
+    expect(site.locator("#ok")).to_have_text("Ingelogd op nooit", timeout=15000)
+    no_prompt(site)
+    assert badge(sites.url("nooit")) == ""
+    assert not [c for c in mine(api, headers, account) if c["name"] == "nooit.localhost"]
+    site.close()
+
+    step("Mislukte login: geen vraag in de pagina; daarna de juiste login: de vraag, Niet nu")
+    site = visit(sites.url("later"))
+    site.locator("input[name=username]").fill("later-user")
+    site.locator("input[name=password]").fill("fout-wachtwoord")
+    site.locator("input[name=password]").press("Enter")
+    expect(site.locator("#error")).to_be_visible(timeout=15000)
+    no_prompt(site)
+    site.locator("input[name=username]").fill("later-user")
+    site.locator("input[name=password]").fill(GOOD["later"])
+    site.locator("input[name=password]").press("Enter")
+    expect(site.locator("#ok")).to_have_text("Ingelogd op later", timeout=15000)
+    vraag = site.locator("vaultx-invuller[role=dialog]")
+    expect(vraag).to_have_attribute("aria-label", "VaultX: login opslaan?", timeout=15000)
+    wait_until(lambda: badge(sites.url("later")) == "+", "badge met een voorstel")
+    prompt_click(ctx, site, "Niet nu")
+    expect(vraag).to_have_count(0, timeout=10000)
+    wait_until(lambda: badge(sites.url("later")) == "", "voorstel weg")
+    assert not [c for c in mine(api, headers, account) if c["name"] == "later.localhost"]
+    site.close()
+
+    step("App zonder nieuwe pagina (SPA): de vraag komt als het loginformulier weg is, Opslaan")
+    site = visit(sites.url("spanieuw"))
+    expect(site.locator("input[type=password]")).to_be_visible(timeout=15000)
+    site.locator("input[type=text]").fill("spanieuw-user")
+    site.locator("input[type=password]").fill(GOOD["spanieuw"])
+    site.locator("input[type=password]").press("Enter")
+    expect(site.locator("#ok")).to_have_text("Ingelogd in de app", timeout=15000)
+    vraag = site.locator("vaultx-invuller[role=dialog]")
+    expect(vraag).to_have_attribute("aria-label", "VaultX: login opslaan?", timeout=15000)
+    assert f"spanieuw-user op spanieuw.localhost:{sites.port}" in prompt_text(ctx, site)
+    prompt_click(ctx, site, "Opslaan")
+    wait_until(lambda: "Opgeslagen in VaultX" in prompt_text(ctx, site), "Opgeslagen in VaultX")
+    saved = [c for c in mine(api, headers, account) if c["name"] == "spanieuw.localhost"]
+    assert [(c["username"], c["password"]) for c in saved] == [("spanieuw-user", GOOD["spanieuw"])], saved
     site.close()
 
     step("Sneltoets 'login invullen' (ook voor een item dat niet automatisch invult)")

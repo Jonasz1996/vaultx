@@ -83,7 +83,7 @@ een container) kan een beheerder de extensie vooraf instellen. De sleutels staan
 `extension/managed_schema.json`: `server`, `email`, `autofill`, `autoEnter`, `notices`,
 `profileSync`, en vanaf 0.6.0 `language`, `theme`, `lockAfter`, `lockAction`, `clearClipboard`,
 `showIcons`, `showCardsOnTab`, `showIdentitiesOnTab`, vanaf 0.7.0 `askAdd`, `askUpdate`,
-`badgeCount`, `contextMenu`, en vanaf 0.8.0 `passkeys`. Wat een policy zet, ligt vast in het
+`badgeCount`, `contextMenu`, vanaf 0.8.0 `passkeys` en vanaf 0.9.0 `askInPage`. Wat een policy zet, ligt vast in het
 popupvenster.
 
 Chromium/Chrome/Edge op Linux, bv. `/etc/chromium/policies/managed/vaultx.json`

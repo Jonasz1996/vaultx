@@ -63,7 +63,43 @@
     });
   }
 
-  const api = { propose, isNever };
+  // De vraag in de pagina ("Opslaan in VaultX?") komt enkel kort na de login: op de volgende
+  // pagina('s), of in een app zonder nieuwe pagina zodra het loginformulier weg is.
+  const PROMPT_WINDOW_MS = 2 * 60_000;
+
+  /**
+   * Mag de vraag nu in de pagina komen? p: het voorstel van het tabblad. page: wat het hoofdframe
+   * ziet ({ origin, login, otp }): login = een loginformulier met een wachtwoordveld, otp = een
+   * veld voor een eenmalige code. opts: de instellingen ({ askInPage }).
+   *
+   * Geeft "show", "wait" (nog een stap, zoals de tweestapscode), "failed" (het loginformulier
+   * van dezelfde site staat er weer: de login lukte niet) of "no".
+   */
+  function promptState(p, page, now, opts = {}) {
+    if (!p || opts.askInPage === false || p.quiet) return "no";
+    const age = now - Number(p.at || 0);
+    if (!(age >= 0 && age <= PROMPT_WINDOW_MS)) return "no";
+    if (page && page.login && page.origin === p.origin) return "failed";
+    if (page && (page.login || page.otp)) return "wait";
+    return "show";
+  }
+
+  /**
+   * Wat de pagina te zien krijgt (nooit het wachtwoord). Op een andere site dan die van de login
+   * (bv. terug in de app na Authentik) enkel de host: geen gebruikersnaam of itemnaam.
+   */
+  function promptView(p, pageOrigin) {
+    const same = Boolean(pageOrigin) && pageOrigin === p.origin;
+    return {
+      id: String(p.id || p.at),
+      kind: p.kind === "update" ? "update" : "add",
+      host: String(p.host || ""),
+      username: same ? String(p.username || "") : "",
+      itemName: same ? String(p.itemName || "") : "",
+    };
+  }
+
+  const api = { propose, isNever, promptState, promptView, PROMPT_WINDOW_MS };
   root.VXSave = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : self);

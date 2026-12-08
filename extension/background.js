@@ -826,6 +826,8 @@ function pageKey(sender, stage) {
 //   showCardsOnTab, showIdentitiesOnTab   kaarten en identiteiten op het tabblad Tab
 //   askAdd, askUpdate     na een login die je zelf typte: voorstellen om ze op te slaan, of het
 //                         wachtwoord van het item bij te werken (badge en kaart op Tab)
+//   askInPage             die vraag ook in de pagina zelf ("Opslaan in VaultX?"), na een geslaagde
+//                         login (Jonas 8/12). Staat los van notices: geen melding maar een vraag
 //   badgeCount            aantal passende logins op het icoon van de extensie
 //   contextMenu           VaultX in het contextmenu (rechtermuisknop)
 //   passkeys              aanmelden met een passkey uit de kluis (bg/passkey.js; ook plugin passkeys
@@ -846,6 +848,7 @@ const SETTINGS = {
   showIdentitiesOnTab: { type: "bool", def: true, sync: true },
   askAdd: { type: "bool", def: true, sync: true },
   askUpdate: { type: "bool", def: true, sync: true },
+  askInPage: { type: "bool", def: true, sync: true },
   badgeCount: { type: "bool", def: true, sync: true },
   contextMenu: { type: "bool", def: true, sync: true },
   passkeys: { type: "bool", def: true, sync: true },

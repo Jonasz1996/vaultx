@@ -10,7 +10,8 @@
 //
 // Verder (zoals de Bitwarden-extensie):
 //   - een login die je zelf typte en verstuurt, gaat naar de achtergrond; die stelt voor om ze op
-//     te slaan of het wachtwoord van het item bij te werken (badge en kaart in het popupvenster)
+//     te slaan of het wachtwoord van het item bij te werken (badge en kaart in het popupvenster),
+//     en na een geslaagde login vraagt het hoofdframe "Opslaan in VaultX?" in de pagina zelf
 //   - kaarten en identiteiten invullen in een formulier (lib/formfill.js herkent de velden)
 //   - een gegenereerd wachtwoord in het veld waar de cursor staat (contextmenu, sneltoets)
 (function () {
@@ -355,17 +356,18 @@
     const userEl = precedingUserField(filled[0], textInputs().filter((e) => !isOtp(e)));
     const username = userEl ? userEl.value : "";
     const v = filled.map((el) => el.value);
+    const fields = filled; // enkel voor deze pagina (watchLogin), niet in het bericht
     if (filled.length === 1) {
       return (filled[0].getAttribute("autocomplete") || "") === "new-password"
-        ? { stage: "password", username, password: "", newPassword: v[0] }
-        : { stage: "password", username, password: v[0] };
+        ? { stage: "password", username, password: "", newPassword: v[0], fields }
+        : { stage: "password", username, password: v[0], fields };
     }
     if (filled.length === 2) {
       return v[0] === v[1]
-        ? { stage: "password", username, password: "", newPassword: v[0] }
-        : { stage: "password", username, password: v[0], newPassword: v[1] };
+        ? { stage: "password", username, password: "", newPassword: v[0], fields }
+        : { stage: "password", username, password: v[0], newPassword: v[1], fields };
     }
-    if (filled.length === 3 && v[1] === v[2]) return { stage: "password", username, password: v[0], newPassword: v[1] };
+    if (filled.length === 3 && v[1] === v[2]) return { stage: "password", username, password: v[0], newPassword: v[1], fields };
     return null;
   }
 
@@ -378,10 +380,15 @@
       snap = null;
     }
     if (!snap) return;
-    const sig = JSON.stringify(snap);
+    const { fields, ...data } = snap;
+    const sig = JSON.stringify(data);
     if (sig === lastReport.sig && Date.now() - lastReport.at < 3000) return;
     lastReport = { sig, at: Date.now() };
-    send({ type: "vx-submitted", ...snap });
+    send({ type: "vx-submitted", ...data }).then((answer) => {
+      // Een voorstel: blijft deze pagina staan (een app zonder nieuwe pagina), dan kijken of het
+      // loginformulier verdwijnt. Gaat de pagina weg, dan vraagt de volgende pagina het zelf.
+      if (answer && answer.proposal && fields) watchLogin(fields);
+    });
   }
 
   const BUTTONS = "button, input[type=submit], input[type=button], input[type=image], [role=button]";
@@ -462,12 +469,221 @@
     }
   }
 
+  // ---------------------------------------------------------------- opslaan in VaultX? (in de pagina)
+
+  // Zoals de Bitwarden-extensie: na een geslaagde login met iets dat nog niet in de kluis staat,
+  // rechtsboven "Opslaan in VaultX?" (Opslaan, Niet nu, Nooit voor deze site), of "Wachtwoord
+  // bijwerken in VaultX?" bij een ander wachtwoord. Enkel in het hoofdframe, nooit het wachtwoord,
+  // neemt de focus niet over, en enkel een echte klik telt (isTrusted). De achtergrond beslist of
+  // de vraag mag komen en bewaart; deze pagina toont enkel.
+  const PROMPT_CSS = `
+    .box{font:13px/1.4 system-ui,sans-serif;background:#fff;color:#1b2333;border:1px solid #c9d2e3;border-radius:10px;
+      box-shadow:0 8px 28px rgba(0,0,0,.2);width:340px;max-width:calc(100vw - 24px);overflow:hidden}
+    .head{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 12px;background:#2f5bea;color:#fff;font-weight:600}
+    .head .t{flex:1}
+    .x{all:unset;cursor:pointer;padding:0 6px;font-size:18px;line-height:1;color:#fff;border-radius:4px}
+    .x:focus-visible{outline:2px solid #fff}
+    .body{padding:10px 12px 12px}
+    .who{margin:0 0 10px;overflow-wrap:anywhere}
+    .msg{margin:0 0 10px;color:#8a4b00}
+    .msg.ok{color:#05603a;font-weight:600}
+    .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+    button.b{all:unset;box-sizing:border-box;cursor:pointer;padding:6px 12px;border-radius:6px;border:1px solid #c9d2e3;
+      background:#fff;color:#1b2333;font-weight:600}
+    button.b:hover{background:#eef3ff}
+    button.b:focus-visible{outline:2px solid #2f5bea;outline-offset:1px}
+    button.p{background:#2f5bea;border-color:#2f5bea;color:#fff}
+    button.p:hover{background:#2449c7}
+    button.l{border-color:transparent;background:transparent;color:#2f5bea;font-weight:400;padding:6px 4px;text-decoration:underline}
+    button.l:hover{background:transparent}
+    button.b[disabled]{opacity:.6;cursor:default}`;
+  const PROMPT_DONE_MS = 4000; // "Opgeslagen in VaultX"
+  const PROMPT_INFO_MS = 12000; // een uitleg (via het icoon, verlopen …): langer om te lezen
+  const PROMPT_RECHECK_MS = 3000;
+  let savePrompt = null; // { el, id, state: "open" | "busy" | "done", shownAt }
+
+  function closeSavePrompt() {
+    if (savePrompt) savePrompt.el.remove();
+    savePrompt = null;
+  }
+
+  function promptText(view) {
+    const user = view.username || "";
+    if (view.kind === "update") {
+      if (!view.itemName) return t("Nieuw wachtwoord voor {host}", { host: view.host });
+      return user
+        ? t("Nieuw wachtwoord voor \"{name}\" ({user})", { name: view.itemName, user })
+        : t("Nieuw wachtwoord voor \"{name}\"", { name: view.itemName });
+    }
+    return user ? t("{user} op {host}", { user, host: view.host }) : t("Login voor {host}", { host: view.host });
+  }
+
+  function showSavePrompt(view) {
+    if (!view || !view.id || window !== window.top || !document.documentElement) return;
+    if (savePrompt && savePrompt.id === view.id) return; // staat er al
+    closeSavePrompt();
+    const update = view.kind === "update";
+    const ui = host(PROMPT_CSS);
+    const me = { el: ui.el, id: view.id, state: "open", shownAt: Date.now() };
+    savePrompt = me;
+    // Voor schermlezers (en de test): wat er gevraagd wordt, op het element zelf.
+    ui.el.setAttribute("role", "dialog");
+    ui.el.setAttribute("aria-label", update ? t("VaultX: wachtwoord bijwerken?") : t("VaultX: login opslaan?"));
+    ui.el.style.top = "12px";
+    ui.el.style.right = "12px";
+    const make = (tag, cls, text) => {
+      const el = document.createElement(tag);
+      if (cls) el.className = cls;
+      if (text != null) el.textContent = text;
+      return el;
+    };
+    const box = make("div", "box");
+    const head = make("div", "head");
+    const x = make("button", "x", "×");
+    x.type = "button";
+    x.title = t("Niet nu");
+    x.setAttribute("aria-label", t("Niet nu"));
+    head.append(make("span", "t", update ? t("Wachtwoord bijwerken in VaultX?") : t("Opslaan in VaultX?")), x);
+    const body = make("div", "body");
+    const msg = make("p", "msg");
+    msg.setAttribute("role", "status");
+    msg.hidden = true;
+    const row = make("div", "row");
+    const buttons = [x];
+    const button = (cls, text, choice) => {
+      const b = make("button", `b ${cls}`.trim(), text);
+      b.type = "button";
+      b.addEventListener("click", (e) => {
+        if (e.isTrusted) answer(choice);
+      });
+      buttons.push(b);
+      row.append(b);
+    };
+    button("p", update ? t("Bijwerken") : t("Opslaan"), "save");
+    button("", t("Niet nu"), "later");
+    if (!update) button("l", t("Nooit voor deze site"), "never");
+    x.addEventListener("click", (e) => {
+      if (!e.isTrusted) return;
+      if (me.state === "done") closeSavePrompt();
+      else answer("later");
+    });
+    box.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape" || !e.isTrusted) return;
+      e.preventDefault();
+      answer("later");
+    });
+    body.append(make("p", "who", promptText(view)), msg, row);
+    box.append(head, body);
+    ui.shadow.append(box);
+
+    const say = (text, ok) => {
+      msg.textContent = text;
+      msg.className = ok ? "msg ok" : "msg";
+      msg.hidden = false;
+    };
+    const finish = (text, ok) => {
+      me.state = "done";
+      row.remove();
+      x.disabled = false; // × sluit nu enkel nog
+      say(text, ok);
+      setTimeout(() => {
+        if (savePrompt === me) closeSavePrompt();
+      }, ok ? PROMPT_DONE_MS : PROMPT_INFO_MS);
+    };
+    async function answer(choice) {
+      if (me.state !== "open") return;
+      me.state = "busy";
+      for (const b of buttons) b.disabled = true;
+      const r = await send({ type: "vx-save-prompt-answer", id: view.id, choice });
+      if (savePrompt !== me) return;
+      if (r && r.saved) return finish(update ? t("Bijgewerkt in VaultX") : t("Opgeslagen in VaultX"), true);
+      if (r && r.needPopup) return finish(t("Dit item vraagt eerst je master password. Werk het bij via het VaultX-icoon in de werkbalk."), false);
+      if (r && r.gone) return finish(t("Dit voorstel is verlopen"), false);
+      if (r && r.status === 423) return finish(t("De kluis is vergrendeld. Ontgrendel ze via het VaultX-icoon in de werkbalk; daar staat de vraag ook."), false);
+      if (r && r.ok) return closeSavePrompt();
+      // Fout (VaultX onbereikbaar ...): de knoppen blijven, opnieuw proberen kan.
+      me.state = "open";
+      for (const b of buttons) b.disabled = false;
+      say(t("Lukte niet: {error}", { error: (r && r.error) || t("geen antwoord van de extensie") }), false);
+    }
+  }
+
+  /** Mag de vraag komen? Het hoofdframe vraagt het na het laden, en kort daarna nog eens. */
+  async function askSavePrompt() {
+    let found = null;
+    try {
+      found = detect();
+    } catch {
+      found = null;
+    }
+    const open = savePrompt && savePrompt.state === "open" ? savePrompt.id : null;
+    const r = await send({ type: "vx-save-prompt-get", login: found?.stage === "password", otp: found?.stage === "totp" });
+    if (r && r.lang && i18n) i18n.setLang(r.lang);
+    if (r && r.view) showSavePrompt(r.view);
+    else if (open && savePrompt && savePrompt.id === open && savePrompt.state === "open") closeSavePrompt();
+  }
+
+  // Verschijnt het loginformulier kort na de vraag toch (een app die het later tekent), dan lukte
+  // de login niet: nog eens vragen, de achtergrond zegt dan nee en de vraag gaat weg.
+  function recheckSavePrompt() {
+    if (!savePrompt || savePrompt.state !== "open" || Date.now() - savePrompt.shownAt > PROMPT_RECHECK_MS) return;
+    let found = null;
+    try {
+      found = detect();
+    } catch {
+      found = null;
+    }
+    if (found && found.stage === "password") askSavePrompt();
+  }
+
+  // Een app zonder nieuwe pagina (SPA): na het versturen verdwijnt het loginformulier. Zijn de
+  // velden even weg, zonder een nieuw loginformulier of een veld voor een code, dan lukte de login.
+  const WATCH_MS = 15000;
+  const WATCH_MAX_MS = 3 * 60_000; // met een tweestapscode tussenin
+  const WATCH_STEP_MS = 400;
+  const WATCH_SETTLE_MS = 1200;
+  let watcher = null;
+  function watchLogin(fields) {
+    clearInterval(watcher);
+    const start = Date.now();
+    let until = start + WATCH_MS;
+    let since = 0;
+    watcher = setInterval(() => {
+      const now = Date.now();
+      if (now > until) {
+        clearInterval(watcher);
+        watcher = null;
+        return;
+      }
+      let found = null;
+      try {
+        found = detect();
+      } catch {
+        found = null;
+      }
+      if (found && found.stage === "totp") until = Math.min(start + WATCH_MAX_MS, now + WATCH_MS);
+      const gone = fields.every((el) => !shown(el));
+      if (!gone || (found && (found.stage === "password" || found.stage === "totp"))) {
+        since = 0;
+        return;
+      }
+      if (!since) since = now;
+      if (now - since < WATCH_SETTLE_MS) return;
+      clearInterval(watcher);
+      watcher = null;
+      send({ type: "vx-login-done" });
+    }, WATCH_STEP_MS);
+  }
+
   // ---------------------------------------------------------------- starten
 
   let timer = null;
   function schedule() {
     clearTimeout(timer);
-    timer = setTimeout(() => ask(false), 300);
+    timer = setTimeout(() => {
+      ask(false);
+      recheckSavePrompt();
+    }, 300);
   }
 
   ext.runtime.onMessage.addListener((msg, sender, reply) => {
@@ -485,6 +701,12 @@
       reply({ filled });
     } else if (msg?.type === "vx-insert" && typeof msg.value === "string") {
       insertValue(msg.value);
+    } else if (msg?.type === "vx-save-prompt" && msg.view && window === window.top) {
+      if (msg.lang && i18n) i18n.setLang(msg.lang);
+      showSavePrompt(msg.view);
+    } else if (msg?.type === "vx-save-prompt-close" && window === window.top) {
+      // Beantwoord in het popupvenster (of verlopen). Niet als je hier net zelf antwoordde.
+      if (savePrompt && savePrompt.state === "open") closeSavePrompt();
     }
   });
 
@@ -505,4 +727,6 @@
   }, true);
   new MutationObserver(schedule).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["type", "style", "class", "hidden"] });
   schedule();
+  // Net ingelogd? Even wachten: een app tekent een (fout)formulier soms pas na het laden.
+  if (window === window.top) setTimeout(askSavePrompt, 700);
 })();
