@@ -33,6 +33,7 @@ async def _admin(p: Principal, db, action: str) -> None:
 
 def _plugin_out(plugin: sp.PluginDef) -> dict[str, Any]:
     a = plugin.manifest.get("authentik", {})
+    extern = sp.is_extern(plugin)
     return {
         "key": plugin.key,
         "name": plugin.name,
@@ -41,8 +42,12 @@ def _plugin_out(plugin: sp.PluginDef) -> dict[str, Any]:
         "source": plugin.source,
         "platform": plugin.platform,
         # "ssh": VaultX rolt uit; "extern": iemand anders (bv. ClusterForge), VaultX controleert enkel.
-        "deploy": "extern" if sp.is_extern(plugin) else "ssh",
+        "deploy": "extern" if extern else "ssh",
         "deploy_note": plugin.manifest.get("deploy_note"),
+        # De hash van de bundel (SHA-256 van SHA256SUMS), zoals in de audit en op het toestel.
+        "bundle_sha256": None if extern else sp.bundle_sha256(plugin),
+        # Bestanden die afwijken van de pinnen in plugin.json (leeg = in orde).
+        "integrity": sp.integrity(plugin),
         "domain_only": bool(plugin.manifest.get("domain_only")),
         "defaults": {"client_id": a.get("slug") or "", "required_group": a.get("group") or ""},
     }
@@ -68,7 +73,9 @@ def _target_out(t: SsoPluginTarget, settings: Settings) -> dict[str, Any]:
         "host_key_fingerprint": fp,
         "settings": t.settings or {},
         "installed_version": t.installed_version,
+        "installed_sha256": t.installed_sha256,
         "available_version": plugin.version if plugin else None,
+        "available_sha256": sp.bundle_sha256(plugin) if plugin and not sp.is_extern(plugin) else None,
         "status": sp.status_of(t, plugin) if plugin else t.status,
         "last_action_at": t.last_action_at,
         "last_checked_at": t.last_checked_at,
@@ -131,7 +138,10 @@ def _tar_response(plugin: sp.PluginDef, data: bytes, name: str) -> Response:
             "Content-Disposition": f'attachment; filename="{name}"',
             "X-VaultX-Plugin": plugin.key,
             "X-VaultX-Plugin-Version": plugin.version,
+            # SHA-256 van dit bestand (de download), en de hash van de bundel zelf (SHA256SUMS):
+            # die laatste is dezelfde voor elk toestel, staat in de audit en op het toestel.
             "X-VaultX-Bundle-SHA256": hashlib.sha256(data).hexdigest(),
+            "X-VaultX-Plugin-SHA256": sp.bundle_sha256(plugin),
             "Cache-Control": "no-store",
         },
     )
@@ -143,7 +153,9 @@ def _tar_response(plugin: sp.PluginDef, data: bytes, name: str) -> Response:
     description=(
         "Met een API-sleutel van een instantiebeheerder (`Authorization: Bearer vxk_...`) of de "
         "webinterface. Dezelfde bestanden die VaultX zelf via SSH uitrolt; uitpakken en "
-        "`sh <key>/vaultx-install.sh install`. De SHA-256 staat in `X-VaultX-Bundle-SHA256`."
+        "`sh <key>/vaultx-install.sh install`. De SHA-256 van de download staat in "
+        "`X-VaultX-Bundle-SHA256`, de hash van de bundel (SHA-256 van `SHA256SUMS`) in "
+        "`X-VaultX-Plugin-SHA256`."
     ),
     response_class=Response,
 )
@@ -151,6 +163,7 @@ async def plugin_bundle(key: str, p: StatsPrincipal, db: DbSession) -> Response:
     await _admin(p, db, "bundle")
     plugin = sp.get_plugin(key)
     sp.refuse_extern(plugin, "een bundel downloaden")
+    sp.refuse_damaged(plugin)
     return _tar_response(plugin, sp.bundle_tar(plugin), f"{plugin.key}-{plugin.version}.tar.gz")
 
 
@@ -166,6 +179,7 @@ async def target_bundle(target_id: UUID, p: StatsPrincipal, db: DbSession, setti
         raise NotFoundError("Toestel niet gevonden")
     plugin = sp.get_plugin(target.plugin_key)
     sp.refuse_extern(plugin, "een bundel downloaden")
+    sp.refuse_damaged(plugin)
     cfg = sp.config_json(plugin, sp.clean_settings(plugin, target.settings or {}, settings))
     name = f"{plugin.key}-{plugin.version}-{_safe(target.name)}.tar.gz"
     return _tar_response(plugin, sp.bundle_tar(plugin, cfg), name)
@@ -241,7 +255,12 @@ async def delete_target(target_id: UUID, p: CurrentPrincipal, db: DbSession) -> 
         p.actor,
         target_type="sso_plugin_target",
         target_id=t.id,
-        details={"host": t.host, "name": t.name, "installed_version": t.installed_version},
+        details={
+            "host": t.host,
+            "name": t.name,
+            "installed_version": t.installed_version,
+            "installed_sha256": t.installed_sha256,
+        },
     )
     await db.delete(t)
     await db.commit()
@@ -353,6 +372,9 @@ async def rollout(
         details={
             "plugin": plugin.key,
             "version": plugin.version,
+            # Welke bundel VaultX stuurde, en wat er daarna op het toestel staat (leeg na verwijderen).
+            "bundle_sha256": sp.bundle_sha256(plugin),
+            "installed_sha256": t.installed_sha256,
             "host": t.host,
             "status": t.status,
             "error": error or t.last_error,

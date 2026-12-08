@@ -205,7 +205,13 @@ async def test_rollout_over_ssh_installs_checks_and_uninstalls(admin, ssh_box, m
     assert r.status_code == 200 and body["ok"], body
     assert body["target"]["status"] == "geinstalleerd"
     assert body["target"]["installed_version"] == body["target"]["available_version"]
+    # Backlog 109: de hash van de bundel staat bij het toestel en op het toestel zelf.
+    plugin = sp.get_plugin("opnsense-authentik")
+    sha = sp.bundle_sha256(plugin)
+    assert body["target"]["installed_sha256"] == body["target"]["available_sha256"] == sha
+    assert f"sha256 {sp.bundle_sha256(plugin)}" in body["target"]["last_log"]
     fs: Path = ssh_box["fs"]
+    assert (fs / "usr/local/etc/authentik-sso.sha256").read_text().strip() == sp.bundle_sha256(plugin)
     assert (fs / "usr/local/www/authentik-sso/login.php").is_file()
     assert (fs / "usr/local/opnsense/mvc/app/library/OPNsense/Auth/SSOProviders/AuthentikOIDC.php").is_file()
     cfg = (fs / "usr/local/etc/authentik-sso.json").read_text()
@@ -223,7 +229,9 @@ async def test_rollout_over_ssh_installs_checks_and_uninstalls(admin, ssh_box, m
         headers=_h(admin),
     )
     assert r.status_code == 200 and r.json()["ok"] and r.json()["target"]["status"] == "verwijderd"
+    assert r.json()["target"]["installed_sha256"] is None
     assert not (fs / "usr/local/www/authentik-sso").exists()
+    assert not (fs / "usr/local/etc/authentik-sso.sha256").exists()
     assert (fs / "usr/local/etc/authentik-sso.json").exists()  # config blijft staan
 
     # Het wachtwoord staat nergens: niet in de database, niet in de audit, niet in het logboek.
@@ -234,6 +242,11 @@ async def test_rollout_over_ssh_installs_checks_and_uninstalls(admin, ssh_box, m
         logs = (await db.execute(q)).scalars().all()
         assert {a.action for a in logs} >= {"sso_plugin.install", "sso_plugin.uninstall"}
         assert all(PASSWORD not in str(a.details) for a in logs)
+        done = [a for a in logs if a.action == "sso_plugin.install" and a.outcome == "success"]
+        assert done and done[-1].details["bundle_sha256"] == sp.bundle_sha256(plugin)
+        assert done[-1].details["installed_sha256"] == sp.bundle_sha256(plugin)
+        gone = [a for a in logs if a.action == "sso_plugin.uninstall"]
+        assert gone[-1].details["installed_sha256"] is None
     assert all(PASSWORD not in c for c in ssh_box["commands"])
 
 
@@ -283,6 +296,7 @@ async def test_bundle_download_for_clusterforge(admin, make_client):
     assert r.headers["x-vaultx-bundle-sha256"] == hashlib.sha256(r.content).hexdigest()
     plugin = sp.get_plugin("opnsense-authentik")
     assert r.headers["x-vaultx-plugin-version"] == plugin.version
+    assert r.headers["x-vaultx-plugin-sha256"] == sp.bundle_sha256(plugin)
     # Zelfde versie = dezelfde bytes (ClusterForge kan de hash vastpinnen).
     again = await anon.get("/api/v1/sso-plugins/opnsense-authentik/bundle", headers=key)
     assert again.content == r.content
@@ -291,11 +305,20 @@ async def test_bundle_download_for_clusterforge(admin, make_client):
         assert "opnsense-authentik/vaultx-install.sh" in names and "opnsense-authentik/plugin.json" in names
         assert not any(n.endswith("config.json") for n in names)
         assert tar.getmember("opnsense-authentik/vaultx-install.sh").mode == 0o755
+        # SHA256SUMS dekt elk ander bestand; zijn eigen hash is de hash van de bundel.
+        sums = tar.extractfile("opnsense-authentik/SHA256SUMS").read()
+        assert hashlib.sha256(sums).hexdigest() == sp.bundle_sha256(plugin)
+        listed = {line.split("  ", 1)[1]: line.split("  ", 1)[0] for line in sums.decode().splitlines()}
+        assert set(listed) == {n.removeprefix("opnsense-authentik/") for n in names} - {"SHA256SUMS"}
+        for rel, h in listed.items():
+            assert hashlib.sha256(tar.extractfile(f"opnsense-authentik/{rel}").read()).hexdigest() == h
 
     target = await _create(admin, 22)
     r = await anon.get(f"/api/v1/sso-plugins/targets/{target['id']}/bundle", headers=key)
     assert r.status_code == 200, r.text
     assert "Firewall" in r.headers["content-disposition"]
+    # Met config.json is de download per toestel anders, de hash van de bundel niet.
+    assert r.headers["x-vaultx-plugin-sha256"] == sp.bundle_sha256(plugin)
     with tarfile.open(fileobj=io.BytesIO(gzip.decompress(r.content))) as tar:
         cfg = json.loads(tar.extractfile("opnsense-authentik/config.json").read())
     assert cfg["client_id"] == "opnsense-fw2" and cfg["user_map"] == {"jonas": "root"}
@@ -449,12 +472,22 @@ def _install_like_clusterforge(target_id: str, content: bytes, sha: str, tmp_pat
             check=False,
         )
 
-    out = run("install")
-    assert out.returncode == 0, out.stderr
-    assert "config aangemaakt" in out.stdout
     plugin = sp.get_plugin("opnsense-authentik")
+    # Backlog 109: de bundel zelf vastpinnen (SHA-256 van SHA256SUMS, zoals in het register).
+    pinned = run("install", VAULTX_PLUGIN_SHA256="0" * 64)
+    assert pinned.returncode == 1 and "andere bundel dan gepind" in pinned.stderr
+    assert not (fs / "usr/local/www/authentik-sso").exists()
+    out = run("install", VAULTX_PLUGIN_SHA256=sp.bundle_sha256(plugin))
+    assert out.returncode == 0, out.stderr
+    assert "config aangemaakt" in out.stdout and f"sha256 {sp.bundle_sha256(plugin)}" in out.stderr
     status = json.loads(run("status").stdout)
-    assert status == {"installed": True, "config": True, "version": plugin.version, "bundle": plugin.version}
+    assert status == {
+        "installed": True,
+        "config": True,
+        "version": plugin.version,
+        "bundle": plugin.version,
+        "sha256": sp.bundle_sha256(plugin),
+    }
     cfg = json.loads((fs / "usr/local/etc/authentik-sso.json").read_text())
     assert cfg["client_id"] == "opnsense-fw2"
     assert (fs / "usr/local/www/authentik-sso/login.php").is_file()
@@ -616,3 +649,143 @@ def test_home_assistant_recipe_and_detection():
     assert [(h["plugin_key"], h["host"], h["web_url"]) for h in hits] == [
         ("home-assistant-sso", "homeassistant.example.org", "https://homeassistant.example.org")
     ]
+
+
+# ---------------------------------------------------------------- bundel en SHA-256 (backlog 109)
+
+
+def test_plugin_json_pins_every_file():
+    """Wie een bestand van een SSO-plugin wijzigt, zet de pinnen opnieuw:
+    ``python -m app.cli sso-plugin-pins --write``."""
+    for plugin in sp.registry().values():
+        assert sp.integrity(plugin) == [], plugin.key
+        if not sp.is_extern(plugin):
+            assert len(sp.bundle_sha256(plugin)) == 64
+            names = [rel for rel, _ in sp.bundle(plugin)]
+            assert names[-1] == sp.SUMS and "config.json" not in names
+
+
+@pytest.fixture
+def damaged(tmp_path, monkeypatch):
+    """Een kopie van het register waarin login.php van OPNsense aangepast is."""
+    import shutil
+
+    root = tmp_path / "sso_plugins"
+    shutil.copytree(sp.ROOT, root)
+    (root / "opnsense-authentik" / "files" / "login.php").write_text("<?php echo 'aangepast';")
+    monkeypatch.setattr(sp, "ROOT", root)
+    sp.registry.cache_clear()
+    yield root
+    monkeypatch.undo()
+    sp.registry.cache_clear()
+
+
+async def test_changed_file_is_never_rolled_out(admin, damaged, ssh_box, monkeypatch):
+    monkeypatch.setattr(sp, "HTTP_TRANSPORT", _web())
+    plugin = sp.get_plugin("opnsense-authentik")
+    assert sp.integrity(plugin) == ["files/login.php: SHA-256 wijkt af van plugin.json"]
+    r = await admin.get("/api/v1/sso-plugins")
+    [row] = [p for p in r.json()["plugins"] if p["key"] == "opnsense-authentik"]
+    assert row["integrity"] == ["files/login.php: SHA-256 wijkt af van plugin.json"]
+    r = await admin.get("/api/v1/sso-plugins/opnsense-authentik/bundle")
+    assert r.status_code == 422 and "kloppen niet met plugin.json" in r.text
+
+    t = await _create(admin, ssh_box["port"])
+    await _confirm(admin, t["id"], ssh_box["host_key"])
+    r = await admin.post(
+        f"/api/v1/sso-plugins/targets/{t['id']}/rollout",
+        json={"password": PASSWORD, "breakglass_confirmed": True},
+        headers=_h(admin),
+    )
+    assert r.status_code == 200 and not r.json()["ok"] and "plugin.json" in r.json()["error"]
+    assert ssh_box["commands"] == []  # niet eens verbonden
+    assert not (ssh_box["fs"] / "usr/local/www/authentik-sso").exists()
+
+    # Verwijderen gebruikt de installer die al op het toestel staat: dat blokkeert VaultX niet.
+    r = await admin.post(
+        f"/api/v1/sso-plugins/targets/{t['id']}/rollout",
+        json={"password": PASSWORD, "action": "uninstall"},
+        headers=_h(admin),
+    )
+    assert r.status_code == 200 and "plugin.json" not in (r.json()["error"] or "")
+    assert any("vaultx-install.sh uninstall" in c for c in ssh_box["commands"])
+
+
+def test_installer_refuses_a_damaged_bundle(tmp_path):
+    """De installer controleert SHA256SUMS vóór hij iets plaatst, ook bij een uitrol met de hand."""
+    import subprocess
+
+    plugin = sp.get_plugin("opnsense-authentik")
+    here = tmp_path / "vaultx-sso" / plugin.key
+    (here / "files").mkdir(parents=True)
+    for rel, data in sp.bundle(plugin):
+        (here / rel).write_bytes(data)
+    fs = tmp_path / "fs"
+
+    def run(action: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            ["sh", str(here / "vaultx-install.sh"), action],
+            env={**os.environ, "PREFIX": str(fs)},
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+
+    (here / "files" / "callback.php").write_text("<?php // aangepast")
+    bad = run("install")
+    assert bad.returncode == 3 and "files/callback.php klopt niet" in bad.stderr
+    assert not (fs / "usr/local/www/authentik-sso").exists()
+
+    (here / "files" / "callback.php").write_bytes(dict(sp.bundle(plugin))["files/callback.php"])
+    (here / sp.SUMS).unlink()
+    assert run("install").returncode == 3
+
+    (here / sp.SUMS).write_bytes(sp.sums(plugin))
+    ok = run("install")
+    assert ok.returncode == 0, ok.stderr
+    assert sp.bundle_sha256(plugin) in ok.stdout
+
+
+def test_same_version_other_bundle_is_outdated():
+    plugin = sp.get_plugin("opnsense-authentik")
+
+    class T:
+        status = "geinstalleerd"
+        installed_version = plugin.version
+        installed_sha256 = sp.bundle_sha256(plugin)
+
+    assert sp.status_of(T, plugin) == "geinstalleerd"
+    T.installed_sha256 = "0" * 64
+    assert sp.status_of(T, plugin) == "verouderd"
+    T.installed_sha256 = None  # uitgerold vóór VaultX de hash bijhield: onbekend, niet verouderd
+    assert sp.status_of(T, plugin) == "geinstalleerd"
+
+
+def test_pins_cli_writes_and_checks(tmp_path, monkeypatch, capsys):
+    import shutil
+
+    from app import cli
+
+    root = tmp_path / "sso_plugins"
+    shutil.copytree(sp.ROOT, root)
+    manifest = root / "opnsense-authentik" / "plugin.json"
+    import json as _json
+
+    raw = _json.loads(manifest.read_text())
+    raw.pop("sha256")
+    manifest.write_text(_json.dumps(raw, indent=2) + "\n")
+    monkeypatch.setattr(sp, "ROOT", root)
+    sp.registry.cache_clear()
+    try:
+        assert cli.main(["sso-plugin-pins"]) == 1
+        assert 'geen "sha256"' in capsys.readouterr().out
+        assert cli.main(["sso-plugin-pins", "--write"]) == 0
+        out = capsys.readouterr().out
+        assert "Bijgewerkt" in out and "in orde" in out
+        assert cli.main(["sso-plugin-pins", "--write"]) == 0
+        assert "Bijgewerkt" not in capsys.readouterr().out  # tweede keer verandert er niets
+        assert _json.loads(manifest.read_text())["sha256"]["vaultx-install.sh"]
+    finally:
+        monkeypatch.undo()
+        sp.registry.cache_clear()

@@ -36,6 +36,8 @@ class SsoPluginTarget(TimestampMixin, Base):
     # Instellingen van de plugin (client_id, user_map, ...): geen geheimen.
     settings: Mapped[dict] = mapped_column(JSONB, default=dict)
     installed_version: Mapped[str | None] = mapped_column(String(32))
+    # SHA-256 van de bundel op het toestel (SHA256SUMS, zie services/sso_plugins.py); leeg = onbekend.
+    installed_sha256: Mapped[str | None] = mapped_column(String(64))
     # nieuw | geinstalleerd | verouderd | fout | verwijderd
     status: Mapped[str] = mapped_column(String(16), default="nieuw")
     last_action_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

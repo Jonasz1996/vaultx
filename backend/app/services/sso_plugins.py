@@ -17,12 +17,19 @@ eerst getoond en bevestigd (trust on first use) en daarna strikt gecontroleerd.
 Een plugin met ``"deploy": "extern"`` (bv. Home Assistant, waar ClusterForge ``/config`` met de
 integratie naar de nodes synct) heeft geen bestanden of installer in VaultX: VaultX houdt enkel de
 versie en de Authentik-instellingen bij, controleert de toestellen (``web_check``) en meldt.
+
+Bundel en SHA-256 (backlog 109): ``plugin.json`` pint de SHA-256 van elk ander bestand van de
+bundel (``"sha256"``); wijkt een bestand af, dan rolt VaultX niets uit en geeft het de bundel niet.
+De bundel bevat ``SHA256SUMS`` (alle bestanden behalve ``config.json``), de installer controleert
+die vóór hij iets plaatst, en de SHA-256 van ``SHA256SUMS`` is *de* hash van de bundel: dezelfde
+in het register, in de audit van elke uitrol en (via ``status``) op het toestel.
 """
 
 from __future__ import annotations
 
 import asyncio
 import contextlib
+import hashlib
 import ipaddress
 import json
 import logging
@@ -104,9 +111,10 @@ def refuse_extern(plugin: PluginDef, what: str) -> None:
         raise InvalidOperationError(f"{plugin.name}: {what} kan niet vanuit VaultX. {note}")
 
 
-def bundle(plugin: PluginDef) -> list[tuple[str, bytes]]:
-    """Alle bestanden van de plugin, relatief pad -> inhoud (zonder config.json). Een externe plugin
-    heeft enkel plugin.json."""
+SUMS = "SHA256SUMS"
+
+
+def _payload(plugin: PluginDef) -> list[tuple[str, bytes]]:
     files = [("plugin.json", (plugin.dir / "plugin.json").read_bytes())]
     if is_extern(plugin):
         return files
@@ -114,6 +122,75 @@ def bundle(plugin: PluginDef) -> list[tuple[str, bytes]]:
     for f in plugin.manifest.get("files", []):
         files.append((f"files/{f['name']}", (plugin.dir / "files" / f["name"]).read_bytes()))
     return files
+
+
+def file_hashes(plugin: PluginDef) -> dict[str, str]:
+    """SHA-256 per bestand van de bundel (relatief pad), zonder SHA256SUMS en config.json."""
+    return {rel: hashlib.sha256(data).hexdigest() for rel, data in _payload(plugin)}
+
+
+def sums(plugin: PluginDef) -> bytes:
+    """``SHA256SUMS`` in het formaat van ``sha256sum``: ``<hash>  <pad>``, gesorteerd op pad."""
+    return "".join(f"{h}  {rel}\n" for rel, h in sorted(file_hashes(plugin).items())).encode()
+
+
+def bundle_sha256(plugin: PluginDef) -> str:
+    """De hash van de bundel: SHA-256 van SHA256SUMS. Hangt niet af van tar/gzip en is dezelfde
+    voor elk toestel (config.json telt niet mee); op het toestel: ``sha256sum SHA256SUMS``."""
+    return hashlib.sha256(sums(plugin)).hexdigest()
+
+
+def integrity(plugin: PluginDef) -> list[str]:
+    """Wat afwijkt van de SHA-256-pinnen in plugin.json (leeg = alles klopt). plugin.json zelf
+    kan zichzelf niet pinnen; zijn hash zit in SHA256SUMS en dus in de hash van de bundel."""
+    if is_extern(plugin):
+        return []
+    pins = plugin.manifest.get("sha256")
+    if not isinstance(pins, dict):
+        return ['plugin.json heeft geen "sha256" met de hash van elk bestand']
+    actual = {rel: h for rel, h in file_hashes(plugin).items() if rel != "plugin.json"}
+    changed = [rel for rel, h in actual.items() if pins.get(rel, h) != h]
+    problems = [f"{rel}: SHA-256 wijkt af van plugin.json" for rel in changed]
+    problems += [f"{rel}: staat niet gepind in plugin.json" for rel in actual if rel not in pins]
+    problems += [f"{rel}: gepind in plugin.json, maar niet in de bundel" for rel in pins if rel not in actual]
+    return sorted(problems)
+
+
+def refuse_damaged(plugin: PluginDef) -> None:
+    problems = integrity(plugin)
+    if problems:
+        raise InvalidOperationError(
+            f"{plugin.name}: de bestanden kloppen niet met plugin.json ({'; '.join(problems)}). "
+            "VaultX rolt deze bundel niet uit; staat er aangepaste code van VaultX op deze node?"
+        )
+
+
+def write_pins(plugin: PluginDef) -> bool:
+    """Zet de SHA-256 van elk bestand (behalve plugin.json) als laatste sleutel ``"sha256"`` in
+    plugin.json (``python -m app.cli sso-plugin-pins --write``). True als er iets veranderde."""
+    path = plugin.dir / "plugin.json"
+    text = path.read_text(encoding="utf-8")
+    pins = {rel: h for rel, h in file_hashes(plugin).items() if rel != "plugin.json"}
+    body = ",\n".join(f'    "{rel}": "{h}"' for rel, h in sorted(pins.items()))
+    head = re.sub(r',\s*"sha256"\s*:\s*\{[^{}]*\}\s*\}\s*$', "\n}", text).rstrip()
+    if not head.endswith("}"):
+        raise InvalidOperationError(f"{path}: onverwacht einde")
+    new = head[:-1].rstrip() + ',\n  "sha256": {\n' + body + "\n  }\n}\n"
+    if json.loads(new).get("sha256") != pins:
+        raise InvalidOperationError(f"{path}: pinnen konden niet geschreven worden")
+    if new == text:
+        return False
+    path.write_text(new, encoding="utf-8")
+    return True
+
+
+def bundle(plugin: PluginDef) -> list[tuple[str, bytes]]:
+    """Alle bestanden van de plugin, relatief pad -> inhoud (zonder config.json), met SHA256SUMS.
+    Een externe plugin heeft enkel plugin.json."""
+    files = _payload(plugin)
+    if is_extern(plugin):
+        return files
+    return [*files, (SUMS, sums(plugin))]
 
 
 def bundle_tar(plugin: PluginDef, config: bytes | None = None) -> bytes:
@@ -539,7 +616,11 @@ def status_of(target: Any, plugin: PluginDef) -> str:
         # VaultX weet niet welke versie ClusterForge uitrolde: de status volgt enkel uit de controle.
         return target.status
     if target.status in ("geinstalleerd", "verouderd") and target.installed_version:
-        return "verouderd" if target.installed_version != plugin.version else "geinstalleerd"
+        if target.installed_version != plugin.version:
+            return "verouderd"
+        # Zelfde versie, andere bestanden (bv. de installer werd aangepast): ook bijwerken.
+        sha = getattr(target, "installed_sha256", None)
+        return "verouderd" if sha and sha != bundle_sha256(plugin) else "geinstalleerd"
     return target.status
 
 
@@ -557,8 +638,11 @@ async def rollout(
     if action not in ("install", "uninstall"):
         raise InvalidOperationError("Actie: install of uninstall")
     refuse_extern(plugin, "uitrollen of verwijderen")
+    if action == "install":
+        refuse_damaged(plugin)
     if not target.host_key:
         raise InvalidOperationError("Bevestig eerst de host key van het toestel")
+    expected = bundle_sha256(plugin)
     log = Log()
     now = datetime.now(UTC)
     target.last_action_at = now
@@ -572,6 +656,7 @@ async def rollout(
         )
         if action == "install":
             cfg = config_json(plugin, clean_settings(plugin, target.settings or {}, settings))
+            log.add(f"Bundel {plugin.key} {plugin.version}, sha256 {expected}")
             await upload(remote, plugin, cfg, log)
             code, _ = await run_installer(remote, plugin, "install", log)
             if code != 0:
@@ -598,9 +683,14 @@ async def rollout(
                 await run_installer(remote, plugin, "uninstall", log)
                 target.status = "fout"
                 target.installed_version = None
+                target.installed_sha256 = None
                 target.last_error = "Na de installatie was het gewone loginformulier weg; teruggedraaid"
             else:
                 target.installed_version = status.get("version") or plugin.version
+                device = str(status.get("sha256") or "")
+                if device and device != expected:
+                    log.add(f"LET OP: het toestel meldt bundel sha256 {device}, VaultX stuurde {expected}")
+                target.installed_sha256 = device if re.fullmatch(r"[0-9a-f]{64}", device) else expected
                 target.status = "geinstalleerd" if web["sso_redirect"] else "fout"
                 target.last_error = (
                     None
@@ -611,11 +701,12 @@ async def rollout(
                 ok = bool(web["sso_redirect"])
         else:
             target.installed_version = None
+            target.installed_sha256 = None
             target.status = "verwijderd"
             target.last_error = None
             ok = True
         target.last_checked_at = datetime.now(UTC)
-        return {"ok": ok, "status": status, "web": web}
+        return {"ok": ok, "status": status, "web": web, "bundle_sha256": expected}
     except (UpstreamError, InvalidOperationError) as exc:
         log.add(f"FOUT: {exc}")
         target.status = "fout" if action == "install" and not target.installed_version else target.status
