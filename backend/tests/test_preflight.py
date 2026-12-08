@@ -17,10 +17,12 @@ PREFLIGHT = _validator("preflight.schema.json")
 REPO = Path(__file__).resolve().parents[2]
 
 
-# Twee nieuwe PR's bovenaan de eerste tabel van CHANGELOG.md: één vraagt iets bij de update.
+# Drie nieuwe PR's bovenaan de eerste tabel van CHANGELOG.md: één vraagt iets bij de update, één geeft
+# enkel uitleg (backlog 149) en één niets.
 NEW_ROWS = (
     "| #9999 | **Testfunctie voor preflight** ([docs](docs/x.md)), met een \\| in de tekst | 9999 "
     "| `VAULTX_TEST=1` zetten in *ClusterForge* |\n"
+    "| #9997 | **Nieuwe melding** | geen | niets (standaard aan) |\n"
     "| #9998 | Kleine fix: niets bijzonders | geen | niets |\n"
 )
 
@@ -77,7 +79,13 @@ def test_changelog_rows_follow_each_table_header():
         by_pr[244]["migration"] == "0056" and by_pr[244]["title"] == "SSO-plugins: gewijzigd op het toestel"
     )
     assert by_pr[246]["on_update"] == "niets" and not pf.needs_action(by_pr[246]["on_update"])
-    assert pf.needs_action(by_pr[244]["on_update"]), "niets. Maar … vraagt wel iets"
+    assert pf.needs_action(by_pr[244]["on_update"]), "niets. Maar … zegt meer dan niets"
+    # Backlog 149: uitleg achter "niets" is goed om te weten, geen opdracht.
+    assert pf.update_kind(by_pr[244]["on_update"]) == "weten"
+    assert pf.update_kind(by_pr[246]["on_update"]) == "niets"
+    assert pf.update_kind("`VAULTX_TEST=1` zetten in *ClusterForge*") == "doen"
+    assert pf.update_kind("Geen; daarna het token in VaultX zetten") == "weten"
+    assert pf.update_kind("Geenszins overslaan: eerst X") == "doen"
     # Tabel "Op main": PR | Datum | Wat | Migratie (geen kolom Bij de update).
     assert (
         by_pr[48]["title"] == "Invuller M4"
@@ -99,17 +107,42 @@ def test_changelog_in_preflight(tmp_path):
             "migration": "9999",
             "on_update": "`VAULTX_TEST=1` zetten in *ClusterForge*",
             "action": True,
+            "kind": "doen",
         },
-        {"pr": 9998, "title": "Kleine fix", "migration": "geen", "on_update": "niets", "action": False},
+        {
+            "pr": 9997,
+            "title": "Nieuwe melding",
+            "migration": "geen",
+            "on_update": "niets (standaard aan)",
+            "action": True,
+            "kind": "weten",
+        },
+        {
+            "pr": 9998,
+            "title": "Kleine fix",
+            "migration": "geen",
+            "on_update": "niets",
+            "action": False,
+            "kind": "niets",
+        },
     ]
-    assert r["notes"][0].startswith("Geen migraties") and "(#9999)" in r["notes"][1]
+    assert r["notes"][0].startswith("Geen migraties")
+    assert r["notes"][1].startswith("1 PR('s) vragen iets bij de update (#9999)")
+    assert r["notes"][2].startswith("1 PR('s) met uitleg, maar niets te doen (#9997)")
     text = pf.render(r)
-    assert "Bij de update (CHANGELOG.md, 2 nieuwe PR('s)):" in text
+    assert "Bij de update (CHANGELOG.md, 3 nieuwe PR('s)):" in text
     assert (
-        "  #9999 Testfunctie voor preflight, migratie 9999\n      -> VAULTX_TEST=1 zetten in ClusterForge"
-        in text
-    )
-    assert "Niets te doen voor #9998." in text
+        "  Te doen:\n  #9999 Testfunctie voor preflight, migratie 9999\n"
+        "      -> VAULTX_TEST=1 zetten in ClusterForge\n"
+        "  Goed om te weten (niets te doen):\n  #9997 Nieuwe melding\n      -> niets (standaard aan)\n"
+        "  Niets te doen voor #9998."
+    ) in text
+
+    # Een antwoord van een oudere VaultX (zonder kind) toont het zoals vroeger: alles met uitleg apart.
+    for row in r["changelog"]["added"]:
+        del row["kind"]
+    old = pf.render(r)
+    assert "  Te doen:\n  #9999" in old and "#9997 Nieuwe melding" in old and "Goed om te weten" not in old
 
     # Zonder CHANGELOG.md in de nieuwe checkout (of de huidige): geen changelog, geen gok.
     (target / "CHANGELOG.md").unlink()
@@ -216,7 +249,12 @@ async def test_preflight_api(tmp_path, admin, make_client):
     _valid(PREFLIGHT, out)
     assert [m["id"] for m in out["migrations"]["added"]] == ["9999"] and out["pip_install"]
     assert out["database"]["matches_current"] and r.headers["cache-control"] == "no-store"
-    assert [c["pr"] for c in out["changelog"]["added"]] == [9999, 9998]  # CHANGELOG.md in de bundel
+    # CHANGELOG.md in de bundel, met kind per rij (backlog 149)
+    assert [(c["pr"], c["kind"]) for c in out["changelog"]["added"]] == [
+        (9999, "doen"),
+        (9997, "weten"),
+        (9998, "niets"),
+    ]
 
     assert (await bot.post("/api/v1/health/preflight", content=b"x", headers=auth)).status_code == 422
     assert (await bot.post("/api/v1/health/preflight", content=b"", headers=auth)).status_code == 422
