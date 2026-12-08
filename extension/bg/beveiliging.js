@@ -142,7 +142,10 @@ async function exportVault({ format, password, filePassword }) {
     const items = [];
     for (const raw of vault.ciphers || []) {
       if (raw.organizationId || raw.deletedDate) continue;
-      items.push(await VXVault.decryptCipher(raw, key, keys));
+      const item = await VXVault.decryptCipher(raw, key, keys);
+      // Passkeys gaan mee zoals in een Bitwarden-export; gaat er een niet open, dan telt het item als kapot.
+      if (item.type === 1) item.login.fido2 = await VXVault.decryptPasskeys(raw, key, keys, true).catch(() => ((item.broken = true), []));
+      items.push(item);
     }
     const stamp = new Date().toISOString().replace(/[-:]/g, "").replace("T", "-").slice(0, 13);
     const count = VXExport.exportable(items).length;

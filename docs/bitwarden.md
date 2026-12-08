@@ -57,8 +57,8 @@ CI, nu 2026.9.1), krijgt de melding **ouder dan getest**: werk ze bij als er iet
 De webkluis logt in zoals een Bitwarden-client (`/identity/connect/token`, client
 `web`): je browser leidt de login-hash af uit je master password, krijgt de
 versleutelde user key en ont- en versleutelt alle items zelf, in hetzelfde formaat
-als de apps (ook items met een eigen itemsleutel; passkeys en andere velden die de
-webkluis niet toont blijven bij opslaan staan). Daardoor gelden ook hier:
+als de apps (ook items met een eigen itemsleutel; velden die de webkluis niet toont blijven bij
+opslaan staan). Daardoor gelden ook hier:
 
 - de grens op foute master passwords en de tweestapsverificatie van de kluis
   (met "Deze browser 30 dagen onthouden");
@@ -69,6 +69,18 @@ webkluis niet toont blijven bij opslaan staan). Daardoor gelden ook hier:
 Tokens en sleutels blijven enkel in het geheugen van het tabblad. Herladen,
 **Vergrendelen** of 15 minuten niets doen vergrendelt de kluis. De webkluis heeft
 HTTPS nodig (WebCrypto), net als de notities.
+
+### Passkeys (plugin `passkeys`)
+
+Passkeys die de Bitwarden-apps of -extensie bij een login bewaren, staan bij het item onder
+**Passkeys**: welk account op welk domein en wanneer aangemaakt (nooit de sleutel zelf). Bij
+**Bewerken** kan je er een **verwijderen**; na *Opslaan* is ze weg uit de kluis (de site kent ze nog:
+verwijder ze daar ook bij je beveiligingsinstellingen). Bij opslaan, delen met een gedeelde kluis en
+in de noodkit gaan passkeys mee: de webkluis versleutelt ze opnieuw met de sleutel van het item,
+zoals de Bitwarden-apps (vroeger bleven ze bij delen met de oude sleutel staan en gingen ze in de
+gedeelde kluis niet meer open). Aanmelden met een passkey uit de kluis kan met de Bitwarden-apps en
+met VaultX Invuller (zie [invuller.md](invuller.md#aanmelden-met-een-passkey-uit-de-kluis-080-plugin-passkeys)).
+Met de plugin uit toont de webkluis ze niet, maar ze blijven bij opslaan gewoon staan.
 
 ### Sneltoetsen en kopiëren vanuit de lijst
 
@@ -154,7 +166,7 @@ of praten met een nep-HIBP in de browser.
 
 *Noodkit…* onderaan links in de webkluis maakt na je master password twee bestanden:
 
-- `vaultx-noodkit-<datum>.json`: je hele kluis (zonder prullenbak en bijlagen) in het formaat
+- `vaultx-noodkit-<datum>.json`: je hele kluis (zonder prullenbak en bijlagen, met passkeys) in het formaat
   van Bitwarden *JSON, met wachtwoord beveiligd*, versleuteld met een apart exportwachtwoord
   (AES-256, PBKDF2-SHA256 600.000 iteraties). De browser opent het bestand meteen nog eens
   ter controle. Zet het op een USB-stick.

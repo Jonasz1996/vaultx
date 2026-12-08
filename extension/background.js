@@ -29,6 +29,7 @@ if (typeof importScripts === "function") {
     "lib/generator.js",
     "lib/save.js",
     "lib/export.js",
+    "lib/passkey.js",
   );
 }
 
@@ -612,6 +613,7 @@ async function syncOnce() {
   vaultChanged();
   await refreshLdapHosts();
   await refreshAutofillAccounts();
+  await refreshPlugins();
   await refreshLatestVersion();
   return { count: ciphers.filter((c) => !c.deletedDate).length };
 }
@@ -623,6 +625,16 @@ async function refreshLdapHosts() {
     await local.set("ldapHosts", (data.apps || []).flatMap((a) => a.hosts || []));
   } catch {
     /* oudere VaultX zonder deze route: geen ESSO */
+  }
+}
+
+/** Welke plugins aan staan in VaultX (bv. passkeys); een oudere VaultX zonder deze route: geen. */
+async function refreshPlugins() {
+  try {
+    const data = await api("GET", "/api/vaultx/plugins");
+    await local.set("plugins", Array.isArray(data.enabled) ? data.enabled.filter((k) => typeof k === "string") : []);
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 404) await local.set("plugins", []);
   }
 }
 
@@ -816,6 +828,9 @@ function pageKey(sender, stage) {
 //                         wachtwoord van het item bij te werken (badge en kaart op Tab)
 //   badgeCount            aantal passende logins op het icoon van de extensie
 //   contextMenu           VaultX in het contextmenu (rechtermuisknop)
+//   passkeys              aanmelden met een passkey uit de kluis (bg/passkey.js; ook plugin passkeys
+//                         moet in VaultX aan staan). Uit in één van beide als ook de Bitwarden-extensie
+//                         in deze browser passkeys gebruikt
 const SETTINGS = {
   autofill: { type: "bool", def: true, sync: true },
   autoEnter: { type: "bool", def: true, sync: true },
@@ -833,6 +848,7 @@ const SETTINGS = {
   askUpdate: { type: "bool", def: true, sync: true },
   badgeCount: { type: "bool", def: true, sync: true },
   contextMenu: { type: "bool", def: true, sync: true },
+  passkeys: { type: "bool", def: true, sync: true },
 };
 const DEFAULT_SETTINGS = Object.fromEntries(Object.entries(SETTINGS).map(([k, v]) => [k, v.def]));
 const SYNCED_SETTINGS = Object.keys(SETTINGS).filter((k) => SETTINGS[k].sync);
@@ -1493,7 +1509,7 @@ connectHub();
 
 // De volledige kluis (popupvenster): zelfde scope, na alles hierboven. Firefox laadt het via
 // background.scripts in manifest.json.
-if (typeof importScripts === "function") importScripts("bg/kluis.js", "bg/send.js", "bg/pagina.js", "bg/beveiliging.js");
+if (typeof importScripts === "function") importScripts("bg/kluis.js", "bg/send.js", "bg/pagina.js", "bg/beveiliging.js", "bg/passkey.js");
 
 // Voor de tests (Node): de functies zonder browser.
 if (typeof module !== "undefined" && module.exports) module.exports = { normalizeServer };

@@ -30,7 +30,24 @@ export function toExportItem(i: ItemView): Record<string, unknown> {
       username: nz(i.login.username),
       password: nz(i.login.password),
       totp: nz(i.login.totp),
-      fido2Credentials: [],
+      // Passkeys gaan mee zoals in een Bitwarden-export (ontsleuteld, de export zelf is versleuteld).
+      fido2Credentials: i.login.passkeys
+        .filter((p) => !p.raw)
+        .map((p) => ({
+          credentialId: p.credentialId,
+          keyType: p.keyType,
+          keyAlgorithm: p.keyAlgorithm,
+          keyCurve: p.keyCurve,
+          keyValue: p.keyValue,
+          rpId: p.rpId,
+          userHandle: nz(p.userHandle),
+          userName: nz(p.userName),
+          counter: p.counter || "0",
+          rpName: nz(p.rpName),
+          userDisplayName: nz(p.userDisplayName),
+          discoverable: p.discoverable || "false",
+          creationDate: p.creationDate,
+        })),
     };
   else if (i.type === 2) out.secureNote = { type: 0 };
   else if (i.type === 3) {

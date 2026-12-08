@@ -114,7 +114,7 @@
     "Het bestand is versleuteld met dit wachtwoord. Je hebt het nodig om te importeren in Bitwarden, Vaultwarden of VaultX.": "The file is encrypted with this password. You need it to import into Bitwarden, Vaultwarden or VaultX.",
     "Dit bestand is niet versleuteld: iedereen die het heeft, ziet je wachtwoorden. Bewaar het niet op een gedeelde plek en verwijder het na gebruik.": "This file is not encrypted: anyone who has it sees your passwords. Don't keep it in a shared place and delete it after use.",
     "Formaat": "Format",
-    "Enkel je eigen items, zonder gedeelde kluizen, prullenbak, bijlagen en passkeys. CSV bevat enkel logins en notities.": "Only your own items, without shared vaults, trash, attachments and passkeys. CSV contains only logins and notes.",
+    "Enkel je eigen items, zonder gedeelde kluizen, prullenbak en bijlagen; passkeys gaan mee. CSV bevat enkel logins en notities.": "Only your own items, without shared vaults, trash and attachments; passkeys are included. CSV contains only logins and notes.",
     "De wachtwoorden zijn niet gelijk": "The passwords don't match",
     "Kluis exporteren": "Export vault",
     "{n} item geëxporteerd": "{n} item exported",
@@ -599,6 +599,17 @@
     "In een eigen venster openen": "Pop out to a new window",
     "Terug": "Back",
     "Onderdelen": "Sections",
+    // 0.8.0: aanmelden met een passkey uit de kluis
+    "Aanmelden met een passkey": "Sign in with a passkey",
+    "{host} vraagt een passkey voor {rpId}.": "{host} asks for a passkey for {rpId}.",
+    "Kies een passkey": "Choose a passkey",
+    "Dit item vraagt je master password.": "This item asks for your master password.",
+    "Andere sleutel of dit apparaat": "Another key or this device",
+    "De sleutel blijft in je kluis; VaultX Invuller ondertekent enkel deze aanmelding.": "The key stays in your vault; VaultX Invuller only signs this sign-in.",
+    "Deze vraag is verlopen of al beantwoord.": "This request has expired or was already answered.",
+    "De passkey is intussen gewijzigd": "The passkey has changed in the meantime",
+    "Aanmelden met een passkey uit de kluis": "Sign in with a passkey from the vault",
+    "Gebruikt de Bitwarden-extensie in deze browser ook passkeys? Zet het dan in één van beide uit.": "Does the Bitwarden extension in this browser also use passkeys? Then turn it off in one of the two.",
   };
 
   const api = { LANGS, EN, t, tn, nl, detect, setLang, getLang, locale };

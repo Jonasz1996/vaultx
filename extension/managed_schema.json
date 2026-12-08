@@ -111,6 +111,10 @@
     "contextMenu": {
       "title": "VaultX in het contextmenu (rechtermuisknop)",
       "type": "boolean"
+    },
+    "passkeys": {
+      "title": "Aanmelden met een passkey uit de kluis",
+      "type": "boolean"
     }
   }
 }

@@ -14,13 +14,23 @@ interface FillItem {
   failures: number;
   last_fill_at: string | null;
   last_failure_at: string | null;
+  /** Aangemeld met een passkey uit dit item (plugin passkeys; oudere servers sturen dit niet). */
+  passkeys?: number;
+  last_passkey_at?: string | null;
 }
 
 interface FillInsights {
   days: number;
   fills: number;
   failures: number;
+  passkeys?: number;
   items: FillItem[];
+}
+
+/** Het laatste gebruik: invullen of een passkey. */
+function lastUse(r: FillItem): string | null {
+  const all = [r.last_fill_at, r.last_passkey_at].filter((x): x is string => Boolean(x));
+  return all.sort().at(-1) ?? null;
 }
 
 /** Zoals de extensie: een adres zonder schema geldt als https. */
@@ -72,6 +82,7 @@ export function FillInsightCard() {
         <Stat label={`invullingen (${d.days} dagen)`} value={d.fills} />
         <Stat label="mislukte logins" value={d.failures} />
         <Stat label="items ingevuld" value={new Set(d.items.filter((r) => r.fills).map((r) => r.item_id)).size} />
+        {(d.passkeys ?? 0) > 0 && <Stat label="aangemeld met een passkey" value={d.passkeys ?? 0} />}
       </div>
       {!key && (
         <p className="muted small">
@@ -110,9 +121,10 @@ export function FillInsightCard() {
                   <td>{name(r.item_id)}</td>
                   <td className="mono small">{r.host}</td>
                   <td>
-                    {r.fills}× {r.failures > 0 && <Badge tone="bad">{r.failures}× mislukt</Badge>}
+                    {r.fills}× {r.failures > 0 && <Badge tone="bad">{r.failures}× mislukt</Badge>}{" "}
+                    {(r.passkeys ?? 0) > 0 && <Badge tone="neutral">{r.passkeys}× passkey</Badge>}
                   </td>
-                  <td>{r.last_fill_at ? relative(r.last_fill_at) : "–"}</td>
+                  <td>{lastUse(r) ? relative(lastUse(r)!) : "–"}</td>
                 </tr>
               ))}
             </tbody>

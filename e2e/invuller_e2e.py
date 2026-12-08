@@ -21,7 +21,12 @@ machine). Gecontroleerd:
 - en verder zoals de Bitwarden-extensie: een zelf getypte login opslaan (badge "+", kaart op Tab)
   en daarna invullen, een gewijzigd wachtwoord bijwerken, het aantal logins op het icoon, een
   kaart en een identiteit invullen (niet in een vreemd iframe), sneltoets en contextmenu, Send
-  (de link opent de tekst, VaultX ziet ze niet), pincode en exporteren (JSON en met wachtwoord).
+  (de link opent de tekst, VaultX ziet ze niet), pincode en exporteren (JSON en met wachtwoord);
+- passkeys (plugin passkeys): een site vraagt navigator.credentials.get, VaultX Invuller toont een
+  venster en ondertekent met de passkey uit de kluis (de site controleert de handtekening), met
+  master password voor een item dat het vraagt en een teller die stijgt; Annuleren, afbreken door
+  de site, en "Andere sleutel" of een site zonder passkey in de kluis: de browser zelf (een
+  virtuele authenticator via CDP).
 
     VAULTX_DATABASE_URL=postgresql+psycopg://vaultx:vaultx@localhost:5432/vaultx_e2e \\
       python e2e/invuller_e2e.py [map-voor-screenshots]
@@ -29,6 +34,7 @@ machine). Gecontroleerd:
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import html
 import json
@@ -39,9 +45,10 @@ import sys
 import tempfile
 import threading
 import time
+import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs, urlparse
 
 import httpx
 from playwright.sync_api import Page, expect, sync_playwright
@@ -112,6 +119,11 @@ class Sites:
     def __init__(self) -> None:
         self.port = free_port()
         self.posts: list[tuple[str, str, dict[str, str]]] = []  # (site, pad, formulier)
+        # Passkeys: laatste challenge per site, publieke sleutels per credential-id (base64url) en
+        # wat de sites nakeken.
+        self.challenges: dict[str, str] = {}
+        self.passkeys: dict[str, dict] = {}
+        self.assertions: list[dict] = []
         self.server = ThreadingHTTPServer(("127.0.0.1", self.port), self._handler())
 
     def url(self, site: str, path: str = "/", scheme: str = "http") -> str:
@@ -155,6 +167,14 @@ class Sites:
             def welcome(self) -> None:
                 self.page("Welkom", f"<p id=ok>Ingelogd op {html.escape(self.site)}</p>")
 
+            def json_reply(self, status: int, data: dict) -> None:
+                raw = json.dumps(data).encode()
+                self.send_response(status)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+
             def do_GET(self) -> None:  # noqa: N802
                 site, path = self.site, self.path.split("?")[0]
                 if site == "evil" and path == "/":
@@ -176,6 +196,17 @@ class Sites:
                     return self.page("Afrekenen", CHECKOUT.format(frame=sites.url("payframe")))
                 if site == "payframe" and path == "/":
                     return self.page("Betalen", PAYFRAME)
+                if site in PASSKEY_SITES and path == "/":
+                    return self.page(f"Passkey op {site}", PASSKEY_PAGE)
+                if site in PASSKEY_SITES and path == "/options":
+                    challenge = b64u(os.urandom(32))
+                    sites.challenges[site] = challenge
+                    allow = [k for k, v in sites.passkeys.items() if v["rp"] == site and v["via"] == "kluis"]
+                    q = parse_qs(urlparse(self.path).query)
+                    return self.json_reply(
+                        200,
+                        {"challenge": challenge, "rpId": f"{site}.localhost", "allow": allow if "allow" in q else []},
+                    )
                 if path == "/":
                     return self.login_form()
                 self.send_error(404)
@@ -191,6 +222,9 @@ class Sites:
                     form = {k: v[0] for k, v in parse_qs(body).items()}
                 site, path = self.site, self.path
                 sites.posts.append((site, path, form))
+                if site in PASSKEY_SITES and path == "/verify":
+                    ok, data = verify_assertion(sites, site, form)
+                    return self.json_reply(200 if ok else 400, data)
                 if site == "twostep" and path == "/step1":
                     if form.get("uid") != "tweestaps":
                         return self.page("Fout", "<p>onbekende gebruiker</p>", 400)
@@ -256,6 +290,114 @@ function field(label, key, type) {
 }
 setTimeout(() => { field("Gebruiker", "user", "text"); field("Wachtwoord", "pass", "password"); }, 300);
 </script>"""
+
+
+# Sites die met een passkey aanmelden (WebAuthn, navigator.credentials.get). ?abort=ms breekt de vraag
+# af (AbortController), ?allow=1 geeft de lijst met passkeys van de site mee (anders: vindbaar).
+PASSKEY_SITES = {"passkey", "pkprompt", "nopasskey"}
+PASSKEY_PAGE = r"""<button id=go type=button>Aanmelden met een passkey</button><p id=out></p><script>
+const b64d = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)),
+  (c) => c.charCodeAt(0));
+const b64e = (b) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_')
+  .replace(/=+$/, '');
+document.getElementById('go').addEventListener('click', async () => {
+  const out = document.getElementById('out');
+  const q = new URLSearchParams(location.search);
+  const o = await (await fetch('/options' + location.search)).json();
+  const ctl = new AbortController();
+  if (q.get('abort')) setTimeout(() => ctl.abort(), Number(q.get('abort')));
+  try {
+    const cred = await navigator.credentials.get({ signal: ctl.signal, publicKey: {
+      challenge: b64d(o.challenge), rpId: o.rpId, userVerification: 'preferred', timeout: 60000,
+      allowCredentials: o.allow.map((id) => ({ type: 'public-key', id: b64d(id) })) } });
+    const r = cred.response;
+    const body = { id: cred.id, rawId: b64e(cred.rawId), type: cred.type, attachment: cred.authenticatorAttachment,
+      instance: cred instanceof PublicKeyCredential && r instanceof AuthenticatorAssertionResponse,
+      extensions: cred.getClientExtensionResults(), json: cred.toJSON(),
+      response: { clientDataJSON: b64e(r.clientDataJSON), authenticatorData: b64e(r.authenticatorData),
+        signature: b64e(r.signature), userHandle: r.userHandle ? b64e(r.userHandle) : null } };
+    const res = await fetch('/verify', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body) });
+    const d = await res.json();
+    out.innerHTML = res.ok ? `<span id=ok>Aangemeld als ${d.user} via ${d.via}</span>` : `<span id=error>${d.error}</span>`;
+  } catch (e) {
+    out.innerHTML = `<span id=error>${e.name}</span>`;
+  }
+});
+</script>"""
+
+
+def b64u(raw: bytes) -> str:
+    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
+
+
+def b64u_decode(s: str) -> bytes:
+    return base64.urlsafe_b64decode(s + "=" * (-len(s) % 4))
+
+
+def verify_assertion(sites: Sites, site: str, body: dict) -> tuple[bool, dict]:
+    """Wat een site met passkeys nakijkt: challenge, origin, rpId, aanwezigheid en de handtekening."""
+    from cryptography.exceptions import InvalidSignature
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.asymmetric import ec
+
+    try:
+        resp = body["response"]
+        client_raw = b64u_decode(resp["clientDataJSON"])
+        client = json.loads(client_raw)
+        auth = b64u_decode(resp["authenticatorData"])
+        key = sites.passkeys.get(body["id"])
+        if key is None or body["rawId"] != body["id"]:
+            return False, {"error": "onbekende passkey"}
+        expected = {
+            "type": "webauthn.get",
+            "challenge": sites.challenges.get(site),
+            "origin": sites.url(site).rstrip("/"),
+        }
+        if any(client.get(k) != v for k, v in expected.items()) or client.get("crossOrigin", False):
+            return False, {"error": f"clientData klopt niet: {client}"}
+        # De browser mag er meer in zetten; VaultX Invuller precies deze vier, zoals de browser.
+        if key["via"] == "kluis" and list(client) != ["type", "challenge", "origin", "crossOrigin"]:
+            return False, {"error": f"clientData klopt niet: {client}"}
+        if auth[:32] != hashlib.sha256(f"{site}.localhost".encode()).digest() or not auth[32] & 0x01:
+            return False, {"error": "authenticatorData klopt niet"}
+        key["public"].verify(
+            b64u_decode(resp["signature"]),
+            auth + hashlib.sha256(client_raw).digest(),
+            ec.ECDSA(hashes.SHA256()),
+        )
+        if resp.get("userHandle") and b64u_decode(resp["userHandle"]) != key["handle"]:
+            return False, {"error": "userHandle klopt niet"}
+    except InvalidSignature:
+        return False, {"error": "handtekening klopt niet"}
+    except (KeyError, ValueError, TypeError) as exc:
+        return False, {"error": f"onleesbaar: {exc}"}
+    sites.challenges.pop(site, None)  # een challenge geldt één keer
+    sites.assertions.append(
+        {
+            "site": site,
+            "via": key["via"],
+            "counter": int.from_bytes(auth[33:37], "big"),
+            "flags": auth[32],
+            "instance": body.get("instance"),
+            "attachment": body.get("attachment"),
+            "json": body.get("json"),
+            "extensions": body.get("extensions"),
+        }
+    )
+    return True, {"user": key["user"], "via": key["via"]}
+
+
+def new_p256() -> tuple[object, bytes]:
+    """Een P-256-sleutel en zijn private key als PKCS#8 (DER), zoals Bitwarden ze bewaart."""
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+
+    priv = ec.generate_private_key(ec.SECP256R1())
+    pkcs8 = priv.private_bytes(
+        serialization.Encoding.DER, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
+    )
+    return priv, pkcs8
 
 
 # ---------------------------------------------------------------------------- kluis vullen
@@ -942,6 +1084,223 @@ def page_steps(
 # ---------------------------------------------------------------------------- test
 
 
+def passkey_item(
+    api: str,
+    headers: dict,
+    account,
+    sites: Sites,
+    site: str,
+    name: str,
+    *,
+    user: str,
+    reprompt: int = 0,
+    counter: str = "0",
+) -> str:
+    """Een login met een passkey zoals de Bitwarden-apps hem bewaren (elk veld een EncString)."""
+    priv, pkcs8 = new_p256()
+    cred_id = uuid.uuid4()
+    handle = f"{user}-handle".encode()
+    item_key = os.urandom(64)
+    uk = account.user_key
+
+    def e(v: str) -> str:
+        return encrypt(v.encode(), item_key[:32], item_key[32:])
+
+    plain = {
+        "credentialId": str(cred_id),
+        "keyType": "public-key",
+        "keyAlgorithm": "ECDSA",
+        "keyCurve": "P-256",
+        "keyValue": b64u(pkcs8),
+        "rpId": f"{site}.localhost",
+        "rpName": site,
+        "userHandle": b64u(handle),
+        "userName": user,
+        "userDisplayName": user.upper(),
+        "counter": counter,
+        "discoverable": "true",
+    }
+    body = {
+        "type": 1,
+        "key": encrypt(item_key, uk[:32], uk[32:]),
+        "name": e(name),
+        "reprompt": reprompt,
+        "login": {
+            "username": e(user),
+            "password": None,
+            "totp": None,
+            "uris": [{"uri": e(sites.url(site)), "match": None}],
+            "fido2Credentials": [
+                {**{k: e(v) for k, v in plain.items()}, "creationDate": "2026-12-08T08:00:00.000Z"}
+            ],
+        },
+        "fields": [],
+    }
+    r = httpx.post(f"{api}/api/ciphers", headers=headers, json=body)
+    r.raise_for_status()
+    sites.passkeys[b64u(cred_id.bytes)] = {
+        "public": priv.public_key(),
+        "user": user,
+        "via": "kluis",
+        "rp": site,
+        "handle": handle,
+    }
+    return r.json()["id"]
+
+
+def virtual_authenticator(ctx, page: Page, sites: Sites, site: str, user: str = "browser-user") -> None:
+    """De browser zelf (CDP WebAuthn): een authenticator met een eigen passkey voor deze site."""
+    priv, pkcs8 = new_p256()
+    raw_id = os.urandom(16)
+    cdp = ctx.new_cdp_session(page)
+    cdp.send("WebAuthn.enable", {"enableUI": False})
+    auth = cdp.send(
+        "WebAuthn.addVirtualAuthenticator",
+        {
+            "options": {
+                "protocol": "ctap2",
+                "transport": "internal",
+                "hasResidentKey": True,
+                "hasUserVerification": True,
+                "isUserVerified": True,
+                "automaticPresenceSimulation": True,
+            }
+        },
+    )["authenticatorId"]
+    cdp.send(
+        "WebAuthn.addCredential",
+        {
+            "authenticatorId": auth,
+            "credential": {
+                "credentialId": base64.b64encode(raw_id).decode(),
+                "isResidentCredential": True,
+                "rpId": f"{site}.localhost",
+                "privateKey": base64.b64encode(pkcs8).decode(),
+                "userHandle": base64.b64encode(user.encode()).decode(),
+                "signCount": 0,
+            },
+        },
+    )
+    sites.passkeys[b64u(raw_id)] = {
+        "public": priv.public_key(),
+        "user": user,
+        "via": "browser",
+        "rp": site,
+        "handle": user.encode(),
+    }
+
+
+def passkey_steps(ctx, worker, sites: Sites, api: str, account, headers: dict, visit, shot, errors: list) -> None:
+    """Aanmelden met een passkey uit de kluis (plugin passkeys), zoals de Bitwarden-extensie."""
+    passkey_item(api, headers, account, sites, "passkey", "Passkey-site", user="pk-user")
+    prompt_id = passkey_item(
+        api,
+        headers,
+        account,
+        sites,
+        "pkprompt",
+        "Passkey met master password",
+        user="pk-prompt",
+        reprompt=1,
+        counter="5",
+    )
+    worker.evaluate("sync()")
+    assert "passkeys" in worker.evaluate("local.get('plugins')")
+
+    def ask(page: Page) -> Page:
+        with ctx.expect_page(timeout=15000) as info:
+            page.get_by_role("button", name="Aanmelden met een passkey").click()
+        win = info.value
+        win.on("pageerror", lambda e: errors.append(str(e)))
+        win.wait_for_load_state()
+        return win
+
+    step("Passkey: de site vraagt, VaultX Invuller toont een venster, de site keurt de handtekening goed")
+    site = visit(sites.url("passkey"))
+    win = ask(site)
+    expect(win.get_by_role("heading", name="Aanmelden met een passkey")).to_be_visible()
+    expect(win.get_by_text(f"passkey.localhost:{sites.port} vraagt een passkey voor passkey.localhost.")).to_be_visible()
+    expect(win.get_by_text("pk-user", exact=True)).to_be_visible()
+    expect(win.get_by_role("textbox", name="Master password")).to_be_hidden()
+    shot(win, "21-passkey")
+    win.get_by_role("button", name="Aanmelden", exact=True).click()
+    expect(site.locator("#ok")).to_have_text("Aangemeld als pk-user via kluis", timeout=15000)
+    a = sites.assertions[-1]
+    assert a["via"] == "kluis" and a["counter"] == 0 and a["flags"] == 0x1D, a
+    assert a["instance"] is True and a["attachment"] == "platform" and a["extensions"] == {}, a
+    assert a["json"]["response"]["signature"] and a["json"]["clientExtensionResults"] == {}, a
+    site.close()
+
+    step("Met de lijst van de site (allowCredentials) en zonder: dezelfde passkey")
+    site = visit(sites.url("passkey", "/?allow=1"))
+    win = ask(site)
+    win.get_by_role("button", name="Aanmelden", exact=True).click()
+    expect(site.locator("#ok")).to_have_text("Aangemeld als pk-user via kluis", timeout=15000)
+    site.close()
+
+    step("Item met 'master password opnieuw vragen': eerst het master password; de teller stijgt en wordt bewaard")
+    site = visit(sites.url("pkprompt"))
+    win = ask(site)
+    pw = win.get_by_role("textbox", name="Master password")
+    expect(pw).to_be_visible()
+    pw.fill("fout")
+    win.get_by_role("button", name="Aanmelden", exact=True).click()
+    expect(win.get_by_role("alert")).to_have_text("Master password klopt niet")
+    pw.fill(MASTER)
+    win.get_by_role("button", name="Aanmelden", exact=True).click()
+    expect(site.locator("#ok")).to_have_text("Aangemeld als pk-prompt via kluis", timeout=15000)
+    assert sites.assertions[-1]["counter"] == 6, sites.assertions[-1]
+
+    def stored_counter() -> bytes:
+        sync = httpx.get(f"{api}/api/sync", headers=headers).json()
+        c = next(c for c in sync["ciphers"] if c["id"] == prompt_id)
+        k = decrypt(c["key"], account.user_key[:32], account.user_key[32:])
+        return decrypt(c["login"]["fido2Credentials"][0]["counter"], k[:32], k[32:])
+
+    wait_until(lambda: stored_counter() == b"6", "teller 6 bewaard in de kluis")
+    site.close()
+
+    step("Annuleren: de site krijgt NotAllowedError, zoals bij de browser")
+    site = visit(sites.url("passkey"))
+    win = ask(site)
+    win.get_by_role("button", name="Annuleren").click()
+    expect(site.locator("#error")).to_have_text("NotAllowedError", timeout=15000)
+    site.close()
+
+    step("De site breekt af (AbortController): het venster gaat dicht, de site krijgt AbortError")
+    site = visit(sites.url("passkey", "/?abort=2500"))
+    win = ask(site)
+    expect(site.locator("#error")).to_have_text("AbortError", timeout=15000)
+    wait_until(win.is_closed, "venster dicht na afbreken")
+    site.close()
+
+    step("Andere sleutel: de browser zelf (hier een virtuele authenticator) meldt aan")
+    site = visit(sites.url("passkey"))
+    virtual_authenticator(ctx, site, sites, "passkey")
+    win = ask(site)
+    win.get_by_role("button", name="Andere sleutel of dit apparaat").click()
+    expect(site.locator("#ok")).to_have_text("Aangemeld als browser-user via browser", timeout=20000)
+    site.close()
+
+    step("Geen passkey in de kluis voor deze site, of de instelling uit: geen venster, de browser antwoordt")
+    site = visit(sites.url("nopasskey"))
+    virtual_authenticator(ctx, site, sites, "nopasskey")
+    before = len(ctx.pages)
+    site.get_by_role("button", name="Aanmelden met een passkey").click()
+    expect(site.locator("#ok")).to_have_text("Aangemeld als browser-user via browser", timeout=20000)
+    assert len(ctx.pages) == before
+    site.close()
+    worker.evaluate("setSettings({ settings: { passkeys: false } })")
+    site = visit(sites.url("passkey"))
+    virtual_authenticator(ctx, site, sites, "passkey", user="browser-user-2")
+    before = len(ctx.pages)
+    site.get_by_role("button", name="Aanmelden met een passkey").click()
+    expect(site.locator("#ok")).to_have_text(re.compile(r"via browser$"), timeout=20000)
+    assert len(ctx.pages) == before
+    site.close()
+    worker.evaluate("setSettings({ settings: { passkeys: true } })")
+
+
 def main() -> None:
     shots = Path(sys.argv[1]) if len(sys.argv) > 1 else None
     if shots:
@@ -1275,6 +1634,13 @@ def main() -> None:
 
             vault_steps(ctx, sites, api, account, headers, open_popup, nav, visit, shot)
             page_steps(ctx, worker, sites, api, account, headers, open_popup, nav, visit, shot)
+            passkey_steps(ctx, worker, sites, api, account, headers, visit, shot, errors)
+
+            step("Inzicht: aanmelden met een passkey telt apart (id en host, geen sleutel)")
+            worker.evaluate("flushFills()")
+            d = web.get("/api/v1/vault/fill-insights").json()
+            pk = [i for i in d["items"] if i["host"].startswith(("passkey.", "pkprompt.")) and i["passkeys"]]
+            assert sum(i["passkeys"] for i in pk) == 3 and d["passkeys"] == 3, d
 
             assert not errors, errors
             ctx.close()

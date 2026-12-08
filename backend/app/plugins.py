@@ -181,6 +181,14 @@ PLUGINS: tuple[Plugin, ...] = (
         env=("profile_keep", "profile_max_kb"),
     ),
     Plugin(
+        "passkeys",
+        "Passkeys",
+        "Passkeys (FIDO2) die de Bitwarden-apps in je kluis bewaren: tonen en verwijderen in de webkluis, "
+        "mee in de noodkit, en aanmelden met een passkey uit de kluis via VaultX Invuller. De sleutel blijft "
+        "end-to-end versleuteld; enkel de browser ondertekent.",
+        "kluis",
+    ),
+    Plugin(
         "gedeelde-kluizen",
         "Gedeelde kluizen",
         "Kluizen delen met je organisatie zoals Bitwarden-organisaties (collecties, rechten per persoon "

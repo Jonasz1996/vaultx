@@ -26,10 +26,12 @@ als plugin (aan/uit, niets in de kern als hij uit staat).
      blijft end-to-end versleuteld) en een zip-export van de vault met `.obsidian/`-basisinstellingen.
      *Gedaan in #225: `vaultx-notes.mjs` (zelfde engine als VaultX Sync, hernoemen aan de inhoud,
      `--watch`, `.trash/`), zip-export met `.obsidian/app.json`.*
-116. [ ] **Passkeys (FIDO2) in de kluis en invullen door VaultX Invuller**: de server bewaart
+116. [x] **Passkeys (FIDO2) in de kluis en invullen door VaultX Invuller**: de server bewaart
      `fido2Credentials` van Bitwarden-apps al versleuteld. Ontbreekt: tonen/beheren in de webkluis en
      WebAuthn-aanmelden via de Invuller (navigator.credentials afvangen, ondertekenen met de sleutel uit
-     de kluis), eerst voor sites die een passkey in de kluis hebben.
+     de kluis), eerst voor sites die een passkey in de kluis hebben. *Gedaan in #226 (plugin `passkeys`):
+     tonen en verwijderen in de webkluis, mee bij delen en in de noodkit, Invuller 0.8.0 meldt aan met
+     een venster (master password, teller, terug naar de browser). Aanmaken blijft bij de Bitwarden-apps.*
 117. [x] **Wachtwoordgezondheid**: zwak, hergebruikt en gelekt (HIBP k-anonymity) bestaat al als plugin
      `wachtwoordgezondheid` (#76). Nagaan tegen zijn omschrijving; ontbreekt hoogstens: overzicht per
      app uit SSO-beheer en een melding bij een nieuw gelekt wachtwoord. *Gedaan in #224: dagelijkse

@@ -1,7 +1,8 @@
 """Wat VaultX Invuller invulde: per item en host, de laatste 30 dagen (M4, inzicht).
 
-De extensie meldt enkel het id van het item, de host van de pagina en of het invullen lukte of
-de login daarna mislukte. Nooit inhoud: de kluis is end-to-end versleuteld en blijft dat.
+De extensie meldt enkel het id van het item, de host van de pagina en of het invullen lukte, de
+login daarna mislukte of je aanmeldde met een passkey uit het item. Nooit inhoud: de kluis is
+end-to-end versleuteld en blijft dat.
 """
 
 from __future__ import annotations
@@ -19,7 +20,7 @@ from app.models.base import utcnow
 from app.services.vault_auth import VaultCaller
 
 KEEP_DAYS = 30
-KINDS = {"fill", "failed"}
+KINDS = {"fill", "failed", "passkey"}
 # host of host:poort, zoals URL.host in de browser (kleine letters, IDN als punycode).
 HOST_RE = re.compile(r"^(?:[a-z0-9-]{1,63}\.)*[a-z0-9-]{1,63}(?::\d{1,5})?$|^\[[0-9a-f:.]+\](?::\d{1,5})?$")
 
@@ -72,7 +73,7 @@ class FillEventService:
         return len(rows)
 
     async def summary(self, user_id: uuid.UUID) -> dict[str, Any]:
-        """Per item en host: aantal invullingen en mislukte logins, de laatste 30 dagen."""
+        """Per item en host: invullingen, mislukte logins en passkeys, de laatste 30 dagen."""
         since = utcnow() - timedelta(days=KEEP_DAYS)
         rows = await self.db.execute(
             select(
@@ -82,6 +83,8 @@ class FillEventService:
                 func.count().filter(VaultFillEvent.kind == "failed"),
                 func.max(VaultFillEvent.occurred_at).filter(VaultFillEvent.kind == "fill"),
                 func.max(VaultFillEvent.occurred_at).filter(VaultFillEvent.kind == "failed"),
+                func.count().filter(VaultFillEvent.kind == "passkey"),
+                func.max(VaultFillEvent.occurred_at).filter(VaultFillEvent.kind == "passkey"),
             )
             .where(VaultFillEvent.user_id == user_id, VaultFillEvent.occurred_at >= since)
             .group_by(VaultFillEvent.cipher_id, VaultFillEvent.host)
@@ -94,13 +97,16 @@ class FillEventService:
                 "failures": failures,
                 "last_fill_at": last_fill,
                 "last_failure_at": last_failure,
+                "passkeys": passkeys,
+                "last_passkey_at": last_passkey,
             }
-            for cid, host, fills, failures, last_fill, last_failure in rows
+            for cid, host, fills, failures, last_fill, last_failure, passkeys, last_passkey in rows
         ]
-        items.sort(key=lambda r: (-(r["failures"] > 0), -r["fills"], r["host"]))
+        items.sort(key=lambda r: (-(r["failures"] > 0), -(r["fills"] + r["passkeys"]), r["host"]))
         return {
             "days": KEEP_DAYS,
             "fills": sum(r["fills"] for r in items),
             "failures": sum(r["failures"] for r in items),
+            "passkeys": sum(r["passkeys"] for r in items),
             "items": items,
         }

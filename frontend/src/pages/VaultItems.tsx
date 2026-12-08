@@ -35,6 +35,7 @@ import {
   iconDomain,
   launchUrl,
   localPath,
+  passkeyLabel,
   setOrgKeys,
   subtitle,
   withPasswordHistory,
@@ -1439,6 +1440,7 @@ function ItemDetail({
 }) {
   const rotateOn = usePluginOn("rotatie");
   const sendsOn = usePluginOn("sends");
+  const passkeysOn = usePluginOn("passkeys");
   const { request, verifyMasterPassword } = useWebVault();
   const qc = useQueryClient();
   const { copied, copy } = useCopy();
@@ -1566,6 +1568,26 @@ function ItemDetail({
                 ? row("Wachtwoord", item.login.password, { secret: true })
                 : row("Wachtwoord", "(verborgen door de beheerder)")}
               {item.login.totp && <Totp secret={item.login.totp} copy={copy} copied={copied} />}
+            </div>
+          )}
+          {passkeysOn && item.type === 1 && item.login.passkeys.length > 0 && (
+            <div className="wv-group" role="group" aria-label="Passkeys">
+              <div className="wv-group-head">Passkeys</div>
+              {item.login.passkeys.map((p, n) => (
+                <div key={n} className="wv-field">
+                  <div className="wv-field-label muted small">
+                    Passkey{item.login.passkeys.length > 1 ? ` ${n + 1}` : ""}
+                    {p.creationDate && <> · aangemaakt {formatDate(p.creationDate)}</>}
+                  </div>
+                  <div className="wv-field-row">
+                    <span className="wv-field-value">{passkeyLabel(p)}</span>
+                  </div>
+                </div>
+              ))}
+              <p className="muted small">
+                Aanmelden met een passkey uit de kluis kan met VaultX Invuller of de Bitwarden-apps. De private sleutel
+                verlaat je kluis niet.
+              </p>
             </div>
           )}
           {item.type === 1 && item.login.uris.some((u) => u.uri) && (
@@ -1794,6 +1816,7 @@ function ItemEditor({
 }) {
   const { request } = useWebVault();
   const qc = useQueryClient();
+  const passkeysOn = usePluginOn("passkeys");
   const [v, setV] = useState<ItemView>(() => structuredClone({ ...initial, raw: null }));
   const isNew = !initial.id;
   const writableOrgs = orgs.filter((o) => o.manager || writableCollections(o).length > 0);
@@ -1903,6 +1926,31 @@ function ItemEditor({
             <span>TOTP-sleutel (base32 of otpauth://)</span>
             <input autoComplete="off" className="mono" value={v.login.totp} onChange={(e) => setLogin({ totp: e.target.value })} />
           </label>
+          {passkeysOn && initial.login.passkeys.length > 0 && (
+            <div className="field">
+              <span>Passkeys</span>
+              {v.login.passkeys.map((p, n) => (
+                <div key={n} className="row">
+                  <span className="grow">{passkeyLabel(p)}</span>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-danger-text"
+                    disabled={Boolean(p.raw)}
+                    aria-label={`Passkey ${passkeyLabel(p)} verwijderen`}
+                    onClick={() => setLogin({ passkeys: v.login.passkeys.filter((_, i) => i !== n) })}
+                  >
+                    Verwijderen
+                  </button>
+                </div>
+              ))}
+              {v.login.passkeys.length < initial.login.passkeys.length && (
+                <p className="muted small" role="status">
+                  Na Opslaan is de passkey weg uit je kluis. De site kent hem nog: verwijder hem daar ook (bij je
+                  beveiligingsinstellingen).
+                </p>
+              )}
+            </div>
+          )}
           <div className="field">
             <span>Websites</span>
             {v.login.uris.map((u, n) => (
