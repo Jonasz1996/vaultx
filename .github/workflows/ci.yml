@@ -22,7 +22,36 @@ env:
   PYTHONFAULTHANDLER: "1"
 
 jobs:
+  pr-open:
+    # Is de PR al gemerged of gesloten tegen dat deze run een runner krijgt, dan slaan de jobs
+    # hieronder over: de run op main test dezelfde code. Zonder deze stap stonden op drukke dagen
+    # tientallen runs van al gemergde PR's (14 jobs elk) in de rij en kwam main uren later aan de
+    # beurt (backlog 134). Lukt de controle niet, dan loopt alles gewoon.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+    outputs:
+      run: ${{ steps.state.outputs.run }}
+    steps:
+      - id: state
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          state=$(gh api "repos/$REPO/pulls/$PR" --jq 'if .merged then "merged" else .state end') || state=onbekend
+          echo "PR #$PR: $state"
+          if [ "$state" = "merged" ] || [ "$state" = "closed" ]; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "PR #$PR is al $state: de CI-run op main test deze code, hier niets meer te doen." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
   backend:
+    needs: pr-open
+    if: ${{ !cancelled() && needs.pr-open.outputs.run != 'false' }}
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -65,6 +94,8 @@ jobs:
       - run: pytest -q
 
   npm-e2e:
+    needs: pr-open
+    if: ${{ !cancelled() && needs.pr-open.outputs.run != 'false' }}
     # NPM-connector tegen een echte Nginx Proxy Manager (zie e2e/README.md)
     runs-on: ubuntu-latest
     services:
@@ -113,6 +144,8 @@ jobs:
         run: docker logs npm 2>&1 | tail -100
 
   authentik-e2e:
+    needs: pr-open
+    if: ${{ !cancelled() && needs.pr-open.outputs.run != 'false' }}
     # Fase 4: VaultX maakt de Authentik-kant zelf aan, tegen echte Authentik en NPM (zie e2e/README.md)
     runs-on: ubuntu-24.04  # Playwright 1.56 kent ubuntu 26.04 (ubuntu-latest) nog niet
     services:
@@ -189,6 +222,8 @@ jobs:
           docker logs npm 2>&1 | tail -40
 
   autologin-e2e:
+    needs: pr-open
+    if: ${{ !cancelled() && needs.pr-open.outputs.run != 'false' }}
     # Fase 5: automatische login via Authentik, tegen echte Authentik met een test-app in de browser (zie e2e/README.md)
     runs-on: ubuntu-24.04  # zie hierboven
     services:
@@ -257,6 +292,8 @@ jobs:
           docker logs ak-worker 2>&1 | tail -30
 
   sso-e2e:
+    needs: pr-open
+    if: ${{ !cancelled() && needs.pr-open.outputs.run != 'false' }}
     # Aangemeld bij Authentik = meteen in VaultX (stil, prompt=none), tegen echte Authentik in Chromium
     runs-on: ubuntu-24.04  # zie hierboven
     services:
@@ -335,6 +372,8 @@ jobs:
           docker logs ak-worker 2>&1 | tail -30
 
   invuller:
+    needs: pr-open
+    if: ${{ !cancelled() && needs.pr-open.outputs.run != 'false' }}
     # VaultX Invuller (extension/): unittests in Node en de extensie in Chromium tegen de backend
     runs-on: ubuntu-24.04  # zie hierboven
     services:
@@ -383,6 +422,8 @@ jobs:
           if-no-files-found: ignore
 
   bitwarden-e2e:
+    needs: pr-open
+    if: ${{ !cancelled() && needs.pr-open.outputs.run != 'false' }}
     # Officiële Bitwarden CLI tegen de VaultX-backend (zie e2e/README.md)
     runs-on: ubuntu-latest
     services:
@@ -422,6 +463,8 @@ jobs:
         run: python ../e2e/bitwarden_e2e.py
 
   notes-e2e:
+    needs: pr-open
+    if: ${{ !cancelled() && needs.pr-open.outputs.run != 'false' }}
     # Fase 7: notities in een echte browser, plus controle dat de database enkel versleutelde tekst bevat.
     # In drie parallelle groepen (backlog 67), zodat een PR sneller groen is en een fout sneller zichtbaar.
     name: notes-e2e (${{ matrix.group }})
@@ -568,6 +611,8 @@ jobs:
           if-no-files-found: ignore
 
   frontend:
+    needs: pr-open
+    if: ${{ !cancelled() && needs.pr-open.outputs.run != 'false' }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -591,6 +636,8 @@ jobs:
         run: npm run viewer-md:check
 
   docker:
+    needs: pr-open
+    if: ${{ !cancelled() && needs.pr-open.outputs.run != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -629,12 +676,16 @@ jobs:
             test "$spoof" = http && test "$proxied" = https'
 
   deploy-scripts:
+    needs: pr-open
+    if: ${{ !cancelled() && needs.pr-open.outputs.run != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - run: shellcheck deploy/debian/*.sh
 
   dependencies:
+    needs: pr-open
+    if: ${{ !cancelled() && needs.pr-open.outputs.run != 'false' }}
     # Bekende kwetsbaarheden in de afhankelijkheden (Python en de frontend die naar de browser gaat)
     runs-on: ubuntu-latest
     steps:
