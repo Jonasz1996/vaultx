@@ -16,6 +16,7 @@ binnen 30 dagen, in orde, verloopt niet.
 | Het API-token van VaultX in Authentik | instantiebeheerder | als Authentik de vervaldatum toont (zie hieronder) |
 | API-sleutels (`vxk_`, plugin *Dashboard-API*) | de eigenaar | over de sleutels van instantiebeheerders |
 | Kluisitems met een vervaldatum | de eigenaar | over de items van instantiebeheerders |
+| Lopende aanvragen voor noodtoegang tot je kluis (plugin *Noodtoegang*) | de eigenaar van de kluis | 1 dag voor de toegang opengaat en als ze open is (*dringend* als de vertrouwde persoon mag overnemen); de aanvraag zelf meldt [ntfy](ntfy.md) al. *Opgelost* als je ze goedkeurt, weigert of intrekt. |
 
 Herinneringen gaan over ntfy, en dat topic is van de instantie: daarom enkel over dingen van
 instantiebeheerders. Een gewone gebruiker ziet zijn eigen API-sleutels en kluisitems wel op de
