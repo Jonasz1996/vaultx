@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "VaultX Invuller",
   "short_name": "VaultX",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "default_locale": "en",
   "description": "__MSG_extDescription__",
   "icons": {
@@ -55,11 +55,13 @@
       "lib/generator.js",
       "lib/save.js",
       "lib/export.js",
+      "lib/passkey.js",
       "background.js",
       "bg/kluis.js",
       "bg/send.js",
       "bg/pagina.js",
-      "bg/beveiliging.js"
+      "bg/beveiliging.js",
+      "bg/passkey.js"
     ]
   },
   "permissions": [
@@ -93,6 +95,27 @@
       ],
       "all_frames": true,
       "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "passkey/page.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "passkey/bridge.js"
+      ],
+      "run_at": "document_start"
     }
   ],
   "content_security_policy": {

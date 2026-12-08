@@ -29,6 +29,12 @@
   ];
   const CARD_FIELDS = ["cardholderName", "brand", "number", "expMonth", "expYear", "code"];
   const SSH_FIELDS = ["privateKey", "publicKey", "keyFingerprint"];
+  // Een passkey (login.fido2Credentials) zoals de Bitwarden-apps hem bewaren: elk veld een EncString,
+  // behalve creationDate. Zie lib/passkey.js voor wat erin staat.
+  const PASSKEY_FIELDS = [
+    "credentialId", "keyType", "keyAlgorithm", "keyCurve", "keyValue", "rpId", "rpName", "userHandle", "userName",
+    "userDisplayName", "counter", "discoverable",
+  ];
   // Velden die de server beheert of die we bij opslaan opnieuw zetten.
   const SERVER_FIELDS = new Set([
     "id", "organizationId", "edit", "viewPassword", "permissions", "organizationUseTotp", "collectionIds",
@@ -332,6 +338,9 @@
             .map(async (u) => ({ uri: await encryptString(u.uri.trim(), key), uriChecksum: await encryptString(await sha256B64(u.uri.trim()), key), match: u.match ?? null })),
         ),
       };
+      // Ontsleutelde passkeys (delen, teller ophogen): opnieuw versleuteld met de sleutel van nu.
+      // Anders blijven ze zoals ze waren (zelfde sleutel).
+      if (Array.isArray(l.fido2)) body.login.fido2Credentials = l.fido2.length ? await encryptPasskeys(l.fido2, key) : null;
     } else if (view.type === 2) {
       body.secureNote = { ...obj(raw && raw.secureNote), type: 0 };
     } else if (view.type === 3) {
@@ -345,6 +354,37 @@
       for (const k of SSH_FIELDS) body.sshKey[k] = await e((view.sshKey || {})[k]);
     }
     return body;
+  }
+
+  /**
+   * De passkeys van een login, ontsleuteld (enkel voor de achtergrond: aanmelden, delen, exporteren).
+   * Zonder secret blijft keyValue (de private key) leeg. Een veld dat niet opengaat = een fout.
+   */
+  async function decryptPasskeys(raw, userKey, keys, secret = false) {
+    const list = arr(obj(raw && raw.login).fido2Credentials);
+    if (!list.length) return [];
+    const key = await itemKey(raw, userKey, keys);
+    const out = [];
+    for (const c of list) {
+      const view = { creationDate: str(c.creationDate) };
+      for (const f of PASSKEY_FIELDS) {
+        view[f] = f === "keyValue" && !secret ? "" : str(c[f]) ? await bw().decryptString(c[f], key) : "";
+      }
+      out.push(view);
+    }
+    return out;
+  }
+
+  /** Passkeys opnieuw versleutelen met de sleutel waarmee het item bewaard wordt. */
+  async function encryptPasskeys(list, key) {
+    const out = [];
+    for (const p of list) {
+      const c = {};
+      for (const f of PASSKEY_FIELDS) c[f] = p[f] ? await encryptString(String(p[f]), key) : null;
+      c.creationDate = p.creationDate || null;
+      out.push(c);
+    }
+    return out;
   }
 
   /** Oud wachtwoord in de geschiedenis wanneer het verandert (zoals Bitwarden, hoogstens 5). */
@@ -480,6 +520,9 @@
     IDENTITY_FIELDS,
     CARD_FIELDS,
     SSH_FIELDS,
+    PASSKEY_FIELDS,
+    decryptPasskeys,
+    encryptPasskeys,
     encryptString,
     openPrivateKey,
     openOrgKey,

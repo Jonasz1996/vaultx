@@ -251,6 +251,8 @@ async function shareItem({ id, organizationId, collectionIds }) {
     const cols = Array.isArray(collectionIds) ? collectionIds.filter((c) => typeof c === "string") : [];
     if (!cols.length) throw new Error(t("Kies minstens één collectie"));
     const view = await VXVault.decryptCipher(raw, key, keys);
+    // Passkeys gaan mee: ontsleuteld met de oude sleutel, opnieuw versleuteld met die van de organisatie.
+    if (view.type === 1) view.login.fido2 = await VXVault.decryptPasskeys(raw, key, keys, true);
     // Een eigen itemsleutel (met je user key versleuteld) valt weg: de velden gaan met de organisatiesleutel.
     const body = await VXVault.encryptCipher({ ...view, organizationId, folderId: null, favorite: false }, { ...raw, key: null }, key, keys);
     const from = await VXVault.itemKey(raw, key, keys);

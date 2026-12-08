@@ -2,7 +2,7 @@
 // exporteren): JSON, CSV of JSON met een eigen wachtwoord. Zelfde formaat als de webkluis
 // (frontend/src/vault/exportKit.ts en crypto.ts encryptExport), zodat Bitwarden, Vaultwarden en
 // VaultX het bestand weer importeren. Enkel je eigen items (geen gedeelde kluizen), zonder de
-// prullenbak, bijlagen en passkeys.
+// prullenbak en bijlagen; passkeys gaan mee (login.fido2, ontsleuteld door de achtergrond).
 (function (root) {
   "use strict";
   const bw = () => root.VXBw;
@@ -40,7 +40,21 @@
         username: nz(l.username),
         password: nz(l.password),
         totp: nz(l.totp),
-        fido2Credentials: [],
+        fido2Credentials: (Array.isArray(l.fido2) ? l.fido2 : []).map((p) => ({
+          credentialId: p.credentialId,
+          keyType: p.keyType,
+          keyAlgorithm: p.keyAlgorithm,
+          keyCurve: p.keyCurve,
+          keyValue: p.keyValue,
+          rpId: p.rpId,
+          userHandle: nz(p.userHandle),
+          userName: nz(p.userName),
+          counter: p.counter || "0",
+          rpName: nz(p.rpName),
+          userDisplayName: nz(p.userDisplayName),
+          discoverable: p.discoverable || "false",
+          creationDate: p.creationDate || null,
+        })),
       };
     } else if (i.type === 2) out.secureNote = { type: 0 };
     else if (i.type === 3) {

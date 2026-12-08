@@ -110,7 +110,54 @@ export interface LoginView {
   totp: string;
   uris: UriView[];
   passwordRevisionDate: string | null;
+  /** Passkeys (FIDO2) die een Bitwarden-app of VaultX Invuller bij deze login bewaarde. */
+  passkeys: PasskeyView[];
 }
+
+/**
+ * Eén passkey zoals de Bitwarden-apps hem bewaren (login.fido2Credentials). Elk veld is een
+ * EncString met de sleutel van het item, behalve creationDate. Bij opslaan wordt alles opnieuw
+ * versleuteld met de sleutel waarmee het item dan bewaard wordt (ook na delen met een gedeelde
+ * kluis, waar de sleutel verandert).
+ *
+ *   credentialId   UUID (Bitwarden) of "b64." + base64url (geïmporteerd)
+ *   keyValue       private key (PKCS#8, base64url; P-256 ECDSA)
+ *   userHandle     base64url
+ *   counter        "0" = geen teller
+ *   discoverable   "true" of "false"
+ */
+export interface PasskeyView {
+  credentialId: string;
+  keyType: string;
+  keyAlgorithm: string;
+  keyCurve: string;
+  keyValue: string;
+  rpId: string;
+  rpName: string;
+  userHandle: string;
+  userName: string;
+  userDisplayName: string;
+  counter: string;
+  discoverable: string;
+  creationDate: string | null;
+  /** Niet te ontsleutelen: bij opslaan blijft het origineel ongewijzigd staan. */
+  raw?: Record<string, unknown>;
+}
+
+export const PASSKEY_FIELDS = [
+  "credentialId",
+  "keyType",
+  "keyAlgorithm",
+  "keyCurve",
+  "keyValue",
+  "rpId",
+  "rpName",
+  "userHandle",
+  "userName",
+  "userDisplayName",
+  "counter",
+  "discoverable",
+] as const satisfies readonly (keyof PasskeyView)[];
 
 export interface CardView {
   cardholderName: string;
@@ -227,7 +274,7 @@ export function emptyItem(type: CipherType, folderId: string | null = null): Ite
     reprompt: false,
     name: "",
     notes: "",
-    login: { username: "", password: "", totp: "", uris: [{ uri: "", match: null }], passwordRevisionDate: null },
+    login: { username: "", password: "", totp: "", uris: [{ uri: "", match: null }], passwordRevisionDate: null, passkeys: [] },
     card: { cardholderName: "", brand: "", number: "", expMonth: "", expYear: "", code: "" },
     identity: Object.fromEntries(IDENTITY_FIELDS.map(([k]) => [k, ""])) as IdentityView,
     sshKey: { privateKey: "", publicKey: "", keyFingerprint: "" },
@@ -291,7 +338,25 @@ export async function decryptCipher(raw: RawCipher, userKey: UserKey): Promise<I
       arr(login.uris).map(async (u) => ({ uri: await dec(u.uri), match: typeof u.match === "number" ? u.match : null })),
     ),
     passwordRevisionDate: str(login.passwordRevisionDate),
+    passkeys: [],
   };
+  for (const c of arr(login.fido2Credentials)) {
+    const p = { creationDate: str(c.creationDate) } as PasskeyView;
+    let bad = false;
+    for (const f of PASSKEY_FIELDS) {
+      const v = str(c[f]);
+      p[f] = "";
+      if (!v) continue;
+      try {
+        p[f] = await decryptText(v, key);
+      } catch {
+        bad = true;
+      }
+    }
+    if (bad) broken = true;
+    // Kapot: het origineel bewaren, zodat opslaan niets verliest.
+    view.login.passkeys.push(bad ? { ...p, raw: c } : p);
+  }
   const card = obj(raw.card);
   view.card = {
     cardholderName: await dec(card.cardholderName),
@@ -364,6 +429,26 @@ const SERVER_FIELDS = new Set([
   "object",
 ]);
 
+/** "jonas op github.com": wie en waar, zoals de webkluis een passkey toont. */
+export function passkeyLabel(p: PasskeyView): string {
+  if (p.raw) return "(niet te ontsleutelen)";
+  const who = p.userName || p.userDisplayName || "(zonder gebruikersnaam)";
+  return `${who} op ${p.rpId || "?"}`;
+}
+
+/** Passkeys versleutelen met de sleutel van het item (zelfde velden als de Bitwarden-apps). */
+async function encryptPasskeys(list: PasskeyView[], key: UserKey): Promise<Record<string, unknown>[]> {
+  return Promise.all(
+    list.map(async (p) => {
+      if (p.raw) return p.raw;
+      const out: Record<string, unknown> = {};
+      for (const f of PASSKEY_FIELDS) out[f] = p[f] ? await encryptText(p[f], key) : null;
+      out.creationDate = p.creationDate;
+      return out;
+    }),
+  );
+}
+
 /** Het item versleutelen tot een request voor POST /api/ciphers of PUT /api/ciphers/{id}. */
 export async function encryptCipher(view: ItemView, userKey: UserKey): Promise<Record<string, unknown>> {
   const raw = view.raw;
@@ -423,6 +508,11 @@ export async function encryptCipher(view: ItemView, userKey: UserKey): Promise<R
           })),
       ),
     };
+    // Opnieuw versleuteld (de sleutel kan veranderen, bv. bij delen); een verwijderde passkey valt weg.
+    const passkeys = view.login.passkeys ?? [];
+    if (passkeys.length || "fido2Credentials" in prev) {
+      (body.login as Record<string, unknown>).fido2Credentials = passkeys.length ? await encryptPasskeys(passkeys, key) : null;
+    }
   } else if (view.type === 2) {
     body.secureNote = { ...obj(raw?.secureNote), type: 0 };
   } else if (view.type === 3) {

@@ -262,7 +262,7 @@ het wijzigen van je master password) maakt de pincode ongeldig.
 | .csv | Bitwarden-CSV, **onversleuteld**; enkel logins en notities (de rest telt de extensie als overgeslagen) |
 
 Enkel je eigen items (geen gedeelde kluizen) zonder de prullenbak en zonder bijlagen, zoals de
-Bitwarden-extensie.
+Bitwarden-extensie. Passkeys gaan mee sinds 0.8.0 (zie hieronder).
 
 ### Toestemmingen (0.7.0)
 
@@ -270,8 +270,53 @@ Nieuw: `contextMenus` (het contextmenu). Firefox vraagt bij het bijwerken om die
 
 ### Bewust niet
 
-Passkeys bewaren en gebruiken (BACKLOG 116), SSH-sleutels maken (118), e-mailaliassen via een
-externe dienst, wisselen tussen meerdere accounts en biometrie.
+SSH-sleutels maken (118), e-mailaliassen via een externe dienst, wisselen tussen meerdere accounts
+en biometrie. Passkeys kwamen in 0.8.0.
+
+## Aanmelden met een passkey uit de kluis (0.8.0, plugin `passkeys`)
+
+De Bitwarden-apps bewaren passkeys (FIDO2) bij een login in je kluis (`login.fido2Credentials`,
+elk veld versleuteld met de sleutel van het item). Vraagt een site om een passkey
+(`navigator.credentials.get`) en heeft je kluis er een voor die site, dan opent de Invuller een
+klein venster **Aanmelden met een passkey**: welke site vraagt het, voor welk domein, en met welk
+account. Na **Aanmelden** ondertekent de extensie de aanmelding met de sleutel uit de kluis, zoals
+een beveiligingssleutel dat doet. De site ziet een gewone passkey-aanmelding.
+
+- **Andere sleutel of dit apparaat** geeft de vraag terug aan de browser (YubiKey, telefoon,
+  Windows Hello). **Annuleren** of het venster sluiten = de site krijgt "niet toegestaan", zoals
+  wanneer je de vraag van de browser wegklikt.
+- Heeft de kluis geen passkey voor de site, is ze vergrendeld (en lukt ontgrendelen met Authentik
+  niet), staat de instelling uit of de plugin `passkeys` in VaultX: dan antwoordt de browser zelf,
+  zonder venster. Ook de keuze van passkeys in het invulveld van de browser ("conditional") blijft
+  van de browser.
+- Een item met **master password opnieuw vragen** vraagt in het venster eerst je master password.
+- Passkeys die je uit een andere passwordmanager importeerde, hebben soms een teller: die stijgt bij
+  elk gebruik en wordt in het item bewaard. Passkeys van Bitwarden hebben er geen (0).
+- Enkel het hoofdframe van een tabblad, op https (of `http://localhost`). Het domein van de passkey
+  moet de host zijn of een domein erboven (`login.github.com` mag een passkey voor `github.com`
+  gebruiken, niet omgekeerd), net zoals de browser dat eist. De origin komt van de browser, niet van
+  de pagina.
+- De private sleutel verlaat de achtergrond van de extensie niet: het venster ziet enkel namen, de
+  pagina enkel de handtekening. VaultX ziet niets nieuws; op **Mijn kluis > VaultX Invuller** telt
+  een aanmelding met een passkey apart (id van het item en host, geen sleutel).
+
+Nieuwe passkeys aanmaken doet de Invuller (nog) niet: dat doen de Bitwarden-extensie en -apps, die
+ze in dezelfde kluis bewaren. In de webkluis zie je ze bij het item (**Passkeys**) en kan je er een
+verwijderen; bij delen met een gedeelde kluis en in de noodkit gaan ze mee.
+
+**Samen met de Bitwarden-extensie** in dezelfde browser: beide zien dezelfde passkeys (het is
+dezelfde kluis) en beide vangen de vraag van de site op. Zet het dan in één van beide uit: in de
+Invuller *Instellingen > Invullen > Aanmelden met een passkey uit de kluis*, in Bitwarden
+*Instellingen > Meldingen > Vragen om passkeys op te slaan en te gebruiken*.
+
+Technisch: `passkey/page.js` draait in de pagina zelf (MAIN world, vóór de scripts van de site) en
+vervangt enkel `navigator.credentials.get`; `passkey/bridge.js` geeft de vraag door aan de
+achtergrond (`bg/passkey.js`), die alles nakijkt en met `lib/passkey.js` ondertekent (ECDSA P-256,
+WebCrypto). De instelling heet `passkeys` (ook als beheerdersbeleid).
+
+### Toestemmingen (0.8.0)
+
+Geen nieuwe. De twee scripts voor passkeys draaien op dezelfde sites als het invullen.
 
 ## LDAP-apps: één login voor allemaal (ESSO)
 

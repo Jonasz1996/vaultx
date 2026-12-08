@@ -112,6 +112,21 @@ async def test_ldap_and_invuller_off_also_outside_api_v1(admin, make_client):
     assert r.status_code == 404
 
 
+async def test_invuller_reads_enabled_plugins_with_vault_token(admin, make_client):
+    """De Invuller leest met zijn kluis-token welke plugins aan staan (passkeys enkel als die aan staat)."""
+    from tests.test_vault import bearer, enroll
+
+    c = await make_client()
+    account = await enroll(c, "jonas")
+    bw = await bearer(c, account)
+    r = await c.get("/api/vaultx/plugins", headers=bw)
+    assert r.status_code == 200, r.text
+    assert "passkeys" in r.json()["enabled"] and "plugins" not in r.json()
+    await _put(admin, {"passkeys": False})
+    assert "passkeys" not in (await c.get("/api/vaultx/plugins", headers=bw)).json()["enabled"]
+    assert (await (await make_client()).get("/api/vaultx/plugins")).status_code == 401
+
+
 def test_plugin_docs_table_is_generated_and_current(capsys):
     """Backlog 104: de tabel in docs/plugins.md komt uit PLUGINS en veroudert niet."""
     from pathlib import Path

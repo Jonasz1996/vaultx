@@ -34,7 +34,7 @@
         field(t("Formaat"), format),
         protectedBox,
         warn,
-        h("p", { class: "muted small" }, t("Enkel je eigen items, zonder gedeelde kluizen, prullenbak, bijlagen en passkeys. CSV bevat enkel logins en notities."))),
+        h("p", { class: "muted small" }, t("Enkel je eigen items, zonder gedeelde kluizen, prullenbak en bijlagen; passkeys gaan mee. CSV bevat enkel logins en notities."))),
       h("section", { class: "card" }, field(t("Master password"), master)),
       err,
       h("div", { class: "row end pad-x" }, h("button", { type: "button", onclick: () => VXP.back() }, t("Annuleren")), go),

@@ -45,6 +45,23 @@ ATTACHMENT = b"Dit is een geheim bijlagebestand.\n" * 50
 LEAKED: dict[str, int] = {"eerste-wachtwoord": 42, "nas-geheim-123": 3}
 
 
+# Een passkey zoals de Bitwarden-apps hem bewaren (elk veld een EncString met de itemsleutel).
+PASSKEY = {
+    "credentialId": "6f3c1e2a-9b4d-4c1e-8f00-1234567890ab",
+    "keyType": "public-key",
+    "keyAlgorithm": "ECDSA",
+    "keyCurve": "P-256",
+    "keyValue": "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgZmFrZS1rZXktZm9yLWUyZQ",
+    "rpId": "grafana.example.com",
+    "rpName": "Grafana",
+    "userHandle": "YWRtaW4taGFuZGxl",
+    "userName": "admin@grafana",
+    "userDisplayName": "Admin",
+    "counter": "0",
+    "discoverable": "true",
+}
+
+
 def fake_hibp(route) -> None:
     prefix = route.request.url.rsplit("/", 1)[-1].upper()
     lines = ["0000000000000000000000000000000000A:1"]
@@ -108,7 +125,9 @@ class PyClient:
                 "password": e("eerste-wachtwoord"),
                 "totp": e(f"otpauth://totp/Grafana:admin?secret={TOTP_SECRET}&issuer=Grafana"),
                 "uris": [{"uri": e("https://grafana.example.com"), "match": None}],
-                "fido2Credentials": [{"credentialId": e("passkey-blijft-staan")}],
+                "fido2Credentials": [
+                    {**{k: e(v) for k, v in PASSKEY.items()}, "creationDate": "2026-12-01T10:00:00.000Z"}
+                ],
             },
         }
         r = httpx.post(f"{self.api}/api/ciphers", headers=self.headers, json=body)
@@ -289,8 +308,27 @@ def main() -> None:
             assert client.dec(c["login"]["password"], key) == new_pw
             assert client.dec(c["passwordHistory"][0]["password"], key) == "eerste-wachtwoord"
             assert client.dec(c["notes"], key) == "Dashboard van het homelab"
-            assert c["login"]["fido2Credentials"], "passkey ging verloren bij opslaan"
+            # De passkey bleef (opnieuw versleuteld met de itemsleutel, zelfde inhoud).
+            creds = c["login"]["fido2Credentials"]
+            assert len(creds) == 1, "passkey ging verloren bij opslaan"
+            assert {k: client.dec(creds[0][k], key) for k in PASSKEY} == PASSKEY, creds
+            assert creds[0]["creationDate"].startswith("2026-12-01T10:00:00")
             assert c["favorite"] is True
+
+            step("Passkey: tonen bij het item en verwijderen (plugin passkeys)")
+            group = detail.get_by_role("group", name="Passkeys")
+            expect(group).to_contain_text("admin@grafana op grafana.example.com")
+            assert PASSKEY["keyValue"] not in page.content()
+            detail.get_by_role("button", name="Bewerken").click()
+            page.get_by_role("button", name="Passkey admin@grafana op grafana.example.com verwijderen").click()
+            expect(page.get_by_role("status").filter(has_text="Na Opslaan is de passkey weg")).to_be_visible()
+            a11y_check(page, "webkluis: passkey verwijderen")
+            page.get_by_role("button", name="Opslaan").click()
+            expect(detail.get_by_role("button", name="Bewerken")).to_be_visible(timeout=30_000)
+            expect(detail.get_by_role("group", name="Passkeys")).to_have_count(0)
+            c, key = client.by_name("Grafana")
+            assert c["login"].get("fido2Credentials") is None, c["login"]
+            assert client.dec(c["login"]["password"], key) == new_pw
 
             step("Map maken")
             page.get_by_role("button", name="+ map").click()

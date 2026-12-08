@@ -12,6 +12,7 @@ function login(extra: Partial<ItemView> = {}): ItemView {
     totp: "JBSWY3DPEHPK3PXP",
     uris: [{ uri: "https://router.lan", match: null }, { uri: "", match: null }],
     passwordRevisionDate: null,
+    passkeys: [],
   };
   item.notes = "Eerste regel\ntweede regel";
   item.fields = [

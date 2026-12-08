@@ -584,7 +584,7 @@ async def delete_folder(folder_id: UUID, c: Caller, db: DbSession) -> None:
 class FillEventIn(BaseModel):
     item_id: UUID
     host: str = Field(min_length=1, max_length=261)
-    kind: Literal["fill", "failed"]
+    kind: Literal["fill", "failed", "passkey"]
     at: datetime | None = None
 
     @field_validator("host")
@@ -619,6 +619,15 @@ async def autofill_accounts_for_invuller(c: Caller, db: DbSession) -> dict[str, 
     if not plugins.is_enabled("sso-beheer"):
         return {"accounts": []}
     return await autofill_accounts(db, c.user)
+
+
+@router.get(
+    "/vaultx/plugins",
+    summary="VaultX Invuller: welke plugins aan staan (bv. passkeys); zonder het beheerdersoverzicht",
+)
+async def plugins_for_invuller(c: Caller, settings: SettingsDep) -> dict[str, Any]:
+    await plugins.refresh(settings)
+    return {"enabled": plugins.enabled_keys(settings)}
 
 
 class ProfileVersionIn(BaseModel):

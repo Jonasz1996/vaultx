@@ -379,6 +379,8 @@
       toggle("askAdd", t("Vragen om nieuwe logins op te slaan")),
       toggle("askUpdate", t("Vragen om gewijzigde wachtwoorden bij te werken")),
       toggle("contextMenu", t("VaultX in het contextmenu (rechtermuisknop)")),
+      toggle("passkeys", t("Aanmelden met een passkey uit de kluis")),
+      h("p", { class: "muted small" }, t("Gebruikt de Bitwarden-extensie in deze browser ook passkeys? Zet het dan in één van beide uit.")),
       h("button", { type: "button", class: "nav-line", onclick: () => VXP.go({ view: "neverDomains" }) }, icon("x", 16), h("span", {}, t("Nooit vragen om op te slaan")), icon("chevron", 14)));
 
     const look = card(t("Weergave"),
