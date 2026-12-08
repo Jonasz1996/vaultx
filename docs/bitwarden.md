@@ -280,7 +280,7 @@ Nginx Proxy Manager is dat al zo.
 
 | Client | Instelling |
 |---|---|
-| Browserextensie, desktop, mobiel | Bij inloggen: *Ingelogd op* → **Self-hosted** → server-URL `https://vaultx.jouwdomein.be` |
+| Browserextensie, desktop, mobiel | Bij inloggen: *Ingelogd op* → **Self-hosted** → server-URL `https://vaultx.jouwdomein.be` (op je gsm: zie [bitwarden-gsm.md](bitwarden-gsm.md)) |
 | CLI | `bw config server https://vaultx.jouwdomein.be` en `bw login jij@jouwdomein.be` |
 
 Naast `/api` moet ook `/identity` naar de backend gaan. De meegeleverde
@@ -668,7 +668,8 @@ openen, na ontgrendelen en periodiek.
 - **iPhone en Android** krijgen geen live meldingen: die lopen bij Bitwarden via
   pushmeldingen van Apple en Google over de Bitwarden-relay, waarvoor een
   installatie-id van bitwarden.com nodig is. De mobiele apps synchroniseren bij
-  openen en met naar beneden trekken.
+  inloggen, geregeld zolang ze ontgrendeld zijn, en met *Nu synchroniseren* (zie
+  [bitwarden-gsm.md](bitwarden-gsm.md#synchroniseren-zonder-push)).
 
 ## Master password vergeten
 

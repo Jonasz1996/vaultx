@@ -43,7 +43,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 174. [x] (#294) **Systeemstatus: websockets in NPM met één klik herstellen.** Bij *npm … websockets LET OP* een knop
      die het blok `location /notifications/hub` als beheerd blok in *Advanced* van de VaultX-host zet, met
      het voorbeeld, de controle en het terugdraaien van NPM beheren (#44). Enkel op klik van een beheerder.
-175. [ ] **Docs: de Bitwarden-apps op je gsm** (Android, iOS): server-URL, tweede stap, passkeys, wat er zonder
+175. [x] (#297) **Docs: de Bitwarden-apps op je gsm** (Android, iOS): server-URL, tweede stap, passkeys, wat er zonder
      push gebeurt (trekken om te synchroniseren) en waarom Authentik daar niet meedoet (lokaal inloggen).
 176. [ ] **Mobiele apps: push via de relay van Bitwarden** (plugin `push`, standaard uit). VaultX bewaart het
      pushtoken van de apps (nu aanvaard en weggegooid, #278) en meldt wijzigingen via de relay van Bitwarden
