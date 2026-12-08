@@ -430,6 +430,28 @@ def main() -> None:
             shot(page, "06-geschiedenis")
             page.keyboard.press("Escape")
 
+            step("Snelkiezer (Ctrl+O): recent geopend eerst, met toetsenbord en schermlezer")
+            # Backlog 142 (#250): zonder zoekterm staan de recent geopende notities bovenaan, de open
+            # notitie zelf niet. Combobox + listbox: de focus blijft in het tekstvak.
+            page.keyboard.press("Control+o")
+            box = page.get_by_role("combobox", name="Notitie zoeken of een nieuwe maken")
+            expect(box).to_be_focused()
+            options = page.get_by_role("listbox", name="Notities").get_by_role("option")
+            expect(options.first).to_contain_text("Boodschappen")
+            expect(options.first).to_contain_text("recent geopend")
+            expect(options.first).to_have_attribute("aria-selected", "true")
+            expect(page.get_by_role("listbox")).not_to_contain_text("Proxmox herstel")
+            page.keyboard.press("ArrowDown")
+            expect(options.nth(1)).to_have_attribute("aria-selected", "true")
+            expect(box).to_have_attribute("aria-activedescendant", options.nth(1).get_attribute("id") or "?")
+            a11y_check(page, "notities (snelkiezer)")
+            shot(page, "06a-snelkiezer")
+            box.fill("Nieuw idee voor later")
+            expect(options.last).to_have_text("Nieuwe notitie Nieuw idee voor later")
+            box.fill("")
+            page.keyboard.press("Enter")
+            expect(page.locator(".note-title")).to_have_value("Boodschappen")
+
             step("Obsidian: VaultX Sync downloaden uit VaultX zelf")
             page.locator("button[aria-label=Meer]").click()
             page.get_by_role("button", name="Obsidian (VaultX Sync)…").click()

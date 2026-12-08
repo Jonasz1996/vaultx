@@ -144,6 +144,10 @@ input:disabled { background: var(--surface-2); color: var(--muted); }
 .picker-list li.muted { padding: 10px; }
 .picker-list button { all: unset; display: flex; flex-direction: column; padding: 8px 10px; cursor: pointer; width: 100%; box-sizing: border-box; }
 .picker-list button:hover { background: var(--surface-2); }
+.picker-list [role="option"] { display: flex; flex-direction: column; padding: 8px 10px; cursor: pointer; }
+.picker-list [role="option"]:hover { background: var(--surface-2); }
+.picker-list li.active[role="option"] { background: var(--info-bg); color: var(--info-fg); }
+.picker-empty { margin: 0; padding: 10px; border: 1px solid var(--border); border-radius: 8px; }
 
 /* Login */
 .login { min-height: 100vh; display: grid; place-items: center; padding: 16px; }
@@ -397,7 +401,7 @@ details.callout summary { color: inherit; }
 .history-list button { all: unset; box-sizing: border-box; display: flex; flex-direction: column; width: 100%; padding: 6px 8px; border-radius: 6px; cursor: pointer; }
 .history-list button:hover { background: var(--surface-2); }
 .history-list button.active { background: var(--info-bg); color: var(--info-fg); }
-.history-list button.active .muted, .tree-item.active .muted, .result.active .muted { color: inherit; }
+.history-list button.active .muted, .tree-item.active .muted, .result.active .muted, .picker-list li.active .muted { color: inherit; }
 .history-preview { overflow: auto; max-height: 60vh; display: flex; flex-direction: column; gap: 10px; }
 
 @media (max-width: 1100px) {

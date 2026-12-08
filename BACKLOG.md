@@ -33,7 +33,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 141. [x] (#262) **doctor: draaien alle nodes dezelfde commit?** Elke node meldt zich in de database (naam,
      commit, laatst gezien); `doctor` en het dashboard tonen een node die achterloopt na een
      ClusterForge-update.
-142. [ ] **e2e notities: Ctrl+O met recent geopende notities** (#250) in de browser, met een
+142. [x] (#263) **e2e notities: Ctrl+O met recent geopende notities** (#250) in de browser, met een
      toegankelijkheidscontrole van de snelkiezer.
 143. [ ] **Docs ClusterForge**: de preflight toont *Bij de update* pas vanaf de update ná #248 (hij draait
      de geïnstalleerde code); uitleg en voorbeeld in `docs/clusterforge.md`.
