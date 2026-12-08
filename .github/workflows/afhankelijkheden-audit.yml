@@ -1,0 +1,92 @@
+name: Afhankelijkheden-audit
+
+# Backlog 155: elke week nakijken of een afhankelijkheid een bekende kwetsbaarheid heeft:
+# pip-audit op backend/requirements.txt (wat op de nodes draait) en npm audit op elk pakket met een
+# lockfile (frontend, e2e, obsidian-plugin). De automatische beveiligingsupdates van Dependabot
+# staan uit in de repo; faalt deze geplande run, dan mailt GitHub de eigenaar. Bewust niet op elke
+# PR: een nieuwe melding blokkeert dan geen PR die er niets mee te maken heeft. Met de hand starten:
+# Actions > Afhankelijkheden-audit > Run workflow. Uitleg: docs/afhankelijkheden.md.
+on:
+  schedule:
+    - cron: "41 4 * * 1" # maandag 04:41 UTC
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/afhankelijkheden-audit.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: python -m pip install pip-audit
+      - name: pip-audit op backend/requirements.txt
+        run: |
+          set +e
+          pip-audit --requirement backend/requirements.txt --desc on --progress-spinner off \
+            --format markdown --output "$RUNNER_TEMP/pip-audit.md"
+          code=$?
+          set -e
+          {
+            echo "## pip-audit: backend/requirements.txt"
+            if [ -s "$RUNNER_TEMP/pip-audit.md" ]; then
+              cat "$RUNNER_TEMP/pip-audit.md"
+            elif [ "$code" = 0 ]; then
+              echo "Geen bekende kwetsbaarheden."
+            else
+              echo "pip-audit stopte met code $code: zie de log van deze stap."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$code"
+
+  npm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [frontend, e2e, obsidian-plugin]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      # Wat meegaat in de build (dependencies): vanaf "moderate". De rest (bouw- en testgereedschap,
+      # devDependencies): vanaf "high", zodat een kleine melding in een testpakket geen wekelijkse
+      # mail wordt. npm audit leest enkel package-lock.json; er wordt niets geïnstalleerd.
+      - name: npm audit (${{ matrix.package }})
+        working-directory: ${{ matrix.package }}
+        env:
+          PACKAGE: ${{ matrix.package }}
+        run: |
+          set +e
+          npm audit --omit=dev --audit-level=moderate
+          shipped=$?
+          npm audit --audit-level=high
+          all=$?
+          set -e
+          npm audit --json > "$RUNNER_TEMP/npm-audit.json" || true
+          node -e '
+            const fs = require("fs");
+            const r = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+            const v = (r.metadata && r.metadata.vulnerabilities) || {};
+            const order = ["critical", "high", "moderate", "low", "info"];
+            const parts = order.filter((k) => v[k]).map((k) => `${v[k]} ${k}`);
+            const via = (x) => (x.isDirect || !(x.effects || []).length ? "" : `, via ${x.effects.join(", ")}`);
+            const names = Object.values(r.vulnerabilities || {}).map((x) => `- ${x.name} (${x.severity})${via(x)}`);
+            console.log(`## npm audit: ${process.env.PACKAGE}`);
+            console.log(parts.length ? parts.join(", ") : "Geen bekende kwetsbaarheden.");
+            if (names.length) console.log("\n" + names.join("\n"));
+          ' "$RUNNER_TEMP/npm-audit.json" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$shipped" != 0 ] || [ "$all" != 0 ]; then exit 1; fi

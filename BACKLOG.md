@@ -16,7 +16,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 
 ## Ronde 16 (8/12, zelf opgesteld na ronde 15: beveiliging, Bitwarden-pariteit, homelab, UX)
 
-155. [ ] **CI: wekelijkse audit van de afhankelijkheden.** `pip-audit` op `backend/requirements.txt` en
+155. [x] **CI: wekelijkse audit van de afhankelijkheden.** (#282) `pip-audit` op `backend/requirements.txt` en
      `npm audit` op elk pakket (frontend, e2e, obsidian-plugin), elke week en met de hand te starten.
      Dependabot-meldingen staan uit in de repo; zo valt een bekende kwetsbaarheid toch op (een
      mislukte geplande run stuurt GitHub een mail). Niet op elke PR, zodat een nieuwe melding geen

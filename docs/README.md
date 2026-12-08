@@ -60,5 +60,6 @@ Nieuw? Begin met [aan-de-slag.md](aan-de-slag.md). Wat elke versie bracht: [../C
 | [backup.md](backup.md) | Back-up, terugzetten en `verify-backup` |
 | [config-export.md](config-export.md) | Nachtelijke export van de NPM- en Authentik-config |
 | [audit.md](audit.md) | Auditlog: zoeken, exporteren, bewaartermijn, CSP-overtredingen |
+| [afhankelijkheden.md](afhankelijkheden.md) | De wekelijkse audit van Python- en npm-pakketten op bekende kwetsbaarheden |
 | [vaultwarden-meldingen-2026.md](vaultwarden-meldingen-2026.md) | De beveiligingsmeldingen van Vaultwarden in 2026, per melding nagekeken tegen VaultX |
 | [contract/](contract/) | JSON-schema's van `doctor --json`, `verify-backup --json` en de health-endpoints |
