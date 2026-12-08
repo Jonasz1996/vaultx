@@ -116,6 +116,7 @@
     "api-sleutels": "Sleutels zonder vervaldatum, verlopen of ongebruikt. Enkel warn.",
     "plugins": "Uitgeschakelde plugins en plugins die op een andere wachten. Enkel info (of ok).",
     "media-sync": "Sync met media: laatste snapshot mislukt of te oud, en de laatste media-verify (snapshot geopend en vergeleken). Enkel warn (of ok/info), één of twee findings; geen finding als de plugin uit staat of media niet ingesteld is.",
-    "ntfy": "Meldingen via ntfy: waarheen (topic, server, met of zonder token), ntfy bereikbaar (/v1/health), Integraties die NTFY_URL/NTFY_TOPIC/NTFY_TOKEN van de omgeving overschrijft, meldingen in de wachtrij. Enkel info, ok of warn; geen finding als de plugin uit staat."
+    "ntfy": "Meldingen via ntfy: waarheen (topic, server, met of zonder token), ntfy bereikbaar (/v1/health), Integraties die NTFY_URL/NTFY_TOPIC/NTFY_TOKEN van de omgeving overschrijft, meldingen in de wachtrij. Enkel info, ok of warn; geen finding als de plugin uit staat.",
+    "bitwarden": "Bitwarden-apps die de laatste 30 dagen synchroniseerden met een oudere versie dan CI test (BITWARDEN_TESTED), met naam, soort, versie en eigenaar. Enkel info (of ok); geen finding als de kluis uit staat of geen enkele app actief was."
   }
 }

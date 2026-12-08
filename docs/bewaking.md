@@ -107,6 +107,10 @@ OK      npm NPM       http://192.168.10.x:81 aangemeld (NPM 2.16.0)
   de node waarop de koppeling gemaakt werd. Zet op elke node dezelfde sleutel.
 - **authentik FOUT**: token verlopen of ingetrokken, of Authentik onbereikbaar
   (zie [runbook-authentik-plat.md](runbook-authentik-plat.md)).
+- **bitwarden INFO**: Bitwarden-apps die de laatste 30 dagen synchroniseerden met een oudere versie
+  dan CI test (`BITWARDEN_TESTED`), met naam, soort, versie en eigenaar, bv. `chrome (Chrome-extensie
+  2026.5.0, van jonas@…)`. Ze werken meestal nog; werk ze bij. Afgemelde toestellen en VaultX' eigen
+  clients (VaultX Sync, Invuller) tellen niet mee.
 
 Elke `FOUT` geeft exitcode 1, dus een script kan erop stoppen. Geheimen (wachtwoorden, tokens)
 komen nooit in de uitvoer.
@@ -114,7 +118,7 @@ komen nooit in de uitvoer.
 **Eén controle draaien** (voor een timer, een monitor of ClusterForge): `doctor --only media-sync`,
 of meerdere met komma's of een herhaalde `--only` (`--only npm,authentik`). Namen: `database`,
 `migraties`, `instellingen`, `authentik`, `npm` (alle koppelingen), `api-sleutels`, `plugins`,
-`media-sync`, `ntfy`; dezelfde als `x-vaultx-checks` in het contract. De exitcode telt dan enkel die
+`media-sync`, `ntfy`, `bitwarden`; dezelfde als `x-vaultx-checks` in het contract. De exitcode telt dan enkel die
 controles, behalve een onbereikbare database (die staat er altijd bij). Een onbekende naam geeft
 exitcode 2. Via de API: `GET /api/v1/health/details?only=media-sync` (onbekend: 422).
 

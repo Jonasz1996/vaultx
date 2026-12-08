@@ -7,7 +7,9 @@ Controleert, zonder iets te wijzigen:
 - de Authentik-API (als VAULTX_AUTHENTIK_API_TOKEN gezet is): token geldig, outposts leesbaar;
 - elke actieve NPM-koppeling: wachtwoord te ontsleutelen (VAULTX_SECRET_KEY klopt), aanmelden,
   versie lezen;
-- API-sleutels zonder vervaldatum, verlopen of (lang) niet gebruikt: "let op", nooit een fout.
+- API-sleutels zonder vervaldatum, verlopen of (lang) niet gebruikt: "let op", nooit een fout;
+- Bitwarden-apps die de laatste 30 dagen synchroniseerden met een oudere versie dan CI test: "info",
+  met de namen van de toestellen.
 
 Een "fout" geeft exitcode 1, zodat een script of ClusterForge-stap erop kan stoppen. Geheimen komen
 nooit in de uitvoer. ``--json`` en ``GET /api/v1/health/details`` geven hetzelfde als object
@@ -414,6 +416,54 @@ async def _ntfy(db: AsyncSession, settings: Settings) -> list[Finding]:
     return out
 
 
+BITWARDEN_ACTIVE = timedelta(days=30)
+
+
+async def _bitwarden(db: AsyncSession, settings: Settings) -> list[Finding]:
+    """Backlog 132: welke Bitwarden-apps (laatste :data:`BITWARDEN_ACTIVE` actief, niet afgemeld) een
+    oudere versie melden dan CI test (``BITWARDEN_TESTED``). Enkel info: ze werken meestal nog, maar
+    een update is aangeraden. Eigen clients (VaultX Sync, VaultX Invuller) tellen niet mee."""
+    from app.models import VaultDevice
+    from app.services.vault_auth import BITWARDEN_TESTED, bitwarden_outdated, device_type_name
+
+    if not settings.vault_enabled:
+        return []
+    since = datetime.now(UTC) - BITWARDEN_ACTIVE
+    rows = (
+        await db.execute(
+            select(VaultDevice, User.email, User.username)
+            .join(User, User.id == VaultDevice.user_id)
+            .where(VaultDevice.revoked_at.is_(None), VaultDevice.last_seen_at >= since)
+            .order_by(VaultDevice.name)
+        )
+    ).all()
+    apps = [r for r in rows if not (r[0].client_name or "").startswith("vaultx-")]
+    if not apps:
+        return []
+    old = [r for r in apps if bitwarden_outdated(r[0].client_version, r[0].client_name)]
+    if not old:
+        return [
+            Finding(
+                "bitwarden",
+                OK,
+                f"{len(apps)} Bitwarden-app(s) actief, geen enkele ouder dan de geteste versie "
+                f"{BITWARDEN_TESTED}",
+            )
+        ]
+    names = "; ".join(
+        f"{d.name} ({device_type_name(d.type)} {d.client_version}, van {email or username or '?'})"
+        for d, email, username in old
+    )
+    return [
+        Finding(
+            "bitwarden",
+            INFO,
+            f"{len(old)} Bitwarden-app(s) ouder dan de geteste versie {BITWARDEN_TESTED}: {names}. "
+            "Ze werken meestal nog; werk ze bij (Mijn kluis > apparaten toont het per toestel).",
+        )
+    ]
+
+
 CHECKS = (
     "database",
     "migraties",
@@ -424,6 +474,7 @@ CHECKS = (
     "plugins",
     "media-sync",
     "ntfy",
+    "bitwarden",
 )
 """Namen voor ``doctor --only`` en ``/health/details?only=``; ``npm`` dekt alle ``npm <koppeling>``."""
 
@@ -473,6 +524,8 @@ async def run_checks(
         findings += await _media(db, settings)
     if want("ntfy"):
         findings += await _ntfy(db, settings)
+    if want("bitwarden"):
+        findings += await _bitwarden(db, settings)
     return findings
 
 

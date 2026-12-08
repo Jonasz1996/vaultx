@@ -258,3 +258,84 @@ def test_doctor_cli_only(monkeypatch, capsys):
     assert seen["only"] == {"media-sync", "plugins"} and "media-sync" in capsys.readouterr().out
     assert cli.main(["doctor", "--only", "geen"]) == 2
     assert "Onbekende controle" in capsys.readouterr().err
+
+
+async def test_doctor_names_old_bitwarden_apps(make_client, monkeypatch):
+    """Backlog 132: doctor zegt (info) welke Bitwarden-apps ouder zijn dan de versie die CI test,
+    met de naam van het toestel; VaultX Sync, afgemelde en lang niet geziene toestellen tellen niet."""
+    from datetime import UTC, datetime, timedelta
+
+    from sqlalchemy import update
+
+    from app.core.config import get_settings
+    from app.models import VaultDevice
+    from app.services import doctor
+    from app.services.vault_auth import BITWARDEN_TESTED
+    from tests.test_vault import enroll
+
+    async def found() -> list:
+        async with get_sessionmaker()() as db:
+            return await doctor._bitwarden(db, get_settings())
+
+    assert await found() == []  # nog geen enkele app
+    c = await make_client()
+    account = await enroll(c, "doctor-bw", "doctor-bw@example.com")
+    apps = (
+        ("Edge thuis", "2024.6.0", "browser", "2"),
+        ("Laptop", "2099.1.0", "desktop", "7"),
+        ("Obsidian", None, None, "8"),  # VaultX Sync meldt zijn eigen versie bij de notitie-API
+        ("Oude gsm", "2023.1.0", "mobile", "0"),
+    )
+    for name, version, client, dtype in apps:
+        r = await c.post(
+            "/identity/connect/token",
+            data={
+                "grant_type": "password",
+                "username": account.email,
+                "password": account.password_hash,
+                "scope": "api offline_access",
+                "client_id": client or "desktop",
+                "deviceType": dtype,
+                "deviceIdentifier": f"id-{name}",
+                "deviceName": name,
+            },
+            headers={"Bitwarden-Client-Version": version, "Bitwarden-Client-Name": client} if client else {},
+        )
+        assert r.status_code == 200, r.text
+        if client is None:
+            notes = await c.get(
+                "/api/v1/me/notes",
+                headers={
+                    "Authorization": f"Bearer {r.json()['access_token']}",
+                    "X-VaultX-Sync-Version": "0.2.1",
+                },
+            )
+            assert notes.status_code == 200, notes.text
+    # De oude gsm werd al twee maanden niet meer gezien.
+    async with get_sessionmaker()() as db:
+        await db.execute(
+            update(VaultDevice)
+            .where(VaultDevice.name == "Oude gsm")
+            .values(last_seen_at=datetime.now(UTC) - timedelta(days=60))
+        )
+        await db.commit()
+
+    [f] = await found()
+    assert f.check == "bitwarden" and f.level == doctor.INFO
+    head = f"1 Bitwarden-app(s) ouder dan de geteste versie {BITWARDEN_TESTED}: Edge thuis ("
+    assert f.message.startswith(head)
+    assert "2024.6.0, van doctor-bw@example.com" in f.message
+    assert "Laptop" not in f.message and "Obsidian" not in f.message and "Oude gsm" not in f.message
+
+    # Afgemeld telt niet meer: dan is alles in orde.
+    async with get_sessionmaker()() as db:
+        await db.execute(
+            update(VaultDevice).where(VaultDevice.name == "Edge thuis").values(revoked_at=datetime.now(UTC))
+        )
+        await db.commit()
+    [f] = await found()
+    assert f.level == doctor.OK and f.message.startswith("1 Bitwarden-app(s) actief")
+
+    # Met de kluis uit zegt de controle niets.
+    monkeypatch.setattr(get_settings(), "vault_enabled", False)
+    assert await found() == []
