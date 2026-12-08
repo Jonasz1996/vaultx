@@ -11,6 +11,7 @@ import pytest
 from pydantic import SecretStr
 from sqlalchemy import select, update
 
+from app import plugins
 from app.core.config import Settings, get_settings
 from app.core.db import get_sessionmaker
 from app.models import ConfigExport, NtfyOutbox, NtfyState
@@ -289,6 +290,15 @@ async def test_doctor_reports_ntfy(ntfy_box, admin, monkeypatch):
     async with get_sessionmaker()() as db:
         [off] = await doctor._ntfy(db, s)
     assert off.level == doctor.INFO and "Melden staat uit" in off.message
+    # Plugin uit in Instellingen > Plugins: ook doctor --only ntfy op een node (eigen proces, lege
+    # cache) zwijgt dan.
+    r = await admin.request(
+        "PUT", "/api/v1/plugins", json={"changes": {"ntfy": False}}, headers=admin.mutating_headers()
+    )
+    assert r.status_code == 200
+    plugins.reset_cache()
+    async with get_sessionmaker()() as db:
+        assert await doctor._ntfy(db, s) == []
 
 
 async def test_verify_backup_and_cli_test(ntfy_box):
