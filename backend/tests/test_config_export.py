@@ -64,9 +64,9 @@ async def test_export_npm_and_authentik_without_secrets(admin, fake_npm, fake_au
     assert npm["proxy_hosts"][0]["advanced_config"].startswith("# eigen config")
     assert npm["access_lists"][0]["items"] == [{"username": "jonas"}]
     assert data["authentik"]["providers_oauth2"][0]["name"] == "Proxmox"
-    # Enkel wat standaard uit staat (Pushmeldingen op gsm #298, Bitwarden-apps via Authentik #300);
-    # de rest staat aan.
-    assert sorted(data["vaultx"]["plugins"]["disabled"]) == ["bitwarden-sso", "push"]
+    # Enkel wat standaard uit staat (Pushmeldingen op gsm #298, Bitwarden-apps via Authentik #300,
+    # Nieuwere versie #308); de rest staat aan.
+    assert sorted(data["vaultx"]["plugins"]["disabled"]) == ["bitwarden-sso", "push", "updates"]
     assert data["vaultx"]["plugins"]["states"]["push"] == {
         "enabled": False,
         "switched_on": False,

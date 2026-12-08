@@ -88,6 +88,10 @@ api_router.include_router(
     system.live_sync_router,
     dependencies=[Depends(_plugins.require("systeemstatus")), Depends(_plugins.require("npm"))],
 )
+api_router.include_router(
+    system.updates_router,
+    dependencies=[Depends(_plugins.require("systeemstatus")), Depends(_plugins.require("updates"))],
+)
 api_router.include_router(setup.router)
 api_router.include_router(
     password_health.router, dependencies=[Depends(_plugins.require("wachtwoordgezondheid"))]

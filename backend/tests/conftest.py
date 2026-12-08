@@ -105,6 +105,19 @@ async def clean_db(migrated_db: None):
 
 
 @pytest.fixture(autouse=True)
+def github_offline():
+    """De plugin updates (backlog 184) vraagt in tests nooit echt GitHub: zonder eigen transport
+    antwoordt "GitHub" met 503. Een test die meer wil, zet zelf updates.TRANSPORT."""
+    from app.services import updates
+
+    updates.TRANSPORT = httpx.MockTransport(lambda request: httpx.Response(503))
+    updates.forget()
+    yield
+    updates.TRANSPORT = None
+    updates.forget()
+
+
+@pytest.fixture(autouse=True)
 def push_relay_offline():
     """De pushrelay van Bitwarden (backlog 176) wordt in tests nooit echt aangesproken: zonder eigen
     transport antwoordt "Bitwarden" met 503. Een test die meer wil, zet zelf push_relay.TRANSPORT."""

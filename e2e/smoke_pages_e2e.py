@@ -245,6 +245,54 @@ def main() -> None:
             expect(page.get_by_role("heading", name="Dashboard")).to_be_visible(timeout=30_000)
             expect(page.get_by_text("VaultX is bijgewerkt")).to_have_count(0)
 
+            step("Nieuwere versie op GitHub (plugin updates, backlog 184; GitHub nagebootst in de browser)")
+            where["url"] = "/systeem (nieuwere versie)"
+            r = page.request.put(f"{ui}/api/v1/plugins", headers=CSRF, data={"changes": {"updates": True}})
+            assert r.status == 200, r.text()
+            main_sha = "f" * 40
+            newer = {
+                "repo": "Jonasz1996/vaultx",
+                "branch": "main",
+                "checked_at": "2026-12-08T18:00:00Z",
+                "running": {"commit": "e" * 40, "commit_short": "eeeeeee", "version": "0.7.0"},
+                "latest": {
+                    "commit": main_sha,
+                    "commit_short": "fffffff",
+                    "date": "2026-12-08T17:30:00Z",
+                    "url": f"https://github.com/Jonasz1996/vaultx/commit/{main_sha}",
+                },
+                "status": "nieuwer",
+                "message": None,
+                "items": [
+                    {
+                        "pr": 999,
+                        "title": "Iets nieuws",
+                        "migration": "0099",
+                        "on_update": "Zet in *Integraties* `X` aan",
+                        "kind": "doen",
+                        "url": "https://github.com/Jonasz1996/vaultx/pull/999",
+                    }
+                ],
+                "counts": {"prs": 1, "doen": 1, "weten": 0, "migrations": 1},
+                "cached": False,
+            }
+            page.route(
+                "**/api/v1/system/updates*",
+                lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps(newer)),
+            )
+            page.goto(f"{ui}/systeem")
+            card = page.locator(".card", has=page.get_by_role("heading", name="Nieuwere versie"))
+            expect(card).to_contain_text("Op GitHub staat een nieuwere VaultX", timeout=30_000)
+            expect(card.locator("code", has_text=main_sha)).to_be_visible()
+            expect(card.get_by_role("link", name="#999", exact=True)).to_be_visible()
+            expect(card).to_contain_text("Erbij: 1 PR nieuw, waarvan 1 iets vraagt bij de update")
+            a11y += a11y_problems(page, "/systeem (nieuwere versie)")
+            if shots:
+                page.screenshot(path=str(shots / "systeem-nieuwere-versie.png"))
+            page.unroute("**/api/v1/system/updates*")
+            r = page.request.put(f"{ui}/api/v1/plugins", headers=CSRF, data={"changes": {"updates": None}})
+            assert r.status == 200, r.text()
+
             step("Systeemstatus: websockets in NPM herstellen (backlog 174; NPM nagebootst in de browser)")
             where["url"] = "/systeem (websockets herstellen)"
             themed = 'location / {\n    proxy_set_header Accept-Encoding "";\n    include conf.d/include/proxy.conf;\n}\n'

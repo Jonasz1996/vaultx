@@ -153,6 +153,10 @@ class Settings(BaseSettings):
     # voor de EU); anders volgen ze uit de regio.
     push_relay_uri: str | None = None
     push_identity_uri: str | None = None
+    # Is er een nieuwere VaultX? (plugin updates, backlog 184, standaard uit): de publieke repo en de
+    # branch op GitHub om mee te vergelijken. Enkel als een beheerder Systeemstatus opent.
+    updates_repo: str = Field("Jonasz1996/vaultx", pattern=r"^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$")
+    updates_branch: str = Field("main", pattern=r"^[A-Za-z0-9._/-]{1,100}$")
     # Sync met media (docs/media-sync.md): URL, token en wachtzin ook via Integraties.
     media_sync_url: str | None = None
     media_sync_token: SecretStr | None = None

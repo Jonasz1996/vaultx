@@ -205,6 +205,16 @@ samen één update. De eerste start met deze functie is het vertrekpunt: pas de 
 Nooit via ntfy (een update is geen probleem, en ClusterForge meldt zelf wat het uitrolt). API:
 `GET /api/v1/system/releases` en `POST /api/v1/system/releases/seen`.
 
+**Nieuwere versie** (plugin `updates`, backlog 184, **standaard uit**). Aan, vraagt VaultX aan GitHub
+welke commit er op `main` staat zodra een beheerder *Systeemstatus* opent, en leest de `CHANGELOG.md` van
+die commit: welke PR's er bij komen tegenover de code die hier draait, met hun migratie en *Bij de update*,
+en de volledige commit om in ClusterForge te zetten (*cluster > Wijzigen > Versie van VaultX*, met
+**Kopiëren**). Het antwoord blijft een uur onthouden per node; **Opnieuw kijken** vraagt het meteen
+opnieuw (hoogstens één keer per minuut). GitHub plat, traag (5 s) of de limiet van 60 vragen per uur op:
+*niet nagekeken*, nooit een fout. VaultX stuurt niets mee: twee GET's zonder token, versie of gebruikers.
+Een eigen fork: `VAULTX_UPDATES_REPO` (bv. `jij/vaultx`) en `VAULTX_UPDATES_BRANCH`. API:
+`GET /api/v1/system/updates` (`?vernieuwen=true` om niet uit de cache te lezen).
+
 ### Voor ClusterForge: `--json` en `/api/v1/health/details`
 
 `doctor --json` en `GET /api/v1/health/details` geven hetzelfde object:

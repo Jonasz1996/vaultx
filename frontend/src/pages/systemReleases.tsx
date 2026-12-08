@@ -46,7 +46,7 @@ function Markdown({ text }: { text: string }) {
   );
 }
 
-function Item({ item }: { item: ReleaseItem }) {
+export function ReleaseItemRow({ item }: { item: ReleaseItem }) {
   const migration = item.migration && item.migration.toLowerCase() !== "geen" ? item.migration : null;
   return (
     <li className="release-item">
@@ -99,7 +99,7 @@ export function ReleaseCard({ overview }: { overview: ReleaseOverview }) {
               </h3>
               <ul className="release-list">
                 {r.items.map((i) => (
-                  <Item key={i.pr} item={i} />
+                  <ReleaseItemRow key={i.pr} item={i} />
                 ))}
               </ul>
             </section>

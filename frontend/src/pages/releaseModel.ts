@@ -44,14 +44,19 @@ function plural(n: number, one: string, more: string): string {
   return `${n} ${n === 1 ? one : more}`;
 }
 
-/** "VaultX is bijgewerkt: 3 PR's nieuw, waarvan 1 iets vraagt bij de update." */
-export function releaseHeadline(o: ReleaseOverview): string {
-  const { prs, doen, migrations } = o.counts;
-  if (!prs) return "Niets nieuw sinds de vorige versie.";
+/** "3 PR's nieuw, waarvan 1 iets vraagt bij de update, 1 migratie (draaien vanzelf)" */
+export function countsText(counts: ReleaseOverview["counts"]): string {
+  const { prs, doen, migrations } = counts;
   const parts = [`${plural(prs, "PR", "PR's")} nieuw`];
   if (doen) parts.push(`waarvan ${doen} iets ${doen === 1 ? "vraagt" : "vragen"} bij de update`);
   if (migrations) parts.push(`${plural(migrations, "migratie", "migraties")} (draaien vanzelf)`);
-  return `VaultX is bijgewerkt: ${parts.join(", ")}.`;
+  return parts.join(", ");
+}
+
+/** "VaultX is bijgewerkt: 3 PR's nieuw, waarvan 1 iets vraagt bij de update." */
+export function releaseHeadline(o: ReleaseOverview): string {
+  if (!o.counts.prs) return "Niets nieuw sinds de vorige versie.";
+  return `VaultX is bijgewerkt: ${countsText(o.counts)}.`;
 }
 
 export type InlinePart = { kind: "text" | "code" | "em" | "strong"; text: string };
