@@ -99,6 +99,39 @@ migraties (met omschrijving), nieuwe of gewijzigde regels in `backend/requiremen
 `pip install` bij de update, bv. `asyncssh[bcrypt]`), een waarschuwing als het terug naar oudere
 code gaat, en onderaan **Bij de update**: de PR's die er volgens `CHANGELOG.md` bij komen en wat
 je bij elk moet doen (de rest staat op één regel *Niets te doen voor …*). `--json` volgt [`contract/preflight.schema.json`](contract/preflight.schema.json).
+
+**Waarom zie ik *Bij de update* niet?** De preflight is code van de VaultX die **nu** op de node
+staat (`/opt/vaultx`); de nieuwe commit wordt enkel gelezen. Een nieuw onderdeel van de preflight
+zelf zie je dus pas bij de update ná de update die het binnenbracht. *Bij de update* kwam met #248
+(merge-commit `8da8021`): draait de node een oudere commit, dan stopt de uitvoer na de migraties en
+`pip`, ook via de API. Vergelijk dan zelf de twee `CHANGELOG.md`'s; de nieuwe rijen zijn precies
+wat *Bij de update* zou tonen (laatste kolom = wat je moet doen):
+
+```
+diff /opt/vaultx/CHANGELOG.md /tmp/vaultx-nieuw/CHANGELOG.md | grep '^> | #'
+```
+
+Vanaf een node met `8da8021` of nieuwer toont de preflight het zelf, bijvoorbeeld van `8da8021`
+naar een commit met #256 tot #263:
+
+```text
+Nu:     VaultX 0.7.0, migratie 0056
+Straks: VaultX 0.7.0, migratie 0057
+  + migratie 0057: Nodes: welke commit de service op elke VaultX-node draait (doctor en dashboard)
+* 1 nieuwe migratie(s): de eerste node die start voert ze uit onder de lock; oude nodes blijven werken (database 'ahead').
+* 2 PR('s) vragen iets bij de update (#262, #258): zie Bij de update (changelog.added).
+Bij de update (CHANGELOG.md, 8 nieuwe PR('s)):
+  #262 Draaien alle nodes dezelfde versie?, migratie 0057
+      -> niets. De nodes melden zich vanzelf na de herstart; vanaf de update daarna ziet vx doctor (of --only nodes) een node die achterloopt
+  #258 ntfy-melding bij een volledige export
+      -> niets (standaard aan)
+  Niets te doen voor #263, #261, #260, #259, #257, #256.
+```
+
+Een PR met meer dan enkel "niets" in *Bij de update* staat er apart bij, ook als het om uitleg
+gaat ("niets (standaard aan)"): lees die regels, de rest zit samen op de laatste regel. Voor
+`vx doctor` geldt hetzelfde: een nieuwe controle zoals `nodes` (#262) draait pas als de code die
+haar binnenbracht op de node staat.
 Dezelfde versie op alle nodes: `GET /health/ready` geeft per node `version`, `migrations` en
 `commit` (uit de git-checkout in `/opt/vaultx`, of `VAULTX_COMMIT` als ClusterForge de code zonder
 `.git` neerzet). Na een update hoort `commit` op elke node te beginnen met de commit uit *Versie van
