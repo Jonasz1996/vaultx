@@ -333,17 +333,28 @@ def snapshot_id(now: datetime | None = None) -> str:
 _SNAP_ID = re.compile(r"^\d{8}T\d{6}Z$")
 
 
-def prune_plan(ids: list[str], keep_last: int, weekly: int, monthly: int) -> list[str]:
-    """Welke snapshots weg mogen: alles buiten de laatste ``keep_last``, de nieuwste per week
-    (``weekly`` weken) en de nieuwste per maand (``monthly`` maanden). Nooit de nieuwste, nooit
-    een id in een onbekend formaat. ``keep_last`` 0 = niets."""
+def _stamps(ids: list[str]) -> list[tuple[datetime, str]]:
+    good = [i for i in ids if _SNAP_ID.match(i)]
+    return sorted(((datetime.strptime(i, "%Y%m%dT%H%M%SZ"), i) for i in good), reverse=True)
+
+
+def retention(ids: list[str], keep_last: int, weekly: int, monthly: int) -> dict[str, list[str]]:
+    """Waarom elke snapshot blijft (backlog 105): ``laatste`` (bij de laatste ``keep_last``, de
+    nieuwste altijd), ``week`` (nieuwste van zijn week, ``weekly`` weken) en ``maand`` (nieuwste van
+    zijn maand, ``monthly`` maanden). Een lege lijst = weg bij de volgende push. ``keep_last`` 0 =
+    opruimen uit: alles ``alles``; een id in een onbekend formaat raakt VaultX niet aan: ``onbekend``."""
+    out: dict[str, list[str]] = {i: ["onbekend"] for i in ids if not _SNAP_ID.match(i)}
+    stamps = _stamps(ids)
     if keep_last <= 0:
-        return []
-    stamps = sorted(
-        ((datetime.strptime(i, "%Y%m%dT%H%M%SZ"), i) for i in ids if _SNAP_ID.match(i)), reverse=True
+        return {**out, **{i: ["alles"] for _, i in stamps}}
+    why: dict[str, list[str]] = {i: [] for _, i in stamps}
+    for _, i in stamps[: max(1, keep_last)]:
+        why[i].append("laatste")
+    buckets = (
+        ("week", weekly, lambda d: d.isocalendar()[:2]),
+        ("maand", monthly, lambda d: (d.year, d.month)),
     )
-    keep = {i for _, i in stamps[: max(1, keep_last)]}
-    for limit, bucket in ((weekly, lambda d: d.isocalendar()[:2]), (monthly, lambda d: (d.year, d.month))):
+    for reason, limit, bucket in buckets:
         seen: set[Any] = set()
         for when, i in stamps:
             b = bucket(when)
@@ -352,8 +363,21 @@ def prune_plan(ids: list[str], keep_last: int, weekly: int, monthly: int) -> lis
             if len(seen) >= limit:
                 break
             seen.add(b)
-            keep.add(i)
-    return [i for _, i in stamps if i not in keep]
+            why[i].append(reason)
+    return {**out, **why}
+
+
+def prune_plan(ids: list[str], keep_last: int, weekly: int, monthly: int) -> list[str]:
+    """Welke snapshots weg mogen (nieuwste eerst): alles zonder reden in :func:`retention`. Nooit
+    de nieuwste, nooit een id in een onbekend formaat. ``keep_last`` 0 = niets."""
+    why = retention(ids, keep_last, weekly, monthly)
+    return [i for _, i in _stamps(ids) if not why[i]]
+
+
+def retention_of(settings: Settings, ids: list[str]) -> dict[str, list[str]]:
+    return retention(
+        ids, settings.media_sync_keep_last, settings.media_sync_keep_weekly, settings.media_sync_keep_monthly
+    )
 
 
 async def prune(settings: Settings, client: MediaClient) -> dict[str, Any]:
@@ -402,6 +426,8 @@ async def push(db: AsyncSession, settings: Settings, actor, transport=None) -> d
             "items": header["items"],
             "notes": header["notes"],
             "pruned": len(pruned["deleted"]),
+            # Welke (de eerste 50), zodat Integraties > Snapshots op media ze kan tonen.
+            **({"pruned_ids": pruned["deleted"][:50]} if pruned["deleted"] else {}),
             **({"prune_unsupported": True} if not pruned["supported"] else {}),
             **({"prune_error": pruned["error"]} if "error" in pruned else {}),
         },
