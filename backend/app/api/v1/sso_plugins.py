@@ -74,6 +74,9 @@ def _target_out(t: SsoPluginTarget, settings: Settings) -> dict[str, Any]:
         "settings": t.settings or {},
         "installed_version": t.installed_version,
         "installed_sha256": t.installed_sha256,
+        # Backlog 124: bestanden die op het toestel afwijken van de bundel (None = nog niet nagekeken).
+        "device_changes": t.device_changes,
+        "device_checked_at": t.device_checked_at,
         "available_version": plugin.version if plugin else None,
         "available_sha256": sp.bundle_sha256(plugin) if plugin and not sp.is_extern(plugin) else None,
         "status": sp.status_of(t, plugin) if plugin else t.status,
@@ -302,16 +305,14 @@ async def confirm_host_key(
     return _target_out(t, settings)
 
 
-class RolloutIn(BaseModel):
-    action: str = Field("install", pattern="^(install|uninstall)$")
-    # Wachtwoord en/of private key (met passphrase): enkel voor deze ene uitrol, nooit bewaard.
+class SshLoginIn(BaseModel):
+    # Wachtwoord en/of private key (met passphrase): enkel voor deze ene aanvraag, nooit bewaard.
     password: SecretStr | None = Field(None, max_length=1024)
     private_key: SecretStr | None = Field(None, max_length=16384)
     passphrase: SecretStr | None = Field(None, max_length=1024)
-    breakglass_confirmed: bool = False
 
     @model_validator(mode="after")
-    def _one_login(self) -> RolloutIn:
+    def _one_login(self) -> SshLoginIn:
         if not (self.password and self.password.get_secret_value()) and not (
             self.private_key and self.private_key.get_secret_value().strip()
         ):
@@ -327,6 +328,14 @@ class RolloutIn(BaseModel):
         )
 
     def __repr__(self) -> str:  # nooit het wachtwoord of de sleutel, ook niet in een traceback
+        return f"{type(self).__name__}()"
+
+
+class RolloutIn(SshLoginIn):
+    action: str = Field("install", pattern="^(install|uninstall)$")
+    breakglass_confirmed: bool = False
+
+    def __repr__(self) -> str:
         return f"RolloutIn(action={self.action!r})"
 
 
@@ -381,12 +390,119 @@ async def rollout(
         },
     )
     await db.commit()
+    _notify_changes(settings, t)
     return {
         "ok": bool(result.get("ok")),
         "error": error,
         "web": result.get("web"),
         "target": _target_out(t, settings),
     }
+
+
+def _notify_changes(settings: Settings, t: SsoPluginTarget) -> None:
+    """ntfy op de achtergrond: wijzigingen op het toestel (probleem) of weer in orde (*Opgelost*)."""
+    from app.services import ntfy
+
+    ntfy.in_background(sp.notify_changes(settings, t.id, t.name, t.host, t.device_changes))
+
+
+@router.post(
+    "/targets/{target_id}/inspect",
+    summary="Via SSH nakijken wat er op het toestel staat (installeert niets)",
+    description=(
+        "Kopieert de bundel naar `/root/vaultx-sso/<plugin>/` zoals een uitrol en draait "
+        "`vaultx-install.sh status`: versie, bundel en welke geplaatste bestanden niet meer kloppen "
+        "met de geïnstalleerde bundel (`device_changes`). Daarna dezelfde controle als *Controleren*. "
+        "Het wachtwoord of de sleutel geldt enkel voor deze aanvraag."
+    ),
+)
+async def inspect_target(
+    target_id: UUID, body: SshLoginIn, p: CurrentPrincipal, db: DbSession, settings: SettingsDep
+) -> dict:
+    await _admin(p, db, "inspect")
+    t = await _get(db, target_id)
+    plugin = sp.get_plugin(t.plugin_key)
+    error: str | None = None
+    try:
+        await sp.inspect(t, plugin, settings, body.login())
+    except (UpstreamError, InvalidOperationError) as exc:
+        error = str(exc)
+    await AuditService(db).record(
+        "sso_plugin.inspect",
+        p.actor,
+        outcome="failure" if error else "success",
+        target_type="sso_plugin_target",
+        target_id=t.id,
+        details={
+            "plugin": plugin.key,
+            "host": t.host,
+            "version": t.installed_version,
+            "installed_sha256": t.installed_sha256,
+            "changes": t.device_changes,
+            "error": error,
+        },
+    )
+    await db.commit()
+    if not error:
+        _notify_changes(settings, t)
+    return {"ok": error is None, "error": error, "target": _target_out(t, settings)}
+
+
+class DeviceChangeIn(BaseModel):
+    path: str = Field(max_length=255)
+    state: str = Field(pattern="^(gewijzigd|ontbreekt)$")
+
+
+class DeviceStatusIn(BaseModel):
+    """De JSON van ``vaultx-install.sh status``, zoals deploy/sso-plugin-install.sh hem doorgeeft."""
+
+    installed: bool
+    config: bool = False
+    version: str = Field("", max_length=32, pattern=r"^[0-9A-Za-z.+_-]*$")
+    bundle: str = Field("", max_length=32)
+    sha256: str = Field("", pattern="^([0-9a-f]{64})?$")
+    checked: bool = False
+    changes: list[DeviceChangeIn] = Field(default_factory=list, max_length=64)
+
+
+@router.post(
+    "/targets/{target_id}/report",
+    summary="Het toestel meldt zijn stand (deploy/sso-plugin-install.sh, zonder SSH vanuit VaultX)",
+    description=(
+        "Met een API-sleutel van een instantiebeheerder. Body = de JSON van `vaultx-install.sh status`. "
+        "VaultX bewaart versie, bundel en gewijzigde bestanden; de loginpagina controleert de "
+        "dagelijkse controle of de knop *Controleren*."
+    ),
+)
+async def report_target(
+    target_id: UUID, body: DeviceStatusIn, p: StatsPrincipal, db: DbSession, settings: SettingsDep
+) -> dict:
+    await _admin(p, db, "report")
+    t = await _get(db, target_id)
+    plugin = sp.get_plugin(t.plugin_key)
+    sp.refuse_extern(plugin, "een stand melden")
+    known = set(sp.plugin_dests(plugin))
+    unknown = [c.path for c in body.changes if c.path not in known]
+    if unknown:
+        raise InvalidOperationError(f"Geen bestand van deze plugin: {', '.join(unknown[:3])}")
+    sp.apply_device_status(t, plugin, body.model_dump())
+    await AuditService(db).record(
+        "sso_plugin.report",
+        p.actor,
+        target_type="sso_plugin_target",
+        target_id=t.id,
+        details={
+            "plugin": plugin.key,
+            "host": t.host,
+            "installed": body.installed,
+            "version": t.installed_version,
+            "installed_sha256": t.installed_sha256,
+            "changes": t.device_changes,
+        },
+    )
+    await db.commit()
+    _notify_changes(settings, t)
+    return _target_out(t, settings)
 
 
 @router.post("/targets/{target_id}/check", summary="Loginpagina en SSO-knop controleren (zonder SSH)")

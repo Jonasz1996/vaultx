@@ -38,6 +38,11 @@ class SsoPluginTarget(TimestampMixin, Base):
     installed_version: Mapped[str | None] = mapped_column(String(32))
     # SHA-256 van de bundel op het toestel (SHA256SUMS, zie services/sso_plugins.py); leeg = onbekend.
     installed_sha256: Mapped[str | None] = mapped_column(String(64))
+    # Geplaatste bestanden die niet meer kloppen met de geïnstalleerde bundel ([{path, state}],
+    # state gewijzigd|ontbreekt), volgens ``vaultx-install.sh status`` bij het laatste contact (SSH of
+    # het rapport van deploy/sso-plugin-install.sh). None = nog niet nagekeken, [] = niets gewijzigd.
+    device_changes: Mapped[list | None] = mapped_column(JSONB)
+    device_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # nieuw | geinstalleerd | verouderd | fout | verwijderd
     status: Mapped[str] = mapped_column(String(16), default="nieuw")
     last_action_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

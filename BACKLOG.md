@@ -19,7 +19,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 123. [x] (#242) **CI: runs op main niet meer afbreken.** Alle CI-runs op main van 8/12 werden geannuleerd door de
      volgende merge (`cancel-in-progress`), dus main kreeg geen enkele volledige run. Enkel PR-runs
      afbreken; op main loopt de lopende run door en wacht alleen de nieuwste commit.
-124. [ ] **SSO-plugins: wijzigingen op het toestel zien.** `status` van het installatiescript vergelijkt de
+124. [x] (#244) **SSO-plugins: wijzigingen op het toestel zien.** `status` van het installatiescript vergelijkt de
      geplaatste bestanden met `SHA256SUMS` van de bundel. VaultX toont *gewijzigd op het toestel*
      (welke bestanden), de dagelijkse controle meldt het (ntfy probleem en *Opgelost*), en de audit
      bewaart het. Ook `deploy/sso-plugin-install.sh status`.

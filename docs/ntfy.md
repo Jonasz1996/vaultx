@@ -102,6 +102,7 @@ Enkel eigen functionele zaken:
 | Gelekt wachtwoord in je kluis (+ Opgelost) | 3 | probleem | plugin *Wachtwoordgezondheid*: de (dagelijkse) controle in de webkluis vindt een nieuw gelekt item; enkel aantallen, geen namen; enkel voor de kluis van een instantiebeheerder | Webkluis |
 | Sync met media mislukt / let op (+ Opgelost) | 4 | probleem | een snapshot van kluis en notities naar media mislukt, loopt achter, is te groot of de controle mislukt | Integraties |
 | SSO-plugin werkt niet (+ Opgelost) | 4 | probleem | de dagelijkse controle van een uitgerolde SSO-plugin | SSO > SSO-plugins |
+| SSO-plugin gewijzigd op het toestel (+ Opgelost) | 3 | probleem | bestanden van een SSO-plugin wijken af van de geïnstalleerde bundel (*Nakijken op het toestel*, een uitrol of het rapport van `deploy/sso-plugin-install.sh`); enkel paden | SSO > SSO-plugins |
 | App niet meer achter Authentik / bereikbaar zonder Authentik (+ Opgelost) | 4 | probleem | VaultX zette Authentik voor een app en die bescherming is weg | Catalogus |
 | Toegangsaanvraag wacht (+ Opgelost) | 3 | probleem | iemand vraagt toegang tot een app | Dashboard |
 | ... verloopt / ... verlopen (+ Opgelost) | 2, 3, 4 | probleem | plugin *Verloopoverzicht*: 30, 7 en 1 dag vooraf en als het verlopen is (Authentik-token van VaultX, API-sleutels, kluisitems); zie [verloopoverzicht.md](verloopoverzicht.md) | de pagina van wat verloopt |

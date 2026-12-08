@@ -207,19 +207,40 @@ class AuditQueryService:
                 )
             )
         ).all()
-        if not broken:
-            return []
-        names = ", ".join(sorted(n for n, _ in broken))
-        since = min((at for _, at in broken if at is not None), default=None)
-        return [
-            DashboardWarning(
-                kind="sso_plugins",
-                message=f"SSO-plugin werkt niet op {names}; de gewone login van het toestel blijft werken.",
-                since=since,
-                link="/sso-plugins",
-                ref="sso-plugins",
+        out: list[DashboardWarning] = []
+        if broken:
+            names = ", ".join(sorted(n for n, _ in broken))
+            since = min((at for _, at in broken if at is not None), default=None)
+            out.append(
+                DashboardWarning(
+                    kind="sso_plugins",
+                    message=(
+                        f"SSO-plugin werkt niet op {names}; de gewone login van het toestel blijft werken."
+                    ),
+                    since=since,
+                    link="/sso-plugins",
+                    ref="sso-plugins",
+                )
             )
-        ]
+        # Backlog 124: bestanden van de plugin die op het toestel afwijken van de bundel.
+        t = SsoPluginTarget
+        rows = await self.db.execute(
+            select(t.name, t.device_checked_at, t.device_changes).where(t.installed_version.is_not(None))
+        )
+        changed = [(n, at) for n, at, ch in rows.all() if ch]
+        if changed:
+            out.append(
+                DashboardWarning(
+                    kind="sso_plugins",
+                    message="SSO-plugin gewijzigd op het toestel: "
+                    + ", ".join(sorted(n for n, _ in changed))
+                    + ". Opnieuw uitrollen zet de bundel terug.",
+                    since=min((at for _, at in changed if at is not None), default=None),
+                    link="/sso-plugins",
+                    ref="sso-plugins-toestel",
+                )
+            )
+        return out
 
     async def _media_warning(self) -> list[DashboardWarning]:
         from app.core.config import get_settings
