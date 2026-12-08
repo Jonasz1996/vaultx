@@ -130,6 +130,19 @@ of meerdere met komma's of een herhaalde `--only` (`--only npm,authentik`). Name
 controles, behalve een onbereikbare database (die staat er altijd bij). Een onbekende naam geeft
 exitcode 2. Via de API: `GET /api/v1/health/details?only=media-sync` (onbekend: 422).
 
+### In de webinterface: *Systeemstatus*
+
+Menu **Systeemstatus** (plugin `systeemstatus`, enkel instantiebeheerders, backlog 150) toont
+dezelfde controles als `doctor`, met wat aandacht vraagt bovenaan, en **Opnieuw controleren**. Daaronder
+de **nodes**: per node de commit, de versie, wanneer de service startte en wanneer hij zich laatst
+meldde. Een node met een andere commit dan de rest krijgt *andere commit*; een node die zich een
+kwartier niet meldde *meldt zich niet meer*. Geen SSH nodig.
+
+De controles draait de node die het verzoek krijgt (achter het VIP de actieve); controles van de code
+op schijf, zoals `migraties`, gelden dus voor die node. De nodes-tabel komt uit de database en toont
+alle nodes. De pagina gebruikt `GET /api/v1/system/checks` (zoals `/api/v1/health/details`, maar
+altijd `200`, ook met een fout, en los van de plugin Dashboard-API) en `GET /api/v1/system/nodes`.
+
 ### Voor ClusterForge: `--json` en `/api/v1/health/details`
 
 `doctor --json` en `GET /api/v1/health/details` geven hetzelfde object:

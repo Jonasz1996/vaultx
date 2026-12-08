@@ -325,6 +325,16 @@ PLUGINS: tuple[Plugin, ...] = (
         background=("herinneringen over wat verloopt (elk uur)",),
     ),
     Plugin(
+        "systeemstatus",
+        "Systeemstatus",
+        "Menu Systeemstatus (enkel instantiebeheerders): de controles van doctor in de webinterface "
+        "(database, migraties, instellingen, Authentik, NPM, plugins, nodes, ...) met Opnieuw controleren, "
+        "en welke node welke commit draait. Zonder SSH naar een node; ClusterForge gebruikt dezelfde "
+        "controles via GET /api/v1/health/details, ook als deze plugin uit staat.",
+        "beheer",
+        pages=("/systeem",),
+    ),
+    Plugin(
         "dashboard-api",
         "Dashboard-API",
         "Leesbare cijfers voor je eigen dashboard (GET /api/v1/stats met een API-sleutel).",

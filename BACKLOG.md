@@ -32,7 +32,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 149. [x] (#270) **Preflight: *te doen* en *goed om te weten* apart.** Een rij met *niets. De nodes melden zich
      vanzelf…* of *niets (standaard aan)* telt nu als *vraagt iets bij de update*; dat hoort bij de
      uitleg, niet bij wat je moet doen.
-150. [ ] **Systeemstatus in de webinterface** (plugin, enkel instantiebeheerders): de controles van
+150. [x] (#271) **Systeemstatus in de webinterface** (plugin, enkel instantiebeheerders): de controles van
      `doctor` (database, migraties, Authentik, NPM, nodes met hun commit, …) met *Opnieuw controleren*,
      zonder SSH naar een node. Gebruikt `GET /api/v1/health/details`.
 151. [ ] **Configs-kluis: twee versies vergelijken**, niet enkel een versie met de vorige: in *Versies*
