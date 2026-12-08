@@ -816,6 +816,8 @@ textarea.mono { width: 100%; box-sizing: border-box; }
 .diff-del { background: var(--bad-bg); }
 .diff-del .diff-sign { color: var(--bad-fg); }
 .diff-gap { color: var(--neutral-fg); padding: 2px 12px; background: var(--surface-2); font-style: italic; }
+.code-diff.wrap .diff-line { grid-template-columns: 6ch 6ch 2ch minmax(0, 1fr); white-space: pre-wrap; min-width: 0; }
+.code-diff.wrap .diff-text { overflow-wrap: anywhere; }
 @media (max-width: 900px) {
   .configs-app { grid-template-columns: 1fr; height: auto; }
   .configs-side { max-height: 40vh; }

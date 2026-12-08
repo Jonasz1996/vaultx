@@ -56,7 +56,7 @@ sleutel van je kluis.
 | Sjablonen | Notities in de map `Sjablonen`; invoegen via de werkbalk. `{{title}}`, `{{date}}`, `{{time}}` worden ingevuld. |
 | Bladwijzers | ☆ bij de titel |
 | Mappen | Pad bovenaan de notitie, of sleep een notitie naar een map in de boom |
-| Versies | "Geschiedenis": VaultX bewaart een versie als je een notitie na minstens 10 minuten opnieuw wijzigt (max. 50 per notitie), ook versleuteld |
+| Versies | "Geschiedenis": VaultX bewaart een versie als je een notitie na minstens 10 minuten opnieuw wijzigt (max. 50 per notitie), ook versleuteld. Per versie: *Wijzigingen in deze versie* (ten opzichte van de vorige), *Verschil met nu*, *Vergelijk met…* (twee willekeurige versies, altijd van oud naar nieuw, ook een andere titel) en *Volledige tekst*; daarna *Deze versie terugzetten*. Het verschil rekent je browser uit, de server ziet enkel versleutelde tekst |
 | Prullenbak | Verwijderen zet in de prullenbak (menu ⋯), terugzetten of definitief verwijderen |
 | Import | Menu ⋯: losse `.md`-bestanden of een hele Obsidian-kluis (map). Andere bestanden (afbeeldingen, pdf's) worden bijlagen met hun pad als naam; `.obsidian` en verborgen mappen worden overgeslagen. |
 | Export | Menu ⋯: zip met één `.md`-bestand per notitie in de mappenstructuur, plus de bijlagen. **Niet versleuteld.** De auditlog krijgt `vault.note.export` met enkel de aantallen. |
