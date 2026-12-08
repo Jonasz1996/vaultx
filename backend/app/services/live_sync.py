@@ -1,0 +1,278 @@
+"""Live sync achter de proxy nakijken (backlog 160): komt de WebSocket-upgrade naar
+``/notifications/hub`` tot bij VaultX?
+
+De Bitwarden-apps houden een WebSocket open naar de notificatie-hub. Laat een proxy de upgrade
+vallen, dan krijgt VaultX een gewone ``GET /notifications/hub`` (een 404 in zijn log) en zien de
+apps een wijziging pas bij hun volgende sync. Twee kanten:
+
+- :func:`npm_gap` leest de proxy host van VaultX zoals NPM hem naar nginx schrijft (pure functie,
+  zoals npm_detect.py) en zegt waarom de upgrade-headers ``/notifications/hub`` niet halen;
+- :func:`probe` doet een echte WebSocket-handshake zonder token via de publieke URL. VaultX weigert
+  die met 401 en de header ``X-VaultX-Hub`` (app/api/bitwarden/notifications.py). Komt er iets
+  anders terug, dan laat iets ertussen (NPM of de nginx op de nodes) de upgrade vallen.
+
+Hoe NPM een proxy host schrijft (templates proxy_host.conf en _location.conf, NPM 2.x): met
+*Websockets Support* aan staan ``proxy_set_header Upgrade`` en ``Connection`` op serverniveau, in
+zijn eigen ``location /`` en in elke custom location. Een ``location`` in *Advanced* die zelf een
+``proxy_set_header`` zet (of ``include conf.d/include/proxy.conf``), erft die van het serverniveau
+niet: zo gaat nginx met elke ``proxy_set_header``. Een eigen ``location /`` in Advanced vervangt
+bovendien die van NPM (zelfde test als NPM: ``DEFAULT_LOCATION_RE``). ``proxy_http_version 1.1``
+zet NPM in zijn nginx.conf voor alles.
+"""
+
+from __future__ import annotations
+
+import base64
+import re
+import secrets
+import ssl
+from dataclasses import dataclass
+from typing import Any, Literal
+from urllib.parse import urlsplit
+
+import httpx
+
+from app import __version__
+from app.services.npm_detect import DEFAULT_LOCATION_RE
+
+HUB_PATH = "/notifications/hub"
+HUB_HEADER = "X-VaultX-Hub"
+TIMEOUT = 5.0
+# Tests zetten hier een httpx.MockTransport (tests/conftest.py); None = echt netwerk.
+TRANSPORT: httpx.AsyncBaseTransport | None = None
+
+SNIPPET = (
+    "location /notifications/hub { proxy_set_header Upgrade $http_upgrade; "
+    "proxy_set_header Connection $http_connection; proxy_read_timeout 120s; "
+    "include conf.d/include/proxy.conf; }"
+)
+_HEAD_RE = re.compile(r"location\s+(=|\^~|~\*|~)?\s*(\S+)", re.S)
+_SET_HEADER_RE = re.compile(r"(?:^|[;{}\s])proxy_set_header\s+(\S+)", re.I)
+_INCLUDE_RE = re.compile(r"(?:^|[;{}\s])include\s+([^;\s]+)", re.I)
+# NPM's eigen include (Host, X-Forwarded-*, proxy_pass): zet proxy_set_header, maar geen upgrade.
+NPM_PROXY_INCLUDE = "conf.d/include/proxy.conf"
+TOGGLE = "Zet het aan bij de host in NPM (Edit > Details > Websockets Support)."
+
+
+@dataclass(frozen=True, slots=True)
+class Location:
+    """Een location zoals nginx ze kiest: ``modifier`` is "", "=", "^~", "~" of "~*"."""
+
+    modifier: str
+    path: str
+    kind: Literal["advanced", "custom", "default"]
+    config: str = ""
+
+    def matches(self) -> bool:
+        if self.modifier == "=":
+            return self.path == HUB_PATH
+        if self.modifier in ("~", "~*"):
+            try:
+                return re.search(self.path, HUB_PATH, re.I if self.modifier == "~*" else 0) is not None
+            except re.error:
+                return False
+        return HUB_PATH.startswith(self.path)
+
+    def label(self) -> str:
+        mod = f"{self.modifier} " if self.modifier else ""
+        return f"location {mod}{self.path}"
+
+
+def _uncomment(cfg: str) -> str:
+    """Commentaar weg (buiten aanhalingstekens); regels en posities blijven verder gelijk."""
+    lines = []
+    for line in cfg.splitlines():
+        quote: str | None = None
+        cut = len(line)
+        for i, ch in enumerate(line):
+            if quote:
+                if ch == quote:
+                    quote = None
+            elif ch in "\"'":
+                quote = ch
+            elif ch == "#":
+                cut = i
+                break
+        lines.append(line[:cut])
+    return "\n".join(lines)
+
+
+def advanced_locations(cfg: str | None) -> list[Location]:
+    """De ``location``-blokken op serverniveau in *Advanced*, in volgorde (named ``@`` niet)."""
+    text = _uncomment(cfg or "")
+    out: list[Location] = []
+    depth, head_start, body_start = 0, 0, 0
+    head = ""
+    quote: str | None = None
+    for i, ch in enumerate(text):
+        if quote:
+            if ch == quote:
+                quote = None
+            continue
+        if ch in "\"'":
+            quote = ch
+        elif ch == "{":
+            if depth == 0:
+                head, body_start = text[head_start:i].strip(), i + 1
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth < 0:  # geen geldige config: wat er al was, telt
+                break
+            if depth == 0:
+                m = _HEAD_RE.fullmatch(head)
+                if m and not m.group(2).startswith("@"):
+                    path = m.group(2).strip("\"'")
+                    out.append(Location(m.group(1) or "", path, "advanced", text[body_start:i]))
+                head_start = i + 1
+        elif ch == ";" and depth == 0:
+            head_start = i + 1
+    return out
+
+
+def _custom(loc: dict[str, Any]) -> Location | None:
+    m = _HEAD_RE.fullmatch(f"location {str(loc.get('path') or '').strip()}")
+    if not m:
+        return None
+    return Location(m.group(1) or "", m.group(2), "custom", _uncomment(loc.get("advanced_config") or ""))
+
+
+def locations(host: dict[str, Any]) -> list[Location]:
+    """Alle locations van de host in de volgorde van het nginx-bestand van NPM: Advanced, de custom
+    locations, dan NPM's eigen ``location /`` (als Advanced of een custom location ``/`` die niet
+    vervangt)."""
+    advanced = host.get("advanced_config") or ""
+    out = advanced_locations(advanced)
+    custom = [c for c in (_custom(x) for x in host.get("locations") or [] if isinstance(x, dict)) if c]
+    out += custom
+    root_taken = DEFAULT_LOCATION_RE.search(advanced) is not None or any(
+        c.path == "/" and not c.modifier for c in custom
+    )
+    if not root_taken:
+        out.append(Location("", "/", "default"))
+    return out
+
+
+def serving(locs: list[Location]) -> Location | None:
+    """De location die nginx kiest voor ``/notifications/hub``: exact, dan de langste prefix (met
+    ``^~`` meteen), dan de eerste regex in volgorde, anders die langste prefix."""
+    for loc in locs:
+        if loc.modifier == "=" and loc.matches():
+            return loc
+    prefixes = [x for x in locs if x.modifier in ("", "^~") and x.matches()]
+    best = max(prefixes, key=lambda x: len(x.path), default=None)
+    if best is not None and best.modifier == "^~":
+        return best
+    for loc in locs:
+        if loc.modifier in ("~", "~*") and loc.matches():
+            return loc
+    return best
+
+
+def _headers(cfg: str) -> set[str]:
+    return {m.group(1).strip("\"'").lower() for m in _SET_HEADER_RE.finditer(cfg)}
+
+
+def _passes_upgrade(cfg: str) -> bool:
+    return {"upgrade", "connection"} <= _headers(cfg)
+
+
+def npm_gap(host: dict[str, Any]) -> str | None:
+    """None als nginx de upgrade-headers tot bij ``/notifications/hub`` doorgeeft (of als dat niet uit
+    de config te lezen is), anders waarom niet en wat te doen (Nederlands, voor doctor)."""
+    toggled = bool(host.get("allow_websocket_upgrade"))
+    loc = serving(locations(host))
+    if loc is None or (toggled and loc.kind != "advanced"):
+        return None
+    if loc.kind != "advanced":
+        if loc.kind == "custom" and _passes_upgrade(loc.config):
+            return None
+        where = (
+            "" if loc.kind == "default" else f" (de custom location {loc.path} krijgt de upgrade enkel zo)"
+        )
+        return f"*Websockets Support* staat uit{where}. {TOGGLE}"
+    if _passes_upgrade(loc.config):
+        return None
+    includes = [m.group(1) for m in _INCLUDE_RE.finditer(loc.config)]
+    if any(not inc.endswith(NPM_PROXY_INCLUDE) for inc in includes):
+        return None  # wat in dat bestand staat, zien we niet: de proef via de publieke URL beslist
+    if not _headers(loc.config) and not includes:
+        # Erft de proxy_set_header van het serverniveau: die van NPM (met de schakelaar) en Advanced.
+        server = _outside_blocks(_uncomment(host.get("advanced_config") or ""))
+        if toggled or _passes_upgrade(server):
+            return None
+        return (
+            f"*Websockets Support* staat uit, en de eigen {loc.label()} in Advanced zet de upgrade ook "
+            f"niet. {TOGGLE}"
+        )
+    why = "zet zelf proxy_set_header" if _headers(loc.config) else f"neemt {NPM_PROXY_INCLUDE} op"
+    toggle = "Websockets Support helpt daar niet" if toggled else "Websockets Support staat ook uit"
+    return (
+        f"de eigen {loc.label()} in Advanced {why}, maar niet Upgrade en Connection: zo erft ze de "
+        f"websocket-regels van NPM niet ({toggle}). Zet in Advanced een aparte location: {SNIPPET}"
+    )
+
+
+def _outside_blocks(cfg: str) -> str:
+    """De Advanced-config zonder de inhoud van blokken: enkel directives op serverniveau."""
+    out, depth = [], 0
+    for ch in cfg:
+        if ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth = max(depth - 1, 0)
+        elif depth == 0:
+            out.append(ch)
+    return "".join(out)
+
+
+@dataclass(frozen=True, slots=True)
+class Probe:
+    """``outcome``: ok (de hub antwoordde), lost (de upgrade viel weg), refused (iets vóór VaultX
+    weigert), redirect, error (5xx) of unreachable (geen antwoord)."""
+
+    outcome: Literal["ok", "lost", "refused", "redirect", "error", "unreachable"]
+    status: int | None = None
+    detail: str = ""
+
+
+def hub_url(base_url: str) -> str:
+    return base_url.rstrip("/") + HUB_PATH
+
+
+async def probe(base_url: str) -> Probe:
+    """Een WebSocket-handshake zonder token naar ``<base_url>/notifications/hub``. Leest enkel de
+    statusregel en de headers; stuurt geen token en geen geheimen mee."""
+    headers = {
+        "Connection": "Upgrade",
+        "Upgrade": "websocket",
+        "Sec-WebSocket-Version": "13",
+        "Sec-WebSocket-Key": base64.b64encode(secrets.token_bytes(16)).decode(),
+        "User-Agent": f"VaultX-doctor/{__version__}",
+        "Cache-Control": "no-cache",
+    }
+    try:
+        async with (
+            httpx.AsyncClient(
+                timeout=TIMEOUT,
+                transport=TRANSPORT,
+                trust_env=False,  # rechtstreeks, zoals de apps: geen HTTP(S)_PROXY van de service
+                verify=ssl.create_default_context(),  # ook een eigen CA uit /etc/ssl/certs
+                follow_redirects=False,
+            ) as client,
+            client.stream("GET", hub_url(base_url), headers=headers) as r,
+        ):
+            status, marked, location = r.status_code, HUB_HEADER in r.headers, r.headers.get("location")
+    except httpx.HTTPError as exc:
+        return Probe("unreachable", detail=type(exc).__name__)
+    except (OSError, ssl.SSLError) as exc:  # pragma: no cover - httpx verpakt dit normaal
+        return Probe("unreachable", detail=type(exc).__name__)
+    if status == 101 or marked:
+        return Probe("ok", status)
+    if 300 <= status < 400:
+        return Probe("redirect", status, urlsplit(location or "").hostname or (location or "?"))
+    if status in (401, 403, 407):
+        return Probe("refused", status)
+    if status >= 500:
+        return Probe("error", status)
+    return Probe("lost", status)

@@ -104,6 +104,20 @@ async def clean_db(migrated_db: None):
     plugins.reset_cache()
 
 
+@pytest.fixture(autouse=True)
+def live_sync_offline():
+    """De proef van doctor live-sync (backlog 160) gaat in tests nooit het netwerk op: standaard
+    antwoordt "de hub" met 401 en zijn kenmerk. Een test die meer wil, zet zelf een transport."""
+    from app.services import live_sync
+
+    def hub(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(401, headers={live_sync.HUB_HEADER: "1"})
+
+    live_sync.TRANSPORT = httpx.MockTransport(hub)
+    yield
+    live_sync.TRANSPORT = None
+
+
 @pytest.fixture(scope="session")
 def fake_oidc() -> FakeOIDCProvider:
     return FAKE

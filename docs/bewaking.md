@@ -119,14 +119,29 @@ OK      npm NPM       http://192.168.10.x:81 aangemeld (NPM 2.16.0)
   node nog een oudere commit draait dan de code op schijf: de service herstartte niet na de update.
   **nodes INFO**: een node die zich al meer dan 15 minuten niet meldt (gestopt of verwijderd); na
   7 dagen verdwijnt hij uit de lijst. Het dashboard toont dezelfde waarschuwing aan beheerders.
+- **live-sync LET OP**: een WebSocket-handshake via `VAULTX_PUBLIC_URL` naar `/notifications/hub`
+  komt niet aan bij VaultX, bv. `een 404 in plaats van de hub`. Dan krijgen de Bitwarden-apps geen
+  live sync en staat in de log van VaultX `GET /notifications/hub 404`: een proxy onderweg liet de
+  upgrade vallen. De melding zegt waar: in NPM (zie de melding **npm … websockets**) of, als NPM
+  goed staat, in de nginx op de nodes (`location /notifications/` met `Upgrade` en `Connection`,
+  zoals `deploy/debian/nginx-vaultx.conf`). Ook een doorsturing (forward-auth) of een weigering
+  vóór VaultX (access list) geeft LET OP. De proef stuurt geen token mee; VaultX weigert hem met
+  401 en de header `X-VaultX-Hub`, en daaraan ziet de proef dat hij tot bij de hub kwam.
+  **live-sync INFO**: deze node bereikt de publieke URL zelf niet (DNS, firewall); niets aan de
+  hand voor de apps, enkel geen proef.
+- **npm … websockets LET OP**: de proxy host van VaultX in NPM geeft de WebSocket-upgrade niet door
+  naar `/notifications/hub`: *Websockets Support* staat uit, of een eigen `location /` in *Advanced*
+  zet zelf `proxy_set_header` (bv. voor een CSS-thema met `sub_filter`) en erft daardoor de
+  websocket-regels van NPM niet. De melding geeft een `location /notifications/hub` om in Advanced
+  te plakken.
 
 Elke `FOUT` geeft exitcode 1, dus een script kan erop stoppen. Geheimen (wachtwoorden, tokens)
 komen nooit in de uitvoer.
 
 **Eén controle draaien** (voor een timer, een monitor of ClusterForge): `doctor --only media-sync`,
 of meerdere met komma's of een herhaalde `--only` (`--only npm,authentik`). Namen: `database`,
-`migraties`, `instellingen`, `authentik`, `npm` (alle koppelingen), `api-sleutels`, `plugins`,
-`media-sync`, `ntfy`, `bitwarden`, `nodes`; dezelfde als `x-vaultx-checks` in het contract. De exitcode telt dan enkel die
+`migraties`, `instellingen`, `authentik`, `npm` (alle koppelingen), `live-sync`, `api-sleutels`,
+`plugins`, `media-sync`, `ntfy`, `bitwarden`, `nodes`; dezelfde als `x-vaultx-checks` in het contract. De exitcode telt dan enkel die
 controles, behalve een onbereikbare database (die staat er altijd bij). Een onbekende naam geeft
 exitcode 2. Via de API: `GET /api/v1/health/details?only=media-sync` (onbekend: 422).
 

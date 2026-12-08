@@ -621,11 +621,27 @@ wijzigen, de kluis wissen of de gebruiker deactiveren meldt de apps meteen af.
 Wat je moet doen:
 
 - **NPM**: zet op de proxy host van VaultX **Websockets Support** aan. Staat er in
-  *Advanced* een eigen `location /`, zet daar dan ook
-  `proxy_http_version 1.1; proxy_set_header Upgrade $http_upgrade; proxy_set_header Connection "upgrade";`
-  in (of beter: een aparte `location /notifications/` met die regels).
-- **Eigen nginx-site**: neem de location `/notifications/` over uit
-  `deploy/debian/nginx-vaultx.conf` (`update.sh` doet dat zelf).
+  *Advanced* een eigen `location /` die zelf `proxy_set_header` zet (bv. voor een CSS-thema met
+  `sub_filter`, of met `include conf.d/include/proxy.conf`), dan erft die de websocket-regels
+  van NPM niet: nginx neemt `proxy_set_header` van hoger enkel over als een location er zelf
+  geen heeft. Zet dan in Advanced een aparte location voor de hub:
+
+  ```nginx
+  location /notifications/hub {
+      proxy_set_header Upgrade $http_upgrade;
+      proxy_set_header Connection $http_connection;
+      proxy_read_timeout 120s;
+      include conf.d/include/proxy.conf;
+  }
+  ```
+- **Eigen nginx-site** (en de nginx op de nodes bij ClusterForge): neem de location
+  `/notifications/` over uit `deploy/debian/nginx-vaultx.conf` (`update.sh` doet dat zelf).
+
+**Nakijken**: `python -m app.cli doctor` en *Systeemstatus* doen een WebSocket-handshake via
+`VAULTX_PUBLIC_URL` (controle `live-sync`, zie [bewaking.md](bewaking.md)) en lezen de proxy host
+van VaultX in NPM (`npm … websockets`). Zie je in de log van VaultX `GET /notifications/hub` met
+404, dan liet een proxy de upgrade vallen; de controle zegt welke. Zonder geldig token weigert de
+hub met 401 en de header `X-VaultX-Hub`, net als Bitwarden met 401.
 
 Zonder WebSocket blijft alles werken zoals voorheen: de apps synchroniseren bij het
 openen, na ontgrendelen en periodiek.

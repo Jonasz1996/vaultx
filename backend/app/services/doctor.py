@@ -11,7 +11,9 @@ Controleert, zonder iets te wijzigen:
 - Bitwarden-apps die de laatste 30 dagen synchroniseerden met een oudere versie dan CI test: "info",
   met de namen van de toestellen;
 - de nodes: draait de service op elke node dezelfde commit, en draait deze node de code die op
-  schijf staat (na een update niet herstart)? "let op", nooit een fout.
+  schijf staat (na een update niet herstart)? "let op", nooit een fout;
+- live sync: geeft de proxy host van VaultX in NPM de WebSocket-upgrade door, en komt een
+  WebSocket-handshake via de publieke URL tot bij de hub? "let op", nooit een fout.
 
 Een "fout" geeft exitcode 1, zodat een script of ClusterForge-stap erop kan stoppen. Geheimen komen
 nooit in de uitvoer. ``--json`` en ``GET /api/v1/health/details`` geven hetzelfde als object
@@ -37,6 +39,7 @@ from app import __version__
 from app.core.config import Settings
 from app.core.security import open_secret
 from app.models import NpmConnection, User
+from app.services import live_sync
 from app.services.api_keys import ApiKeyService
 from app.services.authentik_client import AuthentikClient
 from app.services.npm import ClientFactory, default_client_factory
@@ -155,7 +158,11 @@ async def _authentik(settings: Settings, factory: Callable[[], AuthentikClient] 
     return [Finding("authentik", OK, f"API bereikbaar, token geldig, {len(outposts)} outpost(s)")]
 
 
-async def _npm(db: AsyncSession, settings: Settings, factory: ClientFactory | None) -> list[Finding]:
+async def _npm(
+    db: AsyncSession, settings: Settings, factory: ClientFactory | None, seen: list[str | None] | None = None
+) -> list[Finding]:
+    """Per koppeling aanmelden en de proxy hosts van VaultX zelf nakijken. In ``seen`` komt per host
+    van VaultX wat de WebSocket-upgrade tegenhoudt (None = niets), voor de controle live-sync."""
     conns = (await db.execute(select(NpmConnection).order_by(NpmConnection.name))).scalars().all()
     if not conns:
         return [Finding("npm", INFO, "Geen NPM-koppelingen")]
@@ -192,8 +199,10 @@ async def _npm(db: AsyncSession, settings: Settings, factory: ClientFactory | No
         out.append(Finding(name, OK, f"{conn.base_url} aangemeld (NPM {version or 'onbekende versie'})"))
         own = own_hosts(settings)
         for h in hosts:
-            if serves_vaultx(h, own) and has_forward_auth(h):
-                domains = ", ".join(h.get("domain_names") or [])
+            if not serves_vaultx(h, own) or not h.get("enabled", True):
+                continue
+            domains = ", ".join(h.get("domain_names") or [])
+            if has_forward_auth(h):
                 out.append(
                     Finding(
                         f"{name} forward-auth",
@@ -203,7 +212,78 @@ async def _npm(db: AsyncSession, settings: Settings, factory: ClientFactory | No
                         "fetch'. Haal de auth_request-regels weg bij die host in NPM (zie docs/npm.md).",
                     )
                 )
+            gap = live_sync.npm_gap(h) if settings.vault_enabled else None
+            if seen is not None and settings.vault_enabled:
+                seen.append(gap)
+            if gap:
+                out.append(
+                    Finding(
+                        f"{name} websockets",
+                        WARN,
+                        f"Proxy host {domains} (NPM-id {h.get('id')}): {gap} Zonder WebSocket krijgen "
+                        "de Bitwarden-apps geen live sync (in de log van VaultX: 404 op GET "
+                        "/notifications/hub).",
+                    )
+                )
     return out
+
+
+LIVE_NODES = (
+    "de nginx op de nodes heeft een location /notifications/ met proxy_set_header Upgrade en Connection "
+    "nodig (zie deploy/debian/nginx-vaultx.conf; bij ClusterForge in de template van VaultX)."
+)
+
+
+async def _live_sync(settings: Settings, npm_gaps: list[str | None] | None) -> list[Finding]:
+    """Backlog 160: komt een WebSocket-upgrade via de publieke URL tot bij de hub? ``npm_gaps`` is wat
+    de controle npm per host van VaultX vond (None als die niet liep), voor een gerichter advies."""
+    if not settings.vault_enabled:
+        return [Finding("live-sync", INFO, "De kluis staat uit: geen live sync voor de Bitwarden-apps")]
+    base = settings.public_url
+    result = await live_sync.probe(base)
+    url = live_sync.hub_url(base)
+    if result.outcome == "ok":
+        return [
+            Finding("live-sync", OK, f"De WebSocket-upgrade via {url} komt aan: de apps krijgen live sync")
+        ]
+    if result.outcome == "unreachable":
+        return [
+            Finding(
+                "live-sync",
+                INFO,
+                f"Deze node bereikt {base} niet ({result.detail}); de proef via de publieke URL is "
+                "overgeslagen",
+            )
+        ]
+    if result.outcome == "redirect":
+        msg = (
+            f"{url} stuurt door ({result.status} naar {result.detail}) in plaats van de WebSocket aan te "
+            "nemen: staat er forward-auth of een redirect voor VaultX? De apps krijgen zo geen live sync."
+        )
+    elif result.outcome == "refused":
+        msg = (
+            f"{url} weigert de WebSocket ({result.status}) zonder dat VaultX antwoordt: een access list of "
+            "forward-auth op de host, of een node met oudere code (tijdens een update). De apps krijgen zo "
+            "geen live sync."
+        )
+    elif result.outcome == "error":
+        msg = f"{url} antwoordt {result.status}: de proxy bereikt VaultX niet voor de WebSocket."
+    else:
+        what = "een gewone pagina" if result.status == 200 else f"een {result.status}"
+        if npm_gaps and any(npm_gaps):
+            fix = "Los eerst de melding 'websockets' bij npm op. Blijft het daarna, dan: " + LIVE_NODES
+        elif npm_gaps:
+            fix = "NPM geeft de upgrade door, dus valt hij weg op de nodes: " + LIVE_NODES
+        else:
+            fix = (
+                "Zet in NPM Websockets Support aan op de host van VaultX (met een eigen location / in "
+                "Advanced: zie docs/bitwarden.md, Live synchronisatie). Staat dat goed, dan: " + LIVE_NODES
+            )
+        msg = (
+            f"Via {url} komt de WebSocket-upgrade niet aan bij VaultX ({what} in plaats van de hub): de "
+            f"Bitwarden-apps krijgen geen live sync en VaultX logt 404 op GET /notifications/hub. {fix}"
+        )
+    return [Finding("live-sync", WARN, msg)]
 
 
 async def _api_keys(db: AsyncSession) -> list[Finding]:
@@ -525,6 +605,7 @@ CHECKS = (
     "instellingen",
     "authentik",
     "npm",
+    "live-sync",
     "api-sleutels",
     "plugins",
     "media-sync",
@@ -570,8 +651,12 @@ async def run_checks(
         findings += _settings(settings)
     if want("authentik"):
         findings += await _authentik(settings, authentik_factory)
+    npm_gaps: list[str | None] | None = None
     if want("npm"):
-        findings += await _npm(db, settings, npm_factory)
+        npm_gaps = []
+        findings += await _npm(db, settings, npm_factory, npm_gaps)
+    if want("live-sync"):
+        findings += await _live_sync(settings, npm_gaps)
     if want("api-sleutels"):
         findings += await _api_keys(db)
     if want("plugins"):
