@@ -808,12 +808,33 @@ export function VersionsDialog({
   );
 }
 
+/** Hoeveel bij te werken bestanden het importvenster toont (de rest telt wel mee). */
+const DIFF_LIST_MAX = 200;
+
+/** Eén bestand dat een import zou bijwerken: pad en regels, het verschil pas als je het openklapt. */
+function ImportDiff({ file, body }: { file: ConfigFile; body: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <li>
+      <details onToggle={(e) => setOpen(e.currentTarget.open)}>
+        <summary>
+          <span className="mono">{file.path}</span>{" "}
+          <span className="muted small">
+            {lineCount(file.body)} → {lineCount(body)} regels
+          </span>
+        </summary>
+        {open && <DiffView before={file.body} after={body} label={`Verschil in ${file.path}`} />}
+      </details>
+    </li>
+  );
+}
+
 export function ImportDialog({ plan, target, onRun, onClose }: { plan: ImportPlan; target: string; onRun: () => Promise<void>; onClose: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const work = plan.create.length + plan.update.length;
   return (
-    <Modal title="Importeren" open onClose={onClose}>
+    <Modal title="Importeren" open wide={plan.update.length > 0} onClose={onClose}>
       <p>
         Naar <b>{target || "Alle configs"}</b>:
       </p>
@@ -832,6 +853,20 @@ export function ImportDialog({ plan, target, onRun, onClose }: { plan: ImportPla
         {plan.same > 0 && <li>{plan.same} ongewijzigd</li>}
         {plan.ignored > 0 && <li className="muted">{plan.ignored} uit .git, node_modules of systeembestanden: overgeslagen</li>}
       </ul>
+      {plan.update.length > 0 && (
+        // Backlog 140: wat er per bestand verandert, voor je op Importeren klikt.
+        <details className="configs-import-diff">
+          <summary>Verschil per bestand bekijken</summary>
+          <ul className="configs-diff-list">
+            {plan.update.slice(0, DIFF_LIST_MAX).map((u) => (
+              <ImportDiff key={u.file.id} file={u.file} body={u.body} />
+            ))}
+          </ul>
+          {plan.update.length > DIFF_LIST_MAX && (
+            <p className="muted small">En nog {plan.update.length - DIFF_LIST_MAX} andere bestanden.</p>
+          )}
+        </details>
+      )}
       {plan.skipped.length > 0 && (
         <details>
           <summary>{plan.skipped.length} niet geïmporteerd</summary>

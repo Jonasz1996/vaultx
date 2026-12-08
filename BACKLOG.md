@@ -28,7 +28,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
      ("exporteerde 8 configs, hele kluis"), naast de technische actie.
 139. [x] (#260) **Configs-kluis: *Nieuw bestand uit dit template…*** in het ⋯-menu van een template, met de
      invulvelden van #253 meteen in beeld.
-140. [ ] **Configs-kluis: verschil per bestand in het importvenster** voor de bestanden die een import
+140. [x] (#261) **Configs-kluis: verschil per bestand in het importvenster** voor de bestanden die een import
      zou bijwerken, voor je op *Importeren* klikt.
 141. [ ] **doctor: draaien alle nodes dezelfde commit?** Elke node meldt zich in de database (naam,
      commit, laatst gezien); `doctor` en het dashboard tonen een node die achterloopt na een

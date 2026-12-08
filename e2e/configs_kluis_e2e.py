@@ -7,8 +7,9 @@
 4. Zoeken in namen en inhoud, naar de regel springen (gemarkeerd); het pad komt nooit in de URL.
 5. Nieuw bestand vanuit een template (via *+ Bestand* en via het ⋯-menu van het template, met
    invulveld {{ naam }} ingevuld), hernoemen, een map verplaatsen (met alles erin), slepen.
-6. Zip importeren (binair, te groot en .git blijven buiten), opnieuw importeren werkt bij met een
-   versie; alles exporteren als zip (scripts uitvoerbaar, lege map mee).
+6. Zip importeren (binair, te groot en .git blijven buiten), opnieuw importeren toont het verschil
+   per bestand en werkt bij met een versie; alles exporteren als zip (scripts uitvoerbaar, lege map
+   mee).
 7. Conflict: een ander toestel bewaart intussen; verschil bekijken en toch bewaren.
 8. Niet-bewaarde wijzigingen overleven vergrendelen (versleuteld in het tabblad).
 9. Prullenbak: bestand en map, terugzetten, leegmaken.
@@ -431,6 +432,16 @@ def main() -> None:
                 "1 bestaand bestand met een andere inhoud: wordt bijgewerkt"
             )
             expect(plan.locator(".configs-plan")).to_contain_text("1 ongewijzigd")
+            # Backlog 140: per bestand het verschil, voor je op Importeren klikt.
+            plan.get_by_text("Verschil per bestand bekijken").click()
+            item = plan.locator(".configs-diff-list summary", has_text="server/nginx.conf")
+            expect(item).to_contain_text("2 → 2 regels")
+            item.click()
+            diff = plan.get_by_role("region", name="Verschil in server/nginx.conf")
+            expect(diff.locator(".diff-del")).to_contain_text("worker_processes auto;")
+            expect(diff.locator(".diff-add")).to_contain_text("worker_processes 4;")
+            a11y_check(page, "Configs-kluis verschil bij importeren")
+            shot(page, "05b-importverschil")
             plan.get_by_role("button", name="2 importeren").click()
             expect(page.locator(".toast")).to_have_text("1 nieuw, 1 bijgewerkt")
             tree_item(page, "nginx.conf").click()
