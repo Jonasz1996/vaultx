@@ -14,6 +14,42 @@ de standaardknop; lokaal inloggen kan altijd via "Inloggen zonder Authentik". Ge
 zonder bevestiging voor een onbekende Authentik-identiteit. En standalone: elke integratie is in
 VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 
+## Ronde 17 (8/12, zelf opgesteld na ronde 16: beveiliging, nginx en NPM, Bitwarden-pariteit, UX)
+
+166. [x] **Vaultwarden 1.37.4: onbevestigde en ingetrokken leden (CVE-2026-95814).** (#287) Vaultwarden tot en met
+     1.37.3 keek bij de toegang tot collecties niet naar de status van het lid: wie nog niet bevestigd of
+     ingetrokken was, kon items van de gedeelde kluis lezen, wijzigen en wissen. In VaultX geeft enkel een
+     bewaarde organisatiesleutel toegang; een test zet dat vast voor sync, items, bijlagen, delen,
+     collecties en export (lid zonder sleutel, gedeactiveerd account). De andere meldingen van 1.37.4 en
+     1.37.5 opnieuw nakijken in `docs/vaultwarden-meldingen-2026.md`.
+167. [ ] **`doctor`: de nginx vóór VaultX nakijken** (controle `proxy`): via de publieke URL kijken of VaultX
+     het schema `https` ziet (`X-Forwarded-Proto`, #84), of de CSP `report-uri` en `Reporting-Endpoints`
+     meegeeft (#119) en of er niet twee CSP-headers zijn (NPM en de nodes). Zo ziet Jonas de open punten
+     uit de mergelijst zonder SSH. Nooit *FOUT*.
+168. [ ] **Gedeelde kluis: archiveren per persoon**, zoals Bitwarden: een item van een gedeelde kluis
+     archiveren verbergt het enkel voor jou (`archivedDate` per gebruiker in de sync). Nu geeft het een
+     melding en verandert niets (#279).
+169. [ ] **Webkluis: `t` kopieert de TOTP-code** van het geselecteerde item, zoals `u` en `p`.
+170. [ ] **Links: Ctrl+O** opent een link op titel, adres of tag, met de recent geopende bovenaan (gedeelde
+     snelkiezer, enkel id's in localStorage), zoals in Notities, de Configs-kluis en de webkluis.
+171. [ ] **SQL-telling ook voor Links, Notities en de Configs-kluis**: de lijsten die de webapp ophaalt,
+     mogen niet meegroeien met het aantal links, notities, bestanden of versies (zoals #281 voor de kluis).
+172. [ ] **Frontend: grootte van de startbundel bewaken**: CI faalt als de eerste JavaScript boven een grens
+     komt (nu 136 kB gzip); Mermaid, KaTeX en Cytoscape blijven aparte stukken die pas laden als je ze nodig
+     hebt.
+173. [ ] **Notities: Obsidian Bases (`.base`) tonen** als tabel: globale en per-view `filters` (`and`/`or`/`not`,
+     `file.hasTag`, `file.inFolder`, `file.hasLink`, vergelijkingen op eigenschappen), `order`, `groupBy`
+     en `limit`, alleen lezen. Wat VaultX niet kent, staat er met een uitleg in plaats van een fout.
+174. [ ] **Systeemstatus: websockets in NPM met één klik herstellen.** Bij *npm … websockets LET OP* een knop
+     die het blok `location /notifications/hub` als beheerd blok in *Advanced* van de VaultX-host zet, met
+     het voorbeeld, de controle en het terugdraaien van NPM beheren (#44). Enkel op klik van een beheerder.
+175. [ ] **Docs: de Bitwarden-apps op je gsm** (Android, iOS): server-URL, tweede stap, passkeys, wat er zonder
+     push gebeurt (trekken om te synchroniseren) en waarom Authentik daar niet meedoet (lokaal inloggen).
+176. [ ] **Mobiele apps: push via de relay van Bitwarden** (plugin `push`, standaard uit). VaultX bewaart het
+     pushtoken van de apps (nu aanvaard en weggegooid, #278) en meldt wijzigingen via de relay van Bitwarden
+     (VS of EU), met een installation id en key van bitwarden.com/host die Jonas in *Integraties* zet. Zonder
+     id en key gaat er niets naar buiten.
+
 ## Ronde 16 (8/12, zelf opgesteld na ronde 15: beveiliging, Bitwarden-pariteit, homelab, UX)
 
 155. [x] **CI: wekelijkse audit van de afhankelijkheden.** (#282) `pip-audit` op `backend/requirements.txt` en
