@@ -192,8 +192,9 @@ PLUGINS: tuple[Plugin, ...] = (
         "ssh-kluis",
         "SSH-kluis",
         "SSH-sleutels als kluisitems: een nieuwe sleutel maken in de webkluis (Ed25519 of RSA), publieke "
-        "sleutel en vingerafdruk uit een geplakte private sleutel, en de sleutel koppelen aan de logins "
-        "van de servers waar hij op staat. Uit = SSH-items blijven gewoon zichtbaar, zoals in Bitwarden.",
+        "sleutel en vingerafdruk uit een geplakte private sleutel, de sleutel koppelen aan de logins van "
+        "de servers waar hij op staat, en vaultx-ssh-agent: ssh en git gebruiken de sleutels zonder dat ze "
+        "op schijf komen. Uit = SSH-items blijven gewoon zichtbaar, zoals in Bitwarden, en de agent stopt.",
         "kluis",
     ),
     Plugin(

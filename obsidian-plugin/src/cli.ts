@@ -10,14 +10,12 @@
 // apparaat-id, de syncstand en het "onthoud dit toestel"-token van de tweede stap.
 
 import { watch } from "node:fs";
-import { mkdir, readFile, realpath } from "node:fs/promises";
-import { hostname, platform } from "node:os";
+import { mkdir, realpath } from "node:fs/promises";
+import { hostname } from "node:os";
 import { resolve, sep } from "node:path";
-import { createInterface } from "node:readline";
-import { Writable } from "node:stream";
 import { parseArgs } from "node:util";
 import manifest from "../manifest.json";
-import { type Http, NeedsTwoFactor, type Session, VaultXError, VaultXRemote, login, refreshSession } from "./api";
+import { NeedsTwoFactor, type Session, VaultXError, VaultXRemote, login, refreshSession } from "./api";
 import { type SyncOptions, renamesByContent, syncOnce, syncable } from "./engine";
 import {
   type FolderConfig,
@@ -30,6 +28,9 @@ import {
   newConfig,
   saveConfig,
 } from "./nodefs";
+import { ask, cleanServer, deviceType, nodeHttp, readMasterPassword, say, warnPlainHttp } from "./nodecli";
+
+export { cleanServer };
 
 export const VERSION = manifest.version;
 
@@ -118,73 +119,12 @@ export function parseCli(argv: string[]): CliOptions {
   return { ...base, command, folder };
 }
 
-// --------------------------------------------------------------------------- invoer
-
-async function ask(question: string, hidden = false): Promise<string> {
-  if (!process.stdin.isTTY) {
-    throw new VaultXError(`${question.replace(/[:\s]+$/, "")}: geen terminal om het te vragen (zie --help).`);
-  }
-  // Verborgen invoer: readline schrijft zijn echo naar een stroom die niets doorlaat.
-  const echo = new Writable({
-    write(chunk, encoding, done) {
-      if (!hidden) process.stdout.write(chunk, encoding);
-      done();
-    },
-  });
-  const rl = createInterface({ input: process.stdin, output: echo, terminal: true });
-  process.stdout.write(question);
-  try {
-    return await new Promise<string>((done) => rl.question("", done));
-  } finally {
-    rl.close();
-    if (hidden) process.stdout.write("\n");
-  }
-}
-
-async function masterPassword(o: CliOptions): Promise<string> {
-  if (o.passwordEnv) {
-    const value = process.env[o.passwordEnv];
-    if (!value) throw new VaultXError(`Omgevingsvariabele ${o.passwordEnv} is leeg of bestaat niet.`);
-    return value;
-  }
-  if (o.passwordFile) return (await readFile(o.passwordFile, "utf8")).replace(/\r?\n$/, "");
-  return ask("Master password: ", true);
-}
-
 // --------------------------------------------------------------------------- server
 
-const http: Http = async (req) => {
-  const r = await fetch(req.url, {
-    method: req.method,
-    headers: req.headers,
-    body: req.body as BodyInit | undefined,
-    signal: AbortSignal.timeout(120_000),
-  });
-  const bytes = await r.arrayBuffer();
-  return { status: r.status, text: new TextDecoder().decode(bytes), bytes };
-};
-
-/** Bitwarden-apparaattypes voor een CLI: Windows 23, macOS 24, Linux 25. */
-function deviceType(): number {
-  if (platform() === "win32") return 23;
-  if (platform() === "darwin") return 24;
-  return 25;
-}
-
-export function cleanServer(raw: string): string {
-  const value = raw.trim().replace(/\/+$/, "");
-  let url: URL;
-  try {
-    url = new URL(value);
-  } catch {
-    throw new VaultXError(`Geen geldige server: ${raw}`);
-  }
-  if (url.protocol !== "https:" && url.protocol !== "http:") throw new VaultXError(`Geen http(s)-adres: ${raw}`);
-  return value;
-}
+const http = nodeHttp();
 
 async function unlock(cfg: FolderConfig, o: CliOptions): Promise<Session> {
-  const password = await masterPassword(o);
+  const password = await readMasterPassword(o);
   const credentials = { deviceId: cfg.deviceId, rememberToken: cfg.rememberToken };
   const name = `vaultx-notes (${hostname()})`;
   try {
@@ -202,10 +142,6 @@ async function unlock(cfg: FolderConfig, o: CliOptions): Promise<Session> {
 }
 
 // --------------------------------------------------------------------------- commando's
-
-function say(text: string) {
-  process.stdout.write(`${text}\n`);
-}
 
 async function folderOf(raw: string, create: boolean): Promise<string> {
   const abs = resolve(raw);
@@ -225,10 +161,7 @@ async function runSync(o: CliOptions): Promise<void> {
   if (o.config !== undefined) cfg.syncConfig = o.config;
   if (!cfg.server) cfg.server = cleanServer(await ask("VaultX-server (bv. https://vaultx.example.com): "));
   if (!cfg.email) cfg.email = (await ask("E-mailadres in VaultX: ")).trim();
-  const host = new URL(cfg.server).hostname;
-  if (cfg.server.startsWith("http:") && !["localhost", "127.0.0.1", "::1"].includes(host)) {
-    say("Let op: http zonder TLS. Gebruik https als het kan.");
-  }
+  warnPlainHttp(cfg.server);
 
   const release = await lockFolder(folder);
   let watching = false;

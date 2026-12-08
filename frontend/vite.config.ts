@@ -11,7 +11,8 @@ const here = fileURLToPath(new URL(".", import.meta.url));
 // staat daarna in dist/obsidian/vaultx-sync/ (main.js + manifest.json), zodat je hem uit VaultX
 // zelf kan downloaden (Notities > ⋯ > Obsidian). Een plugin in plaats van een tweede commando,
 // zodat `npm run build -- --outDir dist.new` (update.sh) beide op dezelfde plaats zet. Daarnaast
-// vaultx-notes.mjs: dezelfde sync voor een gewone map, zonder Obsidian-plugin (Node 20+, backlog 115).
+// vaultx-notes.mjs: dezelfde sync voor een gewone map, zonder Obsidian-plugin (Node 20+, backlog 115),
+// en dist/ssh/vaultx-ssh-agent.mjs: de SSH-agent met de sleutels uit de kluis (backlog 118).
 function obsidianPlugin(): Plugin {
   let outDir = "dist";
   return {
@@ -61,6 +62,26 @@ function obsidianPlugin(): Plugin {
           rollupOptions: {
             external: [/^node:/],
             output: { format: "es", entryFileNames: "vaultx-notes.mjs", banner: "#!/usr/bin/env node", codeSplitting: false },
+          },
+        },
+      });
+      // De SSH-agent (Mijn kluis > Apps, apparaten en beveiliging > SSH-agent), op dezelfde manier.
+      await build({
+        configFile: false,
+        publicDir: false,
+        logLevel: "warn",
+        resolve: { alias: { "hash-wasm": resolve(here, "node_modules/hash-wasm") } },
+        ssr: { target: "node", noExternal: true },
+        build: {
+          outDir: resolve(outDir, "ssh"),
+          emptyOutDir: true,
+          minify: false,
+          sourcemap: false,
+          target: "node20",
+          ssr: resolve(src, "src/vaultx-ssh-agent.ts"),
+          rollupOptions: {
+            external: [/^node:/],
+            output: { format: "es", entryFileNames: "vaultx-ssh-agent.mjs", banner: "#!/usr/bin/env node", codeSplitting: false },
           },
         },
       });

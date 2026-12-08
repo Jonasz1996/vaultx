@@ -8,6 +8,13 @@
 4. Een geplakte PEM-sleutel (PKCS#8, P-384) krijgt zijn publieke sleutel en vingerafdruk; een
    sleutel met wachtzin geeft een duidelijke fout.
 5. Plugin uit: geen *Sleutel maken* meer, de koppeling staat gewoon bij de eigen velden.
+6. vaultx-ssh-agent (deel 2): downloaden via *Mijn kluis* > *Apps, apparaten en beveiliging* >
+   *SSH-agent*, starten met het master password, en dan met een eigen agent-client (handtekeningen
+   nagekeken met `cryptography`) en, als ze er zijn, met de echte `ssh-add`, `ssh-keygen -Y sign`
+   en `ssh -G`: alle sleutels (Ed25519, RSA, P-256, P-384) werken, een sleutel met wachtzin wordt
+   overgeslagen, de ssh_config klopt. Een verwijderd item verdwijnt na `kill -HUP`, plugin uit stopt de agent,
+   `--lock-after` vergrendelt, een fout master password laat niets achter, `logout` wist alles.
+   Met VAULTX_E2E_SSHD=<pad naar sshd> ook een echte SSH-login via de ssh_config (lokaal).
 
     cd frontend && npm ci && npm run build && cd ..
     VAULTX_DATABASE_URL=postgresql+psycopg://vaultx:vaultx@localhost:5432/vaultx_e2e \\
@@ -17,18 +24,27 @@
 from __future__ import annotations
 
 import base64
+import getpass
 import hashlib
+import json
 import os
+import queue
 import re
 import shutil
+import signal
+import socket
+import struct
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 from pathlib import Path
 
 import httpx
-from cryptography.hazmat.primitives import serialization
-from cryptography.hazmat.primitives.asymmetric import ec, ed25519
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec, ed25519, padding, rsa
+from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
 from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -129,6 +145,28 @@ class PyClient:
         assert r.status_code == 200, r.text
         return r.json()["id"]
 
+    def create_ssh(self, name: str, private: str, public: str, links: list[str]) -> str:
+        line = f"{' '.join(public.split()[:2])} {name}"
+        fields = [
+            {"type": 0, "name": self.e("vx:login"), "value": self.e(i)} for i in links
+        ]
+        r = httpx.post(
+            f"{self.api}/api/ciphers",
+            headers=self.headers,
+            json={
+                "type": 5,
+                "name": self.e(name),
+                "sshKey": {
+                    "privateKey": self.e(private),
+                    "publicKey": self.e(line),
+                    "keyFingerprint": self.e(fingerprint(line)),
+                },
+                "fields": fields,
+            },
+        )
+        assert r.status_code == 200, r.text
+        return r.json()["id"]
+
     def by_name(self, name: str) -> dict:
         r = httpx.get(f"{self.api}/api/sync", headers=self.headers)
         assert r.status_code == 200, r.text
@@ -137,6 +175,475 @@ class PyClient:
                 assert not c.get("key"), "de webkluis zet geen eigen itemsleutel"
                 return c
         raise AssertionError(f"item {name} niet gevonden")
+
+
+# --------------------------------------------------------------------------- vaultx-ssh-agent
+
+
+def openssh_text(key) -> tuple[str, str]:
+    """(private sleutel in OpenSSH-formaat, publieke regel) van een sleutel uit cryptography."""
+    private = key.private_bytes(
+        serialization.Encoding.PEM,
+        serialization.PrivateFormat.OpenSSH,
+        serialization.NoEncryption(),
+    ).decode()
+    public = (
+        key.public_key()
+        .public_bytes(
+            serialization.Encoding.OpenSSH, serialization.PublicFormat.OpenSSH
+        )
+        .decode()
+    )
+    return private, public
+
+
+class AgentClient:
+    """Een eigen client voor het SSH-agentprotocol, los van OpenSSH."""
+
+    def __init__(self, path: Path) -> None:
+        self.path = str(path)
+
+    def request(self, msg: bytes) -> bytes:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+            s.settimeout(10)
+            s.connect(self.path)
+            s.sendall(struct.pack(">I", len(msg)) + msg)
+            head = b""
+            while len(head) < 4:
+                head += s.recv(4 - len(head))
+            (n,) = struct.unpack(">I", head)
+            body = b""
+            while len(body) < n:
+                chunk = s.recv(n - len(body))
+                assert chunk, "agent sloot de verbinding"
+                body += chunk
+            return body
+
+    @staticmethod
+    def _string(buf: bytes, at: int) -> tuple[bytes, int]:
+        (n,) = struct.unpack(">I", buf[at : at + 4])
+        return buf[at + 4 : at + 4 + n], at + 4 + n
+
+    def identities(self) -> list[tuple[bytes, str]]:
+        body = self.request(bytes([11]))
+        assert body[0] == 12, body[:1]
+        (count,) = struct.unpack(">I", body[1:5])
+        at, out = 5, []
+        for _ in range(count):
+            blob, at = self._string(body, at)
+            comment, at = self._string(body, at)
+            out.append((blob, comment.decode()))
+        return out
+
+    def sign(self, blob: bytes, data: bytes, flags: int = 0) -> tuple[str, bytes]:
+        msg = (
+            bytes([13])
+            + struct.pack(">I", len(blob))
+            + blob
+            + struct.pack(">I", len(data))
+            + data
+            + struct.pack(">I", flags)
+        )
+        body = self.request(msg)
+        assert body[0] == 14, f"agent weigerde ({body[:1]!r})"
+        sig, _ = self._string(body, 1)
+        alg, at = self._string(sig, 0)
+        raw, _ = self._string(sig, at)
+        return alg.decode(), raw
+
+
+def check_agent_signature(blob: bytes, data: bytes, alg: str, raw: bytes) -> None:
+    """Een handtekening van de agent nakijken met cryptography."""
+    kind = AgentClient._string(blob, 0)[0].decode()
+    pub = serialization.load_ssh_public_key(
+        f"{kind} {base64.b64encode(blob).decode()}".encode()
+    )
+    if isinstance(pub, ed25519.Ed25519PublicKey):
+        assert alg == "ssh-ed25519"
+        pub.verify(raw, data)
+    elif isinstance(pub, rsa.RSAPublicKey):
+        assert alg == "rsa-sha2-512", alg
+        pub.verify(raw, data, padding.PKCS1v15(), hashes.SHA512())
+    else:
+        assert isinstance(pub, ec.EllipticCurvePublicKey)
+        assert alg == kind, (alg, kind)
+        r, at = AgentClient._string(raw, 0)
+        s_, _ = AgentClient._string(raw, at)
+        hash_ = {256: hashes.SHA256(), 384: hashes.SHA384(), 521: hashes.SHA512()}[
+            pub.curve.key_size
+        ]
+        pub.verify(
+            encode_dss_signature(int.from_bytes(r, "big"), int.from_bytes(s_, "big")),
+            data,
+            ec.ECDSA(hash_),
+        )
+
+
+class AgentProcess:
+    """vaultx-ssh-agent als apart proces; de uitvoer wordt regel per regel bijgehouden."""
+
+    def __init__(self, cmd: list[str], env: dict[str, str]) -> None:
+        self.lines: list[str] = []
+        self.q: queue.Queue[str] = queue.Queue()
+        self.proc = subprocess.Popen(
+            cmd,
+            env=env,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+        )
+        threading.Thread(target=self._read, daemon=True).start()
+
+    def _read(self) -> None:
+        assert self.proc.stdout
+        for line in self.proc.stdout:
+            print(f"    agent | {line.rstrip()}")
+            self.lines.append(line.rstrip())
+            self.q.put(line.rstrip())
+
+    def wait_for(self, pattern: str, timeout: float = 60) -> str:
+        end = time.time() + timeout
+        while time.time() < end:
+            try:
+                line = self.q.get(timeout=0.2)
+            except queue.Empty:
+                if self.proc.poll() is not None and self.q.empty():
+                    break
+                continue
+            if re.search(pattern, line):
+                return line
+        raise AssertionError(f"{pattern!r} niet gezien:\n" + "\n".join(self.lines))
+
+    @property
+    def output(self) -> str:
+        return "\n".join(self.lines)
+
+    def stop(self) -> None:
+        if self.proc.poll() is None:
+            self.proc.terminate()
+            self.proc.wait(timeout=20)
+
+
+def run_tool(cmd: list[str], env: dict[str, str], data: bytes | None = None) -> str:
+    r = subprocess.run(
+        cmd, env=env, input=data, capture_output=True, timeout=120, check=False
+    )
+    assert r.returncode == 0, (cmd, r.returncode, r.stdout, r.stderr)
+    return r.stdout.decode()
+
+
+def start_sshd(sshd: str, work: Path, authorized: str, port: int) -> subprocess.Popen:
+    """Een sshd op 127.0.0.1 met enkel de sleutel uit de kluis in authorized_keys."""
+    host_key = work / "sshd_host_ed25519"
+    host_private, _ = openssh_text(ed25519.Ed25519PrivateKey.generate())
+    host_key.write_text(host_private)
+    host_key.chmod(0o600)
+    (work / "authorized_keys").write_text(authorized + "\n")
+    cfg = work / "sshd_config"
+    cfg.write_text(
+        "\n".join(
+            [
+                f"Port {port}",
+                "ListenAddress 127.0.0.1",
+                f"HostKey {host_key}",
+                f"AuthorizedKeysFile {work / 'authorized_keys'}",
+                "PidFile none",
+                "StrictModes no",
+                "PasswordAuthentication no",
+                "KbdInteractiveAuthentication no",
+                "PermitRootLogin prohibit-password",
+                "LogLevel VERBOSE",
+                "",
+            ]
+        )
+    )
+    proc = subprocess.Popen(
+        [sshd, "-D", "-e", "-f", str(cfg)],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    end = time.time() + 60
+    while time.time() < end:
+        with socket.socket() as s:
+            if s.connect_ex(("127.0.0.1", port)) == 0:
+                return proc
+        time.sleep(0.3)
+    proc.terminate()
+    raise AssertionError("sshd start niet")
+
+
+def agent_steps(page, ctx, client: PyClient, ui: str, shots: Path | None) -> None:
+    step(
+        "vaultx-ssh-agent: kaart in Mijn kluis > Apps, apparaten en beveiliging, en downloaden"
+    )
+    page.goto(f"{ui}/vault/settings")
+    card = page.locator("section.card").filter(
+        has=page.get_by_role("heading", name="SSH-agent", exact=True)
+    )
+    expect(card).to_contain_text(
+        f"node vaultx-ssh-agent.mjs start --server {ui} --email {EMAIL}",
+        timeout=30_000,
+    )
+    a11y_check(page, "Mijn kluis > Apps, apparaten en beveiliging, met de SSH-agent")
+    if shots:
+        card.screenshot(path=str(shots / "03-ssh-agent.png"))
+    href = card.get_by_role("link", name="vaultx-ssh-agent.mjs").get_attribute("href")
+    r = ctx.request.get(f"{ui}{href}")
+    assert r.status == 200, r.status
+    # Kort pad onder /tmp: een Unix-socket mag hoogstens ~100 tekens lang zijn.
+    work = Path(tempfile.mkdtemp(prefix="vx-ssh-", dir="/tmp"))
+    agent_file = work / "vaultx-ssh-agent.mjs"
+    agent_file.write_bytes(r.body())
+    assert agent_file.read_text().startswith("#!/usr/bin/env node")
+
+    step("Nog drie SSH-items via een Bitwarden-client: RSA, P-256 en een met wachtzin")
+    sshd = os.environ.get("VAULTX_E2E_SSHD")
+    user = getpass.getuser()
+    sshd_port = free_port()
+    deploy = client.create_login(
+        "Deploy git", "jonas", ["ssh://deploy@git.example:2222"]
+    )
+    local = client.create_login("Lokale sshd", user, [f"ssh://127.0.0.1:{sshd_port}"])
+    rsa_private, rsa_public = openssh_text(
+        rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    )
+    client.create_ssh("Deploy sleutel", rsa_private, rsa_public, [deploy])
+    p256_private, p256_public = openssh_text(ec.generate_private_key(ec.SECP256R1()))
+    client.create_ssh("sshd sleutel", p256_private, p256_public, [local])
+    locked_key = ed25519.Ed25519PrivateKey.generate()
+    client.create_ssh(
+        "Met wachtzin",
+        locked_key.private_bytes(
+            serialization.Encoding.PEM,
+            serialization.PrivateFormat.OpenSSH,
+            serialization.BestAvailableEncryption(b"een-wachtzin"),
+        ).decode(),
+        openssh_text(locked_key)[1],
+        [],
+    )
+    expected = {
+        name: base64.b64decode(
+            (client.dec(client.by_name(name)["sshKey"]["publicKey"]) or "").split()[1]
+        )
+        for name in ("Deploy sleutel", "NAS sleutel", "Proxmox sleutel", "sshd sleutel")
+    }
+
+    step("Fout master password: stopt, geen socket en niets onthouden")
+    cfg, sock = work / "cfg", work / "agent.sock"
+    env = {
+        **os.environ,
+        "VAULTX_SSH_CONFIG": str(cfg),
+        "VX_PW": PASSWORD,
+        "FOUT": "fout-wachtwoord",
+    }
+    node = ["node", str(agent_file)]
+    first = ["--server", ui, "--email", EMAIL, "--socket", str(sock)]
+    r2 = subprocess.run(
+        [*node, "start", *first, "--passwordenv", "FOUT"],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=180,
+        stdin=subprocess.DEVNULL,
+        check=False,
+    )
+    assert r2.returncode == 1, (r2.returncode, r2.stdout, r2.stderr)
+    assert not sock.exists() and not (cfg / "agent.json").exists()
+
+    step(
+        "Agent starten: vier sleutels in het geheugen, de sleutel met wachtzin overgeslagen"
+    )
+    agent = AgentProcess([*node, "start", *first, "--passwordenv", "VX_PW"], env)
+    try:
+        agent.wait_for(r"Stoppen: Ctrl\+C")
+        out = agent.output
+        assert "4 sleutels uit je kluis" in out, out
+        assert re.search(r"Overgeslagen: Met wachtzin \(.*wachtzin", out), out
+        assert f"export SSH_AUTH_SOCK={sock}" in out, out
+        assert f"SSH-config: {cfg / 'ssh_config'} (3 hosts)" in out, out
+        assert "deploy@git.example:2222" in out and "root@192.168.1.5" in out, out
+        assert "PRIVATE KEY" not in out
+        assert (sock.stat().st_mode & 0o777) == 0o600
+
+        step("Eigen agent-client: elke sleutel, elke handtekening nagekeken")
+        ac = AgentClient(sock)
+        ids = ac.identities()
+        assert [c for _, c in ids] == sorted(expected, key=str.lower), ids
+        for blob, name in ids:
+            assert blob == expected[name], name
+            data = os.urandom(64)
+            alg, raw = ac.sign(blob, data, flags=4)
+            check_agent_signature(blob, data, alg, raw)
+        agent.wait_for(r'Ondertekend met "sshd sleutel"')
+
+        step("Op schijf: enkel publieke sleutels en een ssh_config")
+        pubs = sorted(p.name for p in (cfg / "keys").iterdir())
+        assert len(pubs) == 4, pubs
+        everything = "".join(
+            p.read_text() for p in cfg.rglob("*") if p.is_file() and p.suffix != ".json"
+        )
+        assert "PRIVATE KEY" not in everything
+        config = (cfg / "ssh_config").read_text()
+        assert "Host proxmox-root 192.168.1.5" in config, config
+        assert "Host deploy-git git.example" in config, config
+        assert "    Port 2222" in config and "    User deploy" in config, config
+        assert f'IdentityAgent "{sock}"' in config, config
+        remembered = json.loads((cfg / "agent.json").read_text())
+        assert set(remembered) <= {"server", "email", "deviceId", "rememberToken"}
+        assert remembered["server"] == ui and remembered["email"] == EMAIL
+
+        ssh_env = {**os.environ, "SSH_AUTH_SOCK": str(sock)}
+        if shutil.which("ssh-add") and shutil.which("ssh-keygen"):
+            step("Echte OpenSSH: ssh-add -l en ssh-keygen -Y sign met elke sleutel")
+            listed = run_tool(["ssh-add", "-l"], ssh_env)
+            for name, blob in expected.items():
+                fp = "SHA256:" + base64.b64encode(
+                    hashlib.sha256(blob).digest()
+                ).decode().rstrip("=")
+                assert f"{fp} {name}" in listed, listed
+            for i, (name, blob) in enumerate(expected.items()):
+                kind = AgentClient._string(blob, 0)[0].decode()
+                pub = work / f"pub{i}.pub"
+                pub.write_text(f"{kind} {base64.b64encode(blob).decode()} {name}\n")
+                message = f"vaultx {name}".encode()
+                sig = run_tool(
+                    ["ssh-keygen", "-Y", "sign", "-n", "file", "-f", str(pub)],
+                    ssh_env,
+                    message,
+                )
+                assert "BEGIN SSH SIGNATURE" in sig, sig
+                (work / f"sig{i}").write_text(sig)
+                run_tool(
+                    [
+                        "ssh-keygen",
+                        "-Y",
+                        "check-novalidate",
+                        "-n",
+                        "file",
+                        "-s",
+                        str(work / f"sig{i}"),
+                    ],
+                    ssh_env,
+                    message,
+                )
+            agent.wait_for(r"handtekening \(namespace file\)")
+        else:
+            print("    (ssh-add/ssh-keygen niet gevonden: echte OpenSSH overgeslagen)")
+
+        if shutil.which("ssh"):
+            step("Echte OpenSSH: ssh -G leest de ssh_config van de agent")
+            resolved = run_tool(
+                ["ssh", "-G", "-F", str(cfg / "ssh_config"), "deploy-git"], os.environ
+            ).splitlines()
+            assert "hostname git.example" in resolved, resolved
+            assert "user deploy" in resolved and "port 2222" in resolved, resolved
+            assert "identitiesonly yes" in resolved, resolved
+            assert f"identityagent {sock}" in resolved, resolved
+            assert any(
+                line.startswith("identityfile ") and line.endswith(".pub")
+                for line in resolved
+            ), resolved
+
+        if sshd:
+            step("Echte SSH-login via de ssh_config, zonder SSH_AUTH_SOCK")
+            # De login "Lokale sshd" wijst naar deze poort; sshd kent enkel de sleutel uit de kluis.
+            proc = start_sshd(sshd, work, p256_public, sshd_port)
+            try:
+                plain = {k: v for k, v in os.environ.items() if k != "SSH_AUTH_SOCK"}
+                said = run_tool(
+                    [
+                        "ssh",
+                        "-F",
+                        str(cfg / "ssh_config"),
+                        "-o",
+                        "StrictHostKeyChecking=no",
+                        "-o",
+                        "UserKnownHostsFile=/dev/null",
+                        "-o",
+                        "BatchMode=yes",
+                        "lokale-sshd",
+                        "echo",
+                        "vaultx-ok",
+                    ],
+                    plain,
+                )
+                assert said.strip() == "vaultx-ok", said
+                agent.wait_for(rf'"sshd sleutel": SSH-login als {re.escape(user)}')
+            finally:
+                proc.terminate()
+                proc.wait(timeout=30)
+
+        step("Item naar de prullenbak + kill -HUP: de sleutel verdwijnt meteen")
+        nas = client.by_name("NAS sleutel")["id"]
+        r3 = httpx.put(f"{client.api}/api/ciphers/{nas}/delete", headers=client.headers)
+        assert r3.status_code in (200, 204), r3.text
+        agent.proc.send_signal(signal.SIGHUP)
+        agent.wait_for(r"Bijgewerkt uit VaultX: 3 sleutels \(weg: NAS sleutel\)")
+        assert "NAS sleutel" not in [c for _, c in ac.identities()]
+        assert len(list((cfg / "keys").iterdir())) == 3
+
+        step("Het toestel staat in Mijn kluis > Apparaten, zonder 'ouder dan getest'")
+        devices = ctx.request.get(f"{ui}/api/v1/me/vault").json()["devices"]
+        mine = [d for d in devices if d.get("client_name") == "vaultx-ssh-agent"]
+        assert mine and mine[0]["client_version"] == "0.1.0", devices
+        assert not mine[0]["outdated"], mine
+
+        step("Plugin uit: de agent stopt en wist de sleutels")
+        r4 = ctx.request.put(
+            f"{ui}/api/v1/plugins",
+            data={"changes": {"ssh-kluis": False}},
+            headers=CSRF,
+        )
+        assert r4.status == 200, r4.text()
+        agent.proc.send_signal(signal.SIGHUP)
+        assert agent.proc.wait(timeout=60) == 0, agent.output
+        assert "staat uit in VaultX" in agent.output, agent.output
+        assert not sock.exists()
+        r5 = ctx.request.put(
+            f"{ui}/api/v1/plugins",
+            data={"changes": {"ssh-kluis": None}},
+            headers=CSRF,
+        )
+        assert r5.status == 200, r5.text()
+    finally:
+        agent.stop()
+
+    step("Opnieuw starten zonder --server/--email, vergrendelt na --lock-after")
+    again = AgentProcess(
+        [
+            *node,
+            "start",
+            "--socket",
+            str(sock),
+            "--passwordenv",
+            "VX_PW",
+            "--lock-after",
+            "0.001",
+        ],
+        env,
+    )
+    try:
+        again.wait_for(r"Vergrendelt na 4 seconden")
+        assert again.proc.wait(timeout=60) == 0, again.output
+        assert "Vergrendeld na 4 seconden" in again.output, again.output
+        assert not sock.exists()
+    finally:
+        again.stop()
+
+    step("logout: configmap leeg")
+    r6 = subprocess.run(
+        [*node, "logout"],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    assert r6.returncode == 0 and "Vergeten" in r6.stdout, (r6.stdout, r6.stderr)
+    assert not (cfg / "agent.json").exists()
+    assert not (cfg / "ssh_config").exists() and not (cfg / "keys").exists()
+    shutil.rmtree(work, ignore_errors=True)
 
 
 def main() -> None:
@@ -413,9 +920,13 @@ def main() -> None:
             )
             assert r.status == 200, r.text()
 
+            agent_steps(page, ctx, client, ui, shots)
+
             assert not errors, "\n".join(errors)
             browser.close()
-        step("OK: SSH-sleutels maken, lezen en koppelen in de webkluis")
+        step(
+            "OK: SSH-sleutels maken, lezen, koppelen en gebruiken met vaultx-ssh-agent"
+        )
     finally:
         backend.terminate()
         vite.terminate()

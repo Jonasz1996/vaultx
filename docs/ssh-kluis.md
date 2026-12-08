@@ -49,8 +49,75 @@ de sleutel gebruikt wordt; zonder gebruiker geldt de gebruikersnaam van de login
 De koppeling is een eigen veld `vx:login` met de id van de login, zodat de Bitwarden-apps ze gewoon
 meenemen (ze tonen het als eigen veld). Een sleutel kan bij meerdere logins horen.
 
+## De agent: vaultx-ssh-agent
+
+`vaultx-ssh-agent` is een SSH-agent met de sleutels uit je kluis. ssh, git, scp en rsync vragen er
+een handtekening aan, zoals aan `ssh-agent`, maar de private sleutels komen nooit op schijf: de agent
+logt in zoals een Bitwarden-app, ontsleutelt op je toestel en houdt de sleutels enkel in het
+geheugen. Het is één bestand voor Node.js 20 of nieuwer, zonder installatie.
+
+1. Download `vaultx-ssh-agent.mjs`: *Mijn kluis* > *Apps, apparaten en beveiliging* > **SSH-agent**
+   (staat op `/ssh/vaultx-ssh-agent.mjs`), of bouw het: `cd obsidian-plugin && npm ci && npm run build`.
+2. `node vaultx-ssh-agent.mjs start --server https://vaultx.jbogaert.be --email <jij>`. Het vraagt
+   je master password (en de code van je authenticator-app; daarna onthoudt VaultX het toestel 30
+   dagen) en toont de sleutels:
+
+   ```
+   vaultx-ssh-agent 0.1.0: 2 sleutels uit je kluis, enkel in het geheugen.
+     Proxmox sleutel  ssh-ed25519          SHA256:exTD…  root@192.168.1.5
+     NAS sleutel      ecdsa-sha2-nistp384  SHA256:C5Jb…
+   Agent: /run/user/1000/vaultx-ssh-agent.sock
+     export SSH_AUTH_SOCK=/run/user/1000/vaultx-ssh-agent.sock
+   SSH-config: /home/jij/.config/vaultx-ssh/ssh_config (1 host)
+     zet bovenaan ~/.ssh/config: Include "/home/jij/.config/vaultx-ssh/ssh_config"
+   Vergrendelt na 8 uur zonder handtekening. Stoppen: Ctrl+C.
+   ```
+
+3. Laat het venster open (of gebruik `tmux`). Daarna volstaat `node vaultx-ssh-agent.mjs start`:
+   server en e-mailadres onthoudt het.
+
+Elke handtekening komt als regel in het venster, bv. `Ondertekend met "Proxmox sleutel": SSH-login
+als root` of `…: git-handtekening`. Een sleutel met wachtzin of in PuTTY-formaat slaat de agent
+over, met de reden.
+
+**De ssh_config.** Elke login met een website `ssh://gebruiker@host:poort` en een gekoppelde sleutel
+wordt een `Host`-blok met de naam van de login: `ssh proxmox-root` (of `ssh 192.168.1.5`) kiest dan
+zelf gebruiker, poort en sleutel, en vraagt die aan de agent (`IdentityAgent`), ook zonder
+`SSH_AUTH_SOCK`. `IdentitiesOnly yes` zorgt dat ssh enkel die sleutel aanbiedt, zodat een server met
+`MaxAuthTries` niet weigert omdat de agent veel sleutels heeft. Op schijf (in `~/.config/vaultx-ssh/`,
+enkel voor jou leesbaar) staan enkel publieke sleutels (`keys/<item-id>.pub`), de ssh_config en
+`agent.json` met server, e-mailadres, apparaat-id en het onthoud-token van de tweede stap. Wil je
+geen ssh_config: `--no-ssh-config`.
+
+**Wijzigingen** in je kluis (een nieuwe sleutel, een andere login) komen elke 5 minuten binnen
+(`--interval`). Loopt de agent in de achtergrond, dan haalt `kill -HUP <pid>` meteen op; in een
+terminal stopt hij wanneer je het venster sluit. Is VaultX even niet bereikbaar, dan werkt de agent
+verder met de sleutels in het geheugen.
+
+**Stoppen en vergrendelen.** Ctrl+C wist de sleutels. Na 8 uur zonder handtekening vergrendelt de
+agent zichzelf (`--lock-after <uren>`, `0` = nooit). Ook bij *SSH-kluis* uit in de plugins, of als
+je het toestel afmeldt in *Mijn kluis* > *Apparaten* (daar staat het als `vaultx-ssh-agent
+(<hostnaam>)`), stopt de agent. Sleutels toevoegen of wissen via `ssh-add` kan niet: ze komen enkel
+uit de kluis. `node vaultx-ssh-agent.mjs logout` vergeet alles op dit toestel.
+
+**git ondertekenen met SSH.** `git config --global gpg.format ssh` en
+`git config --global user.signingkey ~/.config/vaultx-ssh/keys/<item-id>.pub`: git laat `ssh-keygen`
+de handtekening aan de agent vragen.
+
+**Windows.** De agent luistert op `\\.\pipe\openssh-ssh-agent`, waar ssh en git van OpenSSH voor
+Windows standaard kijken. Zet eerst de dienst *OpenSSH Authentication Agent* uit (PowerShell als
+beheerder: `Stop-Service ssh-agent; Set-Service ssh-agent -StartupType Disabled`), of kies een eigen
+pipe met `--socket \\.\pipe\vaultx-ssh-agent` en zet `$env:SSH_AUTH_SOCK` daarop. Git for Windows
+gebruikt een eigen ssh; laat het die van Windows nemen met
+`git config --global core.sshCommand C:/Windows/System32/OpenSSH/ssh.exe`.
+
+Alle opties: `node vaultx-ssh-agent.mjs --help`. De code staat in `obsidian-plugin/src/sshcli.ts`
+(commando), `sshagent.ts` (agentprotocol), `sshvault.ts` (sleutels uit de kluis) en `sshconfig.ts`;
+`frontend/vite.config.ts` bouwt het mee met de webinterface.
+
 ## Plugin uit
 
 *Instellingen* > *Plugins* > *SSH-kluis* uit: SSH-items blijven bestaan en zichtbaar zoals in
 Bitwarden, maar de webkluis maakt geen nieuwe sleutels en de koppeling staat weer gewoon bij de
-eigen velden. Er wordt niets gewist.
+eigen velden. Een lopende `vaultx-ssh-agent` stopt bij de volgende controle en wist zijn sleutels;
+een nieuwe start niet. Er wordt niets gewist in de kluis.

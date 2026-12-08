@@ -1,3 +1,4 @@
 node_modules/
 main.js
 vaultx-notes.mjs
+vaultx-ssh-agent.mjs
