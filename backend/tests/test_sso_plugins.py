@@ -475,3 +475,144 @@ def _install_like_clusterforge(target_id: str, content: bytes, sha: str, tmp_pat
     assert gone.returncode == 0, gone.stderr
     assert json.loads(run("status").stdout)["installed"] is False
     assert (fs / "usr/local/etc/authentik-sso.json").is_file()  # config blijft staan
+
+
+# ---------------------------------------------------------------- Home Assistant (uitrol buiten VaultX)
+
+HA = {
+    "plugin_key": "home-assistant-sso",
+    "name": "Home Assistant",
+    "host": "ha.example.org",
+    "web_url": "https://ha.example.org",
+    "settings": {"user_map": "jonas=jonas"},
+}
+
+
+def _ha_web(local: bool = True, loaded: bool = True, status: int = 403, seen: list | None = None):
+    """Home Assistant: /auth/providers (JSON) en de callback van sso_login (403 = CORS-preflight)."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if seen is not None:
+            seen.append(f"{request.method} {request.url.path}")
+        if request.url.path == "/auth/providers":
+            kind = "homeassistant" if local else "trusted_networks"
+            providers = [{"name": "Home Assistant Local", "id": None, "type": kind}]
+            return httpx.Response(200, json={"providers": providers, "preselect_remember_me": True})
+        if request.url.path == "/auth/sso_login/callback":
+            return httpx.Response(status if loaded else 404)
+        return httpx.Response(404)
+
+    return httpx.MockTransport(handler)
+
+
+async def test_home_assistant_is_registered_and_checked_not_rolled_out(admin, monkeypatch):
+    r = await admin.get("/api/v1/sso-plugins")
+    plugin = next(p for p in r.json()["plugins"] if p["key"] == "home-assistant-sso")
+    assert plugin["deploy"] == "extern" and plugin["domain_only"] and "ClusterForge" in plugin["deploy_note"]
+    assert plugin["defaults"] == {"client_id": "home-assistant", "required_group": "homeassistant-admins"}
+    assert plugin["platform"] == "home-assistant" and plugin["version"] == "0.1.0"
+    # Geen bundel: ClusterForge zet de integratie in /config.
+    r = await admin.get("/api/v1/sso-plugins/home-assistant-sso/bundle")
+    assert r.status_code == 422 and "ClusterForge" in r.text
+    # De knop werkt enkel via het domein.
+    bad = {**HA, "web_url": "https://192.0.2.5:8123"}
+    r = await admin.post("/api/v1/sso-plugins/targets", json=bad, headers=_h(admin))
+    assert r.status_code == 422 and "domein" in r.text
+
+    seen: list[str] = []
+    monkeypatch.setattr(sp, "HTTP_TRANSPORT", _ha_web(seen=seen))
+    r = await admin.post("/api/v1/sso-plugins/targets", json=HA, headers=_h(admin))
+    assert r.status_code == 201, r.text
+    t = r.json()
+    assert (t["status"], t["installed_version"], t["last_error"]) == ("geinstalleerd", "0.1.0", None)
+    assert t["settings"] == {
+        "client_id": "home-assistant",
+        "required_group": "homeassistant-admins",
+        "user_map": {"jonas": "jonas"},
+    }
+    a = t["authentik"]
+    assert a["redirect_uri"] == "https://ha.example.org/auth/sso_login/callback"
+    assert (a["client_type"], a["grant_types"], a["sub_mode"], a["redirect_matching"]) == (
+        "confidential",
+        ["authorization_code"],
+        "hashed_user_id",
+        "strict",
+    )
+    assert "lokale login aanwezig" in t["last_log"] and "integratie geladen" in t["last_log"]
+    # Nooit een GET op de callback: die zou de integratie laten draaien (en kan tellen als mislukte login).
+    assert seen == ["GET /auth/providers", "OPTIONS /auth/sso_login/callback"]
+
+    # Geen SSH vanuit VaultX.
+    tid = t["id"]
+    for path, body in (
+        (f"/targets/{tid}/rollout", {"password": "x", "breakglass_confirmed": True}),
+        (f"/targets/{tid}/host-key", None),
+        (f"/targets/{tid}/bundle", None),
+    ):
+        call = admin.get if path.endswith("/bundle") else admin.post
+        kwargs = {} if path.endswith("/bundle") else {"json": body, "headers": _h(admin)}
+        r = await call("/api/v1/sso-plugins" + path, **kwargs)
+        assert r.status_code == 422 and "ClusterForge" in r.text, (path, r.text)
+
+    async def check() -> dict:
+        r = await admin.post(f"/api/v1/sso-plugins/targets/{tid}/check", headers=_h(admin))
+        assert r.status_code == 200, r.text
+        return r.json()["target"]
+
+    monkeypatch.setattr(sp, "HTTP_TRANSPORT", _ha_web(loaded=False))
+    t = await check()
+    assert t["status"] == "fout" and "custom_components/sso_login" in t["last_error"]
+    monkeypatch.setattr(sp, "HTTP_TRANSPORT", _ha_web(local=False))
+    t = await check()
+    assert t["status"] == "fout" and t["last_error"].startswith("Lokale login niet gevonden")
+    assert "trusted_networks" in t["last_error"]
+    monkeypatch.setattr(sp, "HTTP_TRANSPORT", _ha_web(status=405))
+    t = await check()
+    assert (t["status"], t["last_error"]) == ("geinstalleerd", None)
+
+
+async def test_home_assistant_daily_check_notifies(admin, monkeypatch, ntfy_box):
+    from app.core.config import get_settings
+
+    monkeypatch.setattr(sp, "HTTP_TRANSPORT", _ha_web())
+    r = await admin.post("/api/v1/sso-plugins/targets", json=HA, headers=_h(admin))
+    assert r.status_code == 201 and r.json()["status"] == "geinstalleerd", r.text
+    settings = get_settings()
+    monkeypatch.setattr(settings, "sso_plugins_check_hours", 1e-9)
+    assert await sp.scheduled_round(settings) == []
+
+    monkeypatch.setattr(sp, "HTTP_TRANSPORT", _ha_web(loaded=False))
+    changes = await sp.scheduled_round(settings)
+    assert [(c["name"], c["after"]) for c in changes] == [("Home Assistant", "fout")]
+    assert ntfy_box.sent[-1]["title"] == "SSO-plugin werkt niet: Home Assistant"
+    warnings = (await admin.get("/api/v1/dashboard")).json()["warnings"]
+    assert any(w["kind"] == "sso_plugins" and "Home Assistant" in w["message"] for w in warnings)
+
+    monkeypatch.setattr(sp, "HTTP_TRANSPORT", _ha_web())
+    changes = await sp.scheduled_round(settings)
+    assert [(c["before"], c["after"]) for c in changes] == [("fout", "geinstalleerd")]
+    assert ntfy_box.sent[-1]["title"].startswith("Opgelost: SSO-plugin werkt niet")
+
+
+def test_home_assistant_recipe_and_detection():
+    from types import SimpleNamespace
+
+    from app.services.sso_live import detect_plugins
+    from app.services.sso_recipes import app_kind, recipe_for
+
+    app = SimpleNamespace(
+        name="Home Assistant", url="https://homeassistant.example.org", app_type=None, auth_method=None
+    )
+    assert app_kind(app) == "home-assistant"
+    kind, recipe = recipe_for(app)
+    assert recipe.method == "oidc" and recipe.redirect_templates == ("{url}/auth/sso_login/callback",)
+    assert any("domein" in w for w in recipe.warnings)
+    live = SimpleNamespace(
+        redirect_uris=["https://homeassistant.example.org/auth/sso_login/callback"],
+        client_id="abc",
+        slug="home-assistant",
+    )
+    hits = detect_plugins(live)
+    assert [(h["plugin_key"], h["host"], h["web_url"]) for h in hits] == [
+        ("home-assistant-sso", "homeassistant.example.org", "https://homeassistant.example.org")
+    ]

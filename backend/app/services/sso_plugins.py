@@ -13,12 +13,17 @@ Het SSH-wachtwoord of de private key (met passphrase) komt enkel als argument bi
 asyncssh en verdwijnt met de aanvraag: het staat nooit in de database, de audit, het uitrollogboek
 of een foutmelding. De host key wordt
 eerst getoond en bevestigd (trust on first use) en daarna strikt gecontroleerd.
+
+Een plugin met ``"deploy": "extern"`` (bv. Home Assistant, waar ClusterForge ``/config`` met de
+integratie naar de nodes synct) heeft geen bestanden of installer in VaultX: VaultX houdt enkel de
+versie en de Authentik-instellingen bij, controleert de toestellen (``web_check``) en meldt.
 """
 
 from __future__ import annotations
 
 import asyncio
 import contextlib
+import ipaddress
 import json
 import logging
 import re
@@ -87,9 +92,24 @@ def get_plugin(key: str) -> PluginDef:
     return plugin
 
 
+def is_extern(plugin: PluginDef) -> bool:
+    """Rolt iemand anders deze plugin uit (bv. ClusterForge)? Dan geen SSH, geen bundel: VaultX houdt
+    enkel bij en controleert."""
+    return plugin.manifest.get("deploy") == "extern"
+
+
+def refuse_extern(plugin: PluginDef, what: str) -> None:
+    if is_extern(plugin):
+        note = plugin.manifest.get("deploy_note") or "iemand anders rolt deze plugin uit"
+        raise InvalidOperationError(f"{plugin.name}: {what} kan niet vanuit VaultX. {note}")
+
+
 def bundle(plugin: PluginDef) -> list[tuple[str, bytes]]:
-    """Alle bestanden van de plugin, relatief pad -> inhoud (zonder config.json)."""
+    """Alle bestanden van de plugin, relatief pad -> inhoud (zonder config.json). Een externe plugin
+    heeft enkel plugin.json."""
     files = [("plugin.json", (plugin.dir / "plugin.json").read_bytes())]
+    if is_extern(plugin):
+        return files
     files.append(("vaultx-install.sh", (plugin.dir / "vaultx-install.sh").read_bytes()))
     for f in plugin.manifest.get("files", []):
         files.append((f"files/{f['name']}", (plugin.dir / "files" / f["name"]).read_bytes()))
@@ -120,15 +140,16 @@ def bundle_tar(plugin: PluginDef, config: bytes | None = None) -> bytes:
 # ---------------------------------------------------------------- instellingen per plugin
 
 
-def clean_settings(plugin: PluginDef, raw: dict[str, Any], settings: Settings) -> dict[str, Any]:
-    """Controleert de instellingen van een doel. Geen geheimen: alles hier mag in de database."""
-    if plugin.key != "opnsense-authentik":
-        return {}
-    client_id = str(raw.get("client_id") or "").strip()
+def _client_id(raw: dict[str, Any], default: str = "") -> str:
+    client_id = str(raw.get("client_id") or default).strip()
     if not _SLUG.match(client_id):
         raise InvalidOperationError(
             "client_id: kleine letters, cijfers en - _ . (de slug van de Authentik-app)"
         )
+    return client_id
+
+
+def _user_map(raw: dict[str, Any], *, required: bool) -> dict[str, str]:
     user_map_raw = raw.get("user_map") or {}
     if isinstance(user_map_raw, str):
         pairs = [p.strip() for p in re.split(r"[,\n]", user_map_raw) if p.strip()]
@@ -141,11 +162,37 @@ def clean_settings(plugin: PluginDef, raw: dict[str, Any], settings: Settings) -
                 "Koppeling: <authentik-gebruiker>=<lokale gebruiker>, bv. jonas=root (geen spaties)"
             )
         user_map[a] = local
-    if not user_map:
+    if required and not user_map:
         raise InvalidOperationError("Geef minstens één koppeling, bv. jonas=root")
-    group = str(raw.get("required_group") or plugin.manifest["authentik"]["group"]).strip()
+    return user_map
+
+
+def _group(raw: dict[str, Any], default: str) -> str:
+    group = str(raw.get("required_group") or default).strip()
     if group and not re.match(r"^[\w .:/-]{1,128}$", group):
         raise InvalidOperationError("Ongeldige groepsnaam")
+    return group
+
+
+def clean_settings(plugin: PluginDef, raw: dict[str, Any], settings: Settings) -> dict[str, Any]:
+    """Controleert de instellingen van een doel. Geen geheimen: alles hier mag in de database."""
+    a = plugin.manifest.get("authentik", {})
+    if plugin.key == "home-assistant-sso":
+        # Ter info en voor de Authentik-controle: de integratie zelf krijgt haar instellingen in Home
+        # Assistant (het client secret enkel daar). De koppeling is optioneel.
+        out: dict[str, Any] = {
+            "client_id": _client_id(raw, a.get("slug", "")),
+            "required_group": _group(raw, a.get("group", "")),
+        }
+        user_map = _user_map(raw, required=False)
+        if user_map:
+            out["user_map"] = user_map
+        return out
+    if plugin.key != "opnsense-authentik":
+        return {}
+    client_id = _client_id(raw)
+    user_map = _user_map(raw, required=True)
+    group = _group(raw, a["group"])
     issuer = str(raw.get("issuer") or "").strip()
     if not issuer:
         issuer = f"{settings.authentik_public_base}/application/o/{client_id}/"
@@ -197,7 +244,27 @@ def authentik_hint(plugin: PluginDef, web_url: str, cfg: dict[str, Any]) -> dict
         "redirect_uri": urljoin(web_url.rstrip("/") + "/", plugin.manifest["redirect_path"].lstrip("/")),
         "slug": cfg.get("client_id"),
         "group": cfg.get("required_group"),
+        # Bv. Home Assistant: subject = gehashte gebruikers-id, redirect URI strikt.
+        "sub_mode": a.get("sub_mode"),
+        "redirect_matching": a.get("redirect_matching"),
     }
+
+
+def check_address(plugin: PluginDef, web_url: str) -> None:
+    """Een plugin met ``domain_only`` (strikte redirect URI op het domein) werkt niet via een IP-adres."""
+    if not plugin.manifest.get("domain_only"):
+        return
+    host = urlsplit(web_url).hostname or ""
+    try:
+        ipaddress.ip_address(host)
+        is_ip = True
+    except ValueError:
+        is_ip = not host
+    if is_ip:
+        raise InvalidOperationError(
+            f"{plugin.name}: de SSO-knop werkt enkel via het domein (strikte redirect URI), niet via een "
+            "IP-adres. Geef als webinterface https://<domein>."
+        )
 
 
 # ---------------------------------------------------------------- SSH
@@ -320,17 +387,78 @@ async def connect(host: str, port: int, user: str, login: SshLogin | str, host_k
 # ---------------------------------------------------------------- controle van de loginpagina
 
 
-async def check_web(plugin: PluginDef, web_url: str) -> dict[str, Any]:
-    """Gewone login aanwezig? SSO-knop stuurt door naar Authentik? Zonder SSH, zonder wachtwoord."""
-    base = web_url.rstrip("/") + "/"
-    result: dict[str, Any] = {"local_login": None, "sso_redirect": None, "error": None}
+def _client() -> httpx.AsyncClient:
     # Interne apparaten hebben vaak een eigen certificaat; hier wordt niets geheims verstuurd.
-    async with httpx.AsyncClient(
+    return httpx.AsyncClient(
         verify=False,  # noqa: S501
         timeout=HTTP_TIMEOUT,
         follow_redirects=False,
         transport=HTTP_TRANSPORT,
-    ) as client:
+    )
+
+
+async def check_home_assistant(plugin: PluginDef, web_url: str) -> dict[str, Any]:
+    """Home Assistant: de loginpagina is een webapp (geen formulier in de HTML).
+
+    - Lokale login: ``GET /auth/providers`` (openbaar, ook gebruikt door de loginpagina) moet de
+      provider ``homeassistant`` tonen.
+    - Integratie geladen: ``OPTIONS`` op haar callback. Bestaat de route, dan antwoordt Home Assistant
+      met 403 (CORS-preflight zonder Origin) of 405; zonder integratie met 404. Zo draait de code van de
+      integratie niet en telt de controle nooit als mislukte login (``ip_ban`` van Home Assistant).
+    """
+    base = web_url.rstrip("/") + "/"
+    path = str(plugin.manifest["redirect_path"])
+    result: dict[str, Any] = {"local_login": None, "sso_redirect": None, "error": None}
+    async with _client() as client:
+        try:
+            r = await client.get(urljoin(base, "auth/providers"))
+        except httpx.HTTPError as exc:
+            result["error"] = f"Home Assistant niet bereikbaar: {exc}"
+            return result
+        if r.status_code != 200:
+            result["error"] = f"/auth/providers gaf HTTP {r.status_code}"
+            return result
+        try:
+            body = r.json()
+        except ValueError:
+            body = None
+        providers = body.get("providers") if isinstance(body, dict) else body
+        types = [str(p.get("type")) for p in providers or [] if isinstance(p, dict)]
+        result["providers"] = types
+        result["local_login"] = "homeassistant" in types
+        if not result["local_login"]:
+            result["local_detail"] = (
+                "lokale login (provider homeassistant) niet gevonden in /auth/providers"
+                + (f": {', '.join(types)}" if types else "")
+            )
+        try:
+            r = await client.request("OPTIONS", urljoin(base, path.lstrip("/")))
+        except httpx.HTTPError as exc:
+            result["sso_redirect"] = False
+            result["sso_detail"] = f"{path}: {exc}"
+            return result
+        if r.status_code == 404:
+            result["sso_redirect"] = False
+            result["sso_detail"] = (
+                f"integratie niet geladen ({path} bestaat niet). Staat custom_components/sso_login in "
+                "/config en is Home Assistant herstart?"
+            )
+        elif r.status_code >= 500:
+            result["sso_redirect"] = False
+            result["sso_detail"] = f"{path} gaf HTTP {r.status_code}"
+        else:
+            result["sso_redirect"] = True
+            result["sso_detail"] = f"integratie geladen ({path} bestaat, HTTP {r.status_code})"
+    return result
+
+
+async def check_web(plugin: PluginDef, web_url: str) -> dict[str, Any]:
+    """Gewone login aanwezig? SSO-knop stuurt door naar Authentik? Zonder SSH, zonder wachtwoord."""
+    if plugin.manifest.get("web_check") == "home-assistant":
+        return await check_home_assistant(plugin, web_url)
+    base = web_url.rstrip("/") + "/"
+    result: dict[str, Any] = {"local_login": None, "sso_redirect": None, "error": None}
+    async with _client() as client:
         try:
             r = await client.get(base, follow_redirects=True)
             body = r.text.lower()
@@ -407,6 +535,9 @@ async def run_installer(remote: Remote, plugin: PluginDef, action: str, log: Log
 
 
 def status_of(target: Any, plugin: PluginDef) -> str:
+    if is_extern(plugin):
+        # VaultX weet niet welke versie ClusterForge uitrolde: de status volgt enkel uit de controle.
+        return target.status
     if target.status in ("geinstalleerd", "verouderd") and target.installed_version:
         return "verouderd" if target.installed_version != plugin.version else "geinstalleerd"
     return target.status
@@ -425,6 +556,7 @@ async def rollout(
     commit en schrijft de audit). Geeft het resultaat terug; het wachtwoord gaat enkel naar SSH."""
     if action not in ("install", "uninstall"):
         raise InvalidOperationError("Actie: install of uninstall")
+    refuse_extern(plugin, "uitrollen of verwijderen")
     if not target.host_key:
         raise InvalidOperationError("Bevestig eerst de host key van het toestel")
     log = Log()
@@ -497,10 +629,41 @@ async def rollout(
                 await remote.close()
 
 
+def _apply_extern_check(target: Any, plugin: PluginDef, web: dict[str, Any]) -> None:
+    """Een externe plugin: de status volgt enkel uit de controle; het logboek toont de laatste."""
+    target.installed_version = plugin.version  # de versie uit het register (VaultX rolt niet zelf uit)
+    if web.get("error"):
+        target.status, target.last_error = "fout", str(web["error"])
+    elif not web.get("local_login"):
+        target.status = "fout"
+        target.last_error = "Lokale login niet gevonden: " + str(web.get("local_detail") or "?")
+    elif not web.get("sso_redirect"):
+        target.status = "fout"
+        target.last_error = "SSO: " + str(web.get("sso_detail") or "?")
+    else:
+        target.status, target.last_error = "geinstalleerd", None
+    log = Log()
+    log.add(f"Controle van {target.web_url} (uitrol buiten VaultX)")
+    if web.get("error"):
+        log.add(f"FOUT: {web['error']}")
+    else:
+        providers = ", ".join(web.get("providers") or []) or "geen"
+        log.add(
+            "Controle: lokale login "
+            + ("aanwezig" if web.get("local_login") else "NIET gevonden")
+            + (f" (providers: {providers})" if "providers" in web else "")
+        )
+        log.add(f"Controle: {web.get('sso_detail') or 'SSO onbekend'}")
+    target.last_log = log.text()
+
+
 async def check(target: Any, plugin: PluginDef) -> dict[str, Any]:
     """Controle zonder SSH: loginpagina en SSO-knop. Werkt de status bij."""
     web = await check_web(plugin, target.web_url)
     target.last_checked_at = datetime.now(UTC)
+    if is_extern(plugin):
+        _apply_extern_check(target, plugin, web)
+        return web
     if target.status in ("geinstalleerd", "verouderd", "fout") and target.installed_version:
         if web.get("error"):
             target.status, target.last_error = "fout", web["error"]

@@ -172,7 +172,14 @@ APPS: dict[str, AppInfo] = {
     "jellyseerr": _i("Jellyseerr", LDAP, note="Logt in via Jellyfin."),
     "tautulli": _i("Tautulli", EXTERNAL, note="Logt in via Plex."),
     # Thuis en netwerk
-    "home-assistant": _i("Home Assistant", HEADER, note="Geen eigen OIDC. " + API_CLIENTS),
+    "home-assistant": _i(
+        "Home Assistant",
+        OIDC,
+        HEADER,
+        keywords=("homeassistant", "hass"),
+        note="OIDC enkel met de custom integratie sso_login (SSO-plugin in VaultX). " + API_CLIENTS,
+        redirect="{url}/auth/sso_login/callback",
+    ),
     "node-red": _i("Node-RED", note="Eigen login; forward-auth ervoor, webhooks uitzonderen."),
     "n8n": _i("n8n", note="OIDC/SAML enkel in de betaalde versie; webhooks uitzonderen bij forward-auth."),
     "pihole": _i("Pi-hole", note="Enkel een wachtwoord; forward-auth ervoor."),

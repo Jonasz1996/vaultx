@@ -151,7 +151,7 @@ def _authentik_like_jonas(fake: FakeAuthentik) -> None:
             "name": "home-assistant",
             "client_type": "confidential",
             "redirect_uris": [
-                {"matching_mode": "strict", "url": "https://ha.jbogaert.be/auth/oidc/callback"}
+                {"matching_mode": "strict", "url": "https://ha.jbogaert.be/auth/sso_login/callback"}
             ],
         }
     )
@@ -174,6 +174,11 @@ def _http(request: httpx.Request) -> httpx.Response:
         return httpx.Response(302, headers={"location": "https://auth/application/o/authorize/?x=1"})
     if request.url.host == "firewall2.jbogaert.be":
         return httpx.Response(200, text='<form><input type="password" name="passwordfld"></form>')
+    if request.url.host == "ha.jbogaert.be" and request.url.path == "/auth/providers":
+        providers = [{"name": "Home Assistant Local", "type": "homeassistant"}]
+        return httpx.Response(200, json={"providers": providers})
+    if request.url.host == "ha.jbogaert.be" and request.method == "OPTIONS":
+        return httpx.Response(403, text="CORS preflight request failed")
     return httpx.Response(200, text="ok")
 
 
@@ -204,13 +209,16 @@ async def test_live_state_from_authentik_matches_catalog_and_lists_the_rest(
     tc = rows["TrueCommand"]["authentik_apps"][0]  # naam uit assigned_application_name van de provider
     assert tc["method"] == "saml" and tc["groups_known"] is False
     assert data["authentik_counts"]["applicaties"] == 5 and data["authentik_warnings"] == []
-    # De OPNsense-knop herkend aan de redirect URI, op twee adressen, nog niet geregistreerd.
+    # De OPNsense-knop herkend aan de redirect URI, op twee adressen, en Home Assistant (sso_login);
+    # nog niet geregistreerd.
     det = data["detected_plugins"]
     assert {(d["plugin_key"], d["host"], d["registered"]) for d in det} == {
         ("opnsense-authentik", "firewall2.jbogaert.be", False),
         ("opnsense-authentik", "192.168.10.3", False),
+        ("home-assistant-sso", "ha.jbogaert.be", False),
     }
-    assert det[0]["client_id"] == "client-" + str(fake_authentik.applications["opnsense-fw2"]["provider"])
+    opn = next(d for d in det if d["plugin_key"] == "opnsense-authentik")
+    assert opn["client_id"] == "client-" + str(fake_authentik.applications["opnsense-fw2"]["provider"])
 
     # Werkt het?
     r = await admin.post_json("/api/v1/sso-beheer/check", {})
@@ -238,8 +246,25 @@ async def test_live_state_from_authentik_matches_catalog_and_lists_the_rest(
     )
     assert r.status_code == 201, r.text
     assert r.json()["status"] == "verouderd"  # werkt, versie onbekend tot VaultX zelf uitrolt
+    # Home Assistant registreren: ClusterForge rolt uit, VaultX controleert meteen.
+    r = await admin.post_json(
+        "/api/v1/sso-plugins/targets",
+        {
+            "plugin_key": "home-assistant-sso",
+            "name": "Home Assistant",
+            "host": "ha.jbogaert.be",
+            "web_url": "https://ha.jbogaert.be",
+            "settings": {"client_id": "home-assistant"},
+        },
+    )
+    assert r.status_code == 201, r.text
+    assert r.json()["status"] == "geinstalleerd" and r.json()["last_error"] is None
     det = (await admin.get("/api/v1/sso-beheer")).json()["detected_plugins"]
-    assert {d["host"]: d["registered"] for d in det} == {"firewall2.jbogaert.be": True, "192.168.10.3": False}
+    assert {d["host"]: d["registered"] for d in det} == {
+        "firewall2.jbogaert.be": True,
+        "192.168.10.3": False,
+        "ha.jbogaert.be": True,
+    }
 
 
 async def test_change_settings_in_authentik_with_preview(admin, fake_authentik):

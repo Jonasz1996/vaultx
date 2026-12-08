@@ -1,0 +1,22 @@
+{
+  "key": "home-assistant-sso",
+  "name": "Home Assistant: knop Inloggen met Authentik (sso_login)",
+  "description": "Custom integratie sso_login: een SSO-knop op de loginpagina van Home Assistant (OIDC, authorization code met client secret, subject = gehashte gebruikers-id). Koppelt aan een bestaande HA-gebruiker; de lokale HA-login blijft altijd werken. De knop werkt enkel via het domein, niet via het IP-adres (strikte redirect URI).",
+  "version": "0.1.0",
+  "source": "media-project: custom_components/sso_login 0.1.0 (met referrer-fix)",
+  "platform": "home-assistant",
+  "deploy": "extern",
+  "deploy_note": "ClusterForge zet de integratie in /config/custom_components/sso_login en synct /config naar de nodes van het cluster. VaultX rolt niets uit: het houdt de versie bij, controleert dagelijks de lokale login en de integratie, en meldt via ntfy.",
+  "web_check": "home-assistant",
+  "domain_only": true,
+  "redirect_path": "/auth/sso_login/callback",
+  "authentik": {
+    "client_type": "confidential",
+    "grant_types": ["authorization_code"],
+    "scopes": [],
+    "slug": "home-assistant",
+    "group": "homeassistant-admins",
+    "sub_mode": "hashed_user_id",
+    "redirect_matching": "strict"
+  }
+}

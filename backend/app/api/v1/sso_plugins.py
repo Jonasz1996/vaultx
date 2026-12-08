@@ -32,6 +32,7 @@ async def _admin(p: Principal, db, action: str) -> None:
 
 
 def _plugin_out(plugin: sp.PluginDef) -> dict[str, Any]:
+    a = plugin.manifest.get("authentik", {})
     return {
         "key": plugin.key,
         "name": plugin.name,
@@ -39,6 +40,11 @@ def _plugin_out(plugin: sp.PluginDef) -> dict[str, Any]:
         "version": plugin.version,
         "source": plugin.source,
         "platform": plugin.platform,
+        # "ssh": VaultX rolt uit; "extern": iemand anders (bv. ClusterForge), VaultX controleert enkel.
+        "deploy": "extern" if sp.is_extern(plugin) else "ssh",
+        "deploy_note": plugin.manifest.get("deploy_note"),
+        "domain_only": bool(plugin.manifest.get("domain_only")),
+        "defaults": {"client_id": a.get("slug") or "", "required_group": a.get("group") or ""},
     }
 
 
@@ -144,6 +150,7 @@ def _tar_response(plugin: sp.PluginDef, data: bytes, name: str) -> Response:
 async def plugin_bundle(key: str, p: StatsPrincipal, db: DbSession) -> Response:
     await _admin(p, db, "bundle")
     plugin = sp.get_plugin(key)
+    sp.refuse_extern(plugin, "een bundel downloaden")
     return _tar_response(plugin, sp.bundle_tar(plugin), f"{plugin.key}-{plugin.version}.tar.gz")
 
 
@@ -158,6 +165,7 @@ async def target_bundle(target_id: UUID, p: StatsPrincipal, db: DbSession, setti
     if target is None:
         raise NotFoundError("Toestel niet gevonden")
     plugin = sp.get_plugin(target.plugin_key)
+    sp.refuse_extern(plugin, "een bundel downloaden")
     cfg = sp.config_json(plugin, sp.clean_settings(plugin, target.settings or {}, settings))
     name = f"{plugin.key}-{plugin.version}-{_safe(target.name)}.tar.gz"
     return _tar_response(plugin, sp.bundle_tar(plugin, cfg), name)
@@ -167,6 +175,10 @@ async def target_bundle(target_id: UUID, p: StatsPrincipal, db: DbSession, setti
 async def create_target(body: TargetIn, p: CurrentPrincipal, db: DbSession, settings: SettingsDep) -> dict:
     await _admin(p, db, "create")
     plugin = sp.get_plugin(body.plugin_key)
+    sp.check_address(plugin, body.web_url)
+    # Een externe plugin (bv. Home Assistant via ClusterForge) staat er al: registreren en controleren.
+    extern = sp.is_extern(plugin)
+    installed = body.already_installed or extern
     t = SsoPluginTarget(
         plugin_key=plugin.key,
         name=body.name.strip(),
@@ -176,13 +188,13 @@ async def create_target(body: TargetIn, p: CurrentPrincipal, db: DbSession, sett
         web_url=body.web_url,
         application_id=body.application_id,
         settings=sp.clean_settings(plugin, body.settings, settings),
-        status="geinstalleerd" if body.already_installed else "nieuw",
-        installed_version="onbekend" if body.already_installed else None,
+        status="geinstalleerd" if installed else "nieuw",
+        installed_version=plugin.version if extern else ("onbekend" if installed else None),
         created_by_user_id=p.user.id,
     )
     db.add(t)
     await db.flush()
-    if body.already_installed:
+    if installed:
         await sp.check(t, plugin)
     await AuditService(db).record(
         "sso_plugin.target_created",
@@ -193,7 +205,7 @@ async def create_target(body: TargetIn, p: CurrentPrincipal, db: DbSession, sett
             "plugin": plugin.key,
             "host": t.host,
             "name": t.name,
-            "al_geinstalleerd": body.already_installed,
+            "al_geinstalleerd": installed,
         },
     )
     await db.commit()
@@ -207,6 +219,7 @@ async def update_target(
     await _admin(p, db, "update")
     t = await _get(db, target_id)
     plugin = sp.get_plugin(t.plugin_key)
+    sp.check_address(plugin, body.web_url)
     if (body.host, body.ssh_port) != (t.host, t.ssh_port):
         t.host_key = None
     t.name, t.host, t.ssh_port, t.ssh_user = body.name.strip(), body.host, body.ssh_port, body.ssh_user
@@ -238,6 +251,7 @@ async def delete_target(target_id: UUID, p: CurrentPrincipal, db: DbSession) -> 
 async def scan_host_key(target_id: UUID, p: CurrentPrincipal, db: DbSession) -> dict:
     await _admin(p, db, "host_key")
     t = await _get(db, target_id)
+    sp.refuse_extern(sp.get_plugin(t.plugin_key), "SSH")
     found = await sp.fetch_host_key(t.host, t.ssh_port)
     return {**found, "known": t.host_key == found["host_key"]}
 
@@ -252,6 +266,7 @@ async def confirm_host_key(
 ) -> dict:
     await _admin(p, db, "host_key")
     t = await _get(db, target_id)
+    sp.refuse_extern(sp.get_plugin(t.plugin_key), "SSH")
     try:
         fp = sp.fingerprint(body.host_key.strip())
     except Exception as exc:  # noqa: BLE001
@@ -320,6 +335,7 @@ async def rollout(
     await _admin(p, db, "rollout")
     t = await _get(db, target_id)
     plugin = sp.get_plugin(t.plugin_key)
+    sp.refuse_extern(plugin, "uitrollen of verwijderen")
     if body.action == "install":
         await _breakglass_ok(db, t, body.breakglass_confirmed)
     error: str | None = None
