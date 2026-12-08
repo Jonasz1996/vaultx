@@ -52,6 +52,11 @@ welke apps uit ClusterForge en de catalogus nog geen item hebben, en maakt er ee
 [clusterforge.md](clusterforge.md#apps-uit-clusterforge-in-je-kluis)). De apps en apparaten,
 tweestapsverificatie en het master password staan op het tabblad
 **Apps, apparaten en beveiliging**.
+**Klonen** bij een item opent een nieuw item met dezelfde inhoud en de naam *… - kopie*, zoals in
+Bitwarden. Passkeys, bijlagen en de wachtwoordgeschiedenis gaan niet mee: die horen bij het
+origineel, en de editor zegt wat achterbleef. Een kopie van een item in een gedeelde kluis blijft in
+die kluis (in de verzamelingen waar je mag bewerken); mag je daar niets bewerken, dan komt ze in je
+eigen kluis. Verbergt de beheerder het wachtwoord van het item, dan kan je het niet klonen.
 De apparatenlijst toont per app de versie die ze meldt (`Bitwarden-Client-Version`). Een app die
 ouder is dan de Bitwarden-versie die VaultX bij elke wijziging test (de vaste `@bitwarden/cli` in
 CI, nu 2026.11.1), krijgt de melding **ouder dan getest**: werk ze bij als er iets niet werkt.

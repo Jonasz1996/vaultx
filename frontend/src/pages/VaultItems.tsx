@@ -27,6 +27,7 @@ import {
   FIELD_TYPES,
   IDENTITY_FIELDS,
   attachmentsForOrg,
+  cloneItem,
   decryptAttachment,
   decryptCipher,
   decryptFolder,
@@ -314,6 +315,8 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
   const [search, setSearch] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editing, setEditing] = useState<ItemView | null>(null);
+  // Klonen (backlog 181): de uitleg hoort bij precies dat nieuwe item; elke kloon een eigen editor.
+  const [clone, setClone] = useState<{ view: ItemView; notice: string | null; seq: number } | null>(null);
   const [folderDialog, setFolderDialog] = useState<FolderView | "new" | null>(null);
   const [manageOrgs, setManageOrgs] = useState(false);
   const me = useMe();
@@ -522,6 +525,20 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
       item.collectionIds = col ? [col] : [];
     }
     setEditing(item);
+  };
+
+  const cloneOf = (item: ItemView) => {
+    const org = item.organizationId ? orgs.find((o) => o.id === item.organizationId) : undefined;
+    const c = cloneItem(item, org);
+    if (!c) return;
+    const parts: string[] = [];
+    if (c.left.length) {
+      const list = c.left.length > 1 ? `${c.left.slice(0, -1).join(", ")} en ${c.left[c.left.length - 1]}` : c.left[0];
+      parts.push(`Niet mee gekopieerd: ${list} (die horen bij het origineel).`);
+    }
+    if (c.personal) parts.push("Je mag niet bewerken in die gedeelde kluis: de kopie komt in je eigen kluis.");
+    setClone((cur) => ({ view: c.view, notice: parts.join(" ") || null, seq: (cur?.seq ?? 0) + 1 }));
+    setEditing(c.view);
   };
 
   if (sync.isLoading) return <Loading />;
@@ -827,8 +844,9 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
       <section className="wv-detail">
         {editing ? (
           <ItemEditor
-            key={editing.id || `new-${editing.type}`}
+            key={editing.id || (clone?.view === editing ? `clone-${clone.seq}` : `new-${editing.type}`)}
             initial={editing}
+            notice={clone?.view === editing ? clone.notice : null}
             folders={folders}
             orgs={orgs}
             items={items}
@@ -848,6 +866,7 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
             items={items}
             userKey={userKey}
             onEdit={() => setEditing(selected)}
+            onClone={() => cloneOf(selected)}
             onGone={() => setSelectedId(null)}
             onOpen={(id) => setSelectedId(id)}
           />
@@ -1526,6 +1545,7 @@ function ItemDetail({
   items,
   userKey,
   onEdit,
+  onClone,
   onGone,
   onOpen,
 }: {
@@ -1536,6 +1556,8 @@ function ItemDetail({
   items: ItemView[];
   userKey: UserKey;
   onEdit: () => void;
+  /** Een nieuw item met dezelfde inhoud (backlog 181). */
+  onClone?: () => void;
   onGone: () => void;
   onOpen: (id: string) => void;
 }) {
@@ -1588,6 +1610,18 @@ function ItemDetail({
       {item.archivedDate ? "Uit het archief halen" : "Archiveren"}
     </button>
   );
+  // Klonen mag ook met enkel leesrecht (je kan alles al zien), niet als de beheerder het wachtwoord
+  // verbergt: dan zou de kopie het tonen.
+  const cloneButton = onClone && !item.deletedDate && item.viewPassword && !item.broken && (
+    <button
+      className="btn btn-ghost"
+      onClick={onClone}
+      disabled={!unlocked}
+      title="Een nieuw item met dezelfde inhoud, zonder passkeys, bijlagen en wachtwoordgeschiedenis"
+    >
+      Klonen
+    </button>
+  );
   // De koppelingen van een SSH-sleutel (vx:login) staan onder "Hoort bij", niet bij Eigen velden.
   const shownFields = sshOn ? item.fields.filter((f) => !isSshLinkField(item, f.name)) : item.fields;
   const row = (label: string, value: string, opts: Partial<Parameters<typeof FieldRow>[0]> = {}) => (
@@ -1622,7 +1656,10 @@ function ItemDetail({
         </div>
         <div className="wv-view-actions">
           {!item.edit ? (
-            archiveButton || null
+            <>
+              {cloneButton}
+              {archiveButton}
+            </>
           ) : item.deletedDate ? (
             <>
               <button className="btn" disabled={act.isPending} onClick={() => act.mutate("restore")}>
@@ -1652,6 +1689,7 @@ function ItemDetail({
               <button className="btn" onClick={onEdit} disabled={!unlocked || item.broken}>
                 Bewerken
               </button>
+              {cloneButton}
               {rotateOn && item.type === 1 && item.login.password && (
                 <button className="btn btn-ghost" onClick={() => setRotating(true)} disabled={!unlocked || item.broken}>
                   Roteren…
@@ -1934,6 +1972,7 @@ function ItemEditor({
   orgs,
   items,
   userKey,
+  notice,
   onCancel,
   onSaved,
 }: {
@@ -1942,6 +1981,8 @@ function ItemEditor({
   orgs: OrgView[];
   items: ItemView[];
   userKey: UserKey;
+  /** Uitleg boven het formulier, bv. wat niet mee ging bij klonen. */
+  notice?: string | null;
   onCancel: () => void;
   onSaved: (id: string) => void;
 }) {
@@ -1983,6 +2024,11 @@ function ItemEditor({
       <div className="wv-view-head">
         <h2>{isNew ? `Nieuw item: ${CIPHER_TYPES[v.type].toLowerCase()}` : `${v.name || "Item"} bewerken`}</h2>
       </div>
+      {notice && (
+        <p className="muted small" role="status">
+          {notice}
+        </p>
+      )}
       <div className="grid-form">
         <label className="field">
           <span>Naam</span>
