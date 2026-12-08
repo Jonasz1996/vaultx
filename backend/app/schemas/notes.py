@@ -1,6 +1,7 @@
 """Notities (fase 7). De inhoud is een EncString die de server niet kan lezen."""
 
 from datetime import datetime
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator
@@ -53,6 +54,19 @@ class NoteImport(BaseModel):
     """Meerdere notities in één keer, bv. een geïmporteerde Obsidian-kluis."""
 
     notes: list[NoteCreate] = Field(min_length=1, max_length=200)
+
+
+MAX_REPORTED = 100_000
+
+
+class NoteTransferReport(BaseModel):
+    """Wat de browser meldt na een export of import van notities (backlog 136): enkel aantallen,
+    nooit titels, mappen of inhoud. De export (een onversleutelde zip) gebeurt in de browser."""
+
+    event: Literal["export", "import"]
+    notes: int = Field(ge=0, le=MAX_REPORTED, description="Export: notities in de zip. Import: nieuw")
+    attachments: int = Field(default=0, ge=0, le=MAX_REPORTED, description="Bijlagen")
+    skipped: int = Field(default=0, ge=0, le=MAX_REPORTED, description="Import: niet meegekomen")
 
 
 class NoteFileOut(ORMModel):

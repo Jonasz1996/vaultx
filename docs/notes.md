@@ -59,7 +59,7 @@ sleutel van je kluis.
 | Versies | "Geschiedenis": VaultX bewaart een versie als je een notitie na minstens 10 minuten opnieuw wijzigt (max. 50 per notitie), ook versleuteld |
 | Prullenbak | Verwijderen zet in de prullenbak (menu ⋯), terugzetten of definitief verwijderen |
 | Import | Menu ⋯: losse `.md`-bestanden of een hele Obsidian-kluis (map). Andere bestanden (afbeeldingen, pdf's) worden bijlagen met hun pad als naam; `.obsidian` en verborgen mappen worden overgeslagen. |
-| Export | Menu ⋯: zip met één `.md`-bestand per notitie in de mappenstructuur, plus de bijlagen. **Niet versleuteld.** |
+| Export | Menu ⋯: zip met één `.md`-bestand per notitie in de mappenstructuur, plus de bijlagen. **Niet versleuteld.** De auditlog krijgt `vault.note.export` met enkel de aantallen. |
 | Sneltoetsen | Ctrl+S bewaren, Ctrl+E lezen/bewerken, Ctrl+B/I vet/cursief, Tab/Shift+Tab inspringen, Enter zet lijsten voort |
 
 De editor bewaart automatisch (na een seconde stilte). Wijzig je dezelfde notitie

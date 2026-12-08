@@ -1,5 +1,6 @@
 import json
 from datetime import datetime
+from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Response, status
@@ -99,6 +100,29 @@ async def enroll(
         raise NotFoundError("De kluis is uitgeschakeld op deze server")
     await VaultService(db).enroll(p, body)
     return await _status(p, db, settings)
+
+
+class VaultExportReport(BaseModel):
+    """Wat de browser meldt na een noodkit (backlog 136): enkel aantallen. De noodkit is een
+    versleutelde export die helemaal in de browser gemaakt wordt."""
+
+    format: Literal["noodkit"] = "noodkit"
+    items: int = Field(ge=0, le=1_000_000)
+    notes: int = Field(default=0, ge=0, le=1_000_000)
+
+
+@router.post(
+    "/report",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Een export van de kluis (noodkit) melden voor de auditlog (enkel aantallen)",
+)
+async def report_export(
+    body: VaultExportReport, p: CurrentPrincipal, db: DbSession, settings: SettingsDep
+) -> Response:
+    if not settings.vault_enabled:
+        raise NotFoundError("De kluis is uitgeschakeld op deze server")
+    await VaultService(db).record_export(p, body.format, items=body.items, notes=body.notes)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post(

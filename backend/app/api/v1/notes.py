@@ -17,6 +17,7 @@ from app.schemas.notes import (
     NoteFilesOut,
     NoteImport,
     NoteOut,
+    NoteTransferReport,
     NoteUpdate,
     NoteVersionOut,
     SyncDeviceOut,
@@ -117,6 +118,19 @@ async def import_notes(
 ) -> list[NoteOut]:
     _enabled(settings)
     return [NoteOut.model_validate(n) for n in await NotesService(db).import_many(p, body.notes)]
+
+
+@router.post(
+    "/report",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Een export of import van notities melden voor de auditlog (enkel aantallen)",
+)
+async def report_transfer(
+    body: NoteTransferReport, p: CurrentPrincipal, db: DbSession, settings: SettingsDep
+) -> Response:
+    _enabled(settings)
+    await NotesService(db).report(p, body)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 MiB = 1024 * 1024

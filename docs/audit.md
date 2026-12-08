@@ -5,6 +5,23 @@ append-only: elke regel bevat de SHA-256-hash van de vorige regel in dezelfde ke
 organisatie en één voor de instantie). Een databasetrigger verbiedt wijzigen en wissen; **Keten
 controleren** rekent de hele keten na en toont de eerste regel die niet klopt.
 
+## Exports en imports van je gegevens
+
+Exports en imports gebeuren in de browser (de server ziet de inhoud nooit), maar staan wel in de
+auditlog, met **enkel aantallen**, nooit titels, paden of inhoud:
+
+| Actie | Wanneer | Details |
+|---|---|---|
+| `vault.export` | *Noodkit…* in de webkluis | `format` (`noodkit`), `items`, `notes` |
+| `vault.note.export` | *Notities* > ⋯ > *Exporteren* (onversleutelde zip) | `notes`, `attachments` |
+| `vault.note.import.done` | na een import van notities | `notes`, `attachments`, `skipped` |
+| `vault.config.export` | *Configs-kluis* > *Exporteren (zip)* | `count`, `scope` (`alles` of `map`) |
+| `vault.config.import.done` | na een import in de Configs-kluis | `created`, `updated`, `unchanged`, `skipped` |
+
+De browser meldt ze na afloop (zoals Bitwarden een kluis-export meldt). Lukt dat melden niet, dan
+gaat de export of import toch door. Daarnaast zet de server zelf `vault.note.import` en
+`vault.config.import` per pakje dat hij aanmaakt.
+
 ## Exporteren (CSV)
 
 Knop **Exporteren (CSV)** op de pagina *Audit*: dezelfde filters als de lijst (keten, actie-prefix,

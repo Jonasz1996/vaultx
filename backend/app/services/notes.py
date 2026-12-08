@@ -23,7 +23,7 @@ from app.repositories import (
     VaultNoteRepository,
     VaultNoteVersionRepository,
 )
-from app.schemas.notes import NoteContent, NoteCreate
+from app.schemas.notes import NoteContent, NoteCreate, NoteTransferReport
 from app.schemas.vault import ENC_STRING_TYPE2
 from app.services.audit import AuditService
 from app.services.principal import Principal
@@ -115,6 +115,17 @@ class NotesService:
         await self._record(p, "vault.note.import", None, count=len(notes))
         await self.db.commit()
         return notes
+
+    async def report(self, p: Principal, r: NoteTransferReport) -> None:
+        """Een export (onversleutelde zip) of een hele import, zoals de browser die meldt."""
+        await self._account(p)
+        if r.event == "export":
+            await self._record(p, "vault.note.export", None, notes=r.notes, attachments=r.attachments)
+        else:
+            await self._record(
+                p, "vault.note.import.done", None, notes=r.notes, attachments=r.attachments, skipped=r.skipped
+            )
+        await self.db.commit()
 
     async def update(self, p: Principal, note_id: UUID, data: NoteContent, base_revision: int) -> VaultNote:
         note = await self._note(p, note_id, lock=True)
