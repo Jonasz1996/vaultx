@@ -80,7 +80,7 @@ Alle handleidingen: [docs/README.md](docs/README.md). Nieuw? Begin met
 - Tweestapsverificatie voor de apps met een authenticator-app, herstelcode en "onthoud mij"
 - Master password wijzigen op Mijn kluis, ook overstappen naar Argon2id; alle apparaten worden afgemeld
 - Live synchronisatie: een wijziging in de ene app staat meteen in de andere (desktop, browserextensie, webkluis); afmelden of deactiveren sluit de app meteen af. Zet in NPM "Websockets Support" aan op de VaultX-host
-- Alles getest met de echte Bitwarden CLI 2026.9.1 in CI. Zie [docs/bitwarden.md](docs/bitwarden.md)
+- Alles getest met de echte Bitwarden CLI 2026.11.1 in CI. Zie [docs/bitwarden.md](docs/bitwarden.md)
 
 **Gewone accounts naast Authentik**
 
@@ -126,7 +126,7 @@ Alle handleidingen: [docs/README.md](docs/README.md). Nieuw? Begin met
 - Activeren in VaultX zelf (na Authentik-login); de browser leidt de sleutels af, de server ziet nooit het master password
 - Login, sync, items (alle types) en mappen; prullenbak; apparaten afmelden
 - Wie in VaultX gedeactiveerd wordt, verliest meteen de toegang tot zijn kluis op alle apparaten
-- Getest met Bitwarden CLI 2026.9.1 (ook in CI). Zie [docs/bitwarden.md](docs/bitwarden.md)
+- Getest met Bitwarden CLI 2026.11.1 (ook in CI). Zie [docs/bitwarden.md](docs/bitwarden.md)
 - VaultX is niet verbonden met Bitwarden, Inc.
 
 **NPM-connector en applicatiecatalogus**

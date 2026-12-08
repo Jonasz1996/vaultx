@@ -1,6 +1,7 @@
 """Geteste Bitwarden-versie (backlog 112): de vaste @bitwarden/cli van CI staat in
 .github/bitwarden-cli-version, BITWARDEN_TESTED in backend/app/services/vault_auth.py. Dit script
-hoogt ze altijd samen op; een test houdt ze gelijk.
+hoogt ze altijd samen op, en ook de plaatsen in de docs die de geteste versie noemen (DOCS); een
+test houdt alles gelijk.
 
     python .github/scripts/bitwarden_tested.py              # toont de geteste versie
     python .github/scripts/bitwarden_tested.py 2026.11.1    # hoogt beide op naar 2026.11.1
@@ -23,6 +24,14 @@ AUTH_FILE = "backend/app/services/vault_auth.py"
 # Bitwarden nummert jaar.maand.patch (2026.9.1); niets anders komt in een bestand of branchnaam.
 VERSION = re.compile(r"20\d\d\.\d{1,2}\.\d{1,3}")
 CONSTANT = re.compile(r'^BITWARDEN_TESTED = "([^"]*)"$', re.M)
+# Waar de docs de geteste versie noemen. Enkel deze plaatsen: een historische vermelding (zoals
+# "CLI 2026.9.1 weigert in te loggen zonder dat endpoint") blijft staan.
+_V = r"(20\d\d\.\d{1,2}\.\d{1,3})"
+DOCS = {
+    "README.md": re.compile(r"(Bitwarden CLI )" + _V),
+    "docs/bitwarden.md": re.compile(r"(CI, nu |Getest met: \*\*Bitwarden CLI )" + _V),
+    "e2e/README.md": re.compile(r"(CI draait dit met CLI |@bitwarden/cli@)" + _V),
+}
 
 
 class Fout(Exception):
@@ -44,6 +53,15 @@ def current(root: Path = ROOT) -> str:
     return pinned
 
 
+def doc_mentions(root: Path = ROOT) -> dict[str, list[str]]:
+    """Per docbestand (dat bestaat) de versies op de plaatsen die de geteste versie noemen."""
+    return {
+        rel: [m.group(2) for m in pattern.finditer((root / rel).read_text())]
+        for rel, pattern in DOCS.items()
+        if (root / rel).is_file()
+    }
+
+
 def bump(version: str, root: Path = ROOT) -> bool:
     """Zet beide op `version`. False als die al de geteste versie is."""
     version = version.strip()
@@ -57,6 +75,11 @@ def bump(version: str, root: Path = ROOT) -> bool:
     auth = root / AUTH_FILE
     auth.write_text(CONSTANT.sub(f'BITWARDEN_TESTED = "{version}"', auth.read_text(), count=1))
     (root / VERSION_FILE).write_text(f"{version}\n")
+    for rel, pattern in DOCS.items():
+        doc = root / rel
+        if doc.is_file():
+            text = doc.read_text()
+            doc.write_text(pattern.sub(lambda m: m.group(1) + version, text))
     assert current(root) == version
     return True
 
@@ -70,7 +93,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.version is None:
             print(current(args.root))
         elif bump(args.version, args.root):
-            print(f"Opgehoogd naar {args.version.strip()}: {VERSION_FILE} en {AUTH_FILE}")
+            print(f"Opgehoogd naar {args.version.strip()}: {VERSION_FILE}, {AUTH_FILE} en de docs")
         else:
             print(f"{args.version.strip()} is al de geteste versie")
     except (Fout, OSError) as e:
