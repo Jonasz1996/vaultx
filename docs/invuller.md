@@ -348,9 +348,13 @@ het popupvenster, dan verdwijnt de vraag uit de pagina, en omgekeerd.
 - Uit te zetten in *Instellingen > Invullen* > *Die vragen ook in de pagina zelf tonen* (instelling
   `askInPage`, ook als beheerdersbeleid). Staat de vraag om op te slaan of bij te werken zelf uit,
   dan komt ze ook niet in de pagina. Los van *Meldingen in de pagina tonen* (standaard uit).
-- Zet de wachtwoordmanager van de browser zelf uit (Chrome/Edge: *Instellingen > Automatisch
-  invullen > Wachtwoorden*, Firefox: *Instellingen > Privacy > Aanmeldingen en wachtwoorden*),
-  anders vragen ze allebei.
+- Zet de wachtwoordmanager van de browser zelf uit, anders vragen ze allebei:
+  - **Edge**: *Instellingen en meer* (⋯) > *Wachtwoorden* > **Vragen om wachtwoorden en passkeys op
+    te slaan** uit (Engels: *Ask to save passwords and passkeys*).
+  - **Chrome**: `chrome://password-manager/settings` (*Google Wachtwoordmanager* > *Instellingen*) >
+    aanbieden om wachtwoorden op te slaan uit.
+  - **Firefox**: `about:preferences#privacy` (*Privacy en beveiliging*) > het vinkje om wachtwoorden
+    op te slaan uit.
 
 Hoe het werkt: de content script meldt een verstuurde login aan de achtergrond (zoals sinds 0.7.0).
 Na het laden van de volgende pagina vraagt het hoofdframe of er iets te vragen is, en zegt erbij of
