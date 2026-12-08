@@ -37,12 +37,15 @@ test("wachtzin: EFF-woorden, scheidingsteken, hoofdletter en één cijfer", () =
   const parts = p.split(".");
   assert.equal(parts.length, 6);
   for (const w of parts) assert.ok(words.has(w), w);
-  const q = G.passphrase({});
-  const qp = q.split("-");
+  // Standaard "-", maar de EFF-lijst heeft vier woorden met een koppelteken (felt-tip, t-shirt, yo-yo,
+  // drop-down): tel daarom met een ander scheidingsteken.
+  assert.equal(G.normalize({}).passphrase.separator, "-");
+  const q = G.passphrase({ separator: "_" });
+  const qp = q.split("_");
   assert.equal(qp.length, 5);
   assert.ok(qp.every((w) => /^[A-Z]/.test(w)), q);
   assert.equal(qp.filter((w) => /\d$/.test(w)).length, 1, q);
-  assert.equal(G.passphrase({ words: 1 }).split("-").length, 3);
+  assert.equal(G.passphrase({ words: 1, separator: "_" }).split("_").length, 3);
   assert.equal(G.passphrase({ separator: "+++++" }).split("+++").length, 5);
 });
 

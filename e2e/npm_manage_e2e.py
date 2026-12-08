@@ -333,7 +333,12 @@ def main() -> None:
             rows = admin.get(mbase).raise_for_status().json()["proxy_host"]
             return next(r for r in rows if r["id"] == host_id)["hardening"]
 
-        assert hardening_of(secure_id) == {"missing": ["hsts_enabled"], "skip": False, "no_cert": False}
+        assert hardening_of(secure_id) == {
+            "missing": ["hsts_enabled"],
+            "skip": False,
+            "no_cert": False,
+            "forward_auth": False,
+        }
         plain = hardening_of(app_id)
         assert plain["no_cert"] and "hsts_enabled" not in plain["missing"], plain
         ch = do("proxy_host", "update", secure_id, {"hsts_enabled": True})
