@@ -9,6 +9,7 @@ from app.api.v1 import (
     authentik,
     authentik_events,
     authentik_groups,
+    authentik_mfa,
     browser_extensions,
     catalog,
     config_exports,
@@ -81,6 +82,7 @@ api_router.include_router(access_overview.router, dependencies=[Depends(_plugins
 api_router.include_router(access_overview.my_router, dependencies=[Depends(_plugins.require("authentik"))])
 api_router.include_router(access_requests.router, dependencies=[Depends(_plugins.require("authentik"))])
 api_router.include_router(authentik_events.router, dependencies=[Depends(_plugins.require("authentik"))])
+api_router.include_router(authentik_mfa.router, dependencies=[Depends(_plugins.require("authentik"))])
 api_router.include_router(header_login.router, dependencies=[Depends(_plugins.require("npm"))])
 api_router.include_router(audit.router)
 api_router.include_router(stats.router, dependencies=[Depends(_plugins.require("dashboard-api"))])

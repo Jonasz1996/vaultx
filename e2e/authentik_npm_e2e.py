@@ -32,6 +32,7 @@ en de Authentik-server bereiken op --outpost-url. Zie e2e/README.md.
 from __future__ import annotations
 
 import argparse
+import asyncio
 import json
 import os
 import subprocess
@@ -171,6 +172,15 @@ class Authentik:
             if p["assigned_application_slug"]:
                 self.c.delete(f"/core/applications/{p['assigned_application_slug']}/")
             self.c.delete(f"/providers/proxy/{p['pk']}/")
+
+
+async def mfa_overview(url: str, token: str) -> dict:
+    """Backlog 200 rechtstreeks tegen Authentik, met een ander token dan dat van de backend."""
+    from app.services.authentik_client import AuthentikClient
+    from app.services.authentik_mfa import collect
+
+    async with AuthentikClient(url, token) as client:
+        return await collect(client, url)
 
 
 def seed(npm: httpx.Client, app_host: str, app_port: int) -> dict[str, int]:
@@ -344,6 +354,26 @@ def main() -> None:
         outposts = admin.get(f"/api/v1/organizations/{org_id}/authentik/outposts").raise_for_status().json()
         assert outposts["configured"] and not outposts.get("error"), outposts
         assert embedded["pk"] in [o["pk"] for o in outposts["outposts"]], outposts
+
+        step("Tweede factor (backlog 200): zonder leesrecht op toestellen zegt VaultX welk recht ontbreekt")
+        # Het serviceaccount heeft enkel PERMISSIONS: echte Authentik geeft dan 403 op de beheerlijsten
+        # van toestellen en gebruikers (en geen lege lijst waardoor iedereen zonder MFA zou lijken).
+        mfa = admin.get("/api/v1/authentik-mfa").raise_for_status().json()
+        assert mfa["authentik"] and not mfa["without"] and mfa["checked"] == 0, mfa
+        for right in (
+            "authentik_core.view_user",
+            "authentik_stages_authenticator_totp.view_totpdevice",
+            "authentik_stages_authenticator_webauthn.view_webauthndevice",
+            "authentik_stages_authenticator_static.view_staticdevice",
+        ):
+            assert right in mfa["missing_rights"], mfa
+        # Met het beheertoken (superuser): de lijst, akadmin zonder MFA, serviceaccounts niet.
+        full = asyncio.run(mfa_overview(args.authentik, args.authentik_token))
+        assert not full.get("missing_rights") and full["checked"] >= 3, full
+        names = {u["username"]: u for u in full["without"]}
+        assert names.get("akadmin", {}).get("is_superuser"), full
+        assert "alice-ak-e2e" in names and "vaultx-ak-e2e" not in names, full
+        assert names["akadmin"]["link"].endswith(f"/if/admin/#/identity/users/{names['akadmin']['pk']}"), full
         conn = admin.post(
             f"/api/v1/organizations/{org_id}/npm-connections",
             json={

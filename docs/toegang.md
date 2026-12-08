@@ -36,6 +36,35 @@ van een policy, `·` = geen toegang.
 Enkel instantie- en organisatiebeheerders zien de pagina. Ligt Authentik plat, dan toont ze enkel
 wat NPM weet.
 
+## Wie heeft geen tweede factor?
+
+Instantiebeheerders zien bovenaan de kaart **Tweede factor in Authentik**: de actieve
+Authentik-gebruikers zonder tweede factor, de beheerders (superusers) eerst, met een link naar de
+gebruiker in Authentik. Er verandert niets.
+
+- Telt als tweede factor: een bevestigd toestel voor TOTP, WebAuthn (ook passkeys), Duo, sms of e-mail.
+- Telt niet: enkel herstelcodes, een toestel waarvan de inschrijving niet afgemaakt is, en het
+  vertrouwen in een toestel (Google Device Trust). De kaart zegt per persoon waarom.
+- Serviceaccounts (ook die van een outpost) staan er niet in; uitgeschakelde gebruikers ook niet.
+- Een tweede factor verplichten doe je in Authentik: in de MFA-stap (*Authenticator Validation*) van de
+  aanmeldflow zet je *Not configured action* op *Force the user to configure an authenticator*.
+
+Rechten van het VaultX-serviceaccount (een token van een beheerder mag alles):
+
+```
+authentik_core.view_user
+authentik_stages_authenticator_totp.view_totpdevice
+authentik_stages_authenticator_webauthn.view_webauthndevice
+authentik_stages_authenticator_duo.view_duodevice
+authentik_stages_authenticator_sms.view_smsdevice
+authentik_stages_authenticator_email.view_emaildevice
+authentik_stages_authenticator_static.view_staticdevice
+```
+
+Zonder die rechten laat Authentik toestellen stil weg uit de lijst, en zou iedereen zonder tweede
+factor lijken. VaultX kijkt daarom eerst na welke lijsten het token mag lezen en toont dan geen lijst,
+maar de rechten die ontbreken. API: `GET /api/v1/authentik-mfa` (enkel instantiebeheerders).
+
 ## Mijn apps (voor elke gebruiker)
 
 **Mijn apps** in het menu is de startpagina per gebruiker. Ze gebruikt dezelfde

@@ -25,7 +25,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
      ontbreekt, vinkjes per host en één voorbeeld voor allemaal, daarna toepassen met de bestaande controle,
      terugzetten en het journaal. Een host die bewust zo staat, markeer je (`# vaultx.hardening = nee`). HSTS
      enkel met uitleg over http op het LAN.
-200. [ ] **Authentik: wie heeft geen tweede factor?** (op *Toegang*): de actieve Authentik-gebruikers zonder
+200. [x] (#326) **Authentik: wie heeft geen tweede factor?** (op *Toegang*): de actieve Authentik-gebruikers zonder
      TOTP, WebAuthn of ander MFA-toestel, eerst de beheerders, met een link naar de gebruiker in Authentik.
      Alleen lezen. Mist de token het recht om toestellen te lezen, dan zegt VaultX welk recht.
 201. [ ] **Authentik: opruimlijst** (op *SSO-migratie*): applicaties waarvan de host niet meer in NPM staat,

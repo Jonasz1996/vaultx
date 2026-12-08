@@ -60,7 +60,7 @@ Alle handleidingen: [docs/README.md](docs/README.md). Nieuw? Begin met
 - Inloggen via een header (`Remote-User`, `X-WEBAUTH-USER`, ...) op hosts achter Authentik, met weigering van dezelfde header van buitenaf ([docs/header-login.md](docs/header-login.md))
 - Bewaking: bereikbaarheid per proxy host en Authentik-bescherming die buiten VaultX verdween, op het dashboard ([docs/bewaking.md](docs/bewaking.md)); certificaten die binnen 14 dagen verlopen; mislukte logins en geweigerde toegang uit Authentik
 - Teams naar Authentik: groepen `vaultx:<org>/<team>` aanmaken en vullen vanuit VaultX ([docs/teams-authentik.md](docs/teams-authentik.md))
-- *Toegang*: matrix "wie kan waar in" uit de Authentik-bindings en NPM ([docs/toegang.md](docs/toegang.md))
+- *Toegang*: matrix "wie kan waar in" uit de Authentik-bindings en NPM , en wie in Authentik geen tweede factor heeft (beheerders eerst) ([docs/toegang.md](docs/toegang.md))
 - SSO per app terugdraaien (dry-run, dan Authentik- of NPM-kant weg), en een runbook voor als Authentik plat ligt ([docs/runbook-authentik-plat.md](docs/runbook-authentik-plat.md))
 
 **NPM volledig beheren**

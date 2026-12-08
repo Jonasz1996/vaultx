@@ -152,6 +152,29 @@ class AuthentikClient:
             raise AuthentikError("Onverwacht antwoord van Authentik op /events/events/")
         return [r for r in data["results"] if isinstance(r, dict)]
 
+    # ------------------------------------------------------------ MFA-toestellen (backlog 200)
+
+    async def user_devices(self, user_pk: int) -> list[dict[str, Any]]:
+        """Alle MFA-toestellen van één gebruiker. Toestellen van een soort waarvoor het token geen
+        leesrecht heeft, laat Authentik stil weg (geen 403): kijk dat eerst na met ``can_list``."""
+        data = await self._request("GET", "/authenticators/admin/all/", params={"user": user_pk})
+        if not isinstance(data, list):
+            raise AuthentikError("Onverwacht antwoord van Authentik op /authenticators/admin/all/")
+        return [d for d in data if isinstance(d, dict)]
+
+    async def can_list(self, path: str) -> bool | None:
+        """Mag het token deze beheerlijst lezen? ``False`` bij 403 (Authentik weigert een lijst als je
+        geen enkel object mag zien), ``None`` als het pad in deze versie niet bestaat (404)."""
+        try:
+            await self._request("GET", path, params={"page_size": 1})
+        except AuthentikError as exc:
+            if exc.status == 403:
+                return False
+            if exc.status == 404:
+                return None
+            raise
+        return True
+
     # ------------------------------------------------------------ outposts
 
     async def outposts(self) -> list[dict[str, Any]]:
