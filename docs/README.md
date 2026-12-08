@@ -24,7 +24,7 @@ Nieuw? Begin met [aan-de-slag.md](aan-de-slag.md). Wat elke versie bracht: [../C
 |-------------|----------|
 | [authentik.md](authentik.md) | Authentik koppelen (OIDC) en de kluis openen met Authentik |
 | [integraties.md](integraties.md) | Authentik-API, ntfy en HIBP instellen in VaultX zelf (zonder env-bestand) |
-| [ntfy.md](ntfy.md) | Meldingen naar je gsm via ntfy: wat VaultX meldt, prioriteiten, ontdubbelen, Opgelost |
+| [ntfy.md](ntfy.md) | Meldingen naar je gsm via ntfy: wat VaultX meldt en wat ClusterForge, probleem-ID, prioriteitentabel, Opgelost |
 | [verloopoverzicht.md](verloopoverzicht.md) | Alles wat verloopt (certificaten, tokens, API-sleutels, kluisitems) en herinneringen via ntfy |
 | [accounts.md](accounts.md) | Gewone accounts met een VaultX-wachtwoord, accountherstel |
 | [lan-login.md](lan-login.md) | Van buitenaf enkel Authentik, wachtwoord- en LDAP-login op het LAN |

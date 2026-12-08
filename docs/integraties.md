@@ -7,7 +7,7 @@ in de webinterface, zonder env-bestand en zonder ClusterForge. Menu links: **Int
 | Groep | Instellingen | Env-variabele (fallback) |
 |-------|--------------|--------------------------|
 | Authentik-API | URL, API-token, publieke URL, TLS controleren | `VAULTX_AUTHENTIK_API_URL`, `VAULTX_AUTHENTIK_API_TOKEN`, `VAULTX_AUTHENTIK_PUBLIC_URL`, `VAULTX_AUTHENTIK_VERIFY_TLS` |
-| Meldingen (ntfy) | server, access token, topic, minimale prioriteit | `NTFY_URL`, `NTFY_TOKEN`, `NTFY_TOPIC` (of `VAULTX_NTFY_*`), `VAULTX_NTFY_MIN_PRIORITY`; zie [ntfy.md](ntfy.md) |
+| Meldingen (ntfy) | server, access token, topic, minimale prioriteit, ook infra melden | `NTFY_URL`, `NTFY_TOKEN`, `NTFY_TOPIC` (of `VAULTX_NTFY_*`), `VAULTX_NTFY_MIN_PRIORITY`, `VAULTX_NTFY_INFRA`; zie [ntfy.md](ntfy.md) |
 | Have I Been Pwned | gelekte wachtwoorden opzoeken aan/uit | `VAULTX_HIBP_ENABLED` |
 
 **Nginx Proxy Manager** staat ook op deze pagina: de bestaande koppelingen met hun status en een

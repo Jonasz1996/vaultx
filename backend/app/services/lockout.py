@@ -60,7 +60,7 @@ def _notify(table: str, pk: Any, max_failed: int, lockout_minutes: int) -> None:
         f"Na {max_failed} foute pogingen na elkaar is "
         + ("een kluis" if vault else "een VaultX-account")
         + f" {lockout_minutes} minuten vergrendeld. Was jij het niet? Kijk in de auditlog vanwaar het kwam.",
-        priority=ntfy.HIGH,
+        priority=ntfy.WAARSCHUWING,
         tags=("lock",),
         click="/audit?outcome=failure",
     )

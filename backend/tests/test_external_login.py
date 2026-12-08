@@ -55,7 +55,7 @@ async def test_outside_password_login_needs_second_step_and_alerts(admin, make_c
     assert (await out.get("/api/v1/me")).json()["username"] == "carol"
     # ntfy (plugin): wel wat er gebeurde, nooit wie, vanwaar of welke browser (staat in de auditlog).
     [msg] = ntfy_box.sent
-    assert msg["title"] == "Login zonder Authentik van buitenaf" and msg["priority"] == 4
+    assert msg["title"] == "Login zonder Authentik van buitenaf" and msg["priority"] == 3
     assert "wachtwoord + code" in msg["message"]
     assert msg["click"] == f"{OUTSIDE}/audit?action=auth.login"
     raw = json.dumps(msg)
@@ -95,7 +95,7 @@ async def test_ip_limit_outside(admin, make_client, monkeypatch, ntfy_box):
     # Eén ntfy-melding (ontdubbeld), zonder IP-adres of accountnamen.
     await ntfy_box.drain()
     [msg] = ntfy_box.sent
-    assert msg["title"] == "Aanmeldpogingen van buitenaf geblokkeerd" and msg["priority"] == 4
+    assert msg["title"] == "Aanmeldpogingen van buitenaf geblokkeerd" and msg["priority"] == 3
     assert "carol" not in msg["message"] and "127.0.0.1" not in msg["message"]
     # Thuis telt die limiet niet.
     assert (await pw_login(await make_client(LAN), "dave")).status_code == 200

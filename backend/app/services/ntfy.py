@@ -11,8 +11,15 @@ Regels uit de ntfy-handleiding (8/12), voor elke melding:
   en nooit een request of achtergrondtaak laten falen op een melding (:func:`event`,
   :func:`problem` en :func:`resolved` gooien nooit). Wat niet weg kon, gaat in een wachtrij
   (``ntfy_outbox``) en wordt later opnieuw geprobeerd, hoogstens een dag lang;
-- **prioriteit**: 5 dringend (dienst plat, dataverlies, beveiliging), 4 hoog (vandaag bekijken),
-  3 standaard (info), 2 en 1 laag. Lager dan de ingestelde minimale prioriteit gaat niet weg;
+- **prioriteit**: de vaste tabel van het centrale meldingsysteem (8/12), voor alle apps dezelfde:
+  5 dienst plat/dataverlies, 4 degraded/back-up mislukt, 3 waarschuwing, 2 info, 1 gelukt/ruis.
+  Lager dan de ingestelde minimale prioriteit gaat niet weg;
+- **probleem-ID**: elke melding draagt een vaste ID (ntfy ``sequence_id``, ``vaultx-...``); *Opgelost*
+  heeft dezelfde ID, zodat de gsm en het centrale overzicht in media de melding vervangen of sluiten.
+  Herhalingen krijgen dezelfde ID (gebundeld) en tellen mee in de volgende melding;
+- **rolverdeling**: VaultX meldt enkel eigen functionele zaken. Infra (dienst up/down, back-ups,
+  certificaten van hosts, LDAP-outpost) meldt ClusterForge; dat staat in VaultX uit, tenzij
+  ``VAULTX_NTFY_INFRA`` aan staat (VaultX zonder ClusterForge, standalone);
 - **geen ruis**: dezelfde melding (dezelfde ``key``) hoogstens één keer per uur, over alle nodes
   heen (``ntfy_states``). Een probleem meldt VaultX één keer (en opnieuw als het erger wordt) en
   daarna één keer *Opgelost*;
@@ -21,9 +28,9 @@ Regels uit de ntfy-handleiding (8/12), voor elke melding:
   ntfy en gaan via de gsm. De aanroepers zetten er enkel soort, aantallen en namen van apps of
   toestellen in; :func:`scrub` haalt e-mailadressen en tokens er voor de zekerheid nog uit.
 
-De achtergrondtaak (:func:`run_scheduler`) probeert de wachtrij opnieuw en meldt wat op het
-dashboard als waarschuwing staat (LDAP-outpost, apps zonder Authentik, certificaten, sync met
-media, config-export, ...) als probleem, met *Opgelost* zodra het weg is.
+De achtergrondtaak (:func:`run_scheduler`) probeert de wachtrij opnieuw en meldt de functionele
+waarschuwingen van het dashboard (apps zonder Authentik, toegangsaanvragen, sync met media) als
+probleem, met *Opgelost* zodra het weg is.
 """
 
 from __future__ import annotations
@@ -51,8 +58,20 @@ DEFAULT_URL = "http://192.168.109.10"
 DEFAULT_TOPIC = "vaultx"
 TIMEOUT = 5.0
 REPEAT = timedelta(hours=1)
-URGENT, HIGH, DEFAULT, LOW, MIN = 5, 4, 3, 2, 1
-PRIORITY_LABELS = {1: "min", 2: "laag", 3: "standaard", 4: "hoog", 5: "dringend"}
+# De vaste prioriteitentabel van het centrale meldingsysteem (8/12), voor alle apps dezelfde.
+PLAT, DEGRADED, WAARSCHUWING, INFO, GELUKT = 5, 4, 3, 2, 1
+URGENT, HIGH, DEFAULT, LOW, MIN = PLAT, DEGRADED, WAARSCHUWING, INFO, GELUKT  # oude namen
+PRIORITY_LABELS = {
+    1: "gelukt/ruis",
+    2: "info",
+    3: "waarschuwing",
+    4: "degraded/back-up mislukt",
+    5: "dienst plat/dataverlies",
+}
+# Opgelost: zichtbaar maar zonder geluid (ntfy 2), ook onder de minimale prioriteit.
+RESOLVED_PRIORITY = INFO
+ID_PREFIX = "vaultx"
+HANDOVER = "VaultX meldt dit niet meer: dit is infra, dat meldt ClusterForge."
 TOPIC_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
 # Wachtrij: zolang na de vorige poging opnieuw proberen (daarna telkens het laatste), opgeven na een dag.
@@ -164,6 +183,7 @@ class Message:
     priority: int = DEFAULT
     tags: tuple[str, ...] = ()
     click: str | None = None
+    id: str | None = None  # probleem-ID (ntfy sequence_id)
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -172,6 +192,7 @@ class Message:
             "priority": self.priority,
             "tags": list(self.tags),
             "click": self.click,
+            "id": self.id,
         }
 
     @classmethod
@@ -182,7 +203,31 @@ class Message:
             int(data.get("priority") or DEFAULT),
             tuple(str(t) for t in data.get("tags") or ()),
             data.get("click"),
+            data.get("id"),
         )
+
+
+_ID_CHARS = re.compile(r"[^A-Za-z0-9_-]+")
+
+
+def _slug(part: str) -> str:
+    return _ID_CHARS.sub("-", part).strip("-").lower()
+
+
+def problem_id(key: str, *, bundle: bool = False) -> str:
+    """Vaste probleem-ID voor ``key``: ``vaultx-<soort>-<hash>``, geldig als ntfy ``sequence_id``
+    (letters, cijfers, - en _, hoogstens 64). Dezelfde key geeft altijd dezelfde ID, ook na een
+    herstart of op een andere node; *Opgelost* gebruikt hem ook. Zonder persoonsgegevens: enkel de
+    soort is leesbaar. ``bundle``: één ID per soort (gebeurtenissen: herhalingen vanaf andere adressen
+    of toestellen vervangen elkaar op de gsm in plaats van op te stapelen)."""
+    parts = key.split(":")
+    kind = parts[0]
+    if kind == "dashboard" and len(parts) > 1:
+        kind = f"{parts[0]}-{parts[1]}"
+    kind = _slug(kind)[:32] or "melding"
+    if bundle:
+        return f"{ID_PREFIX}-{kind}"
+    return f"{ID_PREFIX}-{kind}-{hashed(key)[:12]}"
 
 
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
@@ -218,6 +263,8 @@ def _payload(settings: Settings, t: Target, msg: Message) -> dict[str, Any]:
         "message": scrub(msg.text)[:4000],
         "priority": min(URGENT, max(MIN, int(msg.priority))),
     }
+    if msg.id:
+        body["sequence_id"] = msg.id  # ntfy >= 2.16: vervangt/sluit de melding met dezelfde ID
     if msg.tags:
         body["tags"] = [str(tag)[:40] for tag in msg.tags[:5]]
     link = click_url(settings, msg.click)
@@ -331,7 +378,8 @@ async def event(
     click: str | None = None,
 ) -> bool:
     """Een gebeurtenis (login van buitenaf, nieuw toestel, account vergrendeld). Dezelfde ``key``
-    hoogstens één keer per uur; de volgende melding zegt hoe vaak het intussen nog gebeurde.
+    hoogstens één keer per uur; de volgende melding zegt hoe vaak het intussen nog gebeurde. De
+    probleem-ID is er één per soort (gebundeld), zodat herhalingen elkaar vervangen.
     True als de melding weg is. Gooit nooit."""
     try:
         if not wanted(settings, priority):
@@ -350,7 +398,8 @@ async def event(
             return False
         if extra:
             text += f"\nSinds de vorige melding gebeurde dit nog {extra}×."
-        return await _deliver(settings, Message(title, text, priority, tags, click))
+        pid = problem_id(key, bundle=True)
+        return await _deliver(settings, Message(title, text, priority, (*tags, "melding"), click, pid))
     except Exception as exc:  # noqa: BLE001 - nooit falen op een melding
         log.warning("ntfy-melding '%s' overgeslagen: %s", title[:80], type(exc).__name__)
         return False
@@ -392,7 +441,9 @@ async def problem(
         found = await _with_state(key, decide)
         if found is None:
             return False
-        return await _deliver(settings, Message(title, text, priority, tags, found[0]))
+        pid = problem_id(key)
+        text = f"{text}\nProbleem-ID: {pid}"
+        return await _deliver(settings, Message(title, text, priority, (*tags, "probleem"), found[0], pid))
     except Exception as exc:  # noqa: BLE001
         log.warning("ntfy-melding '%s' overgeslagen: %s", title[:80], type(exc).__name__)
         return False
@@ -419,13 +470,15 @@ async def resolved(
         found = await _with_state(key, decide, create=False)
         if found is None:
             return False
-        title, priority, old_click = found
+        title, _priority, old_click = found
+        pid = problem_id(key)
         msg = Message(
             f"Opgelost: {title}",
-            text or "Het probleem is weg.",
-            min(DEFAULT, priority),
-            ("white_check_mark",),
+            f"{text or 'Het probleem is weg.'}\nProbleem-ID: {pid}",
+            RESOLVED_PRIORITY,
+            ("white_check_mark", "opgelost"),
             click or old_click,
+            pid,
         )
         return await _deliver(settings, msg)
     except Exception as exc:  # noqa: BLE001
@@ -531,7 +584,12 @@ def _delayed(msg: Message, created_at: datetime, now: datetime) -> Message:
         return msg
     when = created_at.astimezone().strftime("%d/%m %H:%M")
     return Message(
-        msg.title, f"{msg.text}\n(Vertraagd: eigenlijk van {when}.)", msg.priority, msg.tags, msg.click
+        msg.title,
+        f"{msg.text}\n(Vertraagd: eigenlijk van {when}.)",
+        msg.priority,
+        msg.tags,
+        msg.click,
+        msg.id,
     )
 
 
@@ -600,19 +658,35 @@ WATCH_EVERY = 5 * 60
 WATCH_LOCK_KEY = 7_302_450  # pg_try_advisory_xact_lock: één node tegelijk
 
 # Soort waarschuwing (DashboardWarning.kind) -> plugin waar ze bij hoort, titel, prioriteit.
+# Enkel wat VaultX zelf doet (Authentik voor apps zetten via NPM, toegangsaanvragen, sync met media).
 KINDS: dict[str, tuple[str | None, str, int]] = {
-    "ldap_outpost": ("ldap", "LDAP-outpost antwoordt niet", HIGH),
-    "host_drift": ("npm", "App niet meer achter Authentik", URGENT),
-    "host_unprotected": ("npm", "App bereikbaar zonder Authentik", URGENT),
-    "certificate_expiring": ("npm", "Certificaat verloopt", HIGH),
-    "access_request": ("authentik", "Toegangsaanvraag wacht", DEFAULT),
-    "media_sync": ("media-sync", "Sync met media: let op", HIGH),
-    "config_export": ("config-backup", "Nachtelijke config-export mislukt", HIGH),
+    "host_drift": ("npm", "App niet meer achter Authentik", DEGRADED),
+    "host_unprotected": ("npm", "App bereikbaar zonder Authentik", DEGRADED),
+    "access_request": ("authentik", "Toegangsaanvraag wacht", WAARSCHUWING),
+    "media_sync": ("media-sync", "Sync met media: let op", DEGRADED),
+    # Infra: meldt ClusterForge (rolverdeling 8/12). Enkel met VAULTX_NTFY_INFRA (zonder ClusterForge).
+    "ldap_outpost": ("ldap", "LDAP-outpost antwoordt niet", DEGRADED),
+    "certificate_expiring": ("npm", "Certificaat verloopt", WAARSCHUWING),
+    "config_export": ("config-backup", "Nachtelijke config-export mislukt", DEGRADED),
 }
-OTHER_HOST = ("npm", "App niet bereikbaar", HIGH)  # host_error, host_unreachable, ...
+OTHER_HOST = ("npm", "App niet bereikbaar", DEGRADED)  # host_error, host_unreachable, ...
+# Infra-meldingen: dienst up/down, back-ups, certificaten van hosts, de LDAP-outpost. Die meldt
+# ClusterForge naar het kanaal van de app; VaultX dupliceert ze niet.
+INFRA_KINDS = frozenset({"ldap_outpost", "certificate_expiring", "config_export"})
+FUNCTIONAL_HOST_KINDS = frozenset({"host_drift", "host_unprotected"})
 # Die meldt de dagelijkse controle van de SSO-plugins zelf, per toestel (en certificate_expiring het
 # verloopoverzicht, als die plugin aan staat).
 SKIP_KINDS = frozenset({"sso_plugins"})
+
+
+def infra_on(settings: Settings) -> bool:
+    """Meldt VaultX ook infra (enkel zonder ClusterForge, VAULTX_NTFY_INFRA / Integraties)?"""
+    return bool(getattr(settings, "ntfy_infra", False))
+
+
+def is_infra(kind: str) -> bool:
+    """Dashboardwaarschuwing die bij ClusterForge hoort (dienst plat, certificaat, back-up, outpost)."""
+    return kind in INFRA_KINDS or (kind.startswith("host_") and kind not in FUNCTIONAL_HOST_KINDS)
 
 
 def dashboard_key(kind: str, ref: object) -> str:
@@ -649,9 +723,10 @@ async def watch_round(settings: Settings) -> dict[str, int]:
         skipped = set(SKIP_KINDS)
         if plugins.is_enabled("verloopoverzicht", settings):
             skipped.add("certificate_expiring")  # dat meldt het verloopoverzicht, met 30/7/1 dagen
+        infra = infra_on(settings)
         current: dict[str, tuple[str, str, int, str | None]] = {}
         for w in warnings:
-            if w.kind in skipped:
+            if w.kind in skipped or (not infra and is_infra(w.kind)):
                 continue
             plugin, title, priority = KINDS.get(w.kind) or (
                 OTHER_HOST if w.kind.startswith("host_") else (None, "Let op", DEFAULT)
@@ -665,9 +740,12 @@ async def watch_round(settings: Settings) -> dict[str, int]:
             if await problem(settings, key, title, message, priority=priority, click=link or "/"):
                 opened += 1
         for key in sorted(open_keys - current.keys()):
-            if key.split(":")[1] in skipped:
+            kind = key.split(":")[1]
+            if kind in skipped:
                 continue  # een ander meldt dit nu: niet als opgelost melden
-            if await resolved(settings, key):
+            # Infra die nog openstond van voor de rolverdeling: één keer sluiten, met wie het nu meldt.
+            text = HANDOVER if not infra and is_infra(kind) else None
+            if await resolved(settings, key, text):
                 closed += 1
         await db.commit()
     return {"warnings": len(current), "sent": opened, "resolved": closed}

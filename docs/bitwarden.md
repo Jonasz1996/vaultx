@@ -149,7 +149,7 @@ In de webkluis staat links onder **Gezondheid**:
 - Een item waarvan je het wachtwoord na de controle wijzigt of dat in de prullenbak staat, telt
   meteen niet meer mee; de volgende controle ruimt het ook bij de server op.
 - **Melding**: vindt een controle een item dat de vorige keer nog niet gelekt was, dan stuurt
-  VaultX *Gelekt wachtwoord in je kluis* via ntfy (prioriteit 4, enkel het aantal, geen namen),
+  VaultX *Gelekt wachtwoord in je kluis* via ntfy (prioriteit 3, enkel het aantal, geen namen),
   en *Opgelost* als er geen gelekte wachtwoorden meer zijn. Enkel voor de kluis van een
   instantiebeheerder, zoals de andere meldingen over je eigen kluis
   ([ntfy.md](ntfy.md)).

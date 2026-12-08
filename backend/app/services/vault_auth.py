@@ -533,7 +533,7 @@ class VaultAuthService:
                 f"Een nieuw toestel ({device_type_name(device_type)}) meldde zich aan bij een kluis. Was "
                 "jij dit niet? Trek het in bij Mijn kluis > Apps, apparaten en beveiliging en wijzig je "
                 "master password.",
-                priority=ntfy.HIGH,
+                priority=ntfy.WAARSCHUWING,
                 tags=("iphone",),
                 click="/vault/settings",
             )

@@ -754,7 +754,7 @@ async def scheduled_round(settings: Settings) -> list[dict[str, Any]] | None:
                 f"SSO-plugin werkt niet: {name}",
                 f"{name} ({host}): {error or 'onbekende fout'}\n"
                 "De gewone login van het toestel blijft werken.",
-                priority=ntfy.HIGH,
+                priority=ntfy.DEGRADED,
                 click="/sso/plugins",
             )
         else:
@@ -767,7 +767,7 @@ async def scheduled_round(settings: Settings) -> list[dict[str, Any]] | None:
                 f"sso-plugin-versie:{target_id}:{newer}",
                 "Nieuwe versie van een SSO-plugin",
                 f"{name} ({host}): versie {newer} is klaar om uit te rollen (SSO > SSO-plugins).",
-                priority=ntfy.DEFAULT,
+                priority=ntfy.INFO,
                 tags=("arrow_up",),
                 click="/sso/plugins",
             )

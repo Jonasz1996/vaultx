@@ -180,7 +180,7 @@ async def test_failed_scheduled_push_warns_everywhere(admin, media, monkeypatch)
     sent: list[tuple[str, str]] = []
 
     async def fake_problem(settings, key, title, message, **kw):
-        assert key == ntfy.MEDIA_KEY and kw["priority"] == ntfy.HIGH
+        assert key == ntfy.MEDIA_KEY and kw["priority"] == ntfy.DEGRADED
         sent.append((title, message))
         return True
 

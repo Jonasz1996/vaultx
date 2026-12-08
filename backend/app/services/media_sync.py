@@ -716,7 +716,7 @@ async def scheduled_round(settings: Settings) -> dict[str, Any] | None:
                 "Sync met media mislukt",
                 f"De geplande snapshot naar media lukte niet: {str(exc)[:300]}\n"
                 "Integraties > Sync met media toont de laatste poging.",
-                priority=ntfy.HIGH,
+                priority=ntfy.DEGRADED,
                 click="/instellingen/integraties",
             )
             raise

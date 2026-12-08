@@ -143,13 +143,15 @@ PLUGINS: tuple[Plugin, ...] = (
         "ntfy",
         "Meldingen (ntfy)",
         "Meldingen naar je gsm via ntfy (standaard de centrale ntfy van ClusterForge, topic vaultx): "
-        "logins van buitenaf, nieuwe toestellen, vergrendelde accounts, noodtoegang, back-ups en alles "
-        "wat op het dashboard als waarschuwing staat, met Opgelost als het weg is. Hoogstens één keer "
-        "per uur dezelfde melding, nooit geheimen of persoonsgegevens; ntfy plat vertraagt niets.",
+        "enkel eigen functionele meldingen (logins van buitenaf, nieuwe toestellen, vergrendelde accounts, "
+        "noodtoegang, gelekte wachtwoorden, sync met media, SSO-plugins, apps niet meer achter Authentik), "
+        "elk met een vaste probleem-ID en Opgelost met dezelfde ID; infra (dienst plat, back-ups, "
+        "certificaten) meldt ClusterForge. Vaste prioriteitentabel 1-5. Hoogstens één keer per uur "
+        "dezelfde melding, nooit geheimen of persoonsgegevens; ntfy plat vertraagt niets.",
         "integratie",
         integration_groups=("ntfy",),
         background=("meldingen opnieuw proberen en het dashboard bewaken",),
-        env=("ntfy_url", "ntfy_token", "ntfy_topic", "ntfy_min_priority"),
+        env=("ntfy_url", "ntfy_token", "ntfy_topic", "ntfy_min_priority", "ntfy_infra"),
     ),
     Plugin(
         "app-inventaris",
@@ -314,8 +316,8 @@ PLUGINS: tuple[Plugin, ...] = (
         "Verloopoverzicht",
         "Alles wat verloopt op één pagina: certificaten (NPM en Authentik), het Authentik-token van VaultX, "
         "API-sleutels en kluisitems met een vervaldatum (veld vx:verloopt of een kaart). Herinneringen 30, 7 "
-        "en 1 dag vooraf via ntfy, en Opgelost als het vernieuwd is. Van kluisitems kent de server enkel id "
-        "en datum.",
+        "en 1 dag vooraf via ntfy, en Opgelost als het vernieuwd is (certificaten meldt ClusterForge). Van "
+        "kluisitems kent de server enkel id en datum.",
         "beheer",
         pages=("/verloop",),
         background=("herinneringen over wat verloopt (elk uur)",),

@@ -120,9 +120,23 @@ FIELDS: tuple[FieldDef, ...] = (
         "ntfy",
         "Minimale prioriteit",
         "choice",
-        "Meldingen met een lagere prioriteit gaan niet weg. Dringend = dienst plat, dataverlies of "
-        "beveiliging; hoog = vandaag bekijken; standaard = info.",
-        options=((1, "1 min"), (2, "2 laag"), (3, "3 standaard"), (4, "4 hoog"), (5, "5 dringend")),
+        "Meldingen met een lagere prioriteit gaan niet weg. Vaste tabel voor alle apps: 5 dienst plat of "
+        "dataverlies, 4 degraded of back-up mislukt, 3 waarschuwing, 2 info, 1 gelukt/ruis.",
+        options=(
+            (1, "1 gelukt/ruis"),
+            (2, "2 info"),
+            (3, "3 waarschuwing"),
+            (4, "4 degraded/back-up mislukt"),
+            (5, "5 dienst plat/dataverlies"),
+        ),
+    ),
+    FieldDef(
+        "ntfy_infra",
+        "ntfy",
+        "Ook infra melden (zonder ClusterForge)",
+        "bool",
+        "Uit (aanbevolen): dienst plat, back-ups, certificaten van hosts en de LDAP-outpost meldt "
+        "ClusterForge. Enkel aanzetten als VaultX zonder ClusterForge draait.",
     ),
     FieldDef(
         "hibp_enabled",

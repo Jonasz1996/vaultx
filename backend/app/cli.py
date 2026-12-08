@@ -645,6 +645,10 @@ async def backup_notify(findings) -> bool:  # type: ignore[no-untyped-def]
         async with get_sessionmaker()() as db:
             await integrations.load(db, settings)
             await plugins.load(db)
+        if not ntfy.infra_on(settings):
+            # Back-ups zijn infra: die meldt ClusterForge (rolverdeling 8/12). Stond er nog een
+            # probleem open van vroeger, dan één keer sluiten.
+            return await ntfy.resolved(settings, ntfy.BACKUP_KEY, ntfy.HANDOVER)
         failed = [f for f in findings if f.level == FAIL]
         if failed:
             return await ntfy.problem(
@@ -653,7 +657,7 @@ async def backup_notify(findings) -> bool:  # type: ignore[no-untyped-def]
                 "Back-up niet terug te zetten",
                 f"{failed[0].message}\nDe dagelijkse controle (verify-backup) van de nachtelijke dump "
                 "mislukte. Draai ze op de node opnieuw: python -m app.cli verify-backup <dump>.",
-                priority=ntfy.HIGH,
+                priority=ntfy.DEGRADED,
                 tags=("floppy_disk", "warning"),
                 click="/",
             )

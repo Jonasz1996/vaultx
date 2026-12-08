@@ -367,7 +367,8 @@ async def _ntfy(db: AsyncSession, settings: Settings) -> list[Finding]:
             "ntfy",
             OK,
             f"Meldingen naar topic {t.topic} op {t.base} ({'met' if t.token else 'zonder'} token, "
-            f"vanaf prioriteit {level})",
+            f"vanaf prioriteit {level}; infra: "
+            f"{'ook VaultX (VAULTX_NTFY_INFRA)' if ntfy.infra_on(settings) else 'ClusterForge'})",
         )
     ]
     # Een oude waarde in Integraties wint van wat ClusterForge zet: dat valt anders niet op.
