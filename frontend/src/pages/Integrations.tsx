@@ -78,8 +78,61 @@ const INTRO: Record<string, string> = {
   hibp: "",
 };
 
+interface MediaPush {
+  id: string;
+  size: number;
+}
+
+/** Staan URL, token en wachtzin van media er (zoals media_sync.configured)? */
+function mediaReady(groups: Group[]): boolean {
+  const g = groups.find((x) => x.id === "media");
+  const f = (key: string) => g?.fields.find((x) => x.key === key);
+  return Boolean(f("media_sync_url")?.value) && Boolean(f("media_sync_token")?.is_set) && Boolean(f("media_sync_passphrase")?.is_set);
+}
+
+const MEDIA_CARD_ID = "media-sync-status";
+
+function sizeText(bytes: number): string {
+  return bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} kB`;
+}
+
+/** Na Opslaan bij Sync met media: meteen een snapshot proberen en het resultaat hier tonen (de kaart
+ * "Snapshots op media" staat lager op de pagina). */
+function MediaFirstPush({ pending, data, error }: { pending: boolean; data?: MediaPush; error: unknown }) {
+  const show = () => document.getElementById(MEDIA_CARD_ID)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  const more = (
+    <button type="button" className="btn btn-ghost small" onClick={show}>
+      Status bekijken
+    </button>
+  );
+  if (pending) return <p className="small muted" role="status">Meteen een snapshot naar media sturen…</p>;
+  if (data)
+    return (
+      <div className="info-box small" role="status">
+        <Badge tone="good">gelukt</Badge> Snapshot <code>{data.id}</code> ({sizeText(data.size)}) staat op media. {more}
+      </div>
+    );
+  if (error)
+    return (
+      <div role="status">
+        <p className="small">
+          <Badge tone="warn">mislukt</Badge> De snapshot naar media lukte niet. Controleer URL, token en wachtzin, en
+          aan de kant van media de rechten op de map. {more}
+        </p>
+        <ErrorBox error={error} />
+      </div>
+    );
+  return null;
+}
+
 function GroupCard({ group }: { group: Group }) {
   const qc = useQueryClient();
+  const isMedia = group.id === "media";
+  const mediaOn = usePluginOn("media-sync");
+  const firstPush = useMutation({
+    mutationFn: () => api.post<MediaPush>("/api/v1/media-sync/push", {}),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ["media-sync"] }),
+  });
   const [draft, setDraft] = useState<Record<string, string | number | boolean>>(
     {},
   );
@@ -97,6 +150,12 @@ function GroupCard({ group }: { group: Group }) {
       qc.setQueryData(["integrations"], data);
       setDraft({});
       setResult(null);
+      if (isMedia) {
+        // De kaart "Snapshots op media" volgt meteen (bugfix 8/12), en met alles ingevuld meteen een poging.
+        void qc.invalidateQueries({ queryKey: ["media-sync"] });
+        if (mediaOn && mediaReady(data.groups)) firstPush.mutate();
+        else firstPush.reset();
+      }
     },
   });
   const test = useMutation({
@@ -226,6 +285,7 @@ function GroupCard({ group }: { group: Group }) {
           );
         })}
         <ErrorBox error={save.error ?? test.error} />
+        {isMedia && <MediaFirstPush pending={firstPush.isPending} data={firstPush.data} error={firstPush.error} />}
         {result && (
           <div className={result.ok ? "info-box small" : "error-box small"}>
             {result.message}
@@ -438,12 +498,7 @@ function MediaHealth({ h }: { h: NonNullable<MediaStatus["health"]> }) {
     ) : h.last_ok ? (
       <Badge tone="good">op tijd</Badge>
     ) : null;
-  const size =
-    h.size_bytes == null
-      ? null
-      : h.size_bytes >= 1024 * 1024
-        ? `${(h.size_bytes / 1024 / 1024).toFixed(1)} MB`
-        : `${Math.max(1, Math.round(h.size_bytes / 1024))} kB`;
+  const size = h.size_bytes == null ? null : sizeText(h.size_bytes);
   return (
     <div className="small">
       {badge} {age}
@@ -566,13 +621,14 @@ function MediaSyncCard() {
     retry: false,
   });
   const push = useMutation({
-    mutationFn: () => api.post<{ id: string; size: number }>("/api/v1/media-sync/push", {}),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ["media-sync"] }),
+    mutationFn: () => api.post<MediaPush>("/api/v1/media-sync/push", {}),
+    // Ook na een mislukte poging: de status toont dan de fout (VaultX bewaart ze).
+    onSettled: () => void qc.invalidateQueries({ queryKey: ["media-sync"] }),
   });
   if (q.error || !q.data) return null; // plugin uit of geen beheerder
   const s = q.data;
   return (
-    <Card title="Snapshots op media">
+    <Card id={MEDIA_CARD_ID} title="Snapshots op media">
       {!s.configured ? (
         <p className="muted small">Vul hierboven de URL, het token en de wachtzin in om snapshots naar media te sturen.</p>
       ) : (
@@ -599,6 +655,11 @@ function MediaSyncCard() {
             s.snapshots.length > 0 && <MediaRestore snapshots={s.snapshots} onDone={setRestored} />
           )}
           <ErrorBox error={push.error} />
+          {push.data && (
+            <p className="small" role="status">
+              <Badge tone="good">gelukt</Badge> Snapshot <code>{push.data.id}</code> ({sizeText(push.data.size)}) staat op media.
+            </p>
+          )}
           <div className="row">
             <button className="btn" disabled={push.isPending} onClick={() => push.mutate()}>
               {push.isPending ? "Bezig…" : "Nu naar media sturen"}

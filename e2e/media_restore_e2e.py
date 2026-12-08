@@ -1,7 +1,9 @@
 """Terugzetten vanuit media in Chromium (backlog 73).
 
-1. VaultX A: Jonas zet zijn kluis aan (master password), maakt een item en een notitie en stuurt
-   via *Integraties* > *Snapshots op media* > *Nu naar media sturen* een snapshot naar een nep-media.
+1. VaultX A: Jonas zet zijn kluis aan (master password), maakt een item en een notitie en vult bij
+   *Integraties* > *Sync met media* URL, token en wachtzin in. *Opslaan* stuurt meteen een snapshot
+   naar een nep-media en toont het resultaat zonder herladen (bugfix 8/12): eerst weigert media
+   (rechten op /data/vaultx, zoals in de media-testronde), daarna lukt het.
 2. De database wordt gewist (zoals een nieuwe, lege VaultX) en VaultX B start op dezelfde nep-media.
    Jonas logt in via Authentik (zijn gebruiker bestaat dus al: terugzetten hergebruikt hem),
    kiest de snapshot bij *Terugzetten in deze VaultX…* en typt TERUGZETTEN.
@@ -46,6 +48,7 @@ class FakeMedia:
     def __init__(self) -> None:
         self.snapshots: dict[str, bytes] = {}
         self.viewer: bytes | None = None
+        self.fail = False  # zoals de permissiebug op /data/vaultx in de media-testronde van 8/12
         media = self
 
         class Handler(http.server.BaseHTTPRequestHandler):
@@ -72,6 +75,12 @@ class FakeMedia:
                 if not self._auth():
                     return
                 body = self.rfile.read(int(self.headers.get("Content-Length", "0")))
+                if media.fail:
+                    return self._send(
+                        500,
+                        b"PermissionError: [Errno 13] Permission denied: '/data/vaultx'",
+                        "text/plain",
+                    )
                 if self.path == f"{API}/viewer":
                     media.viewer = body
                 elif self.path.startswith(f"{API}/snapshots/"):
@@ -141,10 +150,13 @@ def main() -> None:
         "VAULTX_NPM_SYNC_INTERVAL_MINUTES": "0",
         "VAULTX_VAULT_ICONS": "false",
         "VAULTX_LOG_LEVEL": "WARNING",
+        "VAULTX_MEDIA_SYNC_INTERVAL_HOURS": "0",
+    }
+    # VaultX A krijgt media via Integraties (zoals Jonas), VaultX B (lege database) via env.
+    media_env = {
         "VAULTX_MEDIA_SYNC_URL": media.url,
         "VAULTX_MEDIA_SYNC_TOKEN": MEDIA_TOKEN,
         "VAULTX_MEDIA_SYNC_PASSPHRASE": PASSPHRASE,
-        "VAULTX_MEDIA_SYNC_INTERVAL_HOURS": "0",
     }
 
     def fresh_db() -> None:
@@ -161,7 +173,7 @@ def main() -> None:
             check=True,
         )
 
-    def start_backend() -> subprocess.Popen:
+    def start_backend(with_media_env: bool) -> subprocess.Popen:
         proc = subprocess.Popen(
             [
                 sys.executable,
@@ -174,7 +186,7 @@ def main() -> None:
                 "warning",
             ],
             cwd=BACKEND,
-            env=env,
+            env={**env, **(media_env if with_media_env else {})},
         )
         wait_http(f"{api}/health", "backend")
         return proc
@@ -195,7 +207,7 @@ def main() -> None:
     account, enrollment = new_enrollment("jonas@example.com", PASSWORD)
 
     fresh_db()
-    backend: subprocess.Popen | None = start_backend()
+    backend: subprocess.Popen | None = start_backend(with_media_env=False)
     vite = subprocess.Popen(
         [
             str(FRONTEND / "node_modules" / ".bin" / "vite"),
@@ -289,14 +301,47 @@ def main() -> None:
             r = ctx.request.post(f"{ui}/api/v1/me/notes", data=note, headers=CSRF)
             assert r.status == 201, r.text()
 
-            step("VaultX A: snapshot naar media via Integraties")
+            step(
+                "VaultX A: media instellen bij Integraties, Opslaan stuurt meteen een snapshot"
+            )
             page.goto(f"{ui}/instellingen/integraties")
+            group = page.locator("section.card").filter(
+                has=page.get_by_role("heading", name="Sync met media")
+            )
             card = page.locator("section.card").filter(
                 has=page.get_by_role("heading", name="Snapshots op media")
             )
-            expect(card).to_be_visible(timeout=30_000)
-            card.get_by_role("button", name="Nu naar media sturen").click()
-            expect(card).to_contain_text("1 snapshot(s) op media", timeout=60_000)
+            expect(card).to_contain_text("Vul hierboven de URL", timeout=30_000)
+            # Eerst weigert media (rechten op /data/vaultx): de fout staat meteen bij het
+            # formulier én in de statuskaart, zonder herladen.
+            media.fail = True
+            group.get_by_label("URL van media").fill(media.url)
+            group.get_by_label("Token van media").fill(MEDIA_TOKEN)
+            group.get_by_label("Wachtzin voor de snapshot").fill(PASSPHRASE)
+            group.get_by_role("button", name="Opslaan").click()
+            expect(group).to_contain_text(
+                "De snapshot naar media lukte niet", timeout=60_000
+            )
+            expect(group).to_contain_text("HTTP 500")
+            expect(card).to_contain_text("Laatste fout:", timeout=30_000)
+            expect(card).to_contain_text("/data/vaultx")
+            assert not media.snapshots, (
+                "media gaf een fout maar kreeg toch een snapshot"
+            )
+            # Media in orde: opnieuw Opslaan (token opnieuw getypt) en de snapshot staat er.
+            media.fail = False
+            group.get_by_label("Token van media").fill(MEDIA_TOKEN)
+            group.get_by_role("button", name="Opslaan").click()
+            expect(group).to_contain_text("staat op media", timeout=60_000)
+            expect(card).to_contain_text("1 snapshot(s) op media", timeout=30_000)
+            expect(card).to_contain_text("op tijd")
+            expect(card).not_to_contain_text("Laatste fout:")
+            problems = a11y_problems(page, "integraties (media opgeslagen)")
+            assert not problems, "\n".join(problems)
+            if shots:
+                page.screenshot(
+                    path=str(shots / "00-media-opgeslagen.png"), full_page=True
+                )
             assert len(media.snapshots) == 1 and media.viewer, (
                 "media kreeg geen snapshot of viewer"
             )
@@ -312,7 +357,7 @@ def main() -> None:
             stop(backend)
             backend = None
             fresh_db()
-            backend = start_backend()
+            backend = start_backend(with_media_env=True)
 
             step("VaultX B: inloggen via Authentik en terugzetten in de webinterface")
             fake.next_claims = dict(admin_claims)
