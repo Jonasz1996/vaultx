@@ -107,6 +107,10 @@ describe("describeAudit", () => {
     expect(describeAudit(entry("vault.org_export", { items: 3, collections: 1 }))).toContain(
       "Hele gedeelde kluis exporteren: 3 items, 1 collectie",
     );
+    // Backlog 174: websockets herstellen vanaf Systeemstatus.
+    expect(describeAudit(entry("npm_host.websockets", { domain: "vaultx.example.com", how: "block" }))).toBe(
+      "Websockets voor de live sync herstellen in NPM: vaultx.example.com, blok in Advanced",
+    );
     // Backlog 168: archief per persoon bij een gedeelde kluis; een eigen item blijft kort.
     expect(describeAudit(entry("vault.item.archive", { client: "web", enkel_voor_jou: true }))).toContain(
       "Kluisitem archiveren: gedeeld item, enkel voor zichzelf",

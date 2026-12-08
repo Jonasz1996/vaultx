@@ -141,8 +141,9 @@ PROTECTED_DIRECTIVES: tuple[tuple[str, str, re.Pattern[str]], ...] = (
     ("sub_filter", "het CSS-thema (sub_filter)", re.compile(r"^\s*sub_filter\s", re.M)),
     ("add_header", "security headers (add_header)", re.compile(r"^\s*(add_header|more_set_headers)\s", re.M)),
 )
-# VaultX-blokken die je ook via NPM beheren mag aanpassen of weghalen (geen bescherming).
-EDITABLE_BLOCKS = {"header-login"}
+# VaultX-blokken die je ook via NPM beheren mag aanpassen of weghalen (geen bescherming). Het blok
+# websockets (Systeemstatus, backlog 174) zet enkel de upgrade-headers voor de hub van VaultX.
+EDITABLE_BLOCKS = {"header-login", "websockets"}
 MANAGED_BLOCK_RE = re.compile(
     r"^[ \t]*# >>> vaultx:([\w.-]+)[^\n]*\n.*?^[ \t]*# <<< vaultx:\1[ \t]*$", re.M | re.S
 )

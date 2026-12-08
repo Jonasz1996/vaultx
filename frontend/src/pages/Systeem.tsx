@@ -2,14 +2,27 @@
 // cluster in de webinterface, zonder SSH naar een node. Enkel voor instantiebeheerders.
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { api } from "../api/client";
-import { useMe } from "../api/hooks";
+import { useMe, usePluginOn } from "../api/hooks";
 import { Badge, Card, Empty, ErrorBox, Loading, PageHeader } from "../components/ui";
 import { formatDate, relative } from "../format";
-import { headline, LEVELS, sortFindings, summary, type HealthReport, type NodesOverview } from "./systemModel";
+import { HubFixDialog } from "./systemHubFix";
+import {
+  headline,
+  hubHostsFor,
+  isHubFinding,
+  LEVELS,
+  sortFindings,
+  summary,
+  type HealthReport,
+  type HubHost,
+  type NodesOverview,
+} from "./systemModel";
 
 const CHECKS = ["systeem", "controles"];
 const NODES = ["systeem", "nodes"];
+const HUB = ["systeem", "websockets"];
 
 export function SysteemPage() {
   const { data: me } = useMe();
@@ -64,6 +77,15 @@ export function SysteemPage() {
 function Checks({ report }: { report: HealthReport }) {
   const findings = sortFindings(report.findings);
   const tone = !report.ready ? "bad" : report.status === "warn" ? "warn" : "good";
+  // Backlog 174: bij "npm … websockets" LET OP het herstel in één klik (via NPM beheren).
+  const npmOn = usePluginOn("npm");
+  const hub = useQuery({
+    queryKey: HUB,
+    queryFn: () => api.get<HubHost[]>("/api/v1/system/live-sync/npm"),
+    enabled: npmOn && findings.some(isHubFinding),
+    staleTime: 30_000,
+  });
+  const [fixing, setFixing] = useState<HubHost | null>(null);
   return (
     <Card
       title="Controles"
@@ -98,12 +120,35 @@ function Checks({ report }: { report: HealthReport }) {
                 <td>
                   <code>{f.check}</code>
                 </td>
-                <td>{f.message}</td>
+                <td>
+                  {f.message}
+                  {hubHostsFor(f, hub.data).map((h) => (
+                    <div key={h.npm_id} className="row wrap small">
+                      {h.blocked.length > 0 ? (
+                        <span className="muted">VaultX kan dit niet zelf herstellen: {h.blocked.join(" ")}</span>
+                      ) : (
+                        <button
+                          className="btn"
+                          onClick={() => setFixing(h)}
+                          title={
+                            h.how === "toggle"
+                              ? "Websockets Support aanzetten bij deze host in NPM"
+                              : "Het blok vaultx:websockets in Advanced van deze host zetten"
+                          }
+                        >
+                          Herstellen… {h.domains.length > 0 && <span className="muted">({h.domains.join(", ")})</span>}
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
       )}
+      <ErrorBox error={hub.error} />
+      {fixing && <HubFixDialog host={fixing} onClose={() => setFixing(null)} />}
     </Card>
   );
 }

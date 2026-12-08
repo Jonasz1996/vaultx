@@ -74,6 +74,8 @@ const NPM_ACTIONS: Record<string, string> = {
   header_login_view: "aanmelden via headers bekijken",
   header_login_preview: "voorbeeld van aanmelden via headers bekijken",
   network_preview: "voorbeeld van een netwerkwijziging bekijken",
+  websockets_preview: "voorbeeld van het websocketherstel bekijken",
+  websockets_apply: "websockets voor de live sync herstellen",
 };
 
 const LINK_SOURCES: Record<string, string> = {
@@ -394,6 +396,13 @@ const ACTIONS: Record<string, Phrase> = {
   "npm_host.protect": (d) => sum("NPM-host beschermen met Authentik", str(d.domain)),
   "npm_host.unprotect": (d) => sum("Authentik-bescherming van een NPM-host weghalen", str(d.domain)),
   "npm_host.header_login": "Aanmelden via headers instellen op een NPM-host",
+  // Backlog 174: de knop op Systeemstatus.
+  "npm_host.websockets": (d) =>
+    sum(
+      "Websockets voor de live sync herstellen in NPM",
+      str(d.domain),
+      d.how === "toggle" ? "Websockets Support aangezet" : d.how === "block" ? "blok in Advanced" : null,
+    ),
   "application.created": (d) => sum("App toevoegen", str(d.name)),
   "application.updated": "App wijzigen",
   "application.deleted": (d) => sum("App verwijderen", str(d.name)),

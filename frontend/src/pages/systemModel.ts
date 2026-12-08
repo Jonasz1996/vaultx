@@ -68,3 +68,29 @@ export function headline(report: HealthReport): string {
   if (report.status === "warn") return "Alles werkt, maar iets vraagt aandacht.";
   return "Alles in orde.";
 }
+
+/** Backlog 174: een host van VaultX waar NPM de websockets laat vallen (GET /system/live-sync/npm). */
+export interface HubHost {
+  connection_id: string;
+  connection: string;
+  /** Naam van de doctor-controle, zodat de knop bij de juiste melding staat. */
+  check: string;
+  npm_id: number;
+  domains: string[];
+  gap: string;
+  /** toggle = Websockets Support aanzetten, block = het blok vaultx:websockets in Advanced. */
+  how: "toggle" | "block" | null;
+  write_enabled: boolean;
+  /** Waarom VaultX dit niet zelf kan herstellen (leeg = kan wel). */
+  blocked: string[];
+}
+
+/** De meldingen `npm <koppeling> websockets` (LET OP) krijgen een knop Herstellen. */
+export function isHubFinding(f: Finding): boolean {
+  return f.level === "warn" && /^npm .+ websockets$/.test(f.check);
+}
+
+/** De hosts bij één melding (een koppeling kan meer dan één host van VaultX hebben). */
+export function hubHostsFor(f: Finding, hosts: HubHost[] | undefined): HubHost[] {
+  return isHubFinding(f) ? (hosts ?? []).filter((h) => h.check === f.check) : [];
+}

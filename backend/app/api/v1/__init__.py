@@ -84,6 +84,10 @@ api_router.include_router(audit.router)
 api_router.include_router(stats.router, dependencies=[Depends(_plugins.require("dashboard-api"))])
 api_router.include_router(verloop.router, dependencies=[Depends(_plugins.require("verloopoverzicht"))])
 api_router.include_router(system.router, dependencies=[Depends(_plugins.require("systeemstatus"))])
+api_router.include_router(
+    system.live_sync_router,
+    dependencies=[Depends(_plugins.require("systeemstatus")), Depends(_plugins.require("npm"))],
+)
 api_router.include_router(setup.router)
 api_router.include_router(
     password_health.router, dependencies=[Depends(_plugins.require("wachtwoordgezondheid"))]

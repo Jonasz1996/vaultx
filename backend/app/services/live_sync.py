@@ -18,6 +18,12 @@ zijn eigen ``location /`` en in elke custom location. Een ``location`` in *Advan
 niet: zo gaat nginx met elke ``proxy_set_header``. Een eigen ``location /`` in Advanced vervangt
 bovendien die van NPM (zelfde test als NPM: ``DEFAULT_LOCATION_RE``). ``proxy_http_version 1.1``
 zet NPM in zijn nginx.conf voor alles.
+
+:func:`plan_hub_fix` (backlog 174) maakt het herstel voor de knop op *Systeemstatus*: staat enkel
+*Websockets Support* uit, dan die schakelaar aanzetten (zoals NPM het zelf doet); anders in *Advanced*
+het beheerde blok ``vaultx:websockets`` met ``location ^~ /notifications/hub``. Met ``^~`` kiest nginx
+die location ook als er een regex-location in Advanced staat die de hub zou vangen. Het uitvoeren gaat
+via NPM beheren (voorbeeld, controle, journaal en terugzetten; live_sync_fix.py).
 """
 
 from __future__ import annotations
@@ -26,7 +32,7 @@ import base64
 import re
 import secrets
 import ssl
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Literal
 from urllib.parse import urlsplit
 
@@ -34,6 +40,7 @@ import httpx
 
 from app import __version__
 from app.services.npm_detect import DEFAULT_LOCATION_RE
+from app.services.npm_protect import Check, has_forward_auth
 
 HUB_PATH = "/notifications/hub"
 HUB_HEADER = "X-VaultX-Hub"
@@ -224,6 +231,107 @@ def _outside_blocks(cfg: str) -> str:
         elif depth == 0:
             out.append(ch)
     return "".join(out)
+
+
+FIX_LABEL = "websockets"
+FIX_BLOCK = (
+    f"# >>> vaultx:{FIX_LABEL} (live sync van de Bitwarden-apps, gezet via Systeemstatus)\n"
+    f"location ^~ {HUB_PATH} {{\n"
+    "    proxy_set_header Upgrade $http_upgrade;\n"
+    "    proxy_set_header Connection $http_connection;\n"
+    "    proxy_http_version 1.1;\n"
+    "    proxy_read_timeout 120s;\n"
+    f"    include {NPM_PROXY_INCLUDE};\n"
+    "}\n"
+    f"# <<< vaultx:{FIX_LABEL}\n"
+)
+FIX_BLOCK_RE = re.compile(
+    rf"^[ \t]*# >>> vaultx:{FIX_LABEL}[^\n]*\n.*?^[ \t]*# <<< vaultx:{FIX_LABEL}[ \t]*\n?", re.M | re.S
+)
+
+
+@dataclass(slots=True)
+class HubFix:
+    """Het herstel voor één proxy host: ``data`` gaat naar NPM beheren (update van de proxy host)."""
+
+    how: Literal["toggle", "block"] | None = None
+    checks: list[Check] = field(default_factory=list)
+    steps: list[str] = field(default_factory=list)
+    data: dict[str, Any] = field(default_factory=dict)
+
+    @property
+    def blocked(self) -> bool:
+        return any(c.level == "block" for c in self.checks)
+
+    def block(self, code: str, message: str) -> None:
+        self.checks.append(Check(code, "block", message))
+
+    def warn(self, code: str, message: str) -> None:
+        self.checks.append(Check(code, "warn", message))
+
+
+def has_fix_block(cfg: str | None) -> bool:
+    return FIX_BLOCK_RE.search(cfg or "") is not None
+
+
+def plan_hub_fix(host: dict[str, Any]) -> HubFix:
+    """Wat NPM moet veranderen zodat de upgrade-headers ``/notifications/hub`` halen. Pure functie:
+    leest de host zoals NPM hem geeft en schrijft niets."""
+    fix = HubFix()
+    if npm_gap(host) is None:
+        fix.block("no_gap", "Niets te herstellen: NPM geeft de WebSocket-upgrade al door tot bij de hub.")
+        return fix
+    if not host.get("allow_websocket_upgrade") and npm_gap({**host, "allow_websocket_upgrade": True}) is None:
+        fix.how = "toggle"
+        fix.data = {"allow_websocket_upgrade": True}
+        fix.steps.append(
+            f"NPM: *Websockets Support* aanzetten bij deze host, zodat de upgrade {HUB_PATH} haalt."
+        )
+    else:
+        advanced = FIX_BLOCK_RE.sub("", host.get("advanced_config") or "")
+        taken = [
+            loc
+            for loc in locations({**host, "advanced_config": advanced})
+            if loc.kind != "default" and loc.modifier in ("", "^~") and loc.path == HUB_PATH
+        ]
+        if taken:
+            where = "in Advanced" if taken[0].kind == "advanced" else "als custom location"
+            fix.block(
+                "hub_location_exists",
+                f"Er staat al een {taken[0].label()} {where}. Zet daar in NPM zelf "
+                "'proxy_set_header Upgrade $http_upgrade;' en 'proxy_set_header Connection "
+                "$http_connection;' bij; een tweede location met dat pad aanvaardt nginx niet.",
+            )
+            return fix
+        if advanced and not advanced.endswith("\n"):
+            advanced += "\n"
+        after = {**host, "advanced_config": advanced + FIX_BLOCK}
+        still = npm_gap(after)
+        if still is not None:
+            fix.block(
+                "still_gap", f"Ook met het blok kiest nginx voor {HUB_PATH} een andere location: {still}"
+            )
+            return fix
+        fix.how = "block"
+        fix.data = {"advanced_config": after["advanced_config"]}
+        fix.steps.append(
+            f"NPM: in Advanced van deze host het blok vaultx:{FIX_LABEL} zetten: location ^~ {HUB_PATH} "
+            "met de upgrade-headers, zoals NPM die met Websockets Support zet. De rest van Advanced (thema, "
+            "headers) blijft staan."
+        )
+    if host.get("access_list_id") and fix.how == "block":
+        fix.warn(
+            "access_list_hub",
+            f"De access list van deze host geldt niet voor {HUB_PATH}: NPM zet ze enkel in zijn eigen "
+            "locations. De hub vraagt zelf een geldig token van de app.",
+        )
+    if has_forward_auth(host):
+        fix.warn(
+            "forward_auth",
+            "Deze host heeft Authentik forward-auth: dan werken de Bitwarden-apps niet, ook met websockets. "
+            "Haal die eerst weg (zie de melding 'forward-auth').",
+        )
+    return fix
 
 
 @dataclass(frozen=True, slots=True)

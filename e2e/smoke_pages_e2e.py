@@ -16,6 +16,7 @@ test falen. ``E2E_AXE_REPORT=1`` toont alle overtredingen zonder te falen.
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
@@ -212,6 +213,87 @@ def main() -> None:
             if shots:
                 page.screenshot(path=str(shots / "sso-plugins-uitrollen.png"))
             page.keyboard.press("Escape")
+
+            step("Systeemstatus: websockets in NPM herstellen (backlog 174; NPM nagebootst in de browser)")
+            where["url"] = "/systeem (websockets herstellen)"
+            themed = 'location / {\n    proxy_set_header Accept-Encoding "";\n    include conf.d/include/proxy.conf;\n}\n'
+            hub_block = (
+                "# >>> vaultx:websockets (live sync van de Bitwarden-apps, gezet via Systeemstatus)\n"
+                "location ^~ /notifications/hub {\n    proxy_set_header Upgrade $http_upgrade;\n"
+                "    proxy_set_header Connection $http_connection;\n}\n# <<< vaultx:websockets\n"
+            )
+            gap = "de eigen location / in Advanced zet zelf proxy_set_header, maar niet Upgrade en Connection."
+            canned = {
+                "checks": {
+                    "status": "warn",
+                    "ready": True,
+                    "version": "e2e",
+                    "node": "vaultx-e2e",
+                    "counts": {"ok": 1, "warn": 1, "fail": 0, "info": 0},
+                    "findings": [
+                        {"check": "npm NPM websockets", "level": "warn", "message": f"Proxy host vaultx.example.com: {gap}"},
+                        {"check": "database", "level": "ok", "message": "verbonden"},
+                    ],
+                },
+                "hosts": [
+                    {
+                        "connection_id": "00000000-0000-4000-8000-000000000001",
+                        "connection": "NPM",
+                        "check": "npm NPM websockets",
+                        "npm_id": 60,
+                        "domains": ["vaultx.example.com"],
+                        "gap": gap,
+                        "how": "block",
+                        "write_enabled": True,
+                        "blocked": [],
+                    }
+                ],
+                "preview": {
+                    "can_apply": True,
+                    "checks": [],
+                    "steps": ["NPM: in Advanced van deze host het blok vaultx:websockets zetten."],
+                    "before": {"advanced_config": themed},
+                    "after": {"advanced_config": themed + hub_block},
+                    "expect": "geen nginx-fout (geen 5xx en bereikbaar)",
+                    "probe_url": "https://vaultx.example.com/",
+                },
+                "apply": {"status": "applied", "message": "Toegepast en gecontroleerd.", "nginx_error": None},
+            }
+
+            def fake_system(route) -> None:
+                url = route.request.url.split("?")[0]
+                key = (
+                    "checks"
+                    if url.endswith("/system/checks")
+                    else "hosts"
+                    if url.endswith("/system/live-sync/npm")
+                    else "preview"
+                    if url.endswith("/preview")
+                    else "apply"
+                    if url.endswith("/apply")
+                    else None
+                )
+                if key is None:
+                    route.continue_()
+                else:
+                    route.fulfill(status=200, content_type="application/json", body=json.dumps(canned[key]))
+
+            page.route("**/api/v1/system/**", fake_system)
+            page.goto(f"{ui}/systeem")
+            row = page.locator("tr", has_text="npm NPM websockets")
+            row.get_by_role("button", name="Herstellen…").click()
+            dialog = page.get_by_role("dialog")
+            expect(dialog.get_by_text("Wat VaultX in NPM doet")).to_be_visible(timeout=30_000)
+            expect(dialog.get_by_role("region", name="Advanced van de host: nu en na het herstel")).to_contain_text(
+                "location ^~ /notifications/hub"
+            )
+            a11y += a11y_problems(page, "/systeem (websockets herstellen)")
+            if shots:
+                page.screenshot(path=str(shots / "systeem-websockets-herstellen.png"))
+            dialog.get_by_role("button", name="Toepassen").click()
+            expect(dialog.get_by_text("Toegepast en gecontroleerd.")).to_be_visible()
+            page.keyboard.press("Escape")
+            page.unroute("**/api/v1/system/**")
 
             step("Integraties: Authentik-token in VaultX zelf zetten")
             where["url"] = "/instellingen/integraties"

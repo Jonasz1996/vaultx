@@ -145,7 +145,12 @@ OK      npm NPM       http://192.168.10.x:81 aangemeld (NPM 2.16.0)
   naar `/notifications/hub`: *Websockets Support* staat uit, of een eigen `location /` in *Advanced*
   zet zelf `proxy_set_header` (bv. voor een CSS-thema met `sub_filter`) en erft daardoor de
   websocket-regels van NPM niet. De melding geeft een `location /notifications/hub` om in Advanced
-  te plakken.
+  te plakken. Op *Systeemstatus* staat bij die melding **Herstellen…** (plugins Systeemstatus en NPM,
+  enkel instantiebeheerders, de koppeling moet *VaultX mag wijzigen* hebben): VaultX toont eerst wat
+  het in NPM verandert en voert het dan uit via NPM beheren, met controle, journaal en terugzetten.
+  Volstaat de schakelaar, dan zet het *Websockets Support* aan; anders zet het in Advanced het blok
+  `vaultx:websockets` (`location ^~ /notifications/hub` met `Upgrade` en `Connection`). De rest van
+  Advanced, zoals het thema en de headers, blijft staan.
 - **proxy LET OP**: wat vóór VaultX staat (NPM, de nginx op de nodes), gezien via
   `VAULTX_PUBLIC_URL` zoals een browser. *VaultX ziet verzoeken als http, niet https*: de nginx op de
   nodes gelooft `X-Forwarded-Proto` van NPM niet. Zet het IP van NPM in

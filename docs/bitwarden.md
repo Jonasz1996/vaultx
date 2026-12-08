@@ -648,6 +648,10 @@ Wat je moet doen:
 - **Eigen nginx-site** (en de nginx op de nodes bij ClusterForge): neem de location
   `/notifications/` over uit `deploy/debian/nginx-vaultx.conf` (`update.sh` doet dat zelf).
 
+**Met één klik**: staat bij de melding **npm … websockets** op *Systeemstatus* de knop
+**Herstellen…**, dan doet VaultX het voor je via NPM beheren (voorbeeld, controle en terugzetten; zie
+[bewaking.md](bewaking.md)).
+
 **Nakijken**: `python -m app.cli doctor` en *Systeemstatus* doen een WebSocket-handshake via
 `VAULTX_PUBLIC_URL` (controle `live-sync`, zie [bewaking.md](bewaking.md)) en lezen de proxy host
 van VaultX in NPM (`npm … websockets`). Zie je in de log van VaultX `GET /notifications/hub` met

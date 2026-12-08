@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { headline, sortFindings, summary, type Finding, type HealthReport } from "./systemModel";
+import {
+  headline,
+  hubHostsFor,
+  isHubFinding,
+  sortFindings,
+  summary,
+  type Finding,
+  type HealthReport,
+  type HubHost,
+} from "./systemModel";
 
 describe("systeemstatus", () => {
   it("zet wat aandacht vraagt bovenaan en houdt binnen een niveau de volgorde van doctor", () => {
@@ -30,5 +39,26 @@ describe("systeemstatus", () => {
     expect(headline(base)).toBe("Alles in orde.");
     expect(headline({ ...base, status: "warn" })).toMatch(/vraagt aandacht/);
     expect(headline({ ...base, status: "fail", ready: false })).toMatch(/geen verkeer/);
+  });
+  it("zet de knop Herstellen enkel bij de websockets-melding van dezelfde koppeling (backlog 174)", () => {
+    const ws: Finding = { check: "npm hoofd websockets", level: "warn", message: "x" };
+    const host = (check: string, npm_id: number): HubHost => ({
+      connection_id: "c",
+      connection: "hoofd",
+      check,
+      npm_id,
+      domains: ["vaultx.example.com"],
+      gap: "",
+      how: "block",
+      write_enabled: true,
+      blocked: [],
+    });
+    const hosts = [host("npm hoofd websockets", 60), host("npm lab websockets", 7), host("npm hoofd websockets", 61)];
+    expect(isHubFinding(ws)).toBe(true);
+    expect(hubHostsFor(ws, hosts).map((h) => h.npm_id)).toEqual([60, 61]);
+    expect(isHubFinding({ ...ws, level: "info" })).toBe(false);
+    expect(isHubFinding({ ...ws, check: "npm hoofd forward-auth" })).toBe(false);
+    expect(hubHostsFor({ ...ws, check: "live-sync" }, hosts)).toEqual([]);
+    expect(hubHostsFor(ws, undefined)).toEqual([]);
   });
 });

@@ -4,23 +4,34 @@
 maar antwoordt altijd 200 (de pagina toont ook een rapport met fouten) en hangt niet af van de
 plugin Dashboard-API. ``GET /system/nodes`` geeft de tabel van ``vaultx_nodes``: welke node welke
 commit draait en wanneer hij zich laatst meldde.
+
+``/system/live-sync/npm`` (backlog 174, ook plugin NPM): de proxy hosts van VaultX waar NPM de
+WebSocket-upgrade naar de hub laat vallen, met een voorbeeld en het herstel in één klik via NPM beheren
+(app/services/live_sync_fix.py).
 """
 
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
+from uuid import UUID
 
 from fastapi import APIRouter, Query, Request
+from pydantic import BaseModel, Field
 
 from app import __version__
 from app.api.deps import CurrentPrincipal, DbSession, SettingsDep
+from app.api.v1.npm_manage import ManageDep, plan_out
 from app.core.build import commit
 from app.core.errors import InvalidOperationError, PermissionDeniedError
+from app.schemas.npm_manage import ManageChangeOut, ManagePlanOut
 from app.services import nodes
 from app.services.doctor import parse_only, report, run_checks
+from app.services.live_sync_fix import LiveSyncFixService
 
 router = APIRouter(tags=["systeemstatus"])
+# Ook met de plugin NPM (app/api/v1/__init__.py): het herstel schrijft via NPM beheren.
+live_sync_router = APIRouter(prefix="/system/live-sync", tags=["systeemstatus"])
 
 
 @router.get("/system/checks", summary="De controles van doctor op deze node (instantiebeheerders)")
@@ -87,3 +98,45 @@ async def system_nodes(p: CurrentPrincipal, db: DbSession) -> dict[str, Any]:
             for r in rows
         ],
     }
+
+
+class HubHostOut(BaseModel):
+    connection_id: UUID
+    connection: str
+    check: str = Field(description="Naam van de doctor-controle, bv. 'npm hoofd websockets'")
+    npm_id: int
+    domains: list[str]
+    gap: str = Field(description="Waarom de upgrade de hub niet haalt (zoals in doctor)")
+    how: Literal["toggle", "block"] | None = Field(
+        description="toggle = Websockets Support aanzetten, block = het blok vaultx:websockets in Advanced"
+    )
+    write_enabled: bool = Field(description="'VaultX mag wijzigen' staat aan op de koppeling")
+    blocked: list[str] = Field(description="Waarom VaultX dit niet zelf kan herstellen (leeg = kan wel)")
+
+
+class HubFixApply(BaseModel):
+    verify: bool = True
+
+
+@live_sync_router.get(
+    "/npm", response_model=list[HubHostOut], summary="Hosts van VaultX waar NPM de websockets laat vallen"
+)
+async def hub_hosts(p: CurrentPrincipal, svc: ManageDep):
+    return await LiveSyncFixService(svc).hosts(p)
+
+
+@live_sync_router.post(
+    "/npm/{conn_id}/{npm_id}/preview", response_model=ManagePlanOut, summary="Voorbeeld van het herstel"
+)
+async def hub_fix_preview(conn_id: UUID, npm_id: int, p: CurrentPrincipal, svc: ManageDep):
+    view, _ = await LiveSyncFixService(svc).preview(p, conn_id, npm_id)
+    return plan_out(view)
+
+
+@live_sync_router.post(
+    "/npm/{conn_id}/{npm_id}/apply",
+    response_model=ManageChangeOut,
+    summary="Herstel uitvoeren met controle en terugzetten",
+)
+async def hub_fix_apply(conn_id: UUID, npm_id: int, req: HubFixApply, p: CurrentPrincipal, svc: ManageDep):
+    return await LiveSyncFixService(svc).apply(p, conn_id, npm_id, verify=req.verify)

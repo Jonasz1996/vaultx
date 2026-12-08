@@ -30,7 +30,7 @@ VaultX staat nooit in het aanvraagpad: het schrijft enkel via de NPM-API.
 
 ## Je Advanced-config blijft heel
 
-- Blokken tussen `# >>> vaultx:<naam>` en `# <<< vaultx:<naam>` (Authentik-bescherming, app publiceren) moeten byte voor byte blijven staan; wie ze wijzigt, krijgt een weigering.
+- Blokken tussen `# >>> vaultx:<naam>` en `# <<< vaultx:<naam>` (Authentik-bescherming, app publiceren) moeten byte voor byte blijven staan; wie ze wijzigt, krijgt een weigering. Uitzonderingen: `vaultx:header-login` en `vaultx:websockets` (het herstel van de live sync op *Systeemstatus*) mag je hier aanpassen of weghalen.
 - Verdwijnen er regels met `auth_request`, de Authentik-outpost, `sub_filter` (CSS-thema) of `add_header` (security headers), dan weigert VaultX tenzij je **Beschermde regels mogen weg** aanvinkt.
 - Bewerk je iets anders aan een host, dan stuurt VaultX enkel de gewijzigde velden: de Advanced-config raakt het niet aan.
 - Een eigen `location /` in Advanced vervangt de location van NPM. VaultX waarschuwt dan dat een access list op die host niet geldt voor `/`.

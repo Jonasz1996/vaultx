@@ -40,7 +40,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 173. [ ] **Notities: Obsidian Bases (`.base`) tonen** als tabel: globale en per-view `filters` (`and`/`or`/`not`,
      `file.hasTag`, `file.inFolder`, `file.hasLink`, vergelijkingen op eigenschappen), `order`, `groupBy`
      en `limit`, alleen lezen. Wat VaultX niet kent, staat er met een uitleg in plaats van een fout.
-174. [ ] **Systeemstatus: websockets in NPM met één klik herstellen.** Bij *npm … websockets LET OP* een knop
+174. [x] (#294) **Systeemstatus: websockets in NPM met één klik herstellen.** Bij *npm … websockets LET OP* een knop
      die het blok `location /notifications/hub` als beheerd blok in *Advanced* van de VaultX-host zet, met
      het voorbeeld, de controle en het terugdraaien van NPM beheren (#44). Enkel op klik van een beheerder.
 175. [ ] **Docs: de Bitwarden-apps op je gsm** (Android, iOS): server-URL, tweede stap, passkeys, wat er zonder
