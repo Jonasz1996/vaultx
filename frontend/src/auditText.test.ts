@@ -33,6 +33,25 @@ describe("describeAudit", () => {
     );
   });
 
+  it("noemt hoeveel toestellen de tweede stap vergaten (backlog 147), zonder de reden twee keer", () => {
+    expect(
+      describeAudit(
+        entry("vault.2fa.enable", { method: "beveiligingssleutel", name: "YubiKey", passkey: false, remember_revoked: 1 }),
+      ),
+    ).toBe("Tweede stap van de kluis toevoegen: beveiligingssleutel, YubiKey, 1 onthouden toestel vergeten");
+    expect(
+      describeAudit(
+        entry("vault.2fa.disable", { reason: "herstelcode gebruikt", client: "Android", remember_revoked: 2 }),
+      ),
+    ).toBe("Tweede stap van de kluis verwijderen: herstelcode gebruikt, 2 onthouden toestellen vergeten, via Android");
+    expect(describeAudit(entry("vault.2fa.enable", { method: "authenticator" }))).toBe(
+      "Tweede stap van de kluis toevoegen: authenticator-app",
+    );
+    expect(
+      describeAudit(entry("vault.2fa.disable", { reason: "tweede stap ontbreekt of klopt niet" }, "failure")),
+    ).toBe("Tweede stap van de kluis verwijderen: tweede stap ontbreekt of klopt niet");
+  });
+
   it("noemt de manier van aanmelden en de reden van een mislukte poging", () => {
     expect(describeAudit(entry("auth.login", { groups: ["admins"], is_admin: true }))).toBe("Aanmelden via Authentik");
     expect(describeAudit(entry("auth.login", { method: "password", van_buitenaf: true }))).toBe(

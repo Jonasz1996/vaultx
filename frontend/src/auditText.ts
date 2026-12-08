@@ -96,9 +96,12 @@ function secondStepAdded(base: string) {
   return (d: Details) => {
     const method = str(d.method) === "authenticator" ? "authenticator-app" : str(d.method);
     const name = str(d.name);
-    return sum(base, d.passkey === true ? "passkey" : method, name !== method && name);
+    return sum(base, d.passkey === true ? "passkey" : method, name !== method && name, forgotten(d));
   };
 }
+
+/** Backlog 147: elke wijziging van de tweede stap laat *2FA onthouden* vervallen. */
+const forgotten = (d: Details) => some(d.remember_revoked, "onthouden toestel vergeten", "onthouden toestellen vergeten");
 
 function secondStepRemoved(base: string) {
   return (d: Details) =>
@@ -109,6 +112,8 @@ function secondStepRemoved(base: string) {
       d.authenticator_app === true && "authenticator-app",
       str(d.via) === "beheerder" && "door een beheerder",
       d.two_factor_off === true && "geen tweede stap meer",
+      str(d.reason),
+      forgotten(d),
     );
 }
 
@@ -413,7 +418,10 @@ export function describeAudit(e: Pick<AuditEntry, "action" | "outcome" | "detail
   if (text === null) return null;
   const extra: Part[] = [];
   // Waarom het misliep: de backend schrijft de reden al in het Nederlands.
-  if (e.outcome !== "success") extra.push(str(d.reason) ?? str(d.error) ?? str(d.refused) ?? str(d.message));
+  if (e.outcome !== "success") {
+    const why = str(d.reason) ?? str(d.error) ?? str(d.refused) ?? str(d.message);
+    if (why && !text.includes(why)) extra.push(why);
+  }
   // Vanuit welke client (webkluis, extensie, app): bij kluisacties.
   if (e.action.startsWith("vault.")) extra.push(str(d.client) && `via ${str(d.client)}`);
   const rest = extra.filter((p): p is string => typeof p === "string" && p !== "");

@@ -25,6 +25,7 @@ from uuid import UUID
 from joserfc import jwt
 from joserfc.errors import JoseError
 from joserfc.jwk import OctKey
+from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
@@ -60,9 +61,8 @@ def api_key_context(user_id: UUID) -> str:
 
 
 def clear_two_factor(account: VaultAccount) -> None:
-    """Zet tweestapsverificatie uit (de beveiligingssleutels wist clear_vault_two_factor).
-    Onthouden apparaten vervallen vanzelf: zonder tweede stap wordt er niet meer om
-    gevraagd, en bij opnieuw aanzetten worden alle onthoud-tokens gewist."""
+    """Zet tweestapsverificatie uit (de beveiligingssleutels wist clear_vault_two_factor, de
+    onthouden toestellen forget_remembered_devices)."""
     account.totp_secret = None
     account.totp_pending = None
     account.totp_last_step = None
@@ -70,10 +70,25 @@ def clear_two_factor(account: VaultAccount) -> None:
     account.two_factor_enabled_at = None
 
 
-async def clear_vault_two_factor(db: AsyncSession, settings: Settings, account: VaultAccount) -> None:
-    """Alles uit: authenticator-app, herstelcode en de beveiligingssleutels van de kluis."""
+async def forget_remembered_devices(db: AsyncSession, user_id: UUID) -> int:
+    """*2FA onthouden* vervalt op elk toestel van deze gebruiker (backlog 147, zoals Vaultwarden
+    1.37.3): na elke wijziging van de tweede stap (erbij, weg, uit, herstelcode gebruikt) vraagt elk
+    toestel opnieuw een code. Wie een gelekte authenticator vervangt, sluit zo ook een toestel buiten
+    dat de oude code onthield. Geeft het aantal toestellen dat het onthield."""
+    result = await db.execute(
+        update(VaultDevice)
+        .where(VaultDevice.user_id == user_id, VaultDevice.remember_token_hash.is_not(None))
+        .values(remember_token_hash=None, remember_until=None)
+    )
+    return int(getattr(result, "rowcount", 0) or 0)
+
+
+async def clear_vault_two_factor(db: AsyncSession, settings: Settings, account: VaultAccount) -> int:
+    """Alles uit: authenticator-app, herstelcode, de beveiligingssleutels van de kluis en de
+    onthouden toestellen. Geeft het aantal toestellen dat de tweede stap onthield."""
     clear_two_factor(account)
     await WebAuthnService(db, settings).delete_all(account.user_id, SCOPE_VAULT)
+    return await forget_remembered_devices(db, account.user_id)
 
 
 # Bitwarden DeviceType, voor leesbare apparaatnamen in de UI en de auditlog.
@@ -679,13 +694,19 @@ class VaultAuthService:
             given = hash_token(totp.normalize_recovery_code(two_factor.token))
             if hmac.compare_digest(given, account.recovery_code_hash):
                 # Zoals bij Bitwarden: de herstelcode zet tweestapsverificatie uit.
-                await clear_vault_two_factor(self.db, self.settings, account)
+                forgotten = await clear_vault_two_factor(self.db, self.settings, account)
+                details: dict[str, Any] = {
+                    "reason": "herstelcode gebruikt",
+                    "client": device_type_name(device_type),
+                }
+                if forgotten:
+                    details["remember_revoked"] = forgotten
                 await self.audit.record(
                     "vault.2fa.disable",
                     actor,
                     target_type="vault",
                     target_id=account.user_id,
-                    details={"reason": "herstelcode gebruikt", "client": device_type_name(device_type)},
+                    details=details,
                 )
                 method = "herstelcode"
         if method is None:
