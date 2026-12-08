@@ -122,6 +122,7 @@
       revisionDate: raw.revisionDate || null,
       creationDate: raw.creationDate || null,
       deletedDate: raw.deletedDate || null,
+      archivedDate: raw.archivedDate || null,
       broken: false,
     };
     let key;
@@ -199,6 +200,8 @@
       edit: raw.edit !== false,
       deleted: Boolean(raw.deletedDate),
       deletedDate: raw.deletedDate || null,
+      // Backlog 165: gearchiveerd in een Bitwarden-app = niet in de lijst en niet invullen.
+      archived: Boolean(raw.archivedDate) && !raw.deletedDate,
       revisionDate: raw.revisionDate || null,
       broken: false,
       name: "",

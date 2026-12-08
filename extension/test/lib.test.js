@@ -97,6 +97,8 @@ test("login-item met itemsleutel en vx-velden", async () => {
   assert.equal(item.autofill, true);
   assert.equal(await bw.decryptLogin({ ...raw, type: 2 }, uk), null);
   assert.equal(await bw.decryptLogin({ ...raw, deletedDate: "2026-01-01" }, uk), null);
+  // Backlog 165: gearchiveerd in een Bitwarden-app = niet invullen.
+  assert.equal(await bw.decryptLogin({ ...raw, archivedDate: "2026-12-01T00:00:00Z" }, uk), null);
 });
 
 test("ESSO: LDAP-hosts van VaultX, exact dezelfde host en poort", () => {

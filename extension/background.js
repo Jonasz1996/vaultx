@@ -703,7 +703,7 @@ async function items() {
     const keys = await orgKeysFor(vault, key);
     const out = [];
     for (const raw of vault?.ciphers || []) {
-      if (raw.type !== 1 || raw.deletedDate) continue;
+      if (raw.type !== 1 || raw.deletedDate || raw.archivedDate) continue;
       try {
         const item = await VXBw.decryptLogin(raw, VXVault.baseKey(raw.organizationId, key, keys));
         if (item) out.push(item);

@@ -169,6 +169,11 @@ test("lijst: samenvatting zonder geheimen, zoeken en sorteren zoals Bitwarden", 
   assert.ok(!JSON.stringify(ssh).includes("PRIV"));
   const trashed = await V.decryptSummary(await raw(LOGIN, { deletedDate: "2026-12-01T00:00:00Z" }), uk, {});
   assert.equal(trashed.deleted, true);
+  const archived = await V.decryptSummary(await raw(LOGIN, { archivedDate: "2026-12-01T00:00:00Z" }), uk, {});
+  assert.equal(archived.archived, true);
+  assert.equal(archived.deleted, false);
+  const both = await V.decryptSummary(await raw(LOGIN, { archivedDate: "2026-12-01T00:00:00Z", deletedDate: "2026-12-02T00:00:00Z" }), uk, {});
+  assert.equal(both.archived, false); // in de prullenbak telt de prullenbak
 
   assert.ok(V.matches(login, ""));
   assert.ok(V.matches(login, "graf ADMIN"));

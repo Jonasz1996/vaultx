@@ -51,7 +51,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 164. [x] **Bitwarden-API: wat de apps van 2026.11 aanroepen en VaultX niet kent.** (#278) De paden uit de
      officiële CLI en extensie naast de routes van VaultX leggen; wat een app echt nodig heeft (bv.
      `POST /accounts/verify-password`) komt erbij, de rest staat met reden in `docs/bitwarden.md`.
-165. [ ] **Archiveren vanuit de Bitwarden-apps.** De apps van 2026 tonen *Archiveren* bij elk item voor wie
+165. [x] **Archiveren vanuit de Bitwarden-apps.** (#279) De apps van 2026 tonen *Archiveren* bij elk item voor wie
      premium heeft (VaultX meldt premium, anders verdwijnen TOTP en bijlagen), en `bw archive item` bestaat.
      `PUT /api/ciphers/archive` en `/unarchive` geven nu 404. Per gebruiker bewaren zoals Bitwarden,
      `archivedDate` in de sync, en de webkluis en de Invuller laten gearchiveerde items weg uit

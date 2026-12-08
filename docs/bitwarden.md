@@ -702,7 +702,8 @@ niet bewaard), `/api/notifications` (meldingencentrum van de apps: altijd leeg, 
 zijn eigen meldingen en ntfy), `/api/organizations/{id}/export` (hele gedeelde kluis, eigenaars en
 beheerders),
 `/api/ciphers` (aanmaken, lezen, wijzigen, gedeeltelijk wijzigen, prullenbak,
-terugzetten, verwijderen, verplaatsen, ook in bulk), `/api/ciphers/import`,
+terugzetten, verwijderen, verplaatsen, archiveren en uit het archief halen, ook in bulk),
+`/api/ciphers/import`,
 `/api/ciphers/{id}/attachment/...` (v2, upload, download, renew, verwijderen),
 `/api/folders`, `/api/sends` (lijst, maken, wijzigen, `remove-password`, verwijderen),
 `/api/sends/access` (openen met een token uit `grant_type=send_access`, en het oude
@@ -734,6 +735,20 @@ binnen 10 minuten opnieuw bent ingelogd), `POST /api/v1/me/vault/unlock`, `POST 
 `POST /api/v1/me/vault/2fa/{setup,enable,disable}`,
 `POST /api/v1/me/vault/devices/{id}/revoke` en (beheerder)
 `DELETE /api/v1/users/{id}/vault-2fa`.
+
+## Archiveren
+
+De Bitwarden-apps (sinds eind 2025) en `bw archive item <id>` archiveren een item: het verdwijnt
+uit de lijst en uit het invullen, maar blijft in je kluis en in een export. Terughalen kan in de
+app, met `bw restore item <id>` of in de webkluis: *Archief* in de zijbalk (verschijnt zodra er iets
+in staat), dan **Uit het archief halen**. De webkluis archiveert ook zelf (**Archiveren** bij een
+item), en de Invuller vult gearchiveerde items niet in (0.9.1, filter *Archief* op het tabblad
+*Kluis*). Gezondheid en verloop tellen ze wel mee: het wachtwoord bestaat nog.
+
+Enkel je eigen items, niet die in de prullenbak (backlog 165). Bitwarden archiveert per persoon, ook
+voor items van een gedeelde kluis; dat kent VaultX nog niet, dus een item van een gedeelde kluis
+archiveren geeft een melding en verandert niets. De audit noteert `vault.item.archive` en
+`vault.item.unarchive`.
 
 ## Prullenbak automatisch legen
 

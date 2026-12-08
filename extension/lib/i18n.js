@@ -623,6 +623,11 @@
     "Nieuw wachtwoord voor \"{name}\"": "New password for \"{name}\"",
     "Opgeslagen in VaultX": "Saved in VaultX",
     "Bijgewerkt in VaultX": "Updated in VaultX",
+    // 0.9.1: items die in een Bitwarden-app gearchiveerd zijn (backlog 165)
+    "Archief": "Archive",
+    "Het archief is leeg.": "The archive is empty.",
+    "Gearchiveerde items vult VaultX niet in. Uit het archief halen doe je in een Bitwarden-app of in de webkluis.": "VaultX does not fill archived items. Take them out of the archive in a Bitwarden app or in the web vault.",
+    "Gearchiveerd sinds {date}: VaultX vult het niet in.": "Archived since {date}: VaultX does not fill it in.",
     "Dit item vraagt eerst je master password. Werk het bij via het VaultX-icoon in de werkbalk.": "This item asks for your master password first. Update it via the VaultX icon in the toolbar.",
     "De kluis is vergrendeld. Ontgrendel ze via het VaultX-icoon in de werkbalk; daar staat de vraag ook.": "The vault is locked. Unlock it via the VaultX icon in the toolbar; the question is there too.",
     "Lukte niet: {error}": "Did not work: {error}",

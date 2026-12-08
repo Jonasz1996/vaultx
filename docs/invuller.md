@@ -136,7 +136,7 @@ Het popupvenster heeft onderaan vier tabbladen, zoals de Bitwarden-extensie:
 | Tabblad | Wat |
 |---|---|
 | **Tab** | De logins voor de pagina die open staat: **Invullen**, gebruikersnaam, wachtwoord of verificatiecode kopiëren, *Login toevoegen voor deze site* (naam en adres staan al klaar). Ook je kaarten en identiteiten (uit te zetten in Instellingen). |
-| **Kluis** | Alle items met **zoeken** (naam, gebruikersnaam, website), filters op type, map, gedeelde kluis en collectie, favorieten en de **prullenbak**. Een item openen toont alles: wachtwoord tonen of kopiëren, de live verificatiecode, websites openen, kaart, identiteit, SSH-sleutel, notities, eigen velden, bijlagen downloaden en de wachtwoordgeschiedenis. **+** maakt een nieuw item (login, kaart, identiteit, notitie, SSH-sleutel). |
+| **Kluis** | Alle items met **zoeken** (naam, gebruikersnaam, website), filters op type, map, gedeelde kluis en collectie, favorieten, het **archief** (0.9.1: wat je in een Bitwarden-app of de webkluis archiveerde; dat vult de Invuller nooit in) en de **prullenbak**. Een item openen toont alles: wachtwoord tonen of kopiëren, de live verificatiecode, websites openen, kaart, identiteit, SSH-sleutel, notities, eigen velden, bijlagen downloaden en de wachtwoordgeschiedenis. **+** maakt een nieuw item (login, kaart, identiteit, notitie, SSH-sleutel). |
 | **Generator** | Wachtwoord (lengte, tekensoorten, minima, zonder tekens die op elkaar lijken), wachtzin (EFF-woordenlijst) of gebruikersnaam (woord, plus-adres, catch-all), met een geschiedenis die versleuteld in de browser blijft. |
 | **Instellingen** | Account (synchroniseren, vergrendelen, afmelden), beveiliging, invullen, weergave, mappen, VaultX-profiel. |
 
