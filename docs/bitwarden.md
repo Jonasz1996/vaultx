@@ -405,6 +405,50 @@ kunnen (zie [bewaking.md](bewaking.md)).
 - Wat VaultX bewust niet doet: geen *Key Connector* en geen *vertrouwde apparaten* (dan zou de server
   je sleutel kennen of bewaren), en geen nieuwe accounts via deze weg.
 
+## Inloggen met apparaat (plugin `inloggen-met-apparaat`)
+
+Met de plugin **Inloggen met apparaat** (*Instellingen > Plugins*, standaard uit) meld je je op een
+toestel aan zonder je master password te typen: een ander toestel waar je al aangemeld bent, keurt
+goed. Zoals bij Bitwarden en Vaultwarden.
+
+**Zo werkt het**
+
+1. Op het toestel dat wil aanmelden (de browserextensie, de desktop-app, de webkluis van Bitwarden of
+   de gsm-app) vul je je e-mailadres in en kies je **Inloggen met apparaat**. De app toont een
+   **vingerafdrukzin** van vijf woorden.
+2. Je andere toestellen krijgen de vraag: de desktop-app en de extensie meteen (live sync), de gsm met
+   een pushmelding (plugin *Pushmeldingen op gsm*) of bij het openen, de webkluis van VaultX bovenaan
+   *Mijn kluis* (backlog 195). Ze tonen het soort toestel, het IP-adres, het tijdstip en dezelfde
+   vingerafdrukzin.
+3. Klopt de zin met die op het nieuwe toestel, dan keur je goed. Het goedkeurende toestel versleutelt
+   je user key met de publieke sleutel van het nieuwe toestel; VaultX ziet hem nooit. Weigeren kan ook.
+4. Het nieuwe toestel opent je kluis meteen, zonder master password. Heb je op *Mijn kluis* een tweede
+   stap ingesteld, dan vraagt het die nog (zoals Vaultwarden). *Mijn kluis* > *Apparaten* toont bij
+   die app **via ander toestel**, de auditlog `vault.login` met `via: ander toestel`.
+
+**Regels**
+
+- Enkel op een **toestel dat al eens aanmeldde** bij jouw kluis en niet ingetrokken is: zoals Bitwarden
+  (*known devices only*). Op een nieuw toestel meld je dus één keer aan met je master password; daarna
+  toont de app de knop. Een ingetrokken toestel (*Mijn kluis* > *Apparaten*) kan het niet meer.
+- Een aanvraag geldt **15 minuten**, werkt **één keer** en enkel voor het toestel dat ze deed. Opnieuw
+  versturen in de app vervangt de vorige aanvraag. Hoogstens 5 aanvragen tegelijk per kluis, en 10 per
+  kwartier per IP-adres.
+- Een fout op dit pad zegt niet of een account bestaat. Een foute toegangscode telt mee voor de grens
+  op mislukte aanmeldingen per IP-adres en voor de tijdelijke vergrendeling van de kluis.
+- Goedkeuren op de oude manier (met de master key, apps van voor 2024) weigert VaultX: werk de app bij.
+- **Vergelijk altijd de vingerafdrukzin.** Een aanvraag die je niet zelf deed, weiger je: wie ze deed,
+  heeft je e-mailadres en een toestel-id van jou, maar zonder jouw goedkeuring niets.
+- Geen goedkeuring door een beheerder (*Trusted Device Encryption*): `/api/auth-requests/admin-request`
+  bestaat niet.
+
+**De WebSocket van het nieuwe toestel.** De extensie, de desktop-app en de webkluis van Bitwarden
+wachten op het antwoord via `/notifications/anonymous-hub` (WebSocket, zonder token). Staat in NPM
+*Websockets Support* aan, dan werkt dat vanzelf. Met een eigen `location` voor `/notifications/hub` in
+Advanced moet ook `/notifications/anonymous-hub` de upgrade krijgen: *Systeemstatus* meldt het (controle
+`live-sync`) en **Herstellen** zet het blok `vaultx:websockets` met beide paden. De gsm-apps vragen het
+antwoord zelf op en hebben dat niet nodig.
+
 ## API-sleutel voor de CLI (`bw login --apikey`)
 
 Voor scripts op een server, zonder master password in de shellgeschiedenis bij het inloggen.
@@ -840,13 +884,16 @@ de samenvatting van de run een link om de PR zelf te openen.
 ## Endpoints
 
 `/identity/accounts/prelogin/password` (en het oude `/prelogin`),
-`/identity/connect/token` (`password`, `refresh_token`, `client_credentials`, `send_access` en, met de
-plugin *Bitwarden-apps via Authentik*, `authorization_code`), `/identity/sso/prevalidate`,
+`/identity/connect/token` (`password`, ook met `authRequest` voor *Inloggen met apparaat*, `refresh_token`,
+`client_credentials`, `send_access` en, met de plugin *Bitwarden-apps via Authentik*,
+`authorization_code`), `/identity/sso/prevalidate`,
 `/identity/connect/authorize` en `/api/organizations/domain/sso/verified` (zelfde plugin),
 `/api/config`, `/api/sync`, `/api/settings/domains` (equivalente domeinen), `/api/accounts/profile`, `/api/accounts/revision-date`,
 `/api/accounts/key-management/user-key-id`, `/api/accounts/verify-password` (oudere apps, bv. bij
 exporteren), `/api/accounts/password-hint` (antwoordt dat VaultX geen hint bewaart, voor elk adres
-hetzelfde), `/api/devices`, `/api/devices/knowndevice` (altijd "nee", zie hieronder),
+hetzelfde), `/api/devices`, `/api/devices/knowndevice` (zonder de plugin *Inloggen met apparaat* altijd "nee"),
+`/api/auth-requests` (`POST` zonder token, `GET`, `GET .../pending`, `GET` en `PUT .../{id}`,
+`GET .../{id}/response?code=` zonder token; plugin *Inloggen met apparaat*),
 `/api/devices/identifier/{id}/token` en `.../clear-token` (pushtoken van de mobiele apps: bewaard en
 bij de relay van Bitwarden aangemeld met de plugin *Pushmeldingen op gsm*, anders aanvaard en niet
 bewaard), `/api/notifications` (meldingencentrum van de apps: altijd leeg, VaultX meldt via
@@ -860,7 +907,8 @@ terugzetten, verwijderen, verplaatsen, archiveren en uit het archief halen, ook 
 `/api/sends/access` (openen met een token uit `grant_type=send_access`, en het oude
 `/api/sends/access/{id}`), bestand-Sends (`/api/sends/file/v2`, uploaden en vernieuwen op
 `/api/sends/{id}/file/{fileId}`, ophalen via `/api/sends/access/file/{fileId}`), `/icons/{domein}/icon.png` en de WebSocket `/notifications/hub`
-(SignalR, MessagePack of JSON; `POST /notifications/hub/negotiate`).
+(SignalR, MessagePack of JSON; `POST /notifications/hub/negotiate`), met de plugin *Inloggen met
+apparaat* ook `/notifications/anonymous-hub`.
 
 ### Wat de apps vragen en VaultX bewust niet kent
 
@@ -870,7 +918,7 @@ of gedeelde kluis nodig heeft, staat hierboven. De rest bestaat bewust niet:
 
 | Pad | Waarom niet |
 |---|---|
-| `/api/auth-requests/...` (*Inloggen met apparaat*) | Niet gebouwd. Daarom zegt `/api/devices/knowndevice` altijd "nee": de apps gebruiken dat antwoord enkel om die knop te tonen, en die leidde naar een foutmelding. |
+| `/api/auth-requests/admin-request` | Goedkeuring door een beheerder hoort bij *Trusted Device Encryption*: dan zou de server je sleutel bewaren. *Inloggen met apparaat* tussen je eigen toestellen bestaat wel (plugin, zie hierboven). |
 | `/api/two-factor/...` | De tweede stap stel je in op *Mijn kluis* in VaultX. E-mail, Duo en Yubico OTP bestaan niet (zie *Bekende beperkingen*). |
 | `/api/emergency-access/...` | Noodtoegang zit in VaultX zelf (zie *Noodtoegang*). |
 | `/api/organizations/...` (leden, uitnodigen, beleid, *verlaten*) | Wie lid is, komt uit Authentik of uit de organisatiepagina van VaultX. Enkel `.../export` bestaat, en `domain/sso/verified` voor de SSO-identificatie (plugin *Bitwarden-apps via Authentik*). |

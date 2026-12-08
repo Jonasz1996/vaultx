@@ -178,6 +178,41 @@ class VaultSsoCode(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
+class VaultAuthRequest(Base):
+    """Inloggen met apparaat (plugin inloggen-met-apparaat, backlog 194), zoals Bitwarden.
+
+    Een toestel dat al eens aanmeldde, vraagt aan te melden zonder master password: het stuurt een
+    publieke sleutel (RSA; de private sleutel blijft op dat toestel) en de hash van een toegangscode.
+    Een toestel waar je al aangemeld bent, keurt goed en versleutelt daarbij de user key met die
+    publieke sleutel: VaultX ziet de user key dus nooit. Met de toegangscode haalt het nieuwe toestel
+    het antwoord op en meldt het één keer aan, binnen 15 minuten na de aanvraag."""
+
+    __tablename__ = "vault_auth_requests"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=new_uuid)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("vault_accounts.user_id", ondelete="CASCADE"), index=True
+    )
+    # Het toestel dat aanvraagt (deviceIdentifier en Bitwarden DeviceType), en vanaf welk adres.
+    device_identifier: Mapped[str] = mapped_column(String(255))
+    device_type: Mapped[int] = mapped_column(Integer)
+    request_ip: Mapped[str | None] = mapped_column(String(64))
+    # SPKI van de RSA-sleutel van dat toestel (base64), zoals de app ze stuurt.
+    public_key: Mapped[str] = mapped_column(Text)
+    # SHA-256 van de toegangscode (zoals bij refresh tokens): de code zelf staat nergens.
+    access_code_hash: Mapped[str] = mapped_column(String(64))
+    # Het antwoord: de user key, versleuteld voor public_key (EncString type 4). Weigeren = False.
+    key: Mapped[str | None] = mapped_column(Text)
+    approved: Mapped[bool | None] = mapped_column(Boolean)
+    response_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    response_device_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("vault_devices.id", ondelete="SET NULL"), index=True
+    )
+    # Wanneer het nieuwe toestel ermee aanmeldde: daarna is de aanvraag op.
+    authentication_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class VaultFolder(Base):
     __tablename__ = "vault_folders"
 

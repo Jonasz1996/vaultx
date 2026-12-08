@@ -33,6 +33,7 @@ from app.schemas.bitwarden import (
     collection_json,
     device_json,
     folder_json,
+    iso,
     list_json,
     organization_json,
     profile_json,
@@ -51,6 +52,8 @@ from app.services.fill_events import FillEventService, valid_host
 from app.services.ldap_esso import ldap_hosts
 from app.services.sso_beheer import autofill_accounts
 from app.services.vault import VaultService
+from app.services.vault_auth_requests import AuthRequestService, decode_request_email
+from app.services.vault_auth_requests import is_on as auth_requests_on
 from app.services.vault_domains import domains_json, save_groups
 from app.services.vault_org_ciphers import OrgCipherService
 from app.services.vault_orgs import access_for, org_archives, visible_org_ciphers
@@ -93,11 +96,17 @@ async def config(settings: SettingsDep) -> dict[str, Any]:
 
 
 @router.get("/devices/knowndevice", summary="Heeft dit e-mailadres al eens ingelogd op dit apparaat?")
-async def known_device() -> bool:
-    """Altijd nee (backlog 164). De apps gebruiken het antwoord enkel om op het aanmeldscherm de knop
-    *Inloggen met apparaat* te tonen, en dat (auth requests) kent VaultX niet: met "ja" leidde die
-    knop naar een foutmelding. Zo zegt het endpoint ook niets meer over welke accounts bestaan."""
-    return False
+async def known_device(request: Request, db: DbSession, settings: SettingsDep) -> bool:
+    """De apps gebruiken het antwoord enkel om op het aanmeldscherm de knop *Inloggen met apparaat* te
+    tonen. Zonder de plugin inloggen-met-apparaat altijd nee (backlog 164: anders leidde die knop naar
+    een foutmelding). Met de plugin het echte antwoord (backlog 194): ja als dit toestel al aanmeldde
+    bij de kluis van dat e-mailadres en niet ingetrokken is. Wie het toestel-id niet heeft, leert zo
+    niets over welke accounts bestaan."""
+    email = decode_request_email(request.headers.get("x-request-email", ""))
+    identifier = request.headers.get("x-device-identifier", "").strip()
+    if email is None or not identifier:
+        return False
+    return await AuthRequestService(db, settings).known_device(email, identifier)
 
 
 @router.get("/sync", summary="Volledige kluis van de ingelogde gebruiker")
@@ -298,9 +307,18 @@ async def set_user_key_id(body: UserKeyIdIn, c: Caller, db: DbSession) -> None:
 
 
 @router.get("/devices")
-async def devices(c: Caller, db: DbSession) -> dict[str, Any]:
+async def devices(c: Caller, db: DbSession, settings: SettingsDep) -> dict[str, Any]:
     rows = await VaultDeviceRepository(db).for_user(c.account.user_id)
-    return list_json([device_json(d) for d in rows if d.revoked_at is None])
+    out = [device_json(d) for d in rows if d.revoked_at is None]
+    if auth_requests_on(settings):
+        # Zoals Bitwarden: een toestel met een open aanmeldaanvraag, voor het apparatenbeheer.
+        waiting = await AuthRequestService(db, settings).pending_by_device(c.account.user_id)
+        for d in out:
+            row = waiting.get(d["identifier"])
+            d["devicePendingAuthRequest"] = (
+                {"id": str(row.id), "creationDate": iso(row.created_at)} if row else None
+            )
+    return list_json(out)
 
 
 @router.get("/settings/domains", summary="Equivalente domeinen (plugin domeinen; uit = lege lijst)")

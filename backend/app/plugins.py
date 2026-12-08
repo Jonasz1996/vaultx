@@ -248,6 +248,17 @@ PLUGINS: tuple[Plugin, ...] = (
         default_enabled=False,
     ),
     Plugin(
+        "inloggen-met-apparaat",
+        "Inloggen met apparaat",
+        "Zoals Bitwarden: op een toestel waar je al eens aanmeldde, meld je aan zonder master password. Een "
+        "toestel waar je al aangemeld bent (de webkluis, de extensie, de desktop-app of je gsm) toont de "
+        "aanvraag met toestel, IP-adres, tijd en vingerafdrukzin, en keurt goed of weigert. De user key gaat "
+        "versleuteld voor het nieuwe toestel, VaultX ziet hem nooit. 15 minuten geldig, één keer bruikbaar, "
+        "de tweede stap van de kluis blijft gelden. Standaard uit. Uit = de apps tonen de knop niet.",
+        "kluis",
+        default_enabled=False,
+    ),
+    Plugin(
         "gedeelde-kluizen",
         "Gedeelde kluizen",
         "Kluizen delen met je organisatie zoals Bitwarden-organisaties (collecties, rechten per persoon "

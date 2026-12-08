@@ -43,16 +43,24 @@ from app.services.npm_detect import DEFAULT_LOCATION_RE
 from app.services.npm_protect import Check, has_forward_auth
 
 HUB_PATH = "/notifications/hub"
+# Inloggen met apparaat (plugin inloggen-met-apparaat, backlog 194): het nieuwe toestel wacht hier op het
+# antwoord. Een location enkel voor /notifications/hub dekt dit pad niet.
+ANON_HUB_PATH = "/notifications/anonymous-hub"
 HUB_HEADER = "X-VaultX-Hub"
 TIMEOUT = 5.0
 # Tests zetten hier een httpx.MockTransport (tests/conftest.py); None = echt netwerk.
 TRANSPORT: httpx.AsyncBaseTransport | None = None
 
-SNIPPET = (
-    "location /notifications/hub { proxy_set_header Upgrade $http_upgrade; "
-    "proxy_set_header Connection $http_connection; proxy_read_timeout 120s; "
-    "include conf.d/include/proxy.conf; }"
-)
+
+def snippet(path: str = HUB_PATH) -> str:
+    return (
+        f"location {path} {{ proxy_set_header Upgrade $http_upgrade; "
+        "proxy_set_header Connection $http_connection; proxy_read_timeout 120s; "
+        "include conf.d/include/proxy.conf; }"
+    )
+
+
+SNIPPET = snippet()
 _HEAD_RE = re.compile(r"location\s+(=|\^~|~\*|~)?\s*(\S+)", re.S)
 _SET_HEADER_RE = re.compile(r"(?:^|[;{}\s])proxy_set_header\s+(\S+)", re.I)
 _INCLUDE_RE = re.compile(r"(?:^|[;{}\s])include\s+([^;\s]+)", re.I)
@@ -70,15 +78,15 @@ class Location:
     kind: Literal["advanced", "custom", "default"]
     config: str = ""
 
-    def matches(self) -> bool:
+    def matches(self, path: str = HUB_PATH) -> bool:
         if self.modifier == "=":
-            return self.path == HUB_PATH
+            return self.path == path
         if self.modifier in ("~", "~*"):
             try:
-                return re.search(self.path, HUB_PATH, re.I if self.modifier == "~*" else 0) is not None
+                return re.search(self.path, path, re.I if self.modifier == "~*" else 0) is not None
             except re.error:
                 return False
-        return HUB_PATH.startswith(self.path)
+        return path.startswith(self.path)
 
     def label(self) -> str:
         mod = f"{self.modifier} " if self.modifier else ""
@@ -160,18 +168,18 @@ def locations(host: dict[str, Any]) -> list[Location]:
     return out
 
 
-def serving(locs: list[Location]) -> Location | None:
+def serving(locs: list[Location], path: str = HUB_PATH) -> Location | None:
     """De location die nginx kiest voor ``/notifications/hub``: exact, dan de langste prefix (met
     ``^~`` meteen), dan de eerste regex in volgorde, anders die langste prefix."""
     for loc in locs:
-        if loc.modifier == "=" and loc.matches():
+        if loc.modifier == "=" and loc.matches(path):
             return loc
-    prefixes = [x for x in locs if x.modifier in ("", "^~") and x.matches()]
+    prefixes = [x for x in locs if x.modifier in ("", "^~") and x.matches(path)]
     best = max(prefixes, key=lambda x: len(x.path), default=None)
     if best is not None and best.modifier == "^~":
         return best
     for loc in locs:
-        if loc.modifier in ("~", "~*") and loc.matches():
+        if loc.modifier in ("~", "~*") and loc.matches(path):
             return loc
     return best
 
@@ -184,11 +192,30 @@ def _passes_upgrade(cfg: str) -> bool:
     return {"upgrade", "connection"} <= _headers(cfg)
 
 
+def needed_paths() -> tuple[str, ...]:
+    """De paden die de WebSocket-upgrade nodig hebben: de hub, en met de plugin inloggen-met-apparaat
+    ook de anonieme hub (daar wacht het nieuwe toestel op het antwoord)."""
+    from app import plugins
+
+    return (HUB_PATH, ANON_HUB_PATH) if plugins.is_enabled("inloggen-met-apparaat") else (HUB_PATH,)
+
+
 def npm_gap(host: dict[str, Any]) -> str | None:
-    """None als nginx de upgrade-headers tot bij ``/notifications/hub`` doorgeeft (of als dat niet uit
-    de config te lezen is), anders waarom niet en wat te doen (Nederlands, voor doctor)."""
+    """None als nginx de upgrade-headers tot bij ``/notifications/hub`` doorgeeft (en met de plugin
+    inloggen-met-apparaat ook tot bij ``/notifications/anonymous-hub``), of als dat niet uit de config
+    te lezen is; anders waarom niet en wat te doen (Nederlands, voor doctor)."""
+    for path in needed_paths():
+        gap = _path_gap(host, path)
+        if gap is not None:
+            if path == HUB_PATH:
+                return gap
+            return f"Inloggen met apparaat ({path}): {gap[0].lower()}{gap[1:]}"
+    return None
+
+
+def _path_gap(host: dict[str, Any], path: str) -> str | None:
     toggled = bool(host.get("allow_websocket_upgrade"))
-    loc = serving(locations(host))
+    loc = serving(locations(host), path)
     if loc is None or (toggled and loc.kind != "advanced"):
         return None
     if loc.kind != "advanced":
@@ -216,7 +243,7 @@ def npm_gap(host: dict[str, Any]) -> str | None:
     toggle = "Websockets Support helpt daar niet" if toggled else "Websockets Support staat ook uit"
     return (
         f"de eigen {loc.label()} in Advanced {why}, maar niet Upgrade en Connection: zo erft ze de "
-        f"websocket-regels van NPM niet ({toggle}). Zet in Advanced een aparte location: {SNIPPET}"
+        f"websocket-regels van NPM niet ({toggle}). Zet in Advanced een aparte location: {snippet(path)}"
     )
 
 
@@ -234,16 +261,26 @@ def _outside_blocks(cfg: str) -> str:
 
 
 FIX_LABEL = "websockets"
+
+
+def _fix_location(path: str) -> str:
+    return (
+        f"location ^~ {path} {{\n"
+        "    proxy_set_header Upgrade $http_upgrade;\n"
+        "    proxy_set_header Connection $http_connection;\n"
+        "    proxy_http_version 1.1;\n"
+        "    proxy_read_timeout 120s;\n"
+        f"    include {NPM_PROXY_INCLUDE};\n"
+        "}\n"
+    )
+
+
+# Met de anonieme hub erbij (backlog 194): ook wie Inloggen met apparaat later aanzet, is gedekt.
+FIX_PATHS = (HUB_PATH, ANON_HUB_PATH)
 FIX_BLOCK = (
     f"# >>> vaultx:{FIX_LABEL} (live sync van de Bitwarden-apps, gezet via Systeemstatus)\n"
-    f"location ^~ {HUB_PATH} {{\n"
-    "    proxy_set_header Upgrade $http_upgrade;\n"
-    "    proxy_set_header Connection $http_connection;\n"
-    "    proxy_http_version 1.1;\n"
-    "    proxy_read_timeout 120s;\n"
-    f"    include {NPM_PROXY_INCLUDE};\n"
-    "}\n"
-    f"# <<< vaultx:{FIX_LABEL}\n"
+    + "".join(_fix_location(p) for p in FIX_PATHS)
+    + f"# <<< vaultx:{FIX_LABEL}\n"
 )
 FIX_BLOCK_RE = re.compile(
     rf"^[ \t]*# >>> vaultx:{FIX_LABEL}[^\n]*\n.*?^[ \t]*# <<< vaultx:{FIX_LABEL}[ \t]*\n?", re.M | re.S
@@ -292,7 +329,7 @@ def plan_hub_fix(host: dict[str, Any]) -> HubFix:
         taken = [
             loc
             for loc in locations({**host, "advanced_config": advanced})
-            if loc.kind != "default" and loc.modifier in ("", "^~") and loc.path == HUB_PATH
+            if loc.kind != "default" and loc.modifier in ("", "^~") and loc.path in FIX_PATHS
         ]
         if taken:
             where = "in Advanced" if taken[0].kind == "advanced" else "als custom location"
@@ -308,16 +345,14 @@ def plan_hub_fix(host: dict[str, Any]) -> HubFix:
         after = {**host, "advanced_config": advanced + FIX_BLOCK}
         still = npm_gap(after)
         if still is not None:
-            fix.block(
-                "still_gap", f"Ook met het blok kiest nginx voor {HUB_PATH} een andere location: {still}"
-            )
+            fix.block("still_gap", f"Ook met het blok kiest nginx een andere location: {still}")
             return fix
         fix.how = "block"
         fix.data = {"advanced_config": after["advanced_config"]}
         fix.steps.append(
             f"NPM: in Advanced van deze host het blok vaultx:{FIX_LABEL} zetten: location ^~ {HUB_PATH} "
-            "met de upgrade-headers, zoals NPM die met Websockets Support zet. De rest van Advanced (thema, "
-            "headers) blijft staan."
+            f"en {ANON_HUB_PATH} met de upgrade-headers, zoals NPM die met Websockets Support zet. De rest "
+            "van Advanced (thema, headers) blijft staan."
         )
     if host.get("access_list_id") and fix.how == "block":
         fix.warn(
@@ -344,11 +379,11 @@ class Probe:
     detail: str = ""
 
 
-def hub_url(base_url: str) -> str:
-    return base_url.rstrip("/") + HUB_PATH
+def hub_url(base_url: str, path: str = HUB_PATH) -> str:
+    return base_url.rstrip("/") + path
 
 
-async def probe(base_url: str) -> Probe:
+async def probe(base_url: str, path: str = HUB_PATH) -> Probe:
     """Een WebSocket-handshake zonder token naar ``<base_url>/notifications/hub``. Leest enkel de
     statusregel en de headers; stuurt geen token en geen geheimen mee."""
     headers = {
@@ -368,7 +403,7 @@ async def probe(base_url: str) -> Probe:
                 verify=ssl.create_default_context(),  # ook een eigen CA uit /etc/ssl/certs
                 follow_redirects=False,
             ) as client,
-            client.stream("GET", hub_url(base_url), headers=headers) as r,
+            client.stream("GET", hub_url(base_url, path), headers=headers) as r,
         ):
             status, marked, location = r.status_code, HUB_HEADER in r.headers, r.headers.get("location")
     except httpx.HTTPError as exc:

@@ -155,7 +155,15 @@ const ACTIONS: Record<string, Phrase> = {
 
   // Kluis
   "vault.enroll": "Kluis aanmaken",
-  "vault.login": (d) => (str(d.method) === "api_key" ? "Aanmelden bij de kluis met API-sleutel" : "Aanmelden bij de kluis"),
+  "vault.login": (d) =>
+    str(d.method) === "api_key"
+      ? "Aanmelden bij de kluis met API-sleutel"
+      : str(d.via) === "ander toestel"
+        ? "Aanmelden bij de kluis met een ander toestel"
+        : "Aanmelden bij de kluis",
+  "vault.auth_request.create": (d) => sum("Inloggen met apparaat aanvragen", str(d.client)),
+  "vault.auth_request.approve": (d) => sum("Aanmelding van een ander toestel goedkeuren", str(d.device)),
+  "vault.auth_request.deny": (d) => sum("Aanmelding van een ander toestel weigeren", str(d.device)),
   "vault.unlock": "Kluis ontgrendelen",
   "vault.password.change": (d) =>
     sum("Masterwachtwoord wijzigen", some(d.devices_signed_out, "toestel afgemeld", "toestellen afgemeld")),

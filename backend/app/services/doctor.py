@@ -560,7 +560,8 @@ async def _live_sync(settings: Settings, npm_gaps: list[str | None] | None) -> l
     url = live_sync.hub_url(base)
     if result.outcome == "ok":
         return [
-            Finding("live-sync", OK, f"De WebSocket-upgrade via {url} komt aan: de apps krijgen live sync")
+            Finding("live-sync", OK, f"De WebSocket-upgrade via {url} komt aan: de apps krijgen live sync"),
+            *await _anonymous_hub(base),
         ]
     if result.outcome == "unreachable":
         return [
@@ -600,6 +601,28 @@ async def _live_sync(settings: Settings, npm_gaps: list[str | None] | None) -> l
             f"Bitwarden-apps krijgen geen live sync en VaultX logt 404 op GET /notifications/hub. {fix}"
         )
     return [Finding("live-sync", WARN, msg)]
+
+
+async def _anonymous_hub(base: str) -> list[Finding]:
+    """Backlog 194: met de plugin inloggen-met-apparaat wacht het nieuwe toestel op
+    /notifications/anonymous-hub. Zonder upgrade daar wachten de extensie en de desktop-app vergeefs."""
+    if live_sync.ANON_HUB_PATH not in live_sync.needed_paths():
+        return []
+    result = await live_sync.probe(base, live_sync.ANON_HUB_PATH)
+    url = live_sync.hub_url(base, live_sync.ANON_HUB_PATH)
+    if result.outcome in ("ok", "unreachable"):
+        return []
+    return [
+        Finding(
+            "live-sync",
+            WARN,
+            f"Inloggen met apparaat: via {url} komt de WebSocket-upgrade niet aan bij VaultX ("
+            f"{result.status or result.outcome}). Het nieuwe toestel hoort dan niet dat je de aanmelding "
+            "goedkeurde: de Bitwarden-extensie, de desktop-app en de webkluis van Bitwarden blijven wachten "
+            "(de gsm-apps vragen het zelf op en werken wel). Zet in NPM Websockets Support aan, of gebruik "
+            "Herstellen bij de melding 'websockets' van npm. Op de nodes: " + LIVE_NODES,
+        )
+    ]
 
 
 async def _proxy(settings: Settings) -> list[Finding]:
