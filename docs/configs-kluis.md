@@ -108,7 +108,9 @@ Menu **⋯** naast *+ Map*:
   komt in de map die open staat. Verborgen bestanden zoals `.env` en `.htaccess` komen mee.
 - Je ziet eerst wat er gebeurt: nieuwe bestanden, bestaande bestanden met een andere inhoud (die
   worden **bijgewerkt**, met de vorige versie in de geschiedenis) en wat niet meekomt. Zo importeer
-  je dezelfde map gewoon opnieuw nadat er op de server iets veranderde.
+  je dezelfde map gewoon opnieuw nadat er op de server iets veranderde. Onder **Verschil per bestand
+  bekijken** klap je elk bij te werken bestand open: de gewijzigde regels (rood weg, groen nieuw),
+  nog voor je op *Importeren* klikt.
 - Niet geïmporteerd: binaire bestanden (afbeeldingen, archieven ...), bestanden groter dan 512 KiB
   en dubbels. Stil overgeslagen: `.git`, `node_modules`, `__MACOSX`, `.DS_Store` en `Thumbs.db`.
 - **Alles exporteren (zip)**, of bij een map **Map exporteren (zip)**: dezelfde mappen, scripts die

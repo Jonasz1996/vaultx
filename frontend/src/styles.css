@@ -774,6 +774,9 @@ textarea.mono { width: 100%; box-sizing: border-box; }
 .configs-welcome p { margin: 0; }
 .configs-plan { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
 .configs-skipped { max-height: 200px; overflow: auto; }
+.configs-diff-list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 60vh; overflow: auto; }
+.configs-diff-list summary { cursor: pointer; }
+.configs-diff-list .code-diff-wrap { margin: 6px 0 4px; }
 .menu.menu-right { left: auto; right: 0; }
 .configs-history .history-preview { min-width: 0; }
 
