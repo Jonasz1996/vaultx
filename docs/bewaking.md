@@ -190,7 +190,7 @@ komen nooit in de uitvoer.
 **Eén controle draaien** (voor een timer, een monitor of ClusterForge): `doctor --only media-sync`,
 of meerdere met komma's of een herhaalde `--only` (`--only npm,authentik`). Namen: `database`,
 `migraties`, `instellingen`, `authentik`, `authentik-provider`, `ldap`, `npm` (alle koppelingen), `live-sync`, `proxy`, `api-sleutels`,
-`plugins`, `media-sync`, `ntfy`, `push`, `bitwarden`, `bitwarden-sso`, `nodes`; dezelfde als `x-vaultx-checks` in het contract. De exitcode telt dan enkel die
+`audit`, `plugins`, `media-sync`, `ntfy`, `push`, `bitwarden`, `bitwarden-sso`, `nodes`; dezelfde als `x-vaultx-checks` in het contract. De exitcode telt dan enkel die
 controles, behalve een onbereikbare database (die staat er altijd bij). Een onbekende naam geeft
 exitcode 2. Via de API: `GET /api/v1/health/details?only=media-sync` (onbekend: 422).
 

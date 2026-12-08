@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import BigInteger, DateTime, Identity, Index, String
+from sqlalchemy import BigInteger, Boolean, DateTime, Identity, Index, String
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -59,3 +59,21 @@ class AuditCheckpoint(Base):
     pruned_count: Mapped[int] = mapped_column(BigInteger, default=0)
     pruned_before: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class AuditChainCheck(Base):
+    """De laatste controle van een keten door VaultX zelf (backlog 198), één rij per keten.
+
+    Een achtergrondtaak rekent elke dag elke keten na, zoals **Keten controleren**; ``doctor``
+    (controle ``audit``) en *Systeemstatus* lezen het resultaat hier.
+    """
+
+    __tablename__ = "audit_chain_checks"
+
+    # "instance" of de id van de organisatie, zoals bij AuditCheckpoint.
+    chain: Mapped[str] = mapped_column(String(36), primary_key=True)
+    checked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    valid: Mapped[bool] = mapped_column(Boolean)
+    checked: Mapped[int] = mapped_column(BigInteger)
+    broken_at_id: Mapped[int | None] = mapped_column(BigInteger)
+    reason: Mapped[str | None] = mapped_column(String(64))

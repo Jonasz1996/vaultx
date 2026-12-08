@@ -14,6 +14,46 @@ de standaardknop; lokaal inloggen kan altijd via "Inloggen zonder Authentik". Ge
 zonder bevestiging voor een onbekende Authentik-identiteit. En standalone: elke integratie is in
 VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 
+## Ronde 20 (8/12 laat, zelf opgesteld na ronde 19: Authentik en NPM, sleutelrotatie, Linkwarden, integriteit)
+
+198. [x] (#323) **Auditketen elke dag nakijken**: een achtergrondtaak controleert elke dag elke keten van de auditlog
+     (zoals **Keten controleren**) en bewaart het resultaat. `doctor` en *Systeemstatus* krijgen de controle `audit`
+     (*let op* als een keten breekt of de laatste controle ouder is dan 48 uur, nooit een fout), en een gebroken
+     keten geeft één ntfy-melding (prioriteit 4, vast probleem-ID, *Opgelost* zodra hij weer klopt).
+199. [ ] **NPM: beveiliging per proxy host in één keer rechtzetten** (plugin `npm`): naast *TLS niet afgedwongen*
+     ook *HSTS uit*, *HTTP/2 uit* en *Block Common Exploits uit* per host; in *NPM beheren* een lijst met wat
+     ontbreekt, vinkjes per host en één voorbeeld voor allemaal, daarna toepassen met de bestaande controle,
+     terugzetten en het journaal. Een host die bewust zo staat, markeer je (`# vaultx.hardening = nee`). HSTS
+     enkel met uitleg over http op het LAN.
+200. [ ] **Authentik: wie heeft geen tweede factor?** (op *Toegang*): de actieve Authentik-gebruikers zonder
+     TOTP, WebAuthn of ander MFA-toestel, eerst de beheerders, met een link naar de gebruiker in Authentik.
+     Alleen lezen. Mist de token het recht om toestellen te lezen, dan zegt VaultX welk recht.
+201. [ ] **Authentik: opruimlijst** (op *SSO-migratie*): applicaties waarvan de host niet meer in NPM staat,
+     providers zonder applicatie en applicaties zonder aanmelding in 90 dagen (uit de events), met een link
+     naar Authentik. Alleen lezen; de provider van VaultX en de ingebouwde van Authentik staan er nooit in.
+202. [ ] **Sleutelrotatie van de user key, de server** (backlog 48): één endpoint dat alles wat met de user key
+     versleuteld is in één transactie vervangt (items en hun bijlagesleutels, mappen, Sends, de private key,
+     noodtoegang, notities en de Configs-kluis). Weigert als er iets ontbreekt of bijkomt (elke id precies één
+     keer). Meldt alle toestellen af, trekt de ontgrendelapparaten en open aanvragen *Inloggen met apparaat* in,
+     en bewaart de oude versie 7 dagen voor *ongedaan maken* (of tot je ze wist).
+203. [ ] **Sleutelrotatie, de webkluis**: bij *Master password wijzigen* een vinkje *Ook mijn encryptiesleutel
+     vervangen* (zoals Bitwarden). De browser ontsleutelt alles, versleutelt het met een nieuwe sleutel,
+     controleert het resultaat en stuurt het pas dan. De vingerafdrukzin blijft (zelfde sleutelpaar). Noodtoegang
+     krijgt de nieuwe sleutel voor elke vertrouwde persoon. e2e met een Bitwarden-client die daarna alles leest.
+204. [ ] **Sleutelrotatie: de rest en de docs**: Invuller en VaultX Sync vragen na een rotatie netjes om opnieuw
+     aan te melden in plaats van een fout; `docs/bitwarden.md` (bekende beperking weg) en
+     `docs/runbook-server-overgenomen.md` (stap 8 met rotatie in plaats van een nieuwe kluis).
+205. [ ] **Links: leesbare kopie bewaren** (nieuwe plugin `links-archief`, standaard uit), zoals Linkwarden: per link
+     **Bewaren** haalt de pagina op met de beveiligde fetch, houdt enkel de leesbare tekst over (titels,
+     alinea's, lijsten, links; geen scripts, stijlen of externe afbeeldingen) en toont die in de link. Optioneel
+     automatisch voor nieuwe links. Hoogstens 2 MB per pagina.
+206. [ ] **Links: zoeken in bewaarde pagina's**: het zoekveld van Links vindt ook woorden uit de leesbare kopie
+     (PostgreSQL full-text), met het stukje tekst rond de treffer.
+207. [ ] **Webkluis: export met bijlagen** (`.zip`, zoals Bitwarden): de JSON-export plus de bijlagen, ontsleuteld
+     in de browser; met een wachtwoord blijft de JSON versleuteld. Importeren in VaultX leest zo'n zip ook.
+208. [ ] **Sync met 5000 items: tijdsgrens in de tests**: `/api/sync` en `/api/ciphers` met 5000 items en 200 mappen
+     binnen een vaste tijd en grootte (backend-test), zodat de Bitwarden-apps met een grote kluis vlot blijven.
+
 ## Ronde 19 (8/12, zelf opgesteld na ronde 18: Bitwarden-pariteit, Obsidian, LDAP, snelheid)
 
 188. [x] (#312) **Webkluis: verificatiecodes** (plugin `verificatiecodes`, standaard aan), zoals *Verificatiecodes* in de
@@ -500,7 +540,7 @@ dan de grote Bitwarden-functies.
     tweestapsverificatie, noodtoegang) en `docs/aan-de-slag.md`.
 47. [x] (#124) **Docs nalopen**: verouderde "nog niet"-zinnen en fase-verwijzingen weg, een index
     `docs/README.md`.
-48. [ ] **Sleutelrotatie van de user key**: nieuwe user key, alles opnieuw versleuteld in de browser
+48. [~] **Sleutelrotatie van de user key** (nu 202-204): nieuwe user key, alles opnieuw versleuteld in de browser
     (items, mappen, Sends, noodtoegang, lidmaatschappen), zoals Bitwarden "Rotate encryption key".
 49. [x] **Inloggen in de Bitwarden-apps via Authentik** ("Enterprise single sign-on"); het master
     password blijft nodig om te ontgrendelen. Gedaan in 177-179 (#300, #302, #303).

@@ -11,9 +11,9 @@ Niet voor een verloren gsm of laptop (daar volstaat *Mijn kluis* > *Apps, appara
 
 | Waar | Wat |
 |---|---|
-| ntfy (kanaal `vaultx`) | *Login zonder Authentik van buitenaf* of *Nieuw toestel bij een kluis* die jij niet deed, een export of noodkit die jij niet maakte, *Noodtoegang aangevraagd* door iemand onverwacht. Deze meldingen staan buiten VaultX: wie de server heeft, kan ze niet meer terughalen. |
+| ntfy (kanaal `vaultx`) | *Login zonder Authentik van buitenaf* of *Nieuw toestel bij een kluis* die jij niet deed, een export of noodkit die jij niet maakte, *Noodtoegang aangevraagd* door iemand onverwacht, of *Auditlog: keten gebroken*. Deze meldingen staan buiten VaultX: wie de server heeft, kan ze niet meer terughalen. |
 | *Mijn kluis* > *Apps, apparaten en beveiliging* | Een toestel dat je niet kent, of een toestel dat aanmeldde **via ander toestel** of **via Authentik** terwijl jij dat niet deed. |
-| *Audit* | `user.admin_changed`, `user.created`, `user.identity_linked`, `integration.updated`, `plugin.updated`, `api_key.create`, `browser_extension.upload`, `vault.export`, `vault.auth_request.approve`, wijzigingen aan NPM-hosts (`npm_host.*`) of een uitrol van een SSO-plugin (`sso_plugin.*`) die niemand deed. **Keten controleren** meldt een regel die niet klopt. |
+| *Audit* | `user.admin_changed`, `user.created`, `user.identity_linked`, `integration.updated`, `plugin.updated`, `api_key.create`, `browser_extension.upload`, `vault.export`, `vault.auth_request.approve`, wijzigingen aan NPM-hosts (`npm_host.*`) of een uitrol van een SSO-plugin (`sso_plugin.*`) die niemand deed. **Keten controleren** (of de dagelijkse controle `audit` in *Systeemstatus*) meldt een regel die niet klopt. |
 | *Systeemstatus* (of `python -m app.cli doctor` per node) | **nodes**: een node met een *andere commit* dan de merge commit die je in ClusterForge zette; **migraties**: de database is nieuwer dan de code. |
 | De Bitwarden-apps | Ze melden je onverwacht af, of vragen opnieuw je tweede stap terwijl je niets wijzigde. |
 | De webkluis | Een vraag om je master password op een vreemd moment, of een melding `security.csp_violation` in de audit (de browser hield een script tegen). |

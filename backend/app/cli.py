@@ -9,6 +9,7 @@
     python -m app.cli item-restore jonas@example.com 42   # versie 42 terugzetten als extra item
     python -m app.cli import-linkwarden --dsn postgresql://linkwarden@db/linkwarden --to jonas
     python -m app.cli audit-prune --days 365 --dry-run    # oude auditregels opruimen
+    python -m app.cli audit-check                         # elke auditketen nu narekenen
     python -m app.cli purge-trash --days 30 --dry-run     # prullenbak van de kluizen legen
     python -m app.cli verify-backup /var/backups/vaultx/vaultx-20261201-031500.dump --upgrade
 
@@ -565,6 +566,26 @@ async def audit_prune(days: int | None, dry_run: bool) -> int:
     return 1 if any(r.refused for r in results) else 0
 
 
+async def audit_check() -> int:
+    """Backlog 198: elke keten nu narekenen (zoals de dagelijkse taak) en het resultaat bewaren."""
+    from app.services import audit_check as ac
+
+    settings = get_settings()
+    results = await ac.run_check(force=True)
+    if results is None:
+        print("Een andere node rekent de ketens nu na; probeer het zo opnieuw.")
+        return 0
+    await ac.notify(settings, results)
+    for r in results:
+        if r.valid:
+            print(f"{r.chain}: klopt ({r.checked} regel(s))")
+        else:
+            print(f"{r.chain}: GEBROKEN bij regel #{r.broken_at_id} ({r.reason})")
+    if not results:
+        print("Nog geen auditregels.")
+    return 1 if any(not r.valid for r in results) else 0
+
+
 async def purge_trash(days: int | None, dry_run: bool) -> int:
     from app.services.vault_trash import VaultTrash
 
@@ -870,6 +891,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = sub.add_parser("audit-prune", help="Auditregels ouder dan de bewaartermijn opruimen (min. 90 dagen)")
     ap.add_argument("--days", type=int, help="Standaard VAULTX_AUDIT_RETENTION_DAYS")
     ap.add_argument("--dry-run", action="store_true", help="Enkel tellen")
+    sub.add_parser("audit-check", help="Elke keten van de auditlog nu narekenen (zoals elke dag)")
     pt = sub.add_parser(
         "purge-trash", help="Items die te lang in de prullenbak van een kluis liggen verwijderen"
     )
@@ -1003,6 +1025,16 @@ def main(argv: list[str] | None = None) -> int:
         except ValueError as exc:
             print(f"Fout: {exc}", file=sys.stderr)
             return 1
+
+    if args.command == "audit-check":
+
+        async def run_audit_check() -> int:
+            try:
+                return await audit_check()
+            finally:
+                await dispose_engine()
+
+        return asyncio.run(run_audit_check())
 
     if args.command == "purge-trash":
 
