@@ -352,6 +352,10 @@ async def _ntfy(db: AsyncSession, settings: Settings) -> list[Finding]:
         await integrations.load(db, settings)  # ook wat in Integraties staat (de CLI laadt het niet)
     except Exception:  # noqa: BLE001 - tabel nog niet gemigreerd: dan enkel de env-variabelen
         await db.rollback()
+    try:
+        await plugins.load(db)  # de stand uit Instellingen > Plugins, ook met doctor --only ntfy
+    except Exception:  # noqa: BLE001 - tabel nog niet gemigreerd: dan geldt env/standaard
+        await db.rollback()
     if not plugins.is_enabled("ntfy", settings):
         return []
     t = ntfy.target(settings)
