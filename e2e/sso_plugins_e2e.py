@@ -1,5 +1,6 @@
 """SSO-plugins in Chromium (backlog 89): toestel toevoegen, host key bevestigen, uitrollen met een
-private key, status en logboek zien, controleren en weer van het toestel halen.
+private key, status en logboek zien, controleren en weer van het toestel halen. Daarna Home Assistant
+(sso_login, uitrol via ClusterForge): enkel registreren en controleren, zonder SSH.
 
 Het "toestel" is een asyncssh-server in dit script die de commando's lokaal uitvoert met
 PREFIX=<tmp>/fs (zoals tests/test_sso_plugins.py), plus een kleine webserver met een gewoon
@@ -46,6 +47,7 @@ class FakeBox:
         self.remote = str(self.tmp / "root" / "vaultx-sso")
         self.commands: list[str] = []
         self.sso_ok = True
+        self.ha_loaded = True  # Home Assistant: is de integratie sso_login geladen?
         self.loop = asyncio.new_event_loop()
         self.ssh_port = 0
         box = self
@@ -96,7 +98,22 @@ class FakeBox:
             def log_message(self, *args) -> None:
                 pass
 
+            def do_OPTIONS(self) -> None:
+                # Home Assistant: een bestaande route geeft 403 (CORS-preflight zonder Origin), anders 404.
+                ok = self.path.startswith("/auth/sso_login/callback") and box.ha_loaded
+                self.send_response(403 if ok else 404)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+
             def do_GET(self) -> None:
+                if self.path.startswith("/auth/providers"):
+                    body = b'{"providers":[{"name":"Home Assistant Local","id":null,"type":"homeassistant"}]}'
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/json")
+                    self.send_header("Content-Length", str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+                    return
                 if self.path.startswith("/authentik-sso/login.php"):
                     if box.sso_ok:
                         self.send_response(302)
@@ -306,10 +323,48 @@ def main() -> None:
             page.keyboard.press("Escape")
             expect(row).to_contain_text("verwijderd")
             assert not (box.fs / "usr/local/www/authentik-sso").exists()
+
+            step("Home Assistant registreren: uitrol via ClusterForge, VaultX controleert enkel")
+            # Een domein, geen IP: de SSO-knop van sso_login werkt enkel via het domein.
+            ha_url = box.web_url.replace("127.0.0.1", "localhost")
+            page.get_by_role("button", name="Toestel toevoegen").click()
+            form = page.get_by_role("dialog")
+            form.get_by_role("combobox", name="Plugin").select_option(
+                label="Home Assistant: knop Inloggen met Authentik (sso_login)"
+            )
+            expect(form.get_by_label("Adres (SSH)")).to_have_count(0)
+            expect(form.get_by_label("Verplichte groep in Authentik")).to_have_value(
+                "homeassistant-admins"
+            )
+            form.get_by_label("Naam", exact=True).fill("Home Assistant e2e")
+            form.get_by_label("Webinterface").fill(box.web_url)
+            form.get_by_role("button", name="Registreren").click()
+            expect(form.get_by_text("niet via een IP-adres")).to_be_visible()
+            form.get_by_label("Webinterface").fill(ha_url)
+            form.get_by_role("button", name="Registreren").click()
+            ha = page.locator("tr", has_text="Home Assistant e2e")
+            expect(ha).to_contain_text("geïnstalleerd", timeout=30_000)
+            expect(ha).to_contain_text("uitrol buiten VaultX")
+            expect(ha).to_contain_text("/auth/sso_login/callback")
+            expect(ha.get_by_role("button", name="Uitrollen…")).to_have_count(0)
+            problems = a11y_problems(page, "/sso-plugins (Home Assistant)")
+            assert not problems, "\n".join(problems)
+            box.ha_loaded = False
+            ha.get_by_role("button", name="Controleren").click()
+            expect(ha).to_contain_text("custom_components/sso_login", timeout=30_000)
+            box.ha_loaded = True
+            ha.get_by_role("button", name="Controleren").click()
+            expect(ha).to_contain_text("geïnstalleerd", timeout=30_000)
+            ha.get_by_role("button", name="Logboek").click()
+            expect(page.get_by_role("dialog")).to_contain_text("integratie geladen")
+            page.keyboard.press("Escape")
+            if shots:
+                page.screenshot(path=str(shots / "02-home-assistant.png"), full_page=True)
             assert not errors, "\n".join(errors)
             browser.close()
         print(
-            "==> OK: SSO-plugin toegevoegd, uitgerold met een private key, gecontroleerd en verwijderd"
+            "==> OK: SSO-plugin toegevoegd, uitgerold met een private key, gecontroleerd en verwijderd; "
+            "Home Assistant geregistreerd en gecontroleerd"
         )
     finally:
         backend.terminate()

@@ -1,5 +1,7 @@
 // SSO-plugins: eigen SSO-scripts per app (bv. de Authentik-knop voor OPNsense) bijhouden en via SSH
 // uitrollen. Het SSH-wachtwoord of de private key geef je per uitrol in; ze gaan enkel mee met die ene aanvraag.
+// Een externe plugin (bv. Home Assistant: ClusterForge zet de integratie in /config) rolt VaultX niet uit:
+// enkel registreren, de Authentik-instellingen tonen en dagelijks controleren.
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
@@ -16,6 +18,10 @@ interface PluginDef {
   version: string;
   source: string;
   platform: string;
+  deploy: "ssh" | "extern";
+  deploy_note: string | null;
+  domain_only: boolean;
+  defaults: { client_id: string; required_group: string };
 }
 
 interface AuthentikHint {
@@ -25,6 +31,8 @@ interface AuthentikHint {
   redirect_uri: string;
   slug: string | null;
   group: string | null;
+  sub_mode: string | null;
+  redirect_matching: string | null;
 }
 
 interface Target {
@@ -90,7 +98,7 @@ export function SsoPluginsPage() {
     <>
       <PageHeader
         title="SSO-plugins"
-        subtitle="Eigen SSO-scripts per app bijhouden en via SSH uitrollen. Het SSH-wachtwoord of de private key geef je per uitrol in en wordt nooit bewaard. De gewone login van het toestel blijft altijd werken."
+        subtitle="Eigen SSO-scripts per app bijhouden en via SSH uitrollen, of enkel controleren als ClusterForge ze uitrolt. Het SSH-wachtwoord of de private key geef je per uitrol in en wordt nooit bewaard. De gewone login van het toestel blijft altijd werken."
         actions={
           <button className="btn btn-primary" onClick={() => setEdit("new")}>
             Toestel toevoegen
@@ -107,12 +115,18 @@ export function SsoPluginsPage() {
                 <span className="muted small">{p.platform}</span>
               </div>
               <p className="muted small">{p.description}</p>
-              <p className="muted small">
-                Bron: {p.source} ·{" "}
-                <a href={`/api/v1/sso-plugins/${encodeURIComponent(p.key)}/bundle`} download>
-                  Bundel downloaden (tar.gz)
-                </a>
-              </p>
+              {p.deploy === "extern" ? (
+                <p className="muted small">
+                  Bron: {p.source} · Uitrol buiten VaultX: {p.deploy_note}
+                </p>
+              ) : (
+                <p className="muted small">
+                  Bron: {p.source} ·{" "}
+                  <a href={`/api/v1/sso-plugins/${encodeURIComponent(p.key)}/bundle`} download>
+                    Bundel downloaden (tar.gz)
+                  </a>
+                </p>
+              )}
             </li>
           ))}
         </ul>
@@ -221,15 +235,35 @@ function TargetRow({
   });
   const s = STATUS[t.status] ?? STATUS.nieuw;
   const installed = t.status === "geinstalleerd" || t.status === "verouderd";
+  const extern = plugin?.deploy === "extern";
+  const a = t.authentik;
   return (
     <tr>
       <td>
         <strong>{t.name}</strong>
-        <div className="muted small">
-          {t.ssh_user}@{t.host}:{t.ssh_port} · {t.web_url}
-        </div>
+        <div className="muted small">{extern ? t.web_url : `${t.ssh_user}@${t.host}:${t.ssh_port} · ${t.web_url}`}</div>
+        {extern && a && (
+          <div className="muted small">
+            Authentik: {a.client_type}, {a.grant_types.join(", ")}
+            {a.sub_mode === "hashed_user_id" ? ", subject = gehashte gebruikers-id" : a.sub_mode ? `, subject ${a.sub_mode}` : ""}, redirect URI
+            {a.redirect_matching === "strict" ? " (strikt)" : ""} <code>{a.redirect_uri}</code>
+            {a.slug ? (
+              <>
+                , app <code>{a.slug}</code>
+              </>
+            ) : null}
+            {a.group ? (
+              <>
+                , groep <code>{a.group}</code>
+              </>
+            ) : null}
+          </div>
+        )}
       </td>
-      <td className="small">{plugin?.name ?? t.plugin_key}</td>
+      <td className="small">
+        {plugin?.name ?? t.plugin_key}
+        {extern && <div className="muted">uitrol buiten VaultX</div>}
+      </td>
       <td>
         <Badge tone={s.tone}>{s.label}</Badge>
         {t.last_error && <div className="small save-error">{t.last_error}</div>}
@@ -241,9 +275,11 @@ function TargetRow({
       <td className="small muted">{formatDate(t.last_checked_at ?? t.last_action_at)}</td>
       <td>
         <div className="row wrap">
-          <button className="btn btn-primary" onClick={() => onRollout("install")}>
-            {t.status === "verouderd" ? "Bijwerken…" : installed ? "Opnieuw uitrollen…" : "Uitrollen…"}
-          </button>
+          {!extern && (
+            <button className="btn btn-primary" onClick={() => onRollout("install")}>
+              {t.status === "verouderd" ? "Bijwerken…" : installed ? "Opnieuw uitrollen…" : "Uitrollen…"}
+            </button>
+          )}
           <button className="btn" onClick={() => check.mutate()} disabled={check.isPending}>
             {check.isPending ? "Controleren…" : "Controleren"}
           </button>
@@ -253,7 +289,7 @@ function TargetRow({
           <button className="btn btn-ghost" onClick={onLog}>
             Logboek
           </button>
-          {installed ? (
+          {installed && !extern ? (
             <button className="btn btn-ghost" onClick={() => onRollout("uninstall")}>
               Van toestel halen…
             </button>
@@ -293,8 +329,12 @@ function TargetForm({
 }) {
   const qc = useQueryClient();
   const [installed, setInstalled] = useState(preset !== null);
+  // Standaard de eerste plugin die VaultX zelf uitrolt; een externe registreer je meestal via "Gevonden in Authentik".
+  const first = plugins.find((p) => p.deploy === "ssh") ?? plugins[0];
+  const startKey = target?.plugin_key ?? preset?.plugin_key ?? first?.key ?? "";
+  const defaultsOf = (key: string) => plugins.find((p) => p.key === key)?.defaults ?? { client_id: "", required_group: "" };
   const [f, setF] = useState({
-    plugin_key: target?.plugin_key ?? preset?.plugin_key ?? plugins[0]?.key ?? "",
+    plugin_key: startKey,
     name: target?.name ?? preset?.host.split(".")[0] ?? "",
     host: target?.host ?? preset?.host ?? "",
     ssh_port: String(target?.ssh_port ?? 22),
@@ -302,27 +342,41 @@ function TargetForm({
     web_url: target?.web_url ?? preset?.web_url ?? "",
     client_id: target?.settings.client_id ?? preset?.slug ?? "",
     user_map: mapText(target?.settings.user_map),
-    required_group: target?.settings.required_group ?? "firewall-admins",
+    required_group: target?.settings.required_group ?? defaultsOf(startKey).required_group,
     issuer: target?.settings.issuer ?? "",
     resolve: (target?.settings.resolve ?? []).join(", "),
   });
+  const plugin = plugins.find((p) => p.key === f.plugin_key);
+  const extern = plugin?.deploy === "extern";
   const save = useMutation({
     mutationFn: () => {
+      const webUrl = f.web_url.trim() || `https://${f.host.trim()}`;
+      // Extern: geen SSH, het adres volgt uit de webinterface (voor de herkenning in Authentik).
+      let host = f.host.trim();
+      if (extern) {
+        try {
+          host = new URL(webUrl).hostname || host;
+        } catch {
+          /* de server meldt een ongeldig adres */
+        }
+      }
       const body = {
         plugin_key: f.plugin_key,
         name: f.name,
-        host: f.host.trim(),
+        host,
         ssh_port: Number(f.ssh_port) || 22,
         ssh_user: f.ssh_user.trim(),
-        web_url: f.web_url.trim() || `https://${f.host.trim()}`,
+        web_url: webUrl,
         application_id: target?.application_id ?? null,
-        settings: {
-          client_id: f.client_id,
-          user_map: f.user_map,
-          required_group: f.required_group,
-          issuer: f.issuer,
-          resolve: f.resolve,
-        },
+        settings: extern
+          ? { client_id: f.client_id, user_map: f.user_map, required_group: f.required_group }
+          : {
+              client_id: f.client_id,
+              user_map: f.user_map,
+              required_group: f.required_group,
+              issuer: f.issuer,
+              resolve: f.resolve,
+            },
         ...(target ? {} : { already_installed: installed }),
       };
       return target ? api.put(`/api/v1/sso-plugins/targets/${target.id}`, body) : api.post("/api/v1/sso-plugins/targets", body);
@@ -333,6 +387,11 @@ function TargetForm({
     },
   });
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
+  const choosePlugin = (key: string) => {
+    // De standaardgroep volgt de plugin, tenzij je al een eigen groep koos.
+    const group = f.required_group === defaultsOf(f.plugin_key).required_group ? defaultsOf(key).required_group : f.required_group;
+    setF({ ...f, plugin_key: key, required_group: group });
+  };
   const submit = (e: FormEvent) => {
     e.preventDefault();
     save.mutate();
@@ -340,7 +399,7 @@ function TargetForm({
   return (
     <Modal title={target ? `Instellingen: ${target.name}` : "Toestel toevoegen"} open onClose={onClose}>
       <form onSubmit={submit} className="sso-form">
-        {!target && (
+        {!target && !extern && (
           <label className="row small">
             <input type="checkbox" checked={installed} onChange={(e) => setInstalled(e.target.checked)} />
             De plugin staat al op dit toestel (enkel registreren en controleren, niets installeren)
@@ -349,7 +408,7 @@ function TargetForm({
         {!target && (
           <label className="field">
             Plugin
-            <select value={f.plugin_key} onChange={set("plugin_key")}>
+            <select value={f.plugin_key} onChange={(e) => choosePlugin(e.target.value)}>
               {plugins.map((p) => (
                 <option key={p.key} value={p.key}>
                   {p.name}
@@ -358,55 +417,84 @@ function TargetForm({
             </select>
           </label>
         )}
+        {extern && plugin?.deploy_note && (
+          <p className="callout callout-info small">
+            {plugin.deploy_note} Registreren installeert niets: VaultX controleert de lokale login en de integratie.
+          </p>
+        )}
         <label className="field">
           Naam
-          <input value={f.name} onChange={set("name")} placeholder="Firewall" required />
+          <input value={f.name} onChange={set("name")} placeholder={extern ? "Home Assistant" : "Firewall"} required />
         </label>
-        <div className="row wrap">
-          <label className="field">
-            Adres (SSH)
-            <input value={f.host} onChange={set("host")} placeholder="192.168.1.1" required />
-          </label>
-          <label className="field">
-            Poort
-            <input value={f.ssh_port} onChange={set("ssh_port")} inputMode="numeric" size={5} />
-          </label>
-          <label className="field">
-            Gebruiker
-            <input value={f.ssh_user} onChange={set("ssh_user")} size={8} />
-          </label>
-        </div>
+        {!extern && (
+          <div className="row wrap">
+            <label className="field">
+              Adres (SSH)
+              <input value={f.host} onChange={set("host")} placeholder="192.168.1.1" required />
+            </label>
+            <label className="field">
+              Poort
+              <input value={f.ssh_port} onChange={set("ssh_port")} inputMode="numeric" size={5} />
+            </label>
+            <label className="field">
+              Gebruiker
+              <input value={f.ssh_user} onChange={set("ssh_user")} size={8} />
+            </label>
+          </div>
+        )}
         <label className="field">
           Webinterface
-          <input value={f.web_url} onChange={set("web_url")} placeholder={`https://${f.host || "192.168.1.1"}`} />
-          <small className="muted">Daar controleert VaultX de loginpagina en de SSO-knop.</small>
+          <input
+            value={f.web_url}
+            onChange={set("web_url")}
+            placeholder={extern ? "https://app.voorbeeld" : `https://${f.host || "192.168.1.1"}`}
+            required={extern}
+          />
+          <small className="muted">
+            {plugin?.domain_only
+              ? "Het domein (https://…), niet het IP-adres: de SSO-knop werkt enkel via het domein. Daar controleert VaultX de login."
+              : "Daar controleert VaultX de loginpagina en de SSO-knop."}
+          </small>
         </label>
         <label className="field">
           client_id (slug van de app in Authentik)
-          <input value={f.client_id} onChange={set("client_id")} placeholder="opnsense-fw" required />
+          <input
+            value={f.client_id}
+            onChange={set("client_id")}
+            placeholder={plugin?.defaults.client_id || "opnsense-fw"}
+            required={!extern}
+          />
         </label>
         <label className="field">
-          Koppeling Authentik-gebruiker = lokale gebruiker
-          <input value={f.user_map} onChange={set("user_map")} placeholder="jonas=root" required />
-          <small className="muted">Enkel deze gebruikers komen via Authentik binnen; er wordt nooit een gebruiker aangemaakt.</small>
+          {extern ? "Koppeling Authentik-gebruiker = gebruiker in de app (ter info)" : "Koppeling Authentik-gebruiker = lokale gebruiker"}
+          <input value={f.user_map} onChange={set("user_map")} placeholder={extern ? "jonas=jonas" : "jonas=root"} required={!extern} />
+          <small className="muted">
+            {extern
+              ? "De koppeling zelf staat in de app; hier enkel om te onthouden welk account je gebruikt."
+              : "Enkel deze gebruikers komen via Authentik binnen; er wordt nooit een gebruiker aangemaakt."}
+          </small>
         </label>
         <label className="field">
           Verplichte groep in Authentik
           <input value={f.required_group} onChange={set("required_group")} />
         </label>
-        <label className="field">
-          Issuer (leeg = Authentik uit Integraties)
-          <input value={f.issuer} onChange={set("issuer")} placeholder="https://authentik.voorbeeld/application/o/opnsense-fw/" />
-        </label>
-        <label className="field">
-          Vaste adressen (optioneel)
-          <input value={f.resolve} onChange={set("resolve")} placeholder="authentik.voorbeeld:443:192.0.2.10" />
-          <small className="muted">Enkel als de DNS van het toestel Authentik verkeerd oplost: host:poort:ip.</small>
-        </label>
+        {!extern && (
+          <>
+            <label className="field">
+              Issuer (leeg = Authentik uit Integraties)
+              <input value={f.issuer} onChange={set("issuer")} placeholder="https://authentik.voorbeeld/application/o/opnsense-fw/" />
+            </label>
+            <label className="field">
+              Vaste adressen (optioneel)
+              <input value={f.resolve} onChange={set("resolve")} placeholder="authentik.voorbeeld:443:192.0.2.10" />
+              <small className="muted">Enkel als de DNS van het toestel Authentik verkeerd oplost: host:poort:ip.</small>
+            </label>
+          </>
+        )}
         {save.error && <ErrorBox error={save.error} />}
         <div className="row">
           <button className="btn btn-primary" disabled={save.isPending}>
-            Bewaren
+            {extern && !target ? "Registreren" : "Bewaren"}
           </button>
           <button type="button" className="btn btn-ghost" onClick={onClose}>
             Annuleren

@@ -11,6 +11,10 @@ toe via de SSO-haak van de community-editie: OIDC met PKCE als *public client* (
 op de firewall), koppelt enkel expliciet aan bestaande lokale gebruikers (`jonas=root`), weigert
 uitgeschakelde gebruikers, en MFA gebeurt in Authentik. **Het gewone loginformulier blijft staan.**
 
+De tweede: **Home Assistant: knop Inloggen met Authentik (sso_login)**, de custom integratie
+`sso_login` 0.1.0 uit het media-project. Die rolt VaultX **niet** zelf uit: zie
+[Home Assistant](#home-assistant-uitrol-via-clusterforge) hieronder.
+
 ## Zo gaat een uitrol
 
 1. **Toestel toevoegen**: naam, SSH-adres, poort, gebruiker (`root`), adres van de webinterface,
@@ -115,7 +119,12 @@ Een plugin is een map in `backend/app/sso_plugins/<key>/` met:
 - `files/`: wat er op het toestel komt.
 
 Een nieuwe versie = de bestanden vervangen en `version` ophogen; elk toestel met een oudere versie
-staat dan op *verouderd*. **De VaultX-repo is publiek:** nooit tokens, wachtwoorden, client
+staat dan op *verouderd*.
+
+Rolt iemand anders de plugin uit (zoals ClusterForge voor Home Assistant), dan volstaat `plugin.json`
+met `"deploy": "extern"`, een `deploy_note`, eventueel `"domain_only": true`, de `redirect_path`
+(voor *Gevonden in Authentik*) en een `web_check` die `check_web` kent. Geen installer, geen
+bestanden: VaultX registreert, toont de Authentik-instellingen en controleert. **De VaultX-repo is publiek:** nooit tokens, wachtwoorden, client
 secrets of interne adressen in een plugin (de test `test_bundle_has_no_private_details` bewaakt
 dat).
 
@@ -125,6 +134,34 @@ VaultX is het register en rolt zelf uit via SSH: zo werkt het standalone, ook zo
 en blijft het wachtwoord bij jou. ClusterForge rolt VaultX zelf uit; als ClusterForge later ook
 SSO-plugins wil plaatsen, kan het dezelfde map uit de VaultX-repo gebruiken met hetzelfde
 `vaultx-install.sh`.
+
+## Home Assistant (uitrol via ClusterForge)
+
+De integratie `sso_login` zet een knop *Inloggen met Authentik* op de loginpagina van Home Assistant
+(OIDC, authorization code met client secret). ClusterForge zet ze in `/config/custom_components/sso_login`
+en synct `/config` naar de nodes van het cluster; daarom heeft deze plugin geen bundel en geen SSH
+in VaultX (`"deploy": "extern"` in `plugin.json`). VaultX:
+
+- houdt de versie bij (register) en toont wat er in Authentik moet staan: provider *Confidential*,
+  grant type *authorization_code* (expliciet aan), subject mode *Based on the User's hashed ID*,
+  redirect URI **strikt** `https://<domein>/auth/sso_login/callback`, applicatie met slug
+  `home-assistant` en binding op de groep `homeassistant-admins`. Het client secret vul je enkel in
+  Home Assistant in, nooit in VaultX;
+- weigert een IP-adres als webinterface: de knop werkt enkel via het domein;
+- controleert (knop *Controleren* en dagelijks), zonder SSH en zonder wachtwoord:
+  - **lokale login**: `GET /auth/providers` moet de provider `homeassistant` tonen. De lokale
+    HA-login blijft altijd werken (HA-app, API-tokens, vangnet als Authentik plat ligt);
+  - **integratie geladen**: `OPTIONS /auth/sso_login/callback`. Bestaat de route, dan antwoordt Home
+    Assistant met 403 of 405; zonder integratie met 404. Zo draait de code van de integratie niet en
+    telt de controle nooit als mislukte login (`ip_ban` van Home Assistant);
+- meldt een probleem via ntfy (*SSO-plugin werkt niet: …*, daarna *Opgelost*) en op het dashboard.
+
+Registreren: onder **Gevonden in Authentik** staat Home Assistant zodra Authentik de redirect URI
+kent; *Registreren* vult het formulier in. Of *Toestel toevoegen* > plugin *Home Assistant…*: naam,
+webinterface (`https://<domein>`), slug en groep (standaard `home-assistant` en
+`homeassistant-admins`) en, ter info, de koppeling `authentik-gebruiker=HA-gebruiker`. Op de
+SSO-migratiepagina is OIDC via deze integratie de doelmethode voor Home Assistant (forward-auth
+zou de HA-app blokkeren).
 
 ## Al geïnstalleerd? Gevonden in Authentik
 

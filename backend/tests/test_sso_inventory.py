@@ -24,7 +24,8 @@ def _app(name: str, url: str | None = None, app_type: str | None = None, auth: s
         ("Sonarr", "https://sonarr.jbogaert.be", "sonarr", "sonarr", "forward_auth"),
         ("Prometheus", "https://prom.jbogaert.be", "prometheus", "prometheus", "forward_auth"),
         ("Plex", "https://plex.jbogaert.be", "plex", "plex", "keep_local"),
-        ("Home Assistant", "https://ha.jbogaert.be", "home-assistant", "home-assistant", "forward_auth"),
+        # OIDC via de custom integratie sso_login (SSO-plugin), niet forward-auth: dat blokkeert de app.
+        ("Home Assistant", "https://ha.jbogaert.be", "home-assistant", "home-assistant", "oidc"),
         ("Pi-hole", "https://dns.jbogaert.be", "pihole", "pihole", "forward_auth"),
         ("Keycloak", "https://kc.jbogaert.be", "keycloak", "keycloak", "keep_local"),
     ],

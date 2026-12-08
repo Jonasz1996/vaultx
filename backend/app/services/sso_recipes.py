@@ -78,6 +78,7 @@ KEYWORDS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("vaultx", ("vaultx",)),
     ("wger", ("wger",)),
     ("rustdesk", ("rustdesk", "hbbs", "hbbr")),
+    ("home-assistant", ("home-assistant", "homeassistant", "hass")),
 )
 TOKEN_RE = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 
@@ -300,6 +301,39 @@ RECIPES: dict[str, Recipe] = {
             "Server Pro: kies OIDC als doel; neem de redirect-URI over die de webconsole van RustDesk toont, "
             "en vul daar issuer, client ID en secret in uit 'Instellingen tonen'. "
             "Test met een gewoon account.",
+        ),
+    ),
+    "home-assistant": Recipe(
+        method=SsoMethod.oidc.value,
+        reason=(
+            "Home Assistant heeft zelf geen OIDC; de custom integratie sso_login (SSO-plugin in VaultX, "
+            "uitgerold via ClusterForge) zet een knop Inloggen met Authentik op de loginpagina. Forward-auth "
+            "zou de HA-app en API-clients blokkeren; de lokale login en tokens blijven gewoon werken."
+        ),
+        breakglass_hint=(
+            "Je bestaande HA-eigenaar met lokale login is het vangnet (of maak bij Instellingen > Personen "
+            "een aparte beheerder 'breakglass')."
+        ),
+        app_steps=(
+            "Authentik: provider OAuth2/OpenID, client type Confidential, grant type authorization_code "
+            "expliciet aan, subject mode 'Based on the User's hashed ID', redirect URI strikt "
+            "https://<domein>/auth/sso_login/callback; applicatie met binding op de groep "
+            "(bv. homeassistant-admins).",
+            "Home Assistant: de integratie sso_login staat in /config/custom_components (ClusterForge synct "
+            "/config naar de nodes). Vul daar client ID en secret in; het secret staat enkel in Home "
+            "Assistant.",
+            "Koppel je Authentik-gebruiker aan je bestaande HA-gebruiker; maak geen nieuwe gebruikers aan.",
+            "Test via het domein in een privévenster, markeer 'SSO actief' en registreer het toestel bij "
+            "SSO > SSO-plugins voor de dagelijkse controle.",
+        ),
+        disable_local=(
+            "Niet doen: de HA-app, API-tokens en het vangnet bij een Authentik-storing gebruiken de lokale "
+            "login. Hij blijft altijd aan."
+        ),
+        redirect_templates=("{url}/auth/sso_login/callback",),
+        warnings=(
+            "De SSO-knop werkt enkel via het domein, niet via het IP-adres: de redirect URI in Authentik is "
+            "strikt.",
         ),
     ),
     "authentik": Recipe(
