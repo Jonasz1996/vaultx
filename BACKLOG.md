@@ -23,7 +23,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
      geplaatste bestanden met `SHA256SUMS` van de bundel. VaultX toont *gewijzigd op het toestel*
      (welke bestanden), de dagelijkse controle meldt het (ntfy probleem en *Opgelost*), en de audit
      bewaart het. Ook `deploy/sso-plugin-install.sh status`.
-125. [ ] **Media: laatste `media-verify` in *Integraties*** (wanneer, resultaat, fout). `media_sync.health`
+125. [x] (#243) **Media: laatste `media-verify` in *Integraties*** (wanneer, resultaat, fout). `media_sync.health`
      kent het al voor `doctor`, de kaart toont het nog niet.
 126. [ ] **VaultX Sync en vaultx-notes: tonen dat ze wachten** bij een `429` (melding in Obsidian, regel
      in de CLI), in plaats van stil tot een minuut te wachten.

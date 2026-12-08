@@ -109,6 +109,20 @@ async def push(p: CurrentPrincipal, db: DbSession, settings: SettingsDep) -> dic
         raise
 
 
+@router.post("/verify", summary="De nieuwste snapshot op media nu controleren (zoals media-verify)")
+async def verify(p: CurrentPrincipal, db: DbSession, settings: SettingsDep) -> dict:
+    """Backlog 125: haalt de nieuwste snapshot van media, opent hem met de wachtzin en legt hem naast
+    de live database, zoals ``python -m app.cli media-verify``. Wijzigt niets aan de data; de uitkomst
+    komt in de audit en zo in *Snapshots op media*, ``doctor`` en de metrics. Antwoord zoals
+    ``doctor --json``."""
+    from app.services.doctor import report
+
+    _admin(p)
+    if not media_sync.configured(settings):
+        raise InvalidOperationError("Sync met media is niet ingesteld")
+    return report(await media_sync.verify(db, settings, p.actor, "latest"))
+
+
 @router.get(
     "/snapshots/{snap_id}/header",
     summary="Kop van een snapshot op media (datum, instantie, schema, aantallen) vóór het terugzetten",

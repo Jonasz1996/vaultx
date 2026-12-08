@@ -58,7 +58,11 @@ komt in de audit (`media_sync.verify`) en daarmee in:
 - `doctor`: *OK* "Snapshot gecontroleerd … geleden", *LET OP* als de controle mislukte of iets vond
   (ander schema, veel minder items dan live, te oud), *INFO* als er nog nooit gecontroleerd is;
 - het dashboard (waarschuwing als de snapshot niet te openen was);
-- de metrics `vaultx_media_sync_verify_ok` (1/0/-1) en `vaultx_media_sync_last_verify_timestamp_seconds`.
+- de metrics `vaultx_media_sync_verify_ok` (1/0/-1) en `vaultx_media_sync_last_verify_timestamp_seconds`;
+- *Integraties* > *Sync met media*: wanneer de laatste controle was en hoe ze afliep (*snapshot werkt*,
+  *met opmerkingen*, *controle mislukt* met de fout, *controle te oud* na 2 dagen, *nooit
+  gecontroleerd*). De knop **Nu controleren** doet hetzelfde als `media-verify` en toont elke
+  bevinding (`POST /api/v1/media-sync/verify`, enkel beheerders, zelfde antwoord als `media-verify --json`).
 
 Dagelijks met de timer (op één node volstaat):
 

@@ -343,6 +343,15 @@ def main() -> None:
             expect(row).to_have_count(1)
             expect(row.locator(".badge")).to_have_text(["laatste", "week", "maand"])
             expect(card.locator("details.media-snapshots")).to_contain_text("VaultX houdt de laatste 14")
+            # Backlog 125: de snapshot nu controleren (zoals media-verify) en het resultaat zien.
+            verify = card.locator(".media-verify")
+            expect(verify).to_contain_text("nooit gecontroleerd")
+            verify.get_by_role("button", name="Nu controleren").click()
+            findings = verify.get_by_role("status", name="Uitkomst van de controle")
+            expect(findings).to_contain_text("Geopend met de wachtzin", timeout=60_000)
+            expect(findings).to_contain_text("notities 1 (live 1)")
+            expect(verify).to_contain_text("snapshot werkt")
+            expect(verify).to_contain_text("laatste controle")
             problems = a11y_problems(page, "integraties (media opgeslagen)")
             assert not problems, "\n".join(problems)
             if shots:

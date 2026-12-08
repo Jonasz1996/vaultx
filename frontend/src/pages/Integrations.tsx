@@ -483,7 +483,80 @@ interface MediaStatus {
     stale: boolean;
     size_bytes?: number | null;
     too_big?: boolean;
+    // Laatste controle met media-verify (CLI, timer of de knop hieronder).
+    last_verify_at?: string | null;
+    last_verify_level?: "ok" | "warn" | "fail" | null;
+    last_verify_error?: string | null;
   };
+}
+
+interface VerifyReport {
+  status: "ok" | "warn" | "fail";
+  findings: { check: string; level: "ok" | "warn" | "fail" | "info"; message: string }[];
+}
+
+// Zoals doctor: ouder dan twee dagen = de dagelijkse timer is stilgevallen (backlog 107).
+const VERIFY_MAX_AGE_HOURS = 48;
+
+/** Laatste controle van de snapshot op media (backlog 125), met een knop om nu te controleren. */
+function MediaVerify({ h }: { h: NonNullable<MediaStatus["health"]> }) {
+  const qc = useQueryClient();
+  const check = useMutation({
+    mutationFn: () => api.post<VerifyReport>("/api/v1/media-sync/verify", {}),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ["media-sync"] }),
+  });
+  const at = h.last_verify_at ?? null;
+  const old = at !== null && Date.now() - new Date(at).getTime() > VERIFY_MAX_AGE_HOURS * 3_600_000;
+  const badge =
+    at === null ? (
+      <Badge tone="warn">nooit gecontroleerd</Badge>
+    ) : h.last_verify_level === "fail" ? (
+      <Badge tone="bad">controle mislukt</Badge>
+    ) : h.last_verify_level === "warn" ? (
+      <Badge tone="warn">met opmerkingen</Badge>
+    ) : old ? (
+      <Badge tone="warn">controle te oud</Badge>
+    ) : (
+      <Badge tone="good">snapshot werkt</Badge>
+    );
+  return (
+    <div className="small media-verify">
+      <p>
+        Controle: {badge}{" "}
+        {at === null
+          ? "VaultX heeft nog geen snapshot van media gehaald en geopend."
+          : `laatste controle ${formatDate(at)}.`}
+        {h.last_verify_level && h.last_verify_level !== "ok" && h.last_verify_error && (
+          <span className="muted"> {h.last_verify_error}</span>
+        )}
+        {old && h.last_verify_level === "ok" && (
+          <span className="muted"> Draait de timer <code>vaultx-media-verify.timer</code> nog?</span>
+        )}
+      </p>
+      <p className="muted">
+        Een controle haalt de nieuwste snapshot van media, opent hem met de wachtzin en legt de aantallen
+        naast deze VaultX. Er verandert niets.
+      </p>
+      <ErrorBox error={check.error} />
+      {check.data && (
+        <div role="status" aria-label="Uitkomst van de controle">
+          <ul className="media-verify-findings">
+            {check.data.findings.map((f, i) => (
+              <li key={i}>
+                <Badge tone={f.level === "fail" ? "bad" : f.level === "warn" ? "warn" : f.level === "ok" ? "good" : "info"}>
+                  {f.level === "fail" ? "fout" : f.level === "warn" ? "let op" : f.level === "ok" ? "ok" : "info"}
+                </Badge>{" "}
+                {f.message}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <button className="btn" disabled={check.isPending} onClick={() => check.mutate()}>
+        {check.isPending ? "Bezig met controleren…" : "Nu controleren"}
+      </button>
+    </div>
+  );
 }
 
 /** Op tijd, achter of mislukt, uit de stand die VaultX zelf bijhoudt (zonder media te vragen). */
@@ -744,6 +817,7 @@ function MediaSyncCard() {
             {s.interval_hours > 0 ? `Automatisch om de ${s.interval_hours} uur.` : "Enkel met de knop."}
           </p>
           {s.health && <MediaHealth h={s.health} />}
+          {s.health && <MediaVerify h={s.health} />}
           {s.error && <p className="small"><Badge tone="warn">media</Badge> {s.error}</p>}
           {s.snapshots && <MediaSnapshots s={s} />}
           {restored ? (
