@@ -9,7 +9,7 @@
     "typecheck": "tsc --noEmit",
     "preview": "vite preview",
     "test": "vitest run",
-    "lint": "oxlint src",
+    "lint": "oxlint src --max-warnings 0",
     "budget": "node scripts/bundle-budget.mjs",
     "viewer-md": "node scripts/build-viewer-md.mjs",
     "viewer-md:check": "node scripts/build-viewer-md.mjs --check"

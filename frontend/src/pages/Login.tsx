@@ -231,6 +231,7 @@ export function LoginPage() {
         setMethods(m);
       })
       .catch(() => setMethods({ authentik: true, password: false }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- eenmalig bij het laden: doorsturen hoort bij de eerste weergave, niet bij elke URL-wijziging
   }, []);
 
   if (!methods) {

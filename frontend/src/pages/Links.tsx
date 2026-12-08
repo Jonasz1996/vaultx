@@ -37,6 +37,9 @@ interface TreeNode {
 }
 
 /** Collecties als boom, in volgorde om te tonen (ouder, dan kinderen op naam). */
+/** Vaste lege lijst zolang de collecties laden: `[]` in de render zou elke keer een nieuwe zijn. */
+const NO_COLLECTIONS: LinkCollection[] = [];
+
 function flatten(cols: LinkCollection[]): TreeNode[] {
   const ids = new Set(cols.map((c) => c.id));
   const children = new Map<string | null, LinkCollection[]>();
@@ -157,9 +160,9 @@ export function LinksPage() {
     onSuccess: refresh,
   });
 
-  const cols = collections.data ?? [];
+  const cols = collections.data ?? NO_COLLECTIONS;
   const tree = useMemo(() => flatten(cols), [cols]);
-  const colById = new Map(cols.map((c) => [c.id, c]));
+  const colById = useMemo(() => new Map(cols.map((c) => [c.id, c])), [cols]);
   const items = feed.data?.pages.flatMap((p) => p.items) ?? [];
   const total = feed.data?.pages[0]?.total ?? 0;
   const current = colById.get(view);

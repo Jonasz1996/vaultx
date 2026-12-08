@@ -372,7 +372,7 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
     if (!healthOn || autoChecked.current || !sync.data || !leaks.data?.due || pwnedBusy !== null) return;
     autoChecked.current = true;
     runPwned();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runPwned is een gewone functie van deze render; autoChecked laat dit maar eens lopen
   }, [healthOn, sync.data, leaks.data, pwnedBusy]);
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -2325,7 +2325,7 @@ function PasswordInput({ value, onChange }: { value: string; onChange: (v: strin
     remember.current(p.value);
   };
   // Annuleren of opslaan binnen die seconde: het laatste wachtwoord telt toch.
-  useEffect(() => settle, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => settle, []); // eslint-disable-line react-hooks/exhaustive-deps -- enkel bij het sluiten; settle leest alleen refs
   const generate = (c = choice, viaSettings = false) => {
     const secret = generateSecret(c);
     onChange(secret);

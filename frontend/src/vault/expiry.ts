@@ -122,7 +122,6 @@ export function useExpiryMarksSync(items: ItemView[] | undefined, onSaved?: () =
         onSaved?.();
       })
       .catch(() => undefined);
-    // onSaved hoort niet in de afhankelijkheden: enkel nieuwe items tellen.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- onSaved hoort er niet bij: enkel nieuwe items tellen
   }, [items]);
 }

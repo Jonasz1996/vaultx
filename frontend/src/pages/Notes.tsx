@@ -226,8 +226,9 @@ function Workspace({ userKey }: { userKey: UserKey }) {
           }
         : undefined,
     }),
-    // filesLoaded, diagramsDrawn en extrasReady: opnieuw renderen zodra een afbeelding, diagram of
-    // wiskunde en code-kleuren klaar zijn
+    // filesLoaded, diagramsDrawn en extrasReady staan er bewust: opnieuw renderen zodra een afbeelding,
+    // diagram of wiskunde en code-kleuren klaar zijn.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- tellers die enkel een nieuwe weergave uitlokken
     [index, apps, findFile, dataUrl, requestFile, brokenFile, filesLoaded, getDiagram, requestDiagram, diagramsDrawn, extrasReady, dataviewOn, basesOn, basesEngine],
   );
 
@@ -316,7 +317,8 @@ function Workspace({ userKey }: { userKey: UserKey }) {
       setSaveState("saved");
       setConflict(null);
     }
-  }, [currentId, current?.id]);
+    // `current` als geheel: een nieuw object voor dezelfde notitie (na opslaan of sync) laat alles staan.
+  }, [currentId, current, flush]);
 
   // Bij vergrendelen of weggaan: wat nog niet bewaard is, toch bewaren.
   useEffect(() => {
