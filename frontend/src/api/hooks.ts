@@ -50,6 +50,7 @@ export const PAGE_PLUGIN: Record<string, string | string[]> = {
   "/mijn-apps": "authentik",
   "/config-exports": "config-backup",
   "/browserextensies": "invuller",
+  "/verloop": "verloopoverzicht",
 };
 
 export function pluginOn(enabled: string[] | undefined, key: string | string[] | undefined): boolean {

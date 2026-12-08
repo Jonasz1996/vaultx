@@ -78,6 +78,9 @@ class FakeAuthentik:
         self.object_permissions: list[dict[str, Any]] = []
         self.roles: dict[str, dict[str, Any]] = {}
         self.service_connections: list[dict[str, Any]] = []
+        # Verloopoverzicht: wie het token is en welke API-tokens die heeft (sleutel in self.tokens).
+        self.me: dict[str, Any] = {"pk": 7, "username": "vaultx-api"}
+        self.token_list: list[dict[str, Any]] = []
         # MFA op de LDAP-outpost: de standaardflow heeft een MFA-stap die overslaat zonder authenticator.
         self.stages: dict[str, dict[str, Any]] = {}
         self.flow_bindings: list[dict[str, Any]] = []
@@ -355,6 +358,16 @@ class FakeAuthentik:
             if m != "DELETE" or self.users.pop(int(mu.group(1)), None) is None:
                 return httpx.Response(404, json={"detail": "No User matches the given query."})
             return httpx.Response(204)
+        if path == "/core/users/me/" and m == "GET":
+            return httpx.Response(200, json={"user": self.me, "original": None})
+        if path == "/core/tokens/" and m == "GET":
+            found = [
+                t
+                for t in self.token_list
+                if q.get("user__username") in (None, t["user_obj"]["username"])
+                and q.get("intent") in (None, t["intent"])
+            ]
+            return httpx.Response(200, json=_page(found))
         if mt := re.fullmatch(r"/core/tokens/([^/]+)/view_key/", path):
             key = self.tokens.get(mt.group(1))
             if key is None:

@@ -24,6 +24,7 @@ const nav = [
   { to: "/npm", label: "NPM" },
   { to: "/audit", label: "Audit" },
   { to: "/config-exports", label: "Config-back-up", adminOnly: true },
+  { to: "/verloop", label: "Verloopoverzicht" },
   { to: "/instellingen/integraties", label: "Integraties", adminOnly: true },
   { to: "/instellingen/plugins", label: "Plugins", adminOnly: true },
 ];
