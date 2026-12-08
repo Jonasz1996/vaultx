@@ -488,6 +488,31 @@ def main() -> None:
             page.keyboard.press("Enter")
             expect(page.locator("h1.configs-title")).to_have_text("backup.sh")
 
+            step("Twee bestanden vergelijken: Vergelijk met ander bestand… (backlog 161)")
+            tree_item(page, "vaultx.conf").click()
+            page.get_by_role("button", name="Meer acties voor dit bestand").click()
+            page.get_by_role("button", name="Vergelijk met ander bestand…").click()
+            box = page.get_by_role("combobox", name="Bestand zoeken op naam of pad")
+            expect(box).to_be_focused()
+            listbox = page.get_by_role("listbox", name="Bestanden")
+            box.fill("vaultx")
+            expect(page.get_by_text("Geen bestand gevonden.")).to_be_visible()  # nooit met zichzelf
+            box.fill("wiki.example.conf")
+            expect(listbox.get_by_role("option").first).to_contain_text("wiki.example.conf")
+            page.keyboard.press("Enter")
+            d = dialog(page)
+            expect(d).to_contain_text("vaultx.conf en wiki.example.conf vergelijken")
+            first, second = "web/nginx/sites/vaultx.conf", "web/nginx/sites/wiki.example.conf"
+            diff = d.get_by_role("region", name=f"Verschil tussen {first} en {second}")
+            expect(diff.locator(".diff-add")).to_contain_text(["server_name wiki.example.org;"])
+            expect(diff.locator(".diff-del").first).to_contain_text("server_name vaultx.example.org;")
+            a11y_check(page, "Configs-kluis twee bestanden vergelijken")
+            shot(page, "05d-twee-bestanden")
+            d.get_by_role("button", name="Omwisselen").click()
+            expect(d.get_by_role("region", name=f"Verschil tussen {second} en {first}")).to_be_visible()
+            d.get_by_role("button", name="wiki.example.conf openen").click()
+            expect(page.locator("h1.configs-title")).to_have_text("wiki.example.conf")
+
             step("Alles exporteren als zip")
             main_menu(page)
             with page.expect_download() as dl:
