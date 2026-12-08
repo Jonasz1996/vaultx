@@ -506,6 +506,14 @@ class VaultService:
         assert account.api_key_created_at is not None
         return f"user.{account.user_id}", secret, account.api_key_created_at
 
+    async def verify_password(self, c: VaultCaller, master_password_hash: str, settings: Settings) -> None:
+        """`POST /accounts/verify-password` van de Bitwarden-apps (backlog 164): enkel controleren,
+        met dezelfde grens op mislukte pogingen als inloggen. De apps van 2026 controleren lokaal;
+        oudere apps en accounts zonder bewaarde hash vragen het de server, bv. voor een export."""
+        await self._verify_master(c, master_password_hash, settings, "vault.password.verify")
+        await self.audit.record("vault.password.verify", c.actor, target_type="vault", target_id=c.user.id)
+        await self.db.commit()
+
     async def setup_two_factor(
         self, p: Principal, master_password_hash: str, settings: Settings
     ) -> tuple[str, str]:

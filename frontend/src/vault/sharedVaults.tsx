@@ -537,6 +537,7 @@ export const ACTIVITY: Record<string, string> = {
   "vault.org_enable": "zette de gedeelde kluis aan",
   "vault.org_confirm": "bevestigde",
   "vault.org_key_revoke": "haalde uit de organisatie en trok de sleutel in van",
+  "vault.org_export": "exporteerde de hele gedeelde kluis",
   "vault.collection_create": "maakte collectie",
   "vault.collection_update": "wijzigde collectie",
   "vault.collection_delete": "verwijderde collectie",

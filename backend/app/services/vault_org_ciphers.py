@@ -44,7 +44,7 @@ from app.services.vault import (
     next_revision,
 )
 from app.services.vault_auth import VaultCaller
-from app.services.vault_orgs import Access, Perm, access_for
+from app.services.vault_orgs import Access, Perm, access_for, visible_org_ciphers
 from app.services.vault_push import PushType, publish
 
 
@@ -420,3 +420,33 @@ class OrgCipherService:
             ).all()
         )
         return [x for x in cipher_ids if x not in org_ids], [x for x in cipher_ids if x in org_ids]
+
+    async def export(
+        self, c: VaultCaller, org_id: UUID
+    ) -> tuple[Access, list[VaultCipher], dict[UUID, list[UUID]]]:
+        """`GET /organizations/{id}/export` (backlog 164): de hele gedeelde kluis voor de export
+        in de Bitwarden-apps en `bw export --organizationid`, zoals bij Bitwarden enkel voor
+        eigenaars en beheerders. Alles blijft versleuteld met de organisatiesleutel; de app
+        ontsleutelt en laat items in de prullenbak zelf weg. Staat in de audit van de organisatie."""
+        access = await self.access(c)
+        view = access.orgs.get(org_id)
+        if view is None:
+            raise NotFoundError("Gedeelde kluis niet gevonden")
+        if not view.manager:
+            raise PermissionDeniedError("Enkel eigenaars en beheerders exporteren de hele gedeelde kluis.")
+        ciphers, cols = await visible_org_ciphers(self.db, access)
+        ciphers = [x for x in ciphers if x.organization_id == org_id]
+        collections = [col for col, _ in access.collections.values() if col.organization_id == org_id]
+        await self.audit.record(
+            "vault.org_export",
+            c.actor,
+            organization_id=org_id,
+            target_type="organization",
+            target_id=org_id,
+            details={
+                "items": sum(1 for x in ciphers if x.deleted_at is None),
+                "collections": len(collections),
+            },
+        )
+        await self.db.commit()
+        return access, ciphers, cols

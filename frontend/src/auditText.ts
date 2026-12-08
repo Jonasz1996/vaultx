@@ -178,9 +178,12 @@ const ACTIONS: Record<string, Phrase> = {
   "vault.device_unlock.revoke": (d) => sum("Ontgrendelen via Authentik intrekken", str(d.device)),
   "vault.device_unlock.settings": "Instellingen voor ontgrendelen via Authentik wijzigen",
   "vault.user_key_id.set": "Sleutel-ID van de kluis vastleggen",
+  "vault.password.verify": "Master password controleren",
   "vault.org_enable": "Gedeelde kluis aanzetten",
   "vault.org_confirm": "Lid van een gedeelde kluis bevestigen",
   "vault.org_key_revoke": "Sleutel van een gedeelde kluis intrekken (lid uit de organisatie gehaald)",
+  "vault.org_export": (d) =>
+    sum("Hele gedeelde kluis exporteren", amount(d.items, "item", "items"), some(d.collections, "collectie", "collecties")),
   "vault.collection_create": "Collectie aanmaken",
   "vault.collection_update": "Collectie wijzigen",
   "vault.collection_delete": "Collectie verwijderen",

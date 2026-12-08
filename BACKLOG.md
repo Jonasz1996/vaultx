@@ -48,9 +48,14 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 163. [ ] **Webkluis: Ctrl+O opent een item** op naam, gebruikersnaam of website, met de recent
      geopende items bovenaan, net als in Notities en de Configs-kluis (gedeelde snelkiezer, enkel
      id's in localStorage).
-164. [ ] **Bitwarden-API: wat de apps van 2026.11 aanroepen en VaultX niet kent.** De paden uit de
+164. [x] **Bitwarden-API: wat de apps van 2026.11 aanroepen en VaultX niet kent.** (#278) De paden uit de
      officiële CLI en extensie naast de routes van VaultX leggen; wat een app echt nodig heeft (bv.
      `POST /accounts/verify-password`) komt erbij, de rest staat met reden in `docs/bitwarden.md`.
+165. [ ] **Archiveren vanuit de Bitwarden-apps.** De apps van 2026 tonen *Archiveren* bij elk item voor wie
+     premium heeft (VaultX meldt premium, anders verdwijnen TOTP en bijlagen), en `bw archive item` bestaat.
+     `PUT /api/ciphers/archive` en `/unarchive` geven nu 404. Per gebruiker bewaren zoals Bitwarden,
+     `archivedDate` in de sync, en de webkluis en de Invuller laten gearchiveerde items weg uit
+     de lijst en het invullen (gevonden bij 164).
 
 ## Ronde 15 (8/12, zelf opgesteld na ronde 14: CI, beveiliging naast Vaultwarden, ClusterForge)
 
