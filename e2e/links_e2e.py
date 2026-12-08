@@ -19,6 +19,8 @@ import re
 import subprocess
 import sys
 import tempfile
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import httpx
@@ -28,6 +30,7 @@ from playwright.sync_api import Page, expect, sync_playwright
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "e2e"))
 
+from a11y import check as a11y_check  # noqa: E402
 from notes_e2e import BACKEND, DB, FRONTEND, free_port, png, step, wait_http  # noqa: E402
 
 from tests.test_links import LINKWARDEN_EXPORT, LW_SCHEMA  # noqa: E402
@@ -42,6 +45,31 @@ READABLE = {
     ),
     "textContent": "Containers beheren. Portainer is een webinterface voor Docker.",
 }
+
+# RSS-feeds (backlog 193): een blog met een feed, op 127.0.0.1 (de e2e-gebruiker is beheerder: LAN mag).
+FEED = """<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0"><channel><title>Homelab-nieuws</title>
+<item><title>Proxmox 9 uit</title><link>https://nieuws.example/proxmox-9</link>
+  <description>Clusters met &lt;b&gt;ceph&lt;/b&gt; zonder gedoe</description></item>
+<item><title>Restic 0.18</title><link>https://nieuws.example/restic</link><description>Back-ups</description></item>
+<item><title>OPNsense 26.1</title><link>https://nieuws.example/opnsense</link><description>Firewall</description></item>
+</channel></rss>"""
+BLOG = """<!doctype html><html><head><title>Blog</title>
+<link rel="alternate" type="application/rss+xml" href="/feed.xml"></head><body>Blog</body></html>"""
+
+
+class _Blog(BaseHTTPRequestHandler):
+    def do_GET(self) -> None:  # noqa: N802
+        body, kind = (FEED, "application/rss+xml") if self.path == "/feed.xml" else (BLOG, "text/html")
+        data = body.encode()
+        self.send_response(200)
+        self.send_header("Content-Type", kind)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def log_message(self, *args) -> None:
+        pass
 
 
 def main() -> None:
@@ -318,6 +346,45 @@ def main() -> None:
             page.keyboard.press("Escape")
             expect(box).to_be_hidden()
             assert "Grafana" not in page.evaluate("localStorage.getItem('vaultx.links.recent')")  # enkel id's
+
+            step("RSS-feeds (plugin links-rss): een site volgen, de feed gevonden, links met #rss")
+            blog = ThreadingHTTPServer(("127.0.0.1", 0), _Blog)
+            threading.Thread(target=blog.serve_forever, daemon=True).start()
+            csrf = {"X-VaultX-CSRF": "1"}
+            r = page.request.put(f"{ui}/api/v1/plugins", headers=csrf, data={"changes": {"links-rss": True}})
+            assert r.ok, r.text()
+            r = page.request.post(f"{ui}/api/v1/links/collections", headers=csrf, data={"name": "Nieuws"})
+            assert r.ok, r.text()
+            page.reload()
+            side.get_by_role("button", name="RSS-feeds").click()
+            feeds = page.locator("dialog[open]")
+            blog_url = f"http://127.0.0.1:{blog.server_address[1]}/"
+            feeds.get_by_label("Adres van de feed of de site").fill(blog_url)
+            feeds.get_by_label("Collectie").select_option(label="Nieuws")
+            feeds.get_by_role("button", name="Volgen").click()
+            followed = "Je volgt nu Homelab-nieuws: 3 nieuwe links in Nieuws."
+            expect(feeds.get_by_role("status")).to_have_text(followed)
+            listed = feeds.get_by_role("list", name="Gevolgde feeds").get_by_role("listitem")
+            expect(listed).to_have_count(1)
+            expect(listed).to_contain_text("3 nieuwe links, 3 in totaal")
+            expect(listed).to_contain_text("/feed.xml")  # het adres van de feed, niet van de site
+            a11y_check(page, "Links > RSS-feeds")
+            feeds.get_by_role("button", name="Nu ophalen (Homelab-nieuws)").click()
+            expect(feeds.get_by_text("Deze feed is net opgehaald")).to_be_visible()
+            shot(page, "07-rss-feeds", feeds)
+            feeds.get_by_role("button", name="Sluiten").click()
+            side.locator(".link-col", has_text="Nieuws").click()
+            expect(page.locator(".link-row")).to_have_count(3)
+            expect(page.locator(".link-row").first).to_contain_text("Proxmox 9 uit")  # nieuwste bovenaan
+            side.get_by_placeholder("Zoeken in links").fill("ceph")  # tekst uit de feed
+            expect(page.locator(".link-row")).to_have_count(1)
+            side.get_by_placeholder("Zoeken in links").fill("")
+            side.get_by_role("button", name="RSS-feeds").click()
+            feeds.get_by_role("button", name="Niet meer volgen (Homelab-nieuws)").click()
+            expect(feeds.get_by_text("Je volgt nog geen feeds.")).to_be_visible()
+            feeds.get_by_role("button", name="Sluiten").click()
+            expect(page.locator(".link-row")).to_have_count(3)  # de links blijven
+            blog.shutdown()
 
             assert not errors, errors
             browser.close()

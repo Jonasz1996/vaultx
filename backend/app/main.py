@@ -22,6 +22,7 @@ from app.core.schema_guard import SchemaGuardMiddleware
 from app.services import (
     app_monitor,
     integrations,
+    link_feeds,
     media_sync,
     nodes,
     ntfy,
@@ -67,6 +68,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     meldingen = ntfy.start_scheduler(settings)
     herinneringen = verloop.start_scheduler(settings, getattr(app.state, "authentik_client_factory", None))
     expirer = start_expirer(settings, getattr(app.state, "authentik_client_factory", None))
+    feeds = link_feeds.start_scheduler(settings)
     if settings.vault_enabled and not hasattr(app.state, "vault_hub"):
         app.state.vault_hub = NotificationHub(settings.database_url)
         app.state.vault_hub.start()
@@ -87,6 +89,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await sso_plugins.stop_scheduler(sso_check)
         await ntfy.stop_scheduler(meldingen)
         await verloop.stop_scheduler(herinneringen)
+        await link_feeds.stop_scheduler(feeds)
         await _drain_background()
         await app.state.oidc.aclose()
         await dispose_engine()

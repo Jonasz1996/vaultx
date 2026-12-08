@@ -24,7 +24,7 @@ from app.models.integration import IntegrationSetting
 from app.models.inventory import InventoryApp, VaultAppMark
 from app.models.ldap_setup import LdapSetup
 from app.models.leaks import VaultLeakCheck, VaultLeakMark
-from app.models.links import Link, LinkArchive, LinkCollection, LinkTag, link_tag_map
+from app.models.links import Link, LinkArchive, LinkCollection, LinkFeed, LinkTag, link_tag_map
 from app.models.membership import Membership, MembershipSource, OrgRole, TeamRole
 from app.models.node import VaultxNode
 from app.models.notes import VaultNote, VaultNoteFile, VaultNoteVersion
@@ -95,6 +95,7 @@ __all__ = [
     "Link",
     "LinkArchive",
     "LinkCollection",
+    "LinkFeed",
     "LinkTag",
     "Membership",
     "MembershipSource",

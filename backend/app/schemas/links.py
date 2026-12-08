@@ -177,3 +177,48 @@ class ImportResult(BaseModel):
     archives_added: int
     skipped: int
     warnings: list[str] = []
+
+
+def _check_feed_url(v: str) -> str:
+    v = v.strip()
+    if v.split(":", 1)[0].lower() not in {"http", "https"} or "://" not in v:
+        raise ValueError("verwacht een http(s)-adres van een feed of site")
+    return v
+
+
+class FeedIn(BaseModel):
+    """RSS-feed volgen (backlog 193): het adres van de feed, of van een site die er een aanwijst."""
+
+    url: str = Field(min_length=1, max_length=MAX_URL)
+    collection_id: UUID
+    name: str = Field("", max_length=255)
+
+    @field_validator("url")
+    @classmethod
+    def _url(cls, v: str) -> str:
+        return _check_feed_url(v)
+
+
+class FeedUpdate(BaseModel):
+    name: str | None = Field(None, max_length=255)
+    collection_id: UUID | None = None
+
+
+class FeedOut(ORMModel):
+    id: UUID
+    collection_id: UUID
+    url: str
+    name: str
+    last_checked_at: datetime | None
+    last_ok_at: datetime | None
+    last_error: str | None
+    fail_count: int
+    last_added: int
+    added_total: int
+    created_at: datetime
+    next_check_at: datetime | None = None
+
+
+class FeedCreated(BaseModel):
+    feed: FeedOut
+    added: int

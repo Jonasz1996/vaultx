@@ -3,6 +3,7 @@ import DOMPurify from "dompurify";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router";
 import { api } from "../api/client";
+import { usePluginOn } from "../api/hooks";
 import type {
   LinkArchiveKind,
   LinkCollection,
@@ -15,6 +16,7 @@ import type {
 } from "../api/types";
 import { Badge, Empty, ErrorBox, Loading, Modal } from "../components/ui";
 import { formatDate } from "../format";
+import { FeedManager } from "../links/feeds";
 import { LinkSwitcher } from "../links/linkSwitcher";
 import { openableUrl, recentLinks } from "../links/quickOpen";
 
@@ -95,6 +97,8 @@ export function LinksPage() {
   const [editingCol, setEditingCol] = useState<LinkCollection | "new" | null>(null);
   const [importing, setImporting] = useState(false);
   const [managingTags, setManagingTags] = useState(false);
+  const [managingFeeds, setManagingFeeds] = useState(false);
+  const feedsOn = usePluginOn("links-rss");
   const [reading, setReading] = useState<LinkItem | null>(null);
   const [shot, setShot] = useState<LinkItem | null>(null);
   // Snelkiezer (Ctrl+O, backlog 170): de compacte lijst pas ophalen als hij opengaat.
@@ -114,7 +118,13 @@ export function LinksPage() {
     markOpened(link.id);
   };
   const dialogOpen =
-    editing !== null || editingCol !== null || importing || managingTags || reading !== null || shot !== null;
+    editing !== null ||
+    editingCol !== null ||
+    importing ||
+    managingTags ||
+    managingFeeds ||
+    reading !== null ||
+    shot !== null;
   const onKey = useRef<(e: KeyboardEvent) => void>(() => {});
   onKey.current = (e: KeyboardEvent) => {
     if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== "o") return;
@@ -281,6 +291,11 @@ export function LinksPage() {
           <a className="btn btn-ghost" href="/api/v1/links/export" download>
             Exporteren
           </a>
+          {feedsOn && (
+            <button className="btn btn-ghost" onClick={() => setManagingFeeds(true)}>
+              RSS-feeds
+            </button>
+          )}
         </div>
       </aside>
 
@@ -485,6 +500,11 @@ export function LinksPage() {
       />
       <Modal title="Links importeren" open={importing} onClose={() => setImporting(false)} wide>
         <ImportForm onImported={refresh} />
+      </Modal>
+      <Modal title="RSS-feeds" open={managingFeeds} onClose={() => setManagingFeeds(false)} wide>
+        {managingFeeds && (
+          <FeedManager collections={tree} defaultCollection={current?.id ?? null} onChanged={refresh} />
+        )}
       </Modal>
       <Modal title="Tags beheren" open={managingTags} onClose={() => setManagingTags(false)}>
         <TagManager tags={tags.data ?? []} onChanged={refresh} />

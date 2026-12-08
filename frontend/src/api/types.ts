@@ -660,6 +660,27 @@ export interface LinkCollection {
   link_count: number;
 }
 
+/** RSS- of Atom-feed die nieuwe items als link in een collectie zet (backlog 193, plugin links-rss). */
+export interface LinkFeed {
+  id: string;
+  collection_id: string;
+  url: string;
+  name: string;
+  last_checked_at: string | null;
+  last_ok_at: string | null;
+  last_error: string | null;
+  fail_count: number;
+  last_added: number;
+  added_total: number;
+  created_at: string;
+  next_check_at: string | null;
+}
+
+export interface LinkFeedCreated {
+  feed: LinkFeed;
+  added: number;
+}
+
 export interface LinkTag {
   id: string;
   name: string;

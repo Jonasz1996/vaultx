@@ -33,7 +33,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 192. [x] (#316) **Equivalente domeinen** (plugin `domeinen`, standaard aan), zoals Bitwarden: eigen groepen domeinen
      die bij het invullen als één site gelden (bv. `jbogaert.be` en `192.168.115.160`), te beheren in de
      webkluis, via `GET/PUT /api/settings/domains` en de sync naar de Bitwarden-apps, en ook in de Invuller.
-193. [ ] **Links: RSS-feeds volgen** (plugin `links-rss`, standaard uit), zoals Linkwarden: per collectie een of
+193. [x] (#317) **Links: RSS-feeds volgen** (plugin `links-rss`, standaard uit), zoals Linkwarden: per collectie een of
      meer feeds; VaultX haalt ze elk uur op met dezelfde beveiligde fetch als het archiveren, voegt nieuwe
      items toe als link met tag `rss` en archiveert ze zoals een gewone link.
 194. [ ] **Inloggen met apparaat, de server** (plugin `inloggen-met-apparaat`, standaard uit), zoals Bitwarden en

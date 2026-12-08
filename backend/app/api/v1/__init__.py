@@ -20,6 +20,7 @@ from app.api.v1 import (
     integrations,
     inventory,
     ldap,
+    link_feeds,
     links,
     me,
     media_sync,
@@ -60,6 +61,7 @@ api_router.include_router(device_unlock.router, dependencies=[Depends(_plugins.r
 api_router.include_router(fill_insights.router, dependencies=[Depends(_plugins.require("invuller"))])
 api_router.include_router(notes.router, dependencies=[Depends(_plugins.require("notities"))])
 api_router.include_router(configs.router, dependencies=[Depends(_plugins.require("configs-kluis"))])
+api_router.include_router(link_feeds.router, dependencies=[Depends(_plugins.require("links-rss"))])
 api_router.include_router(links.router, dependencies=[Depends(_plugins.require("links"))])
 api_router.include_router(users.router)
 api_router.include_router(organizations.router)

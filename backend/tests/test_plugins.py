@@ -19,9 +19,9 @@ async def test_all_plugins_on_by_default_and_overview_for_admin(admin):
     assert r.status_code == 200, r.text
     body = r.json()
     # Alles aan, behalve wat iets naar buiten stuurt (push: de relay van Bitwarden, backlog 176;
-    # updates: GitHub vragen, 184) of een nieuwe manier van aanmelden opent (bitwarden-sso: de
-    # Bitwarden-apps via Authentik, 177).
-    off = {"push", "bitwarden-sso", "updates"}
+    # updates: GitHub vragen, 184; links-rss: feeds ophalen, 193) of een nieuwe manier van aanmelden
+    # opent (bitwarden-sso: de Bitwarden-apps via Authentik, 177).
+    off = {"push", "bitwarden-sso", "updates", "links-rss"}
     assert {p.key for p in plugins.PLUGINS if not p.default_enabled} == off
     assert set(body["enabled"]) == set(plugins.BY_KEY) - off
     push = next(p for p in body["plugins"] if p["key"] == "push")
