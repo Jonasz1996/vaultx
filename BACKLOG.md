@@ -16,7 +16,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 
 ## Ronde 13 (8/12, zelf opgesteld na ronde 11 en 12: bugfixes, media, ClusterForge; nieuwe functies als plugin)
 
-123. [ ] **CI: runs op main niet meer afbreken.** Alle CI-runs op main van 8/12 werden geannuleerd door de
+123. [x] (#242) **CI: runs op main niet meer afbreken.** Alle CI-runs op main van 8/12 werden geannuleerd door de
      volgende merge (`cancel-in-progress`), dus main kreeg geen enkele volledige run. Enkel PR-runs
      afbreken; op main loopt de lopende run door en wacht alleen de nieuwste commit.
 124. [ ] **SSO-plugins: wijzigingen op het toestel zien.** `status` van het installatiescript vergelijkt de

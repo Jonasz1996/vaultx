@@ -10,10 +10,12 @@ on:
 permissions:
   contents: read
 
-# Een nieuwe push op dezelfde PR stopt de vorige run.
+# Een nieuwe push op dezelfde PR stopt de vorige run. Op main (en met Run workflow) loopt een run
+# door: GitHub houdt per ref één lopende run en één wachtende, en de wachtende wordt telkens de
+# nieuwste commit. Zo eindigt elke reeks merges met een volledige run (backlog 123).
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # Crasht een e2e-script met een segmentation fault, dan toont Python waar (traceback per thread).
 env:
