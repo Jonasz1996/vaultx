@@ -265,15 +265,38 @@ HARDENING: tuple[tuple[str, bool], ...] = (
 HARDENING_OFF = {"nee", "no", "uit", "off", "false", "0"}
 
 
+def _configs(host: dict[str, Any]) -> list[str]:
+    """Advanced van de host en van elke custom location."""
+    locations = [loc for loc in host.get("locations") or [] if isinstance(loc, dict)]
+    return [host.get("advanced_config") or "", *(loc.get("advanced_config") or "" for loc in locations)]
+
+
+def has_forward_auth(host: dict[str, Any]) -> bool:
+    return any(AUTH_REQUEST_RE.search(cfg) for cfg in _configs(host))
+
+
+def exploits_block_login(host: dict[str, Any]) -> bool:
+    """Block Common Exploits breekt de aanmelding via Authentik forward auth zolang de host over http
+    bereikbaar is: NPM weigert een query string met "=http://" (403), en de aanmeldredirect van
+    Authentik draagt ?rd=http://... Met een certificaat en afgedwongen TLS wordt dat rd=https://..."""
+    return bool(
+        host.get("block_exploits")
+        and has_forward_auth(host)
+        and not (host.get("certificate_id") and host.get("ssl_forced"))
+    )
+
+
 def hardening(host: dict[str, Any]) -> dict[str, Any]:
     """Welke beveiligingsinstellingen een proxy host mist. ``skip``: de host staat bewust zo
     (``# vaultx.hardening = nee`` in Advanced); ``no_cert``: zonder certificaat kan enkel Block
-    Common Exploits."""
-    labels = parse_labels(host.get("advanced_config"))
+    Common Exploits; ``forward_auth``: de host gaat via Authentik forward auth (dan breekt Block
+    Common Exploits de aanmelding zonder afgedwongen TLS, zie ``exploits_block_login``)."""
+    labels = parse_labels(*_configs(host))
     has_cert = bool(host.get("certificate_id"))
     missing = [key for key, needs_cert in HARDENING if not host.get(key) and (has_cert or not needs_cert)]
     return {
         "missing": missing,
         "skip": labels.get("hardening", "").strip().lower() in HARDENING_OFF,
         "no_cert": not has_cert,
+        "forward_auth": has_forward_auth(host),
     }

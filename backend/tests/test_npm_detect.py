@@ -136,18 +136,49 @@ def test_hardening_missing_settings_and_opt_out():
     from app.services.npm_detect import analyze, hardening
 
     full = {"certificate_id": 3, "ssl_forced": True, "http2_support": True, "hsts_enabled": True}
-    assert hardening({**full, "block_exploits": True}) == {"missing": [], "skip": False, "no_cert": False}
+    assert hardening({**full, "block_exploits": True}) == {
+        "missing": [],
+        "skip": False,
+        "no_cert": False,
+        "forward_auth": False,
+    }
     assert hardening({"certificate_id": 3})["missing"] == [
         "ssl_forced",
         "http2_support",
         "hsts_enabled",
         "block_exploits",
     ]
-    # Zonder certificaat weigert NPM TLS, HTTP/2 en HSTS: enkel Block Common Exploits telt.
-    assert hardening({"certificate_id": 0}) == {"missing": ["block_exploits"], "skip": False, "no_cert": True}
+    # Zonder certificaat doen TLS, HTTP/2 en HSTS niets in NPM: enkel Block Common Exploits telt.
+    assert hardening({"certificate_id": 0}) == {
+        "missing": ["block_exploits"],
+        "skip": False,
+        "no_cert": True,
+        "forward_auth": False,
+    }
     for value in ("nee", "Nee", "uit", "no", "false", "0"):
         assert hardening({"advanced_config": f"# vaultx.hardening = {value}\n"})["skip"] is True
     assert hardening({"advanced_config": "# vaultx.hardening = ja\n"})["skip"] is False
     # Het label is gekend: geen waarschuwing "onbekend label".
     host = {"id": 1, "domain_names": ["a.example.com"], "advanced_config": "# vaultx.hardening = nee\n"}
     assert not [w for w in analyze(host).warnings if w["code"] == "label_unknown"]
+    # Ook in een custom location, zoals de andere labels.
+    loc = {"path": "/", "advanced_config": "# vaultx.hardening = nee\n"}
+    assert hardening({"locations": [loc]})["skip"] is True
+
+
+def test_block_exploits_breaks_authentik_login_over_http():
+    from app.services.npm_detect import exploits_block_login, hardening
+
+    fa = "auth_request /outpost.goauthentik.io/auth/nginx;\n"
+    host = {"block_exploits": True, "advanced_config": fa}
+    assert hardening(host)["forward_auth"] is True
+    assert exploits_block_login(host)
+    # Met certificaat maar zonder afgedwongen TLS kan iemand nog via http binnen: nog steeds stuk.
+    assert exploits_block_login({**host, "certificate_id": 3})
+    assert not exploits_block_login({**host, "certificate_id": 3, "ssl_forced": True})
+    assert not exploits_block_login({**host, "block_exploits": False})
+    # Forward auth in een custom location telt ook; "auth_request off" en commentaar niet.
+    loc = {"path": "/app", "advanced_config": fa}
+    assert exploits_block_login({"block_exploits": True, "locations": [loc]})
+    assert not exploits_block_login({"block_exploits": True, "advanced_config": "auth_request off;\n"})
+    assert not exploits_block_login({"block_exploits": True, "advanced_config": "# " + fa})

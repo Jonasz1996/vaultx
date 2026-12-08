@@ -378,11 +378,13 @@ def main() -> None:
             where["url"] = "/npm (beveiliging)"
             npm_conn = "00000000-0000-4000-8000-000000000002"
             npm_base = f"/api/v1/organizations/{org}/npm-connections/{npm_conn}"
+            # (naam, wat ontbreekt, zonder certificaat, bewust zo, Authentik forward auth)
             npm_hosts = {
-                1: ("grafana.example.com", ["ssl_forced", "http2_support", "hsts_enabled"], False, False),
-                2: ("nas.example.com", ["block_exploits"], True, False),
-                3: ("oud.example.com", ["hsts_enabled"], False, True),
-                4: ("veilig.example.com", [], False, False),
+                1: ("grafana.example.com", ["ssl_forced", "http2_support", "hsts_enabled"], *(False,) * 3),
+                2: ("nas.example.com", ["block_exploits"], True, False, False),
+                3: ("oud.example.com", ["hsts_enabled"], False, True, False),
+                4: ("veilig.example.com", [], False, False, False),
+                5: ("intern.example.com", ["block_exploits"], True, False, True),
             }
             stamp = "2026-12-01T00:00:00Z"
             npm_overview = {
@@ -392,9 +394,9 @@ def main() -> None:
                         "label": label,
                         "enabled": True,
                         "domain_names": [label],
-                        "hardening": {"missing": missing, "no_cert": no_cert, "skip": skip},
+                        "hardening": dict(missing=missing, no_cert=no_cert, skip=skip, forward_auth=fa),
                     }
-                    for i, (label, missing, no_cert, skip) in npm_hosts.items()
+                    for i, (label, missing, no_cert, skip, fa) in npm_hosts.items()
                 ],
                 **{k: [] for k in ("redirection_host", "dead_host", "stream", "access_list", "certificate")},
             }
@@ -483,7 +485,12 @@ def main() -> None:
             expect(hsts).not_to_be_checked()
             nas = card.get_by_role("checkbox", name="nas.example.com: Block Common Exploits aanzetten")
             expect(nas).to_be_checked()
-            expect(card.locator("tbody tr")).to_have_count(2)
+            expect(card.locator("tbody tr")).to_have_count(3)
+            # Authentik forward auth over http: Block Common Exploits zou de aanmelding breken.
+            intern = card.get_by_role("checkbox", name="intern.example.com: Block Common Exploits aanzetten")
+            expect(intern).not_to_be_checked()
+            intern_row = card.locator("tr", has_text="intern.example.com")
+            expect(intern_row).to_contain_text("niet vooraf aangevinkt")
             expect(card).to_contain_text("Bewust zo")
             a11y += a11y_problems(page, "/npm beheren (beveiliging)")
             if shots:

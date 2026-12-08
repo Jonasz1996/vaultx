@@ -53,6 +53,11 @@ staan:
 - HSTS staat nooit vooraf aangevinkt: open je een app thuis ook via http met dezelfde naam (bijvoorbeeld
   zonder NPM ertussen), dan weigert de browser dat na HSTS. Vink het enkel aan als de naam altijd via https
   gaat.
+- Block Common Exploits staat niet vooraf aangevinkt op een host met Authentik forward auth zonder
+  certificaat: NPM weigert dan een query string met `=http://`, en precies zo ziet de aanmeldredirect van
+  Authentik eruit (`?rd=http://…`). Niemand zou nog kunnen aanmelden. Het voorbeeld waarschuwt daar ook voor
+  als je de optie zelf aanvinkt, of als je bij zo'n host *TLS afdwingen* uitzet (ook in het gewone
+  bewerkvenster). Met een certificaat en afgedwongen TLS is het geen probleem.
 - Vink per host aan wat je wil, klik **Voorbeeld voor N host(s)** en daarna **Toepassen**. Elke host gaat
   apart door dezelfde controle als een gewone wijziging: VaultX stuurt enkel de aangevinkte velden, kijkt na
   of nginx de config aanvaardt en of de host nog antwoordt, en zet anders terug. Alles staat in het journaal.

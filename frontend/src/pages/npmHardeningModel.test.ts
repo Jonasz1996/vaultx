@@ -38,4 +38,18 @@ describe("NPM beveiliging (backlog 199)", () => {
       confirm_removals: false,
     });
   });
+
+  it("vinkt Block Common Exploits niet aan op een host met Authentik forward auth over http", () => {
+    const risky = { missing: ["block_exploits"], skip: false, no_cert: true, forward_auth: true };
+    const safe = { missing: ["ssl_forced", "block_exploits"], skip: false, no_cert: false, forward_auth: true };
+    const [a, b] = candidates([
+      host(1, "a", [], { hardening: risky }),
+      host(2, "b", [], { hardening: safe }),
+    ] as never).open;
+    expect(a.loginRisk).toBe(true);
+    expect(initialChoice(a)).toEqual([]);
+    // Met een certificaat gaat TLS afdwingen mee aan, en dan is rd=https://… geen probleem.
+    expect(b.loginRisk).toBe(false);
+    expect(initialChoice(b)).toEqual(["ssl_forced", "block_exploits"]);
+  });
 });
