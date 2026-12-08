@@ -21,6 +21,7 @@ from app.core.logging import configure_logging
 from app.core.schema_guard import SchemaGuardMiddleware
 from app.services import (
     app_monitor,
+    audit_check,
     integrations,
     link_feeds,
     media_sync,
@@ -60,6 +61,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     scheduler = start_scheduler(settings)
     exporter = start_exporter(settings)
     retention = start_retention(settings)
+    audit_checker = audit_check.start_scheduler(settings)
     trash = start_trash(settings) if settings.vault_enabled else None
     apps_monitor = app_monitor.start_monitor(settings, getattr(app.state, "npm_prober", None))
     ldap_monitor = start_monitor(settings, getattr(app.state, "ldap_connection_factory", None))
@@ -82,6 +84,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await stop_monitor(ldap_monitor)
         await stop_exporter(exporter)
         await stop_retention(retention)
+        await audit_check.stop_scheduler(audit_checker)
         await stop_trash(trash)
         await app_monitor.stop_monitor(apps_monitor)
         await stop_expirer(expirer)

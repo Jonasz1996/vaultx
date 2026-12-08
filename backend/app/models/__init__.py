@@ -1,7 +1,7 @@
 from app.models.access_request import AccessRequest
 from app.models.account_reset import AccountResetRequest
 from app.models.api_key import ApiKey
-from app.models.audit import AuditCheckpoint, AuditLog
+from app.models.audit import AuditChainCheck, AuditCheckpoint, AuditLog
 from app.models.base import Base
 from app.models.browser_extension import BrowserExtensionPackage
 from app.models.browser_profile import BrowserProfileVersion
@@ -82,6 +82,7 @@ __all__ = [
     "AppSource",
     "AppLogin",
     "Application",
+    "AuditChainCheck",
     "AuditCheckpoint",
     "AuditLog",
     "AuthMethod",

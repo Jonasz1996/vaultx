@@ -40,6 +40,7 @@ from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
+from uuid import UUID
 
 from alembic.config import Config
 from alembic.script import ScriptDirectory
@@ -50,7 +51,7 @@ from app import __version__
 from app.core.config import Settings
 from app.core.deadline import TestTimeout, within
 from app.core.security import open_secret
-from app.models import LdapSetup, NpmConnection, User
+from app.models import AuditChainCheck, AuditLog, LdapSetup, NpmConnection, Organization, User
 from app.services import live_sync, oidc_provider, proxy_check
 from app.services.api_keys import ApiKeyService
 from app.services.authentik_client import AuthentikClient, AuthentikError
@@ -1089,6 +1090,57 @@ async def _nodes(db: AsyncSession) -> list[Finding]:
     return out
 
 
+async def _audit(db: AsyncSession, now: datetime | None = None) -> list[Finding]:
+    """Backlog 198: wat de dagelijkse controle van de auditketen vond (app.services.audit_check).
+    Nooit een FOUT: een gebroken keten is bewijs, geen reden om de node geen verkeer te geven."""
+    from app.services.audit_check import STALE
+
+    now = now or datetime.now(UTC)
+    rows = list(await db.scalars(select(AuditChainCheck).order_by(AuditChainCheck.chain)))
+    if not rows:
+        if await db.scalar(select(AuditLog.id).limit(1)) is None:
+            return [Finding("audit", OK, "Nog geen auditregels")]
+        first = "de eerste dagelijkse controle volgt 10 minuten na de start van een node"
+        return [Finding("audit", INFO, f"Nog niet nagerekend: {first}")]
+    ids = [UUID(r.chain) for r in rows if r.chain != "instance"]
+    names: dict[UUID, str] = {}
+    if ids:
+        found = await db.execute(select(Organization.id, Organization.name).where(Organization.id.in_(ids)))
+        names = dict(found.all())
+
+    def label(chain: str) -> str:
+        if chain == "instance":
+            return "van de instantie"
+        name = names.get(UUID(chain))
+        return f"van organisatie {name}" if name else f"van organisatie {chain[:8]}"
+
+    def hours(when: datetime) -> str:
+        return f"{(now - when).total_seconds() / 3600:.0f} uur geleden"
+
+    out: list[Finding] = []
+    for r in rows:
+        if not r.valid:
+            out.append(
+                Finding(
+                    "audit",
+                    WARN,
+                    f"Keten {label(r.chain)} gebroken bij regel #{r.broken_at_id} ({r.reason}), vastgesteld "
+                    f"{hours(r.checked_at)}: iemand wijzigde of wiste regels buiten VaultX om. Bewaar een "
+                    "dump (docs/runbook-server-overgenomen.md)",
+                )
+            )
+    newest = max(r.checked_at for r in rows)
+    if now - newest > STALE:
+        out.append(
+            Finding("audit", WARN, f"Laatste controle van de auditketen {hours(newest)} (ouder dan 48 uur)")
+        )
+    if not out:
+        total = sum(r.checked for r in rows)
+        summary = f"{len(rows)} keten(s) kloppen ({total} regels), nagerekend {hours(newest)}"
+        out.append(Finding("audit", OK, summary))
+    return out
+
+
 CHECKS = (
     "database",
     "migraties",
@@ -1100,6 +1152,7 @@ CHECKS = (
     "live-sync",
     "proxy",
     "api-sleutels",
+    "audit",
     "plugins",
     "media-sync",
     "ntfy",
@@ -1162,6 +1215,8 @@ async def run_checks(
         findings += await _proxy(settings)
     if want("api-sleutels"):
         findings += await _api_keys(db)
+    if want("audit"):
+        findings += await _audit(db)
     if want("plugins"):
         findings += await _plugins(db, settings)
     if want("media-sync"):

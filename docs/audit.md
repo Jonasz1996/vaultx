@@ -3,7 +3,8 @@
 Elke login, wijziging en weigering staat in de **auditlog** (pagina *Audit*). De log is
 append-only: elke regel bevat de SHA-256-hash van de vorige regel in dezelfde keten (één keten per
 organisatie en één voor de instantie). Een databasetrigger verbiedt wijzigen en wissen; **Keten
-controleren** rekent de hele keten na en toont de eerste regel die niet klopt.
+controleren** rekent de hele keten na en toont de eerste regel die niet klopt. VaultX doet dat ook
+zelf, [elke dag](#elke-dag-nagerekend).
 
 ## Kolom *Wat*
 
@@ -75,6 +76,33 @@ Zoeken: actie-prefix `security.` op de pagina *Audit*.
 
 Of de CSP en `Reporting-Endpoints` de browser echt bereiken (en NPM er geen tweede CSP bij zet), zegt
 `doctor` met de controle `proxy` ([bewaking.md](bewaking.md#na-een-update-doctor)).
+
+## Elke dag nagerekend
+
+Een regel wijzigen of wissen kan enkel buiten VaultX om, met toegang tot de database en de trigger
+uitgeschakeld. Om dat ook te zien als niemand op **Keten controleren** klikt, rekent VaultX elke dag
+elke keten na (backlog 198):
+
+- Elke node kijkt elk uur, de eerste keer 10 minuten na de start, of de laatste controle ouder is dan
+  24 uur. Er rekent er maar één tegelijk; de rest slaat over.
+- De controle leest alles in één momentopname, dus nieuwe regels of een opruiming tijdens het narekenen
+  geven geen vals alarm. Lijkt een keten gebroken, dan rekent VaultX ze nog eens na met het slot van die
+  keten voor hij iets meldt.
+- `doctor` en *Systeemstatus* tonen het resultaat als de controle `audit`. Ze geven **LET OP** als een
+  keten gebroken is (met het eerste regelnummer en waarom), of als de laatste controle ouder is dan 48 uur.
+  Ze geven nooit een FOUT: een gebroken keten is bewijs, geen reden om een node uit de VIP te halen.
+- Met de plugin *ntfy* volgt één melding *Auditlog: keten gebroken* (prioriteit 4), en *Opgelost* zodra
+  de keten weer klopt. De melding noemt geen organisatie.
+
+Nu narekenen (bv. na het terugzetten van een dump):
+
+```bash
+set -a; . /etc/vaultx/vaultx.env; set +a; cd /opt/vaultx/backend
+/opt/vaultx/venv/bin/python -m app.cli audit-check
+```
+
+Een gebroken keten: volg [runbook-server-overgenomen.md](runbook-server-overgenomen.md). Bewaar eerst een
+dump en een export van de auditlog, en zoek dan uit sinds wanneer.
 
 ## Bewaartermijn
 
