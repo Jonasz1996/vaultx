@@ -6,6 +6,7 @@ ClusterForge (of Jonas met de hand) haalt de nieuwe commit op in een map en vraa
 - welke migraties er bij komen (met hun omschrijving), of welke er wegvallen (terug naar oudere code:
   de database blijft nieuwer en schrijven wordt geweigerd tot de nieuwe code terug staat);
 - welke regels in ``backend/requirements.txt`` bij komen, weg gaan of veranderen (pip install nodig);
+- welke PR's er volgens ``CHANGELOG.md`` bij komen, met hun kolom *Bij de update* (backlog 133);
 - de versie nu en straks, en de stand van de database.
 
 Leest enkel bestanden en (optioneel) ``alembic_version``; verandert niets.
@@ -30,6 +31,12 @@ from alembic.script import ScriptDirectory
 ROOT = Path(__file__).resolve().parents[3]
 _VERSION = re.compile(r'^__version__\s*=\s*"([^"]+)"', re.M)
 _REQ_NAME = re.compile(r"^([A-Za-z0-9_.-]+)(\[[^\]]*\])?")
+_CELL = re.compile(r"(?<!\\)\|")
+_PR = re.compile(r"#(\d+)")
+_BOLD = re.compile(r"\*\*(.+?)\*\*")
+_LINK = re.compile(r"\[([^\]]*)\]\([^)]*\)")
+# "Bij de update" zonder iets te doen.
+_NOTHING = {"", "niets", "geen", "-", "—", "n.v.t"}
 
 
 class PreflightError(ValueError):
@@ -112,13 +119,14 @@ def static_migrations(root: Path) -> tuple[list[str], list[dict[str, str]]]:
 
 MAX_BUNDLE = 50 * 1024 * 1024
 _WANTED = re.compile(r"^(?:(.*)/)?backend/(requirements\.txt|app/__init__\.py|alembic/versions/[^/]+\.py)$")
+_WANTED_LOG = re.compile(r"^(?:.*/)?CHANGELOG\.md$")  # naast backend/ (backlog 133), optioneel
 
 
 @contextmanager
 def unpack_bundle(data: bytes) -> Iterator[Path]:
     """Een tar(.gz) van een commit (``git archive``, met of zonder map ervoor) veilig uitpakken in
-    een tijdelijke map: enkel requirements.txt, app/__init__.py en de migraties, gewone bestanden,
-    geen absolute paden of ``..``. Wordt na afloop gewist."""
+    een tijdelijke map: enkel requirements.txt, app/__init__.py, de migraties en CHANGELOG.md, gewone
+    bestanden, geen absolute paden of ``..``. Wordt na afloop gewist."""
     if len(data) > MAX_BUNDLE:
         raise PreflightError(f"Bundel groter dan {MAX_BUNDLE // (1024 * 1024)} MB")
     try:
@@ -132,7 +140,7 @@ def unpack_bundle(data: bytes) -> Iterator[Path]:
         for member in tar:
             name = member.name[2:] if member.name.startswith("./") else member.name
             m = _WANTED.match(name)
-            if not m or not member.isfile():
+            if not (m or _WANTED_LOG.match(name)) or not member.isfile():
                 continue
             parts = Path(name).parts
             if name.startswith("/") or ".." in parts:
@@ -140,7 +148,7 @@ def unpack_bundle(data: bytes) -> Iterator[Path]:
             count += 1
             if count > 2000 or member.size > 5 * 1024 * 1024:
                 raise PreflightError("Bundel bevat te veel of te grote bestanden")
-            if m.group(2) == "requirements.txt":
+            if m and m.group(2) == "requirements.txt":
                 prefixes.add(m.group(1) or "")
             src = tar.extractfile(member)
             if src is None:
@@ -166,6 +174,66 @@ def migrations(root: Path) -> tuple[list[str], list[dict[str, str]]]:
     script = ScriptDirectory.from_config(cfg)
     revs = [{"id": r.revision, "description": (r.doc or "").strip()} for r in script.walk_revisions()]
     return sorted(script.get_heads()), revs[::-1]
+
+
+def _plain(text: str) -> str:
+    """Markdown van een tabelcel als gewone tekst (links, vet, cursief, code)."""
+    text = _LINK.sub(r"\1", text)
+    return re.sub(r"\s+", " ", text.replace("**", "").replace("`", "").replace("*", "")).strip()
+
+
+def _title(what: str, limit: int = 140) -> str:
+    """De kern van de kolom *Wat*: het eerste vette stuk, anders tot de eerste ':' of '('."""
+    m = _BOLD.search(what)
+    title = _plain(m.group(1) if m else re.split(r": | \(|\. ", what, maxsplit=1)[0])
+    return title if len(title) <= limit else title[: limit - 1].rstrip() + "…"
+
+
+def changelog(root: Path) -> list[dict[str, Any]] | None:
+    """De PR-rijen van ``CHANGELOG.md`` (backlog 133), zoals ze in het bestand staan (nieuwste
+    eerst): ``pr``, ``title`` (kern van *Wat*), ``migration`` en ``on_update`` (*Bij de update*,
+    markdown). Per tabel volgens de kop, want oudere tabellen hebben andere kolommen. None zonder
+    ``CHANGELOG.md`` (een kleine bundel voor de API)."""
+    path = root / "CHANGELOG.md"
+    if not path.is_file():
+        return None
+    rows: list[dict[str, Any]] = []
+    seen: set[int] = set()
+    header: list[str] | None = None
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if not line.startswith("|"):
+            header = None
+            continue
+        cells = [c.strip().replace("\\|", "|") for c in _CELL.split(line.strip().strip("|"))]
+        if header is None:
+            header = [c.lower() for c in cells]
+            continue
+        if all(set(c) <= set("-: ") for c in cells):
+            continue  # scheidingsregel onder de kop
+
+        def col(name: str, cells: list[str] = cells, header: list[str] = header) -> str:
+            i = header.index(name) if name in header else -1
+            return cells[i] if 0 <= i < len(cells) else ""
+
+        m = _PR.fullmatch(col("pr"))
+        if not m or int(m.group(1)) in seen:
+            continue
+        seen.add(int(m.group(1)))
+        rows.append(
+            {
+                "pr": int(m.group(1)),
+                "title": _title(col("wat")),
+                "migration": _plain(col("migratie")),
+                "on_update": col("bij de update"),
+            }
+        )
+    return rows
+
+
+def needs_action(on_update: str) -> bool:
+    """Vraagt deze PR iets bij de update? "niets" (of leeg) niet; "niets. Maar …" wel."""
+    return _plain(on_update).lower().rstrip(".") not in _NOTHING
 
 
 def version(root: Path) -> str | None:
@@ -221,6 +289,20 @@ def compare(
         )
     if not notes:
         notes.append("Geen migraties en geen nieuwe afhankelijkheden: enkel code.")
+    # Backlog 133: de rijen van CHANGELOG.md die er in de nieuwe commit bij komen (enkel als beide
+    # checkouts het bestand hebben; anders zou elke rij "nieuw" lijken).
+    cur_log, new_log = changelog(current), changelog(target)
+    log: dict[str, Any] | None = None
+    if cur_log is not None and new_log is not None:
+        known = {r["pr"] for r in cur_log}
+        added_rows = [{**r, "action": needs_action(r["on_update"])} for r in new_log if r["pr"] not in known]
+        log = {"added": added_rows}
+        todo = [r for r in added_rows if r["action"]]
+        if todo:
+            prs = ", ".join(f"#{r['pr']}" for r in todo)
+            notes.append(
+                f"{len(todo)} PR('s) vragen iets bij de update ({prs}): zie Bij de update (changelog.added)."
+            )
     out: dict[str, Any] = {
         "current": {"version": version(current), "migrations": cur_heads},
         "target": {"version": version(target), "migrations": new_heads},
@@ -230,6 +312,8 @@ def compare(
         "downgrade": bool(removed),
         "notes": notes,
     }
+    if log is not None:
+        out["changelog"] = log
     if db_heads is not None:
         out["database"] = {
             "migrations": sorted(db_heads),
@@ -254,4 +338,14 @@ def render(r: dict[str, Any]) -> str:
         for line in r["requirements"][key]:
             lines.append(f"  {sign} pip {line}")
     lines += [f"* {n}" for n in r["notes"]]
+    added = (r.get("changelog") or {}).get("added") or []
+    if added:
+        lines.append(f"Bij de update (CHANGELOG.md, {len(added)} nieuwe PR('s)):")
+        for row in (x for x in added if x["action"]):
+            mig = f", migratie {row['migration']}" if row["migration"] not in ("", "geen") else ""
+            lines.append(f"  #{row['pr']} {row['title']}{mig}")
+            lines.append(f"      -> {_plain(row['on_update'])}")
+        rest = [f"#{x['pr']}" for x in added if not x["action"]]
+        if rest:
+            lines.append(f"  Niets te doen voor {', '.join(rest)}.")
     return "\n".join(lines)

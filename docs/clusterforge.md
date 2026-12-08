@@ -38,9 +38,13 @@ alias vx='/opt/vaultx/venv/bin/python -m app.cli'
    | `pip_install: true` | andere Python-pakketten (`requirements.added`, `changed`, `removed`) | de update moet `pip install -r backend/requirements.txt` doen in de venv van **elke** node. Doet de template van ClusterForge dat niet bij het herbouwen, dan start `cf-vaultx` op de nieuwe code niet (`ModuleNotFoundError` in `journalctl -u cf-vaultx`): draai dan per node `/opt/vaultx/venv/bin/pip install -r /opt/vaultx/backend/requirements.txt && systemctl restart cf-vaultx`. Stap 3 faalt in dat geval ook: sla hem over |
    | `downgrade: true` | de commit is **ouder** dan wat er draait; zijn code kent de migraties in `migrations.removed` niet | meestal een verkeerde commit: stop en kijk *Versie van VaultX* na. Wil je echt terug, volg dan [Terugdraaien](#terugdraaien): eerst het schema terug (of de dump), pas daarna de oude commit. Anders weigert VaultX alle wijzigingen |
    | `database.matches_current: false` | de database staat niet op de migratie van de code die nu draait | een vorige update liep half, of een node draait nog oude code: eerst `vx doctor` op elke node en dat oplossen. Staat `matches_target` al op `true`, dan is deze update al (deels) gebeurd |
+   | `changelog.added` met `action: true` | een nieuwe PR vraagt iets bij de update (kolom *Bij de update* van [CHANGELOG.md](../CHANGELOG.md), in `on_update`) | stap 2. De tekstversie toont dit onderaan, onder *Bij de update* |
 
-2. **Kijk in [CHANGELOG.md](../CHANGELOG.md)** welke PR's erbij komen en wat er *Bij de update*
-   moet gebeuren (bv. een instelling of een nginx-regel).
+2. **Wat er *Bij de update* moet gebeuren** (bv. een instelling, een nginx-regel of een nieuwe
+   versie van de extensie): de preflight toont de PR's die erbij komen met hun kolom *Bij de update*
+   uit [CHANGELOG.md](../CHANGELOG.md) (`changelog.added`; `action: false` = niets te doen). Doe wat
+   er staat, vóór of na de update zoals de tekst zegt. Zonder `changelog` in het antwoord (een
+   bundel zonder `CHANGELOG.md`): kijk zelf in CHANGELOG.md.
 3. **Controleer de back-up van vannacht, met de migraties van de nieuwe versie** (optioneel, maar
    dan weet je vooraf dat de update op je echte data werkt). Op node 157, met de code van de
    *nieuwe* versie in een tijdelijke map:
@@ -90,8 +94,9 @@ git -C /opt/vaultx worktree remove /tmp/vaultx-nieuw
 
 Werkt ook met een uitgepakte tarball van die commit in plaats van een worktree. Je ziet de nieuwe
 migraties (met omschrijving), nieuwe of gewijzigde regels in `backend/requirements.txt` (dan hoort
-`pip install` bij de update, bv. `asyncssh[bcrypt]`), en een waarschuwing als het terug naar oudere
-code gaat. `--json` volgt [`contract/preflight.schema.json`](contract/preflight.schema.json).
+`pip install` bij de update, bv. `asyncssh[bcrypt]`), een waarschuwing als het terug naar oudere
+code gaat, en onderaan **Bij de update**: de PR's die er volgens `CHANGELOG.md` bij komen en wat
+je bij elk moet doen (de rest staat op één regel *Niets te doen voor …*). `--json` volgt [`contract/preflight.schema.json`](contract/preflight.schema.json).
 Dezelfde versie op alle nodes: `GET /health/ready` geeft per node `version`, `migrations` en
 `commit` (uit de git-checkout in `/opt/vaultx`, of `VAULTX_COMMIT` als ClusterForge de code zonder
 `.git` neerzet). Na een update hoort `commit` op elke node te beginnen met de commit uit *Versie van
@@ -103,12 +108,15 @@ uitgevoerd; het antwoord is hetzelfde JSON-object als `preflight --json` (422 al
 VaultX-bundel is).
 
 ```
-git -C /pad/naar/vaultx archive <commit> backend/requirements.txt backend/app/__init__.py \
+git -C /pad/naar/vaultx archive <commit> CHANGELOG.md backend/requirements.txt backend/app/__init__.py \
     backend/alembic/versions | gzip > /tmp/preflight.tar.gz
 curl -fsS -X POST -H "Authorization: Bearer vxk_..." -H "Content-Type: application/gzip" \
     --data-binary @/tmp/preflight.tar.gz https://vaultx.jbogaert.be/api/v1/health/preflight \
-  | jq '{pip_install, downgrade, migraties: [.migrations.added[].id], database, notes}'
+  | jq '{pip_install, downgrade, migraties: [.migrations.added[].id], database, notes,
+         bij_de_update: [.changelog.added[]? | select(.action) | {pr, title, on_update}]}'
 ```
+
+Zonder `CHANGELOG.md` in de bundel ontbreekt `changelog` in het antwoord (de rest blijft gelijk).
 
 Een volledige `git archive` (met of zonder `--prefix`) werkt ook, tot 50 MB; let dan op
 `client_max_body_size` in nginx (standaard 1 MB), de kleine tarball hierboven blijft eronder.
