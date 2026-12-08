@@ -372,6 +372,33 @@ def shared_vault(
     bob_bw.run("config", "server", base)
     bob_bw.session = bob_bw.run("login", BOB_EMAIL, PASSWORD, "--raw").stdout.strip()
     bob_bw.run("sync")
+
+    step("Vingerafdrukzin: de webkluis toont dezelfde vijf woorden als bw get fingerprint me (backlog 187)")
+    official = bob_bw.run("get", "fingerprint", "me").stdout.strip()
+    # Wat de beheerder ziet bij Bevestigen: uit de publieke sleutel die de server voor Bob geeft.
+    for_admin = node_json(
+        "vault_fingerprint.mts", "other", {"userId": bob_row["user_id"], "publicKey": bob_row["public_key"]}
+    )
+    assert for_admin["phrase"] == official, (for_admin, official)
+    # Wat Bob zelf ziet in de webkluis: uit de eigen private key, niet uit de kopie op de server.
+    enrolled = json.loads(payload)
+    own = node_json(
+        "vault_fingerprint.mts",
+        "own",
+        {
+            "userId": bob_row["user_id"],
+            "params": {
+                "salt": enrolled["salt"],
+                "kdf": enrolled["kdf"],
+                "iterations": enrolled["kdf_iterations"],
+            },
+            "password": PASSWORD,
+            "encUserKey": enrolled["user_key"],
+            "encPrivateKey": enrolled["private_key"],
+        },
+    )
+    assert own["phrase"] == official and own["publicKey"] == bob_row["public_key"], (own, official)
+    print(f"    {official}")
     seen = {i["name"]: i for i in bob_bw.json("list", "items", "--organizationid", org["id"])}
     assert set(seen) == {"pve root", "nas admin"}, seen
     assert seen["pve root"]["login"]["password"] == "gedeeld-1"

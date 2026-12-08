@@ -33,9 +33,10 @@ en `e2e/invuller_e2e.py` (stap *Clickjacking*).
     versie worden (CVE-2026-42994).
   - **Invuller 0.9.2** negeert een klik op het keuzemenu of op *Opslaan in VaultX?* als de
     pagina die verbergt of bedekt (clickjacking).
-- **Eén punt om te weten:** de webkluis toont nog geen vingerafdrukzin als een beheerder een lid
-  van een gedeelde kluis bevestigt. Bitwarden doet dat wel (optioneel). Dat staat als backlog 187
-  in de lijst, zie [Een kwaadaardige server](#een-kwaadaardige-server-eth-zürich-februari-2026).
+- **Ook de vingerafdrukzin zit er nu in (#311, backlog 187):** voor een beheerder een lid van een
+  gedeelde kluis bevestigt en voor je noodtoegang geeft, toont de webkluis de vijf woorden van die
+  persoon, dezelfde als in diens Bitwarden-app. Zie
+  [Een kwaadaardige server](#een-kwaadaardige-server-eth-zürich-februari-2026).
 
 ## Server
 
@@ -82,7 +83,7 @@ Invuller) is het zo:
 |---|---|
 | Minder KDF-iteraties opleggen (BW07) | De webkluis en de Invuller weigeren PBKDF2 onder 600.000 iteraties en Argon2id onder 2 iteraties, 16 MiB of 1 thread. De Bitwarden-apps aanvaarden vanaf 5.000. |
 | Terug naar versleuteling zonder MAC (BW11, BW12) | De webkluis en de Invuller aanvaarden enkel EncString type 2 (AES-CBC met HMAC-SHA256) en controleren de MAC vóór het ontsleutelen. |
-| Een eigen publieke sleutel van de server laten gebruiken (BW01, BW08, BW09) | Geen automatische inschrijving, geen accountherstel en geen Key Connector (BW02, BW03). Wel het bevestigen van een lid van een gedeelde kluis en noodtoegang: de webkluis versleutelt dan voor de publieke sleutel die de server geeft. Bitwarden toont daar een vingerafdrukzin om te vergelijken; de webkluis van VaultX nog niet (**backlog 187**). |
+| Een eigen publieke sleutel van de server laten gebruiken (BW01, BW08, BW09) | Geen automatische inschrijving, geen accountherstel en geen Key Connector (BW02, BW03). Wel het bevestigen van een lid van een gedeelde kluis en noodtoegang: de webkluis versleutelt dan voor de publieke sleutel die de server geeft. Daarom toont ze eerst de vingerafdrukzin van die persoon, uit precies die sleutel en dezelfde als in diens Bitwarden-app (testvector van de Bitwarden-SDK); je eigen zin komt uit je eigen private key (#311, backlog 187). Bij Bitwarden kan je die vraag uitzetten, in VaultX niet. |
 | Velden of metadata van items verwisselen of aanpassen (BW04, BW05, BW06, BW10) | Eigen aan het formaat van Bitwarden, dat VaultX volgt om compatibel te blijven. Hetzelfde als bij Bitwarden. |
 
 ## Opnieuw nakijken

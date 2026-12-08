@@ -11,6 +11,7 @@ import hashlib
 import hmac
 import os
 from dataclasses import dataclass
+from pathlib import Path
 
 from cryptography.hazmat.primitives import padding, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
@@ -153,3 +154,21 @@ def unwrap_with(account: Account, private_key_enc: str, enc: str) -> bytes:
         base64.b64decode(enc[2:]),
         apad.OAEP(mgf=apad.MGF1(hashes.SHA1()), algorithm=hashes.SHA1(), label=None),  # noqa: S303
     )
+
+
+# De EFF-lijst van 7776 woorden, in dezelfde volgorde als Bitwarden (wordlist.ts van de clients).
+EFF_WORDS_TS = Path(__file__).resolve().parents[2] / "frontend" / "src" / "vault" / "effWords.ts"
+
+
+def fingerprint_phrase(user_id: str, public_key_b64: str) -> str:
+    """Vingerafdrukzin zoals de Bitwarden-apps (backlog 187): HKDF-Expand met SHA-256(publieke sleutel)
+    als sleutel en het gebruikers-id als info, dat getal (big-endian) dan telkens modulo de lijst."""
+    text = EFF_WORDS_TS.read_text()
+    words = text[text.index("const LIST = `") + len("const LIST = `") :].split("`", 1)[0].split()
+    key_hash = hashlib.sha256(base64.b64decode(public_key_b64)).digest()
+    rest = int.from_bytes(hmac.new(key_hash, user_id.encode() + b"\x01", hashlib.sha256).digest(), "big")
+    out = []
+    for _ in range(5):
+        rest, index = divmod(rest, len(words))
+        out.append(words[index])
+    return "-".join(out)

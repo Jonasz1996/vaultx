@@ -23,6 +23,8 @@ from a11y import check as a11y_check  # noqa: E402
 from notes_e2e import BACKEND, DB, FRONTEND, free_port, step, wait_http  # noqa: E402
 from shared_vault_e2e import login  # noqa: E402
 
+from tests.bw_crypto import fingerprint_phrase  # noqa: E402
+
 PASSWORD = "noodtoegang-master-password"
 
 
@@ -128,12 +130,23 @@ def main() -> None:
             jonas.get_by_role("button", name="Opslaan").click()
             expect(jonas.locator(".wv-detail").get_by_text("root@pam")).to_be_visible(timeout=30_000)
 
-            step("Jonas geeft Bob noodtoegang (wachttijd 1 dag, met master password)")
+            step("Bob leest zijn vingerafdrukzin voor (uit zijn eigen private key, backlog 187)")
+            bob.get_by_role("button", name="Noodtoegang…").click()
+            bdialog = bob.locator("dialog[open]")
+            own = bdialog.locator(".wv-own-phrase .wv-phrase")
+            expect(own).to_have_text(re.compile(r"^[a-z]+(-[a-z]+){4,}$"), timeout=30_000)
+            bob_phrase = own.inner_text()
+            shot(bob, "00-eigen-vingerafdrukzin", bdialog)
+            bdialog.get_by_role("button", name="Sluiten").first.click()
+
+            step("Jonas geeft Bob noodtoegang na dezelfde vijf woorden (wachttijd 1 dag, master password)")
             jonas.get_by_role("button", name="Noodtoegang…").click()
             dialog = jonas.locator("dialog[open]")
             dialog.get_by_label("E-mailadres van de kluis").fill("bob@example.com")
             dialog.get_by_role("button", name="Zoeken").click()
-            expect(dialog.get_by_text("Vingerafdruk van de sleutel")).to_be_visible(timeout=30_000)
+            expect(dialog.locator(".wv-grant .wv-phrase")).to_have_text(bob_phrase, timeout=30_000)
+            cand = jonas.request.get(f"{ui}/api/v1/me/vault/emergency/lookup?email=bob@example.com").json()
+            assert fingerprint_phrase(cand["user_id"], cand["public_key"]) == bob_phrase, (cand, bob_phrase)
             dialog.get_by_label("Wachttijd").select_option("1")
             dialog.get_by_label("Master password voor noodtoegang").fill("fout")
             dialog.get_by_role("button", name="Toegang geven").click()

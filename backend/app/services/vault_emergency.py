@@ -61,11 +61,6 @@ def key_fingerprint(public_key: str) -> str:
     return hashlib.sha256(raw).hexdigest()
 
 
-def phrase(fingerprint: str) -> str:
-    """Korte, leesbare vingerafdruk om mondeling te vergelijken (5 groepen van 4)."""
-    return "-".join(fingerprint[i : i + 4] for i in range(0, 20, 4))
-
-
 @dataclass(slots=True)
 class EmergencyView:
     row: VaultEmergencyAccess

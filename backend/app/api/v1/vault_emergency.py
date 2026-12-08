@@ -18,7 +18,6 @@ from app.services.vault_emergency import (
     EmergencyService,
     EmergencyView,
     key_fingerprint,
-    phrase,
 )
 
 router = APIRouter(prefix="/me/vault/emergency", tags=["vault"])
@@ -54,7 +53,6 @@ class CandidateOut(BaseModel):
     email: str
     public_key: str
     fingerprint: str
-    phrase: str
 
 
 class GrantIn(BaseModel):
@@ -123,7 +121,6 @@ async def lookup(email: str, p: CurrentPrincipal, db: DbSession) -> CandidateOut
         email=account.email,
         public_key=account.public_key,
         fingerprint=fp,
-        phrase=phrase(fp),
     )
 
 
