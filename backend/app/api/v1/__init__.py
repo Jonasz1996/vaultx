@@ -12,6 +12,7 @@ from app.api.v1 import (
     browser_extensions,
     catalog,
     config_exports,
+    configs,
     csp_report,
     device_unlock,
     fill_insights,
@@ -57,6 +58,7 @@ api_router.include_router(vault_orgs.router, dependencies=[Depends(_plugins.requ
 api_router.include_router(device_unlock.router, dependencies=[Depends(_plugins.require("invuller"))])
 api_router.include_router(fill_insights.router, dependencies=[Depends(_plugins.require("invuller"))])
 api_router.include_router(notes.router, dependencies=[Depends(_plugins.require("notities"))])
+api_router.include_router(configs.router, dependencies=[Depends(_plugins.require("configs-kluis"))])
 api_router.include_router(links.router, dependencies=[Depends(_plugins.require("links"))])
 api_router.include_router(users.router)
 api_router.include_router(organizations.router)

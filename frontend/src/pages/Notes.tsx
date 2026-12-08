@@ -1,10 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { useNavigate, useSearchParams } from "react-router";
 import { api } from "../api/client";
 import { usePluginOn } from "../api/hooks";
 import type { Application, VaultStatus } from "../api/types";
-import { Card, ErrorBox, Loading, PageHeader } from "../components/ui";
+import { ErrorBox, Loading } from "../components/ui";
+import { VaultNotEnrolled, VaultUnlock } from "../components/VaultUnlock";
 import { CanvasView } from "../notes/Canvas";
 import { serializeCanvas } from "../notes/canvas";
 import { useDiagrams } from "../notes/diagrams";
@@ -47,7 +48,7 @@ import {
   TagList,
   TrashView,
 } from "../notes/panels";
-import { AUTO_LOCK_MINUTES, useVaultKey } from "../notes/session";
+import { useVaultKey } from "../notes/session";
 import { useNotesStore, type NoteVersion } from "../notes/store";
 import { runDataview } from "../notes/dataview";
 import { allTasks, appendTask, runQuery, taskLine, toggleTaskAt, type Task } from "../notes/tasks";
@@ -73,75 +74,24 @@ function storedMode(): Mode {
   return "split";
 }
 
+const SUBTITLE = "Versleutelde Markdown-notities in je persoonlijke kluis.";
+
 export function NotesPage() {
   const status = useQuery({ queryKey: ["vault"], queryFn: () => api.get<VaultStatus>("/api/v1/me/vault") });
   const { key } = useVaultKey();
   if (status.isLoading) return <Loading />;
   if (!status.data) return <ErrorBox error={status.error} />;
-  if (!status.data.enrolled)
+  if (!status.data.enrolled) return <VaultNotEnrolled title="Notities" subtitle={SUBTITLE} what="Notities" />;
+  if (!key)
     return (
-      <>
-        <PageHeader title="Notities" subtitle="Versleutelde Markdown-notities in je persoonlijke kluis." />
-        <Card>
-          <p>
-            Notities worden versleuteld met de sleutels van je kluis. Activeer eerst je kluis op <Link to="/vault">Mijn kluis</Link>.
-          </p>
-        </Card>
-      </>
+      <VaultUnlock
+        status={status.data}
+        title="Notities"
+        subtitle={SUBTITLE}
+        intro="Je notities zijn versleuteld met je kluissleutel. Je browser leidt die af uit je master password; VaultX ziet het wachtwoord en de inhoud van je notities nooit."
+      />
     );
-  if (!key) return <Unlock status={status.data} />;
   return <Workspace userKey={key} />;
-}
-
-function Unlock({ status }: { status: VaultStatus }) {
-  const { unlock } = useVaultKey();
-  const [password, setPassword] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<unknown>(null);
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    setError(null);
-    try {
-      await unlock(status, password);
-      setPassword("");
-    } catch (err) {
-      setError(err);
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <>
-      <PageHeader title="Notities" subtitle="Versleutelde Markdown-notities in je persoonlijke kluis." />
-      <Card title="Kluis ontgrendelen">
-        <form className="form" style={{ maxWidth: 460 }} onSubmit={submit}>
-          <p className="muted small" style={{ margin: 0 }}>
-            Je notities zijn versleuteld met je kluissleutel. Je browser leidt die af uit je master password;
-            VaultX ziet het wachtwoord en de inhoud van je notities nooit. Na {AUTO_LOCK_MINUTES} minuten zonder
-            activiteit vergrendelt de kluis vanzelf.
-          </p>
-          <label className="field">
-            <span>Master password voor {status.email}</span>
-            <input
-              type="password"
-              autoComplete="current-password"
-              autoFocus
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-          </label>
-          <ErrorBox error={error} />
-          <div className="form-actions">
-            <button className="btn btn-primary" disabled={busy || !password}>
-              {busy ? "Sleutel afleiden…" : "Ontgrendelen"}
-            </button>
-          </div>
-        </form>
-      </Card>
-    </>
-  );
 }
 
 const WELCOME = `---

@@ -162,6 +162,7 @@ def main() -> None:
                 "/vault",
                 "/vault/settings",
                 "/notes",
+                "/configs",
                 "/links",
                 "/users",
                 "/kluizen",
@@ -255,6 +256,7 @@ def main() -> None:
                 expect(page.locator("main h1").first).to_be_visible(timeout=30_000)
                 page.wait_for_load_state("networkidle")
             expect(page.locator("aside nav a[href='/notes']")).to_have_count(0)
+            expect(page.locator("aside nav a[href='/configs']")).to_have_count(0)
             expect(page.locator("aside nav a[href='/npm']")).to_have_count(0)
             expect(page.locator("aside nav a[href='/instellingen/plugins']")).to_have_count(1)
             if shots:

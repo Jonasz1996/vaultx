@@ -244,6 +244,15 @@ PLUGINS: tuple[Plugin, ...] = (
         ),
     ),
     Plugin(
+        "configs-kluis",
+        "Configs-kluis",
+        "Een aparte, end-to-end versleutelde kluis voor configs, scripts, txt-bestanden en templates: mappen "
+        "en submappen, zoeken in alle bestanden, syntax-kleuren, versies met vergelijken, een hele map "
+        "importeren en alles als zip exporteren.",
+        "kennis",
+        pages=("/configs",),
+    ),
+    Plugin(
         "obsidian-sync",
         "Obsidian (VaultX Sync)",
         "De Obsidian-plugin VaultX Sync (of het commando vaultx-notes voor een gewone map) downloaden en je "
