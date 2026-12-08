@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
-import { copyFile, mkdir } from "node:fs/promises";
+import { copyFile, mkdir, writeFile } from "node:fs/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { resolve } from "node:path";
+import { dirname, relative, resolve } from "node:path";
 import { type Plugin, build, defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
@@ -114,6 +114,39 @@ function invullerPackages(): Plugin {
   };
 }
 
+// Welke npm-pakketten in welk stuk JavaScript zitten (backlog 172), voor `npm run budget`: zo ziet CI
+// dat Mermaid, KaTeX en Cytoscape niet in de eerste download of statisch in een pagina belanden.
+// Buiten dist/, zodat nginx het niet uitlevert.
+const CHUNK_MAP = resolve(here, "node_modules/.cache/vaultx/chunks.json");
+const packageOf = (id: string): string | null =>
+  /node_modules\/((?:@[^/]+\/)?[^/]+)\//.exec(id.replaceAll("\\", "/"))?.[1] ?? null;
+
+function chunkMap(): Plugin {
+  return {
+    name: "vaultx-chunk-map",
+    apply: "build",
+    async generateBundle(_options, bundle) {
+      const chunks = Object.values(bundle).flatMap((c) =>
+        c.type === "chunk"
+          ? [
+              {
+                file: c.fileName,
+                entry: c.isEntry,
+                // De pagina of module waar dit stuk voor staat (bv. src/pages/Notes.tsx), los van de hash.
+                facade: c.facadeModuleId ? relative(here, c.facadeModuleId).replaceAll("\\", "/") : null,
+                imports: c.imports,
+                dynamicImports: c.dynamicImports,
+                packages: [...new Set(c.moduleIds.map(packageOf).filter((p): p is string => p !== null))].sort(),
+              },
+            ]
+          : [],
+      );
+      await mkdir(dirname(CHUNK_MAP), { recursive: true });
+      await writeFile(CHUNK_MAP, JSON.stringify({ chunks }, null, 1));
+    },
+  };
+}
+
 // In ontwikkeling proxyt Vite de backend, zodat cookies first-party blijven
 // (zelfde situatie als in productie achter nginx/NPM).
 const backend = process.env.VAULTX_BACKEND_URL ?? "http://127.0.0.1:8000";
@@ -126,7 +159,7 @@ const proxy = {
 };
 
 export default defineConfig({
-  plugins: [react(), obsidianPlugin(), invullerPackages()],
+  plugins: [react(), chunkMap(), obsidianPlugin(), invullerPackages()],
   server: {
     port: 5173,
     proxy,
