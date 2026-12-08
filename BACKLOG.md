@@ -47,7 +47,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 196. [x] (#320) **Notities: Excalidraw-tekeningen tonen** (plugin `excalidraw`, standaard aan, vereist *Notities*):
      `![[tekening.excalidraw]]` en `.excalidraw.md` tonen de tekening, alleen lezen: de SVG of PNG die
      Obsidian Excalidraw meebewaart, anders een eenvoudige eigen weergave van vormen, pijlen en tekst.
-197. [ ] **Runbook: is de server overgenomen?** (`docs/runbook-server-overgenomen.md`): waaraan je het merkt,
+197. [x] (#321) **Runbook: is de server overgenomen?** (`docs/runbook-server-overgenomen.md`): waaraan je het merkt,
      wat de clients dan nog beschermt (KDF-minimum, MAC, vingerafdrukzin) en wat je doet: apparaten afmelden,
      master password wijzigen, sleutels en tokens van de integraties vernieuwen, de audit nakijken en
      terugzetten uit een dump.
