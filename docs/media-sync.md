@@ -82,8 +82,13 @@ De viewer is één HTML-bestand dat VaultX bij elke push meestuurt; je kan hem o
 *Integraties* (*Viewer downloaden*) en lokaal openen met een snapshotbestand.
 Notities toont hij met dezelfde opmaak als *Notities* in VaultX (callouts, taken, voetnoten,
 links tussen notities, ```` ```tasks ```` en ```` ```dataview ````), alleen lezen; *Broncode* toont de
-platte tekst. Wiskunde en code-kleuren blijven broncode (KaTeX en highlight.js zijn te groot voor
-elke snapshot). De renderer staat in `backend/app/static/vendor/vaultx-markdown.iife.js`, gebouwd
+platte tekst. Afbeeldingen uit de bijlagen (`![[schema.png]]`) staan in de notitie (in je browser
+ontsleuteld), een link naar een andere bijlage downloadt ze. Wiskunde en code-kleuren blijven
+broncode (KaTeX en highlight.js zijn te groot voor elke snapshot).
+
+**Zoeken** kijkt bij notities en configs ook in de inhoud: onder elke treffer staat de eerste regel
+waar het woord voorkomt (*regel 12: …*, met *(+2)* als het op meer regels staat), en het geopende
+bestand toont elke treffer gemarkeerd, de eerste in beeld. De renderer staat in `backend/app/static/vendor/vaultx-markdown.iife.js`, gebouwd
 met `npm run viewer-md` in `frontend/`; CI controleert dat hij bij de code past.
 
 ## Terugzetten in een nieuwe VaultX

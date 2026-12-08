@@ -43,6 +43,13 @@ export const mimeOf = (name: string) => MIME[extOf(name)] ?? "application/octet-
 export const isImage = (name: string) => mimeOf(name).startsWith("image/");
 export const baseName = (name: string) => name.split("/").pop() ?? name;
 
+/** Een bijlage op naam, zoals Obsidian: eerst het volledige pad, dan enkel de bestandsnaam. Ook
+ * gebruikt door de media-viewer (src/viewer/markdownEntry.ts). */
+export function findFile<T extends { name: string }>(list: readonly T[], name: string): T | null {
+  const n = name.trim().toLowerCase();
+  return list.find((f) => f.name.toLowerCase() === n) ?? list.find((f) => baseName(f.name).toLowerCase() === baseName(n)) ?? null;
+}
+
 export function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} kB`;
@@ -97,11 +104,7 @@ export function useNoteFiles(key: UserKey) {
   }, [reload]);
 
   const find = useCallback(
-    (name: string): NoteFile | null => {
-      const n = name.trim().toLowerCase();
-      const list = ref.current;
-      return list.find((f) => f.name.toLowerCase() === n) ?? list.find((f) => baseName(f.name).toLowerCase() === baseName(n)) ?? null;
-    },
+    (name: string): NoteFile | null => findFile(ref.current, name),
     // files als afhankelijkheid: een nieuwe find na elke wijziging laat de weergave opnieuw renderen
     [files],
   );
