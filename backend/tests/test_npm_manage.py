@@ -379,3 +379,28 @@ async def test_permissions_and_write_switch(admin, make_client, fake_npm):
         f"{base}/proxy_host/preview", {"action": "create", "data": {"forward_port": 0}}
     )
     assert bad.status_code == 422
+
+
+async def test_overview_reports_missing_hardening_and_bulk_fix_uses_update(admin, fake_npm):
+    """Backlog 199: per proxy host wat ontbreekt; rechtzetten = de gewone update met enkel die vlaggen."""
+    _, base = await _setup(admin, fake_npm)
+    fake_npm.hosts.append(
+        proxy_host(4, ["bewust.domain.be"], certificate_id=5, advanced_config="# vaultx.hardening = nee\n")
+    )
+    data = (await admin.get(base)).json()
+    by = {h["label"]: h["hardening"] for h in data["proxy_host"]}
+    # Met certificaat: alles wat uit staat; zonder: enkel Block Common Exploits (staat al aan).
+    assert by["grafana.domain.be"] == {
+        "missing": ["ssl_forced", "http2_support", "hsts_enabled"],
+        "skip": False,
+        "no_cert": False,
+    }
+    assert by["proxmox.domain.be"] == {"missing": [], "skip": False, "no_cert": True}
+    assert by["bewust.domain.be"]["skip"] is True
+    flags = {"ssl_forced": True, "http2_support": True, "hsts_enabled": True}
+    plan, change = await _do(admin, base, "proxy_host", "update", 1, flags)
+    assert {c["field"] for c in plan["changes"]} == {"ssl_forced", "http2_support", "hsts_enabled"}
+    host = next(h for h in fake_npm.hosts if h["id"] == 1)
+    assert host["ssl_forced"] and host["http2_support"] and host["hsts_enabled"]
+    after = {h["label"]: h["hardening"] for h in (await admin.get(base)).json()["proxy_host"]}
+    assert after["grafana.domain.be"]["missing"] == []

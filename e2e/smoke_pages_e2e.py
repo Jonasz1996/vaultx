@@ -374,6 +374,131 @@ def main() -> None:
             page.keyboard.press("Escape")
             page.unroute("**/api/v1/system/**")
 
+            step("NPM beheren > Beveiliging: aanvinken, voorbeeld en toepassen (backlog 199; NPM nagebootst)")
+            where["url"] = "/npm (beveiliging)"
+            npm_conn = "00000000-0000-4000-8000-000000000002"
+            npm_base = f"/api/v1/organizations/{org}/npm-connections/{npm_conn}"
+            npm_hosts = {
+                1: ("grafana.example.com", ["ssl_forced", "http2_support", "hsts_enabled"], False, False),
+                2: ("nas.example.com", ["block_exploits"], True, False),
+                3: ("oud.example.com", ["hsts_enabled"], False, True),
+                4: ("veilig.example.com", [], False, False),
+            }
+            stamp = "2026-12-01T00:00:00Z"
+            npm_overview = {
+                "proxy_host": [
+                    {
+                        "id": i,
+                        "label": label,
+                        "enabled": True,
+                        "domain_names": [label],
+                        "hardening": {"missing": missing, "no_cert": no_cert, "skip": skip},
+                    }
+                    for i, (label, missing, no_cert, skip) in npm_hosts.items()
+                ],
+                **{k: [] for k in ("redirection_host", "dead_host", "stream", "access_list", "certificate")},
+            }
+            npm_connection = {
+                "id": npm_conn,
+                "organization_id": org,
+                "name": "Thuis-NPM",
+                "base_url": "http://npm.example.com:81",
+                "identity": "vaultx@example.com",
+                "verify_tls": True,
+                "enabled": True,
+                "npm_version": "2.16.0",
+                "last_sync_at": None,
+                "last_sync_status": None,
+                "last_sync_error": None,
+                "write_enabled": True,
+                "authentik_outpost_url": None,
+                "probe_host": None,
+                "probe_http_port": 80,
+                "probe_https_port": 443,
+                "authentik_outpost_pk": None,
+                "theme_css_template": None,
+                "created_at": stamp,
+                "updated_at": stamp,
+                "host_count": len(npm_hosts),
+            }
+            npm_sent: dict[str, list[dict]] = {"preview": [], "apply": []}
+
+            def fake_npm(route) -> None:
+                url = route.request.url.split("?")[0]
+                if url.endswith(npm_base):
+                    body = npm_connection
+                elif url.endswith(f"{npm_base}/manage"):
+                    body = npm_overview
+                elif url.endswith(("/proxy_host/preview", "/proxy_host/apply")):
+                    sent = route.request.post_data_json
+                    npm_sent["preview" if url.endswith("/preview") else "apply"].append(sent)
+                    label = npm_hosts[sent["npm_id"]][0]
+                    changes = [{"field": k, "before": False, "after": True} for k in sent["data"]]
+                    body = (
+                        {
+                            "kind": "proxy_host",
+                            "action": "update",
+                            "npm_id": sent["npm_id"],
+                            "label": label,
+                            "modified_on": stamp,
+                            "can_apply": True,
+                            "checks": [],
+                            "steps": [f"Proxy host {label} bijwerken in NPM"],
+                            "changes": changes,
+                            "expect": "geen nginx-fout",
+                            "probe_url": f"https://{label}/",
+                            "certificate_check": None,
+                        }
+                        if url.endswith("/preview")
+                        else {
+                            "id": f"00000000-0000-4000-8000-00000000010{sent['npm_id']}",
+                            "object_type": "proxy_host",
+                            "npm_id": sent["npm_id"],
+                            "domain": label,
+                            "action": "update",
+                            "status": "applied",
+                            "verified": True,
+                            "actor_label": "Jonas",
+                            "message": f"Proxy host {label} bijgewerkt en gecontroleerd.",
+                            "nginx_error": None,
+                            "before": {},
+                            "after": {"changes": changes},
+                            "probe_before": None,
+                            "probe_after": None,
+                            "created_at": stamp,
+                            "finished_at": stamp,
+                        }
+                    )
+                else:
+                    route.continue_()
+                    return
+                route.fulfill(status=200, content_type="application/json", body=json.dumps(body))
+
+            page.route(f"**{npm_base}**", fake_npm)
+            page.goto(f"{ui}/npm/{org}/{npm_conn}/beheer?tab=beveiliging")
+            card = page.locator(".card", has=page.get_by_role("heading", name="Beveiliging van proxy hosts"))
+            tls = card.get_by_role("checkbox", name="grafana.example.com: TLS afdwingen aanzetten")
+            expect(tls).to_be_checked(timeout=30_000)
+            hsts = card.get_by_role("checkbox", name="grafana.example.com: HSTS aanzetten")
+            expect(hsts).not_to_be_checked()
+            nas = card.get_by_role("checkbox", name="nas.example.com: Block Common Exploits aanzetten")
+            expect(nas).to_be_checked()
+            expect(card.locator("tbody tr")).to_have_count(2)
+            expect(card).to_contain_text("Bewust zo")
+            a11y += a11y_problems(page, "/npm beheren (beveiliging)")
+            if shots:
+                page.screenshot(path=str(shots / "npm-beheren-beveiliging.png"))
+            card.get_by_role("checkbox", name="grafana.example.com: HTTP/2 aanzetten").uncheck()
+            card.get_by_role("button", name="Voorbeeld voor 2 host(s)").click()
+            expect(card.get_by_text("klaar om toe te passen")).to_have_count(2)
+            card.get_by_role("button", name="Toepassen op 2 host(s)").click()
+            expect(card.get_by_text("bijgewerkt en gecontroleerd.")).to_have_count(2)
+            applied = npm_sent["apply"]
+            assert [s["data"] for s in applied] == [{"ssl_forced": True}, {"block_exploits": True}], applied
+            assert all(s["expected_modified_on"] == stamp and s["verify"] for s in applied), applied
+            a11y += a11y_problems(page, "/npm beheren (beveiliging, toegepast)")
+            page.unroute(f"**{npm_base}**")
+
             step("Integraties: Authentik-token in VaultX zelf zetten")
             where["url"] = "/instellingen/integraties"
             page.goto(f"{ui}/instellingen/integraties")

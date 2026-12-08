@@ -10,12 +10,14 @@ import type { NpmConnection, ProbeResult } from "../api/types";
 import { ChangeStatusBadge } from "../components/npmProtection";
 import { Badge, Card, Empty, ErrorBox, Loading, Modal, PageHeader } from "../components/ui";
 import { formatDate, relative } from "../format";
+import { HardeningCard } from "./npmHardening";
+import { type HardeningInfo, candidates } from "./npmHardeningModel";
 
 export type Kind = "proxy_host" | "redirection_host" | "dead_host" | "stream" | "access_list" | "certificate";
 type Action = "create" | "update" | "delete" | "enable" | "disable" | "renew" | "upload";
 type Data = Record<string, unknown>;
 
-interface Row extends Data {
+export interface Row extends Data {
   id: number;
   label: string;
   modified_on?: string;
@@ -28,9 +30,10 @@ interface Row extends Data {
   vaultx_published?: boolean;
   vaultx_protected?: boolean;
   used_by?: string[];
+  hardening?: HardeningInfo;
 }
 
-type Overview = Record<Kind, Row[]>;
+export type Overview = Record<Kind, Row[]>;
 
 interface Check {
   code: string;
@@ -38,7 +41,7 @@ interface Check {
   message: string;
 }
 
-interface Plan {
+export interface Plan {
   kind: Kind;
   action: Action;
   npm_id: number | null;
@@ -140,7 +143,7 @@ export function NpmManagePage() {
   const { data: me } = useMe();
   const qc = useQueryClient();
   const [params, setParams] = useSearchParams();
-  const tab = (params.get("tab") ?? "proxy_host") as Kind | "journal";
+  const tab = (params.get("tab") ?? "proxy_host") as Kind | "journal" | "beveiliging";
   const base = `/api/v1/organizations/${orgId}/npm-connections/${connId}`;
   const mbase = `${base}/manage`;
   const manage = canManageOrg(me, orgId);
@@ -217,6 +220,17 @@ export function NpmManagePage() {
           </a>
         ))}
         <a
+          href="?tab=beveiliging"
+          className={tab === "beveiliging" ? "active" : undefined}
+          onClick={(e) => {
+            e.preventDefault();
+            setParams({ tab: "beveiliging" });
+          }}
+        >
+          Beveiliging
+          {ov && <span className="muted small"> {candidates(ov.proxy_host).open.length}</span>}
+        </a>
+        <a
           href="?tab=journal"
           className={tab === "journal" ? "active" : undefined}
           onClick={(e) => {
@@ -248,7 +262,9 @@ export function NpmManagePage() {
         </Card>
       ) : overview.isLoading ? (
         <Loading />
-      ) : ov ? (
+      ) : !ov ? null : tab === "beveiliging" ? (
+        <HardeningCard rows={ov.proxy_host} mbase={mbase} write={write} onDone={refresh} />
+      ) : (
         <Card
           title={kindInfo(tab).tab}
           actions={
@@ -261,7 +277,7 @@ export function NpmManagePage() {
         >
           <KindTable kind={tab} ov={ov} write={write} open={open} />
         </Card>
-      ) : null}
+      )}
       {editor && ov && (
         <ManageDialog
           mbase={mbase}

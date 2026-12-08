@@ -20,7 +20,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
      (zoals **Keten controleren**) en bewaart het resultaat. `doctor` en *Systeemstatus* krijgen de controle `audit`
      (*let op* als een keten breekt of de laatste controle ouder is dan 48 uur, nooit een fout), en een gebroken
      keten geeft één ntfy-melding (prioriteit 4, vast probleem-ID, *Opgelost* zodra hij weer klopt).
-199. [ ] **NPM: beveiliging per proxy host in één keer rechtzetten** (plugin `npm`): naast *TLS niet afgedwongen*
+199. [x] (#324) **NPM: beveiliging per proxy host in één keer rechtzetten** (plugin `npm`): naast *TLS niet afgedwongen*
      ook *HSTS uit*, *HTTP/2 uit* en *Block Common Exploits uit* per host; in *NPM beheren* een lijst met wat
      ontbreekt, vinkjes per host en één voorbeeld voor allemaal, daarna toepassen met de bestaande controle,
      terugzetten en het journaal. Een host die bewust zo staat, markeer je (`# vaultx.hardening = nee`). HSTS

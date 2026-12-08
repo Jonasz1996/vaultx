@@ -37,6 +37,7 @@ from app.models import DiscoveredHost, NpmChange, NpmChangeStatus, NpmConnection
 from app.repositories import AuthentikProtectionRepository, DiscoveredHostRepository, NpmChangeRepository
 from app.services.npm import ClientFactory, NpmService
 from app.services.npm_client import NPMClient, NPMError
+from app.services.npm_detect import hardening
 from app.services.npm_manage_plan import (
     HOST_KINDS,
     KINDS,
@@ -213,6 +214,7 @@ class NpmManageService:
                 if kind == "proxy_host":
                     row["vaultx_published"] = obj["id"] in published
                     row["vaultx_protected"] = obj["id"] in protected
+                    row["hardening"] = hardening(obj)
                 if kind == "certificate":
                     row["used_by"] = inv.certificate_users(int(obj["id"]))
                 if kind == "access_list":
