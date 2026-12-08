@@ -3,7 +3,8 @@
 1. Kluis activeren, *Configs-kluis* ontgrendelen (fout en juist master password), lege pagina.
 2. Map en bestand maken, typen in de editor met syntax-kleuren (nginx), Tab/Enter springen in,
    Esc en dan Tab verlaat het tekstvak, Ctrl+S bewaart als nieuwe versie.
-3. Versies: wijzigingen per versie, verschil met nu, een oude versie terugzetten.
+3. Versies: wijzigingen per versie, verschil met nu, twee willekeurige versies vergelijken, een oude
+   versie terugzetten.
 4. Zoeken in namen en inhoud, naar de regel springen (gemarkeerd); het pad komt nooit in de URL.
 5. Nieuw bestand vanuit een template (via *+ Bestand* en via het ⋯-menu van het template, met
    invulveld {{ naam }} ingevuld), hernoemen, een map verplaatsen (met alles erin), slepen.
@@ -306,8 +307,29 @@ def main() -> None:
             expect(
                 dialog(page).get_by_role("region", name="Verschil tussen versie 2 en nu").locator(".diff-add")
             ).to_contain_text("10.0.0.5")
+            # Vergelijk met… (backlog 151): de gekozen kant blijft staan als je een andere versie kiest,
+            # en het verschil loopt altijd van oud naar nieuw.
+            dialog(page).get_by_role("button", name="Vergelijk met…").click()
+            dialog(page).get_by_label("Vergelijk versie 2 met").select_option(
+                label="de huidige versie (versie 3)"
+            )
+            versions.nth(2).click()
+            expect(dialog(page).get_by_label("Vergelijk versie 1 met")).to_have_value("3")
+            expect(
+                dialog(page).get_by_role("region", name="Verschil tussen versie 1 en nu").locator(".diff-add")
+            ).to_have_count(9)
+            versions.nth(0).click()
+            dialog(page).get_by_label("Vergelijk versie 3 met").select_option("1")
+            expect(
+                dialog(page).get_by_text("Rood staat enkel in versie 1, groen enkel in de huidige versie.")
+            ).to_be_visible()
+            dialog(page).get_by_label("Vergelijk versie 3 met").select_option("2")
+            pair = dialog(page).get_by_role("region", name="Verschil tussen versie 2 en nu")
+            expect(pair.locator(".diff-del")).to_contain_text("proxy_pass http://127.0.0.1:8000;")
+            expect(pair.locator(".diff-add")).to_contain_text("proxy_pass http://10.0.0.5:8080;")
             a11y_check(page, "Configs-kluis versies")
             shot(page, "03-versies")
+            versions.nth(1).click()
             dialog(page).get_by_role("button", name="Deze versie terugzetten").click()
             expect(dialog(page)).to_have_count(0)
             expect(page.locator(".toast")).to_have_text("Versie 2 teruggezet als versie 4")

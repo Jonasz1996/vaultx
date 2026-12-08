@@ -689,7 +689,7 @@ export function PathDialog({
   );
 }
 
-type Compare = "changes" | "now" | "text";
+type Compare = "changes" | "now" | "other" | "text";
 
 export function VersionsDialog({
   file,
@@ -708,6 +708,9 @@ export function VersionsDialog({
   const [error, setError] = useState<unknown>(null);
   const [selected, setSelected] = useState(0);
   const [compare, setCompare] = useState<Compare>("changes");
+  // Vergelijk met… (backlog 151): de andere kant, als revisie. Blijft staan als je in de lijst
+  // een andere versie kiest, zodat je meerdere versies met eenzelfde versie kunt vergelijken.
+  const [other, setOther] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const revision = file.revision;
   useEffect(() => {
@@ -722,6 +725,11 @@ export function VersionsDialog({
   );
   const cur = entries[selected];
   const prev = entries[selected + 1];
+  // Zonder keuze: de vorige versie, of bij de oudste de eerstvolgende.
+  const otherEntry = entries.find((e) => e.revision === other && e !== cur) ?? prev ?? entries[selected - 1];
+  // Altijd van oud naar nieuw, wat je ook als eerste koos.
+  const [older, newer] = otherEntry && cur && otherEntry.revision > cur.revision ? [cur, otherEntry] : [otherEntry, cur];
+  const newerName = newer === entries[0] ? "nu" : `versie ${newer?.revision}`;
   const lang = cur ? languageOf(cur.doc.path, cur.doc.body, cur.doc.lang) : "";
   return (
     <Modal title={`Versies van ${baseName(file.path)}`} open wide onClose={onClose}>
@@ -761,12 +769,41 @@ export function VersionsDialog({
                       Verschil met nu
                     </button>
                   )}
+                  {entries.length > 2 && (
+                    <button className={compare === "other" ? "active" : undefined} aria-pressed={compare === "other"} onClick={() => setCompare("other")}>
+                      Vergelijk met…
+                    </button>
+                  )}
                   <button className={compare === "text" ? "active" : undefined} aria-pressed={compare === "text"} onClick={() => setCompare("text")}>
                     Volledige tekst
                   </button>
                 </div>
                 {compare === "text" ? (
                   <CodeView body={cur.doc.body} lang={lang} label={`Versie ${cur.revision}`} />
+                ) : compare === "other" && entries.length > 2 && older && newer ? (
+                  <>
+                    <label className="configs-lang">
+                      <span className="muted small">Vergelijk versie {cur.revision} met</span>
+                      <select value={otherEntry?.revision} onChange={(e) => setOther(Number(e.target.value))}>
+                        {entries.map((v, i) =>
+                          v === cur ? null : (
+                            <option key={v.revision} value={v.revision}>
+                              {i === 0 ? `de huidige versie (versie ${v.revision})` : `versie ${v.revision} · ${formatDate(v.saved_at)}`}
+                            </option>
+                          ),
+                        )}
+                      </select>
+                    </label>
+                    <p className="muted small">
+                      Rood staat enkel in versie {older.revision}, groen enkel in {newer === entries[0] ? "de huidige versie" : `versie ${newer.revision}`}.
+                      {older.doc.path !== newer.doc.path ? ` Het pad veranderde van ${older.doc.path} naar ${newer.doc.path}.` : ""}
+                    </p>
+                    <DiffView
+                      before={older.doc.body}
+                      after={newer.doc.body}
+                      label={`Verschil tussen versie ${older.revision} en ${newerName}`}
+                    />
+                  </>
                 ) : compare === "now" && selected > 0 ? (
                   <>
                     <p className="muted small">Rood staat enkel in versie {cur.revision}, groen enkel in de huidige versie.</p>
