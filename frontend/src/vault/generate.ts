@@ -75,6 +75,13 @@ export async function totpCode(p: TotpParams, now = Date.now()): Promise<string>
   return String(bin % 10 ** p.digits).padStart(p.digits, "0");
 }
 
+/** De code van nu voor een TOTP-sleutel zoals in een item (base32, otpauth:// of steam://), of null
+ * als de sleutel niet te lezen is. Voor `t` en ⏱ in de lijst van de webkluis (backlog 169). */
+export async function currentTotp(value: string, now = Date.now()): Promise<string | null> {
+  const p = parseTotp(value);
+  return p ? totpCode(p, now) : null;
+}
+
 export interface GeneratorOptions {
   length: number;
   upper: boolean;

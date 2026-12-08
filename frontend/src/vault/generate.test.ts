@@ -1,6 +1,14 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { EFF_WORDS } from "./effWords";
-import { CHOICE_DEFAULTS, generatePassphrase, generateSecret, loadChoice, passphraseBits, saveChoice } from "./generate";
+import {
+  CHOICE_DEFAULTS,
+  currentTotp,
+  generatePassphrase,
+  generateSecret,
+  loadChoice,
+  passphraseBits,
+  saveChoice,
+} from "./generate";
 
 describe("wachtzin", () => {
   it("de volledige EFF-lijst, zonder dubbels", () => {
@@ -44,5 +52,21 @@ describe("keuze onthouden", () => {
     expect(loadChoice().kind).toBe("passphrase");
     localStorage.setItem("vx-generator", "{kapot");
     expect(loadChoice()).toEqual(CHOICE_DEFAULTS);
+  });
+});
+
+describe("TOTP (backlog 169)", () => {
+  // RFC 6238, bijlage B: sleutel "12345678901234567890" (SHA-1) en 32 bytes voor SHA-256.
+  const sha1 = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
+  const sha256 = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZA";
+  it("geeft de code van nu, zoals de testvectoren van de RFC", async () => {
+    expect(await currentTotp(`otpauth://totp/x?secret=${sha1}&digits=8`, 59_000)).toBe("94287082");
+    expect(await currentTotp(`otpauth://totp/x?secret=${sha1}&digits=8`, 1_111_111_109_000)).toBe("07081804");
+    expect(await currentTotp(`otpauth://totp/x?secret=${sha256}&digits=8&algorithm=SHA256`, 59_000)).toBe("46119246");
+    expect(await currentTotp(sha1.toLowerCase().replace(/(.{4})/g, "$1 "), 59_000)).toBe("287082");
+  });
+  it("geeft null voor een onleesbare sleutel", async () => {
+    expect(await currentTotp("", 59_000)).toBeNull();
+    expect(await currentTotp("geen base32!", 59_000)).toBeNull();
   });
 });

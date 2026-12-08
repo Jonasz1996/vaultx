@@ -8,10 +8,13 @@ describe("sneltoetsen", () => {
     expect(shortcutFor({ key: "ArrowDown" }, false)).toBe("next");
     expect(shortcutFor({ key: "k" }, false)).toBe("prev");
     expect(shortcutFor({ key: "p" }, false)).toBe("copy-password");
+    expect(shortcutFor({ key: "t" }, false)).toBe("copy-totp");
     expect(shortcutFor({ key: "x" }, false)).toBeNull();
   });
   it("laat typen en browsersneltoetsen met rust", () => {
     expect(shortcutFor({ key: "n" }, true)).toBeNull();
+    expect(shortcutFor({ key: "t" }, true)).toBeNull();
+    expect(shortcutFor({ key: "t", ctrlKey: true }, false)).toBeNull(); // nieuw tabblad
     expect(shortcutFor({ key: "Escape" }, true)).toBe("escape");
     expect(shortcutFor({ key: "p", ctrlKey: true }, false)).toBeNull();
     expect(shortcutFor({ key: "/", metaKey: true }, false)).toBeNull();

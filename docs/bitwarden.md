@@ -85,9 +85,10 @@ Met de plugin uit toont de webkluis ze niet, maar ze blijven bij opslaan gewoon 
 
 ### Sneltoetsen en kopiëren vanuit de lijst
 
-Naast elk login-item in de lijst staan twee knoppen: 👤 kopieert de gebruikersnaam, 🔑 het
-wachtwoord, zonder het item te openen. Het klembord wordt na 30 seconden leeggemaakt. Bij een item
-met *Master password opnieuw vragen* is er geen 🔑: dat wachtwoord kopieer je vanuit het item zelf.
+Naast elk login-item in de lijst staan knoppen: 👤 kopieert de gebruikersnaam, 🔑 het wachtwoord en
+⏱️ de verificatiecode (TOTP) van nu, zonder het item te openen. ⏱️ staat er enkel bij een item met
+een leesbare TOTP-sleutel. Het klembord wordt na 30 seconden leeggemaakt. Bij een item met *Master
+password opnieuw vragen* is er geen 🔑 en geen ⏱️: die kopieer je vanuit het item zelf.
 
 | Toets | Doet |
 |---|---|
@@ -96,7 +97,7 @@ met *Master password opnieuw vragen* is er geen 🔑: dat wachtwoord kopieer je 
 | `n` | nieuw login-item |
 | `j` of ↓, `k` of ↑ | volgende of vorige item in de lijst |
 | `e` | geselecteerd item bewerken |
-| `u` / `p` | gebruikersnaam / wachtwoord van het geselecteerde item kopiëren |
+| `u` / `p` / `t` | gebruikersnaam / wachtwoord / verificatiecode (TOTP) van het geselecteerde item kopiëren |
 | `Esc` | zoekveld verlaten of selectie sluiten |
 
 Terwijl je in een veld typt of een item bewerkt, doen de letters niets; ook Ctrl- en
@@ -109,7 +110,7 @@ rest op naam. Een item telt als recent geopend als het een seconde open blijft, 
 lijst niet elk item meetelt. De browser bewaart enkel de id's van de laatste 30, nooit namen,
 gebruikersnamen of adressen. Staat het item niet in de lijst die je bekijkt (andere map, zoekterm,
 archief), dan toont de lijst *Alle items* (of het *Archief*) zonder zoekterm. De focus staat daarna op
-het item: `u` en `p` kopiëren meteen. De prullenbak doet niet mee.
+het item: `u`, `p` en `t` kopiëren meteen. De prullenbak doet niet mee.
 
 ### Wachtwoord of wachtzin genereren
 
