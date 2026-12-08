@@ -520,7 +520,7 @@ async def _external_guard(
                 f"{failed} mislukte logins in {settings.external_login_window_minutes} minuten vanaf "
                 "één adres van buitenaf: VaultX weigert dat adres even. Welke accounts geprobeerd werden, "
                 "staat in de auditlog.",
-                priority=ntfy.HIGH,
+                priority=ntfy.WAARSCHUWING,
                 tags=("no_entry",),
                 click="/audit?action=auth.login&outcome=failure",
             )
@@ -534,7 +534,7 @@ def _alert(settings: Settings, user: User, meta: RequestMeta, how: str) -> Backg
     """ntfy-melding bij een lokale login van buitenaf (na de response, faalt nooit). Zonder
     persoonsgegevens (ntfy-regel): wie, vanwaar en met welke browser staat in de auditlog. Eén
     melding per uur per account en toestel (IP + browser, enkel als hash in de sleutel)."""
-    if not ntfy.wanted(settings, ntfy.HIGH):
+    if not ntfy.wanted(settings, ntfy.WAARSCHUWING):
         return None
     return BackgroundTask(
         ntfy.event,
@@ -544,7 +544,7 @@ def _alert(settings: Settings, user: User, meta: RequestMeta, how: str) -> Backg
         f"Iemand logde van buitenaf in met een VaultX-wachtwoord en een tweede stap ({how}), zonder "
         "Authentik. Was jij dit niet? Meld alle sessies af en wijzig je wachtwoord. Wie, vanwaar en met "
         "welke browser staat in de auditlog.",
-        priority=ntfy.HIGH,
+        priority=ntfy.WAARSCHUWING,
         tags=("warning", "key"),
         click="/audit?action=auth.login",
     )

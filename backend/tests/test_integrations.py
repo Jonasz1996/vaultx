@@ -233,11 +233,12 @@ async def test_ntfy_fields_topic_and_minimum_priority(admin):
     group = next(g for g in r.json()["groups"] if g["id"] == "ntfy")
     assert group["label"] == "Meldingen (ntfy)"
     keys = [f["key"] for f in group["fields"]]
-    assert keys == ["ntfy_url", "ntfy_token", "ntfy_topic", "ntfy_min_priority"]
-    url, token, topic, prio = group["fields"]
+    assert keys == ["ntfy_url", "ntfy_token", "ntfy_topic", "ntfy_min_priority", "ntfy_infra"]
+    url, token, topic, prio, infra = group["fields"]
     assert url["env_name"] == "NTFY_URL of VAULTX_NTFY_URL" and token["kind"] == "secret"
     assert topic["kind"] == "text" and topic["placeholder"] == "vaultx"
-    assert prio["kind"] == "choice" and prio["value"] == 3
+    assert prio["kind"] == "choice" and prio["value"] == 2
+    assert infra["kind"] == "bool" and infra["value"] is False and infra["env_name"] == "VAULTX_NTFY_INFRA"
     assert [o["value"] for o in prio["options"]] == [1, 2, 3, 4, 5]
 
     r = await _put(admin, {"values": {"ntfy_topic": "vaultx-prod", "ntfy_min_priority": 4}})
@@ -246,7 +247,7 @@ async def test_ntfy_fields_topic_and_minimum_priority(admin):
     for bad in ({"ntfy_topic": "vaultx/prod"}, {"ntfy_min_priority": 9}, {"ntfy_min_priority": True}):
         assert (await _put(admin, {"values": bad})).status_code in (400, 422), bad
     await _put(admin, {"clear": ["ntfy_topic", "ntfy_min_priority"]})
-    assert settings.ntfy_topic is None and settings.ntfy_min_priority == 3
+    assert settings.ntfy_topic is None and settings.ntfy_min_priority == 2
 
 
 async def test_ntfy_group_and_test_button_follow_the_plugin(admin):

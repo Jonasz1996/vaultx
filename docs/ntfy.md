@@ -14,7 +14,8 @@ VaultX leest, de eerste die gezet is wint:
 | Server | *Server* | `NTFY_URL` of `VAULTX_NTFY_URL` | `http://192.168.109.10` |
 | Token | *Access token* (verborgen) | `NTFY_TOKEN` of `VAULTX_NTFY_TOKEN` | **melden uit** |
 | Topic | *Topic* | `NTFY_TOPIC` of `VAULTX_NTFY_TOPIC` | `vaultx` |
-| Minimale prioriteit | *Minimale prioriteit* | `VAULTX_NTFY_MIN_PRIORITY` | 3 (standaard) |
+| Minimale prioriteit | *Minimale prioriteit* | `VAULTX_NTFY_MIN_PRIORITY` | 2 (info) |
+| Ook infra melden | *Ook infra melden (zonder ClusterForge)* | `VAULTX_NTFY_INFRA` | uit: infra meldt ClusterForge |
 
 - **Token**: het schrijf-token van het app-account `app-vaultx` op de centrale ntfy. Dat mag enkel
   schrijven op `vaultx` en `vaultx-*` (de server weigert al de rest). Het token komt via
@@ -27,56 +28,106 @@ VaultX leest, de eerste die gezet is wint:
 - **Testen**: *Testmelding sturen* op *Integraties* (met wat in het formulier staat, of anders de
   bewaarde waarden), of op een node: `python -m app.cli ntfy-test`.
 
+## Het centrale meldingsysteem (afspraken 8/12)
+
+Alle eigen applicaties melden via de centrale ntfy op het Mailrelay-cluster, één kanaal (topic) per
+applicatie; media toont alles samen, zodat in één oogopslag te zien is of er ergens iets brandt.
+
+1. **Rolverdeling, niets overlappend.** ClusterForge meldt **alle infra** (dienst up/down, schijf,
+   back-ups, certificaten, updates, databasereplica's) naar het kanaal van de betreffende app (VaultX
+   plat gaat dus naar `vaultx`, maar komt van ClusterForge). Een app meldt **enkel eigen functionele
+   zaken**.
+2. **Problemen in plaats van een berichtenstroom.** Elke melding heeft een vaste **probleem-ID**;
+   een *Opgelost* met dezelfde ID sluit hem. Herhalingen worden gebundeld.
+3. **Vaste prioriteitentabel**, voor alle apps dezelfde:
+
+   | Prioriteit | Betekenis | Op de gsm |
+   |-----------:|-----------|-----------|
+   | 5 | dienst plat / dataverlies | ook 's nachts geluid |
+   | 4 | degraded / back-up mislukt | hoog |
+   | 3 | waarschuwing | standaard |
+   | 2 | info | stil |
+   | 1 | gelukt / ruis (bv. "back-up gelukt") | enkel in de lijst |
+
+4. **Vangnet**: ligt media plat, dan stuurt ClusterForge dat ook via mail (relay); ClusterForge
+   bewaakt ook ntfy zelf.
+
+### Hoe VaultX dat doet
+
+- **Probleem-ID** = het ntfy-veld `sequence_id`: `vaultx-<soort>-<hash>` (bv.
+  `vaultx-sso-plugin-3f9a0c1b2d4e`), letters, cijfers en `-`, hoogstens 64 tekens. Dezelfde zaak geeft
+  altijd dezelfde ID, op elke node en na een herstart; er staat geen naam of e-mailadres in. Hij
+  staat ook onderaan de tekst (*Probleem-ID: ...*). ntfy 2.16 of nieuwer vervangt op de gsm de
+  vorige melding met dezelfde ID; een oudere ntfy negeert het veld gewoon.
+- **Tags** voor het centrale overzicht: `probleem` (opent of verergert een probleem), `opgelost`
+  (sluit het, zelfde ID) of `melding` (een gebeurtenis zonder einde, zoals een login van buitenaf).
+- **Opgelost**: titel *Opgelost: <titel van het probleem>*, prioriteit 2 (zichtbaar, zonder geluid),
+  zelfde ID en Click-link. Komt enkel als het probleem zelf gemeld werd, ook onder de minimale
+  prioriteit.
+- **Bundelen**: een probleem meldt VaultX één keer, opnieuw enkel als het erger wordt (hogere
+  prioriteit) of bij een volgende stap (verloopoverzicht), en nooit vaker dan één keer per uur.
+  Dezelfde gebeurtenis hoogstens één keer per uur; de volgende zegt hoe vaak het intussen nog
+  gebeurde. Gebeurtenissen van dezelfde soort delen één ID (bv. `vaultx-login-ip-limiet`), zodat
+  geblokkeerde pogingen vanaf verschillende adressen elkaar vervangen in plaats van op te stapelen.
+- **Infra uit**: wat bij ClusterForge hoort, stuurt VaultX niet (tenzij `VAULTX_NTFY_INFRA` aan
+  staat, voor een VaultX zonder ClusterForge). Stond er van vroeger nog zo'n probleem open, dan
+  sluit VaultX het één keer met *Opgelost* en "dat meldt ClusterForge", met dezelfde ID.
+
 ## Regels
 
 - **Standalone**: ligt ntfy plat of ontbreekt het token, dan werkt VaultX gewoon verder. Een melding
   wacht hoogstens 5 seconden en laat nooit een request of achtergrondtaak falen. Wat niet weg kon,
   gaat in een wachtrij en wordt opnieuw geprobeerd (na 1, 2, 5, 15, 30 minuten en dan elk uur),
-  hoogstens een dag lang; zo'n melding krijgt *(Vertraagd: eigenlijk van ...)* erbij.
-- **Geen ruis**: dezelfde melding hoogstens één keer per uur, over alle nodes heen. De volgende zegt
-  hoe vaak het intussen nog gebeurde. Een probleem meldt VaultX één keer (opnieuw als het erger
-  wordt) en daarna één keer **Opgelost** als het weg is.
-- **Prioriteiten**: 5 dringend (dienst plat, dataverlies, beveiliging; mag 's nachts lawaai maken),
-  4 hoog (vandaag bekijken), 3 standaard (info), 2 en 1 laag. Lager dan de minimale prioriteit gaat
-  niet weg; *Opgelost* wel als het probleem zelf gemeld werd.
+  hoogstens een dag lang; zo'n melding krijgt *(Vertraagd: eigenlijk van ...)* erbij en houdt haar
+  probleem-ID.
 - **Click**: elke melding opent de juiste pagina in VaultX (`VAULTX_PUBLIC_URL`).
 - **Geen geheimen of persoonsgegevens**: meldingen staan 72 uur in de cache van ntfy en gaan via de
   gsm. Er staat in wat er gebeurde, nooit wie, vanaf welk IP-adres of met welke browser; dat staat
   in de auditlog achter de Click-link. VaultX haalt e-mailadressen en tokens er voor de zekerheid
   nog eens uit.
 
-## Wat VaultX meldt
+## Wat VaultX meldt (kanaal `vaultx`)
 
-| Melding | Prioriteit | Wanneer | Click |
-|---------|------------|---------|-------|
-| Login zonder Authentik van buitenaf | 4 | een geslaagde login met VaultX-wachtwoord + tweede stap van buitenaf; per account en toestel 1× per uur | Auditlog (`auth.login`) |
-| Aanmeldpogingen van buitenaf geblokkeerd | 4 | te veel mislukte logins vanaf één adres van buitenaf | Auditlog (mislukt) |
-| Aanmeldpogingen op de kluis geblokkeerd | 4 | te veel mislukte aanmeldingen van Bitwarden-apps vanaf één adres | Auditlog (mislukt) |
-| Account vergrendeld / Kluis vergrendeld | 4 | te veel foute wachtwoorden of codes na elkaar | Auditlog (mislukt) |
-| Nieuw toestel bij een kluis | 4 | een app, extensie of CLI meldt zich voor het eerst aan (enkel het soort toestel) | Mijn kluis > Apps, apparaten en beveiliging |
-| Noodtoegang aangevraagd | 4 | iemand vraagt noodtoegang; zonder weigeren krijgt die na de wachttijd toegang | Webkluis |
-| Noodtoegang gaat open / is open (+ Opgelost) | 4, of 5 bij overnemen | plugin *Verloopoverzicht*: 1 dag voor de wachttijd om is en als ze om is; enkel voor de kluis van een instantiebeheerder | Webkluis |
-| Gelekt wachtwoord in je kluis (+ Opgelost) | 4 | plugin *Wachtwoordgezondheid*: de (dagelijkse) controle in de webkluis vindt een item dat de vorige keer nog niet gelekt was; enkel aantallen, geen namen; enkel voor de kluis van een instantiebeheerder | Webkluis |
-| Eenmalige link geopend | 3 | een eenmalige Send werd geopend (de inhoud is nu van de server gewist); geen naam of inhoud | Webkluis |
-| Back-up niet terug te zetten (+ Opgelost) | 4 | `verify-backup` (de dagelijkse timer) vindt een fout | Dashboard |
-| Sync met media mislukt (+ Opgelost) | 4 | een geplande snapshot naar media mislukt | Integraties |
-| SSO-plugin werkt niet (+ Opgelost) | 4 | de dagelijkse controle van een uitgerolde SSO-plugin | SSO > SSO-plugins |
-| Nieuwe versie van een SSO-plugin | 3 | een nieuwere versie is klaar om uit te rollen | SSO > SSO-plugins |
-| ... verloopt / ... verlopen (+ Opgelost) | 3, 4 of 5 | plugin *Verloopoverzicht*: 30, 7 en 1 dag vooraf en als het verlopen is (certificaten, Authentik-token, API-sleutels, kluisitems); zie [verloopoverzicht.md](verloopoverzicht.md) | de pagina van wat verloopt |
+Enkel eigen functionele zaken:
 
-**Het dashboard bewaken**: elke 5 minuten bekijkt één node de waarschuwingen van het dashboard en
-meldt een nieuwe als probleem, met *Opgelost* zodra ze weg is. Waarschuwingen van een plugin die
-uit staat, tellen niet.
+| Melding | Prioriteit | Soort | Wanneer | Click |
+|---------|-----------:|-------|---------|-------|
+| Login zonder Authentik van buitenaf | 3 | melding | een geslaagde login met VaultX-wachtwoord + tweede stap van buitenaf; per account en toestel 1× per uur | Auditlog (`auth.login`) |
+| Aanmeldpogingen van buitenaf geblokkeerd | 3 | melding | te veel mislukte logins vanaf één adres van buitenaf | Auditlog (mislukt) |
+| Aanmeldpogingen op de kluis geblokkeerd | 3 | melding | te veel mislukte aanmeldingen van Bitwarden-apps vanaf één adres | Auditlog (mislukt) |
+| Account vergrendeld / Kluis vergrendeld | 3 | melding | te veel foute wachtwoorden of codes na elkaar | Auditlog (mislukt) |
+| Nieuw toestel bij een kluis | 3 | melding | een app, extensie of CLI meldt zich voor het eerst aan (enkel het soort toestel) | Mijn kluis > Apps, apparaten en beveiliging |
+| Noodtoegang aangevraagd | 3 | melding | iemand vraagt noodtoegang; zonder weigeren krijgt die na de wachttijd toegang | Webkluis |
+| Noodtoegang gaat open / is open (+ Opgelost) | 3, dan 4 (5 bij overnemen) | probleem | plugin *Verloopoverzicht*: 1 dag voor de wachttijd om is en als ze om is; enkel voor de kluis van een instantiebeheerder | Webkluis |
+| Gelekt wachtwoord in je kluis (+ Opgelost) | 3 | probleem | plugin *Wachtwoordgezondheid*: de (dagelijkse) controle in de webkluis vindt een nieuw gelekt item; enkel aantallen, geen namen; enkel voor de kluis van een instantiebeheerder | Webkluis |
+| Sync met media mislukt / let op (+ Opgelost) | 4 | probleem | een snapshot van kluis en notities naar media mislukt, loopt achter, is te groot of de controle mislukt | Integraties |
+| SSO-plugin werkt niet (+ Opgelost) | 4 | probleem | de dagelijkse controle van een uitgerolde SSO-plugin | SSO > SSO-plugins |
+| App niet meer achter Authentik / bereikbaar zonder Authentik (+ Opgelost) | 4 | probleem | VaultX zette Authentik voor een app en die bescherming is weg | Catalogus |
+| Toegangsaanvraag wacht (+ Opgelost) | 3 | probleem | iemand vraagt toegang tot een app | Dashboard |
+| ... verloopt / ... verlopen (+ Opgelost) | 2, 3, 4 | probleem | plugin *Verloopoverzicht*: 30, 7 en 1 dag vooraf en als het verlopen is (Authentik-token van VaultX, API-sleutels, kluisitems); zie [verloopoverzicht.md](verloopoverzicht.md) | de pagina van wat verloopt |
+| Nieuwe versie van een SSO-plugin | 2 | melding | een nieuwere versie is klaar om uit te rollen | SSO > SSO-plugins |
+| Eenmalige link geopend | 2 | melding | een eenmalige Send werd geopend (de inhoud is nu van de server gewist); geen naam of inhoud | Webkluis |
 
-| Waarschuwing | Prioriteit |
-|--------------|------------|
-| App niet meer achter Authentik / bereikbaar zonder Authentik | 5 |
-| LDAP-outpost antwoordt niet | 4 |
-| App niet bereikbaar of geeft fouten | 4 |
-| Certificaat verloopt (niet als de plugin *Verloopoverzicht* aan staat: die meldt het met 30/14, 7 en 1 dag vooraf) | 4 |
-| Sync met media: let op (mislukt, achter, te groot, controle mislukt) | 4 |
-| Nachtelijke config-export mislukt | 4 |
-| Toegangsaanvraag wacht | 3 |
+De problemen uit het dashboard (apps achter Authentik, toegangsaanvragen, sync met media) bekijkt
+één node elke 5 minuten; waarschuwingen van een plugin die uit staat, tellen niet.
+
+## Wat ClusterForge meldt (niet VaultX)
+
+Dit stuurt VaultX **niet** (enkel met `VAULTX_NTFY_INFRA`, voor een VaultX zonder ClusterForge):
+
+| Infra | Waarom ClusterForge | In VaultX zichtbaar |
+|-------|---------------------|---------------------|
+| VaultX zelf plat / een node weg / database of replica | ClusterForge bewaakt de dienst en de nodes | `doctor`, `/api/v1/health` |
+| Back-up (nachtelijke `pg_dump`, `verify-backup`) | de back-upjob draait in ClusterForge | `python -m app.cli verify-backup` |
+| Nachtelijke config-export mislukt | back-upjob | Dashboard, *Config-exports* |
+| Certificaten van hosts (NPM) en van Authentik | certificaten zijn infra | *Verloopoverzicht* (met "meldt ClusterForge") en Dashboard |
+| App niet bereikbaar of geeft fouten | dienst up/down van die app, naar het kanaal van die app | Dashboard, Catalogus |
+| LDAP-outpost antwoordt niet | dienst up/down (Authentik) | Dashboard, SSO |
+| Schijf, updates | infra | - |
+
+Voor andere projecten die dit overnemen: dezelfde tabel, eigen kanaal, probleem-ID in `sequence_id`
+met de naam van de app vooraan, *Opgelost* met dezelfde ID, en de tags `probleem` / `opgelost` /
+`melding`.
 
 ## Controleren
 

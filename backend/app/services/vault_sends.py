@@ -718,7 +718,7 @@ class SendAccessService:
                 "Een eenmalige link (Send) uit een kluis is geopend en werkt nu niet meer; de inhoud is "
                 "van de server gewist. Was dit niet de bedoelde persoon? Deel het opnieuw en wijzig wat "
                 "erin stond.",
-                priority=ntfy.DEFAULT,
+                priority=ntfy.INFO,
                 tags=("link",),
                 click="/vault",
             )

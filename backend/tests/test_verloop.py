@@ -108,15 +108,12 @@ def test_stages_and_priorities():
     assert verloop.stage_for(at(20), now, verloop.LE_STAGES) is None
     assert verloop.stage_for(at(10), now, verloop.LE_STAGES) == 14
     item = verloop.Expiring("k", "api-sleutel", "x", "", at(5), "/")
-    assert verloop.priority_for(item, 30) == ntfy.DEFAULT
-    assert (
-        verloop.priority_for(item, 7)
-        == verloop.priority_for(item, 1)
-        == verloop.priority_for(item, 0)
-        == ntfy.HIGH
-    )
+    # Vaste prioriteitentabel: 30 dagen info, 7 en 1 dag waarschuwing, verlopen degraded.
+    assert verloop.priority_for(item, 30) == ntfy.INFO
+    assert verloop.priority_for(item, 7) == verloop.priority_for(item, 1) == ntfy.WAARSCHUWING
+    assert verloop.priority_for(item, 0) == ntfy.DEGRADED
     item.urgent_when_expired = True  # een site met een verlopen certificaat ligt plat
-    assert verloop.priority_for(item, 0) == ntfy.URGENT
+    assert verloop.priority_for(item, 0) == ntfy.PLAT
     assert verloop.days_left(at(0.2), now) == 1 and verloop.days_left(at(-0.2), now) == 0
     assert [verloop.status(d) for d in (None, 0, 5, 20, 60)] == [
         "nooit",
@@ -157,10 +154,12 @@ async def test_overview_admin_sees_everything_a_user_only_his_own(
     rows = {(i["kind"], i["name"]): i for i in data["items"]}
     wild = rows[("npm-certificaat", "*.domain.be")]
     assert wild["status"] == "dringend" and "wiki.domain.be, git.domain.be" in wild["detail"]
-    assert wild["link"].endswith(f"/{conn['id']}/beheer?tab=certificate") and wild["reminders"]
+    # Certificaten zijn infra: de herinneringen komen van ClusterForge (rolverdeling 8/12).
+    assert wild["link"].endswith(f"/{conn['id']}/beheer?tab=certificate") and not wild["reminders"]
+    assert wild["reminders_by"] == "clusterforge"
     assert rows[("npm-certificaat", "other.be")]["status"] == "ok"
     kp = rows[("authentik-certificaat", "authentik Self-signed Certificate")]
-    assert kp["reminders"] and "Proxmox" in kp["detail"]
+    assert kp["reminders_by"] == "clusterforge" and "Proxmox" in kp["detail"]
     unused = rows[("authentik-certificaat", "Oud certificaat")]
     assert not unused["reminders"] and "Geen provider" in unused["detail"]
     token = rows[("authentik-token", "")]
@@ -259,13 +258,14 @@ async def test_reminders_once_per_stage_then_resolved(admin, ntfy_box, fake_auth
     assert (await run())["sent"] == 1
     [msg] = ntfy_box.sent
     assert msg["title"] == "API-sleutel verloopt: " + key["name"] + f" ({key['prefix']}…)"
-    assert msg["priority"] == ntfy.DEFAULT and "nog 20 dagen" in msg["message"]
+    assert msg["priority"] == ntfy.INFO and "nog 20 dagen" in msg["message"]
     assert "/users/" in msg["click"]
     assert (await run())["sent"] == 0  # dezelfde stap niet opnieuw
 
     await _expire_key_in(key["id"], 5)
     assert (await run())["sent"] == 1
-    assert ntfy_box.sent[-1]["priority"] == ntfy.HIGH and "nog 5 dagen" in ntfy_box.sent[-1]["message"]
+    last = ntfy_box.sent[-1]
+    assert last["priority"] == ntfy.WAARSCHUWING and "nog 5 dagen" in last["message"]
     await _expire_key_in(key["id"], 0.5)
     assert (await run())["sent"] == 1 and "nog 1 dag)" in ntfy_box.sent[-1]["message"]
     await _expire_key_in(key["id"], -0.1)
@@ -301,6 +301,7 @@ async def test_reminders_for_certificates_and_authentik(
 ):
     monkeypatch.setattr(ntfy, "REPEAT", timedelta(0))
     s = get_settings()
+    monkeypatch.setattr(s, "ntfy_infra", True)  # certificaten zijn infra: enkel zonder ClusterForge
     _, _, base = await _setup(admin, fake_npm, fake_authentik)
     le = {**_cert(3, ["*.domain.be"], 20), "provider": "letsencrypt"}
     fake_npm.certificates = [le, _cert(4, ["eigen.be"], 20), _cert(5, ["kapot.be"], -1)]
@@ -317,14 +318,14 @@ async def test_reminders_for_certificates_and_authentik(
     by_title = {m["title"]: m for m in ntfy_box.sent}
     # Let's Encrypt op 20 dagen: nog niets (NPM vernieuwt zelf). Zelf opgeladen: standaard.
     assert not [t for t in by_title if "domain.be" in t]
-    assert by_title["Certificaat (NPM) verloopt: eigen.be"]["priority"] == ntfy.DEFAULT
+    assert by_title["Certificaat (NPM) verloopt: eigen.be"]["priority"] == ntfy.INFO
     # Verlopen certificaat van een site: dringend.
-    assert by_title["Certificaat (NPM) verlopen: kapot.be"]["priority"] == ntfy.URGENT
+    assert by_title["Certificaat (NPM) verlopen: kapot.be"]["priority"] == ntfy.PLAT
     # Authentik: enkel het gebruikte certificaat, en het token van VaultX.
     assert "Certificaat in Authentik verloopt: authentik Self-signed Certificate" in by_title
     assert not [t for t in by_title if "Oud certificaat" in t]
     token = by_title["Authentik-token van VaultX verloopt"]
-    assert token["priority"] == ntfy.HIGH and "vaultx-api" in token["message"]
+    assert token["priority"] == ntfy.WAARSCHUWING and "vaultx-api" in token["message"]
     assert "vaultx-api" not in token["title"]
 
     # Let's Encrypt liep mis: op 10 dagen wel, meteen hoog.
@@ -332,7 +333,7 @@ async def test_reminders_for_certificates_and_authentik(
     assert (await admin.post_json(f"{base}/sync", {})).status_code == 200
     await run()
     assert ntfy_box.sent[-1]["title"] == "Certificaat (NPM) verloopt: *.domain.be"
-    assert ntfy_box.sent[-1]["priority"] == ntfy.HIGH
+    assert ntfy_box.sent[-1]["priority"] == ntfy.WAARSCHUWING
 
     # Authentik plat: niets besluiten over Authentik (geen Opgelost), de rest gaat door.
     n = len(ntfy_box.sent)
@@ -359,9 +360,10 @@ async def test_reminders_need_plugin_and_ntfy(admin, ntfy_box, fake_authentik, m
 
 
 async def test_dashboard_watcher_leaves_certificates_to_the_overview(
-    admin, ntfy_box, fake_npm, fake_authentik
+    admin, ntfy_box, fake_npm, fake_authentik, monkeypatch
 ):
     s = get_settings()
+    monkeypatch.setattr(s, "ntfy_infra", True)  # certificaten zijn infra: enkel zonder ClusterForge
     _, _, base = await _setup(admin, fake_npm, fake_authentik)
     fake_npm.certificates = [_cert(3, ["*.domain.be"], 5)]
     fake_npm.hosts = [proxy_host(1, ["wiki.domain.be"], certificate_id=3)]
@@ -399,7 +401,7 @@ async def test_emergency_access_reminders_during_the_wait(make_client, ntfy_box,
     # Nog minder dan een dag: herinnering, hoog, zonder naam.
     assert (await run(timedelta(days=1, hours=6)))["sent"] == 1
     msg = ntfy_box.sent[-1]
-    assert msg["title"] == "Noodtoegang gaat open" and msg["priority"] == ntfy.HIGH
+    assert msg["title"] == "Noodtoegang gaat open" and msg["priority"] == ntfy.WAARSCHUWING
     assert "Gaat open op" in msg["message"] and "bob" not in msg["message"]
     # Wachttijd voorbij: open.
     assert (await run(timedelta(days=2, hours=1)))["sent"] == 1
@@ -428,5 +430,33 @@ async def test_emergency_access_reminders_during_the_wait(make_client, ntfy_box,
     assert (await run(timedelta(minutes=1)))["sent"] == 0 and len(ntfy_box.sent) == n
     assert (await run(timedelta(days=1, minutes=5)))["sent"] == 1
     last = ntfy_box.sent[-1]
-    assert last["title"] == "Noodtoegang is open" and last["priority"] == ntfy.URGENT
+    assert last["title"] == "Noodtoegang is open" and last["priority"] == ntfy.PLAT
     assert "overnemen" in last["message"]
+
+
+async def test_certificates_are_clusterforge_domain(admin, ntfy_box, fake_npm, fake_authentik, monkeypatch):
+    """Rolverdeling 8/12: certificaten van hosts meldt ClusterForge. De pagina toont ze wel; een
+    herinnering die nog openstond, sluit VaultX één keer."""
+    monkeypatch.setattr(ntfy, "REPEAT", timedelta(0))
+    s = get_settings()
+    monkeypatch.setattr(s, "ntfy_infra", True)
+    _, _, base = await _setup(admin, fake_npm, fake_authentik)
+    fake_npm.certificates = [_cert(4, ["eigen.be"], 20)]
+    fake_npm.hosts = [proxy_host(7, ["eigen.be"], certificate_id=4)]
+    assert (await admin.post_json(f"{base}/sync", {})).status_code == 200
+    run = lambda: verloop.reminder_round(s, authentik_factory=_factory(fake_authentik))  # noqa: E731
+    await run()
+    assert "Certificaat (NPM) verloopt: eigen.be" in ntfy_box.titles()
+    first = next(m for m in ntfy_box.sent if m["title"] == "Certificaat (NPM) verloopt: eigen.be")
+    monkeypatch.setattr(s, "ntfy_infra", False)
+    n = len(ntfy_box.sent)
+    await run()
+    done = [m for m in ntfy_box.sent[n:] if "eigen.be" in m["title"]]
+    assert [m["title"] for m in done] == ["Opgelost: Certificaat (NPM) verloopt: eigen.be"]
+    assert "ClusterForge" in done[0]["message"] and done[0]["sequence_id"] == first["sequence_id"]
+    n = len(ntfy_box.sent)
+    await run()
+    assert not [m for m in ntfy_box.sent[n:] if "eigen.be" in m["title"]]
+    rows = (await admin.get("/api/v1/verloop")).json()["items"]
+    cert = next(r for r in rows if r["kind"] == "npm-certificaat")
+    assert cert["reminders"] is False and cert["reminders_by"] == "clusterforge"

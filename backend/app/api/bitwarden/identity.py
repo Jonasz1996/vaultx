@@ -83,7 +83,7 @@ async def token(request: Request, db: DbSession, settings: SettingsDep, meta: Me
                     f"{IDENTITY_IP_LIMIT} mislukte aanmeldingen in {IDENTITY_IP_WINDOW // 60} minuten "
                     "vanaf één adres (Bitwarden-apps, wachtwoord, API-sleutel of Send): VaultX weigert dat "
                     "adres even. Details in de auditlog.",
-                    priority=ntfy.HIGH,
+                    priority=ntfy.WAARSCHUWING,
                     tags=("no_entry",),
                     click="/audit?outcome=failure",
                 )

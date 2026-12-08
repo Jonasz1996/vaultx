@@ -133,8 +133,12 @@ class Settings(BaseSettings):
     )
     # Topic, leeg = vaultx.
     ntfy_topic: str | None = Field(None, validation_alias=AliasChoices("NTFY_TOPIC", "VAULTX_NTFY_TOPIC"))
-    # Lagere prioriteiten gaan niet weg: 1 min, 2 laag, 3 standaard, 4 hoog, 5 dringend.
-    ntfy_min_priority: int = Field(3, ge=1, le=5)
+    # Lagere prioriteiten gaan niet weg. Vaste tabel van het centrale meldingsysteem: 1 gelukt/ruis,
+    # 2 info, 3 waarschuwing, 4 degraded/back-up mislukt, 5 dienst plat/dataverlies.
+    ntfy_min_priority: int = Field(2, ge=1, le=5)
+    # Ook infra melden (dienst up/down, back-up, certificaten van hosts, LDAP-outpost). Uit: dat meldt
+    # ClusterForge (rolverdeling 8/12). Enkel aanzetten als VaultX zonder ClusterForge draait.
+    ntfy_infra: bool = False
     # Sync met media (docs/media-sync.md): URL, token en wachtzin ook via Integraties.
     media_sync_url: str | None = None
     media_sync_token: SecretStr | None = None

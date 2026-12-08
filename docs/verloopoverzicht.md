@@ -16,7 +16,7 @@ binnen 30 dagen, in orde, verloopt niet.
 | Het API-token van VaultX in Authentik | instantiebeheerder | als Authentik de vervaldatum toont (zie hieronder) |
 | API-sleutels (`vxk_`, plugin *Dashboard-API*) | de eigenaar | over de sleutels van instantiebeheerders |
 | Kluisitems met een vervaldatum | de eigenaar | over de items van instantiebeheerders |
-| Lopende aanvragen voor noodtoegang tot je kluis (plugin *Noodtoegang*) | de eigenaar van de kluis | 1 dag voor de toegang opengaat en als ze open is (*dringend* als de vertrouwde persoon mag overnemen); de aanvraag zelf meldt [ntfy](ntfy.md) al. *Opgelost* als je ze goedkeurt, weigert of intrekt. |
+| Lopende aanvragen voor noodtoegang tot je kluis (plugin *Noodtoegang*) | de eigenaar van de kluis | 1 dag voor de toegang opengaat en als ze open is (prioriteit 5 als de vertrouwde persoon mag overnemen); de aanvraag zelf meldt [ntfy](ntfy.md) al. *Opgelost* als je ze goedkeurt, weigert of intrekt. |
 
 Herinneringen gaan over ntfy, en dat topic is van de instantie: daarom enkel over dingen van
 instantiebeheerders. Een gewone gebruiker ziet zijn eigen API-sleutels en kluisitems wel op de
@@ -39,9 +39,12 @@ Een item in de prullenbak telt niet mee.
 
 ## Herinneringen
 
-- Elke stap één keer: 30 dagen (standaard), 7 dagen en 1 dag (hoog), en verlopen (hoog, of dringend
-  voor een certificaat van een site). Prioriteiten onder de minimale prioriteit van ntfy gaan niet
-  weg.
+- Elke stap één keer, met de vaste prioriteitentabel ([ntfy.md](ntfy.md)): 30 dagen 2 (info),
+  7 dagen en 1 dag 3 (waarschuwing), verlopen 4 (degraded), of 5 als de vertrouwde persoon je kluis
+  mag overnemen. Prioriteiten onder de minimale prioriteit van ntfy gaan niet weg.
+- **Certificaten** (NPM en Authentik) zijn infra: die meldt ClusterForge. De pagina toont ze wel,
+  met *meldt ClusterForge*; enkel met `VAULTX_NTFY_INFRA` (VaultX zonder ClusterForge) stuurt VaultX
+  er zelf herinneringen over (5 als een site met een verlopen certificaat plat ligt).
 - **Vernieuwd** (een latere vervaldatum): één melding *Opgelost: ...* met de nieuwe datum. **Weg**
   (sleutel ingetrokken, item verwijderd, certificaat niet meer in gebruik): ook *Opgelost*.
 - Elk uur kijkt één node alles na. Ligt Authentik plat, dan beslist VaultX niets over de
