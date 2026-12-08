@@ -191,3 +191,74 @@ async def test_plugin_off_hides_shared_vaults_without_deleting(admin, make_clien
     await admin.request("PUT", "/api/v1/plugins", json=changes, headers=admin.mutating_headers())
     sync = (await olga.get("/api/sync", headers=olga_bw)).json()
     assert org_items(sync) == [item] and len(sync["profile"]["organizations"]) == 1
+
+
+async def test_removed_member_must_be_confirmed_again(admin, make_client):
+    """Backlog 156: wie een beheerder uit de organisatie haalt, verliest ook de bewaarde sleutel en
+    zijn eigen toegang tot collecties, zoals bij Bitwarden. Een groepssync uit Authentik laat de
+    sleutel staan."""
+    org = (await admin.post_json("/api/v1/organizations", {"slug": "acme", "name": "Acme"})).json()
+    olga, olga_acc, olga_pl, olga_bw = await _person(make_client, "olga", ["vaultx:acme:admin"])
+    bob, bob_acc, bob_pl, bob_bw = await _person(make_client, "bob", ["vaultx:acme"])
+    carl, carl_acc, carl_pl, carl_bw = await _person(make_client, "carl", [])
+    carl_id = (await carl.get("/api/v1/me")).json()["id"]
+    members_url = f"/api/v1/organizations/{org['id']}/members"
+    r = await admin.post_json(members_url, {"user_id": carl_id, "role": "member"})
+    assert r.status_code == 201, r.text
+    carl_membership = r.json()["id"]
+
+    org_key = os.urandom(64)
+    body = {"key": wrap_for(olga_pl["public_key"], org_key), "collection_name": _enc(org_key, "Algemeen")}
+    assert (await olga.post_json(f"{BASE}/{org['id']}", body)).status_code == 204
+    [view] = (await olga.get(BASE)).json()
+    ids = {m["name"].lower(): m["user_id"] for m in view["members"]}
+    for who, pl in (("bob", bob_pl), ("carl", carl_pl)):
+        r = await olga.post_json(
+            f"{BASE}/{org['id']}/members/{ids[who]}/confirm", {"key": wrap_for(pl["public_key"], org_key)}
+        )
+        assert r.status_code == 204, r.text
+    r = await olga.post_json(
+        f"{BASE}/{org['id']}/collections",
+        {"name": _enc(org_key, "Carl"), "access": [{"user_id": carl_id, "read_only": False}]},
+    )
+    assert r.status_code == 201, r.text
+    carls = r.json()["id"]
+    sync = (await carl.get("/api/sync", headers=carl_bw)).json()
+    assert len(sync["profile"]["organizations"]) == 1 and [c["id"] for c in sync["collections"]] == [carls]
+    before = (await carl.get("/api/accounts/revision-date", headers=carl_bw)).json()
+
+    # Weg uit de organisatie: geen sleutel meer, geen eigen collectietoegang, de apps synchroniseren.
+    r = await olga.request("DELETE", f"{members_url}/{carl_membership}", headers=olga.mutating_headers())
+    assert r.status_code == 204, r.text
+    assert (await carl.get("/api/accounts/revision-date", headers=carl_bw)).json() > before
+    sync = (await carl.get("/api/sync", headers=carl_bw)).json()
+    assert sync["profile"]["organizations"] == [] and sync["collections"] == []
+    [view] = (await olga.get(BASE)).json()
+    [col] = [c for c in view["collections"] if c["id"] == carls]
+    assert col["access"] == []
+
+    async def audit(action: str) -> list[dict]:
+        params = {"organization_id": org["id"], "action": action}
+        return (await admin.get("/api/v1/audit", params=params)).json()["items"]
+
+    revoked = await audit("vault.org_key")
+    assert [(e["action"], e["target_id"]) for e in revoked] == [("vault.org_key_revoke", carl_id)]
+    assert (await audit("membership.deleted"))[0]["details"]["vault_key_removed"] is True
+
+    # Terug in de organisatie: eerst opnieuw bevestigen, zoals bij Bitwarden.
+    assert (await admin.post_json(members_url, {"user_id": carl_id, "role": "member"})).status_code == 201
+    [view] = (await olga.get(BASE)).json()
+    assert {m["name"].lower(): m["confirmed"] for m in view["members"]}["carl"] is False
+    assert (await carl.get("/api/sync", headers=carl_bw)).json()["profile"]["organizations"] == []
+    r = await olga.post_json(
+        f"{BASE}/{org['id']}/members/{carl_id}/confirm", {"key": wrap_for(carl_pl["public_key"], org_key)}
+    )
+    assert r.status_code == 204, r.text
+    assert len((await carl.get("/api/sync", headers=carl_bw)).json()["profile"]["organizations"]) == 1
+
+    # Bob valt even uit zijn Authentik-groep: geen toegang, maar de sleutel blijft staan.
+    await bob.login("bob", groups=[])
+    assert (await bob.get("/api/sync", headers=bob_bw)).json()["profile"]["organizations"] == []
+    await bob.login("bob", groups=["vaultx:acme"])
+    [o] = (await bob.get("/api/sync", headers=bob_bw)).json()["profile"]["organizations"]
+    assert unwrap_with(bob_acc, bob_pl["private_key"], o["key"]) == org_key

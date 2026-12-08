@@ -21,7 +21,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
      Dependabot-meldingen staan uit in de repo; zo valt een bekende kwetsbaarheid toch op (een
      mislukte geplande run stuurt GitHub een mail). Niet op elke PR, zodat een nieuwe melding geen
      losstaande PR blokkeert.
-156. [ ] **Gedeelde kluis: wie je verwijdert, verliest ook de sleutel.** Haalt een beheerder iemand
+156. [x] **Gedeelde kluis: wie je verwijdert, verliest ook de sleutel.** (#277) Haalt een beheerder iemand
      uit de organisatie in VaultX, dan verdwijnt ook zijn bewaarde organisatiesleutel; komt hij
      terug, dan moet een beheerder hem opnieuw bevestigen, zoals bij Bitwarden. Een groepssync uit
      Authentik laat de sleutel staan (anders moet na elke hapering iedereen opnieuw bevestigd

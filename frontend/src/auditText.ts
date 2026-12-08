@@ -180,6 +180,7 @@ const ACTIONS: Record<string, Phrase> = {
   "vault.user_key_id.set": "Sleutel-ID van de kluis vastleggen",
   "vault.org_enable": "Gedeelde kluis aanzetten",
   "vault.org_confirm": "Lid van een gedeelde kluis bevestigen",
+  "vault.org_key_revoke": "Sleutel van een gedeelde kluis intrekken (lid uit de organisatie gehaald)",
   "vault.collection_create": "Collectie aanmaken",
   "vault.collection_update": "Collectie wijzigen",
   "vault.collection_delete": "Collectie verwijderen",
@@ -300,16 +301,20 @@ const ACTIONS: Record<string, Phrase> = {
   "team.update": "Team wijzigen",
   "team.deleted": (d) => sum("Team verwijderen", str(d.name)),
   "team.delete": "Team verwijderen",
-  "membership.created": (d) => sum("Lid toevoegen aan een team", roleLabels[str(d.role) ?? ""]),
-  "membership.create": "Lid toevoegen aan een team",
+  "membership.created": (d) =>
+    sum(d.team_id ? "Lid toevoegen aan een team" : "Lid toevoegen aan de organisatie", roleLabels[str(d.role) ?? ""]),
+  "membership.create": "Lid toevoegen",
   "membership.updated": (d) => {
     const from = roleLabels[str(d.from) ?? ""];
     const to = roleLabels[str(d.to) ?? ""];
     return sum("Rol van een teamlid wijzigen", from && to && `${from} → ${to}`);
   },
   "membership.update": "Rol van een teamlid wijzigen",
-  "membership.deleted": "Lid uit een team verwijderen",
-  "membership.delete": "Lid uit een team verwijderen",
+  "membership.deleted": (d) =>
+    d.team_id
+      ? "Lid uit een team verwijderen"
+      : sum("Lid uit de organisatie verwijderen", d.vault_key_removed === true && "sleutel van de gedeelde kluis ingetrokken"),
+  "membership.delete": "Lid verwijderen",
   "membership.idp_sync": "Teams bijwerken vanuit Authentik-groepen",
   "api_key.create": (d) => sum("API-sleutel aanmaken", str(d.name)),
   "api_key.revoke": (d) => sum("API-sleutel intrekken", str(d.name)),

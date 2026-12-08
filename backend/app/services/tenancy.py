@@ -18,6 +18,7 @@ from app.schemas.organizations import (
 )
 from app.services.audit import AuditService
 from app.services.principal import Principal
+from app.services.vault_orgs import forget_member
 
 
 def _diff(obj: object, changes: dict) -> dict:
@@ -338,16 +339,20 @@ class TenancyService:
     ) -> None:
         m = await self._member_for_change(p, "membership.delete", org_id, team_id, membership_id)
         await self._guard_last_owner(org_id, m)
+        details: dict[str, object] = {"team_id": team_id, "role": m.role, "source": m.source}
         if team_id is None:
-            # Wie de organisatie verlaat, verlaat ook al haar teams.
+            # Wie de organisatie verlaat, verlaat ook al haar teams, en verliest de sleutel van
+            # de gedeelde kluis (backlog 156; enkel hier, niet bij een groepssync uit Authentik).
             await self.memberships.delete_user_team_memberships(org_id, m.user_id)
+            if await forget_member(self.db, org_id, m.user_id, p.actor):
+                details["vault_key_removed"] = True
         await self.audit.record(
             "membership.deleted",
             p.actor,
             organization_id=org_id,
             target_type="user",
             target_id=m.user_id,
-            details={"team_id": team_id, "role": m.role, "source": m.source},
+            details=details,
         )
         await self.memberships.delete(m)
         await self._commit("Lidmaatschap kon niet verwijderd worden")
