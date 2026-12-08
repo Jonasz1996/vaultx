@@ -20,6 +20,7 @@ de nachtelijke `pg_dump` in `/var/backups/vaultx` op 157 is dan van vóór de up
 
 | PR | Wat | Migratie | Bij de update |
 |----|-----|----------|---------------|
+| #267 | **e2e: `ws` 7.5.14** (backlog 146): beveiligingsmelding GHSA-37g9-w4hg-h9qr (geheugen opblazen via automatische pongs) in de SignalR-client die de e2e-test van live sync gebruikt. Enkel de testomgeving; de volledige `bitwarden_e2e.py` met CLI 2026.11.1 slaagt ermee en `npm audit` is weer leeg | geen | niets |
 | #266 | **CI: tijdslimiet per job** (backlog 145): elke job in de workflows heeft nu `timeout-minutes` (5 tot 30 minuten; de traagste job duurt zo'n 8). Een vastgelopen e2e-test hield zijn runner anders tot 6 uur vast, terwijl de rest van de rij (ook main) wachtte. Een test controleert het voor elke workflow. Enkel CI; ronde 15 staat in BACKLOG.md | geen | niets |
 | #265 | **Configs-kluis: snelkiezer (Ctrl+O)** (backlog 144): een bestand openen op naam of pad, met de recent geopende bestanden (op dit toestel) bovenaan, zoals in Notities; ook via ⋯ > *Bestand openen…*. Notities en Configs delen nu dezelfde toegankelijke snelkiezer. | geen | niets |
 | #264 | **Docs: preflight en *Bij de update*** (backlog 143): docs/clusterforge.md legt uit dat de preflight de code draait die nu op de node staat, dus *Bij de update* pas toont vanaf een node met `8da8021` of nieuwer; daarvoor geeft `diff` van de twee `CHANGELOG.md`'s dezelfde rijen. Met een voorbeelduitvoer. | geen | niets |

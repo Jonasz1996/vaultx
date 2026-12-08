@@ -20,7 +20,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
      houdt zijn runner dan tot 6 uur vast, en met 20 runners tegelijk (gratis plan) wacht de rest van de
      rij, ook main. Elke job krijgt een ruime grens (de traagste duurt zo'n 8 minuten); een test bewaakt
      het voor elke workflow.
-146. [ ] **e2e: `ws` 7.5.14** (GHSA-37g9-w4hg-h9qr, geheugen opblazen via automatische pongs) in de
+146. [x] (#267) **e2e: `ws` 7.5.14** (GHSA-37g9-w4hg-h9qr, geheugen opblazen via automatische pongs) in de
      SignalR-client van de e2e-tests. Enkel tests, maar `npm audit` moet weer leeg zijn.
 147. [ ] **2FA *onthouden* vervalt bij elke wijziging van de tweede stap** (authenticator vervangen of
      weg, beveiligingssleutel erbij of weg, herstelcode gebruikt), zoals Vaultwarden 1.37.3. Nu vervalt
