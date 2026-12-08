@@ -1,18 +1,21 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import {
-  PathError,
   buildTree,
   cleanPath,
   diffHunks,
+  fillTemplate,
   indentUnit,
+  isJinja,
   languageOf,
   lineCount,
   lineDiff,
   movePath,
   parseConfigDoc,
+  PathError,
   search,
   sizeLabel,
+  templateFields,
   textOf,
   uniquePath,
   type ConfigFile,
@@ -246,5 +249,54 @@ describe("opslag", () => {
       expect(p.length).toBeLessThanOrEqual(200);
       expect(p.reduce((n, x) => n + x.content.length, 0)).toBeLessThanOrEqual(900_000);
     }
+  });
+});
+
+describe("invulvelden in templates (backlog 129)", () => {
+  const tpl = [
+    "server {",
+    "    server_name {{ domein }};",
+    "    listen {{poort|443}} ssl;",
+    "    proxy_pass {{ upstream | http://192.168.1.10:8080 }};",
+    "    # {{domein}} nog eens, {{ poort|80 }} met een andere standaard",
+    "    set $x ${{ github.token }} {{ .Values.naam }} {{ item.name }} {{#each}} {{ include \"x\" . }};",
+    "}",
+  ].join("\n");
+
+  it("vindt elk veld één keer, met de eerste standaardwaarde", () => {
+    expect(templateFields(tpl)).toEqual([
+      { name: "domein", def: "" },
+      { name: "poort", def: "443" },
+      { name: "upstream", def: "http://192.168.1.10:8080" },
+    ]);
+    expect(templateFields("{{a}} {{a|later}} {{ b_2-x }} {{ één }}")).toEqual([
+      { name: "a", def: "later" },
+      { name: "b_2-x", def: "" },
+      { name: "één", def: "" },
+    ]);
+    expect(templateFields("geen velden {{}} {{ }} { {x} }")).toEqual([]);
+  });
+
+  it("vult in, laat lege velden staan en neemt $-tekens letterlijk", () => {
+    const values = new Map([
+      ["domein", "wiki.example.org"],
+      ["poort", "8443"],
+      ["upstream", ""],
+    ]);
+    const out = fillTemplate(tpl, values);
+    expect(out).toContain("server_name wiki.example.org;");
+    expect(out).toContain("listen 8443 ssl;");
+    expect(out).toContain("# wiki.example.org nog eens, 8443 met");
+    expect(out).toContain("proxy_pass {{ upstream | http://192.168.1.10:8080 }};");
+    expect(out).toContain("${{ github.token }} {{ .Values.naam }} {{ item.name }} {{#each}}");
+    expect(fillTemplate("pw={{w}}", new Map([["w", "a$&b$1"]]))).toBe("pw=a$&b$1");
+    // Geen veld uit het prototype van een object.
+    expect(fillTemplate("{{constructor}} {{__proto__}}", new Map())).toBe("{{constructor}} {{__proto__}}");
+  });
+
+  it("herkent Jinja-bestanden", () => {
+    expect(isJinja("ansible/templates/nginx.conf.j2")).toBe(true);
+    expect(isJinja("x.JINJA2")).toBe(true);
+    expect(isJinja("templates/nginx-site.conf")).toBe(false);
   });
 });

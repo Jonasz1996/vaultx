@@ -31,7 +31,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
      breuken fixen, en slaagt ze, de geteste versie ophogen met `.github/scripts/bitwarden_tested.py`.
 128. [x] (#249) **Notities: Dataview `LIST` en `TABLE` lezen ook het concept** van de open notitie (velden,
      tags, inline velden), zoals `TASK` sinds #238.
-129. [ ] **Configs-kluis: sjablonen met invulvelden**: `{{naam}}` en `{{naam|standaard}}` in een
+129. [x] (#253) **Configs-kluis: sjablonen met invulvelden**: `{{naam}}` en `{{naam|standaard}}` in een
      sjabloon; *Nieuw uit sjabloon* vraagt de waarden en vult ze in, in de browser.
 130. [x] (#251) **Configs-kluis: exporteren en importeren in de audit** (aantal bestanden, geen namen of inhoud),
      zodat je ziet wanneer iemand de hele kluis exporteerde.

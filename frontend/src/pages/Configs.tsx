@@ -337,7 +337,7 @@ function Workspace({ userKey }: { userKey: UserKey }) {
     setConflict(null);
   };
 
-  const createFile = async (path: string, from: ConfigFile | null) => {
+  const createFile = async (path: string, from: { body: string; lang: string } | null) => {
     const f = await store.create({ ...emptyDoc(newId(), path), body: from?.body ?? "", lang: from?.lang ?? "" });
     openFile(f.id);
     startEdit(f);
