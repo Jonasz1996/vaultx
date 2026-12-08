@@ -32,7 +32,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 169. [x] **Webkluis: `t` kopieert de TOTP-code** (#289) van het geselecteerde item, zoals `u` en `p`.
 170. [x] **Links: Ctrl+O** (#290) opent een link op titel, adres of tag, met de recent geopende bovenaan (gedeelde
      snelkiezer, enkel id's in localStorage), zoals in Notities, de Configs-kluis en de webkluis.
-171. [ ] **SQL-telling ook voor Links, Notities en de Configs-kluis**: de lijsten die de webapp ophaalt,
+171. [x] **SQL-telling ook voor Links, Notities en de Configs-kluis** (#291): de lijsten die de webapp ophaalt,
      mogen niet meegroeien met het aantal links, notities, bestanden of versies (zoals #281 voor de kluis).
 172. [ ] **Frontend: grootte van de startbundel bewaken**: CI faalt als de eerste JavaScript boven een grens
      komt (nu 136 kB gzip); Mermaid, KaTeX en Cytoscape blijven aparte stukken die pas laden als je ze nodig
