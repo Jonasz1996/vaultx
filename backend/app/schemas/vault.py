@@ -117,6 +117,8 @@ class VaultDeviceOut(ORMModel):
     # Bitwarden-app ouder dan de versie die CI test (backlog 99); tested_version zegt welke.
     outdated: bool = False
     tested_version: str | None = None
+    # Krijgt pushmeldingen via de relay van Bitwarden (plugin push, backlog 176).
+    push: bool = False
 
 
 class VaultStatusOut(BaseModel):

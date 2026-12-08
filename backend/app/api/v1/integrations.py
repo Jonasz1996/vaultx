@@ -7,6 +7,7 @@ from typing import Any
 from urllib.parse import urlsplit
 from uuid import UUID, uuid4
 
+import httpx
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -17,7 +18,7 @@ from app.core.deadline import TEST_TIMEOUT, TestTimeout, within
 from app.core.errors import InvalidOperationError, NotFoundError, PermissionDeniedError
 from app.core.security import open_secret
 from app.models import NpmConnection, Organization
-from app.services import ntfy
+from app.services import ntfy, push_relay
 from app.services.authentik_client import AuthentikClient
 from app.services.integrations import IntegrationService
 from app.services.npm_client import NPMClient, NPMError, normalize_base_url
@@ -151,6 +152,49 @@ async def test_ntfy(body: NtfyTest, request: Request, p: CurrentPrincipal, setti
         "ok": True,
         "message": f"Testmelding verstuurd naar topic {target.topic} op {target.base} ({how}). "
         "Kijk in je ntfy-app.",
+    }
+
+
+class PushTest(BaseModel):
+    region: int | None = Field(None, description="Leeg = de opgeslagen regio (1 VS, 2 EU)")
+    installation_id: str | None = Field(None, max_length=64, description="Leeg = de opgeslagen id")
+    installation_key: str | None = Field(None, max_length=4096, description="Leeg = de opgeslagen sleutel")
+
+
+@router.post(
+    "/push/test",
+    summary="Installatie-id en -sleutel nakijken bij de pushrelay van Bitwarden",
+    dependencies=[Depends(plugins.require("push"))],
+)
+async def test_push(body: PushTest, request: Request, p: CurrentPrincipal, settings: SettingsDep) -> dict:
+    _admin(p)
+    iid = (body.installation_id or "").strip() or None
+    key = (body.installation_key or "").strip() or None
+    region = body.region if body.region in push_relay.REGIONS else None
+    if key is None and (
+        (iid and iid.lower() != (settings.push_installation_id or "").lower())
+        or (region and region != settings.push_region)
+    ):
+        # De bewaarde sleutel gaat enkel mee met de bewaarde id en regio (een geheim komt nooit terug).
+        return {"ok": False, "message": "Andere id of regio dan bewaard: vul ook de sleutel in om te testen"}
+    cfg = push_relay.make_config(settings, installation_id=iid, installation_key=key, region=region)
+    if cfg is None:
+        return {"ok": False, "message": "Vul een installatie-id (zoals 00000000-0000-…) en een sleutel in"}
+
+    async def run() -> str:
+        async with httpx.AsyncClient(timeout=push_relay.TIMEOUT, transport=push_relay.TRANSPORT) as client:
+            return await push_relay.fetch_token(client, cfg, cached=False)
+
+    try:
+        await within(run(), cfg.identity_uri, getattr(request.app.state, "test_timeout", TEST_TIMEOUT))
+    except TestTimeout as exc:
+        return {"ok": False, "message": exc.message}
+    except push_relay.RelayError as exc:
+        return {"ok": False, "message": exc.message}
+    return {
+        "ok": True,
+        "message": f"Bitwarden ({cfg.region_label}) aanvaardt de installatie-id en -sleutel. "
+        "Log op je gsm uit en opnieuw in in de Bitwarden-app, dan meldt die zich aan voor pushmeldingen.",
     }
 
 

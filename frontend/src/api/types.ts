@@ -513,6 +513,8 @@ export interface VaultDevice {
   /** Bitwarden-app ouder dan de versie die VaultX test; tested_version zegt welke. */
   outdated?: boolean;
   tested_version?: string | null;
+  /** Gsm-app aangemeld bij de pushrelay van Bitwarden (plugin push). */
+  push?: boolean;
 }
 
 export interface VaultStatus {

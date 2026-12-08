@@ -105,6 +105,21 @@ async def clean_db(migrated_db: None):
 
 
 @pytest.fixture(autouse=True)
+def push_relay_offline():
+    """De pushrelay van Bitwarden (backlog 176) wordt in tests nooit echt aangesproken: zonder eigen
+    transport antwoordt "Bitwarden" met 503. Een test die meer wil, zet zelf push_relay.TRANSPORT."""
+    from app.services import push_relay
+
+    push_relay.TRANSPORT = httpx.MockTransport(lambda request: httpx.Response(503))
+    push_relay._tokens.clear()
+    push_relay._last = None
+    yield
+    push_relay.TRANSPORT = None
+    push_relay._tokens.clear()
+    push_relay._last = None
+
+
+@pytest.fixture(autouse=True)
 def live_sync_offline():
     """De proef van doctor live-sync (backlog 160) gaat in tests nooit het netwerk op: standaard
     antwoordt "de hub" met 401 en zijn kenmerk. Een test die meer wil, zet zelf een transport."""

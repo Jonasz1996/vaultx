@@ -201,6 +201,24 @@ PLUGINS: tuple[Plugin, ...] = (
         "kluis",
     ),
     Plugin(
+        "push",
+        "Pushmeldingen op gsm",
+        "De Bitwarden-apps op Android en iPhone horen een wijziging meteen, via de pushrelay van Bitwarden "
+        "(VS of EU) met een gratis installatie-id en -sleutel van bitwarden.com/host. Naar Bitwarden gaan "
+        "enkel willekeurige id's, het soort wijziging en het pushtoken van de app, nooit namen of inhoud. "
+        "Standaard uit. Uit = er gaat niets naar Bitwarden en de apps synchroniseren zoals voorheen.",
+        "kluis",
+        integration_groups=("push",),
+        default_enabled=False,
+        env=(
+            "push_installation_id",
+            "push_installation_key",
+            "push_region",
+            "push_relay_uri",
+            "push_identity_uri",
+        ),
+    ),
+    Plugin(
         "gedeelde-kluizen",
         "Gedeelde kluizen",
         "Kluizen delen met je organisatie zoals Bitwarden-organisaties (collecties, rechten per persoon "

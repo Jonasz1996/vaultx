@@ -55,6 +55,7 @@ GROUPS: dict[str, str] = {
     "login": "Inloggen via Authentik",
     "ntfy": "Meldingen (ntfy)",
     "hibp": "Have I Been Pwned",
+    "push": "Pushmeldingen op gsm (Bitwarden-relay)",
     "media": "Sync met media",
 }
 
@@ -154,6 +155,30 @@ FIELDS: tuple[FieldDef, ...] = (
         "Wachtwoordgezondheid vraagt api.pwnedpasswords.com (enkel 5 tekens van de hash).",
     ),
     FieldDef(
+        "push_region",
+        "push",
+        "Regio",
+        "choice",
+        "De Data Region die je op bitwarden.com/host koos: bitwarden.com (VS) of bitwarden.eu (EU).",
+        options=((1, "VS (bitwarden.com)"), (2, "EU (bitwarden.eu)")),
+    ),
+    FieldDef(
+        "push_installation_id",
+        "push",
+        "Installatie-id",
+        "text",
+        "Gratis aan te vragen op bitwarden.com/host, met een e-mailadres van jou.",
+        pattern=r"^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$",
+        placeholder="00000000-0000-0000-0000-000000000000",
+    ),
+    FieldDef(
+        "push_installation_key",
+        "push",
+        "Installatiesleutel",
+        "secret",
+        "Hoort bij die installatie-id. Zonder id en sleutel gaat er niets naar Bitwarden.",
+    ),
+    FieldDef(
         "media_sync_url",
         "media",
         "URL van media",
@@ -249,6 +274,8 @@ def _clean(fd: FieldDef, value: Any) -> Any:
         raise InvalidOperationError(f"{fd.label}: tekst verwacht")
     value = value.strip()
     if fd.kind == "text" and value and fd.pattern and not re.match(fd.pattern, value):
+        if fd.key == "push_installation_id":
+            raise InvalidOperationError(f"{fd.label}: een id zoals 00000000-0000-0000-0000-000000000000")
         raise InvalidOperationError(f"{fd.label}: enkel letters, cijfers, - en _")
     if fd.kind == "url":
         value = value.rstrip("/")

@@ -38,12 +38,14 @@ from app.schemas.bitwarden import (
     profile_json,
     sync_json,
 )
+from app.services import push_relay
 from app.services.attachments import (
     SYNC_DOWNLOAD_SECONDS,
     AttachmentLinks,
     AttachmentService,
     attachment_json,
 )
+from app.services.audit import AuditService
 from app.services.browser_profile import BrowserProfileService
 from app.services.fill_events import FillEventService, valid_host
 from app.services.ldap_esso import ldap_hosts
@@ -223,10 +225,59 @@ async def password_hint(body: PasswordHintIn) -> None:
     methods=["PUT", "POST"],
     summary="Pushtoken van een mobiele app wissen",
 )
-async def device_push_token(identifier: str, c: Caller) -> Response:
-    """De mobiele apps melden hun pushtoken bij elke start. Pushmeldingen naar iPhone en Android
-    lopen bij Bitwarden via hun relay, die VaultX niet gebruikt; de apps synchroniseren bij openen.
-    Zonder dit endpoint krijgen ze een 404 en proberen ze het telkens opnieuw (backlog 164)."""
+async def device_push_token(
+    identifier: str, request: Request, c: Caller, db: DbSession, settings: SettingsDep
+) -> Response:
+    """De mobiele apps melden hun pushtoken (bij een nieuwe login of een nieuw token) en wissen het.
+    Met de plugin push bewaart VaultX het en meldt het de gsm aan bij de relay van Bitwarden
+    (backlog 176); zonder plugin aanvaardt het en gooit het weg, zoals voorheen (backlog 164: anders
+    krijgen de apps een 404 en proberen ze het telkens opnieuw). Wissen kan altijd."""
+    clear = request.url.path.endswith("/clear-token")
+    device = c.device
+    if device.identifier != identifier:
+        return Response(status_code=200)
+    if clear:
+        if device.push_token is None and device.push_registered_for is None:
+            return Response(status_code=200)
+        device.push_token = None
+        await AuditService(db).record(
+            "vault.device.push",
+            c.actor,
+            target_type="vault_device",
+            target_id=device.id,
+            details={"client": c.client_label, "gewist": True},
+        )
+        await db.commit()
+        push_relay.schedule_refresh(device.user_id)
+        return Response(status_code=200)
+    if not plugins.is_enabled("push", settings) or device.type not in push_relay.PUSH_DEVICE_TYPES:
+        return Response(status_code=200)
+    try:
+        body = await request.json()
+    except ValueError:
+        body = None
+    raw = body.get("pushToken") if isinstance(body, dict) else None
+    token = raw.strip() if isinstance(raw, str) else ""
+    if not token or len(token) > 4096:
+        raise InvalidOperationError("Ongeldig pushtoken")
+    if token == device.push_token and push_relay.is_registered(device, settings):
+        return Response(status_code=200)
+    if token != device.push_token:
+        device.push_token = token
+        device.push_registered_for = None
+        await AuditService(db).record(
+            "vault.device.push",
+            c.actor,
+            target_type="vault_device",
+            target_id=device.id,
+            details={
+                "client": c.client_label,
+                "gewist": False,
+                "relay": push_relay.relay_config(settings) is not None,
+            },
+        )
+    await db.commit()
+    push_relay.schedule_refresh(device.user_id)
     return Response(status_code=200)
 
 

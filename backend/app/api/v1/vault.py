@@ -28,7 +28,7 @@ from app.schemas.vault import (
     VaultUnlock,
     VaultUnlockOut,
 )
-from app.services import ntfy
+from app.services import ntfy, push_relay
 from app.services.vault import VaultService
 from app.services.vault_auth import device_type_name
 from app.services.vault_notices import VaultNotices
@@ -46,6 +46,7 @@ def _device_out(d) -> VaultDeviceOut:
             "type_name": device_type_name(d.type),
             "outdated": outdated,
             "tested_version": BITWARDEN_TESTED if outdated else None,
+            "push": push_relay.is_registered(d),
         }
     )
 

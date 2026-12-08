@@ -411,7 +411,8 @@ async def _plugins(db: AsyncSession, settings: Settings) -> list[Finding]:
                     "(Instellingen > Plugins)",
                 )
             )
-    off = [r["key"] for r in rows if not r["switched_on"]]
+    # Een plugin die standaard uit staat (push) en nooit aangezet werd, is geen keuze om te melden.
+    off = [r["key"] for r in rows if not r["switched_on"] and r["source"] != "standaard"]
     if off:
         out.append(Finding("plugins", INFO, f"Uitgeschakeld: {', '.join(off)}"))
     # Backlog 110: VaultX Sync-toestellen die de laatste 24 uur tegen de limiet liepen.
@@ -430,7 +431,10 @@ async def _plugins(db: AsyncSession, settings: Settings) -> list[Finding]:
             )
         )
     if not out:
-        out.append(Finding("plugins", OK, f"Alle {len(rows)} plugins staan aan"))
+        default_off = [r["key"] for r in rows if not r["switched_on"]]
+        on = len(rows) - len(default_off)
+        rest = f" (standaard uit: {', '.join(default_off)})" if default_off else ""
+        out.append(Finding("plugins", OK, f"Alle {on} plugins staan aan{rest}"))
     return out
 
 
@@ -492,6 +496,81 @@ async def _media(db: AsyncSession, settings: Settings) -> list[Finding]:
                     "media-sync", OK, f"Snapshot gecontroleerd {age:.0f} uur geleden (geopend en vergeleken)"
                 )
             )
+    return out
+
+
+async def _push(db: AsyncSession, settings: Settings) -> list[Finding]:
+    """Pushmeldingen op gsm via de relay van Bitwarden (plugin push, backlog 176). Nooit FOUT: zonder
+    push synchroniseren de apps gewoon bij openen."""
+    import httpx
+
+    from app import plugins
+    from app.models import VaultDevice
+    from app.services import push_relay
+
+    try:
+        await plugins.load(db)
+    except Exception:  # noqa: BLE001 - tabel nog niet gemigreerd: dan geldt env/standaard
+        await db.rollback()
+    if not plugins.is_enabled("push", settings):
+        return []
+    cfg = push_relay.make_config(settings)
+    if cfg is None:
+        return [
+            Finding(
+                "push",
+                WARN,
+                "Pushmeldingen staan aan, maar zonder installatie-id en -sleutel (Integraties > "
+                "Pushmeldingen op gsm): er gaat niets naar de gsm's",
+            )
+        ]
+    try:
+        # Een bewaard token telt: het hoort bij deze id en sleutel (geen nieuw bij elke controle).
+        async with httpx.AsyncClient(timeout=push_relay.TIMEOUT, transport=push_relay.TRANSPORT) as client:
+            await push_relay.fetch_token(client, cfg)
+    except push_relay.RelayError as exc:
+        return [Finding("push", WARN, exc.message)]
+    try:
+        rows = (
+            await db.execute(
+                select(VaultDevice.push_registered_for, func.count())
+                .where(VaultDevice.revoked_at.is_(None), VaultDevice.push_token.is_not(None))
+                .group_by(VaultDevice.push_registered_for)
+            )
+        ).all()
+    except Exception:  # noqa: BLE001 - kolommen nog niet gemigreerd
+        await db.rollback()
+        rows = []
+    done = sum(n for tag, n in rows if tag == cfg.tag)
+    waiting = sum(n for tag, n in rows if tag != cfg.tag)
+    out = [
+        Finding(
+            "push",
+            OK,
+            f"Relay van Bitwarden ({cfg.region_label}): installatie-id en -sleutel geldig; "
+            f"{done} gsm('s) aangemeld voor pushmeldingen",
+        )
+    ]
+    if waiting:
+        out.append(
+            Finding(
+                "push",
+                INFO,
+                f"{waiting} gsm('s) met een pushtoken nog niet aangemeld (bij de volgende wijziging)",
+            )
+        )
+    elif not done:
+        out.append(
+            Finding(
+                "push",
+                INFO,
+                "Nog geen gsm aangemeld: log op je gsm uit en opnieuw in in de Bitwarden-app "
+                "(docs/bitwarden-gsm.md)",
+            )
+        )
+    last = push_relay.last_result()
+    if last and not last["ok"]:
+        out.append(Finding("push", WARN, f"Laatste poging op deze node mislukt: {last['message']}"))
     return out
 
 
@@ -683,6 +762,7 @@ CHECKS = (
     "plugins",
     "media-sync",
     "ntfy",
+    "push",
     "bitwarden",
     "nodes",
 )
@@ -743,6 +823,8 @@ async def run_checks(
         findings += await _media(db, settings)
     if want("ntfy"):
         findings += await _ntfy(db, settings)
+    if want("push"):
+        findings += await _push(db, settings)
     if want("bitwarden"):
         findings += await _bitwarden(db, settings)
     if want("nodes"):

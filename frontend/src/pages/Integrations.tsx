@@ -1,4 +1,4 @@
-// Instellingen > Integraties: de Authentik-API (URL + token), ntfy en HIBP in VaultX zelf zetten,
+// Instellingen > Integraties: de Authentik-API (URL + token), ntfy, HIBP en de pushrelay in VaultX zelf zetten,
 // zonder env-bestand of ClusterForge. Waarden staan versleuteld in de database en winnen van de
 // env-variabele; "Wissen" zet de env-variabele terug.
 
@@ -50,22 +50,27 @@ const SOURCE: Record<
   leeg: { label: "niet ingesteld", tone: "warn" },
 };
 
-const TESTS: Record<
-  string,
-  { path: string; label: string; url: string; token: string; topic?: string }
-> = {
+/** Testknop per groep: welk veld van de aanvraag (sleutel) uit welk formulierveld (waarde) komt. Een leeg
+ * veld laat de server de opgeslagen waarde gebruiken; een geheim komt nooit terug naar de browser. */
+const TESTS: Record<string, { path: string; label: string; body: Record<string, string> }> = {
   authentik: {
     path: "/api/v1/integrations/authentik/test",
     label: "Verbinding testen",
-    url: "authentik_api_url",
-    token: "authentik_api_token",
+    body: { url: "authentik_api_url", token: "authentik_api_token" },
   },
   ntfy: {
     path: "/api/v1/integrations/ntfy/test",
     label: "Testmelding sturen",
-    url: "ntfy_url",
-    token: "ntfy_token",
-    topic: "ntfy_topic",
+    body: { url: "ntfy_url", token: "ntfy_token", topic: "ntfy_topic" },
+  },
+  push: {
+    path: "/api/v1/integrations/push/test",
+    label: "Verbinding testen",
+    body: {
+      region: "push_region",
+      installation_id: "push_installation_id",
+      installation_key: "push_installation_key",
+    },
   },
 };
 
@@ -76,6 +81,7 @@ const INTRO: Record<string, string> = {
     "Authentik is een toevoeging: een Authentik-account koppel je altijd zelf aan een bestaand VaultX-account (gebruikersmenu > Authentik-accounts). Enkel de allereerste gebruiker van een lege VaultX komt er vanzelf.",
   ntfy: "VaultX stuurt meldingen naar je gsm: logins van buitenaf, nieuwe toestellen, vergrendelde accounts, noodtoegang, back-ups en alles wat op het dashboard als waarschuwing staat, met Opgelost als het weg is. Hoogstens één keer per uur dezelfde melding, nooit geheimen of namen. Zonder token staat melden uit; ClusterForge zet NTFY_URL, NTFY_TOKEN en NTFY_TOPIC.",
   hibp: "",
+  push: "De Bitwarden-app op iPhone en Android hoort een wijziging enkel via een pushmelding van Apple of Google, over de relay van Bitwarden. Vraag gratis een installatie-id en -sleutel aan op bitwarden.com/host en kies hier dezelfde regio (Data Region). Test en bewaar ze, en log daarna op je gsm uit en opnieuw in in de Bitwarden-app. Naar Bitwarden gaan enkel willekeurige id's, het pushtoken van de app en het soort wijziging, nooit inhoud, namen of e-mailadressen.",
 };
 
 interface MediaPush {
@@ -161,13 +167,14 @@ function GroupCard({ group }: { group: Group }) {
   const test = useMutation({
     mutationFn: () => {
       const t = TESTS[group.id];
-      const text = (key?: string) =>
-        key && typeof draft[key] === "string" ? draft[key] : null;
-      return api.post<{ ok: boolean; message: string }>(t.path, {
-        url: text(t.url),
-        token: text(t.token),
-        ...(t.topic ? { topic: text(t.topic) } : {}),
-      });
+      const value = (key: string) => {
+        const v = draft[key];
+        return typeof v === "string" || typeof v === "number" ? v : null;
+      };
+      return api.post<{ ok: boolean; message: string }>(
+        t.path,
+        Object.fromEntries(Object.entries(t.body).map(([name, key]) => [name, value(key)])),
+      );
     },
     onSuccess: setResult,
   });

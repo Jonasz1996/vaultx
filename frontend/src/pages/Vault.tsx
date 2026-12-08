@@ -219,7 +219,20 @@ function Enrolled({ s, onChange }: { s: VaultStatus; onChange: () => void }) {
                 {devices.map((d) => (
                   <tr key={d.id} className={d.revoked_at ? "dim" : undefined}>
                     <td>{d.name}</td>
-                    <td>{d.type_name}</td>
+                    <td>
+                      {d.type_name}
+                      {d.push && !d.revoked_at && (
+                        <>
+                          {" "}
+                          <Badge
+                            tone="good"
+                            title="Deze app hoort wijzigingen via pushmeldingen (relay van Bitwarden, plugin Pushmeldingen op gsm)."
+                          >
+                            push
+                          </Badge>
+                        </>
+                      )}
+                    </td>
                     <td>
                       {d.client_version ? <code>{d.client_version}</code> : <span className="muted">-</span>}
                       {d.outdated && !d.revoked_at && (

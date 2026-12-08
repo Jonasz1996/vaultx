@@ -665,10 +665,11 @@ openen, na ontgrendelen en periodiek.
   geslaagde wijziging, en ook met meerdere VaultX-instanties.
 - De apps zetten hun access token in de URL; nginx logt die location niet en
   VaultX vervangt het token in zijn eigen logs door `***`.
-- **iPhone en Android** krijgen geen live meldingen: die lopen bij Bitwarden via
-  pushmeldingen van Apple en Google over de Bitwarden-relay, waarvoor een
-  installatie-id van bitwarden.com nodig is. De mobiele apps synchroniseren bij
-  inloggen, geregeld zolang ze ontgrendeld zijn, en met *Nu synchroniseren* (zie
+- **iPhone en Android** horen het via pushmeldingen van Apple en Google over de relay van
+  Bitwarden: enkel met de plugin *Pushmeldingen op gsm* (standaard uit) en een gratis
+  installatie-id en -sleutel van bitwarden.com/host (zie
+  [bitwarden-gsm.md](bitwarden-gsm.md#pushmeldingen-plugin-push)). Zonder die plugin synchroniseren
+  de mobiele apps bij inloggen, geregeld zolang ze ontgrendeld zijn, en met *Nu synchroniseren* (zie
   [bitwarden-gsm.md](bitwarden-gsm.md#synchroniseren-zonder-push)).
 
 ## Master password vergeten
@@ -685,10 +686,9 @@ Bewust nog niet gebouwd, in deze volgorde voorgesteld:
 1. Sleutelrotatie van de user key (de API-sleutel voor `bw login --apikey` is er, zie hierboven).
 2. Tweestapsverificatie via e-mail, Duo of Yubico OTP (die laatste vraagt de cloud-API van
    Yubico; een YubiKey werkt wel als FIDO2-sleutel, zie hierboven).
-3. Live meldingen op iPhone en Android (vereist de pushrelay van Bitwarden).
-4. Bitwarden-**v2-accounts** (COSE, signing keys, security state): het datamodel
+3. Bitwarden-**v2-accounts** (COSE, signing keys, security state): het datamodel
    heeft er al een kolom voor, de endpoints nog niet.
-5. Inloggen in de Bitwarden-apps via Authentik ("Enterprise single sign-on"); het master password
+4. Inloggen in de Bitwarden-apps via Authentik ("Enterprise single sign-on"); het master password
    blijft dan nodig om te ontgrendelen.
 
 ## Compatibiliteit bijhouden
@@ -729,8 +729,9 @@ de samenvatting van de run een link om de PR zelf te openen.
 `/api/accounts/key-management/user-key-id`, `/api/accounts/verify-password` (oudere apps, bv. bij
 exporteren), `/api/accounts/password-hint` (antwoordt dat VaultX geen hint bewaart, voor elk adres
 hetzelfde), `/api/devices`, `/api/devices/knowndevice` (altijd "nee", zie hieronder),
-`/api/devices/identifier/{id}/token` en `.../clear-token` (pushtoken van de mobiele apps: aanvaard,
-niet bewaard), `/api/notifications` (meldingencentrum van de apps: altijd leeg, VaultX meldt via
+`/api/devices/identifier/{id}/token` en `.../clear-token` (pushtoken van de mobiele apps: bewaard en
+bij de relay van Bitwarden aangemeld met de plugin *Pushmeldingen op gsm*, anders aanvaard en niet
+bewaard), `/api/notifications` (meldingencentrum van de apps: altijd leeg, VaultX meldt via
 zijn eigen meldingen en ntfy), `/api/organizations/{id}/export` (hele gedeelde kluis, eigenaars en
 beheerders),
 `/api/ciphers` (aanmaken, lezen, wijzigen, gedeeltelijk wijzigen, prullenbak,
