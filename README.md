@@ -237,6 +237,8 @@ cd frontend
 npm ci
 npm run dev        # http://localhost:5173, proxyt /api en /auth naar :8000
 npm run build
+npm run budget     # na de build: grens op de eerste download en per pagina (gzip); Mermaid, KaTeX,
+                   # Cytoscape, elk en highlight.js mogen enkel via import() laden
 ```
 
 Lokale Authentik met testgebruikers (`alice` is beheerder, `bob` gewoon lid):

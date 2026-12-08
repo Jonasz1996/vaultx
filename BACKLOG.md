@@ -34,7 +34,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
      snelkiezer, enkel id's in localStorage), zoals in Notities, de Configs-kluis en de webkluis.
 171. [x] **SQL-telling ook voor Links, Notities en de Configs-kluis** (#291): de lijsten die de webapp ophaalt,
      mogen niet meegroeien met het aantal links, notities, bestanden of versies (zoals #281 voor de kluis).
-172. [ ] **Frontend: grootte van de startbundel bewaken**: CI faalt als de eerste JavaScript boven een grens
+172. [x] **Frontend: grootte van de startbundel bewaken** (#292): CI faalt als de eerste JavaScript boven een grens
      komt (nu 136 kB gzip); Mermaid, KaTeX en Cytoscape blijven aparte stukken die pas laden als je ze nodig
      hebt.
 173. [ ] **Notities: Obsidian Bases (`.base`) tonen** als tabel: globale en per-view `filters` (`and`/`or`/`not`,
