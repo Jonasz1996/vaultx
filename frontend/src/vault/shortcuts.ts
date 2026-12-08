@@ -1,6 +1,15 @@
 /** Sneltoetsen van de webkluis (backlog 33), los van React zodat ze te testen zijn. */
 
-export type ShortcutAction = "search" | "new" | "next" | "prev" | "edit" | "escape" | "copy-user" | "copy-password";
+export type ShortcutAction =
+  | "search"
+  | "open"
+  | "new"
+  | "next"
+  | "prev"
+  | "edit"
+  | "escape"
+  | "copy-user"
+  | "copy-password";
 
 export interface KeyLike {
   key: string;
@@ -12,6 +21,7 @@ export interface KeyLike {
 
 export const SHORTCUT_HELP: [string, string][] = [
   ["/", "zoeken"],
+  ["Ctrl+O (⌘O)", "item openen op naam, gebruikersnaam of website"],
   ["n", "nieuw item"],
   ["j / ↓", "volgende"],
   ["k / ↑", "vorige"],
@@ -31,6 +41,8 @@ export function isTyping(target: EventTarget | null): boolean {
 
 export function shortcutFor(e: KeyLike, typing: boolean): ShortcutAction | null {
   if (e.key === "Escape") return "escape";
+  // Ctrl+O (⌘O op Mac) opent de snelkiezer, ook vanuit het zoekveld (backlog 163).
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "o") return "open";
   if (typing || e.ctrlKey || e.metaKey || e.altKey) return null;
   switch (e.key) {
     case "/":

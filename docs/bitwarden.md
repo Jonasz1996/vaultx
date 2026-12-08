@@ -92,6 +92,7 @@ met *Master password opnieuw vragen* is er geen 🔑: dat wachtwoord kopieer je 
 | Toets | Doet |
 |---|---|
 | `/` | zoeken |
+| `Ctrl+O` (`⌘O` op Mac) | item openen op naam, gebruikersnaam of website (snelkiezer, ook vanuit het zoekveld) |
 | `n` | nieuw login-item |
 | `j` of ↓, `k` of ↑ | volgende of vorige item in de lijst |
 | `e` | geselecteerd item bewerken |
@@ -99,7 +100,16 @@ met *Master password opnieuw vragen* is er geen 🔑: dat wachtwoord kopieer je 
 | `Esc` | zoekveld verlaten of selectie sluiten |
 
 Terwijl je in een veld typt of een item bewerkt, doen de letters niets; ook Ctrl- en
-Cmd-combinaties van de browser blijven werken.
+Cmd-combinaties van de browser blijven werken (behalve Ctrl+O buiten de editor).
+
+**Snelkiezer (Ctrl+O)**, zoals in Notities en de Configs-kluis: typ een stuk van de naam (letters in
+volgorde volstaan), de gebruikersnaam of de website en druk Enter. Zonder zoekterm staan de recent
+geopende items bovenaan (per toestel, nieuwste eerst, het open item niet), dan je favorieten, dan de
+rest op naam. Een item telt als recent geopend als het een seconde open blijft, zodat `j`/`k` door de
+lijst niet elk item meetelt. De browser bewaart enkel de id's van de laatste 30, nooit namen,
+gebruikersnamen of adressen. Staat het item niet in de lijst die je bekijkt (andere map, zoekterm,
+archief), dan toont de lijst *Alle items* (of het *Archief*) zonder zoekterm. De focus staat daarna op
+het item: `u` en `p` kopiëren meteen. De prullenbak doet niet mee.
 
 ### Wachtwoord of wachtzin genereren
 

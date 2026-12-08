@@ -45,7 +45,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 162. [ ] **`doctor`: de OIDC-provider van VaultX in Authentik nakijken**: de redirect-URI van
      `VAULTX_PUBLIC_URL`, de scopes en een e-mailmapping die `email_verified` doorgeeft (#82). Zonder
      leesrecht op providers: *INFO*, nooit *FOUT*.
-163. [ ] **Webkluis: Ctrl+O opent een item** op naam, gebruikersnaam of website, met de recent
+163. [x] **Webkluis: Ctrl+O opent een item** (#285) op naam, gebruikersnaam of website, met de recent
      geopende items bovenaan, net als in Notities en de Configs-kluis (gedeelde snelkiezer, enkel
      id's in localStorage).
 164. [x] **Bitwarden-API: wat de apps van 2026.11 aanroepen en VaultX niet kent.** (#278) De paden uit de

@@ -533,6 +533,43 @@ def main() -> None:
             page.get_by_label("Zoeken in de kluis").fill("")
             shot(page, "04b-sneltoetsen")
 
+            step("Ctrl+O: item openen op naam, gebruikersnaam of website, recent bovenaan (backlog 163)")
+            search_box = page.get_by_label("Zoeken in de kluis")
+            search_box.fill("grafana")  # NAS staat nu niet in de lijst
+            page.keyboard.press("Control+o")  # ook vanuit het zoekveld
+            box = page.get_by_role("combobox", name="Item zoeken op naam, gebruikersnaam of website")
+            expect(box).to_be_focused()
+            listbox = page.get_by_role("listbox", name="Items", exact=True)
+            options = listbox.get_by_role("option")
+            box.fill("nas.lan")  # website
+            expect(options).to_have_count(1)
+            expect(options.first).to_contain_text("NAS")
+            expect(options.first).to_contain_text("root · nas.lan")
+            page.keyboard.press("Enter")
+            expect(box).to_be_hidden()
+            expect(search_box).to_have_value("")
+            expect(page.locator(".wv-items button.active")).to_contain_text("NAS")
+            expect(page.locator(".wv-detail").get_by_role("heading", name="NAS")).to_be_visible()
+            page.keyboard.press("u")  # de focus staat op het item, niet meer in het zoekveld
+            expect(page.locator(".wv-keys")).to_contain_text("Gebruikersnaam gekopieerd")
+            assert page.evaluate("navigator.clipboard.readText()") == "root"
+            page.keyboard.press("Control+o")
+            box.fill("admin")  # gebruikersnaam
+            expect(options.first).to_contain_text("Grafana")
+            page.keyboard.press("Enter")
+            expect(page.locator(".wv-items button.active")).to_contain_text("Grafana")
+            # Zonder zoekterm: recent geopend eerst, het open item zelf niet.
+            page.keyboard.press("Control+o")
+            expect(options.first).to_contain_text("NAS")
+            expect(options.first).to_contain_text("recent geopend")
+            expect(listbox).not_to_contain_text("Grafana")
+            a11y_check(page, "webkluis: item openen (Ctrl+O)")
+            shot(page, "04d-item-openen")
+            page.keyboard.press("Escape")
+            expect(box).to_be_hidden()
+            recent = page.evaluate("JSON.parse(localStorage.getItem('vaultx.vault.recent'))")
+            assert recent[:2] == [grafana_id, nas_id], recent  # enkel id's, nieuwste eerst
+
             step("De webkluis staat in de apparatenlijst")
             page.get_by_role("link", name="Apps, apparaten en beveiliging").click()
             expect(page.get_by_text("VaultX-webkluis (Chrome)", exact=True)).to_be_visible()
