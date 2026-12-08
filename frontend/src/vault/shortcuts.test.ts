@@ -16,6 +16,14 @@ describe("sneltoetsen", () => {
     expect(shortcutFor({ key: "p", ctrlKey: true }, false)).toBeNull();
     expect(shortcutFor({ key: "/", metaKey: true }, false)).toBeNull();
   });
+  it("opent de snelkiezer met Ctrl+O of ⌘O, ook tijdens het typen", () => {
+    expect(shortcutFor({ key: "o", ctrlKey: true }, false)).toBe("open");
+    expect(shortcutFor({ key: "o", metaKey: true }, true)).toBe("open");
+    expect(shortcutFor({ key: "O", ctrlKey: true }, true)).toBe("open");
+    expect(shortcutFor({ key: "o" }, false)).toBeNull();
+    expect(shortcutFor({ key: "O", ctrlKey: true, shiftKey: true }, false)).toBeNull();
+    expect(shortcutFor({ key: "o", ctrlKey: true, altKey: true }, false)).toBeNull();
+  });
   it("herkent invoervelden", () => {
     expect(isTyping({ tagName: "INPUT" } as unknown as EventTarget)).toBe(true);
     expect(isTyping({ tagName: "BUTTON" } as unknown as EventTarget)).toBe(false);

@@ -71,6 +71,8 @@ import { SendsDialog } from "../vault/sendsDialog";
 import { ShareItemDialog } from "../vault/shareItemDialog";
 import { SshKeyEditor, SshLinks, isSshLinkField } from "../vault/sshItem";
 import { SHORTCUT_HELP, isTyping, shortcutFor, step } from "../vault/shortcuts";
+import { ItemSwitcher } from "../vault/itemSwitcher";
+import { RECENT_AFTER_MS, recentItems } from "../vault/quickOpen";
 import { PendingMembersBanner, SharedVaultsDialog } from "../vault/sharedVaults";
 import { useMe, usePluginOn } from "../api/hooks";
 
@@ -322,6 +324,15 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
   // Bulkacties (backlog 45): meerdere items tegelijk verplaatsen, weggooien of delen.
   const [picking, setPicking] = useState(false);
   const [picked, setPicked] = useState<Set<string>>(() => new Set());
+  // Snelkiezer (Ctrl+O, backlog 163) en de recent geopende items op dit toestel (enkel id's).
+  const [switcherOpen, setSwitcherOpen] = useState(false);
+  const [recent, setRecent] = useState<string[]>(() => recentItems.load());
+  // Recent telt pas als het item even open blijft: j/k door de lijst bewaart niet elk item.
+  useEffect(() => {
+    if (!selectedId) return;
+    const t = setTimeout(() => setRecent(recentItems.push(selectedId)), RECENT_AFTER_MS);
+    return () => clearTimeout(t);
+  }, [selectedId]);
 
   const items = useMemo(() => sync.data?.items ?? [], [sync.data]);
   const folders = useMemo(() => sync.data?.folders ?? [], [sync.data]);
@@ -401,13 +412,19 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
 
   const searchRef = useRef<HTMLInputElement>(null);
   const { copied: listCopied, copy: listCopy } = useCopy();
-  const dialogOpen = kitOpen || sendsOpen || emergencyOpen || manageOrgs || folderDialog !== null;
+  const dialogOpen =
+    kitOpen || sendsOpen || emergencyOpen || manageOrgs || appsOpen || switcherOpen || folderDialog !== null;
   const onKey = useRef<(e: KeyboardEvent) => void>(() => {});
   onKey.current = (e: KeyboardEvent) => {
-    if (dialogOpen || e.defaultPrevented) return;
+    if (e.defaultPrevented) return;
     const typing = isTyping(e.target);
     const action = shortcutFor(e, typing);
     if (!action) return;
+    if (dialogOpen) {
+      // Ctrl+O in de snelkiezer zelf: niet het bestandsvenster van de browser.
+      if (action === "open" && switcherOpen) e.preventDefault();
+      return;
+    }
     // In de editor enkel Esc als je niet aan het typen bent, en dan niets: je wijzigingen blijven staan.
     if (editing && action !== "escape") return;
     const sel = selected && !selected.deletedDate ? selected : null;
@@ -420,6 +437,9 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
       case "search":
         searchRef.current?.focus();
         searchRef.current?.select();
+        break;
+      case "open":
+        setSwitcherOpen(true);
         break;
       case "new":
         newItem(1);
@@ -455,6 +475,27 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
   }, []);
+
+  // Uit de snelkiezer: staat het item niet in de huidige lijst (andere map, zoekterm, archief), dan
+  // toont de lijst Alle items of het archief, zonder zoekterm. De focus gaat naar het item, zodat
+  // u en p meteen kopiëren.
+  const openItem = (id: string) => {
+    const item = items.find((i) => i.id === id);
+    if (!item) return;
+    if (!visible.some((i) => i.id === id)) {
+      setFilter(item.archivedDate ? { kind: "archive" } : { kind: "all" });
+      setSearch("");
+      setPicked(new Set());
+    }
+    setEditing(null);
+    setSelectedId(id);
+    setRecent(recentItems.push(id));
+    setTimeout(() => {
+      const row = document.querySelector<HTMLElement>(`[data-item="${CSS.escape(id)}"] .wv-main`);
+      row?.scrollIntoView({ block: "nearest" });
+      row?.focus();
+    });
+  };
 
   const newItem = (type: CipherType) => {
     const item = emptyItem(type, filter.kind === "folder" ? filter.id : null);
@@ -750,7 +791,7 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
             `${listCopied} gekopieerd (klembord wordt na 30 seconden leeggemaakt)`
           ) : (
             <span title={SHORTCUT_HELP.map(([k, v]) => `${k}: ${v}`).join("\n")}>
-              Sneltoetsen: / zoeken · n nieuw · j/k volgende/vorige · u/p kopiëren · Esc
+              Sneltoetsen: / zoeken · Ctrl+O openen · n nieuw · j/k volgende/vorige · u/p kopiëren · Esc
             </span>
           )}
         </div>
@@ -796,6 +837,15 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
           onClose={() => setKitOpen(false)}
         />
       )}
+      <ItemSwitcher
+        open={switcherOpen}
+        items={items}
+        orgs={orgs}
+        recent={recent}
+        currentId={selectedId}
+        onOpen={openItem}
+        onClose={() => setSwitcherOpen(false)}
+      />
       {sendsOpen && <SendsDialog userKey={userKey} onClose={() => setSendsOpen(false)} />}
       {appsOpen && (
         <AppsDialog
