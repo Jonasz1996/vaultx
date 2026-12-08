@@ -41,7 +41,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
      de user key gaat versleuteld voor de publieke sleutel van het nieuwe toestel. `/api/auth-requests`,
      aanmelden met `authRequest`, het echte antwoord op `knowndevice`, meldingen naar je andere toestellen,
      15 minuten geldig, eenmalig, rate limits en audit.
-195. [ ] **Inloggen met apparaat, goedkeuren in de webkluis**: een aanvraag verschijnt bovenaan de webkluis met
+195. [x] (#319) **Inloggen met apparaat, goedkeuren in de webkluis**: een aanvraag verschijnt bovenaan de webkluis met
      toestel, IP-adres, tijd en de vingerafdrukzin (dezelfde als op het nieuwe toestel), met *Bevestigen* en
      *Weigeren*. Docs en een e2e met een Bitwarden-client die zo inlogt.
 196. [ ] **Notities: Excalidraw-tekeningen tonen** (plugin `excalidraw`, standaard aan, vereist *Notities*):

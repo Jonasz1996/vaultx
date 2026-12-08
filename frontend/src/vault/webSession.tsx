@@ -42,6 +42,8 @@ export interface TwoFactorAnswer {
 interface Session {
   key: UserKey;
   email: string;
+  /** De deviceIdentifier waarmee deze webkluis aanmeldde (de server kent hem zo). */
+  deviceId: string;
   params: UnlockParams;
   encUserKey: string;
   access: string;
@@ -51,6 +53,8 @@ interface Session {
 interface WebVaultState {
   key: UserKey | null;
   email: string | null;
+  /** deviceIdentifier van deze webkluis bij de server (null als vergrendeld). */
+  deviceId: string | null;
   unlock: (status: VaultStatus, masterPassword: string, twoFactor?: TwoFactorAnswer) => Promise<void>;
   lock: (reason?: string) => void;
   /** Waarom de kluis vanzelf vergrendeld werd (verlopen sessie, apparaat afgemeld …). */
@@ -186,6 +190,7 @@ export function WebVaultProvider({ children }: { children: ReactNode }) {
     const { masterKey, loginHash } = await deriveLogin(params, masterPassword);
     try {
       const device = browserDevice();
+      const deviceId = deviceIdentifier();
       const form: Record<string, string> = {
         grant_type: "password",
         username: email,
@@ -193,7 +198,7 @@ export function WebVaultProvider({ children }: { children: ReactNode }) {
         scope: "api offline_access",
         client_id: "web",
         deviceType: String(device.type),
-        deviceIdentifier: deviceIdentifier(),
+        deviceIdentifier: deviceId,
         deviceName: `VaultX-webkluis (${device.name})`,
       };
       const remembered = rememberedToken(email);
@@ -229,6 +234,7 @@ export function WebVaultProvider({ children }: { children: ReactNode }) {
       setSession({
         key,
         email,
+        deviceId,
         params,
         encUserKey,
         access: String(data.access_token),
@@ -339,6 +345,7 @@ export function WebVaultProvider({ children }: { children: ReactNode }) {
       value={{
         key: session?.key ?? null,
         email: session?.email ?? null,
+        deviceId: session?.deviceId ?? null,
         unlock,
         lock,
         lockReason,

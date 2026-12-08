@@ -418,13 +418,21 @@ goed. Zoals bij Bitwarden en Vaultwarden.
    **vingerafdrukzin** van vijf woorden.
 2. Je andere toestellen krijgen de vraag: de desktop-app en de extensie meteen (live sync), de gsm met
    een pushmelding (plugin *Pushmeldingen op gsm*) of bij het openen, de webkluis van VaultX bovenaan
-   *Mijn kluis* (backlog 195). Ze tonen het soort toestel, het IP-adres, het tijdstip en dezelfde
-   vingerafdrukzin.
+   *Mijn kluis* > *Items* (binnen 10 seconden). Ze tonen het soort toestel, het IP-adres, het tijdstip
+   en dezelfde vingerafdrukzin.
 3. Klopt de zin met die op het nieuwe toestel, dan keur je goed. Het goedkeurende toestel versleutelt
    je user key met de publieke sleutel van het nieuwe toestel; VaultX ziet hem nooit. Weigeren kan ook.
 4. Het nieuwe toestel opent je kluis meteen, zonder master password. Heb je op *Mijn kluis* een tweede
    stap ingesteld, dan vraagt het die nog (zoals Vaultwarden). *Mijn kluis* > *Apparaten* toont bij
    die app **via ander toestel**, de auditlog `vault.login` met `via: ander toestel`.
+
+**Goedkeuren in de webkluis van VaultX.** Is je kluis open in VaultX, dan staat een aanvraag als gele
+balk bovenaan *Items*: welk toestel, van welk IP-adres, wanneer, hoe lang ze nog geldt en de
+vingerafdrukzin. **Weigeren** werkt meteen. **Bevestigen** opent een venster dat nog eens de zin toont
+en je master password vraagt: de webkluis bewaart je user key enkel in een vorm die ze niet kan
+uitlezen, en leidt hem daarom opnieuw af (zoals bij noodtoegang). Je wachtwoord verlaat de browser
+niet; enkel de user key, versleuteld voor het nieuwe toestel, gaat naar VaultX. Het IP-adres is het
+adres dat VaultX van de aanvraag zag, hetzelfde als in de auditlog.
 
 **Regels**
 
