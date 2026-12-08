@@ -18,7 +18,7 @@ import {
   type ConfigFile,
 } from "./model";
 import { batches } from "./store";
-import { exportZip, planImport, readZip } from "./transfer";
+import { exportable, exportZip, planImport, readZip } from "./transfer";
 
 const file = (path: string, body = "", extra: Partial<ConfigFile> = {}): ConfigFile => ({
   v: 1,
@@ -225,6 +225,11 @@ describe("importeren en exporteren", () => {
     expect(modes["ops/scripts/backup.sh"]).toBe(0o100755);
     expect(modes["ops/nginx/a.conf"]).toBe(0o100644);
     expect(Object.keys(unzipSync(exportZip(files)))).toContain("anders/b.conf");
+    // Wat de auditlog telt (backlog 130): dezelfde bestanden als de zip, zonder mappen.
+    expect(exportable(files, "ops").filter((f) => f.kind !== "folder").map((f) => f.path)).toEqual([
+      "ops/nginx/a.conf",
+      "ops/scripts/backup.sh",
+    ]);
   });
 });
 

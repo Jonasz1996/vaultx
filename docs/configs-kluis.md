@@ -130,8 +130,14 @@ en tijdstippen.
 
 - Paden komen niet in de adresbalk (enkel het id van een bestand), dus ook niet in de logs van
   nginx of in de geschiedenis van je browser.
-- De auditlog krijgt `vault.config.create`, `.import` (met het aantal), `.trash`, `.restore` en
-  `.delete`, zonder pad of inhoud. Bewaren zelf staat niet in de auditlog.
+- De auditlog krijgt `vault.config.create`, `.import` (met het aantal, per pakje van hoogstens
+  200), `.trash`, `.restore` en `.delete`, zonder pad of inhoud. Bewaren zelf staat niet in de
+  auditlog.
+- **Exporteren en importeren** staan ook in de auditlog, met enkel aantallen: `vault.config.export`
+  (`count` bestanden, `scope` *alles* of *map*) en na een import `vault.config.import.done`
+  (`created`, `updated`, `unchanged`, `skipped`). Zo zie je wanneer iemand de hele Configs-kluis
+  exporteerde. Een export gebeurt helemaal in de browser; de browser meldt ze achteraf, zoals
+  Bitwarden een kluis-export meldt. Lukt dat melden niet, dan gaat de export gewoon door.
 - **Sync met media** neemt de configs mee in de versleutelde snapshot (de viewer op media toont
   ze onder *Configs*, om te kopiëren of te downloaden), `verify-backup` telt ze.
 - **Kluis leegmaken** (*Mijn kluis* > *Apps, apparaten en beveiliging*) wist ook alle configs.
@@ -146,6 +152,7 @@ Voor de webinterface (sessie of Authentik-token); de inhoud is altijd een EncStr
 | `GET /api/v1/me/configs/usage` | Aantal, totale grootte en de grenzen |
 | `POST /api/v1/me/configs` | Aanmaken: `{id, content}` (het id kiest de client) |
 | `POST /api/v1/me/configs/import` | Tot 200 tegelijk: `{files: [{id, content}]}` |
+| `POST /api/v1/me/configs/report` | Export of import melden voor de auditlog: `{event: "export", files, whole}` of `{event: "import", files, updated, unchanged, skipped}` (enkel aantallen) |
 | `PUT /api/v1/me/configs/{id}` | Bewaren: `{content, base_revision}`; 409 met `current` als iemand anders intussen bewaarde |
 | `POST /api/v1/me/configs/{id}/trash` en `/restore` | Prullenbak in en uit |
 | `DELETE /api/v1/me/configs/{id}` | Definitief, met alle versies |

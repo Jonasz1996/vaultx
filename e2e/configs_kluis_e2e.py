@@ -11,7 +11,8 @@
 7. Conflict: een ander toestel bewaart intussen; verschil bekijken en toch bewaren.
 8. Niet-bewaarde wijzigingen overleven vergrendelen (versleuteld in het tabblad).
 9. Prullenbak: bestand en map, terugzetten, leegmaken.
-10. PostgreSQL bevat geen klare tekst (geen paden, geen inhoud), de auditlog geen paden.
+10. PostgreSQL bevat geen klare tekst (geen paden, geen inhoud), de auditlog geen paden; export en
+    import staan erin met enkel aantallen.
 11. Plugin uit: menu weg, API 404.
 
     cd frontend && npm ci && npm run build && cd ..
@@ -545,12 +546,19 @@ def main() -> None:
             assert {
                 "vault.config.create",
                 "vault.config.import",
+                "vault.config.import.done",
+                "vault.config.export",
                 "vault.config.trash",
                 "vault.config.restore",
                 "vault.config.delete",
             } <= actions, actions
             for _, details in audit:
                 assert "nginx" not in details and "server/" not in details, details
+            # Backlog 130: export en import met enkel aantallen.
+            reported = [(a, json.loads(d)) for a, d in audit]
+            assert ("vault.config.export", {"count": 8, "scope": "alles"}) in reported, reported
+            done = {"created": 1, "updated": 1, "unchanged": 1, "skipped": 0}
+            assert ("vault.config.import.done", done) in reported, reported
             print(f"    {len(rows_db)} versleutelde blobs, {len(audit)} auditregels zonder paden")
 
             step("Plugin uit: menu weg en API 404, daarna weer aan")

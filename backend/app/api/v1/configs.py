@@ -16,6 +16,7 @@ from app.schemas.configs import (
     ConfigCreate,
     ConfigImport,
     ConfigOut,
+    ConfigTransferReport,
     ConfigUpdate,
     ConfigVersionOut,
 )
@@ -70,6 +71,19 @@ async def import_configs(
 ) -> list[ConfigOut]:
     _enabled(settings)
     return [ConfigOut.model_validate(f) for f in await ConfigsService(db).import_many(p, body.files)]
+
+
+@router.post(
+    "/report",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Een export of import melden voor de auditlog (enkel aantallen, geen paden of inhoud)",
+)
+async def report_transfer(
+    body: ConfigTransferReport, p: CurrentPrincipal, db: DbSession, settings: SettingsDep
+) -> Response:
+    _enabled(settings)
+    await ConfigsService(db).report(p, body)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.put(

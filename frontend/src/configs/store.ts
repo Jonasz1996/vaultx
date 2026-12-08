@@ -89,6 +89,23 @@ export function batches<T extends { content: string }>(items: T[], maxBytes = 90
   return out;
 }
 
+/** Wat de browser na een export of import meldt voor de auditlog: enkel aantallen (backlog 130). */
+export type TransferReport =
+  | { event: "export"; files: number; whole: boolean }
+  | { event: "import"; files: number; updated: number; unchanged: number; skipped: number };
+
+/**
+ * Melden voor de auditlog. Een fout hier houdt de export of import nooit tegen (zoals bij
+ * Bitwarden, dat een export ook achteraf meldt).
+ */
+export async function reportTransfer(report: TransferReport): Promise<void> {
+  try {
+    await api.post(`${BASE}/report`, report);
+  } catch {
+    /* de auditregel ontbreekt dan; de export of import zelf is al gebeurd */
+  }
+}
+
 export function useConfigsStore(key: UserKey) {
   const [files, setFiles] = useState<Map<string, ConfigFile> | null>(null);
   const [loadError, setLoadError] = useState<unknown>(null);

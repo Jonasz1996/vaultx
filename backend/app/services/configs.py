@@ -3,7 +3,8 @@
 De browser versleutelt elk bestand (en elke lege map) met de user key van de kluis; deze service
 bewaart enkel blobs, bewaakt revisies tegen elkaar overschrijven en houdt bij elke bewaring de
 vorige versie bij (bestanden worden bewust bewaard, niet tijdens het typen). In de auditlog komen
-aanmaken, importeren, prullenbak, terugzetten en verwijderen, nooit een pad of inhoud.
+aanmaken, importeren, prullenbak, terugzetten en verwijderen, en de export en import zoals de
+browser ze meldt (enkel aantallen), nooit een pad of inhoud.
 """
 
 from __future__ import annotations
@@ -18,7 +19,7 @@ from app.core.errors import ConflictError, NotFoundError
 from app.models import VaultAccount, VaultConfigFile, VaultConfigVersion
 from app.repositories import VaultAccountRepository
 from app.repositories.configs import VaultConfigFileRepository, VaultConfigVersionRepository
-from app.schemas.configs import ConfigContent, ConfigCreate
+from app.schemas.configs import ConfigContent, ConfigCreate, ConfigTransferReport
 from app.services.audit import AuditService
 from app.services.principal import Principal
 
@@ -100,6 +101,25 @@ class ConfigsService:
         await self._record(p, "vault.config.import", None, count=len(files))
         await self.db.commit()
         return files
+
+    async def report(self, p: Principal, r: ConfigTransferReport) -> None:
+        """Een export of een hele import, zoals de browser die meldt: enkel de aantallen."""
+        await self._account(p)
+        if r.event == "export":
+            await self._record(
+                p, "vault.config.export", None, count=r.files, scope="alles" if r.whole else "map"
+            )
+        else:
+            await self._record(
+                p,
+                "vault.config.import.done",
+                None,
+                created=r.files,
+                updated=r.updated,
+                unchanged=r.unchanged,
+                skipped=r.skipped,
+            )
+        await self.db.commit()
 
     async def update(
         self, p: Principal, file_id: UUID, data: ConfigContent, base_revision: int
