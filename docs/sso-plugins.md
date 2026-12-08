@@ -32,15 +32,46 @@ De tweede: **Home Assistant: knop Inloggen met Authentik (sso_login)**, de custo
    toestel binnenkomt. Is het toestel gekoppeld aan een app op de SSO-migratiepagina, dan moet
    daar het break-glass account getest zijn.
 5. VaultX kopieert de plugin naar `/root/vaultx-sso/<plugin>/`, draait
-   `sh vaultx-install.sh install` (controleert elk PHP-bestand met `php -l`, plaatst de bestanden,
-   maakt `/usr/local/etc/authentik-sso.json` enkel aan als die er nog niet is) en controleert:
+   `sh vaultx-install.sh install` (controleert elk bestand tegen `SHA256SUMS` en elk PHP-bestand
+   met `php -l`, plaatst de bestanden, maakt `/usr/local/etc/authentik-sso.json` enkel aan als die
+   er nog niet is, en schrijft de hash van de bundel in `/usr/local/etc/authentik-sso.sha256`) en
+   controleert:
    - staat het gewone loginformulier er nog? Zo niet, dan haalt VaultX de plugin meteen weer weg
      (status *fout*, "teruggedraaid");
    - stuurt `/authentik-sso/login.php` door naar Authentik? Zo niet, dan blijft de plugin staan
      (de gewone login werkt) en zie je wat er mis is, meestal de provider in Authentik.
 
 Het logboek van de laatste uitrol staat bij *Logboek*; de audit bewaart wie wat uitrolde
-(`sso_plugin.install`, `sso_plugin.uninstall`, `sso_plugin.host_key_confirmed`).
+(`sso_plugin.install`, `sso_plugin.uninstall`, `sso_plugin.host_key_confirmed`), met de hash van
+de bundel (zie hieronder).
+
+## Welke bundel staat er op een toestel? (SHA-256)
+
+Elke bundel heeft één hash: de **SHA-256 van `SHA256SUMS`**, het bestand in de bundel met de
+SHA-256 van elk ander bestand (`plugin.json`, `vaultx-install.sh`, `files/…`; niet `config.json`,
+dat per toestel verschilt). Die hash is dezelfde voor elk toestel en hangt niet af van tar of gzip.
+Je ziet hem:
+
+- in het **register**: *bundel* met de eerste 12 tekens van de hash (de hele hash als tooltip) en in
+  `GET /api/v1/sso-plugins` (`bundle_sha256`);
+- bij elk **toestel**, kolom *Versie*: de bundel die VaultX er het laatst uitrolde
+  (`installed_sha256`), met een pijl naar de nieuwe als ze verschillen. *bundel onbekend* = uitgerold
+  of geregistreerd vóór VaultX de hash bijhield: rol opnieuw uit om hem te kennen;
+- in de **audit** van elke uitrol: `bundle_sha256` (wat VaultX stuurde) en `installed_sha256` (wat
+  er daarna op het toestel staat, leeg na verwijderen);
+- **op het toestel**: `sh /root/vaultx-sso/opnsense-authentik/vaultx-install.sh status` toont
+  `"sha256"`, en `sha256sum /root/vaultx-sso/opnsense-authentik/SHA256SUMS` (FreeBSD:
+  `sha256 -q …`) geeft dezelfde hash.
+
+Zelfde versie maar een andere hash (de installer werd aangepast zonder nieuwe versie) zet het
+toestel ook op *verouderd*.
+
+**Gepind in `plugin.json`.** `plugin.json` bevat onder `"sha256"` de hash van elk ander bestand van
+de plugin. Wijkt een bestand af (bv. code van VaultX die op een node met de hand werd aangepast),
+dan toont het register welk bestand, en rolt VaultX niets uit en geeft het de bundel niet (422).
+Verwijderen van een toestel blijft kunnen: dat gebruikt de installer die er al staat. De installer
+zelf weigert ook een bundel waarvan een bestand niet klopt met `SHA256SUMS` (exit 3, er verandert
+niets), dus ook bij een uitrol met de hand of door ClusterForge.
 
 ## Het SSH-wachtwoord of de private key
 
@@ -54,7 +85,8 @@ OpenSSH-sleutels hebben `bcrypt` nodig (zit in `requirements.txt` via `asyncssh[
 ## Bundel voor ClusterForge of met de hand
 
 Dezelfde bestanden die VaultX via SSH uitrolt, als tar.gz (vaste tijdstempels: dezelfde versie
-geeft dezelfde bytes, de SHA-256 staat in `X-VaultX-Bundle-SHA256`):
+geeft dezelfde bytes). De SHA-256 van de download staat in `X-VaultX-Bundle-SHA256`, de hash van de
+bundel (zie hierboven, dezelfde voor elk toestel) in `X-VaultX-Plugin-SHA256`:
 
 ```
 curl -fsS -H "Authorization: Bearer vxk_..." -OJ https://<vaultx>/api/v1/sso-plugins/opnsense-authentik/bundle
@@ -73,8 +105,9 @@ VAULTX_URL=https://<vaultx> VAULTX_API_KEY=vxk_... sh sso-plugin-install.sh <doe
 ```
 
 Het script haalt de bundel van dat toestel, weigert bij een andere hash of bestanden buiten de
-pluginmap, pakt uit in `/root/vaultx-sso/` en draait `vaultx-install.sh` (`install`, `status` of
-`uninstall`). De API-sleutel gaat via een tijdelijk bestand naar curl, niet via de proceslijst.
+pluginmap, vervangt `/root/vaultx-sso/<plugin>/` en draait `vaultx-install.sh` (`install`, `status`
+of `uninstall`). Met `VAULTX_PLUGIN_SHA256=<hash van de bundel>` (uit het register) pin je de
+bundel zelf: een andere bundel wordt dan niet uitgerold. De API-sleutel gaat via een tijdelijk bestand naar curl, niet via de proceslijst.
 Een test (`test_clusterforge_style_install_from_bundle`) installeert zo, met dezelfde afspraken
 als de SSH-uitrol: bestaande config blijft, *uninstall* laat de config staan.
 
@@ -84,7 +117,7 @@ als de SSH-uitrol: bestaande config blijft, *uninstall* laat de config staan.
 |---|---|
 | nog niet uitgerold | toegevoegd, nog nooit geïnstalleerd |
 | geïnstalleerd | de versie uit het register staat erop en de knop stuurt door naar Authentik |
-| verouderd | er staat een oudere versie op dan in het register: *Bijwerken…* |
+| verouderd | er staat een oudere versie (of een andere bundel van dezelfde versie) op dan in het register: *Bijwerken…* |
 | fout | installatie, SSH of controle mislukt (zie de foutmelding en het logboek) |
 | verwijderd | van het toestel gehaald; de config blijft staan voor een volgende keer |
 
@@ -118,8 +151,10 @@ Een plugin is een map in `backend/app/sso_plugins/<key>/` met:
 - `vaultx-install.sh`: `install`, `status` (één regel JSON) en `uninstall`, zonder interactie;
 - `files/`: wat er op het toestel komt.
 
-Een nieuwe versie = de bestanden vervangen en `version` ophogen; elk toestel met een oudere versie
-staat dan op *verouderd*.
+Een nieuwe versie = de bestanden vervangen, `version` ophogen en de pinnen bijwerken met
+`python -m app.cli sso-plugin-pins --write` (zonder `--write` controleert het enkel; de test
+`test_plugin_json_pins_every_file` faalt zolang een pin niet klopt). Elk toestel met een oudere
+versie staat dan op *verouderd*.
 
 Rolt iemand anders de plugin uit (zoals ClusterForge voor Home Assistant), dan volstaat `plugin.json`
 met `"deploy": "extern"`, een `deploy_note`, eventueel `"domain_only": true`, de `redirect_path`

@@ -22,6 +22,10 @@ interface PluginDef {
   deploy_note: string | null;
   domain_only: boolean;
   defaults: { client_id: string; required_group: string };
+  // SHA-256 van SHA256SUMS: dezelfde hash als in de audit en op het toestel (null = uitrol buiten VaultX).
+  bundle_sha256: string | null;
+  // Bestanden die afwijken van de pinnen in plugin.json; niet leeg = VaultX rolt niets uit.
+  integrity: string[];
 }
 
 interface AuthentikHint {
@@ -53,7 +57,9 @@ interface Target {
     resolve?: string[];
   };
   installed_version: string | null;
+  installed_sha256: string | null;
   available_version: string | null;
+  available_sha256: string | null;
   status: "nieuw" | "geinstalleerd" | "verouderd" | "fout" | "verwijderd";
   last_action_at: string | null;
   last_checked_at: string | null;
@@ -125,6 +131,17 @@ export function SsoPluginsPage() {
                   <a href={`/api/v1/sso-plugins/${encodeURIComponent(p.key)}/bundle`} download>
                     Bundel downloaden (tar.gz)
                   </a>
+                  {p.bundle_sha256 && (
+                    <>
+                      {" "}
+                      · bundel <Sha value={p.bundle_sha256} />
+                    </>
+                  )}
+                </p>
+              )}
+              {p.integrity.length > 0 && (
+                <p className="small save-error" role="alert">
+                  De bestanden kloppen niet met plugin.json ({p.integrity.join("; ")}). VaultX rolt deze bundel niet uit.
                 </p>
               )}
             </li>
@@ -271,6 +288,23 @@ function TargetRow({
       <td className="small">
         {t.installed_version ?? "—"}
         {t.status === "verouderd" && <span className="muted"> → {t.available_version}</span>}
+        {!extern && installed && (
+          <div className="muted">
+            {t.installed_sha256 ? (
+              <>
+                bundel <Sha value={t.installed_sha256} />
+                {t.available_sha256 && t.available_sha256 !== t.installed_sha256 && (
+                  <>
+                    {" "}
+                    → <Sha value={t.available_sha256} />
+                  </>
+                )}
+              </>
+            ) : (
+              "bundel onbekend"
+            )}
+          </div>
+        )}
       </td>
       <td className="small muted">{formatDate(t.last_checked_at ?? t.last_action_at)}</td>
       <td>
@@ -307,6 +341,15 @@ function TargetRow({
         {(check.error || remove.error) && <ErrorBox error={check.error ?? remove.error} />}
       </td>
     </tr>
+  );
+}
+
+/** Korte SHA-256 (12 tekens) met de volledige hash als tooltip, zoals git een commit toont. */
+function Sha({ value }: { value: string }) {
+  return (
+    <code className="mono" title={`sha256 ${value}`}>
+      {value.slice(0, 12)}
+    </code>
   );
 }
 

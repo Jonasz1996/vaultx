@@ -12,6 +12,9 @@
 #
 # Zonder netwerk (tests, offline): VAULTX_BUNDLE_FILE=<tar.gz> en VAULTX_BUNDLE_SHA256=<hash>.
 # VAULTX_SSO_DIR verandert de map (standaard /root/vaultx-sso).
+# VAULTX_PLUGIN_SHA256=<hash> pint de bundel zelf (SHA-256 van SHA256SUMS, zoals in het register van
+# VaultX en in X-VaultX-Plugin-SHA256): een andere bundel wordt dan niet uitgerold. De installer
+# controleert daarna elk bestand tegen SHA256SUMS.
 set -eu
 TARGET=${1:?gebruik: sh sso-plugin-install.sh <doel-id> [install|status|uninstall]}
 ACTION=${2:-install}
@@ -33,6 +36,7 @@ else
     printf 'header = "Authorization: Bearer %s"\n' "$VAULTX_API_KEY" > "$TMP/curl.cfg"
     curl -fsS -K "$TMP/curl.cfg" -D "$TMP/headers" -o "$TMP/bundle.tar.gz" \
         "${VAULTX_URL%/}/api/v1/sso-plugins/targets/$TARGET/bundle"
+    rm -f "$TMP/curl.cfg" # de sleutel niet langer dan nodig op schijf
     EXPECT=$(tr -d '\r' < "$TMP/headers" | sed -n 's/^[Xx]-[Vv][Aa][Uu][Ll][Tt][Xx]-[Bb][Uu][Nn][Dd][Ll][Ee]-[Ss][Hh][Aa]256: *//p' | head -n 1)
 fi
 if command -v sha256sum >/dev/null 2>&1; then
@@ -55,7 +59,28 @@ if tar -tzf "$TMP/bundle.tar.gz" | grep -v "^$KEY/" | grep -q .; then
     exit 1
 fi
 umask 077
+mkdir -p "$TMP/x"
+tar -xzf "$TMP/bundle.tar.gz" -C "$TMP/x"
+if [ -f "$TMP/x/$KEY/SHA256SUMS" ]; then
+    if command -v sha256sum >/dev/null 2>&1; then
+        PLUGIN=$(sha256sum "$TMP/x/$KEY/SHA256SUMS" | cut -d' ' -f1)
+    else
+        PLUGIN=$(sha256 -q "$TMP/x/$KEY/SHA256SUMS")
+    fi
+else
+    PLUGIN=""
+fi
+if [ -n "${VAULTX_PLUGIN_SHA256:-}" ] && [ "$PLUGIN" != "$VAULTX_PLUGIN_SHA256" ]; then
+    echo "andere bundel dan gepind (verwacht $VAULTX_PLUGIN_SHA256, gekregen ${PLUGIN:-geen SHA256SUMS}): niets uitgerold" >&2
+    exit 1
+fi
+echo "bundel $KEY sha256 ${PLUGIN:-onbekend}" >&2
+# De vorige bundel vervangen (geen oude bestanden laten staan), pas daarna de installer.
 mkdir -p "$DEST"
-tar -xzf "$TMP/bundle.tar.gz" -C "$DEST"
+rm -rf "$DEST/$KEY.nieuw"
+cp -R "$TMP/x/$KEY" "$DEST/$KEY.nieuw"
+rm -rf "$DEST/$KEY"
+mv "$DEST/$KEY.nieuw" "$DEST/$KEY"
 cd "$DEST/$KEY"
-exec sh ./vaultx-install.sh "$ACTION"
+# Geen exec: dan ruimt de trap $TMP op (ook als de installer faalt, door set -e).
+sh ./vaultx-install.sh "$ACTION"

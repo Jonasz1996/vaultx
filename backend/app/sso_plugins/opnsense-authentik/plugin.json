@@ -19,5 +19,12 @@
     "grant_types": ["authorization_code"],
     "scopes": ["openid", "profile", "email"],
     "group": "firewall-admins"
+  },
+  "sha256": {
+    "files/AuthentikOIDC.php": "24741e7f2c568fcf6422b4c5a186e424152e57e637a9634a8901ebba49627fe5",
+    "files/authentik_sso.inc": "93a130bf96e1cf61a47f42807f437eed337abb69217bf192b31489741ce78d97",
+    "files/callback.php": "4327b5ee6ac4061c69e3e21e279f9904f8213c21d268101faff6b28d3dedf344",
+    "files/login.php": "f6abcf34ca80d343120d3a13e6d898f59ec09f7864513a4285f89e25eb04554a",
+    "vaultx-install.sh": "41416886358bbef02915d03788606d1ff79b32a0f6141d5ce0f036c11b5a1a3c"
   }
 }

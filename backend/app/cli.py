@@ -914,7 +914,31 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("ntfy-test", help="Testmelding naar ntfy vanaf deze node (plugin ntfy, docs/ntfy.md)")
     pd = sub.add_parser("plugins-docs", help="Tabel met plugins voor docs/plugins.md (uit app/plugins.py)")
     pd.add_argument("--write", action="store_true", help="docs/plugins.md meteen bijwerken")
+    spp = sub.add_parser(
+        "sso-plugin-pins",
+        help="SSO-plugins: kloppen de bestanden met de SHA-256 in plugin.json? Toont de hash van elke bundel",
+    )
+    spp.add_argument("--write", action="store_true", help="De SHA-256 van elk bestand in plugin.json zetten")
     args = parser.parse_args(argv)
+
+    if args.command == "sso-plugin-pins":
+        from app.services import sso_plugins as ssop
+
+        if args.write:
+            for plugin in ssop.registry().values():
+                if not ssop.is_extern(plugin) and ssop.write_pins(plugin):
+                    print(f"Bijgewerkt: {plugin.dir / 'plugin.json'}")
+            ssop.registry.cache_clear()
+        bad = 0
+        for plugin in ssop.registry().values():
+            if ssop.is_extern(plugin):
+                print(f"{plugin.key} {plugin.version}: uitrol buiten VaultX, geen bundel")
+                continue
+            problems = ssop.integrity(plugin)
+            bad += bool(problems)
+            state = "; ".join(problems) if problems else "in orde"
+            print(f"{plugin.key} {plugin.version}: {state}, bundel sha256 {ssop.bundle_sha256(plugin)}")
+        return 1 if bad else 0
 
     if args.command == "plugins-docs":
         from pathlib import Path

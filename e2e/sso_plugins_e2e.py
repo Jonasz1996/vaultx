@@ -292,6 +292,12 @@ def main() -> None:
             assert not any(PASSPHRASE in c or secret_line in c for c in box.commands)
             page.keyboard.press("Escape")
             expect(row).to_contain_text("geïnstalleerd")
+            # Backlog 109: de hash van de bundel op het toestel staat bij het toestel en in het register.
+            sha = (box.fs / "usr/local/etc/authentik-sso.sha256").read_text().strip()
+            assert len(sha) == 64, sha
+            expect(row).to_contain_text(f"bundel {sha[:12]}")
+            register = page.locator(".plugin-row").filter(has_text="OPNsense")
+            expect(register).to_contain_text(f"bundel {sha[:12]}")
 
             step("Controleren: SSO-knop kapot, daarna weer goed")
             box.sso_ok = False
