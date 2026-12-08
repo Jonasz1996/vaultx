@@ -130,8 +130,8 @@ Alles gebeurt in de browser: de server ziet ook de taken enkel versleuteld.
 
 ## Dataview-lite
 
-Met de plugin *Dataview-lite* (*Instellingen > Plugins*, standaard aan) toont VaultX
-```` ```dataview ````-blokken uit Obsidian, alleen-lezen:
+Met de plugin *Dataview-lite* (*Instellingen > Plugins*, standaard aan) toont VaultX de
+blokken ```` ```dataview ```` uit Obsidian, alleen-lezen:
 
 ```
 TABLE status AS "Stand", prioriteit
