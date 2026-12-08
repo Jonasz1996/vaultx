@@ -4,6 +4,7 @@ import {
   buildTree,
   cleanPath,
   diffHunks,
+  fileSwitcherItems,
   fillTemplate,
   fromTemplatePath,
   indentUnit,
@@ -323,5 +324,43 @@ describe("templates (backlog 139)", () => {
     expect(fromTemplatePath("Templates/template")).toBe("nieuw");
     // Jinja blijft Jinja: dat vult VaultX standaard niet in.
     expect(fromTemplatePath("roles/web/templates/nginx.conf.j2")).toBe("roles/web/nginx.conf.j2");
+  });
+});
+
+describe("fileSwitcherItems (backlog 144)", () => {
+  const file = (id: string, path: string, updated: string, extra: Partial<ConfigFile> = {}): ConfigFile => ({
+    v: 1,
+    id,
+    kind: "file",
+    path,
+    lang: "",
+    body: "",
+    revision: 1,
+    created_at: updated,
+    updated_at: updated,
+    deleted_at: null,
+    ...extra,
+  });
+  const files = [
+    file("a", "nginx/sites/vaultx.conf", "2026-12-01T10:00:00Z"),
+    file("b", "server/.env", "2026-12-03T10:00:00Z"),
+    file("c", "scripts/backup.sh", "2026-12-02T10:00:00Z"),
+    file("d", "oud.txt", "2026-12-04T10:00:00Z", { deleted_at: "2026-12-05T10:00:00Z" }),
+    file("e", "leeg", "2026-12-06T10:00:00Z", { kind: "folder" }),
+  ];
+
+  it("zonder zoekterm: recent eerst, dan laatst gewijzigd, zonder het open bestand", () => {
+    const out = fileSwitcherItems(files, "", ["c", "a"], "a");
+    // a is open, d staat in de prullenbak, e is een map.
+    expect(out.map((x) => [x.file.id, x.recent])).toEqual([
+      ["c", true],
+      ["b", false],
+    ]);
+  });
+
+  it("met zoekterm: op naam of pad, ook het open bestand", () => {
+    expect(fileSwitcherItems(files, "vaultx", [], "a").map((x) => x.file.id)).toEqual(["a"]);
+    expect(fileSwitcherItems(files, "sites", [], null).map((x) => x.file.id)).toEqual(["a"]);
+    expect(fileSwitcherItems(files, "zzz", ["a"], null)).toEqual([]);
   });
 });

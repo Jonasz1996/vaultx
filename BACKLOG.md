@@ -37,7 +37,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
      toegankelijkheidscontrole van de snelkiezer.
 143. [x] (#264) **Docs ClusterForge**: de preflight toont *Bij de update* pas vanaf de update ná #248 (hij draait
      de geïnstalleerde code); uitleg en voorbeeld in `docs/clusterforge.md`.
-144. [ ] **Configs-kluis: snelkiezer (Ctrl+O)** met de recent geopende bestanden eerst, zoals in
+144. [x] (#265) **Configs-kluis: snelkiezer (Ctrl+O)** met de recent geopende bestanden eerst, zoals in
      Notities.
 
 ## Ronde 13 (8/12, zelf opgesteld na ronde 11 en 12: bugfixes, media, ClusterForge; nieuwe functies als plugin)

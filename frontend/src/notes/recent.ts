@@ -1,29 +1,19 @@
 // Recent geopende notities, per toestel (backlog 131): de snelkiezer (Ctrl+O) toont ze eerst, zoals
-// de snelkiezer van Obsidian. Enkel de id's in localStorage, nooit titels of inhoud (die zijn
-// end-to-end versleuteld); een id die hier niet (meer) bestaat, valt vanzelf weg.
+// de snelkiezer van Obsidian. Enkel de id's in localStorage (zie ../recent), nooit titels of inhoud.
+import { RECENT_MAX, recentStore } from "../recent";
 import { fuzzyScore, notePath, type Note } from "./model";
 
-const KEY = "vaultx.notes.recent";
-export const RECENT_MAX = 30;
+export { RECENT_MAX };
+
+const store = recentStore("vaultx.notes.recent");
 
 export function loadRecent(): string[] {
-  try {
-    const v: unknown = JSON.parse(localStorage.getItem(KEY) ?? "[]");
-    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string").slice(0, RECENT_MAX) : [];
-  } catch {
-    return [];
-  }
+  return store.load();
 }
 
 /** Deze notitie bovenaan de lijst (en bewaard op dit toestel). */
 export function pushRecent(id: string, list: string[] = loadRecent()): string[] {
-  const next = [id, ...list.filter((x) => x !== id)].slice(0, RECENT_MAX);
-  try {
-    localStorage.setItem(KEY, JSON.stringify(next));
-  } catch {
-    /* geen opslag beschikbaar: enkel voor deze sessie */
-  }
-  return next;
+  return store.push(id, list);
 }
 
 export interface SwitcherItem {

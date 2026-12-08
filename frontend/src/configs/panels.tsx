@@ -1,7 +1,8 @@
 // Configs-kluis (backlog 122): de onderdelen van de pagina Configs (pages/Configs.tsx): de boom,
 // een bestand bekijken en bewerken, een map, de prullenbak en de vensters (pad, versies, import).
 
-import { memo, useEffect, useMemo, useRef, useState, type DragEvent, type FormEvent, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type FormEvent, type ReactNode } from "react";
+import { QuickPicker, type PickerOption } from "../components/QuickPicker";
 import { Empty, ErrorBox, Loading, Modal } from "../components/ui";
 import { formatDate, relative } from "../format";
 import { CodeEditor, CodeView, DiffView } from "./code";
@@ -12,6 +13,7 @@ import {
   cleanPath,
   dirName,
   docOf,
+  fileSwitcherItems,
   fillTemplate,
   isJinja,
   isTemplate,
@@ -805,6 +807,54 @@ export function VersionsDialog({
         </div>
       )}
     </Modal>
+  );
+}
+
+/** Snelkiezer (Ctrl+O, backlog 144): een bestand openen op naam of pad, recent geopend eerst. */
+export function FileSwitcher({
+  open,
+  files,
+  recent,
+  currentId,
+  onOpen,
+  onClose,
+}: {
+  open: boolean;
+  files: ConfigFile[];
+  /** Recent geopende id's (op dit toestel), nieuwste eerst. */
+  recent: string[];
+  currentId: string | null;
+  onOpen: (id: string) => void;
+  onClose: () => void;
+}) {
+  const options = useCallback(
+    (q: string): PickerOption[] =>
+      fileSwitcherItems(files, q, recent, currentId).map(({ file, recent: r }) => ({
+        key: file.id,
+        label: baseName(file.path),
+        hint: [dirName(file.path), r ? "recent geopend" : ""].filter(Boolean).join(" · ") || undefined,
+      })),
+    [files, recent, currentId],
+  );
+  return (
+    <QuickPicker
+      title="Bestand openen"
+      open={open}
+      inputLabel="Bestand zoeken op naam of pad"
+      listLabel="Bestanden"
+      placeholder="Typ een naam of pad… (Enter opent)"
+      options={options}
+      empty={(q) =>
+        q.trim()
+          ? "Geen bestand gevonden."
+          : files.some((f) => f.kind === "file" && !f.deleted_at)
+            ? "Geen andere bestanden."
+            : "Nog geen bestanden."
+      }
+      footer="Sneltoets: Ctrl+O (⌘ op Mac). Recent geopende bestanden (op dit toestel) staan bovenaan; Ctrl+K zoekt ook in de inhoud."
+      onPick={(o) => onOpen(o.key)}
+      onClose={onClose}
+    />
   );
 }
 

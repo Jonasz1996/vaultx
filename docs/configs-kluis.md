@@ -75,6 +75,12 @@ Het zoekveld (of **Ctrl+K**) zoekt in de namen en de inhoud van alle bestanden, 
 tussen hoofd- en kleine letters. Per bestand zie je tot vijf regels met hun regelnummer; een klik
 opent het bestand op die regel en markeert ze. Een klik op een regelnummer markeert die regel.
 
+**Snelkiezer (Ctrl+O**, of ⋯ > *Bestand openen…*): typ een stuk van de naam of het pad en druk
+Enter. Zonder zoekterm staan de recent geopende bestanden bovenaan (op dit toestel, nieuwste eerst,
+het open bestand niet: Ctrl+O en Enter springt terug naar het vorige), daarna de rest, laatst
+gewijzigd eerst. De browser bewaart daarvoor enkel de id's van de laatste 30 (localStorage
+`vaultx.configs.recent`), nooit paden of inhoud. Pijltjes kiezen; een schermlezer leest de keuze voor.
+
 ## Versies
 
 Elke bewaring houdt de vorige versie bij, de laatste **50** per bestand; ook hernoemen en verplaatsen
