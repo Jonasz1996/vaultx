@@ -813,3 +813,12 @@ textarea.mono { width: 100%; box-sizing: border-box; }
   .code-view, .code-editor { min-height: 50vh; }
   .configs-history { grid-template-columns: 1fr; }
 }
+
+.media-verify-findings {
+  list-style: none;
+  padding-left: 0;
+  margin: 0.25rem 0 0.5rem;
+}
+.media-verify-findings li {
+  margin: 0.15rem 0;
+}

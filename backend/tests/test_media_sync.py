@@ -343,6 +343,45 @@ async def test_media_verify_opens_snapshot_and_reports_everywhere(admin, make_cl
     assert "vaultx_media_sync_verify_ok 0" in m
 
 
+async def test_verify_button_checks_latest_snapshot(admin, make_client, media):
+    """Backlog 125: *Nu controleren* in Integraties doet wat media-verify doet; de status toont het."""
+    c = await make_client()
+    status = (await admin.get("/api/v1/media-sync/status")).json()
+    assert status["health"]["last_verify_at"] is None
+    # Nog niets op media: een leesbare fout in de controle zelf, geen 500.
+    r = await admin.post_json("/api/v1/media-sync/verify", {})
+    assert r.status_code == 200, r.text
+    assert r.json()["status"] == "fail"
+    assert (await admin.get("/api/v1/media-sync/status")).json()["health"]["last_verify_level"] == "fail"
+
+    account = await enroll(c, "knop")
+    headers = await bearer(c, account)
+    r = await c.post("/api/ciphers", json=login_item(account, "Grafana", "admin", "x"), headers=headers)
+    assert r.status_code == 200, r.text
+    assert (await admin.post_json("/api/v1/media-sync/push", {})).status_code == 200
+    r = await admin.post_json("/api/v1/media-sync/verify", {})
+    assert r.status_code == 200, r.text
+    report = r.json()
+    assert report["status"] in ("ok", "warn"), report
+    messages = [f["message"] for f in report["findings"]]
+    assert any("Geopend met de wachtzin" in m for m in messages), messages
+    assert any("items 1 (live 1)" in m for m in messages), messages
+    health = (await admin.get("/api/v1/media-sync/status")).json()["health"]
+    assert health["last_verify_level"] in ("ok", "warn") and health["last_verify_at"], health
+
+    # Enkel een instantiebeheerder; niet ingesteld = 422.
+    r = await c.post("/api/v1/media-sync/verify", json={}, headers=c.mutating_headers())
+    assert r.status_code == 403
+    r = await admin.request(
+        "PUT",
+        "/api/v1/integrations",
+        json={"values": {}, "clear": ["media_sync_url", "media_sync_token", "media_sync_passphrase"]},
+        headers=admin.mutating_headers(),
+    )
+    assert r.status_code == 200, r.text
+    assert (await admin.post_json("/api/v1/media-sync/verify", {})).status_code == 422
+
+
 async def test_snapshot_size_is_watched_and_5000_items_stay_fast(admin, make_client, media, monkeypatch):
     """Backlog 92: grootte in health, metrics en doctor; 5000 items in een snapshot blijft snel."""
     import time
