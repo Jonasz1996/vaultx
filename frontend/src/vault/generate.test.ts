@@ -19,8 +19,9 @@ describe("wachtzin", () => {
   });
 
   it("woorden uit de lijst met scheidingsteken, hoofdletter en één cijfer", () => {
-    const p = generatePassphrase({ words: 5, separator: "-", capitalize: true, number: true });
-    const parts = p.split("-");
+    // Niet "-": de EFF-lijst heeft vier woorden met een koppelteken (felt-tip, t-shirt, yo-yo, drop-down).
+    const p = generatePassphrase({ words: 5, separator: "_", capitalize: true, number: true });
+    const parts = p.split("_");
     expect(parts).toHaveLength(5);
     expect(parts.every((w) => /^[A-Z]/.test(w))).toBe(true);
     expect(p.match(/\d/g)).toHaveLength(1);

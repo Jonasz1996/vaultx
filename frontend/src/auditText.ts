@@ -431,6 +431,7 @@ const ACTIONS: Record<string, Phrase> = {
   "app_login.config_viewed": "Instellingen voor automatisch aanmelden bekijken",
   "app_login.remove": "Automatisch aanmelden weghalen",
   "authentik_events.view": "Authentik-gebeurtenissen bekijken",
+  "authentik_mfa.view": "Overzicht tweede factor in Authentik bekijken",
   "authentik_group.view": "Authentik-groep van een team bekijken",
   "authentik_group.create": (d) => sum("Authentik-groep aanmaken", str(d.group)),
   "authentik_group.sync": (d) =>
@@ -456,6 +457,7 @@ const ACTIONS: Record<string, Phrase> = {
   "sso_migration.status": "Status van een SSO-migratie wijzigen",
   "sso_migration.target": "Doel van een SSO-migratie kiezen",
   "sso_migration.view": "SSO-migratie bekijken",
+  "sso_cleanup.view": "Opruimlijst voor Authentik bekijken",
   "sso_migration.preview": "Voorbeeld van een SSO-migratie bekijken",
   "sso_migration.rollback_preview": "Voorbeeld van het terugdraaien van een SSO-migratie bekijken",
   "sso_migration.breakglass": "Break-glass-item maken",
