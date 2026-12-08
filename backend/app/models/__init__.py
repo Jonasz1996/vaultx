@@ -31,6 +31,7 @@ from app.models.notes import VaultNote, VaultNoteFile, VaultNoteVersion
 from app.models.ntfy import NtfyOutbox, NtfyState
 from app.models.organization import Organization, Team
 from app.models.plugin import PluginState
+from app.models.release import VaultxRelease, VaultxReleaseSeen
 from app.models.session import OidcLogoutToken, UserSession
 from app.models.sso_beheer import SsoAppSetting, SsoAutofillAccount
 from app.models.sso_migration import SsoMethod, SsoMigration, SsoStatus
@@ -70,6 +71,8 @@ __all__ = [
     "NtfyOutbox",
     "NtfyState",
     "VaultxNode",
+    "VaultxRelease",
+    "VaultxReleaseSeen",
     "PluginState",
     "IntegrationSetting",
     "VaultAppMark",

@@ -8,6 +8,7 @@ import { AuthentikEventsCard } from "../components/authentikEvents";
 import { StatusBadge } from "../components/catalog";
 import { Card, Empty, ErrorBox, Loading, PageHeader, Stat } from "../components/ui";
 import { formatDate, roleLabels, userLabel } from "../format";
+import { ReleaseNotice } from "./systemReleases";
 
 export function DashboardPage() {
   const { data: me } = useMe();
@@ -17,6 +18,7 @@ export function DashboardPage() {
   });
   const npmOn = usePluginOn("npm");
   const authentikOn = usePluginOn("authentik");
+  const systemOn = usePluginOn("systeemstatus");
   const catalog = useQuery({
     queryKey: ["catalog", "", ""],
     queryFn: () => api.get<Application[]>("/api/v1/catalog"),
@@ -52,6 +54,7 @@ export function DashboardPage() {
           <Stat label="Applicaties" value={apps.length} hint={`${protectedCount} via Authentik`} />
         </div>
       )}
+      {me?.is_admin && systemOn && <ReleaseNotice />}
       {data.warnings.length > 0 && (
         <div className="warn-box">
           {data.warnings.map((w) => (

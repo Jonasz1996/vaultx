@@ -40,7 +40,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
      passkeys en bijlagen gaan niet mee (met een melding), de wachtwoordgeschiedenis ook niet.
 182. [x] **Webkluis: geschiedenis van de generator** (#306), zoals Bitwarden: de laatste 100 gemaakte wachtwoorden
      en zinnen, versleuteld met je user key en enkel in deze browser, met kopiëren en *Wissen*.
-183. [ ] **Na een update: "Nieuw in deze versie"** op Systeemstatus en een melding op het dashboard voor
+183. [x] **Na een update: "Nieuw in deze versie"** (#307) op Systeemstatus en een melding op het dashboard voor
      beheerders: de rijen uit `CHANGELOG.md` sinds de vorige versie die deze VaultX draaide, met *Bij de
      update* en *Gezien*. Zo zie je na een update via ClusterForge wat er nieuw is en wat je kan testen.
 184. [ ] **Systeemstatus: is er een nieuwere VaultX?** (plugin `updates`): de commit op `main` van GitHub,

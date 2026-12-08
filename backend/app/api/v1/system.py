@@ -5,6 +5,9 @@ maar antwoordt altijd 200 (de pagina toont ook een rapport met fouten) en hangt 
 plugin Dashboard-API. ``GET /system/nodes`` geeft de tabel van ``vaultx_nodes``: welke node welke
 commit draait en wanneer hij zich laatst meldde.
 
+``GET /system/releases`` (backlog 183): wat er nieuw is sinds de vorige versie die deze VaultX draaide,
+met *Gezien* per beheerder (``POST /system/releases/seen``), zie app/services/releases.py.
+
 ``/system/live-sync/npm`` (backlog 174, ook plugin NPM): de proxy hosts van VaultX waar NPM de
 WebSocket-upgrade naar de hub laat vallen, met een voorbeeld en het herstel in één klik via NPM beheren
 (app/services/live_sync_fix.py).
@@ -23,9 +26,9 @@ from app import __version__
 from app.api.deps import CurrentPrincipal, DbSession, SettingsDep
 from app.api.v1.npm_manage import ManageDep, plan_out
 from app.core.build import commit
-from app.core.errors import InvalidOperationError, PermissionDeniedError
+from app.core.errors import InvalidOperationError, NotFoundError, PermissionDeniedError
 from app.schemas.npm_manage import ManageChangeOut, ManagePlanOut
-from app.services import nodes
+from app.services import nodes, releases
 from app.services.doctor import parse_only, report, run_checks
 from app.services.live_sync_fix import LiveSyncFixService
 
@@ -98,6 +101,32 @@ async def system_nodes(p: CurrentPrincipal, db: DbSession) -> dict[str, Any]:
             for r in rows
         ],
     }
+
+
+@router.get(
+    "/system/releases",
+    summary="Nieuw in deze versie: PR's sinds de vorige versie die VaultX draaide (instantiebeheerders)",
+)
+async def system_releases(p: CurrentPrincipal, db: DbSession) -> dict[str, Any]:
+    """Backlog 183: wat deze beheerder nog niet als *Gezien* aanduidde (``unseen``), anders de
+    laatste update. Per PR de titel, migratie en *Bij de update* uit ``CHANGELOG.md`` met ``kind``
+    doen/weten/niets zoals de preflight. Leeg tot de eerste update na het vertrekpunt (``since``)."""
+    if not p.is_admin:
+        raise PermissionDeniedError("Enkel instantiebeheerders zien wat er nieuw is.")
+    return await releases.overview(db, p.user.id)
+
+
+class ReleaseSeenIn(BaseModel):
+    release_id: int = Field(ge=1, description="De nieuwste release die je zag (latest_id)")
+
+
+@router.post("/system/releases/seen", status_code=204, summary="Nieuw in deze versie: gezien (per beheerder)")
+async def system_releases_seen(body: ReleaseSeenIn, p: CurrentPrincipal, db: DbSession) -> None:
+    if not p.is_admin:
+        raise PermissionDeniedError("Enkel instantiebeheerders zien wat er nieuw is.")
+    if not await releases.mark_seen(db, p.user.id, body.release_id):
+        raise NotFoundError("Die versie kent VaultX niet.")
+    await db.commit()
 
 
 class HubHostOut(BaseModel):

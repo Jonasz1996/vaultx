@@ -193,6 +193,18 @@ op schijf, zoals `migraties`, gelden dus voor die node. De nodes-tabel komt uit 
 alle nodes. De pagina gebruikt `GET /api/v1/system/checks` (zoals `/api/v1/health/details`, maar
 altijd `200`, ook met een fout, en los van de plugin Dashboard-API) en `GET /api/v1/system/nodes`.
 
+**Nieuw in deze versie** (backlog 183). Na een update via ClusterForge staat bovenaan *Systeemstatus*
+welke PR's er bij kwamen sinds de vorige versie die deze VaultX draaide: per PR het nummer (link naar
+GitHub), wat het is, de migratie en de kolom *Bij de update* uit `CHANGELOG.md`, met *Te doen* of
+*Goed om te weten* zoals de preflight. Het dashboard toont een melding voor beheerders (*VaultX is
+bijgewerkt: …*) tot je **Gezien** kiest; dat geldt per beheerder. Daarna blijft de laatste update onderaan
+*Systeemstatus* te bekijken. Hoe het werkt: elke node kijkt bij het opstarten (en bij elke melding van de
+nodes, om de 5 minuten) of de `CHANGELOG.md` naast zijn code PR's bevat die VaultX nog niet kende. Een
+node die tijdens een uitrol nog de oude code draait, voegt niets toe; nodes die tegelijk starten maken
+samen één update. De eerste start met deze functie is het vertrekpunt: pas de update daarna toont iets.
+Nooit via ntfy (een update is geen probleem, en ClusterForge meldt zelf wat het uitrolt). API:
+`GET /api/v1/system/releases` en `POST /api/v1/system/releases/seen`.
+
 ### Voor ClusterForge: `--json` en `/api/v1/health/details`
 
 `doctor --json` en `GET /api/v1/health/details` geven hetzelfde object:
