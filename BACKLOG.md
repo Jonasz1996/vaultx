@@ -33,7 +33,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 158. [ ] **Notities: versies vergelijken** zoals in de Configs-kluis: *Wijzigingen in deze versie*,
      *Verschil met nu*, *Vergelijk met…* en *Volledige tekst* (nu toont de versiegeschiedenis enkel de
      opgemaakte tekst van een versie).
-159. [ ] **Sync zonder N+1.** Een test telt de SQL-opdrachten van `/sync` met 1 en met 40 items
+159. [x] **Sync zonder N+1.** (#281) Een test telt de SQL-opdrachten van `/sync` met 1 en met 40 items
      (persoonlijk, van een organisatie, met bijlagen, mappen en Sends): het aantal mag niet
      meegroeien. Wat toch meegroeit, wordt gebundeld.
 160. [x] **`doctor` en Systeemstatus: live sync via NPM nakijken.** (#280) De proxy host van VaultX zelf
