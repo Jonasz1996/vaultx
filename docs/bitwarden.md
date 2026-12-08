@@ -115,6 +115,15 @@ password opnieuw vragen* is er geen 🔑 en geen ⏱️: die kopieer je vanuit h
 Terwijl je in een veld typt of een item bewerkt, doen de letters niets; ook Ctrl- en
 Cmd-combinaties van de browser blijven werken (behalve Ctrl+O buiten de editor).
 
+Met `j`/`k` gaat ook de focus naar het gekozen item, zodat `Enter`, `u`, `p` en `t` erop werken.
+
+**Grote kluis.** Vanaf 150 items in de lijst rendert de webkluis enkel de rijen in beeld (plus wat
+marge); de scrollbalk, `j`/`k`, de snelkiezer en de selectie werken zoals altijd, en een schermlezer
+hoort de plaats in de hele lijst ("item 2500 van 5000"). Een ander filter of een nieuwe zoekterm
+begint bovenaan. Zoeken in de pagina met `Ctrl+F` vindt dan enkel wat in beeld staat: gebruik het
+zoekveld (`/`). Met 5000 items (CI meet het, `e2e/web_vault_perf_e2e.py`) staat de lijst er ruim een
+seconde na het ontgrendelen en reageren zoeken, een andere map en scrollen in minder dan 0,1 s.
+
 **Snelkiezer (Ctrl+O)**, zoals in Notities en de Configs-kluis: typ een stuk van de naam (letters in
 volgorde volstaan), de gebruikersnaam of de website en druk Enter. Zonder zoekterm staan de recent
 geopende items bovenaan (per toestel, nieuwste eerst, het open item niet), dan je favorieten, dan de

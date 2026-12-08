@@ -4,7 +4,8 @@
   --surface-2: #f0f2f5;
   --border: #e1e4ea;
   --text: #1b1f27;
-  --muted: #667085;
+  /* #646e83: 4,5:1 ook op --surface-2 (hover in lijsten); #667085 haalde daar 4,4:1 (backlog 190). */
+  --muted: #646e83;
   --primary: #2f5bea;
   --primary-text: #ffffff;
   --danger: #c4322b;
@@ -553,6 +554,8 @@ details.callout summary { color: inherit; }
 .wv-nav button:not(.btn-link) span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wv-nav button:not(.btn-link):hover { background: var(--surface-2); }
 .wv-nav button.active { background: var(--info-bg); color: var(--info-fg); }
+/* De teller in het gekozen filter: --muted haalt op --info-bg geen 4,5:1 (axe, backlog 190). */
+.wv-nav button.active .muted { color: var(--info-fg); }
 .wv-folder { display: flex; align-items: center; gap: 2px; }
 .wv-folder .btn-link { color: var(--muted); padding: 0 4px; visibility: hidden; }
 .wv-folder:hover .btn-link, .wv-folder .btn-link:focus-visible { visibility: visible; }
@@ -567,6 +570,10 @@ details.callout summary { color: inherit; }
 .wv-items button.active { background: var(--info-bg); }
 .wv-items button.active .muted { color: var(--info-fg); }
 .wv-row { display: flex; align-items: center; gap: 2px; }
+/* Lange lijst (backlog 190, vault/virtualList.tsx): lege ruimte voor wat niet gerenderd is; elke rij even hoog.
+   Geen scroll anchoring: de lege ruimte boven het beeld verandert tijdens het scrollen. */
+.wv-items.wv-virtual { overflow-anchor: none; }
+.wv-items > .wv-spacer { padding: 0; margin: 0; pointer-events: none; }
 .wv-row > .wv-main { flex: 1; min-width: 0; }
 .wv-row > .wv-pick { margin: 0 2px 0 8px; flex: none; }
 .wv-quick { display: flex; gap: 2px; opacity: 0; transition: opacity 0.1s; }
