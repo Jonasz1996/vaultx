@@ -1,5 +1,6 @@
 """VaultX Sync (Obsidian-plugin) tegen een echte VaultX: inloggen zoals een Bitwarden-client,
-notities, canvas, bijlagen en plugindata tussen twee toestellen, conflict en verwijderen.
+notities, canvas, bijlagen en plugindata tussen twee toestellen, conflict en verwijderen; daarna
+vaultx-notes (een gewone map) en een sync tegen een VaultX met een lage limiet per toestel.
 
     python e2e/obsidian_sync_e2e.py
 """
@@ -25,6 +26,34 @@ from tests.fake_oidc import FakeOIDCProvider  # noqa: E402
 PLUGIN = ROOT / "obsidian-plugin"
 # Eigen account per run: CI draait meerdere e2e-scripts op dezelfde database.
 EMAIL = f"obsidian-{uuid.uuid4().hex[:8]}@example.com"
+# Aanvragen per minuut per toestel voor de tweede VaultX (backlog 113).
+LIMIT = 10
+
+
+def serve(env: dict[str, str], port: int) -> subprocess.Popen:
+    server = subprocess.Popen(
+        [
+            sys.executable,
+            "-m",
+            "uvicorn",
+            "app.main:app",
+            "--port",
+            str(port),
+            "--log-level",
+            "warning",
+        ],
+        cwd=BACKEND,
+        env=env,
+    )
+    for _ in range(100):
+        try:
+            if httpx.get(f"http://127.0.0.1:{port}/health").status_code == 200:
+                return server
+        except httpx.TransportError:
+            pass
+        time.sleep(0.2)
+    server.terminate()
+    raise SystemExit("backend start niet")
 
 
 def main() -> None:
@@ -52,45 +81,26 @@ def main() -> None:
         env=env,
         check=True,
     )
-    bundle = Path(tempfile.mkdtemp(prefix="obsidian-e2e-")) / "sync.mjs"
+    bundles = Path(tempfile.mkdtemp(prefix="obsidian-e2e-"))
     subprocess.run(
         [
             "npx",
             "esbuild",
             "e2e/sync.ts",
+            "e2e/limiet.ts",
             "--bundle",
             "--platform=node",
             "--format=esm",
             "--target=node22",
-            f"--outfile={bundle}",
+            f"--outdir={bundles}",
+            "--out-extension:.js=.mjs",
         ],
         cwd=PLUGIN,
         env={**os.environ, "NODE_PATH": str(PLUGIN / "node_modules")},
         check=True,
     )
-    server = subprocess.Popen(
-        [
-            sys.executable,
-            "-m",
-            "uvicorn",
-            "app.main:app",
-            "--port",
-            str(port),
-            "--log-level",
-            "warning",
-        ],
-        cwd=BACKEND,
-        env=env,
-    )
+    server = serve(env, port)
     try:
-        for _ in range(100):
-            try:
-                if httpx.get(f"{base}/health").status_code == 200:
-                    break
-            except httpx.TransportError:
-                time.sleep(0.2)
-        else:
-            raise SystemExit("backend start niet")
         user = httpx.Client(base_url=base)
         login(user, fake, EMAIL.split("@")[0], EMAIL, [])
         payload = subprocess.run(
@@ -111,14 +121,27 @@ def main() -> None:
             headers={"X-VaultX-CSRF": "1", "Content-Type": "application/json"},
         )
         assert r.status_code == 201, r.text
-        subprocess.run(
-            ["node", str(bundle), base, EMAIL, PASSWORD], check=True, timeout=300
-        )
+        subprocess.run(["node", str(bundles / "sync.mjs"), base, EMAIL, PASSWORD], check=True, timeout=300)
         notes_cli(base, user)
+        sync_limit(env, bundles / "limiet.mjs")
     finally:
         server.terminate()
         server.wait(timeout=20)
         fake.stop()
+
+
+def sync_limit(env: dict[str, str], script: Path) -> None:
+    """Backlog 113: een tweede VaultX (zelfde database) met een lage limiet per toestel. Het toestel
+    gebruikt de limiet eerst op; een volledige sync moet daarna toch afgerond raken."""
+    port = free_port()
+    base = f"http://127.0.0.1:{port}"
+    print(f"VaultX Sync: limiet van {LIMIT} per minuut, de sync wacht de Retry-After af (±1 minuut)")
+    server = serve({**env, "VAULTX_PUBLIC_URL": base, "VAULTX_NOTES_SYNC_RATE_PER_MINUTE": str(LIMIT)}, port)
+    try:
+        subprocess.run(["node", str(script), base, EMAIL, PASSWORD, str(LIMIT)], check=True, timeout=240)
+    finally:
+        server.terminate()
+        server.wait(timeout=20)
 
 
 def notes_cli(base: str, user: httpx.Client) -> None:
