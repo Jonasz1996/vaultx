@@ -30,7 +30,11 @@ activiteit vergrendelt de kluis vanzelf; **Vergrendelen** onderaan links doet he
 
 Bestanden in een map `templates` (of `template`), en bestanden met `template`, `.tpl`, `.tmpl`,
 `.j2` of `.jinja` in de naam, zijn templates: bij **+ Bestand** kies je bij **Beginnen met** een
-template in plaats van een leeg bestand. Voor elk ander bestand doet **Kopie maken…** hetzelfde.
+template in plaats van een leeg bestand. Vanuit een open template kan het ook: **⋯ > Nieuw bestand
+uit dit template…** opent hetzelfde venster met dat template al gekozen en de invulvelden meteen in
+beeld. Het voorgestelde pad laat de map `templates` en `.tpl`/`.tmpl` of het woord `template` in
+de naam weg (`templates/nginx/site.conf.tpl` wordt `nginx/site.conf`). Voor elk ander bestand doet
+**Kopie maken…** hetzelfde.
 
 **Invulvelden.** Zet `{{naam}}` of `{{naam|standaard}}` in een template (spaties mogen:
 `{{ domein }}`, `{{ poort | 443 }}`). Kies je dat template bij **+ Bestand**, dan vraagt het venster

@@ -26,7 +26,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
      auditlog; uit te zetten in *Integraties*.
 138. [x] (#259) **Auditlog leesbaar**: een kolom *Wat* in gewoon Nederlands met de details samengevat
      ("exporteerde 8 configs, hele kluis"), naast de technische actie.
-139. [ ] **Configs-kluis: *Nieuw bestand uit dit template…*** in het ⋯-menu van een template, met de
+139. [x] (#260) **Configs-kluis: *Nieuw bestand uit dit template…*** in het ⋯-menu van een template, met de
      invulvelden van #253 meteen in beeld.
 140. [ ] **Configs-kluis: verschil per bestand in het importvenster** voor de bestanden die een import
      zou bijwerken, voor je op *Importeren* klikt.

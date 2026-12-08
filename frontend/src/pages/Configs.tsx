@@ -33,7 +33,9 @@ import {
   dirName,
   docOf,
   emptyDoc,
+  fromTemplatePath,
   inFolder,
+  isTemplate,
   movePath,
   search,
   sizeLabel,
@@ -73,7 +75,7 @@ export function ConfigsPage() {
 type View = { kind: "folder"; path: string } | { kind: "trash" };
 
 type Dialog =
-  | { kind: "new-file"; folder: string }
+  | { kind: "new-file"; folder: string; path?: string; template?: string }
   | { kind: "new-folder"; folder: string }
   | { kind: "move-file"; file: ConfigFile }
   | { kind: "copy-file"; file: ConfigFile }
@@ -98,11 +100,9 @@ function session(op: "get" | "set" | "remove", value?: string): string | null {
   return null;
 }
 
-/** Templates eerst: bestanden in een map "templates" of met template, .tpl, .tmpl, .j2 in de naam. */
+/** De templates (zie isTemplate) die in de keuzelijst van een nieuw bestand komen. */
 function templatesOf(files: ConfigFile[]): ConfigFile[] {
-  const isTemplate = (f: ConfigFile) =>
-    f.path.split("/").some((p) => /^templates?$/i.test(p)) || /template|\.tpl$|\.tmpl$|\.j2$|\.jinja2?$/i.test(baseName(f.path));
-  return files.filter((f) => !f.deleted_at && f.kind === "file" && isTemplate(f)).sort((a, b) => a.path.localeCompare(b.path));
+  return files.filter((f) => !f.deleted_at && f.kind === "file" && isTemplate(f.path)).sort((a, b) => a.path.localeCompare(b.path));
 }
 
 function findFolder(tree: TreeFolder, path: string): TreeFolder | null {
@@ -703,6 +703,10 @@ function Workspace({ userKey }: { userKey: UserKey }) {
               onVersions={() => (setMenu(null), setDialog({ kind: "versions", file }))}
               onMove={() => (setMenu(null), setDialog({ kind: "move-file", file }))}
               onDuplicate={() => (setMenu(null), setDialog({ kind: "copy-file", file }))}
+              onFromTemplate={() => {
+                setMenu(null);
+                setDialog({ kind: "new-file", folder: "", path: uniquePath(taken(), fromTemplatePath(file.path)), template: file.id });
+              }}
               onTrash={() => (setMenu(null), void trashFile(file))}
               onRestore={() => void restoreFile(file)}
               onShowConflict={(theirs) => draft && setDialog({ kind: "conflict", theirs, mine: draft.body })}
@@ -737,10 +741,11 @@ function Workspace({ userKey }: { userKey: UserKey }) {
         <PathDialog
           title="Nieuw bestand"
           label="Pad en naam"
-          initial={dialog.folder ? `${dialog.folder}/` : ""}
+          initial={dialog.path ?? (dialog.folder ? `${dialog.folder}/` : "")}
           confirm="Aanmaken"
           folders={folders}
           templates={templatesOf(all)}
+          initialTemplate={dialog.template}
           onSubmit={async (path, template) => {
             if (taken().has(path)) throw new Error("Er bestaat al een bestand met dat pad");
             await createFile(path, template);

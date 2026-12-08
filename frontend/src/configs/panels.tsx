@@ -14,6 +14,7 @@ import {
   docOf,
   fillTemplate,
   isJinja,
+  isTemplate,
   languageName,
   languageOf,
   lineCount,
@@ -207,6 +208,7 @@ export function FileView({
   onVersions,
   onMove,
   onDuplicate,
+  onFromTemplate,
   onTrash,
   onRestore,
   onShowConflict,
@@ -231,6 +233,8 @@ export function FileView({
   onVersions: () => void;
   onMove: () => void;
   onDuplicate: () => void;
+  /** Enkel bij een template: nieuw bestand met dit template al gekozen (backlog 139). */
+  onFromTemplate?: () => void;
   onTrash: () => void;
   onRestore: () => void;
   onShowConflict: (theirs: ConfigFile) => void;
@@ -293,6 +297,11 @@ export function FileView({
               </button>
               {menuOpen && (
                 <div className="menu menu-right" onKeyDown={(e) => e.key === "Escape" && onMenu(false)}>
+                  {onFromTemplate && isTemplate(file.path) && (
+                    <button className="menu-item" onClick={onFromTemplate}>
+                      Nieuw bestand uit dit template…
+                    </button>
+                  )}
                   <button className="menu-item" onClick={onMove}>
                     Hernoemen of verplaatsen…
                   </button>
@@ -539,6 +548,9 @@ export function TrashView({ files, onRestore, onRemove }: { files: ConfigFile[];
   );
 }
 
+/** De standaardwaarden van de invulvelden van een template. */
+const defaults = (t: ConfigFile | null) => new Map(t ? templateFields(t.body).map((f) => [f.name, f.def]) : []);
+
 export function PathDialog({
   title,
   label,
@@ -546,6 +558,7 @@ export function PathDialog({
   confirm: confirmLabel,
   folders,
   templates,
+  initialTemplate,
   onSubmit,
   onClose,
 }: {
@@ -555,22 +568,25 @@ export function PathDialog({
   confirm: string;
   folders: string[];
   templates?: ConfigFile[];
+  /** Id van het template dat al gekozen is, met zijn invulvelden meteen in beeld (backlog 139). */
+  initialTemplate?: string;
   /** Met een template: de inhoud (invulvelden al ingevuld) en de taal. */
   onSubmit: (path: string, template: { body: string; lang: string } | null) => Promise<void>;
   onClose: () => void;
 }) {
   const [value, setValue] = useState(initial);
-  const [template, setTemplate] = useState("");
+  const start = templates?.find((t) => t.id === initialTemplate) ?? null;
+  const [template, setTemplate] = useState(start?.id ?? "");
   // Invulvelden ({{naam}}, {{naam|standaard}}) van het gekozen template (backlog 129).
-  const [fill, setFill] = useState(true);
-  const [values, setValues] = useState<Map<string, string>>(() => new Map());
+  // In een Jinja-bestand is {{ x | filter }} geen invulveld: daar standaard niets invullen.
+  const [fill, setFill] = useState(() => !start || !isJinja(start.path));
+  const [values, setValues] = useState<Map<string, string>>(() => defaults(start));
   const chosen = templates?.find((t) => t.id === template) ?? null;
   const fields = useMemo(() => (chosen ? templateFields(chosen.body) : []), [chosen]);
   const pickTemplate = (id: string) => {
     const t = templates?.find((x) => x.id === id) ?? null;
     setTemplate(id);
-    setValues(new Map(t ? templateFields(t.body).map((f) => [f.name, f.def]) : []));
-    // In een Jinja-bestand is {{ x | filter }} geen invulveld: daar standaard niets invullen.
+    setValues(defaults(t));
     setFill(!t || !isJinja(t.path));
   };
   const [error, setError] = useState<unknown>(null);
