@@ -1,6 +1,7 @@
 """Configs-kluis (backlog 122). De inhoud is een EncString die de server niet kan lezen."""
 
 from datetime import datetime
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator
@@ -41,6 +42,22 @@ class ConfigImport(BaseModel):
     hoogstens ~900 kB."""
 
     files: list[ConfigCreate] = Field(min_length=1, max_length=200)
+
+
+MAX_REPORTED = 100_000
+
+
+class ConfigTransferReport(BaseModel):
+    """Wat de browser meldt na een export of import (backlog 130): enkel aantallen, nooit paden
+    of inhoud. Een export gebeurt helemaal in de browser, dus de server ziet ze enkel zo (zoals
+    Bitwarden's "kluis geëxporteerd")."""
+
+    event: Literal["export", "import"]
+    files: int = Field(ge=0, le=MAX_REPORTED, description="Export: bestanden in de zip. Import: nieuw")
+    whole: bool = Field(default=False, description="Export: de hele Configs-kluis, niet één map")
+    updated: int = Field(default=0, ge=0, le=MAX_REPORTED, description="Import: bijgewerkt")
+    unchanged: int = Field(default=0, ge=0, le=MAX_REPORTED, description="Import: al gelijk")
+    skipped: int = Field(default=0, ge=0, le=MAX_REPORTED, description="Import: niet meegekomen")
 
 
 class ConfigOut(ORMModel):

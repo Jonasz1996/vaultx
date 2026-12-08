@@ -73,6 +73,46 @@ async def test_configs_crud_trash_and_isolation(make_client, admin):
     }
 
 
+async def test_export_and_import_reports_land_in_the_audit_as_counts_only(make_client, admin):
+    """Backlog 130: de browser meldt een export of import; de auditlog krijgt enkel aantallen."""
+    c = await make_client()
+    await enroll(c, "jonas")
+    report = f"{BASE}/report"
+    assert (await c.post_json(report, {"event": "export", "files": 8, "whole": True})).status_code == 204
+    assert (await c.post_json(report, {"event": "export", "files": 2})).status_code == 204
+    r = await c.post_json(report, {"event": "import", "files": 1, "updated": 1, "unchanged": 1, "skipped": 2})
+    assert r.status_code == 204, r.text
+    # Een pad dat toch meekomt, wordt genegeerd (nooit bewaard).
+    r = await c.post_json(report, {"event": "export", "files": 1, "path": "nginx/vaultx.conf"})
+    assert r.status_code == 204
+
+    for bad in (
+        {"event": "wissen", "files": 1},
+        {"event": "export", "files": -1},
+        {"event": "export", "files": 10**9},
+        {"event": "import", "files": 1, "skipped": -3},
+        {"event": "export"},
+    ):
+        assert (await c.post_json(report, bad)).status_code == 422, bad
+
+    # Wie geen kluis heeft, kan niets melden.
+    other = await make_client()
+    await other.login("eve")
+    assert (await other.post_json(report, {"event": "export", "files": 1})).status_code == 404
+
+    items = (await admin.get("/api/v1/audit", params={"action": "vault.config"})).json()["items"]
+    exports = [e["details"] for e in items if e["action"] == "vault.config.export"]
+    assert sorted(exports, key=lambda d: d["count"]) == [
+        {"count": 1, "scope": "map"},
+        {"count": 2, "scope": "map"},
+        {"count": 8, "scope": "alles"},
+    ]
+    imports = [e["details"] for e in items if e["action"] == "vault.config.import.done"]
+    assert imports == [{"created": 1, "updated": 1, "unchanged": 1, "skipped": 2}]
+    assert all(e["actor_label"] for e in items)
+    assert "nginx" not in json.dumps(items)
+
+
 async def test_every_save_keeps_a_version_and_stale_saves_are_refused(make_client, monkeypatch):
     monkeypatch.setattr(configs_service, "MAX_VERSIONS", 3)
     c = await make_client()

@@ -130,6 +130,11 @@ const EXEC_MODE = 0o100755;
 const DIR_MODE = 0o40755;
 const unix = (mode: number) => ({ os: 3, attrs: (mode << 16) >>> 0 });
 
+/** Wat een export van `folder` (leeg = alles) meeneemt: bestanden en mappen buiten de prullenbak. */
+export function exportable(files: ConfigFile[], folder = ""): ConfigFile[] {
+  return files.filter((f) => !f.deleted_at && inFolder(f.path, folder)).sort((a, b) => a.path.localeCompare(b.path));
+}
+
 /**
  * Zip van alle bestanden in `folder` (leeg = alles), met de mapnaam zelf bovenaan. Scripts met
  * #! krijgen het uitvoerbit; lege mappen die je zelf maakte, komen mee.
@@ -139,9 +144,7 @@ export function exportZip(files: ConfigFile[], folder = ""): Uint8Array {
   const rel = (path: string) => (strip ? path.slice(strip.length + 1) : path);
   const entries: Zippable = {};
   const taken = new Set<string>();
-  const live = files
-    .filter((f) => !f.deleted_at && inFolder(f.path, folder))
-    .sort((a, b) => a.path.localeCompare(b.path));
+  const live = exportable(files, folder);
   for (const f of live) {
     if (f.kind === "folder") continue;
     const path = uniquePath(taken, rel(f.path));

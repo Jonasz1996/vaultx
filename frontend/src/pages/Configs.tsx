@@ -41,8 +41,8 @@ import {
   type ConfigFile,
   type TreeFolder,
 } from "../configs/model";
-import { TooLargeError, useConfigsStore, type ConfigVersion } from "../configs/store";
-import { download, exportZip, planImport, readInput, readZip, type ImportPlan, type Incoming } from "../configs/transfer";
+import { TooLargeError, reportTransfer, useConfigsStore, type ConfigVersion } from "../configs/store";
+import { download, exportable, exportZip, planImport, readInput, readZip, type ImportPlan, type Incoming } from "../configs/transfer";
 import { relative } from "../format";
 import { useVaultKey } from "../notes/session";
 import { decryptText, encryptText, type UserKey } from "../vault/crypto";
@@ -479,6 +479,13 @@ function Workspace({ userKey }: { userKey: UserKey }) {
       }
       openView({ kind: "folder", path: target });
       const skipped = [...created.tooLarge.map((p) => `${p} (te groot)`), ...notUpdated];
+      void reportTransfer({
+        event: "import",
+        files: created.done,
+        updated,
+        unchanged: plan.same,
+        skipped: plan.skipped.length + skipped.length,
+      });
       flash(`${created.done} nieuw, ${updated} bijgewerkt`);
       if (skipped.length) setError(new Error(`Niet geïmporteerd: ${skipped.join(", ")}`));
     } finally {
@@ -489,6 +496,9 @@ function Workspace({ userKey }: { userKey: UserKey }) {
   const exportFolder = (path: string) => {
     setMenu(null);
     download(exportZip(all, path), `${path ? baseName(path) : "vaultx-configs"}-${isoDate()}.zip`);
+    // Auditlog: enkel hoeveel bestanden en of het de hele kluis was, nooit paden.
+    const files = exportable(all, path).filter((f) => f.kind !== "folder").length;
+    void reportTransfer({ event: "export", files, whole: !path });
   };
 
   // ---------------------------------------------------------------- de boom (memo: typen in de editor tekent hem niet opnieuw)

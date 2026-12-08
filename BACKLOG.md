@@ -33,7 +33,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
      tags, inline velden), zoals `TASK` sinds #238.
 129. [ ] **Configs-kluis: sjablonen met invulvelden**: `{{naam}}` en `{{naam|standaard}}` in een
      sjabloon; *Nieuw uit sjabloon* vraagt de waarden en vult ze in, in de browser.
-130. [ ] **Configs-kluis: exporteren en importeren in de audit** (aantal bestanden, geen namen of inhoud),
+130. [x] (#251) **Configs-kluis: exporteren en importeren in de audit** (aantal bestanden, geen namen of inhoud),
      zodat je ziet wanneer iemand de hele kluis exporteerde.
 131. [x] (#250) **Notities: Ctrl+O toont eerst de recent geopende notities** (per toestel, zoals de snelkiezer
      van Obsidian), daarna de rest.
