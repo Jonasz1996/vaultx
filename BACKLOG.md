@@ -73,7 +73,7 @@ als plugin (aan/uit, niets in de kern als hij uit staat).
 
 105. [x] (#236) **Media: snapshot-lijst toont wat opgeruimd werd**: Integraties-kaart *Snapshots op media* met
      "bewaard: laatste/week/maand" per snapshot en het aantal opgeruimde bij de laatste push.
-106. [ ] **Media: viewer zoekt ook in notitie-inhoud** (nu enkel titels) en toont bijlagen inline (afbeeldingen).
+106. [x] (#237; de inhoud werd al doorzocht, nu met de regel en markering) **Media: viewer zoekt ook in notitie-inhoud** (nu enkel titels) en toont bijlagen inline (afbeeldingen).
 107. [x] (#202) **doctor: `media-verify` ouder dan 2 dagen = let op**, zodat een stilgevallen timer opvalt.
 108. [x] (#203, als veld `commit` in /health/ready) **ClusterForge: `GET /api/v1/health/version`** zonder sleutel (enkel versie en schema), zodat
      ClusterForge na een update per node kan nagaan of de juiste commit draait.

@@ -44,7 +44,9 @@
   .md .callout-title { font-weight:600; } .md .callout-warning, .md .callout-danger { border-left-color:var(--bad); }
   .md ul.contains-task-list, .md .task-list { list-style:none; padding-left:1.2em; }
   .md li:has(> input[type=checkbox]) { list-style:none; margin-left:-1.2em; }
-  .md .task-list-item input { margin-right:6px; } .md mark { background:#ffe58a; color:#1d2129; }
+  .md .task-list-item input { margin-right:6px; } .md mark, mark { background:#ffe58a; color:#1d2129; border-radius:2px; }
+  ul.list .hit { overflow-wrap:anywhere; } .md .embed-missing, .md .file-loading { color:var(--muted); font-style:italic; }
+  .md a.file-link { cursor:pointer; }
   .md .footnotes { border-top:1px solid var(--border); margin-top:1.5em; font-size:13px; }
   .md a.wikilink, .md a.tag { color:var(--accent); cursor:pointer; text-decoration:underline; }
   .md a.unresolved { opacity:.6; } .md .secret { filter:blur(4px); } .md .muted { color:var(--muted); }
@@ -205,7 +207,8 @@
 
   // ------------------------------------------------------------ inhoud
   const TYPES = { 1: "Login", 2: "Notitie", 3: "Kaart", 4: "Identiteit", 5: "SSH-sleutel" };
-  let items = [], notes = [], files = [], configs = [];
+  let items = [], notes = [], files = [], configs = [], noteFiles = [];
+  let shown = null; // id van wat rechts openstaat (om na het ontsleutelen van een afbeelding te verversen)
 
   async function totpCode(secret) {
     try {
@@ -282,6 +285,7 @@
     configs.sort((a, b) => a.path.localeCompare(b.path, "nl"));
     files = [];
     for (const f of t.vault_note_files || []) if (f.user_id === uid) files.push({ id: f.id, name: await decText(f.name, keys.user), size: f.size, data: f.data });
+    noteFiles = files.slice(); // bijlagen van notities: voor ![[afbeelding.png]] in de weergave
     for (const a of t.vault_attachments || []) {
       const owner = a.organization_id ? keys.orgs[a.organization_id] : a.user_id === uid ? keys.user : null;
       if (!owner || !a.data) continue;
@@ -290,25 +294,118 @@
     files.sort((a, b) => a.name.localeCompare(b.name, "nl"));
   }
 
+  // ------------------------------------------------------------ zoeken (backlog 106)
+  const query = () => $("search").value.trim().toLowerCase();
+
+  /** Eerste regel van de inhoud met de zoekterm: { line, before, match, after, more } of null. */
+  function hitIn(body, q) {
+    if (!q || !body) return null;
+    const lines = body.split("\n");
+    let first = null, count = 0;
+    for (let i = 0; i < lines.length; i++) {
+      const low = lines[i].toLowerCase();
+      const at = low.length === lines[i].length ? low.indexOf(q) : -1;
+      if (at < 0) continue;
+      count++;
+      if (!first) {
+        const from = Math.max(0, at - 30), to = Math.min(lines[i].length, at + q.length + 50);
+        first = { line: i + 1, before: (from > 0 ? "…" : "") + lines[i].slice(from, at).trimStart(), match: lines[i].slice(at, at + q.length), after: lines[i].slice(at + q.length, to) + (to < lines[i].length ? "…" : "") };
+      }
+    }
+    return first && { ...first, more: count - 1 };
+  }
+
+  /** Zet <mark> rond elke treffer in de tekst van root (niet in attributen) en toont de eerste. */
+  function markIn(root, q, scroll = true) {
+    if (!q) return;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) if (n.nodeValue.toLowerCase().includes(q)) nodes.push(n);
+    let first = null;
+    for (const n of nodes) {
+      const text = n.nodeValue, low = text.toLowerCase();
+      if (low.length !== text.length) continue; // hoofdletters met een andere lengte: niet markeren
+      const frag = document.createDocumentFragment();
+      let pos = 0;
+      for (let at = low.indexOf(q); at >= 0; at = low.indexOf(q, pos)) {
+        frag.append(text.slice(pos, at));
+        const m = el("mark", { textContent: text.slice(at, at + q.length) });
+        first = first || m;
+        frag.append(m);
+        pos = at + q.length;
+      }
+      frag.append(text.slice(pos));
+      n.replaceWith(frag);
+    }
+    if (first && scroll) first.scrollIntoView({ block: "center" });
+  }
+
   function renderList() {
-    const q = $("search").value.trim().toLowerCase();
+    const q = query();
     const list = $("list"); list.replaceChildren();
     const rows = current === "items" ? items.map((i) => ({ id: i.id, label: i.name, sub: [TYPES[i.type], i.folder, i.shared ? "gedeeld" : ""].filter(Boolean).join(" · "), hay: i.name + " " + i.fields.filter((f) => !f.secret).map((f) => f.value).join(" ") }))
-      : current === "notes" ? notes.map((n) => ({ id: n.id, label: n.title, sub: n.folder, hay: n.folder + " " + n.title + " " + n.body }))
-      : current === "configs" ? configs.map((c) => ({ id: c.id, label: c.path.split("/").pop(), sub: c.path.includes("/") ? c.path.slice(0, c.path.lastIndexOf("/")) : "", hay: c.path + " " + c.body }))
+      : current === "notes" ? notes.map((n) => ({ id: n.id, label: n.title, sub: n.folder, hay: n.folder + " " + n.title, body: n.body }))
+      : current === "configs" ? configs.map((c) => ({ id: c.id, label: c.path.split("/").pop(), sub: c.path.includes("/") ? c.path.slice(0, c.path.lastIndexOf("/")) : "", hay: c.path, body: c.body }))
       : files.map((f) => ({ id: f.id, label: f.name, sub: `${Math.round(f.size / 1024)} kB`, hay: f.name }));
-    for (const r of rows.filter((r) => !q || r.hay.toLowerCase().includes(q))) {
+    let found = 0;
+    for (const r of rows) {
+      // Notities en configs: ook de inhoud, met de regel waar het staat.
+      const hit = hitIn(r.body, q);
+      if (q && !r.hay.toLowerCase().includes(q) && !hit) continue;
+      found++;
       const b = el("button", { type: "button" }, el("div", { textContent: r.label }), el("div", { className: "muted small", textContent: r.sub || "" }));
+      if (hit) b.append(el("div", { className: "muted small hit" }, `regel ${hit.line}: ${hit.before}`, el("mark", { textContent: hit.match }), hit.after + (hit.more ? ` (+${hit.more})` : "")));
       b.addEventListener("click", () => { for (const x of list.querySelectorAll("button")) x.removeAttribute("aria-current"); b.setAttribute("aria-current", "true"); show(r.id); });
       list.append(el("li", {}, b));
     }
-    if (!list.children.length) list.append(el("li", { className: "muted small", textContent: "Niets gevonden." }));
+    if (!found) list.append(el("li", { className: "muted small", textContent: "Niets gevonden." }));
+  }
+
+  // ------------------------------------------------------------ bijlagen van notities (backlog 106)
+  const IMG = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", avif: "image/avif", bmp: "image/bmp", ico: "image/x-icon", svg: "image/svg+xml" };
+  const imgUrl = new Map(), imgBad = new Set(), imgBusy = new Set();
+  let redraw = 0;
+  const viewerFiles = {
+    get list() { return noteFiles; },
+    dataUrl: (id) => imgUrl.get(id),
+    broken: (id) => imgBad.has(id),
+    request: (id) => {
+      if (imgUrl.has(id) || imgBad.has(id) || imgBusy.has(id)) return;
+      const f = noteFiles.find((x) => x.id === id);
+      if (!f) { imgBad.add(id); return; }
+      imgBusy.add(id);
+      (async () => {
+        try {
+          const plain = await decFile(b64(f.data.$b64), keys.user);
+          const type = IMG[(/\.([a-z0-9]+)$/i.exec(f.name) || [])[1]?.toLowerCase()] || "application/octet-stream";
+          imgUrl.set(id, await new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => bad(r.error); r.readAsDataURL(new Blob([plain], { type })); }));
+        } catch { imgBad.add(id); }
+        imgBusy.delete(id);
+        // Eén keer opnieuw tekenen als alle afbeeldingen van deze notitie klaar zijn (zelfde scrollpositie).
+        clearTimeout(redraw);
+        redraw = setTimeout(() => { if (current === "notes" && shown && !imgBusy.size) show(shown, { again: true }); }, 30);
+      })();
+    },
+  };
+
+  async function download(f, where) {
+    try {
+      let key = keys.user;
+      if (f.attachmentKey) key = split64(await decBytes(f.attachmentKey, f.owner));
+      const plain = await decFile(b64(f.data.$b64), key);
+      const a = el("a", { href: URL.createObjectURL(new Blob([plain])), download: f.name.replace(/^📎 /, "").split("/").pop() });
+      document.body.append(a); a.click(); a.remove();
+    } catch (e) { where.append(el("p", { className: "bad", textContent: String(e.message || e) })); }
   }
 
   async function copy(text) { try { await navigator.clipboard.writeText(text); } catch { /* geen klembord */ } }
 
-  async function show(id) {
-    const d = $("detail"); d.replaceChildren();
+  async function show(id, { again = false } = {}) {
+    const d = $("detail");
+    const y = window.scrollY;
+    d.replaceChildren();
+    shown = id;
+    const q = query();
     if (current === "items") {
       const i = items.find((x) => x.id === id);
       d.append(el("h2", { textContent: i.name }), el("p", { className: "muted small", textContent: [TYPES[i.type], i.folder, i.shared ? "gedeelde kluis" : ""].filter(Boolean).join(" · ") }));
@@ -330,7 +427,7 @@
       let view = src;
       if (noteIndex && n.kind !== "canvas") {
         try {
-          const r = VaultXMarkdown.render(noteIndex, n.body);
+          const r = VaultXMarkdown.render(noteIndex, n.body, viewerFiles);
           // De HTML komt uit DOMPurify (zelfde renderer als Notities in VaultX).
           view = el("div", { className: "md", innerHTML: r.html });
           const props = Object.entries(r.props || {});
@@ -338,6 +435,8 @@
           view.addEventListener("click", (e) => {
             const a = e.target.closest("a[data-note]");
             if (a) { e.preventDefault(); show(a.dataset.note); return; }
+            const fl = e.target.closest("a[data-file]");
+            if (fl) { e.preventDefault(); const f = noteFiles.find((x) => x.id === fl.dataset.file); if (f) download(f, d); return; }
             const s = e.target.closest(".secret"); if (s) s.classList.toggle("secret");
           });
           for (const box of view.querySelectorAll("input[type=checkbox]")) box.disabled = true; // alleen lezen
@@ -346,6 +445,10 @@
       const t = el("button", { className: "ghost", type: "button", textContent: "Broncode" });
       t.onclick = () => { const showSrc = view.isConnected; (showSrc ? view : src).replaceWith(showSrc ? src : view); t.textContent = showSrc ? "Weergave" : "Broncode"; };
       d.append(el("div", { className: "row" }, c, ...(view === src ? [] : [t])), view);
+      // Met een zoekterm: treffers gemarkeerd in de weergave en de broncode, de eerste in beeld.
+      markIn(view, q, !again);
+      if (view !== src) markIn(src, q, false);
+      if (again) window.scrollTo(0, y);
     } else if (current === "configs") {
       const c = configs.find((x) => x.id === id);
       const name = c.path.split("/").pop();
@@ -353,20 +456,14 @@
       const cp = el("button", { className: "ghost", type: "button", textContent: "Tekst kopiëren" }); cp.onclick = () => copy(c.body);
       const dl = el("button", { className: "ghost", type: "button", textContent: "Downloaden" });
       dl.onclick = () => { const a = el("a", { href: URL.createObjectURL(new Blob([c.body], { type: "text/plain" })), download: name }); document.body.append(a); a.click(); a.remove(); };
-      d.append(el("div", { className: "row" }, cp, dl), el("pre", { textContent: c.body }));
+      const pre = el("pre", { textContent: c.body });
+      d.append(el("div", { className: "row" }, cp, dl), pre);
+      markIn(pre, q);
     } else {
       const f = files.find((x) => x.id === id);
       d.append(el("h2", { textContent: f.name }), el("p", { className: "muted small", textContent: `${Math.round(f.size / 1024)} kB` }));
       const b = el("button", { type: "button", textContent: "Ontsleutelen en downloaden" });
-      b.onclick = async () => {
-        try {
-          let key = keys.user;
-          if (f.attachmentKey) key = split64(await decBytes(f.attachmentKey, f.owner));
-          const plain = await decFile(b64(f.data.$b64), key);
-          const a = el("a", { href: URL.createObjectURL(new Blob([plain])), download: f.name.replace(/^📎 /, "").split("/").pop() });
-          document.body.append(a); a.click(); a.remove();
-        } catch (e) { d.append(el("p", { className: "bad", textContent: String(e.message || e) })); }
-      };
+      b.onclick = () => download(f, d);
       d.append(b);
     }
   }
@@ -416,6 +513,7 @@
     current = t.dataset.tab;
     for (const x of document.querySelectorAll("[data-tab]")) x.setAttribute("aria-selected", String(x === t));
     $("detail").replaceChildren(el("p", { className: "muted", textContent: "Kies links een item." }));
+    shown = null;
     renderList();
   };
   $("search").oninput = renderList;

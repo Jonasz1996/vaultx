@@ -13,6 +13,7 @@ import base64
 import http.server
 import json
 import os
+import re
 import sys
 import threading
 import uuid
@@ -47,6 +48,24 @@ def enc_file(user_key: bytes, data: bytes) -> bytes:
 
 
 CONFIG = "server {\n    listen 443 ssl;\n    server_name vaultx.example.org;\n}"
+
+
+def png(width: int = 160, height: int = 48) -> bytes:
+    """Een kleine PNG (blauwe balk) voor ![[schema.png]] in een notitie."""
+    import struct
+    import zlib
+
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        crc = zlib.crc32(kind + data) & 0xFFFFFFFF
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", crc)
+
+    rows = b"".join(b"\x00" + bytes((36, 87, 197)) * width for _ in range(height))
+    ihdr = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    body = chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b"")
+    return b"\x89PNG\r\n\x1a\n" + body
+
+
+NETWERK = "# Netwerk\n\n![[schema.png]]\n\nDe firewall staat op het eerste adres.\nUitleg: [[schema.txt]]\n"
 
 
 def snapshot() -> bytes:
@@ -92,14 +111,25 @@ def snapshot() -> bytes:
             "deleted_at": None,
         }
 
-    notes = [note_row("Herstelplan", plan), note_row("Contacten", "Telefoon van de hoster: 0400 00 00 00")]
-    file = {
-        "id": str(uuid.uuid4()),
-        "user_id": uid,
-        "name": account.enc("Runbooks/schema.txt"),
-        "size": 10,
-        "data": {"$b64": base64.b64encode(enc_file(account.user_key, b"inhoud van de bijlage")).decode()},
-    }
+    notes = [
+        note_row("Herstelplan", plan),
+        note_row("Contacten", "Telefoon van de hoster: 0400 00 00 00"),
+        note_row("Netwerk", NETWERK),
+    ]
+
+    def file_row(name: str, data: bytes) -> dict:
+        return {
+            "id": str(uuid.uuid4()),
+            "user_id": uid,
+            "name": account.enc(name),
+            "size": len(data) + 65,
+            "data": {"$b64": base64.b64encode(enc_file(account.user_key, data)).decode()},
+        }
+
+    files = [
+        file_row("Runbooks/schema.txt", b"inhoud van de bijlage"),
+        file_row("Runbooks/schema.png", png()),
+    ]
     # Configs-kluis (backlog 122): het id zit in de versleutelde inhoud; een omgewisselde rij valt weg.
     config_id, swapped_id = str(uuid.uuid4()), str(uuid.uuid4())
 
@@ -139,7 +169,7 @@ def snapshot() -> bytes:
             ],
             "vault_ciphers": [cipher],
             "vault_notes": notes,
-            "vault_note_files": [file],
+            "vault_note_files": files,
             "vault_config_files": [config_row(config_id, config_id), config_row(swapped_id, config_id)],
         },
     }
@@ -189,7 +219,7 @@ def main() -> None:
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.goto(url)
         page.get_by_role("button", name="Laatste snapshot van media laden").click()
-        expect(page.locator("#snap-info")).to_contain_text("1 kluis(sen), 1 items, 2 notities")
+        expect(page.locator("#snap-info")).to_contain_text("1 kluis(sen), 1 items, 3 notities")
         page.get_by_label("Wachtzin van de snapshot").fill("verkeerd-wachtwoord-123")
         page.get_by_role("button", name="Openen").click()
         expect(page.locator("#open-err")).to_contain_text("Verkeerde wachtzin", timeout=30_000)
@@ -220,7 +250,7 @@ def main() -> None:
         expect(md.locator("input[type=checkbox]:checked")).to_have_count(1)
         expect(md.locator("input[type=checkbox]").first).to_be_disabled()
         expect(md.locator(".footnotes")).to_contain_text("Bel eerst.")
-        expect(md.locator(".dataview li")).to_have_count(2)
+        expect(md.locator(".dataview li")).to_have_count(3)
         detail.get_by_role("button", name="Broncode").click()
         expect(detail.locator("pre")).to_contain_text("> [!warning] Let op")
         detail.get_by_role("button", name="Weergave").click()
@@ -228,8 +258,34 @@ def main() -> None:
             page.screenshot(path=str(shots / "02-notitie.png"))
         md.locator("a.wikilink", has_text="Contacten").first.click()
         expect(detail).to_contain_text("Telefoon van de hoster")
+
+        # Backlog 106: zoeken in de inhoud toont de regel; afbeeldingen staan in de notitie.
+        search = page.get_by_label("Zoeken")
+        search.fill("firewall staat")
+        expect(page.locator("#list button")).to_have_count(1)
+        hit = page.locator("#list button .hit")
+        expect(hit).to_have_text("regel 5: De firewall staat op het eerste adres.")
+        expect(hit.locator("mark")).to_have_text("firewall staat")
+        page.locator("#list button", has_text="Netwerk").click()
+        expect(detail.locator(".md mark")).to_have_text("firewall staat")
+        img = detail.locator(".md img.note-img")
+        expect(img).to_have_attribute("src", re.compile(r"^data:image/png;base64,"), timeout=30_000)
+        assert img.evaluate("i => i.complete && i.naturalWidth") == 160, "afbeelding niet geladen"
+        if shots:
+            page.screenshot(path=str(shots / "02b-afbeelding.png"))
+        with page.expect_download() as dl:
+            detail.locator(".md a.file-link", has_text="schema.txt").click()
+        assert Path(dl.value.path()).read_bytes() == b"inhoud van de bijlage"
+        search.fill("")
+        expect(page.locator("#list button")).to_have_count(3)
+
         page.get_by_role("tab", name="Configs").click()
         expect(page.locator("#list button")).to_have_count(1)
+        search.fill("server_name")
+        expect(page.locator("#list button .hit")).to_contain_text("regel 3:")
+        page.get_by_role("button", name="vaultx.conf").click()
+        expect(detail.locator("pre mark")).to_have_text("server_name")
+        search.fill("")
         page.get_by_role("button", name="vaultx.conf").click()
         expect(detail.locator("h2")).to_have_text("vaultx.conf")
         expect(detail).to_contain_text("nginx/sites/vaultx.conf")
