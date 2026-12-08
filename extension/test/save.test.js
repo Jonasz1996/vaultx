@@ -1,7 +1,7 @@
 // Login opslaan of bijwerken na een login die je zelf typte (lib/save.js): wanneer wel, wanneer niet.
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { propose, isNever } = require("../lib/save.js");
+const { propose, isNever, promptState, promptView, PROMPT_WINDOW_MS } = require("../lib/save.js");
 
 const item = (id, username, password, extra = {}) => ({ id, username, password, editable: true, ...extra });
 
@@ -51,4 +51,32 @@ test("nooit voor deze site: het domein en zijn subdomeinen", () => {
   assert.ok(!isNever(list, "nietvoorbeeld.be"));
   assert.ok(!isNever(list, "voorbeeld.be.evil.com"));
   assert.ok(!isNever(null, "voorbeeld.be"));
+});
+
+test("vraag in de pagina: kort na de login, niet als het loginformulier terugkwam", () => {
+  const at = 1_000_000;
+  const p = { id: "v1", kind: "add", origin: "https://a.example", host: "a.example", username: "jonas", at };
+  const page = (extra = {}) => ({ origin: "https://a.example", login: false, otp: false, ...extra });
+  assert.equal(promptState(p, page(), at + 500), "show");
+  assert.equal(promptState(p, page({ origin: "https://app.example" }), at + 500), "show", "na een redirect naar de app");
+  assert.equal(promptState(p, page({ login: true }), at + 500), "failed", "zelfde site toont het formulier weer");
+  assert.equal(promptState(p, page({ origin: "https://b.example", login: true }), at + 500), "wait");
+  assert.equal(promptState(p, page({ otp: true }), at + 500), "wait", "eerst de tweestapscode");
+  assert.equal(promptState(p, page(), at + PROMPT_WINDOW_MS + 1), "no", "te lang geleden");
+  assert.equal(promptState(p, page(), at - 1), "no");
+  assert.equal(promptState({ ...p, quiet: true }, page(), at + 500), "no", "na een mislukte login");
+  assert.equal(promptState(p, page(), at + 500, { askInPage: false }), "no", "instelling uit");
+  assert.equal(promptState(null, page(), at), "no");
+});
+
+test("vraag in de pagina: nooit het wachtwoord, op een andere site enkel de host", () => {
+  const p = {
+    id: "v1", kind: "update", itemId: "i1", itemName: "Mijn NAS", origin: "https://a.example",
+    host: "a.example", hostname: "a.example", username: "jonas", password: "geheim", at: 5,
+  };
+  const same = promptView(p, "https://a.example");
+  assert.deepEqual(same, { id: "v1", kind: "update", host: "a.example", username: "jonas", itemName: "Mijn NAS" });
+  assert.deepEqual(promptView(p, "https://app.example"), { id: "v1", kind: "update", host: "a.example", username: "", itemName: "" });
+  assert.ok(!JSON.stringify(promptView(p, "https://a.example")).includes("geheim"));
+  assert.equal(promptView({ ...p, id: undefined }, null).id, "5", "oud voorstel zonder id");
 });

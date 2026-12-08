@@ -610,6 +610,23 @@
     "De passkey is intussen gewijzigd": "The passkey has changed in the meantime",
     "Aanmelden met een passkey uit de kluis": "Sign in with a passkey from the vault",
     "Gebruikt de Bitwarden-extensie in deze browser ook passkeys? Zet het dan in één van beide uit.": "Does the Bitwarden extension in this browser also use passkeys? Then turn it off in one of the two.",
+    // 0.9.0: "Opslaan in VaultX?" in de pagina, na een geslaagde login
+    "Die vragen ook in de pagina zelf tonen": "Also show those questions in the page itself",
+    "VaultX: login opslaan?": "VaultX: save login?",
+    "VaultX: wachtwoord bijwerken?": "VaultX: update password?",
+    "Opslaan in VaultX?": "Save in VaultX?",
+    "Wachtwoord bijwerken in VaultX?": "Update password in VaultX?",
+    "{user} op {host}": "{user} on {host}",
+    "Login voor {host}": "Login for {host}",
+    "Nieuw wachtwoord voor {host}": "New password for {host}",
+    "Nieuw wachtwoord voor \"{name}\" ({user})": "New password for \"{name}\" ({user})",
+    "Nieuw wachtwoord voor \"{name}\"": "New password for \"{name}\"",
+    "Opgeslagen in VaultX": "Saved in VaultX",
+    "Bijgewerkt in VaultX": "Updated in VaultX",
+    "Dit item vraagt eerst je master password. Werk het bij via het VaultX-icoon in de werkbalk.": "This item asks for your master password first. Update it via the VaultX icon in the toolbar.",
+    "De kluis is vergrendeld. Ontgrendel ze via het VaultX-icoon in de werkbalk; daar staat de vraag ook.": "The vault is locked. Unlock it via the VaultX icon in the toolbar; the question is there too.",
+    "Lukte niet: {error}": "Did not work: {error}",
+    "geen antwoord van de extensie": "no answer from the extension",
   };
 
   const api = { LANGS, EN, t, tn, nl, detect, setLang, getLang, locale };
