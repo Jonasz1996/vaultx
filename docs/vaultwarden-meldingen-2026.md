@@ -4,7 +4,8 @@ VaultX spreekt dezelfde Bitwarden-API als Vaultwarden. Wat bij Vaultwarden misli
 controlelijst voor VaultX. Hieronder staat elke beveiligingsmelding van Vaultwarden in 2026, tot en
 met **1.37.5 (1 november 2026)**, met waarom VaultX er (niet) onder valt.
 
-Nagekeken op **8 december 2026** tegen `main` na #273 (backlog 153). Bronnen: de
+Nagekeken op **8 december 2026** tegen `main` na #273 (backlog 153), en opnieuw na #286 (backlog 166,
+zie GHSA-69q9-v8p6-xvx3). Bronnen: de
 [releases van Vaultwarden](https://github.com/dani-garcia/vaultwarden/releases) en de GitHub
 Advisory Database (zoek op het GHSA-nummer). De details van de meldingen van 1.37.4 en 1.37.5 houdt
 Vaultwarden nog privé tot er een CVE-nummer is. Daar is enkel het onderwerp bekend en is dat hele
@@ -72,11 +73,17 @@ onderdeel van VaultX nagekeken.
 | Prelogin en *auth requests* krijgen een grens op het aantal aanvragen | **Overgenomen in #269:** prelogin hoogstens 60 aanvragen per minuut per IP-adres, met `429` en `Retry-After`. *Auth requests* bestaan niet in VaultX. |
 | *2FA onthouden* vervalt als het wachtwoord of de tweede stap verandert | **Overgenomen in #268:** de onthouden toestellen vervallen bij elke wijziging van de tweede stap en bij een gebruikte herstelcode. Bij een nieuw wachtwoord gebeurde dat al. |
 
-## 1.37.4 (oktober): details nog niet openbaar
+## 1.37.4 (oktober): details grotendeels nog niet openbaar
+
+Eén fout is intussen beschreven: **CVE-2026-95814** (VulnCheck, CVSS 8.6). Bij Vaultwarden tot en
+met 1.37.3 keken de query's voor de toegang tot collecties (`get_user_collections_access_flags`,
+`get_group_collections_access_flags`, `is_in_full_access_group`) niet naar de status van het lid. Een
+lid dat nog niet bevestigd of al ingetrokken was, kon zo items van de gedeelde kluis lezen, wijzigen,
+wissen en hun bijlagen gebruiken. Dat is vermoedelijk de melding GHSA-69q9-v8p6-xvx3 hieronder.
 
 | Melding | Waarover | VaultX |
 |---|---|---|
-| GHSA-69q9-v8p6-xvx3 (hoog) | Ingetrokken leden van een organisatie | **Nagekeken.** De toegang wordt bij elke aanvraag uitgerekend uit het lidmaatschap, de bevestigde sleutel en de toegang tot collecties. Wie uit de organisatie of het team gaat, verliest de toegang bij de volgende aanvraag. Een gedeactiveerde gebruiker raakt niet meer binnen met de apps. **Ontwerpkeuze:** valt iemand enkel uit zijn Authentik-groep, dan blijft de bewaarde organisatiesleutel staan; komt hij terug in de groep, dan heeft hij meteen weer toegang, zonder nieuwe bevestiging (anders moet na elke hapering bij het inloggen iedereen opnieuw bevestigd worden). Haalt een beheerder iemand in VaultX uit de organisatie, dan verdwijnen sinds #277 ook zijn sleutel en zijn persoonlijke collectietoegang, en moet hij na een terugkeer opnieuw bevestigd worden, zoals bij Bitwarden. Een organisatiesleutel vervangen kan niet, ook bij Bitwarden niet: wie hem ooit had, kan hem bewaard hebben. |
+| GHSA-69q9-v8p6-xvx3 (hoog) | Ingetrokken leden van een organisatie (CVE-2026-95814) | **Nagekeken en vastgezet met een test** (`tests/test_vault_org_pending_members.py`, backlog 166). In VaultX geeft enkel een bewaarde, dus bevestigde, organisatiesleutel toegang (`access_for` in `app/services/vault_orgs.py`). Een lid zonder sleutel ziet niets in de sync, en elke aanvraag op een item van de gedeelde kluis geeft 403 of 404: lezen, wijzigen, wissen, terugzetten, collecties, bijlagen, nieuw item, delen en exporteren. Dat geldt ook als zijn team toegang heeft tot een collectie, en ook voor een beheerder die nog niet bevestigd is. De toegang wordt bij elke aanvraag uitgerekend uit het lidmaatschap, de bevestigde sleutel en de toegang tot collecties. Wie uit de organisatie of het team gaat, verliest de toegang bij de volgende aanvraag. Een gedeactiveerde gebruiker raakt niet meer binnen met de apps. **Ontwerpkeuze:** valt iemand enkel uit zijn Authentik-groep, dan blijft de bewaarde organisatiesleutel staan; komt hij terug in de groep, dan heeft hij meteen weer toegang, zonder nieuwe bevestiging (anders moet na elke hapering bij het inloggen iedereen opnieuw bevestigd worden). Haalt een beheerder iemand in VaultX uit de organisatie, dan verdwijnen sinds #277 ook zijn sleutel en zijn persoonlijke collectietoegang, en moet hij na een terugkeer opnieuw bevestigd worden, zoals bij Bitwarden. Een organisatiesleutel vervangen kan niet, ook bij Bitwarden niet: wie hem ooit had, kan hem bewaard hebben. |
 | GHSA-7jg8-8m5x-6j9r | Tweestapsverificatie | **Nagekeken**, voor zover dat zonder details kan. De 2FA-verbeteringen van 1.37.3 zitten in VaultX (#268). Foute codes tellen mee in de vergrendeling. |
 | GHSA-v576-3wvq-xh3c | Uitnodigingen voor een organisatie | **Niet van toepassing:** geen uitnodigingen per e-mail of token. Leden zijn VaultX-gebruikers die een beheerder toevoegt of die via Authentik-groepen binnenkomen. Een beheerder met sleutel bevestigt hen. |
 | GHSA-q5x6-grh5-fqgc | Bijlagen | **Nagekeken.** Een bijlage aanmaken, uploaden of verwijderen vraagt bewerkrecht op het item, en de bijlage moet bij dat item horen. Downloaden gaat via een link met een HMAC-handtekening op bijlage-id en vervaltijd. De inhoud is end-to-end versleuteld. |
