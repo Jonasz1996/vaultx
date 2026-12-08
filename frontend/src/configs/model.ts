@@ -400,6 +400,41 @@ export function textOf(bytes: Uint8Array): string | null {
   }
 }
 
+// ---------------------------------------------------------------- invulvelden in templates (backlog 129)
+
+/** Een invulveld in een template: `{{naam}}` of `{{naam|standaard}}`, spaties mogen. */
+export interface TemplateField {
+  name: string;
+  def: string;
+}
+
+// Een naam is letters, cijfers, _ en -: `{{ item.name }}`, `{{ .Values.x }}`, `${{ github.token }}`,
+// `{{#each}}` en `{{ include "x" . }}` (Jinja, Helm, GitHub Actions, Handlebars) blijven zo staan.
+const FIELD_RE = /\{\{\s*([\p{L}_][\p{L}\p{N}_-]*)\s*(?:\|([^{}\n]*?))?\s*\}\}/gu;
+
+/** Jinja-bestanden (Ansible): `{{ x | filter }}` is daar geen invulveld, dus standaard niet invullen. */
+export function isJinja(path: string): boolean {
+  return /\.(j2|jinja2?)$/i.test(baseName(path));
+}
+
+/** De invulvelden van een template, elk één keer, in volgorde; de eerste standaardwaarde telt. */
+export function templateFields(body: string): TemplateField[] {
+  const out = new Map<string, TemplateField>();
+  for (const m of body.matchAll(FIELD_RE)) {
+    const def = (m[2] ?? "").trim();
+    const known = out.get(m[1]);
+    if (!known) out.set(m[1], { name: m[1], def });
+    else if (!known.def && def) known.def = def;
+  }
+  return [...out.values()];
+}
+
+/** Velden invullen; een leeg veld laat `{{naam}}` gewoon staan. */
+export function fillTemplate(body: string, values: ReadonlyMap<string, string>): string {
+  // Een functie als vervanging: `$&` of `$1` in een waarde blijft letterlijk.
+  return body.replace(FIELD_RE, (whole: string, name: string) => values.get(name) || whole);
+}
+
 /** Mappen en bestanden die bij een import niet meekomen (git, OS-rommel). */
 export function skipOnImport(path: string): boolean {
   return path.split("/").some((p) => p === ".git" || p === "node_modules" || p === ".DS_Store" || p === "Thumbs.db" || p === "__MACOSX");

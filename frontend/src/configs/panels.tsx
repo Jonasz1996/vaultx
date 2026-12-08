@@ -12,10 +12,13 @@ import {
   cleanPath,
   dirName,
   docOf,
+  fillTemplate,
+  isJinja,
   languageName,
   languageOf,
   lineCount,
   sizeLabel,
+  templateFields,
   type ConfigFile,
   type TreeFolder,
 } from "./model";
@@ -552,11 +555,24 @@ export function PathDialog({
   confirm: string;
   folders: string[];
   templates?: ConfigFile[];
-  onSubmit: (path: string, template: ConfigFile | null) => Promise<void>;
+  /** Met een template: de inhoud (invulvelden al ingevuld) en de taal. */
+  onSubmit: (path: string, template: { body: string; lang: string } | null) => Promise<void>;
   onClose: () => void;
 }) {
   const [value, setValue] = useState(initial);
   const [template, setTemplate] = useState("");
+  // Invulvelden ({{naam}}, {{naam|standaard}}) van het gekozen template (backlog 129).
+  const [fill, setFill] = useState(true);
+  const [values, setValues] = useState<Map<string, string>>(() => new Map());
+  const chosen = templates?.find((t) => t.id === template) ?? null;
+  const fields = useMemo(() => (chosen ? templateFields(chosen.body) : []), [chosen]);
+  const pickTemplate = (id: string) => {
+    const t = templates?.find((x) => x.id === id) ?? null;
+    setTemplate(id);
+    setValues(new Map(t ? templateFields(t.body).map((f) => [f.name, f.def]) : []));
+    // In een Jinja-bestand is {{ x | filter }} geen invulveld: daar standaard niets invullen.
+    setFill(!t || !isJinja(t.path));
+  };
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
@@ -576,7 +592,8 @@ export function PathDialog({
     setError(null);
     setBusy(true);
     try {
-      await onSubmit(cleanPath(value), templates?.find((t) => t.id === template) ?? null);
+      const body = chosen && fill ? fillTemplate(chosen.body, values) : (chosen?.body ?? "");
+      await onSubmit(cleanPath(value), chosen ? { body, lang: chosen.lang } : null);
       onClose();
     } catch (err) {
       setError(err);
@@ -599,7 +616,7 @@ export function PathDialog({
         {templates && templates.length > 0 && (
           <label className="field">
             <span>Beginnen met</span>
-            <select value={template} onChange={(e) => setTemplate(e.target.value)}>
+            <select value={template} onChange={(e) => pickTemplate(e.target.value)}>
               <option value="">Een leeg bestand</option>
               {templates.map((t) => (
                 <option key={t.id} value={t.id}>
@@ -608,6 +625,36 @@ export function PathDialog({
               ))}
             </select>
           </label>
+        )}
+        {chosen && fields.length > 0 && (
+          <fieldset className="form-group">
+            <legend>Invulvelden</legend>
+            <label className="check">
+              <input type="checkbox" checked={fill} onChange={(e) => setFill(e.target.checked)} />
+              {fields.length === 1 ? "Het invulveld invullen" : `De ${fields.length} invulvelden invullen`}
+            </label>
+            {fill &&
+              fields.map((f) => (
+                <label key={f.name} className="field">
+                  <span className="mono">{f.name}</span>
+                  <input
+                    className="mono"
+                    value={values.get(f.name) ?? ""}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      setValues((m) => new Map(m).set(f.name, v));
+                    }}
+                    spellCheck={false}
+                    autoComplete="off"
+                  />
+                </label>
+              ))}
+            <small className="muted">
+              {fill
+                ? "Een leeg veld laat {{" + fields[0].name + "}} gewoon staan."
+                : "Het template komt ongewijzigd in het nieuwe bestand, met de {{…}} erin."}
+            </small>
+          </fieldset>
         )}
         <p className="muted small">Mappen scheid je met /, bijvoorbeeld nginx/sites/vaultx.conf. Een map die nog niet bestaat, komt er vanzelf.</p>
         <ErrorBox error={error} />

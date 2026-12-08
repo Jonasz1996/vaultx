@@ -32,6 +32,15 @@ Bestanden in een map `templates` (of `template`), en bestanden met `template`, `
 `.j2` of `.jinja` in de naam, zijn templates: bij **+ Bestand** kies je bij **Beginnen met** een
 template in plaats van een leeg bestand. Voor elk ander bestand doet **Kopie maken…** hetzelfde.
 
+**Invulvelden.** Zet `{{naam}}` of `{{naam|standaard}}` in een template (spaties mogen:
+`{{ domein }}`, `{{ poort | 443 }}`). Kies je dat template bij **+ Bestand**, dan vraagt het venster
+een waarde per veld (de standaardwaarde staat al ingevuld) en vult de browser ze in, overal waar het
+veld staat. Een leeg veld laat `{{naam}}` gewoon staan. Een naam bestaat uit letters, cijfers, `_` en
+`-`; `{{ item.name }}`, `{{ .Values.x }}`, `${{ github.token }}` en `{{#each}}` (Jinja, Helm, GitHub
+Actions, Handlebars) zijn dus geen invulveld. In een Jinja-bestand (`.j2`, `.jinja`) staat
+*invullen* standaard uit, want daar is `{{ x | lower }}` een filter; in een ander bestand met zo'n
+filter vink je het zelf uit.
+
 ## Bewerken
 
 **Bewerken** opent de editor: een gewoon tekstvak met de kleuren eronder, zodat selecteren,
