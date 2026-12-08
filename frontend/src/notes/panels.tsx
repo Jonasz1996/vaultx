@@ -8,7 +8,6 @@ import { GraphView } from "./Graph";
 import { renderNote, type RenderContext } from "./markdown";
 import {
   extractHeadings,
-  fuzzyScore,
   isAppLink,
   notePath,
   search,
@@ -22,6 +21,7 @@ import {
   type NoteIndex,
   type Properties,
 } from "./model";
+import { loadRecent, switcherItems } from "./recent";
 import type { NoteVersion } from "./store";
 import { baseName, formatSize, isImage, type NoteFile } from "./files";
 
@@ -437,37 +437,33 @@ export function QuickSwitcher({
   onClose,
   onOpen,
   onCreate,
+  currentId = null,
 }: {
   open: boolean;
   index: NoteIndex;
   onClose: () => void;
   onOpen: (id: string) => void;
   onCreate: (title: string) => void;
+  /** De notitie die nu open is: zonder zoekterm staat ze niet in de lijst. */
+  currentId?: string | null;
 }) {
   const [q, setQ] = useState("");
   const [active, setActive] = useState(0);
+  const [recent, setRecent] = useState<string[]>([]);
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (open) {
       setQ("");
       setActive(0);
+      setRecent(loadRecent());
       setTimeout(() => input.current?.focus());
     }
   }, [open]);
-  const list = useMemo(
-    () =>
-      index.notes
-        .map((n) => ({ n, s: Math.max(fuzzyScore(n.title, q), fuzzyScore(notePath(n), q) - 1) }))
-        .filter((x) => x.s >= 0)
-        .sort((a, b) => b.s - a.s || b.n.updated_at.localeCompare(a.n.updated_at))
-        .slice(0, 12)
-        .map((x) => x.n),
-    [index, q],
-  );
-  const exact = list.some((n) => n.title.toLowerCase() === q.trim().toLowerCase());
+  const list = useMemo(() => switcherItems(index.notes, q, recent, currentId), [index, q, recent, currentId]);
+  const exact = list.some(({ note }) => note.title.toLowerCase() === q.trim().toLowerCase());
   const total = list.length + (q.trim() && !exact ? 1 : 0);
   const pick = (i: number) => {
-    if (i < list.length) onOpen(list[i].id);
+    if (i < list.length) onOpen(list[i].note.id);
     else onCreate(q.trim());
     onClose();
   };
@@ -493,11 +489,11 @@ export function QuickSwitcher({
           }}
         />
         <ul className="picker-list">
-          {list.map((n, i) => (
+          {list.map(({ note: n, recent: r }, i) => (
             <li key={n.id} className={i === active ? "active" : undefined}>
               <button onClick={() => pick(i)}>
                 <span>{n.title}</span>
-                {n.folder && <span className="muted small">{n.folder}</span>}
+                {(n.folder || r) && <span className="muted small">{[n.folder, r ? "recent geopend" : ""].filter(Boolean).join(" · ")}</span>}
               </button>
             </li>
           ))}
@@ -512,7 +508,7 @@ export function QuickSwitcher({
           )}
           {!total && <li className="muted">Nog geen notities.</li>}
         </ul>
-        <p className="muted small">Sneltoets: Ctrl+O of Ctrl+K (⌘ op Mac).</p>
+        <p className="muted small">Sneltoets: Ctrl+O of Ctrl+K (⌘ op Mac). Recent geopende notities (op dit toestel) staan bovenaan.</p>
       </div>
     </Modal>
   );

@@ -35,7 +35,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
      sjabloon; *Nieuw uit sjabloon* vraagt de waarden en vult ze in, in de browser.
 130. [ ] **Configs-kluis: exporteren en importeren in de audit** (aantal bestanden, geen namen of inhoud),
      zodat je ziet wanneer iemand de hele kluis exporteerde.
-131. [ ] **Notities: Ctrl+O toont eerst de recent geopende notities** (per toestel, zoals de snelkiezer
+131. [x] (#250) **Notities: Ctrl+O toont eerst de recent geopende notities** (per toestel, zoals de snelkiezer
      van Obsidian), daarna de rest.
 132. [x] (#246) **doctor: hoeveel Bitwarden-apps ouder zijn dan de geteste versie** (INFO, met de namen van de
      toestellen), zodat je ziet welke app een update nodig heeft.
