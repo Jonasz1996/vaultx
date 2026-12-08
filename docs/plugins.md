@@ -39,6 +39,7 @@ uitzet bij *Instellingen > Plugins* (menu *Plugins*, enkel voor instantiebeheerd
 | `links` | Links | Bladwijzers en archief zoals Linkwarden (collecties, tags, leesbare versie, import). |  |  |  |
 | `config-backup` | Config-back-up | Nachtelijke export van de configuratie van NPM en Authentik. |  | nachtelijke config-export | `VAULTX_CONFIG_EXPORT_ENABLED`, `VAULTX_CONFIG_EXPORT_HOUR`, `VAULTX_CONFIG_EXPORT_KEEP` |
 | `media-sync` | Sync met media | Af en toe een versleutelde, alleen-lezen snapshot van kluizen en notities naar media; met viewer en terugzetten als VaultX kapot is. |  | snapshot naar media | `VAULTX_MEDIA_SYNC_URL`, `VAULTX_MEDIA_SYNC_TOKEN`, `VAULTX_MEDIA_SYNC_PASSPHRASE`, `VAULTX_MEDIA_SYNC_INTERVAL_HOURS`, `VAULTX_MEDIA_SYNC_WARN_MB`, `VAULTX_MEDIA_SYNC_KEEP_LAST`, `VAULTX_MEDIA_SYNC_KEEP_WEEKLY`, `VAULTX_MEDIA_SYNC_KEEP_MONTHLY`, Integraties: *media* |
+| `verloopoverzicht` | Verloopoverzicht | Alles wat verloopt op één pagina: certificaten (NPM en Authentik), het Authentik-token van VaultX, API-sleutels en kluisitems met een vervaldatum (veld vx:verloopt of een kaart). Herinneringen 30, 7 en 1 dag vooraf via ntfy, en Opgelost als het vernieuwd is. Van kluisitems kent de server enkel id en datum. |  | herinneringen over wat verloopt (elk uur) |  |
 | `dashboard-api` | Dashboard-API | Leesbare cijfers voor je eigen dashboard (GET /api/v1/stats met een API-sleutel). |  |  | `VAULTX_DASHBOARD_ORIGINS` |
 <!-- plugins:end -->
 

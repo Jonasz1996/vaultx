@@ -365,17 +365,20 @@ async def problem(
     priority: int = HIGH,
     tags: tuple[str, ...] = ("warning",),
     click: str | None = None,
+    renotify: bool = False,
 ) -> bool:
     """Een probleem dat weer kan verdwijnen (back-up mislukt, outpost plat). Mag zo vaak als je wil
     aangeroepen worden: de eerste keer een melding, daarna enkel nog als het erger wordt (hogere
-    prioriteit), en nooit vaker dan één keer per uur. :func:`resolved` meldt *Opgelost*. Gooit nooit."""
+    prioriteit), en nooit vaker dan één keer per uur. ``renotify``: de beller weet zelf dat er iets
+    nieuws te melden is (bv. een volgende herinnering), ook bij dezelfde prioriteit. :func:`resolved`
+    meldt *Opgelost*. Gooit nooit."""
     try:
         if not wanted(settings, priority):
             return False
 
         def decide(row: Any, now: datetime) -> tuple[str | None] | None:
             if row.open and row.notified:
-                if priority <= row.priority or not _due(row, now):
+                if (priority <= row.priority and not renotify) or not _due(row, now):
                     return None  # al gemeld en niet erger
             else:
                 if not row.open:
@@ -594,7 +597,8 @@ KINDS: dict[str, tuple[str | None, str, int]] = {
     "config_export": ("config-backup", "Nachtelijke config-export mislukt", HIGH),
 }
 OTHER_HOST = ("npm", "App niet bereikbaar", HIGH)  # host_error, host_unreachable, ...
-# Die meldt de dagelijkse controle van de SSO-plugins zelf, per toestel.
+# Die meldt de dagelijkse controle van de SSO-plugins zelf, per toestel (en certificate_expiring het
+# verloopoverzicht, als die plugin aan staat).
 SKIP_KINDS = frozenset({"sso_plugins"})
 
 
@@ -629,9 +633,12 @@ async def watch_round(settings: Settings) -> dict[str, int]:
                 )
             ).all()
         )
+        skipped = set(SKIP_KINDS)
+        if plugins.is_enabled("verloopoverzicht", settings):
+            skipped.add("certificate_expiring")  # dat meldt het verloopoverzicht, met 30/7/1 dagen
         current: dict[str, tuple[str, str, int, str | None]] = {}
         for w in warnings:
-            if w.kind in SKIP_KINDS:
+            if w.kind in skipped:
                 continue
             plugin, title, priority = KINDS.get(w.kind) or (
                 OTHER_HOST if w.kind.startswith("host_") else (None, "Let op", DEFAULT)
@@ -645,6 +652,8 @@ async def watch_round(settings: Settings) -> dict[str, int]:
             if await problem(settings, key, title, message, priority=priority, click=link or "/"):
                 opened += 1
         for key in sorted(open_keys - current.keys()):
+            if key.split(":")[1] in skipped:
+                continue  # een ander meldt dit nu: niet als opgelost melden
             if await resolved(settings, key):
                 closed += 1
         await db.commit()

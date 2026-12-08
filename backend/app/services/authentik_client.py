@@ -131,6 +131,18 @@ class AuthentikClient:
         """Een volledige lijst lezen, bv. voor de config-export."""
         return await self._list(path, params)
 
+    async def me(self) -> dict[str, Any]:
+        """De gebruiker van het token (``/core/users/me/`` geeft ``{"user": {...}}``)."""
+        data = await self._request("GET", "/core/users/me/")
+        user = data.get("user") if isinstance(data, dict) else None
+        if not isinstance(user, dict):
+            raise AuthentikError("Onverwacht antwoord van Authentik op /core/users/me/")
+        return user
+
+    async def api_tokens(self, username: str) -> list[dict[str, Any]]:
+        """De API-tokens van één gebruiker (zonder de sleutel zelf)."""
+        return await self._list("/core/tokens/", {"user__username": username, "intent": "api"})
+
     async def recent_events(self, action: str, limit: int) -> list[dict[str, Any]]:
         """De laatste `limit` events van één soort, nieuwste eerst (één pagina, geen paginering)."""
         data = await self._request(

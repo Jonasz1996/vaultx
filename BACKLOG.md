@@ -41,10 +41,12 @@ als plugin (aan/uit, niets in de kern als hij uit staat).
 120. [ ] **Noodtoegang na X dagen wachten**: bestaat als plugin `noodtoegang` (#102/#114, wachttijd in
      dagen, bekijken of overnemen). Nagaan tegen zijn omschrijving; ontbreekt hoogstens: herinneringen
      tijdens de wachttijd via het meldingscentrum (punt 121).
-121. [ ] **Verloopoverzicht + meldingscentrum**: certificaten (NPM, #62), API-sleutels (#70), tokens
+121. [x] **Verloopoverzicht + meldingscentrum**: certificaten (NPM, #62), API-sleutels (#70), tokens
      (Authentik-API-token, media-token, VaultX Sync-toestellen) en vervaldata in kluisitems (veld
      `vx:verloopt`) op één pagina, met een meldingscentrum in VaultX (lijst + ntfy) dat waarschuwt
-     30/7/1 dagen vooraf.
+     30/7/1 dagen vooraf. *Gedaan in #221 (plugin `verloopoverzicht`): ook certificaten in Authentik en
+     kaarten; het meldingscentrum is de centrale ntfy (#219), geen aparte lijst in VaultX. Het token van
+     media en ntfy kent VaultX niet, toestellen van VaultX Sync verlopen niet.*
 
 122. [ ] **Bestanden/Configs-kluis** (Jonas 7/12 01:45): aparte, end-to-end versleutelde kluis met
      mappen en submappen voor configs, txt-bestanden, scripts en templates (nu overal verspreid), met

@@ -59,6 +59,7 @@ VaultX leest, de eerste die gezet is wint:
 | Sync met media mislukt (+ Opgelost) | 4 | een geplande snapshot naar media mislukt | Integraties |
 | SSO-plugin werkt niet (+ Opgelost) | 4 | de dagelijkse controle van een uitgerolde SSO-plugin | SSO > SSO-plugins |
 | Nieuwe versie van een SSO-plugin | 3 | een nieuwere versie is klaar om uit te rollen | SSO > SSO-plugins |
+| ... verloopt / ... verlopen (+ Opgelost) | 3, 4 of 5 | plugin *Verloopoverzicht*: 30, 7 en 1 dag vooraf en als het verlopen is (certificaten, Authentik-token, API-sleutels, kluisitems); zie [verloopoverzicht.md](verloopoverzicht.md) | de pagina van wat verloopt |
 
 **Het dashboard bewaken**: elke 5 minuten bekijkt één node de waarschuwingen van het dashboard en
 meldt een nieuwe als probleem, met *Opgelost* zodra ze weg is. Waarschuwingen van een plugin die
@@ -69,7 +70,7 @@ uit staat, tellen niet.
 | App niet meer achter Authentik / bereikbaar zonder Authentik | 5 |
 | LDAP-outpost antwoordt niet | 4 |
 | App niet bereikbaar of geeft fouten | 4 |
-| Certificaat verloopt | 4 |
+| Certificaat verloopt (niet als de plugin *Verloopoverzicht* aan staat: die meldt het met 30/14, 7 en 1 dag vooraf) | 4 |
 | Sync met media: let op (mislukt, achter, te groot, controle mislukt) | 4 |
 | Nachtelijke config-export mislukt | 4 |
 | Toegangsaanvraag wacht | 3 |

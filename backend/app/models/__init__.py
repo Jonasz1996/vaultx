@@ -52,9 +52,12 @@ from app.models.vault_org import (
     VaultOrgKey,
 )
 from app.models.vault_send import VaultSend
+from app.models.verloop import ExpiryReminder, VaultExpiryMark
 from app.models.webauthn import WebAuthnCredential
 
 __all__ = [
+    "ExpiryReminder",
+    "VaultExpiryMark",
     "NtfyOutbox",
     "NtfyState",
     "PluginState",

@@ -52,6 +52,7 @@ import { itemForApp } from "../vault/appCoverage";
 import { AppsDialog } from "../vault/appsDialog";
 import { ROTATE_KINDS, guessKind, rotateBody, withNewPassword, type RotateKind, type RotateOut } from "../vault/rotate";
 import { api } from "../api/client";
+import { useExpiryMarksSync } from "../vault/expiry";
 import { TwoFactorRequired, useWebVault, type TwoFactorAnswer } from "../vault/webSession";
 import { getAssertion, webAuthnSupported } from "../webauthn";
 import { EmergencyBanner, EmergencyDialog } from "../vault/emergency";
@@ -278,6 +279,7 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
   const sendsOn = usePluginOn("sends");
   const emergencyOn = usePluginOn("noodtoegang");
   const sharedOn = usePluginOn("gedeelde-kluizen");
+  const expiryOn = usePluginOn("verloopoverzicht");
   const { request, lock } = useWebVault();
   const qc = useQueryClient();
   const sync = useQuery({
@@ -286,6 +288,8 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
     staleTime: 30_000,
     refetchOnWindowFocus: true,
   });
+  // Verloopoverzicht: enkel id en vervaldatum van items met vx:verloopt of een kaart doorgeven.
+  useExpiryMarksSync(expiryOn ? sync.data?.items : undefined);
   // Ook de gedeelde kluizen (wie wacht op bevestiging) opnieuw ophalen.
   const refresh = () => qc.invalidateQueries({ queryKey: ["webvault"] });
 
