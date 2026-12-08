@@ -1,7 +1,7 @@
 // Unittests voor de bibliotheken van de extensie: node --test extension/test/
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { uriMatches, matchingItems, autoPick, shouldSubmit } = require("../lib/match.js");
+const { uriMatches, matchingItems, domainGroups, autoPick, shouldSubmit } = require("../lib/match.js");
 const { totpCode, parseTotp } = require("../lib/totp.js");
 const bw = require("../lib/bw.js");
 globalThis.hashwasm = require("../lib/vendor/argon2.umd.min.js");
@@ -39,6 +39,48 @@ test("Bitwarden-matchtypes", () => {
   assert.ok(!uriMatches("https://a.lan", 0, "https://sub.a.lan/"));
   const items = [{ id: 1, uris: [{ uri: "https://a.lan" }] }, { id: 2, uris: [{ uri: "https://b.lan" }] }];
   assert.deepEqual(matchingItems(items, "https://b.lan/login").map((i) => i.id), [2]);
+});
+
+test("equivalente domeinen: een andere host enkel via een groep, met schema en poort", () => {
+  const groups = [["example.com", "192.168.1.10"], ["vault.example.org", "[fe80::1]", "fe80::1"]];
+  const item = "https://vault.example.com";
+  // Via de groep: het IP-adres geldt als dezelfde site (en omgekeerd).
+  assert.ok(uriMatches(item, null, "https://192.168.1.10/login", groups));
+  assert.ok(uriMatches(item, 0, "https://192.168.1.10/", groups));
+  assert.ok(uriMatches("https://192.168.1.10", null, "https://vault.example.com/", groups));
+  // Zonder groepen of met een ander matchtype blijft het strikt.
+  assert.ok(!uriMatches(item, null, "https://192.168.1.10/"));
+  assert.ok(!uriMatches(item, 1, "https://192.168.1.10/", groups));
+  assert.ok(!uriMatches(item, 2, "https://192.168.1.10/", groups));
+  // Schema en poort gelden nog altijd.
+  assert.ok(!uriMatches(item, null, "http://192.168.1.10/", groups));
+  assert.ok(!uriMatches(item, null, "https://192.168.1.10:8006/", groups));
+  assert.ok(uriMatches("http://192.168.1.10", null, "https://vault.example.com/", groups));
+  // Twee hosts onder hetzelfde domein uit de groep blijven verschillende sites.
+  assert.ok(!uriMatches(item, null, "https://evil.example.com/", groups));
+  // Een IP-adres enkel exact; een naam lijkt niet op een ander domein dat er zo eindigt.
+  assert.ok(!uriMatches(item, null, "https://192.168.1.100/", groups));
+  assert.ok(!uriMatches(item, null, "https://notexample.com/", groups));
+  // Een volledige hostnaam in de groep: enkel die host (en wat eronder valt).
+  assert.ok(uriMatches("https://vault.example.org", null, "https://[fe80::1]/", groups));
+  assert.ok(!uriMatches("https://other.example.org", null, "https://[fe80::1]/", groups));
+  const items = [{ id: 1, uris: [{ uri: item }] }, { id: 2, uris: [{ uri: "https://b.lan" }] }];
+  assert.deepEqual(matchingItems(items, "https://192.168.1.10/", groups).map((i) => i.id), [1]);
+});
+
+test("domeingroepen uit /api/sync", () => {
+  assert.deepEqual(domainGroups(null), []);
+  assert.deepEqual(domainGroups({ equivalentDomains: null, globalEquivalentDomains: null }), []);
+  assert.deepEqual(
+    domainGroups({
+      equivalentDomains: [["Example.com", "192.168.1.10"], ["alleen.example"], "x"],
+      globalEquivalentDomains: [
+        { type: 1, domains: ["google.com", "youtube.com"], excluded: false },
+        { type: 2, domains: ["apple.com", "icloud.com"], excluded: true },
+      ],
+    }),
+    [["example.com", "192.168.1.10"], ["google.com", "youtube.com"]],
+  );
 });
 
 test("TOTP volgens RFC 6238 (SHA1, SHA256, SHA512)", async () => {

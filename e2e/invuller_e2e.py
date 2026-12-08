@@ -14,6 +14,8 @@ machine). Gecontroleerd:
 - vx:enter = nee: ingevuld, niet verstuurd;
 - een nagemaakt domein (p1ain.localhost), dezelfde pagina in een iframe van een vreemd domein
   en http bij een https-item: niets ingevuld;
+- equivalente domeinen (plugin domeinen): tweeling.localhost in een groep met plain.localhost vult
+  de login van plain in; neef.localhost, net als plain onder "localhost" uit een groep, niet;
 - fout wachtwoord: precies één poging en de melding "wachtwoord klopt niet meer?";
 - de kluis in het popupvenster (zoals de Bitwarden-extensie): zoeken, item bekijken, master
   password opnieuw vragen, login toevoegen voor de open site (en die daarna invullen), bewerken
@@ -88,6 +90,7 @@ GOOD = {
     "nooit": "nooit-pw",
     "later": "later-pw",
     "spanieuw": "spanieuw-pw",
+    "tweeling": "plain-pw",  # equivalent domein van plain: dezelfde login
 }
 
 # Afrekenen met een kaart- en een adresformulier; het iframe van een andere site blijft leeg.
@@ -1746,6 +1749,23 @@ def main() -> None:
             assert frame.locator("input[name=password]").input_value() == ""
             assert not sites.posted("plain")[1:], sites.posts  # enkel de eerste, gewone login
             shot(p, "06-vreemd-iframe")
+            p.close()
+
+            step("Equivalente domeinen: andere host via een groep, niet twee hosts onder één domein")
+            groups = [["plain.localhost", "tweeling.localhost"], ["localhost", "127.0.0.1"]]
+            r = httpx.put(f"{api}/api/settings/domains", headers=headers, json={"equivalentDomains": groups})
+            assert r.status_code == 200, r.text
+            worker.evaluate("sync()")
+            assert worker.evaluate("local.get('domains')") == groups
+            p = visit(sites.url("tweeling"))
+            expect(p.locator("#ok")).to_have_text("Ingelogd op tweeling", timeout=15000)
+            assert sites.posted("tweeling") == [{"username": "plain-user", "password": GOOD["plain"]}]
+            p.close()
+            # neef.localhost valt net als plain.localhost onder "localhost": via de groep geen andere site.
+            p = visit(sites.url("neef"))
+            p.wait_for_timeout(2500)
+            assert p.locator("input[name=password]").input_value() == ""
+            assert not sites.posted("neef"), sites.posts
             p.close()
 
             step("Fout wachtwoord: één poging en een melding (meldingen staan standaard uit)")

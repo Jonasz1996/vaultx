@@ -30,7 +30,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
      met `kanban-plugin: basic` in de frontmatter toont als bord (kolommen = `## `-koppen, kaarten =
      `- [ ]`-regels), zoals de Kanban-plugin van Obsidian. Verslepen en afvinken schrijft de markdown terug in
      hetzelfde formaat, zodat Obsidian het bord ongewijzigd opent.
-192. [ ] **Equivalente domeinen** (plugin `domeinen`, standaard aan), zoals Bitwarden: eigen groepen domeinen
+192. [x] (#316) **Equivalente domeinen** (plugin `domeinen`, standaard aan), zoals Bitwarden: eigen groepen domeinen
      die bij het invullen als één site gelden (bv. `jbogaert.be` en `192.168.115.160`), te beheren in de
      webkluis, via `GET/PUT /api/settings/domains` en de sync naar de Bitwarden-apps, en ook in de Invuller.
 193. [ ] **Links: RSS-feeds volgen** (plugin `links-rss`, standaard uit), zoals Linkwarden: per collectie een of

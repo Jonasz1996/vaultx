@@ -6,6 +6,7 @@ import { api } from "../api/client";
 import type { VaultStatus, WebAuthnOptions } from "../api/types";
 import { Badge, Card, Empty, ErrorBox, Loading, PageHeader, Stat } from "../components/ui";
 import { DeviceUnlockCard } from "../components/deviceUnlock";
+import { DomainRulesCard } from "../vault/domainRules";
 import { usePluginOn } from "../api/hooks";
 import { FillInsightCard } from "../components/fillInsights";
 import { LogoutEverywhereCard } from "../components/logoutEverywhere";
@@ -143,6 +144,7 @@ function Enroll({ s, onDone }: { s: VaultStatus; onDone: () => void }) {
 function Enrolled({ s, onChange }: { s: VaultStatus; onChange: () => void }) {
   const invullerOn = usePluginOn("invuller");
   const sshOn = usePluginOn("ssh-kluis");
+  const domainsOn = usePluginOn("domeinen");
   const [showRevoked, setShowRevoked] = useState(false);
   const revoke = useMutation({
     mutationFn: (id: string) => api.post(`${BASE}/devices/${id}/revoke`),
@@ -281,6 +283,7 @@ function Enrolled({ s, onChange }: { s: VaultStatus; onChange: () => void }) {
       <LogoutEverywhereCard />
       <ApiKeyCard s={s} />
       {sshOn && <SshAgentCard s={s} />}
+      {domainsOn && <DomainRulesCard />}
       {invullerOn && <FillInsightCard />}
       <Card title="Details">
         <dl className="kv">

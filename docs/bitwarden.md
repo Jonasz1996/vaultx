@@ -150,6 +150,32 @@ EFF-lijst (7776 woorden, zoals Bitwarden), met scheidingsteken, hoofdletter en e
 woorden geven ongeveer 69 bits, zes ongeveer 82. Alles gebeurt in de browser; je laatste keuze
 blijft bewaard in die browser (enkel de instellingen, nooit een wachtwoord).
 
+## Equivalente domeinen
+
+Met de plugin `domeinen` (standaard aan) stel je op *Mijn kluis* > **Equivalente domeinen** groepen
+in van domeinen of IP-adressen die bij het invullen als één site gelden, zoals de domeinregels van
+Bitwarden. Met de groep `example.com, 192.168.1.10` stellen de Bitwarden-apps een login van
+`https://vault.example.com` ook voor op `https://192.168.1.10`, en omgekeerd.
+
+- De **Bitwarden-apps** vergelijken het hoofddomein (`example.com`, niet `vault.example.com`) of het
+  IP-adres, en enkel bij items met het standaardtype *Domein*. De poort telt daar niet mee. Een
+  volledige hostnaam in een groep doet in de apps dus niets.
+- **VaultX Invuller** (0.9.3) blijft strenger: dezelfde poort, nooit een https-login op een
+  http-pagina, en twee hosts onder hetzelfde domein van een groep blijven verschillende sites. Daar
+  mag een groep ook een volledige hostnaam hebben (`vault.example.com`) voor een nauwere koppeling.
+  Zie de [veiligheidsregels van de Invuller](invuller.md#veiligheidsregels).
+- De groepen gaan mee met de sync (`domains` in `/api/sync`, niet met `excludeDomains=true`). Een
+  wijziging stuurt *SyncSettings* naar je apparaten; de apps halen ze op bij hun volgende sync. Een
+  app die domeinregels zelf kan wijzigen, doet dat via `PUT /api/settings/domains`.
+- Bitwarden heeft ook een vaste lijst van grote sites (google.com = youtube.com, ...). Die levert
+  VaultX niet mee: `globalEquivalentDomains` is altijd leeg, en wat een app daarover terugstuurt,
+  wordt genegeerd.
+- Minstens twee domeinen per groep, hoogstens 50 per groep en 100 groepen. VaultX schoont op: kleine
+  letters, zonder `https://`, pad of poort, internationale namen als punycode. Een onvolledig
+  IP-adres (`192.168.1`) weigert hij met een duidelijke fout.
+- Staat de plugin uit, dan blijven je groepen bewaard, maar de sync stuurt een lege lijst en wijzigen
+  kan niet (404).
+
 ## Beveiligingsmeldingen
 
 Bovenaan *Mijn kluis* toont VaultX wat je moet weten, in plaats van een e-mail zoals Bitwarden:
@@ -817,7 +843,7 @@ de samenvatting van de run een link om de PR zelf te openen.
 `/identity/connect/token` (`password`, `refresh_token`, `client_credentials`, `send_access` en, met de
 plugin *Bitwarden-apps via Authentik*, `authorization_code`), `/identity/sso/prevalidate`,
 `/identity/connect/authorize` en `/api/organizations/domain/sso/verified` (zelfde plugin),
-`/api/config`, `/api/sync`, `/api/accounts/profile`, `/api/accounts/revision-date`,
+`/api/config`, `/api/sync`, `/api/settings/domains` (equivalente domeinen), `/api/accounts/profile`, `/api/accounts/revision-date`,
 `/api/accounts/key-management/user-key-id`, `/api/accounts/verify-password` (oudere apps, bv. bij
 exporteren), `/api/accounts/password-hint` (antwoordt dat VaultX geen hint bewaart, voor elk adres
 hetzelfde), `/api/devices`, `/api/devices/knowndevice` (altijd "nee", zie hieronder),
@@ -857,7 +883,7 @@ of gedeelde kluis nodig heeft, staat hierboven. De rest bestaat bewust niet:
 VaultX-eigen API voor de webinterface: `GET/POST /api/v1/me/vault`,
 `POST /api/v1/me/vault/reset` (kluis verwijderen: master password, of zonder als je
 binnen 10 minuten opnieuw bent ingelogd), `POST /api/v1/me/vault/unlock`, `POST /api/v1/me/vault/password`,
-`POST /api/v1/me/vault/2fa/{setup,enable,disable}`,
+`POST /api/v1/me/vault/2fa/{setup,enable,disable}`, `GET/PUT /api/v1/me/vault/domains` (equivalente domeinen),
 `POST /api/v1/me/vault/devices/{id}/revoke` en (beheerder)
 `DELETE /api/v1/users/{id}/vault-2fa`.
 

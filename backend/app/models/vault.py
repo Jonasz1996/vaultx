@@ -100,6 +100,10 @@ class VaultAccount(TimestampMixin, Base):
     api_key_created_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Beveiligingsmeldingen bovenaan Mijn kluis: alles tot dit moment is gezien (backlog 44).
     notices_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Equivalente domeinen zoals Bitwarden (backlog 192, plugin domeinen): groepen domeinen of
+    # IP-adressen die bij het invullen als één site gelden, bv. [["example.com", "192.168.1.10"]].
+    # Geen geheim (ook Bitwarden bewaart ze leesbaar); leeg = geen groepen.
+    equivalent_domains: Mapped[list[list[str]] | None] = mapped_column(JSONB)
 
     user = relationship("User")
 

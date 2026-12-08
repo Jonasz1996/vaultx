@@ -174,6 +174,7 @@ const ACTIONS: Record<string, Phrase> = {
   "vault.api_key.create": "API-sleutel van de kluis aanmaken",
   "vault.api_key.view": "API-sleutel van de kluis bekijken",
   "vault.api_key.rotate": "API-sleutel van de kluis vernieuwen",
+  "vault.domains.update": (d) => sum("Equivalente domeinen aanpassen", amount(d.groepen, "groep", "groepen")),
   "vault.device.revoke": (d) => sum("Toestel afmelden", str(d.device)),
   "vault.device.push": (d) =>
     d.gewist === true

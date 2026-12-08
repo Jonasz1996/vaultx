@@ -73,7 +73,7 @@ Alle handleidingen: [docs/README.md](docs/README.md). Nieuw? Begin met
 
 - Eigen extensie voor Chrome, Edge en Firefox: vult gebruikersnaam, wachtwoord en de TOTP-code in en drukt op Enter, ook bij logins in twee stappen en apps zonder formulier. Meerdere passende logins: een keuzemenu. Per item uit te zetten met `vx:enter = nee` of `vx:invullen = nee`
 - De hele kluis in het popupvenster, zoals de Bitwarden-extensie (Nederlands en Engels), aanmelden met een passkey uit de kluis (plugin `passkeys`) en na een login *Opslaan in VaultX?* in de pagina zelf. Downloaden via het menu *Browserextensies*
-- Strikt: enkel op exact dezelfde host en poort, geen https-item op http, nooit in een vreemd iframe, één poging per 30 seconden en een melding bij een fout wachtwoord. Niets in NPM of de apps
+- Strikt: enkel op exact dezelfde host en poort (of een host die je zelf als equivalent domein opgaf), geen https-item op http, nooit in een vreemd iframe, één poging per 30 seconden en een melding bij een fout wachtwoord. Niets in NPM of de apps
 - Getest in Chromium met de echte extensie tegen de backend (ook in CI). Zie [docs/invuller.md](docs/invuller.md)
 
 **Lees-API voor dashboards**
@@ -91,6 +91,7 @@ Alle handleidingen: [docs/README.md](docs/README.md). Nieuw? Begin met
 
 - Je items bekijken en bewerken op Mijn kluis, zoals de webkluis van Vaultwarden: zoeken, snelkiezer (Ctrl+O, recent geopende items eerst), mappen, favorieten, logins, notities, kaarten en identiteiten, wachtwoordgenerator, live TOTP-codes (kopiëren met `t` of ⏱️ in de lijst), eigen velden, bijlagen en prullenbak
 - Alles wordt in de browser ont- en versleuteld, in hetzelfde formaat als de Bitwarden-apps; tweestapsverificatie en de apparatenlijst gelden ook hier. Zie [docs/bitwarden.md](docs/bitwarden.md#webkluis-in-vaultx)
+- Equivalente domeinen zoals Bitwarden (plugin `domeinen`): groepen domeinen of IP-adressen die bij het invullen als één site gelden, ook in de Bitwarden-apps en de Invuller ([docs/bitwarden.md](docs/bitwarden.md#equivalente-domeinen))
 
 **Kluis: import, bijlagen, tweestapsverificatie en live sync**
 

@@ -370,6 +370,7 @@ async function logout() {
     await local.remove("auth");
     await local.remove("vault");
     await local.remove("sends");
+    await local.remove("domains");
     await local.remove("pin");
     await local.remove("genHistory");
   } finally {
@@ -590,7 +591,8 @@ async function sync() {
 
 async function syncOnce() {
   const gen = localGen;
-  const data = await api("GET", "/api/sync?excludeDomains=true");
+  // Met de equivalente domeinen (plugin domeinen): VaultX stuurt enkel je eigen groepen, geen vaste lijst.
+  const data = await api("GET", "/api/sync");
   if (gen !== localGen) return null;
   const p = data.profile || {};
   const ciphers = data.ciphers || data.Ciphers || [];
@@ -609,6 +611,7 @@ async function syncOnce() {
   if (key && auth && key !== auth.encUserKey) await local.set("auth", { ...auth, encUserKey: key });
   // Sends apart (bg/send.js leest en schrijft ze zonder de items opnieuw te laten ontsleutelen).
   await local.set("sends", data.sends || []);
+  await local.set("domains", VXMatch.domainGroups(data.domains));
   cache = null;
   vaultChanged();
   await refreshLdapHosts();
@@ -665,11 +668,11 @@ async function accountFor(url) {
 }
 
 /**
- * Items voor deze pagina. Eerst de gewone regels (URI van het item); past er geen, dan het
+ * Items voor deze pagina. Eerst de gewone regels (URI van het item, met je equivalente domeinen); past er geen, dan het
  * autofill-account uit SSO-beheer, en is dit een LDAP-app, je Authentik-login (items met "vx:ldap").
  */
 async function candidatesFor(all, url, stage) {
-  const direct = VXMatch.matchingItems(all, url);
+  const direct = VXMatch.matchingItems(all, url, await local.get("domains"));
   if (direct.length) return { candidates: direct, ldap: false };
   const account = await accountFor(url);
   const chosen = account ? all.filter((i) => i.id === account) : [];

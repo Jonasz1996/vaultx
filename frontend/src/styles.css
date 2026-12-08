@@ -183,6 +183,11 @@ pre.command { max-width: none; white-space: pre-wrap; overflow-wrap: anywhere; o
 
 /* Kluis */
 .steps { margin: 0 0 8px; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+/* Equivalente domeinen (backlog 192): één groep per rij, het veld neemt de breedte. */
+.domain-rules { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.domain-rules > li { align-items: flex-end; }
+.domain-rule { flex: 1 1 auto; min-width: 0; }
+.domain-rule input { width: 100%; }
 .stats + .card { margin-top: 16px; }
 
 /* NPM: Authentik-bescherming zetten */
