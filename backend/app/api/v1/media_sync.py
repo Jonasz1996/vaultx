@@ -66,8 +66,35 @@ async def status(p: CurrentPrincipal, db: DbSession, settings: SettingsDep, remo
 
 @router.post("/push", summary="Nu een snapshot naar media sturen")
 async def push(p: CurrentPrincipal, db: DbSession, settings: SettingsDep) -> dict:
+    """Met de knop, of meteen na Opslaan bij Integraties. Een mislukte poging komt net als bij de
+    geplande push in de status (audit ``media_sync.push`` met de fout), zodat *Snapshots op media*
+    ze toont zonder te herladen; media onbereikbaar wordt een leesbare fout in plaats van een 500."""
+    import httpx
+
+    from app.services.audit import AuditService
+
     _admin(p)
-    return await media_sync.push(db, settings, p.actor)
+    actor = p.actor  # vóór een rollback: daarna zijn de ORM-objecten van de gebruiker verlopen
+    try:
+        return await media_sync.push(db, settings, actor)
+    except Exception as exc:
+        if not media_sync.configured(settings):
+            raise  # "niet ingesteld": geen poging, geen fout in de status
+        error = str(exc)[:300] or type(exc).__name__
+        if isinstance(exc, httpx.HTTPError):
+            error = f"Media niet bereikbaar: {error}"
+        await db.rollback()
+        await AuditService(db).record(
+            "media_sync.push",
+            actor,
+            outcome="failure",
+            target_type="media_sync",
+            details={"error": error, "manual": True},
+        )
+        await db.commit()
+        if isinstance(exc, httpx.HTTPError):
+            raise media_sync.MediaSyncError(error) from exc
+        raise
 
 
 @router.get(

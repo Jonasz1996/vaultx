@@ -215,6 +215,38 @@ async def test_failed_scheduled_push_warns_everywhere(admin, media, monkeypatch)
     assert not any(w["kind"] == "media_sync" for w in dash["warnings"])
 
 
+async def test_manual_push_failure_shows_in_status(admin, media):
+    """Bugfix 8/12 (media-testronde): een mislukte poging met de knop of meteen na Opslaan staat ook
+    in de status (zonder herladen te moeten raden), en media onbereikbaar is een leesbare fout."""
+    good = media.handler
+
+    def denied(request: httpx.Request) -> httpx.Response:
+        if request.method == "PUT":
+            return httpx.Response(500, text="PermissionError: /data/vaultx")
+        return good(request)
+
+    media.handler = denied
+    r = await admin.post_json("/api/v1/media-sync/push", {})
+    assert r.status_code == 422 and "HTTP 500" in r.text
+    status = (await admin.get("/api/v1/media-sync/status?remote=false")).json()
+    assert status["last"]["outcome"] == "failure" and status["last"]["details"]["manual"] is True
+    assert status["health"]["last_ok"] is False and "/data/vaultx" in status["health"]["last_error"]
+
+    def unreachable(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("Connection refused", request=request)
+
+    media.handler = unreachable
+    r = await admin.post_json("/api/v1/media-sync/push", {})
+    assert r.status_code == 422 and "Media niet bereikbaar" in r.text
+    status = (await admin.get("/api/v1/media-sync/status?remote=false")).json()
+    assert "Media niet bereikbaar" in status["health"]["last_error"]
+
+    media.handler = good
+    assert (await admin.post_json("/api/v1/media-sync/push", {})).status_code == 200
+    status = (await admin.get("/api/v1/media-sync/status?remote=false")).json()
+    assert status["last"]["outcome"] == "success" and status["health"]["last_ok"] is True
+
+
 async def test_snapshot_header_before_restore(admin, make_client, media):
     """Backlog 82: de onversleutelde kop van een snapshot, om de juiste te kiezen vóór terugzetten."""
     c = await make_client()

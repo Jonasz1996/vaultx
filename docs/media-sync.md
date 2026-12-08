@@ -11,8 +11,11 @@ De Bitwarden-apps en -extensies werken niet met de snapshot; dat hoeft ook niet.
 2. VaultX > *Integraties* > **Sync met media**: URL van media, token en een **wachtzin** (minstens
    12 tekens). Bewaar de wachtzin ook buiten VaultX (bv. in je noodkit of op papier): zonder
    wachtzin kan niemand de snapshot openen, ook jij niet.
-3. *Nu naar media sturen* (zelfde kaart) of wachten: elke `VAULTX_MEDIA_SYNC_INTERVAL_HOURS`
+3. **Opslaan** stuurt meteen een eerste snapshot en toont het resultaat onder het formulier (gelukt,
+   of mislukt met de fout van media); de kaart *Snapshots op media* eronder volgt zonder herladen.
+   Daarna: *Nu naar media sturen* (op die kaart) of wachten: elke `VAULTX_MEDIA_SYNC_INTERVAL_HOURS`
    (standaard 6) gaat er een nieuwe snapshot heen, door één node tegelijk. `0` = enkel met de knop.
+   Ook een mislukte poging met de knop staat in de status (*Laatste fout*).
 4. De plugin *Sync met media* (Instellingen > Plugins) zet alles uit zonder iets te wissen.
 
 ## Wat zit erin, en wat niet
