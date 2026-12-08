@@ -423,6 +423,9 @@ Verder:
   rekentijd als een bekend adres.
 - Elke login (ook mislukte) en elke wijziging aan items en mappen komt in de
   auditlog, zonder inhoud.
+- Geen enkel antwoord van de API komt in een cache: elk antwoord krijgt
+  `Cache-Control: no-store` en `X-Content-Type-Options: nosniff`, zoals bij Vaultwarden
+  (enkel pictogrammen en bestanden die nooit wijzigen, mogen in de cache).
 
 Instellingen (omgevingsvariabelen):
 

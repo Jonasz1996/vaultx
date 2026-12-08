@@ -15,6 +15,7 @@ from app.core.context import RequestIdMiddleware
 from app.core.cors import DashboardCORSMiddleware
 from app.core.db import dispose_engine
 from app.core.errors import install_error_handlers
+from app.core.headers import SecurityHeadersMiddleware
 from app.core.logging import configure_logging
 from app.core.schema_guard import SchemaGuardMiddleware
 from app.services import app_monitor, integrations, media_sync, ntfy, sso_plugins, verloop
@@ -98,6 +99,7 @@ def create_app() -> FastAPI:
     app.add_middleware(SchemaGuardMiddleware)
     app.add_middleware(VaultGZipMiddleware)
     app.add_middleware(RequestIdMiddleware)
+    app.add_middleware(SecurityHeadersMiddleware)
     app.add_middleware(MetricsMiddleware)
     app.add_middleware(DashboardCORSMiddleware, origins=settings.dashboard_origins)
     install_error_handlers(app)
