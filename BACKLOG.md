@@ -14,6 +14,44 @@ de standaardknop; lokaal inloggen kan altijd via "Inloggen zonder Authentik". Ge
 zonder bevestiging voor een onbekende Authentik-identiteit. En standalone: elke integratie is in
 VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 
+## Ronde 16 (8/12, zelf opgesteld na ronde 15: beveiliging, Bitwarden-pariteit, homelab, UX)
+
+155. [ ] **CI: wekelijkse audit van de afhankelijkheden.** `pip-audit` op `backend/requirements.txt` en
+     `npm audit` op elk pakket (frontend, e2e, obsidian-plugin), elke week en met de hand te starten.
+     Dependabot-meldingen staan uit in de repo; zo valt een bekende kwetsbaarheid toch op (een
+     mislukte geplande run stuurt GitHub een mail). Niet op elke PR, zodat een nieuwe melding geen
+     losstaande PR blokkeert.
+156. [ ] **Gedeelde kluis: wie je verwijdert, verliest ook de sleutel.** Haalt een beheerder iemand
+     uit de organisatie in VaultX, dan verdwijnt ook zijn bewaarde organisatiesleutel; komt hij
+     terug, dan moet een beheerder hem opnieuw bevestigen, zoals bij Bitwarden. Een groepssync uit
+     Authentik laat de sleutel staan (anders moet na elke hapering iedereen opnieuw bevestigd
+     worden). Volgt uit de ontwerpkeuze in `docs/vaultwarden-meldingen-2026.md`.
+157. [x] **Prelogin: een onbekend adres is niet te onderscheiden aan de KDF.** (#276) Nu krijgt een onbekend
+     adres altijd PBKDF2 met de standaardwaarden, en een account met Argon2id valt daar tussen op.
+     Zoals Bitwarden: een onbekend adres krijgt vaste, uit het adres afgeleide instellingen
+     (HMAC met de serversleutel), soms PBKDF2 en soms Argon2id.
+158. [ ] **Notities: versies vergelijken** zoals in de Configs-kluis: *Wijzigingen in deze versie*,
+     *Verschil met nu*, *Vergelijk met…* en *Volledige tekst* (nu toont de versiegeschiedenis enkel de
+     opgemaakte tekst van een versie).
+159. [ ] **Sync zonder N+1.** Een test telt de SQL-opdrachten van `/sync` met 1 en met 40 items
+     (persoonlijk, van een organisatie, met bijlagen, mappen en Sends): het aantal mag niet
+     meegroeien. Wat toch meegroeit, wordt gebundeld.
+160. [ ] **`doctor` en Systeemstatus: live sync via NPM nakijken.** De proxy host van VaultX zelf
+     zonder *Websockets Support* in NPM geeft *LET OP* met de oplossing (de 404's op
+     `/notifications/hub` in de log). Een proef via de publieke URL ziet ook een nginx ertussen die
+     de upgrade laat vallen.
+161. [ ] **Configs-kluis: twee bestanden vergelijken.** In het ⋯-menu *Vergelijk met ander bestand…*,
+     met de snelkiezer om het andere bestand te kiezen (bv. de nginx-config van twee hosts).
+162. [ ] **`doctor`: de OIDC-provider van VaultX in Authentik nakijken**: de redirect-URI van
+     `VAULTX_PUBLIC_URL`, de scopes en een e-mailmapping die `email_verified` doorgeeft (#82). Zonder
+     leesrecht op providers: *INFO*, nooit *FOUT*.
+163. [ ] **Webkluis: Ctrl+O opent een item** op naam, gebruikersnaam of website, met de recent
+     geopende items bovenaan, net als in Notities en de Configs-kluis (gedeelde snelkiezer, enkel
+     id's in localStorage).
+164. [ ] **Bitwarden-API: wat de apps van 2026.11 aanroepen en VaultX niet kent.** De paden uit de
+     officiële CLI en extensie naast de routes van VaultX leggen; wat een app echt nodig heeft (bv.
+     `POST /accounts/verify-password`) komt erbij, de rest staat met reden in `docs/bitwarden.md`.
+
 ## Ronde 15 (8/12, zelf opgesteld na ronde 14: CI, beveiliging naast Vaultwarden, ClusterForge)
 
 145. [x] (#266) **CI: tijdslimiet per job.** Geen enkele job had `timeout-minutes`: een vastgelopen e2e-test

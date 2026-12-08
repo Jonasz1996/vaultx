@@ -51,6 +51,17 @@ DEFAULT_KDF_ITERATIONS = 600_000
 # "Onthoud mij" bij tweestapsverificatie: zo lang vraagt een apparaat geen code meer.
 REMEMBER_DAYS = 30
 
+# Prelogin van een onbekend adres (backlog 157): (kdf, iteraties, geheugen in MiB, parallelisme).
+# Enkel de twee instellingen die de webkluis zelf maakt: PBKDF2 bij het aanmaken, Argon2id met de
+# Bitwarden-standaard na een wijziging. Zo kan elk antwoord ook van een echt account komen, en
+# weigeren de Invuller en de webkluis het niet als te zwak (Bitwarden zelf geeft ook 5.000 en
+# 100.000 iteraties, die VaultX nooit bewaart). PBKDF2 staat er twee keer: het komt vaker voor.
+UNKNOWN_KDF_PRESETS: tuple[tuple[int, int, int | None, int | None], ...] = (
+    (0, DEFAULT_KDF_ITERATIONS, None, None),
+    (0, DEFAULT_KDF_ITERATIONS, None, None),
+    (1, 3, 64, 4),
+)
+
 
 def totp_context(user_id: UUID) -> str:
     return f"vault-totp:{user_id}"
@@ -233,6 +244,18 @@ def normalize_email(email: str) -> str:
     return email.strip().lower()
 
 
+def unknown_prelogin(secret_key: str, email: str) -> PreloginData:
+    """KDF-instellingen voor een adres zonder kluis, zoals Bitwarden het doet: vast per adres
+    (een HMAC met een eigen sleutel afgeleid van VAULTX_SECRET_KEY), dus elke vraag naar hetzelfde
+    adres krijgt hetzelfde antwoord, en verspreid over de instellingen die echte accounts hebben.
+    Vroeger kreeg elk onbekend adres PBKDF2, waardoor een account met Argon2id opviel."""
+    key = derive_key(secret_key, "vaultx/prelogin-kdf/v1")
+    digest = hmac.new(key, email.encode(), "sha256").digest()
+    preset = UNKNOWN_KDF_PRESETS[int.from_bytes(digest[:8], "big") % len(UNKNOWN_KDF_PRESETS)]
+    kdf, iterations, memory, parallelism = preset
+    return PreloginData(kdf, iterations, memory, parallelism, email)
+
+
 class VaultTokens:
     """Ondertekenen en controleren van de access tokens voor Bitwarden-clients."""
 
@@ -368,8 +391,8 @@ class VaultAuthService:
         email = normalize_email(email)
         account = await self.accounts.by_email(email)
         if account is None:
-            # Geen verschil tussen bestaande en onbekende adressen: standaardwaarden teruggeven.
-            return PreloginData(0, DEFAULT_KDF_ITERATIONS, None, None, email)
+            # Geen verschil tussen bestaande en onbekende adressen (backlog 157).
+            return unknown_prelogin(self.settings.secret_key.get_secret_value(), email)
         return PreloginData(
             account.kdf_type,
             account.kdf_iterations,
