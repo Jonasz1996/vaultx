@@ -268,6 +268,10 @@ const ACTIONS: Record<string, Phrase> = {
   "links.collection.delete": (d) => sum("Linkcollectie verwijderen", str(d.name)),
   "links.tag.rename": (d) => sum("Tag hernoemen", str(d.old) && str(d.new) && `${str(d.old)} → ${str(d.new)}`),
   "links.tag.delete": (d) => sum("Tag verwijderen", str(d.name)),
+  "links.feed.create": (d) =>
+    sum("RSS-feed volgen", str(d.host), str(d.collectie), amount(d.toegevoegd, "nieuwe link", "nieuwe links")),
+  "links.feed.update": (d) => sum("RSS-feed wijzigen", str(d.host)),
+  "links.feed.delete": (d) => sum("RSS-feed niet meer volgen", str(d.host)),
   "links.import": (d) =>
     sum(
       ["Links importeren", LINK_SOURCES[str(d.source) ?? ""]].filter(Boolean).join(" "),

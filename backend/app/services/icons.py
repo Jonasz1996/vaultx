@@ -296,3 +296,8 @@ class IconCache:
         while len(self._entries) > self._max:
             self._entries.popitem(last=False)
         return icon
+
+
+# Ook gebruikt door de RSS-feeds in Links (link_feeds.py, backlog 193): dezelfde beveiligde fetch.
+PinnedTransport = _PinnedTransport
+get_limited = _get_limited

@@ -38,6 +38,34 @@ URL en de tekst kan lezen. Ze horen bij je VaultX-account, niet bij je kluis, en
 enkel voor jou zichtbaar. Aanmaken, verwijderen, collecties, tags en imports staan in de
 auditlog (`links.*`).
 
+## RSS-feeds (plugin `links-rss`)
+
+Zoals in Linkwarden volg je RSS- en Atom-feeds per collectie. De plugin staat **standaard uit**:
+aan betekent dat VaultX die feeds zelf op het internet ophaalt (*Instellingen > Plugins* >
+*RSS-feeds in Links*). Daarna staat onderaan de zijbalk van Links de knop **RSS-feeds**.
+
+- Plak het adres van de feed, of gewoon van de site: VaultX zoekt dan de feed die de pagina aanwijst
+  (`<link rel="alternate" type="application/rss+xml">`). Kies de collectie en klik **Volgen**.
+- Bij het volgen komen meteen de **5 nieuwste items** in de collectie, daarna elk uur wat er bij
+  komt (hoogstens 50 per keer). Elk item wordt een gewone link met tag `#rss`, met de titel, een
+  samenvatting als beschrijving en de tekst uit de feed om in te zoeken.
+- Een link die je verwijdert, komt niet terug. Een adres dat je al als link hebt, komt er niet nog
+  eens bij.
+- Per feed zie je wanneer ze opgehaald is en wat het gaf. Mislukt het (bv. *de server antwoordde HTTP
+  500*), dan staat de reden erbij en wacht VaultX langer voor de volgende poging: 2, 4, 8 ... uur,
+  hoogstens 24. **Nu ophalen** kan om de 30 seconden.
+- **Niet meer volgen** laat de links staan. Een collectie verwijderen haalt ook haar feeds weg.
+- RSS 2.0 (en 0.9x), RSS 1.0 (RDF) en Atom 1.0. Hoogstens 100 feeds per gebruiker.
+
+Veiligheid: VaultX haalt een feed op met dezelfde beveiligde fetch als de websitepictogrammen. Het
+adres wordt vlak voor de verbinding opgelost en gecontroleerd, ook na elke doorverwijzing: enkel
+publieke adressen of je eigen apps uit NPM en de catalogus. Een **beheerder** mag ook een feed op het
+LAN volgen. Hoogstens 2 MB, 10 seconden en 3 doorverwijzingen; XML met eigen entiteiten weigert
+VaultX (geen XML-bommen), en HTML uit een feed wordt platte tekst (geen scripts). Een feedadres bevat
+soms een persoonlijke sleutel: de auditlog (`links.feed.*`) en de serverlog tonen enkel de host.
+
+Met meerdere nodes haalt telkens één node een feed op (een atomaire claim in de database).
+
 ## Importeren
 
 Opnieuw importeren is veilig. Een collectie met dezelfde naam op dezelfde plaats wordt
@@ -116,8 +144,7 @@ Zie `vaultx/fase-10/linkwarden-vergelijking.md` in het project:
 2. VaultX archiveert zelf (headless Chromium): screenshot, pdf, volledige pagina en
    leesbare versie bij het opslaan, opnieuw archiveren, volledige-tekst-zoeken,
    voorbeeldafbeeldingen, bestanden opladen als link.
-3. Delen: collecties met andere VaultX-gebruikers en teams, publieke alleen-lezen pagina,
-   RSS-abonnementen die links in een collectie zetten.
+3. Delen: collecties met andere VaultX-gebruikers en teams, publieke alleen-lezen pagina.
 4. Markeringen in de leesbare versie, bulk bewerken, een bladwijzer "Opslaan in VaultX".
 
 VaultX bouwt geen eigen browserextensie. Bekeken wordt nog of de officiële
@@ -131,4 +158,5 @@ Alles onder `/api/v1/links` (sessie of Authentik-token, zoals de rest van de API
 `pinned`, `sort`, `limit`, `offset`), `POST /`, `GET/PATCH/DELETE /{id}`,
 `GET /{id}/archives/{screenshot|pdf|readable|page|preview}`, `POST /import`,
 `GET /export`, `GET /quick` (al je links compact voor de snelkiezer: titel, adres, tags,
-collectie, vastgepind). Zie `/api/docs`.
+collectie, vastgepind), en met de plugin `links-rss`: `GET/POST /feeds`, `PATCH/DELETE /feeds/{id}`
+en `POST /feeds/{id}/refresh`. Zie `/api/docs`.

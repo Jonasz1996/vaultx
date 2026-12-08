@@ -20,7 +20,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
 )
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, deferred, mapped_column, relationship
 
 from app.models.base import Base, TimestampMixin, new_uuid, utcnow
@@ -114,4 +114,35 @@ class LinkArchive(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
-__all__ = ["Link", "LinkArchive", "LinkCollection", "LinkTag", "link_tag_map"]
+class LinkFeed(TimestampMixin, Base):
+    """Een RSS- of Atom-feed die nieuwe items als link in een collectie zet (backlog 193, plugin
+    links-rss). De links zelf blijven staan als je de feed niet meer volgt."""
+
+    __tablename__ = "link_feeds"
+    __table_args__ = (
+        UniqueConstraint("user_id", "collection_id", "url", name="uq_link_feeds_user_collection_url"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=new_uuid)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    # Een collectie verwijderen haalt ook haar feeds weg.
+    collection_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("link_collections.id", ondelete="CASCADE"), index=True
+    )
+    url: Mapped[str] = mapped_column(Text)
+    name: Mapped[str] = mapped_column(String(255), default="")
+    last_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_ok_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Korte uitleg van de laatste fout (nl), leeg als het lukte. Mislukt het, dan wacht VaultX
+    # langer voor de volgende poging (1, 2, 4, ... hoogstens 24 uur).
+    last_error: Mapped[str | None] = mapped_column(Text)
+    fail_count: Mapped[int] = mapped_column(Integer, default=0)
+    last_added: Mapped[int] = mapped_column(Integer, default=0)
+    added_total: Mapped[int] = mapped_column(Integer, default=0)
+    # Korte hashes van de adressen die de feed al gaf: een link die je verwijderde, komt niet terug.
+    seen: Mapped[list[str]] = mapped_column(JSONB, default=list)
+
+
+__all__ = ["Link", "LinkArchive", "LinkCollection", "LinkFeed", "LinkTag", "link_tag_map"]
