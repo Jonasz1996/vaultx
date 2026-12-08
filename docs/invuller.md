@@ -344,7 +344,8 @@ het popupvenster, dan verdwijnt de vraag uit de pagina, en omgekeerd.
 - **Nooit het wachtwoord** in de pagina. Op een andere site dan die van de login (bv. terug in de
   app na Authentik) enkel de host, zonder gebruikersnaam of itemnaam.
 - In een gesloten shadow root, enkel in het hoofdframe; neemt de focus niet over. Enkel een echte
-  klik telt: een script van de pagina kan niet op *Opslaan* drukken.
+  klik telt: een script van de pagina kan niet op *Opslaan* drukken. Sinds 0.9.2 ook niet als de
+  pagina de vraag verbergt of bedekt (zie [Veiligheidsregels](#veiligheidsregels)).
 - Uit te zetten in *Instellingen > Invullen* > *Die vragen ook in de pagina zelf tonen* (instelling
   `askInPage`, ook als beheerdersbeleid). Staat de vraag om op te slaan of bij te werken zelf uit,
   dan komt ze ook niet in de pagina. Los van *Meldingen in de pagina tonen* (standaard uit).
@@ -445,6 +446,13 @@ laatste 24 uur.
 - De pagina krijgt enkel de gegevens van het ene item dat ingevuld wordt. Het
   keuzemenu, de melding en de vraag *Opslaan in VaultX?* staan in een gesloten
   shadow root; die vraag toont nooit het wachtwoord.
+- Een muisklik op het keuzemenu of op *Opslaan in VaultX?* telt enkel als de
+  pagina ze niet verbergt of bedekt (0.9.2, tegen clickjacking): niet
+  doorzichtig, verborgen, gefilterd of bijgesneden (ook `<html>` niet), niet
+  bedekt (dat ziet enkel Chromium, dus ook Edge) en niet in de eerste halve
+  seconde. Anders gebeurt er niets, en zegt het menu dat je met ↓ en Enter kiest;
+  het toetsenbord werkt altijd. Kaarten en identiteiten vult de Invuller enkel in
+  vanuit het popupvenster. Zie [bitwarden-meldingen-2026.md](bitwarden-meldingen-2026.md).
 
 ## Als iets plat ligt
 

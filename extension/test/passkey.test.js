@@ -53,6 +53,11 @@ test("rpId: de host of een domein erboven, zoals de browser; geen IP, geen publi
   assert.ok(!P.rpIdAllowed("com", "github.com"));
   assert.ok(!P.rpIdAllowed("192.168.10.1", "192.168.10.1"));
   assert.ok(!P.rpIdAllowed("example.com:8443", "example.com"));
+  // CVE-2026-144661 (Bitwarden-extensie < 2026.2.0): een buur-host of een achtervoegsel zonder punt.
+  assert.ok(!P.rpIdAllowed("login.example.com", "evil.example.com"));
+  assert.ok(!P.rpIdAllowed("ample.com", "example.com"));
+  assert.ok(!P.rpIdAllowed("example.com", "myexample.com"));
+  assert.ok(P.rpIdAllowed("example.com", "evil.example.com"));
   assert.ok(P.secureOrigin("https://github.com/login"));
   assert.ok(P.secureOrigin("http://passkey.localhost:8080/"));
   assert.ok(!P.secureOrigin("http://github.com/"));
@@ -92,6 +97,10 @@ test("welke passkey past: zelfde rpId, in de lijst van de site, of vindbaar zond
   assert.ok(P.credentialMatches(cred, "EXAMPLE.com", [id]));
   assert.ok(!P.credentialMatches(cred, "example.com", ["AQID"]));
   assert.ok(!P.credentialMatches(cred, "other.com", []));
+  // Enkel het exacte rpId: niet dat van een subdomein of van een buur-host (CVE-2026-144661).
+  assert.ok(!P.credentialMatches(cred, "login.example.com", []));
+  assert.ok(!P.credentialMatches({ ...cred, rpId: "login.example.com" }, "example.com", []));
+  assert.ok(!P.credentialMatches({ ...cred, rpId: "login.example.com" }, "evil.example.com", []));
   assert.ok(!P.credentialMatches({ ...cred, discoverable: "false" }, "example.com", []));
   assert.ok(P.credentialMatches({ ...cred, discoverable: "false" }, "example.com", [id]));
   assert.ok(!P.credentialMatches({ ...cred, keyCurve: "P-384" }, "example.com", [id]));

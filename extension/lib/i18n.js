@@ -632,6 +632,9 @@
     "De kluis is vergrendeld. Ontgrendel ze via het VaultX-icoon in de werkbalk; daar staat de vraag ook.": "The vault is locked. Unlock it via the VaultX icon in the toolbar; the question is there too.",
     "Lukte niet: {error}": "Did not work: {error}",
     "geen antwoord van de extensie": "no answer from the extension",
+    // 0.9.2: een klik op iets dat de pagina verbergt of bedekt, telt niet (DOM-clickjacking, backlog 180)
+    "Klik genegeerd: de pagina bedekt of verbergt dit menu. Kies met ↓ en Enter.": "Click ignored: the page covers or hides this menu. Choose with ↓ and Enter.",
+    "Klik genegeerd: de pagina bedekt of verbergt deze vraag. Gebruik het VaultX-icoon in de werkbalk.": "Click ignored: the page covers or hides this question. Use the VaultX icon in the toolbar.",
   };
 
   const api = { LANGS, EN, t, tn, nl, detect, setLang, getLang, locale };

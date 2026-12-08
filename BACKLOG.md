@@ -33,8 +33,9 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 179. [x] (#303) **Bitwarden-apps via Authentik: `doctor` en docs.** Controle `bitwarden-sso` (plugin aan maar
      Authentik-login niet ingesteld of niet op de publieke URL); `docs/bitwarden-gsm.md` en
      `docs/bitwarden.md`: *Eenmalige aanmelding* in elke app (SSO-identificatie vrij te kiezen, bv. `vaultx`).
-180. [ ] **Beveiligingsmeldingen van Bitwarden zelf (server en clients, 2025-2026) nalopen**, zoals #274
-     voor Vaultwarden: wat raakt VaultX, met een test waar het kan.
+180. [x] (#304) **Beveiligingsmeldingen van Bitwarden zelf (server en clients, 2025-2026) nalopen**, zoals #274
+     voor Vaultwarden: wat raakt VaultX, met een test waar het kan. `docs/bitwarden-meldingen-2026.md`; CI
+     installeert de CLI zonder scripts en enkel wat 3 dagen op npm staat; Invuller 0.9.2 tegen clickjacking.
 181. [ ] **Webkluis: item klonen**, zoals Bitwarden: ⋯ > *Klonen* opent een nieuw item met dezelfde inhoud;
      passkeys en bijlagen gaan niet mee (met een melding), de wachtwoordgeschiedenis ook niet.
 182. [ ] **Webkluis: geschiedenis van de generator**, zoals Bitwarden: de laatste 100 gemaakte wachtwoorden
@@ -49,6 +50,10 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
      Alembic krijgt `path_separator = os` (nu de enige waarschuwing uit de eigen configuratie).
 186. [ ] **Frontend-lint zonder waarschuwingen** (`--max-warnings 0` in CI): *Links* rekent de kolommen niet
      meer bij elke render uit; de bewuste uitzonderingen krijgen een regel uitleg.
+187. [ ] **Webkluis: vingerafdrukzin bij het bevestigen van een lid en bij noodtoegang** (uit 180, ETH Zürich
+     BW01/BW09), zoals Bitwarden: de vijf woorden van de publieke sleutel van het lid (dezelfde als in zijn
+     Bitwarden-app onder *Account* > *Vingerafdrukzin*), om te vergelijken vóór de sleutel van de gedeelde kluis
+     of de noodtoegang voor hem versleuteld wordt.
 
 ## Ronde 17 (8/12, zelf opgesteld na ronde 16: beveiliging, nginx en NPM, Bitwarden-pariteit, UX)
 
