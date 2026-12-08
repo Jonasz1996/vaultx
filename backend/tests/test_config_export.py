@@ -64,7 +64,13 @@ async def test_export_npm_and_authentik_without_secrets(admin, fake_npm, fake_au
     assert npm["proxy_hosts"][0]["advanced_config"].startswith("# eigen config")
     assert npm["access_lists"][0]["items"] == [{"username": "jonas"}]
     assert data["authentik"]["providers_oauth2"][0]["name"] == "Proxmox"
-    assert data["vaultx"]["plugins"]["disabled"] == []
+    # Enkel wat standaard uit staat (Pushmeldingen op gsm, #298); de rest staat aan.
+    assert data["vaultx"]["plugins"]["disabled"] == ["push"]
+    assert data["vaultx"]["plugins"]["states"]["push"] == {
+        "enabled": False,
+        "switched_on": False,
+        "source": "standaard",
+    }
     assert data["vaultx"]["plugins"]["states"]["links"] == {
         "enabled": True,
         "switched_on": True,
