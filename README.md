@@ -89,7 +89,7 @@ Alle handleidingen: [docs/README.md](docs/README.md). Nieuw? Begin met
 
 **Webkluis**
 
-- Je items bekijken en bewerken op Mijn kluis, zoals de webkluis van Vaultwarden: zoeken, snelkiezer (Ctrl+O, recent geopende items eerst), mappen, favorieten, logins, notities, kaarten en identiteiten, wachtwoordgenerator, live TOTP-codes, eigen velden, bijlagen en prullenbak
+- Je items bekijken en bewerken op Mijn kluis, zoals de webkluis van Vaultwarden: zoeken, snelkiezer (Ctrl+O, recent geopende items eerst), mappen, favorieten, logins, notities, kaarten en identiteiten, wachtwoordgenerator, live TOTP-codes (kopiëren met `t` of ⏱️ in de lijst), eigen velden, bijlagen en prullenbak
 - Alles wordt in de browser ont- en versleuteld, in hetzelfde formaat als de Bitwarden-apps; tweestapsverificatie en de apparatenlijst gelden ook hier. Zie [docs/bitwarden.md](docs/bitwarden.md#webkluis-in-vaultx)
 
 **Kluis: import, bijlagen, tweestapsverificatie en live sync**

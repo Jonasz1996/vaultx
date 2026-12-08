@@ -520,8 +520,13 @@ def main() -> None:
             page.keyboard.press("u")
             expect(page.locator(".wv-keys")).to_contain_text("Gebruikersnaam gekopieerd")
             assert page.evaluate("navigator.clipboard.readText()") == "admin"
+            page.keyboard.press("t")  # backlog 169: de verificatiecode van nu
+            expect(page.locator(".wv-keys")).to_contain_text("Verificatiecode gekopieerd")
+            valid = {totp.code_at(TOTP_SECRET, time.time() + d) for d in (-30, 0, 30)}
+            assert page.evaluate("navigator.clipboard.readText()") in valid
             row = page.locator(".wv-row", has_text="Grafana")
             row.hover()
+            expect(row.get_by_role("button", name="Verificatiecode van Grafana kopiëren")).to_be_visible()
             row.get_by_role("button", name="Wachtwoord van Grafana kopiëren").click()
             expect(page.locator(".wv-keys")).to_contain_text("Wachtwoord gekopieerd")
             assert page.evaluate("navigator.clipboard.readText()") not in ("", "admin")
@@ -552,6 +557,12 @@ def main() -> None:
             expect(page.locator(".wv-detail").get_by_role("heading", name="NAS")).to_be_visible()
             page.keyboard.press("u")  # de focus staat op het item, niet meer in het zoekveld
             expect(page.locator(".wv-keys")).to_contain_text("Gebruikersnaam gekopieerd")
+            assert page.evaluate("navigator.clipboard.readText()") == "root"
+            # NAS heeft geen TOTP: geen ⏱ en t doet niets.
+            nas_row = page.locator(".wv-row", has_text="NAS")
+            expect(nas_row.get_by_role("button", name="Gebruikersnaam van NAS kopiëren")).to_be_attached()
+            expect(nas_row.get_by_role("button", name=re.compile("Verificatiecode"))).to_have_count(0)
+            page.keyboard.press("t")
             assert page.evaluate("navigator.clipboard.readText()") == "root"
             page.keyboard.press("Control+o")
             box.fill("admin")  # gebruikersnaam

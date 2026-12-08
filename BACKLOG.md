@@ -29,7 +29,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 168. [ ] **Gedeelde kluis: archiveren per persoon**, zoals Bitwarden: een item van een gedeelde kluis
      archiveren verbergt het enkel voor jou (`archivedDate` per gebruiker in de sync). Nu geeft het een
      melding en verandert niets (#279).
-169. [ ] **Webkluis: `t` kopieert de TOTP-code** van het geselecteerde item, zoals `u` en `p`.
+169. [x] **Webkluis: `t` kopieert de TOTP-code** (#289) van het geselecteerde item, zoals `u` en `p`.
 170. [ ] **Links: Ctrl+O** opent een link op titel, adres of tag, met de recent geopende bovenaan (gedeelde
      snelkiezer, enkel id's in localStorage), zoals in Notities, de Configs-kluis en de webkluis.
 171. [ ] **SQL-telling ook voor Links, Notities en de Configs-kluis**: de lijsten die de webapp ophaalt,

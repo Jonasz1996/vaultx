@@ -10,6 +10,7 @@ import { AUTO_LOCK_MINUTES } from "../notes/session";
 import { decryptText, encryptText, openOrgKey, openPrivateKey, type UserKey } from "../vault/crypto";
 import {
   GENERATOR_DEFAULTS,
+  currentTotp,
   generatePassword,
   generateSecret,
   loadChoice,
@@ -412,6 +413,15 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
 
   const searchRef = useRef<HTMLInputElement>(null);
   const { copied: listCopied, copy: listCopy } = useCopy();
+  // Items met een leesbare TOTP-sleutel: ⏱ in de lijst en `t` (backlog 169).
+  const totpIds = useMemo(
+    () => new Set(items.filter((i) => i.type === 1 && i.login.totp && parseTotp(i.login.totp)).map((i) => i.id)),
+    [items],
+  );
+  const copyTotp = async (secret: string) => {
+    const code = await currentTotp(secret);
+    if (code) await listCopy("Verificatiecode", code);
+  };
   const dialogOpen =
     kitOpen || sendsOpen || emergencyOpen || manageOrgs || appsOpen || switcherOpen || folderDialog !== null;
   const onKey = useRef<(e: KeyboardEvent) => void>(() => {});
@@ -459,6 +469,11 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
       case "copy-password":
         // Met "master password opnieuw vragen" kopieer je enkel vanuit het item zelf.
         if (sel?.type === 1 && sel.login.password && !sel.reprompt) void listCopy("Wachtwoord", sel.login.password);
+        else return;
+        break;
+      case "copy-totp":
+        // Zoals p: met "master password opnieuw vragen" enkel vanuit het item zelf.
+        if (sel && totpIds.has(sel.id) && !sel.reprompt) void copyTotp(sel.login.totp);
         else return;
         break;
       case "escape":
@@ -758,7 +773,9 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
                     </span>
                   </span>
                 </button>
-                {i.type === 1 && !i.deletedDate && (i.login.username || (i.login.password && !i.reprompt)) && (
+                {i.type === 1 &&
+                  !i.deletedDate &&
+                  (i.login.username || ((i.login.password || totpIds.has(i.id)) && !i.reprompt)) && (
                   <span className="wv-quick">
                     {i.login.username && (
                       <button
@@ -780,6 +797,16 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
                         🔑
                       </button>
                     )}
+                    {totpIds.has(i.id) && !i.reprompt && (
+                      <button
+                        className="btn btn-ghost"
+                        title="Verificatiecode kopiëren (t)"
+                        aria-label={`Verificatiecode van ${i.name} kopiëren`}
+                        onClick={() => void copyTotp(i.login.totp)}
+                      >
+                        ⏱️
+                      </button>
+                    )}
                   </span>
                 )}
               </li>
@@ -791,7 +818,7 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
             `${listCopied} gekopieerd (klembord wordt na 30 seconden leeggemaakt)`
           ) : (
             <span title={SHORTCUT_HELP.map(([k, v]) => `${k}: ${v}`).join("\n")}>
-              Sneltoetsen: / zoeken · Ctrl+O openen · n nieuw · j/k volgende/vorige · u/p kopiëren · Esc
+              Sneltoetsen: / zoeken · Ctrl+O openen · n nieuw · j/k volgende/vorige · u/p/t kopiëren · Esc
             </span>
           )}
         </div>

@@ -9,7 +9,8 @@ export type ShortcutAction =
   | "edit"
   | "escape"
   | "copy-user"
-  | "copy-password";
+  | "copy-password"
+  | "copy-totp";
 
 export interface KeyLike {
   key: string;
@@ -28,6 +29,7 @@ export const SHORTCUT_HELP: [string, string][] = [
   ["e", "bewerken"],
   ["u", "gebruikersnaam kopiëren"],
   ["p", "wachtwoord kopiëren"],
+  ["t", "verificatiecode (TOTP) kopiëren"],
   ["Esc", "sluiten"],
 ];
 
@@ -61,6 +63,8 @@ export function shortcutFor(e: KeyLike, typing: boolean): ShortcutAction | null 
       return "copy-user";
     case "p":
       return "copy-password";
+    case "t":
+      return "copy-totp";
     default:
       return null;
   }
