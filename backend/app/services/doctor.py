@@ -4,7 +4,10 @@ Controleert, zonder iets te wijzigen:
 
 - de database: bereikbaar, en staat het schema op de nieuwste migratie;
 - instellingen die enkel bij testen horen (dezelfde als de waarschuwing bij het starten);
-- de Authentik-API (als VAULTX_AUTHENTIK_API_TOKEN gezet is): token geldig, outposts leesbaar;
+- de Authentik-API (als het token gezet is, in de omgeving of in Integraties): token geldig,
+  outposts leesbaar;
+- de OAuth2-provider van VaultX in Authentik: redirect-URI's, scopes, signing key, claims in het
+  id_token en of de e-mailmapping email_verified doorgeeft. "let op" of "info", nooit een fout;
 - elke actieve NPM-koppeling: wachtwoord te ontsleutelen (VAULTX_SECRET_KEY klopt), aanmelden,
   versie lezen;
 - API-sleutels zonder vervaldatum, verlopen of (lang) niet gebruikt: "let op", nooit een fout;
@@ -39,9 +42,9 @@ from app import __version__
 from app.core.config import Settings
 from app.core.security import open_secret
 from app.models import NpmConnection, User
-from app.services import live_sync
+from app.services import live_sync, oidc_provider
 from app.services.api_keys import ApiKeyService
-from app.services.authentik_client import AuthentikClient
+from app.services.authentik_client import AuthentikClient, AuthentikError
 from app.services.npm import ClientFactory, default_client_factory
 from app.services.npm_protect import has_forward_auth, own_hosts, serves_vaultx
 
@@ -135,27 +138,84 @@ def _settings(settings: Settings) -> list[Finding]:
     return [Finding("instellingen", WARN, p) for p in problems]
 
 
+def _ak_factory(
+    settings: Settings, factory: Callable[[], AuthentikClient] | None
+) -> Callable[[], AuthentikClient]:
+    if factory is not None:
+        return factory
+    token = settings.authentik_api_token
+
+    def make() -> AuthentikClient:
+        return AuthentikClient(
+            settings.authentik_base_url,
+            token.get_secret_value() if token else "",
+            verify_tls=settings.authentik_verify_tls,
+            timeout=settings.authentik_http_timeout_seconds,
+        )
+
+    return make
+
+
 async def _authentik(settings: Settings, factory: Callable[[], AuthentikClient] | None) -> list[Finding]:
     if not settings.authentik_api_enabled:
         return [Finding("authentik", INFO, "Geen API-token ingesteld: de Authentik-automatisering staat uit")]
-    if factory is None:
-        token = settings.authentik_api_token
-
-        def factory() -> AuthentikClient:
-            return AuthentikClient(
-                settings.authentik_base_url,
-                token.get_secret_value() if token else "",
-                verify_tls=settings.authentik_verify_tls,
-                timeout=settings.authentik_http_timeout_seconds,
-            )
-
     try:
-        async with factory() as client:
+        async with _ak_factory(settings, factory)() as client:
             outposts = await client.outposts()
     except Exception as exc:  # noqa: BLE001
         msg = getattr(exc, "message", None) or type(exc).__name__
         return [Finding("authentik", FAIL, f"API van {settings.authentik_base_url} faalt: {msg}")]
     return [Finding("authentik", OK, f"API bereikbaar, token geldig, {len(outposts)} outpost(s)")]
+
+
+async def _authentik_provider(
+    settings: Settings, factory: Callable[[], AuthentikClient] | None
+) -> list[Finding]:
+    """Backlog 162: de OAuth2-provider van VaultX in Authentik (zie app.services.oidc_provider).
+    Nooit een fout: lokaal inloggen werkt ook als hier iets mis staat."""
+    name = "authentik-provider"
+    if not settings.authentik_api_enabled:
+        return [Finding(name, INFO, "Niet nagekeken: geen API-token (Integraties > Authentik-API)")]
+    client_id = settings.oidc_client_id
+    try:
+        async with _ak_factory(settings, factory)() as client:
+            provider, mappings = await oidc_provider.fetch(client, client_id)
+    except AuthentikError as exc:
+        if exc.status == 403:
+            return [
+                Finding(
+                    name,
+                    INFO,
+                    "Niet nagekeken: het API-token mag de OAuth2-providers niet lezen. Geef het "
+                    "serviceaccount leesrecht op providers en scope-mappings (zie docs/authentik.md).",
+                )
+            ]
+        return [Finding(name, INFO, f"Niet nagekeken: {exc.message}")]
+    except Exception as exc:  # noqa: BLE001 - de controle authentik meldt een kapotte API al
+        return [Finding(name, INFO, f"Niet nagekeken: {type(exc).__name__}")]
+    if provider is None:
+        return [
+            Finding(
+                name,
+                INFO,
+                f"Geen OAuth2-provider met client-id {client_id} zichtbaar voor het API-token: geen "
+                "leesrecht op providers, of VAULTX_OIDC_CLIENT_ID hoort bij een andere Authentik.",
+            )
+        ]
+    result = oidc_provider.check(provider, mappings, settings)
+    out = [Finding(name, OK, result.summary)] if result.ok else []
+    return out + [Finding(name, level, message) for level, message in result.problems]
+
+
+async def _integrations(db: AsyncSession, settings: Settings) -> None:
+    """Wat in Integraties staat (Authentik-API, ntfy, ...) geldt ook hier, zoals in de webapp: de
+    CLI laadt het anders niet en zag dan enkel de env-variabelen."""
+    from app.services import integrations
+
+    try:
+        await integrations.load(db, settings)
+    except Exception:  # noqa: BLE001 - tabel nog niet gemigreerd: dan enkel de env-variabelen
+        await db.rollback()
 
 
 async def _npm(
@@ -604,6 +664,7 @@ CHECKS = (
     "migraties",
     "instellingen",
     "authentik",
+    "authentik-provider",
     "npm",
     "live-sync",
     "api-sleutels",
@@ -647,10 +708,13 @@ async def run_checks(
     if base[0].level == FAIL:
         return base + (_settings(settings) if want("instellingen") else [])
     findings = [f for f in base if want(f.check)]
+    await _integrations(db, settings)
     if want("instellingen"):
         findings += _settings(settings)
     if want("authentik"):
         findings += await _authentik(settings, authentik_factory)
+    if want("authentik-provider"):
+        findings += await _authentik_provider(settings, authentik_factory)
     npm_gaps: list[str | None] | None = None
     if want("npm"):
         npm_gaps = []

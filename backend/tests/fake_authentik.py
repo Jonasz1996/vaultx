@@ -29,6 +29,9 @@ STAGE_COMPONENTS = {
 }
 
 
+DEFAULT_EMAIL_EXPRESSION = 'return {\n    "email": request.user.email,\n    "email_verified": False\n}\n'
+
+
 def _page(results: list[dict[str, Any]]) -> dict[str, Any]:
     return {"pagination": {"next": 0, "count": len(results)}, "results": results}
 
@@ -54,7 +57,10 @@ class FakeAuthentik:
             {
                 "pk": str(uuid.uuid4()),
                 "managed": f"goauthentik.io/providers/oauth2/scope-{s}",
+                "name": f"authentik default OAuth Mapping: OpenID '{s}'",
                 "scope_name": s,
+                # Zoals de standaard van Authentik: de e-mailmapping zegt email_verified False.
+                "expression": DEFAULT_EMAIL_EXPRESSION if s == "email" else "return {}",
             }
             for s in ("openid", "email", "profile", "offline_access", "entitlements")
         ]
@@ -534,9 +540,16 @@ class FakeAuthentik:
                     app["provider"] = None
             return httpx.Response(204)
         if path == "/providers/oauth2/" and m == "GET":
-            search = q.get("search")
+            search, cid = q.get("search"), q.get("client_id")
             return httpx.Response(
-                200, json=_page([p for p in self.oauth2() if not search or search in p["name"]])
+                200,
+                json=_page(
+                    [
+                        p
+                        for p in self.oauth2()
+                        if (not search or search in p["name"]) and (cid is None or p["client_id"] == cid)
+                    ]
+                ),
             )
         if path == "/providers/oauth2/" and m == "POST":
             body = self._json(request)
