@@ -70,7 +70,8 @@ TABLES = (
     "vault_ciphers, vault_folders, vault_devices, vault_accounts, "
     "npm_hosts, npm_connections, applications, "
     "user_sessions, memberships, teams, organizations, users, audit_logs, audit_checkpoints, "
-    "ntfy_states, ntfy_outbox, expiry_reminders, vault_expiry_marks, vault_leak_marks, vault_leak_checks"
+    "ntfy_states, ntfy_outbox, expiry_reminders, vault_expiry_marks, vault_leak_marks, vault_leak_checks, "
+    "vaultx_nodes"
 )
 
 

@@ -18,7 +18,7 @@ from app.core.errors import install_error_handlers
 from app.core.headers import SecurityHeadersMiddleware
 from app.core.logging import configure_logging
 from app.core.schema_guard import SchemaGuardMiddleware
-from app.services import app_monitor, integrations, media_sync, ntfy, sso_plugins, verloop
+from app.services import app_monitor, integrations, media_sync, nodes, ntfy, sso_plugins, verloop
 from app.services.access_requests import start_expirer, stop_expirer
 from app.services.audit_retention import start_retention, stop_retention
 from app.services.config_export import start_exporter, stop_exporter
@@ -44,6 +44,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # Integratie-instellingen uit de database (Instellingen > Integraties) vóór de achtergrondtaken.
     await integrations.refresh(settings)
     await plugins.refresh(settings)
+    # Deze node melden (commit, versie), voor doctor en het dashboard (backlog 141).
+    heartbeat = nodes.start_heartbeat()
     scheduler = start_scheduler(settings)
     exporter = start_exporter(settings)
     retention = start_retention(settings)
@@ -64,6 +66,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         if hasattr(app.state, "vault_hub"):
             await app.state.vault_hub.stop()
         await stop_scheduler(scheduler)
+        await nodes.stop_heartbeat(heartbeat)
         await stop_monitor(ldap_monitor)
         await stop_exporter(exporter)
         await stop_retention(retention)

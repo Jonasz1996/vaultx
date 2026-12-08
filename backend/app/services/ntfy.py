@@ -698,11 +698,12 @@ KINDS: dict[str, tuple[str | None, str, int]] = {
     "ldap_outpost": ("ldap", "LDAP-outpost antwoordt niet", DEGRADED),
     "certificate_expiring": ("npm", "Certificaat verloopt", WAARSCHUWING),
     "config_export": ("config-backup", "Nachtelijke config-export mislukt", DEGRADED),
+    "nodes": (None, "Nodes draaien verschillende versies", WAARSCHUWING),
 }
 OTHER_HOST = ("npm", "App niet bereikbaar", DEGRADED)  # host_error, host_unreachable, ...
 # Infra-meldingen: dienst up/down, back-ups, certificaten van hosts, de LDAP-outpost. Die meldt
 # ClusterForge naar het kanaal van de app; VaultX dupliceert ze niet.
-INFRA_KINDS = frozenset({"ldap_outpost", "certificate_expiring", "config_export"})
+INFRA_KINDS = frozenset({"ldap_outpost", "certificate_expiring", "config_export", "nodes"})
 FUNCTIONAL_HOST_KINDS = frozenset({"host_drift", "host_unprotected"})
 # Die meldt de dagelijkse controle van de SSO-plugins zelf, per toestel (en certificate_expiring het
 # verloopoverzicht, als die plugin aan staat).

@@ -30,7 +30,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
      invulvelden van #253 meteen in beeld.
 140. [x] (#261) **Configs-kluis: verschil per bestand in het importvenster** voor de bestanden die een import
      zou bijwerken, voor je op *Importeren* klikt.
-141. [ ] **doctor: draaien alle nodes dezelfde commit?** Elke node meldt zich in de database (naam,
+141. [x] (#262) **doctor: draaien alle nodes dezelfde commit?** Elke node meldt zich in de database (naam,
      commit, laatst gezien); `doctor` en het dashboard tonen een node die achterloopt na een
      ClusterForge-update.
 142. [ ] **e2e notities: Ctrl+O met recent geopende notities** (#250) in de browser, met een

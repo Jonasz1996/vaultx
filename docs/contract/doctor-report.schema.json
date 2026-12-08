@@ -117,6 +117,7 @@
     "plugins": "Uitgeschakelde plugins en plugins die op een andere wachten. Enkel info (of ok).",
     "media-sync": "Sync met media: laatste snapshot mislukt of te oud, en de laatste media-verify (snapshot geopend en vergeleken). Enkel warn (of ok/info), één of twee findings; geen finding als de plugin uit staat of media niet ingesteld is.",
     "ntfy": "Meldingen via ntfy: waarheen (topic, server, met of zonder token), ntfy bereikbaar (/v1/health), Integraties die NTFY_URL/NTFY_TOPIC/NTFY_TOKEN van de omgeving overschrijft, meldingen in de wachtrij. Enkel info, ok of warn; geen finding als de plugin uit staat.",
-    "bitwarden": "Bitwarden-apps die de laatste 30 dagen synchroniseerden met een oudere versie dan CI test (BITWARDEN_TESTED), met naam, soort, versie en eigenaar. Enkel info (of ok); geen finding als de kluis uit staat of geen enkele app actief was."
+    "bitwarden": "Bitwarden-apps die de laatste 30 dagen synchroniseerden met een oudere versie dan CI test (BITWARDEN_TESTED), met naam, soort, versie en eigenaar. Enkel info (of ok); geen finding als de kluis uit staat of geen enkele app actief was.",
+    "nodes": "Draait de service op elke node dezelfde commit (elke node meldt zich om de 5 minuten; actief = gemeld in de laatste 15 minuten)? ok, of warn met per commit de nodes; nog een warn als de service op deze node een andere commit meldt dan de code op schijf (niet herstart na een update); info voor nodes die zich niet meer melden. Nooit fail."
   }
 }
