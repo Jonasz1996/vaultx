@@ -38,6 +38,20 @@ async function seal(doc: NoteDoc, id: string, key: UserKey): Promise<string> {
 }
 
 /** Alle leesbare notities (niet in de prullenbak), bv. voor de noodkit. */
+/** Wat de browser na een export of import van notities meldt voor de auditlog: enkel aantallen (backlog 136). */
+export type NotesReport =
+  | { event: "export"; notes: number; attachments: number }
+  | { event: "import"; notes: number; attachments: number; skipped: number };
+
+/** Melden voor de auditlog; een fout houdt de export of import nooit tegen. */
+export async function reportNotes(report: NotesReport): Promise<void> {
+  try {
+    await api.post(`${BASE}/report`, report);
+  } catch {
+    /* de auditregel ontbreekt dan; de export of import zelf is al gebeurd */
+  }
+}
+
 export async function loadAllNotes(key: UserKey): Promise<{ notes: Note[]; unreadable: number }> {
   const enc = await api.get<EncryptedNote[]>(BASE);
   const results = await Promise.allSettled(enc.filter((e) => !e.deleted_at).map((e) => open(e, key)));

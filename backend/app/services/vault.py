@@ -311,6 +311,20 @@ class VaultService:
             account.locked_until = None
         return account
 
+    async def record_export(self, p: Principal, fmt: str, *, items: int, notes: int) -> None:
+        """Een export van de kluis zoals de browser die meldt (backlog 136): enkel aantallen."""
+        account = await self.accounts.get(p.user.id)
+        if account is None:
+            raise NotFoundError("Activeer eerst je kluis op de pagina Mijn kluis")
+        await self.audit.record(
+            "vault.export",
+            p.actor,
+            target_type="vault",
+            target_id=p.user.id,
+            details={"format": fmt, "items": items, "notes": notes},
+        )
+        await self.db.commit()
+
     async def unlock(self, p: Principal, master_password_hash: str, settings: Settings) -> VaultAccount:
         """Ontgrendelen in de webinterface (notities, fase 7).
 

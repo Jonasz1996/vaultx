@@ -50,7 +50,7 @@ import {
 } from "../notes/panels";
 import { useVaultKey } from "../notes/session";
 import { pushRecent } from "../notes/recent";
-import { useNotesStore, type NoteVersion } from "../notes/store";
+import { reportNotes, useNotesStore, type NoteVersion } from "../notes/store";
 import { runDataview, type LiveBody } from "../notes/dataview";
 import { allTasks, appendTask, locateTask, parseTaskRef, runQuery, taskLine, toggleTaskAt, type Task } from "../notes/tasks";
 import { TasksView } from "../notes/TasksView";
@@ -461,6 +461,7 @@ function Workspace({ userKey }: { userKey: UserKey }) {
         }
         const created = await store.importMany(importPlan.docs, (k) => setImporting(done + k));
         const n = importPlan.attachments.length;
+        void reportNotes({ event: "import", notes: created.length, attachments: n, skipped: importPlan.skipped.length });
         flash(
           `${created.length} notities${n ? ` en ${n} ${n === 1 ? "bijlage" : "bijlagen"}` : ""} geïmporteerd.`,
         );
@@ -477,6 +478,8 @@ function Workspace({ userKey }: { userKey: UserKey }) {
       const attachments = [];
       for (const f of files.files ?? []) attachments.push({ name: f.name, data: await files.bytes(f.id) });
       download(exportZip(all, attachments));
+      // Auditlog: enkel hoeveel notities en bijlagen, nooit titels of inhoud.
+      void reportNotes({ event: "export", notes: all.filter((n) => !n.deleted_at).length, attachments: attachments.length });
     });
   };
 

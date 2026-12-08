@@ -146,7 +146,8 @@ en tijdstippen.
   (`count` bestanden, `scope` *alles* of *map*) en na een import `vault.config.import.done`
   (`created`, `updated`, `unchanged`, `skipped`). Zo zie je wanneer iemand de hele Configs-kluis
   exporteerde. Een export gebeurt helemaal in de browser; de browser meldt ze achteraf, zoals
-  Bitwarden een kluis-export meldt. Lukt dat melden niet, dan gaat de export gewoon door.
+  Bitwarden een kluis-export meldt. Lukt dat melden niet, dan gaat de export gewoon door. Zie ook
+  [Auditlog](audit.md#exports-en-imports-van-je-gegevens) (noodkit en notities doen hetzelfde).
 - **Sync met media** neemt de configs mee in de versleutelde snapshot (de viewer op media toont
   ze onder *Configs*, om te kopiëren of te downloaden), `verify-backup` telt ze.
 - **Kluis leegmaken** (*Mijn kluis* > *Apps, apparaten en beveiliging*) wist ook alle configs.

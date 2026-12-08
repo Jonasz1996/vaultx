@@ -864,6 +864,8 @@ function KitDialog({
       download(kit.fileName, kit.file);
       const sheet = await kitSheet(kit, { email: email ?? "", url: window.location.origin, today });
       download(`vaultx-noodkit-blad-${today}.html`, sheet, "text/html");
+      // Auditlog (backlog 136): enkel de aantallen. Een fout hier houdt de noodkit niet tegen.
+      api.post("/api/v1/me/vault/report", { format: "noodkit", items: kit.items, notes: kit.notes }).catch(() => undefined);
       setDone(
         `${kit.items} items${kit.notes ? ` en ${kit.notes} notities` : ""} in ${kit.fileName}.` +
           (kit.attachments ? ` Bijlagen (${kit.attachments}) zitten er niet in.` : "") +

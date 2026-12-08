@@ -19,7 +19,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 135. [x] (#256) **API-antwoorden nooit in een cache**: `Cache-Control: no-store` en `X-Content-Type-Options:
      nosniff` op elk antwoord van de backend, zoals Vaultwarden; een route met een eigen
      `Cache-Control` (pictogrammen, notitiebestanden) houdt die.
-136. [ ] **Noodkit en notities in de auditlog**: exporteren (noodkit, notities-zip) en importeren
+136. [x] (#257) **Noodkit en notities in de auditlog**: exporteren (noodkit, notities-zip) en importeren
      (notities) met enkel aantallen, zoals de Configs-kluis sinds #251.
 137. [ ] **ntfy-melding bij een volledige export** (hele Configs-kluis, alle notities, noodkit): een
      struikeldraad als iemand anders je sessie gebruikt. Zonder naam of inhoud, met een link naar de
