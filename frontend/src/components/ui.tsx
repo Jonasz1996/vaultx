@@ -92,7 +92,15 @@ export function Modal({
     if (!open && d.open) d.close();
   }, [open]);
   return (
-    <dialog ref={ref} className={wide ? "modal modal-wide" : "modal"} onClose={onClose}>
+    <dialog
+      ref={ref}
+      className={wide ? "modal modal-wide" : "modal"}
+      // Het close-event komt een taak later. Ging de dialoog intussen weer open (Ctrl+O vlak na
+      // Enter in de snelkiezer), dan hoort het bij de vorige keer en mag het de nieuwe niet sluiten.
+      onClose={() => {
+        if (!ref.current?.open) onClose();
+      }}
+    >
       <div className="modal-head">
         <h2>{title}</h2>
         <button className="btn-icon" onClick={onClose} aria-label="Sluiten">

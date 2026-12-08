@@ -57,6 +57,12 @@ Bitwarden. Passkeys, bijlagen en de wachtwoordgeschiedenis gaan niet mee: die ho
 origineel, en de editor zegt wat achterbleef. Een kopie van een item in een gedeelde kluis blijft in
 die kluis (in de verzamelingen waar je mag bewerken); mag je daar niets bewerken, dan komt ze in je
 eigen kluis. Verbergt de beheerder het wachtwoord van het item, dan kan je het niet klonen.
+**Generatorgeschiedenis…** onderaan links toont de laatste 100 wachtwoorden en wachtzinnen die je hier met de
+generator maakte (ook bij *Roteren…*), nieuwste eerst, om te kopiëren, zoals in Bitwarden. Ze staan versleuteld
+met de sleutel van je kluis en enkel in deze browser: niet op de server en niet in de apps. *Wissen* haalt ze
+weg. In de editor zet ⚙ > *Geschiedenis…* > *Gebruiken* een vorig wachtwoord terug in het veld, handig als je
+het al op de site zette maar het item niet bewaard werd. Na een wijziging van de instellingen van de generator
+telt enkel het wachtwoord dat een seconde bleef staan.
 De apparatenlijst toont per app de versie die ze meldt (`Bitwarden-Client-Version`). Een app die
 ouder is dan de Bitwarden-versie die VaultX bij elke wijziging test (de vaste `@bitwarden/cli` in
 CI, nu 2026.11.1), krijgt de melding **ouder dan getest**: werk ze bij als er iets niet werkt.

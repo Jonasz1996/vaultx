@@ -612,6 +612,47 @@ def main() -> None:
             recent = page.evaluate("JSON.parse(localStorage.getItem('vaultx.vault.recent'))")
             assert recent[:2] == [grafana_id, nas_id], recent  # enkel id's, nieuwste eerst
 
+            step("Generatorgeschiedenis: versleuteld in deze browser, kopiëren, terugzetten en wissen (backlog 182)")
+            stored = page.evaluate("() => JSON.stringify(localStorage)")
+            assert "vaultx.webVault.generatorHistory." in stored, list(page.evaluate("() => Object.keys(localStorage)"))
+            assert new_pw not in stored and phrase not in stored, "generatorgeschiedenis staat leesbaar in de browser"
+            page.get_by_role("button", name="Generatorgeschiedenis…").click()
+            dialog = page.locator("dialog[open]")
+            rows = dialog.get_by_role("list", name="Gemaakte wachtwoorden").get_by_role("listitem")
+            expect(rows.first).to_be_visible(timeout=30_000)
+            assert rows.count() >= 2, rows.count()  # het eerste met Genereren en wat nu in Grafana staat
+            expect(dialog).not_to_contain_text(new_pw)
+            rows.first.get_by_role("button", name=re.compile("^Tonen")).click()
+            expect(rows.first).to_contain_text(new_pw)  # nieuwste eerst
+            rows.first.get_by_role("button", name=re.compile("^Kopiëren")).click()
+            expect(rows.first.get_by_role("button", name=re.compile("^Gekopieerd"))).to_be_visible()
+            assert page.evaluate("navigator.clipboard.readText()") == new_pw
+            a11y_check(page, "webkluis: generatorgeschiedenis")
+            shot(page, "04e-generatorgeschiedenis")
+            dialog.locator(".form-actions").get_by_role("button", name="Sluiten").click()
+            expect(page.locator("dialog[open]")).to_have_count(0)
+            # In de editor zet "Gebruiken" een vorig wachtwoord terug, zonder het formulier te versturen.
+            detail.get_by_role("button", name="Bewerken").click()
+            page.get_by_role("button", name="Instellingen van de generator").click()
+            page.get_by_role("button", name="Geschiedenis…", exact=True).click()
+            rows.nth(1).get_by_role("button", name=re.compile("^Tonen")).click()
+            older = rows.nth(1).locator(".wv-field-value").inner_text()
+            assert older and older != new_pw, older
+            rows.nth(1).get_by_role("button", name=re.compile("^Gebruiken")).click()
+            expect(page.locator("dialog[open]")).to_have_count(0)
+            expect(page.get_by_label("Wachtwoord", exact=True)).to_have_value(older)
+            detail.get_by_role("button", name="Annuleren").click()
+            expect(detail.get_by_role("button", name="Bewerken")).to_be_visible()
+            c, key = client.by_name("Grafana")
+            assert client.dec(c["login"]["password"], key) == new_pw, "Gebruiken mag niets bewaren"
+            page.get_by_role("button", name="Generatorgeschiedenis…").click()
+            dialog.get_by_role("button", name="Wissen").click()
+            dialog.get_by_role("button", name="Zeker? Alles wissen").click()
+            expect(dialog).to_contain_text("Nog niets")
+            keys = page.evaluate("() => Object.keys(localStorage)")
+            assert not [k for k in keys if "generatorHistory" in k], keys
+            dialog.locator(".form-actions").get_by_role("button", name="Sluiten").click()
+
             step("De webkluis staat in de apparatenlijst")
             page.get_by_role("link", name="Apps, apparaten en beveiliging").click()
             expect(page.get_by_text("VaultX-webkluis (Chrome)", exact=True)).to_be_visible()

@@ -38,7 +38,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
      installeert de CLI zonder scripts en enkel wat 3 dagen op npm staat; Invuller 0.9.2 tegen clickjacking.
 181. [x] **Webkluis: item klonen** (#305), zoals Bitwarden: ⋯ > *Klonen* opent een nieuw item met dezelfde inhoud;
      passkeys en bijlagen gaan niet mee (met een melding), de wachtwoordgeschiedenis ook niet.
-182. [ ] **Webkluis: geschiedenis van de generator**, zoals Bitwarden: de laatste 100 gemaakte wachtwoorden
+182. [x] **Webkluis: geschiedenis van de generator** (#306), zoals Bitwarden: de laatste 100 gemaakte wachtwoorden
      en zinnen, versleuteld met je user key en enkel in deze browser, met kopiëren en *Wissen*.
 183. [ ] **Na een update: "Nieuw in deze versie"** op Systeemstatus en een melding op het dashboard voor
      beheerders: de rijen uit `CHANGELOG.md` sinds de vorige versie die deze VaultX draaide, met *Bij de
