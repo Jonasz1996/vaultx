@@ -2,7 +2,7 @@
 
 Self-hosted wachtwoord- en secretsplatform met Authentik als identiteitsbron
 en Nginx Proxy Manager-integratie: een kluis voor de officiële Bitwarden®-apps
-(met gedeelde kluizen, Sends en noodtoegang), versleutelde notities en links,
+(met gedeelde kluizen, Sends en noodtoegang), versleutelde notities, configs en links,
 en het beheer van NPM en Authentik voor je homelab vanuit één plek.
 
 Alle handleidingen: [docs/README.md](docs/README.md). Nieuw? Begin met
@@ -14,6 +14,25 @@ Alle handleidingen: [docs/README.md](docs/README.md). Nieuw? Begin met
 - Een plugin die uit staat, verdwijnt uit het menu, geeft 404 op zijn routes en slaat zijn achtergrondtaak over; er wordt niets gewist. `doctor` en de config-export tonen welke plugins uit staan. Zie [docs/plugins.md](docs/plugins.md)
 
 ![Instellingen > Plugins](docs/img/plugins.png)
+
+**Configs-kluis en SSH-kluis**
+
+- *Configs-kluis* (plugin `configs-kluis`): configs, scripts en templates in mappen, end-to-end versleuteld met de sleutel van je kluis. Editor met kleuren, versies (de laatste 50, twee willekeurige versies vergelijken), zoeken in namen en inhoud, templates met invulvelden `{{naam}}`, import en export als zip met een verschil per bestand, snelkiezer Ctrl+O. De server ziet geen paden en geen inhoud ([docs/configs-kluis.md](docs/configs-kluis.md))
+- *SSH-kluis* (plugin `ssh-kluis`): SSH-sleutels maken (Ed25519 of RSA 4096) of plakken in de webkluis en koppelen aan de login van een server. De agent `vaultx-ssh-agent.mjs` houdt de sleutels enkel in het geheugen ([docs/ssh-kluis.md](docs/ssh-kluis.md))
+
+**Meldingen, verloop en gezondheid**
+
+- Meldingen naar je gsm via ntfy (plugin `ntfy`): wat VaultX zelf ziet, zoals een lokale login van buitenaf, een volledige export of een eenmalige link die geopend werd. Elke melding heeft een vaste probleem-ID en sluit af met *Opgelost*; de infrastructuur meldt ClusterForge. Nooit geheimen of inhoud in een melding ([docs/ntfy.md](docs/ntfy.md))
+- *Verloopoverzicht*: alles wat verloopt (certificaten, tokens, API-sleutels, kluisitems) op één pagina, met herinneringen ([docs/verloopoverzicht.md](docs/verloopoverzicht.md))
+- *Wachtwoordgezondheid*: zwakke, dubbele en gelekte wachtwoorden. De controle op lekken gebeurt met k-anonimiteit, dus VaultX en Have I Been Pwned zien nooit een wachtwoord; VaultX weigert ook nooit een wachtwoord ([docs/bitwarden.md](docs/bitwarden.md#wachtwoordgezondheid))
+- Eenmalige links: een Send of een kluisitem delen via een link die één keer werkt, daarna wist VaultX de inhoud ([docs/bitwarden.md](docs/bitwarden.md#eenmalige-link-en-een-kluisitem-delen))
+
+**Beheer en beveiliging**
+
+- *Systeemstatus* (plugin `systeemstatus`, enkel instantiebeheerders): de controles van `doctor` in de webinterface (database, migraties, Authentik, NPM, ...) en elke node van het cluster met zijn commit. Een node die achterloopt valt op, zonder SSH ([docs/bewaking.md](docs/bewaking.md#in-de-webinterface-systeemstatus))
+- Auditlog in gewoon Nederlands: elke actie een korte zin met de details samengevat; een test eist een zin voor elke actie die de backend kan schrijven ([docs/audit.md](docs/audit.md))
+- De beveiligingsmeldingen van Vaultwarden in 2026, per melding nagekeken tegen VaultX: geen enkele treft VaultX rechtstreeks ([docs/vaultwarden-meldingen-2026.md](docs/vaultwarden-meldingen-2026.md))
+- Updates via ClusterForge met een preflight vooraf (welke migraties, wat je moet doen en wat goed is om te weten) ([docs/clusterforge.md](docs/clusterforge.md))
 
 **Obsidian en sync met media**
 
@@ -53,6 +72,7 @@ Alle handleidingen: [docs/README.md](docs/README.md). Nieuw? Begin met
 **VaultX Invuller (browserextensie, `extension/`)**
 
 - Eigen extensie voor Chrome, Edge en Firefox: vult gebruikersnaam, wachtwoord en de TOTP-code in en drukt op Enter, ook bij logins in twee stappen en apps zonder formulier. Meerdere passende logins: een keuzemenu. Per item uit te zetten met `vx:enter = nee` of `vx:invullen = nee`
+- De hele kluis in het popupvenster, zoals de Bitwarden-extensie (Nederlands en Engels), aanmelden met een passkey uit de kluis (plugin `passkeys`) en na een login *Opslaan in VaultX?* in de pagina zelf. Downloaden via het menu *Browserextensies*
 - Strikt: enkel op exact dezelfde host en poort, geen https-item op http, nooit in een vreemd iframe, één poging per 30 seconden en een melding bij een fout wachtwoord. Niets in NPM of de apps
 - Getest in Chromium met de echte extensie tegen de backend (ook in CI). Zie [docs/invuller.md](docs/invuller.md)
 

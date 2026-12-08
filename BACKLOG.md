@@ -42,7 +42,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 153. [x] (#274) **Docs: de Vaultwarden-beveiligingsmeldingen van 2026 nagekeken** tegen VaultX (pictogrammen en
      SSRF, Sends tegelijk openen, import in een organisatie, anonieme hub, ingetrokken leden, delen dat
      halverwege faalt), met per melding waarom VaultX er (niet) onder valt.
-154. [ ] **Docs: README bijwerken** met wat sinds ronde 12 bij kwam (Configs-kluis, SSH-kluis, eenmalige
+154. [x] (#275) **Docs: README bijwerken** met wat sinds ronde 12 bij kwam (Configs-kluis, SSH-kluis, eenmalige
      links, verloopoverzicht, nodes in `doctor`, exportmeldingen).
 
 ## Ronde 14 (8/12, zelf opgesteld na ronde 13: beveiliging, audit, Configs-kluis, ClusterForge)
