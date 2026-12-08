@@ -231,6 +231,10 @@ VAULTX_TEST_DATABASE_URL=postgresql+psycopg://vaultx:vaultx@localhost:5432/vault
 ruff check . && ruff format --check .
 ```
 
+Een `DeprecationWarning` uit de eigen code (`app`, `tests`) laat een test falen (`pytest.ini`), net als
+twee routes met dezelfde operationId in de OpenAPI: zo zie je bij de eerste test dat een bibliotheek iets
+afschaft, niet pas als het weg is.
+
 Frontend:
 
 ```bash

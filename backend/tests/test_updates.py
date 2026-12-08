@@ -133,7 +133,8 @@ async def test_an_hour_in_the_cache_and_refresh_at_most_once_a_minute(monkeypatc
     assert (await updates.check(settings, refresh=True, now=t + timedelta(seconds=30)))["cached"] is True
     assert len(calls) == 2
     assert (await updates.check(settings, refresh=True, now=t + timedelta(minutes=2)))["cached"] is False
-    assert (await updates.check(settings, now=t + timedelta(minutes=61)))["cached"] is True  # 59 min na Opnieuw
+    # 59 minuten na Opnieuw kijken: nog uit de cache.
+    assert (await updates.check(settings, now=t + timedelta(minutes=61)))["cached"] is True
     assert len(calls) == 4
     assert (await updates.check(settings, now=t + timedelta(minutes=63)))["cached"] is False
 
