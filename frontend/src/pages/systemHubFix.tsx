@@ -52,7 +52,7 @@ export function HubFixDialog({ host, onClose }: { host: HubHost; onClose: () => 
     <Modal title={`Websockets herstellen: ${host.domains.join(", ")}`} open onClose={onClose} wide>
       <div className="form">
         <p className="muted small">
-          NPM-koppeling <b>{host.connection}</b>, proxy host {host.npm_id}. {host.gap}
+          NPM-koppeling <b>{host.connection}</b>, proxy host {host.npm_id}: {host.gap}
         </p>
         {preview.isPending && <Loading />}
         <ErrorBox error={preview.error ?? apply.error} />

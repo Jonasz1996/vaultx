@@ -195,6 +195,7 @@ export function LinksPage() {
         <input
           className="search notes-search"
           placeholder="Zoeken in links"
+          aria-label="Zoeken in links"
           title="Ctrl+O (⌘O): link openen op titel, adres of tag"
           value={q}
           onChange={(e) => setQ(e.target.value)}
