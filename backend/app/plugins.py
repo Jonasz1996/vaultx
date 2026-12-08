@@ -75,7 +75,8 @@ PLUGINS: tuple[Plugin, ...] = (
         "authentik",
         "Authentik-automatisering",
         "Apps beschermen met Authentik, automatisch inloggen (OIDC per app), teams als "
-        "Authentik-groepen, toegangsaanvragen, Toegang-matrix, Mijn apps en Authentik-gebeurtenissen. "
+        "Authentik-groepen, toegangsaanvragen, Toegang-matrix, wie geen tweede factor heeft, Mijn apps en "
+        "Authentik-gebeurtenissen. "
         "Inloggen in VaultX via Authentik staat hier los van.",
         "integratie",
         pages=("/toegang", "/mijn-apps"),

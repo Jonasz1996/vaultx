@@ -7,6 +7,7 @@ import { api } from "../api/client";
 import { canManageOrg, useMe } from "../api/hooks";
 import type { AccessDoor, AccessOverview, AppAccess, Organization, Page } from "../api/types";
 import { AccessRequestsCard } from "../components/accessRequests";
+import { AuthentikMfaCard } from "../components/authentikMfa";
 import { Badge, Card, Empty, ErrorBox, Loading, PageHeader } from "../components/ui";
 
 const DOOR_LABEL: Record<string, string> = {
@@ -100,6 +101,7 @@ export function AccessPage() {
           )
         }
       />
+      {me?.is_admin && <AuthentikMfaCard />}
       {!orgId && <Empty>Je beheert geen organisatie.</Empty>}
       {orgId && <AccessRequestsCard orgId={orgId} />}
       {data.isLoading && <Loading />}

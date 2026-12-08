@@ -175,6 +175,29 @@ export interface AccessOverview {
   apps: AppAccess[];
 }
 
+// Backlog 200: actieve Authentik-gebruikers zonder tweede factor.
+export interface AuthentikMfaUser {
+  pk: number;
+  username: string;
+  name: string;
+  is_superuser: boolean;
+  last_login: string | null;
+  recovery_only: boolean;
+  unconfirmed: boolean;
+  link: string | null;
+}
+
+export interface AuthentikMfa {
+  authentik: boolean;
+  error: string | null;
+  missing_rights: string[];
+  checked: number;
+  with_mfa: number;
+  without: AuthentikMfaUser[];
+  kinds: Record<string, number>;
+  truncated: boolean;
+}
+
 export interface ConfigExport {
   id: string;
   trigger: "nightly" | "manual";

@@ -506,6 +506,64 @@ def main() -> None:
             a11y += a11y_problems(page, "/npm beheren (beveiliging, toegepast)")
             page.unroute(f"**{npm_base}**")
 
+            step("Toegang: wie heeft geen tweede factor in Authentik (backlog 200; Authentik nagebootst)")
+            where["url"] = "/toegang (tweede factor)"
+            person = {"name": "", "is_superuser": False, "last_login": None, "recovery_only": False}
+            mfa = {
+                "authentik": True,
+                "error": None,
+                "missing_rights": [],
+                "checked": 5,
+                "with_mfa": 2,
+                "kinds": {"TOTP": 1, "WebAuthn": 1},
+                "truncated": False,
+                "without": [
+                    {
+                        **person,
+                        "pk": 4,
+                        "username": "akadmin",
+                        "name": "authentik Default Admin",
+                        "is_superuser": True,
+                        "unconfirmed": False,
+                        "link": "https://authentik.example.org/if/admin/#/identity/users/4",
+                    },
+                    {**person, "pk": 7, "username": "bob", "recovery_only": True, "unconfirmed": False, "link": None},
+                    {**person, "pk": 9, "username": "eve", "unconfirmed": True, "link": None},
+                ],
+            }
+            answer = {"body": mfa}
+            page.route(
+                "**/api/v1/authentik-mfa",
+                lambda route: route.fulfill(
+                    status=200, content_type="application/json", body=json.dumps(answer["body"])
+                ),
+            )
+            page.goto(f"{ui}/toegang")
+            card = page.locator(".card", has=page.get_by_role("heading", name="Tweede factor in Authentik"))
+            expect(card).to_contain_text("2 van 5", timeout=30_000)
+            expect(card.locator("tr", has_text="akadmin")).to_contain_text("beheerder")
+            expect(card.locator("tr", has_text="bob")).to_contain_text("enkel herstelcodes")
+            # De naam van de gebruiker staat in een sr-only span (absoluut gepositioneerd: een eigen blok,
+            # dus met een spatie ervoor in de toegankelijke naam).
+            open_akadmin = card.get_by_role("link", name=re.compile(r"^Openen in Authentik\s*: akadmin$"))
+            expect(open_akadmin).to_have_attribute(
+                "href", mfa["without"][0]["link"]
+            )
+            a11y += a11y_problems(page, "/toegang (tweede factor)")
+            if shots:
+                page.screenshot(path=str(shots / "toegang-tweede-factor.png"), full_page=True)
+            answer["body"] = {
+                **mfa,
+                "error": "Het Authentik-token mag niet alles lezen wat hiervoor nodig is.",
+                "missing_rights": ["authentik_stages_authenticator_webauthn.view_webauthndevice"],
+                "without": [],
+                "checked": 0,
+            }
+            card.get_by_role("button", name="Opnieuw nakijken").click()
+            expect(card).to_contain_text("view_webauthndevice")
+            a11y += a11y_problems(page, "/toegang (tweede factor, rechten ontbreken)")
+            page.unroute("**/api/v1/authentik-mfa")
+
             step("Integraties: Authentik-token in VaultX zelf zetten")
             where["url"] = "/instellingen/integraties"
             page.goto(f"{ui}/instellingen/integraties")

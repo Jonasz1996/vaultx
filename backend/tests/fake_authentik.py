@@ -88,6 +88,10 @@ class FakeAuthentik:
         self.outpost_states: dict[str, list[dict[str, Any]]] = {}
         # Verloopoverzicht: wie het token is en welke API-tokens die heeft (sleutel in self.tokens).
         self.me: dict[str, Any] = {"pk": 7, "username": "vaultx-api"}
+        # Backlog 200: MFA-toestellen per gebruiker (zoals /authenticators/admin/all/ ze geeft).
+        self.devices: dict[int, list[dict[str, Any]]] = {}
+        # "METHODE /pad" (exact) dat het token niet mag: 403 zoals Authentik bij een lijst zonder recht.
+        self.forbidden: set[str] = set()
         self.token_list: list[dict[str, Any]] = []
         # MFA op de LDAP-outpost: de standaardflow heeft een MFA-stap die overslaat zonder authenticator.
         self.stages: dict[str, dict[str, Any]] = {}
@@ -132,6 +136,23 @@ class FakeAuthentik:
             "is_active": True,
         }
         return pk
+
+    def add_device(self, user: int, kind: str, *, confirmed: bool = True, name: str = "") -> dict[str, Any]:
+        """Een toestel zoals Authentik het geeft; ``kind`` is totp, webauthn, static, duo, sms of email."""
+        model = {"totp": "TOTPDevice", "webauthn": "WebAuthnDevice", "static": "StaticDevice"}.get(
+            kind, f"{kind.capitalize()}Device"
+        )
+        d = {
+            "pk": str(len(self.devices.get(user, [])) + 1),
+            "name": name or kind,
+            "type": f"authentik_stages_authenticator_{kind}.{model}",
+            "confirmed": confirmed,
+            "created": "2026-12-01T10:00:00Z",
+            "last_updated": "2026-12-01T10:00:00Z",
+            "last_used": None,
+        }
+        self.devices.setdefault(user, []).append(d)
+        return d
 
     def group(self, name: str) -> dict[str, Any] | None:
         return next((g for g in self.groups if g["name"] == name), None)
@@ -258,6 +279,8 @@ class FakeAuthentik:
         for prefix, (status, body) in self.fail.items():
             if key.startswith(prefix):
                 return httpx.Response(status, json=body)
+        if key in self.forbidden:
+            return httpx.Response(403, json={"detail": "You do not have permission to perform this action."})
         q = request.url.params
         m = request.method
 
@@ -349,7 +372,21 @@ class FakeAuthentik:
             return httpx.Response(204)
         if path == "/core/users/" and m == "GET":
             name = q.get("username")
-            found = [u for u in self.users.values() if name is None or u["username"] == name]
+            active = q.get("is_active")
+            found = [
+                u
+                for u in self.users.values()
+                if (name is None or u["username"] == name)
+                and (active is None or u.get("is_active", True) == (active == "true"))
+            ]
+            return httpx.Response(200, json=_page(found))
+        if path == "/authenticators/admin/all/" and m == "GET":
+            user = q.get("user")
+            found = [d for pk, ds in self.devices.items() if user is None or str(pk) == user for d in ds]
+            return httpx.Response(200, json=found)
+        mk = re.fullmatch(r"/authenticators/admin/(totp|webauthn|static|duo|sms|email)/", path)
+        if mk and m == "GET":
+            found = [d for ds in self.devices.values() for d in ds if f"_{mk.group(1)}." in d["type"]]
             return httpx.Response(200, json=_page(found))
         if path == "/core/users/service_account/" and m == "POST":
             body = self._json(request)
