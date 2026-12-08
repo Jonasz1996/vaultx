@@ -198,6 +198,33 @@ export interface AuthentikMfa {
   truncated: boolean;
 }
 
+// Backlog 201: opruimlijst voor Authentik op SSO-migratie.
+export interface CleanupReason {
+  code: "host_weg" | "geen_aanmelding" | "zonder_app";
+  message: string;
+  since: string | null;
+}
+
+export interface CleanupItem {
+  type: "application" | "provider";
+  name: string;
+  slug: string | null;
+  provider_pk: number | null;
+  method_label: string;
+  reasons: CleanupReason[];
+  link: string | null;
+}
+
+export interface AuthentikCleanup {
+  authentik: boolean;
+  error: string | null;
+  items: CleanupItem[];
+  checked: { applications: number; with_events: number };
+  days: number;
+  retention_days: number | null;
+  warnings: string[];
+}
+
 export interface ConfigExport {
   id: string;
   trigger: "nightly" | "manual";

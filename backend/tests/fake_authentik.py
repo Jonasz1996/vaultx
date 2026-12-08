@@ -92,6 +92,8 @@ class FakeAuthentik:
         self.devices: dict[int, list[dict[str, Any]]] = {}
         # "METHODE /pad" (exact) dat het token niet mag: 403 zoals Authentik bij een lijst zonder recht.
         self.forbidden: set[str] = set()
+        # Backlog 201: systeeminstellingen (bewaartermijn van gebeurtenissen).
+        self.admin_settings: dict[str, Any] = {"event_retention": "days=365"}
         self.token_list: list[dict[str, Any]] = []
         # MFA op de LDAP-outpost: de standaardflow heeft een MFA-stap die overslaat zonder authenticator.
         self.stages: dict[str, dict[str, Any]] = {}
@@ -641,8 +643,34 @@ class FakeAuthentik:
                 self.providers[app["provider"]]["assigned_application_slug"] = None
                 self.providers[app["provider"]]["assigned_application_name"] = None
             return httpx.Response(204)
+        if path == "/admin/settings/" and m == "GET":
+            return httpx.Response(200, json=self.admin_settings)
+        if path == "/providers/all/" and m == "GET":
+            found = list(self.providers.values())
+            if q.get("application__isnull") == "true":
+                found = [p for p in found if not p.get("assigned_application_slug")]
+            verbose = {"proxy": "Proxy Provider", "oauth2": "OAuth2/OpenID Provider", "saml": "SAML Provider"}
+            return httpx.Response(
+                200,
+                json=_page(
+                    [
+                        {
+                            "assigned_backchannel_application_slug": None,
+                            "verbose_name": verbose.get(p.get("type", ""), "LDAP Provider"),
+                            **p,
+                        }
+                        for p in found
+                    ]
+                ),
+            )
         if path == "/events/events/" and m == "GET":
             found = [e for e in self.events if e["action"] == q.get("action")]
+            if (app_pk := q.get("context_authorized_app")) is not None:
+                found = [
+                    e
+                    for e in found
+                    if ((e.get("context") or {}).get("authorized_application") or {}).get("pk") == app_pk
+                ]
             found.sort(key=lambda e: e["created"], reverse=True)
             return httpx.Response(200, json=_page(found[: int(q.get("page_size") or 100)]))
         if path == "/core/applications/" and m == "GET":

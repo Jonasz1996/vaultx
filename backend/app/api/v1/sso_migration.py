@@ -4,6 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Request
 
 from app.api.deps import CurrentPrincipal, DbSession, SettingsDep
+from app.schemas.authentik_cleanup import AuthentikCleanupOut
 from app.schemas.sso_migration import (
     BreakglassIn,
     SsoApplyOut,
@@ -14,6 +15,7 @@ from app.schemas.sso_migration import (
     SsoStatusIn,
     SsoTargetIn,
 )
+from app.services.authentik_cleanup import AuthentikCleanupService
 from app.services.sso_migration import MigrationPlan, MigrationRequest, SsoMigrationService
 
 router = APIRouter(tags=["sso-migratie"])
@@ -57,6 +59,16 @@ def _plan_out(plan: MigrationPlan) -> SsoPlanOut:
         host=plan.host,
         modified_on=plan.modified_on,
     )
+
+
+@router.get(
+    "/sso-migration/opruimen",
+    response_model=AuthentikCleanupOut,
+    summary="Opruimlijst voor Authentik: host weg uit NPM, provider zonder app, 90 dagen geen aanmelding",
+)
+async def cleanup(request: Request, p: CurrentPrincipal, db: DbSession, settings: SettingsDep):
+    svc = AuthentikCleanupService(db, settings, getattr(request.app.state, "authentik_client_factory", None))
+    return await svc.overview(p)
 
 
 @router.get(

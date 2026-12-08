@@ -54,6 +54,7 @@ Alle handleidingen: [docs/README.md](docs/README.md). Nieuw? Begin met
 - LDAP-outpost van Authentik vanuit VaultX: provider, applicatie, bind-account met enkel zoekrecht en outpost in één keer, met compose-fragment, instellingen voor OPNsense/TrueNAS en een testknop voor een LDAP-bind
 - Inloggen in VaultX met je Authentik-account via LDAP (FR-606), naast OIDC, met dezelfde groepensync
 - Van buitenaf (vaultx.jbogaert.be via NPM) enkel Authentik; wachtwoord- en LDAP-login alleen op het thuisnetwerk, `?lokaal=1` op het LAN blijft werken ([docs/lan-login.md](docs/lan-login.md))
+- Opruimlijst voor Authentik: applicaties waarvan de host uit NPM weg is, applicaties zonder aanmelding in 90 dagen en providers zonder applicatie, met een link naar Authentik (alleen lezen)
 - Zie [docs/sso-migratie.md](docs/sso-migratie.md) en [docs/ldap-outpost.md](docs/ldap-outpost.md)
 - Netwerkwissel: forward-adressen in NPM in één keer naar een nieuw subnet, met voorbeeld en terugzetten ([docs/netwerkwissel.md](docs/netwerkwissel.md))
 - Mijn apps: startpagina per gebruiker met enkel de apps waar Authentik je binnenlaat ([docs/toegang.md](docs/toegang.md))

@@ -174,6 +174,15 @@ class Authentik:
             self.c.delete(f"/providers/proxy/{p['pk']}/")
 
 
+async def cleanup_overview(url: str, token: str) -> dict:
+    """Backlog 201 rechtstreeks tegen Authentik met het beheertoken (zonder NPM-domeinen)."""
+    from app.services.authentik_cleanup import collect
+    from app.services.authentik_client import AuthentikClient
+
+    async with AuthentikClient(url, token) as client:
+        return await collect(client, public_base=url, own=None, active=set(), removed={})
+
+
 async def mfa_overview(url: str, token: str) -> dict:
     """Backlog 200 rechtstreeks tegen Authentik, met een ander token dan dat van de backend."""
     from app.services.authentik_client import AuthentikClient
@@ -439,6 +448,15 @@ def main() -> None:
         change = protect("open", access="all")
         assert change["status"] == "applied", change
         assert change["authentik"]["state"]["groups"] == [], change["authentik"]
+
+        step("Opruimlijst (backlog 201): 'open' heeft nog geen aanmelding, 'app' wel (na de browser)")
+        cleanup = asyncio.run(cleanup_overview(args.authentik, args.authentik_token))
+        assert not [w for w in cleanup["warnings"] if "bewaart" not in w], cleanup
+        listed = {i["slug"]: [r["code"] for r in i["reasons"]] for i in cleanup["items"] if i["slug"]}
+        assert "geen_aanmelding" in listed.get(change["authentik"]["state"]["application_slug"], []), cleanup
+        if args.browser:
+            # Bevestigt het filter context_authorized_app (pk als hex) tegen echte Authentik.
+            assert "geen_aanmelding" not in listed.get(state["application_slug"], []), cleanup
 
         step("Bescherming weghalen: Authentik-objecten weg, hosts weer open")
         for name in ("app", "open"):

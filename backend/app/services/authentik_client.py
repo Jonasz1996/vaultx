@@ -175,6 +175,29 @@ class AuthentikClient:
             raise
         return True
 
+    # ------------------------------------------------------------ opruimlijst (backlog 201)
+
+    async def providers_without_application(self) -> list[dict[str, Any]]:
+        """Providers van elke soort die aan geen applicatie hangen. Backchannel-providers (bv. SCIM
+        naast een app) hangen ook aan geen applicatie: de aanroeper filtert die eruit."""
+        return await self._list("/providers/all/", {"application__isnull": "true"})
+
+    async def latest_event(self, action: str, **filters: str) -> dict[str, Any] | None:
+        """Het nieuwste event van een soort met extra filters, bv. ``context_authorized_app`` (de pk
+        van de applicatie als hex zonder streepjes, zoals Authentik ze in de context bewaart)."""
+        params = {"action": action, "ordering": "-created", "page_size": 1, **filters}
+        data = await self._request("GET", "/events/events/", params=params)
+        if not isinstance(data, dict) or not isinstance(data.get("results"), list):
+            raise AuthentikError("Onverwacht antwoord van Authentik op /events/events/")
+        return next((r for r in data["results"] if isinstance(r, dict)), None)
+
+    async def system_settings(self) -> dict[str, Any]:
+        """Systeeminstellingen (o.a. ``event_retention``); vraagt beheerrechten."""
+        data = await self._request("GET", "/admin/settings/")
+        if not isinstance(data, dict):
+            raise AuthentikError("Onverwacht antwoord van Authentik op /admin/settings/")
+        return data
+
     # ------------------------------------------------------------ outposts
 
     async def outposts(self) -> list[dict[str, Any]]:
