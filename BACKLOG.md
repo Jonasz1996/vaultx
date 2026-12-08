@@ -14,6 +14,35 @@ de standaardknop; lokaal inloggen kan altijd via "Inloggen zonder Authentik". Ge
 zonder bevestiging voor een onbekende Authentik-identiteit. En standalone: elke integratie is in
 VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 
+## Ronde 13 (8/12, zelf opgesteld na ronde 11 en 12: bugfixes, media, ClusterForge; nieuwe functies als plugin)
+
+123. [ ] **CI: runs op main niet meer afbreken.** Alle CI-runs op main van 8/12 werden geannuleerd door de
+     volgende merge (`cancel-in-progress`), dus main kreeg geen enkele volledige run. Enkel PR-runs
+     afbreken; op main loopt de lopende run door en wacht alleen de nieuwste commit.
+124. [ ] **SSO-plugins: wijzigingen op het toestel zien.** `status` van het installatiescript vergelijkt de
+     geplaatste bestanden met `SHA256SUMS` van de bundel. VaultX toont *gewijzigd op het toestel*
+     (welke bestanden), de dagelijkse controle meldt het (ntfy probleem en *Opgelost*), en de audit
+     bewaart het. Ook `deploy/sso-plugin-install.sh status`.
+125. [ ] **Media: laatste `media-verify` in *Integraties*** (wanneer, resultaat, fout). `media_sync.health`
+     kent het al voor `doctor`, de kaart toont het nog niet.
+126. [ ] **VaultX Sync en vaultx-notes: tonen dat ze wachten** bij een `429` (melding in Obsidian, regel
+     in de CLI), in plaats van stil tot een minuut te wachten.
+127. [ ] **Bitwarden: nieuwste CLI nu al lokaal tegen VaultX** (niet wachten op de workflow van maandag):
+     breuken fixen, en slaagt ze, de geteste versie ophogen met `.github/scripts/bitwarden_tested.py`.
+128. [ ] **Notities: Dataview `LIST` en `TABLE` lezen ook het concept** van de open notitie (velden,
+     tags, inline velden), zoals `TASK` sinds #238.
+129. [ ] **Configs-kluis: sjablonen met invulvelden**: `{{naam}}` en `{{naam|standaard}}` in een
+     sjabloon; *Nieuw uit sjabloon* vraagt de waarden en vult ze in, in de browser.
+130. [ ] **Configs-kluis: exporteren en importeren in de audit** (aantal bestanden, geen namen of inhoud),
+     zodat je ziet wanneer iemand de hele kluis exporteerde.
+131. [ ] **Notities: Ctrl+O toont eerst de recent geopende notities** (per toestel, zoals de snelkiezer
+     van Obsidian), daarna de rest.
+132. [ ] **doctor: hoeveel Bitwarden-apps ouder zijn dan de geteste versie** (INFO, met de namen van de
+     toestellen), zodat je ziet welke app een update nodig heeft.
+133. [ ] **ClusterForge: preflight toont wat er *Bij de update* moet gebeuren**: de CHANGELOG-rijen van de
+     nieuwe commit die er nog niet waren, met hun kolom *Bij de update* (API en CLI), zodat stap 2 van
+     het runbook vanzelf gaat.
+
 ## Ronde 12 (Jonas 7/12 00:44): zeven functies, elk als plugin, na de update naar SSO-beheer (`0af3ce0`)
 
 Een deel bestaat al; per punt staat wat er is en wat ontbreekt. Enkel het ontbrekende wordt gebouwd,
