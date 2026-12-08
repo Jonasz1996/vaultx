@@ -25,7 +25,7 @@ from uuid import UUID
 from joserfc import jwt
 from joserfc.errors import JoseError
 from joserfc.jwk import OctKey
-from sqlalchemy import update
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
@@ -37,9 +37,10 @@ from app.core.security import (
     hash_token,
     new_token,
     open_secret,
+    pkce_challenge,
     verify_master_password,
 )
-from app.models import User, VaultAccount, VaultDevice
+from app.models import User, VaultAccount, VaultDevice, VaultSsoCode
 from app.repositories import UserRepository, VaultAccountRepository, VaultDeviceRepository
 from app.services import ntfy, totp
 from app.services.audit import AuditService
@@ -503,6 +504,7 @@ class VaultAuthService:
             now=now,
             remember_token=remember_token,
             extra={"two_factor": two_factor_method} if two_factor_method else {},
+            login_via="wachtwoord",
         )
 
     async def _issue(
@@ -519,6 +521,7 @@ class VaultAuthService:
         now: datetime,
         remember_token: str | None = None,
         extra: dict[str, Any] | None = None,
+        login_via: str | None = None,
     ) -> TokenGrant:
         """Geslaagde login: apparaat registreren of bijwerken, refresh token, audit, access token."""
         account.failed_logins = 0
@@ -547,6 +550,8 @@ class VaultAuthService:
         if remember_token is not None:
             device.remember_token_hash = hash_token(remember_token)
             device.remember_until = now + timedelta(days=REMEMBER_DAYS)
+        if login_via is not None:
+            device.login_via = login_via
         note_client_version(device, self.client_version, self.client_name)
         await self.db.flush()
         await self.audit.record(
@@ -668,6 +673,7 @@ class VaultAuthService:
             device_type=device_type,
             now=now,
             extra={"method": "api_key"},
+            login_via="api-sleutel",
         )
 
     async def _second_step(
@@ -750,6 +756,126 @@ class VaultAuthService:
             )
         new_remember = new_token() if two_factor.remember and account.two_factor_enabled else None
         return method, new_remember
+
+    async def sso_grant(
+        self,
+        *,
+        code: str,
+        code_verifier: str,
+        redirect_uri: str,
+        client_id: str,
+        device_identifier: str,
+        device_name: str,
+        device_type: int,
+        meta: RequestMeta,
+        two_factor: TwoFactorInput | None = None,
+    ) -> TokenGrant:
+        """Bitwarden-apps via Authentik (plugin bitwarden-sso, backlog 177): de eenmalige code van na
+        Authentik inruilen (``grant_type=authorization_code``), met de PKCE-verifier van de app.
+
+        Klopt de code, de app, de terugkeer-URL of de verifier niet, dan vervalt de code. Daarna
+        dezelfde stappen als na een juist master password: vergrendeling, actief account, de tweede
+        stap van de kluis (met dezelfde code opnieuw) en een nieuw apparaat of token. De kluis blijft
+        versleuteld: de app vraagt daarna het master password om te ontgrendelen."""
+        from app import plugins
+        from app.services.bitwarden_sso import NO_VAULT, OFF, PLUGIN
+
+        invalid = IdentityError(
+            "invalid_grant",
+            "Deze aanmeldcode is ongeldig of verlopen. Meld je opnieuw aan via Authentik.",
+            "invalid_grant",
+        )
+        now = datetime.now(UTC)
+        row = await self.db.scalar(
+            select(VaultSsoCode).where(VaultSsoCode.code_hash == hash_token(code)).with_for_update()
+        )
+        if row is None or row.expires_at <= now:
+            raise invalid
+        if (
+            row.client_id != client_id
+            or row.redirect_uri != redirect_uri
+            or not hmac.compare_digest(pkce_challenge(code_verifier), row.code_challenge)
+        ):
+            # Een onderschepte code zonder de verifier van de app: weg ermee.
+            await self.db.delete(row)
+            await self.db.commit()
+            raise invalid
+        if row.error is not None or row.user_id is None:
+            message = row.error or invalid.message
+            await self.db.delete(row)
+            await self.db.commit()
+            raise IdentityError("invalid_grant", message, "sso_failed")
+        if not plugins.is_enabled(PLUGIN, self.settings):
+            await self.db.delete(row)
+            await self.db.commit()
+            raise IdentityError("invalid_grant", OFF, "sso_off")
+
+        account = await self.accounts.lock(row.user_id)
+        user = await self.users.get(row.user_id)
+        if account is None or user is None:
+            await self.db.delete(row)
+            await self.db.commit()
+            raise IdentityError("invalid_grant", NO_VAULT, "sso_failed")
+        actor = Actor.for_user(user, meta)
+        details: dict[str, Any] = {"via": "authentik", "client": device_type_name(device_type)}
+        if account.locked_until is not None and account.locked_until > now:
+            await self.audit.record(
+                "vault.login",
+                actor,
+                outcome="denied",
+                target_type="vault",
+                target_id=account.user_id,
+                details={**details, "reason": "tijdelijk vergrendeld"},
+            )
+            await self.db.commit()
+            raise IdentityError(
+                "invalid_grant",
+                "Te veel mislukte pogingen. Probeer het over enkele minuten opnieuw.",
+                "account_locked",
+            )
+        if not user.is_active:
+            await self.db.delete(row)
+            await self.audit.record(
+                "vault.login",
+                actor,
+                outcome="denied",
+                target_type="vault",
+                target_id=account.user_id,
+                details={**details, "reason": "gebruiker gedeactiveerd"},
+            )
+            await self.db.commit()
+            raise IdentityError("invalid_grant", "Je VaultX-account is gedeactiveerd.", "user_disabled")
+
+        device = await self.devices.by_identifier(account.user_id, device_identifier)
+        remember_token: str | None = None
+        two_factor_method: str | None = None
+        if account.two_factor_enabled:
+            # Zoals Bitwarden: Authentik vervangt het master password bij het aanmelden, niet de
+            # tweede stap van de kluis. Zonder (juiste) code blijft de code geldig voor een nieuwe poging.
+            two_factor_method, remember_token = await self._second_step(
+                account, actor, device, two_factor, device_type, now
+            )
+        idp_mfa = row.idp_mfa
+        await self.db.delete(row)
+        extra: dict[str, Any] = {"via": "authentik"}
+        if two_factor_method:
+            extra["two_factor"] = two_factor_method
+        if idp_mfa:
+            extra["idp_mfa"] = True
+        return await self._issue(
+            account,
+            user,
+            actor,
+            device,
+            client_id=client_id,
+            device_identifier=device_identifier,
+            device_name=device_name,
+            device_type=device_type,
+            now=now,
+            remember_token=remember_token,
+            extra=extra,
+            login_via="authentik",
+        )
 
     async def refresh_grant(self, refresh_token: str, client_id: str) -> TokenGrant:
         invalid = IdentityError("invalid_grant", "Je sessie is verlopen. Log opnieuw in.", "invalid_grant")

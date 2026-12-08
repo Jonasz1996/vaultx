@@ -408,8 +408,11 @@ async def test_config_and_registration(make_client):
     r = await c.post("/identity/accounts/register/send-verification-email", json={"email": "x@example.com"})
     assert r.status_code == 400
     assert "/vault" in r.json()["message"]
-    r = await c.post("/identity/connect/token", data={"grant_type": "authorization_code", "client_id": "x"})
+    r = await c.post("/identity/connect/token", data={"grant_type": "implicit", "client_id": "x"})
     assert r.json()["error"] == "unsupported_grant_type"
+    # authorization_code is enkel voor de Bitwarden-apps via Authentik (backlog 177).
+    r = await c.post("/identity/connect/token", data={"grant_type": "authorization_code", "client_id": "x"})
+    assert r.json()["error"] == "invalid_client"
     # client_credentials (`bw login --apikey`) bestaat sinds backlog 22, maar zonder geheim: geweigerd.
     r = await c.post("/identity/connect/token", data={"grant_type": "client_credentials", "client_id": "x"})
     assert r.json()["error"] == "invalid_request"

@@ -14,6 +14,41 @@ de standaardknop; lokaal inloggen kan altijd via "Inloggen zonder Authentik". Ge
 zonder bevestiging voor een onbekende Authentik-identiteit. En standalone: elke integratie is in
 VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 
+## Ronde 18 (8/12, zelf opgesteld na ronde 17: Authentik voor de Bitwarden-apps, updates, kwaliteit)
+
+177. [x] (#300) **Bitwarden-apps: inloggen via Authentik, de server** (backlog 49; plugin `bitwarden-sso`, standaard
+     uit). *Eenmalige aanmelding* (SSO) in de Bitwarden-apps zoals bij Bitwarden en Vaultwarden 1.35+:
+     `GET /identity/sso/prevalidate`, `GET /identity/connect/authorize` (PKCE S256, een vaste
+     terugkeer-URL per soort app: extensie `/sso-connector.html`, desktop en CLI `http://localhost:8065-8070`
+     of `bitwarden://sso-callback`, gsm `bitwarden://sso-callback`), Authentik via de bestaande callback
+     (geen nieuwe redirect-URI in Authentik), een eigen eenmalige code van 10 minuten en
+     `grant_type=authorization_code` op `/identity/connect/token`. Enkel een **gekoppeld** Authentik-account
+     (nooit een nieuw account), de tweede stap van de kluis blijft gelden en het master password blijft nodig
+     om te ontgrendelen. Lokaal inloggen verandert niet. *Mijn kluis* > apparaten toont hoe een app aanmeldde.
+178. [ ] **Bitwarden-apps via Authentik: de extensie, de desktop-app en de CLI.** `/#/sso` in de webapp
+     (stuurt door naar `/identity/connect/authorize`) en `/sso-connector.html` (geeft de code aan de
+     extensie, zoals de webkluis van Bitwarden). e2e: `bw login --sso` tegen een nep-Authentik, dan
+     `bw unlock` en `bw list items`; de connector-pagina met een nagebootste extensie.
+179. [ ] **Bitwarden-apps via Authentik: `doctor` en docs.** Controle `bitwarden-sso` (plugin aan maar
+     Authentik-login niet ingesteld of niet op de publieke URL); `docs/bitwarden-gsm.md` en
+     `docs/bitwarden.md`: *Eenmalige aanmelding* in elke app (SSO-identificatie vrij te kiezen, bv. `vaultx`).
+180. [ ] **Beveiligingsmeldingen van Bitwarden zelf (server en clients, 2025-2026) nalopen**, zoals #274
+     voor Vaultwarden: wat raakt VaultX, met een test waar het kan.
+181. [ ] **Webkluis: item klonen**, zoals Bitwarden: ⋯ > *Klonen* opent een nieuw item met dezelfde inhoud;
+     passkeys en bijlagen gaan niet mee (met een melding), de wachtwoordgeschiedenis ook niet.
+182. [ ] **Webkluis: geschiedenis van de generator**, zoals Bitwarden: de laatste 100 gemaakte wachtwoorden
+     en zinnen, versleuteld met je user key en enkel in deze browser, met kopiëren en *Wissen*.
+183. [ ] **Na een update: "Nieuw in deze versie"** op Systeemstatus en een melding op het dashboard voor
+     beheerders: de rijen uit `CHANGELOG.md` sinds de vorige versie die deze VaultX draaide, met *Bij de
+     update* en *Gezien*. Zo zie je na een update via ClusterForge wat er nieuw is en wat je kan testen.
+184. [ ] **Systeemstatus: is er een nieuwere VaultX?** (plugin `updates`): de commit op `main` van GitHub,
+     de PR's die erbij komen (uit de `CHANGELOG.md` van GitHub), migraties en *Te doen*, en de commit om in
+     ClusterForge te zetten. Enkel als een beheerder kijkt, een uur in de cache; GitHub plat = niets mis.
+185. [ ] **Tests: geen DeprecationWarnings uit eigen code** (pytest maakt er een fout van voor `app.*`), en
+     Alembic krijgt `path_separator = os` (nu de enige waarschuwing uit de eigen configuratie).
+186. [ ] **Frontend-lint zonder waarschuwingen** (`--max-warnings 0` in CI): *Links* rekent de kolommen niet
+     meer bij elke render uit; de bewuste uitzonderingen krijgen een regel uitleg.
+
 ## Ronde 17 (8/12, zelf opgesteld na ronde 16: beveiliging, nginx en NPM, Bitwarden-pariteit, UX)
 
 166. [x] **Vaultwarden 1.37.4: onbevestigde en ingetrokken leden (CVE-2026-95814).** (#287) Vaultwarden tot en met
@@ -423,8 +458,8 @@ dan de grote Bitwarden-functies.
     `docs/README.md`.
 48. [ ] **Sleutelrotatie van de user key**: nieuwe user key, alles opnieuw versleuteld in de browser
     (items, mappen, Sends, noodtoegang, lidmaatschappen), zoals Bitwarden "Rotate encryption key".
-49. [ ] **Inloggen in de Bitwarden-apps via Authentik** ("Enterprise single sign-on"); het master
-    password blijft nodig om te ontgrendelen.
+49. [~] **Inloggen in de Bitwarden-apps via Authentik** ("Enterprise single sign-on"); het master
+    password blijft nodig om te ontgrendelen. Wordt 177-179 (ronde 18).
 
 ## Ronde 3 (1/12, na Send en noodtoegang)
 

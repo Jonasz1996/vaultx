@@ -515,6 +515,8 @@ export interface VaultDevice {
   tested_version?: string | null;
   /** Gsm-app aangemeld bij de pushrelay van Bitwarden (plugin push). */
   push?: boolean;
+  /** Hoe de app de laatste keer aanmeldde: "wachtwoord", "api-sleutel" of "authentik"; null = vroeger. */
+  login_via?: string | null;
 }
 
 export interface VaultStatus {
