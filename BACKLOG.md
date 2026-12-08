@@ -39,7 +39,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
      kies je *Vergelijk met…* om te zien wat er tussen twee willekeurige versies veranderde.
 152. [x] (#273) **Auditlog: elke actie een zin.** Een test zoekt alle auditacties in de backend en eist een
      Nederlandse zin in `auditText.ts`; de ontbrekende komen erbij.
-153. [ ] **Docs: de Vaultwarden-beveiligingsmeldingen van 2026 nagekeken** tegen VaultX (pictogrammen en
+153. [x] (#274) **Docs: de Vaultwarden-beveiligingsmeldingen van 2026 nagekeken** tegen VaultX (pictogrammen en
      SSRF, Sends tegelijk openen, import in een organisatie, anonieme hub, ingetrokken leden, delen dat
      halverwege faalt), met per melding waarom VaultX er (niet) onder valt.
 154. [ ] **Docs: README bijwerken** met wat sinds ronde 12 bij kwam (Configs-kluis, SSH-kluis, eenmalige

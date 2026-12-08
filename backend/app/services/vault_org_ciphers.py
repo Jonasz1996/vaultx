@@ -4,8 +4,8 @@ vanuit de Bitwarden-apps, met de rechten per collectie (zie vault_orgs.py).
 - Maken: in minstens één collectie waar je mag bewerken (beheerders: ook zonder collectie).
 - Delen (``PUT /ciphers/{id}/share``): een persoonlijk item gaat naar de organisatie. De client
   stuurt het item opnieuw versleuteld met de organisatiesleutel; het persoonlijke item verdwijnt.
-  Items met bijlagen kunnen (nog) niet gedeeld worden: die bijlagen zijn met je eigen sleutel
-  versleuteld.
+  Bijlagen gaan mee als de client de sleutel van elke bijlage opnieuw versleutelt voor de
+  organisatie (`attachments2`); anders weigert VaultX het hele delen.
 - Wijzigen, prullenbak, terugzetten, verwijderen: enkel met bewerkrecht. Dezelfde controle op een
   verouderde kopie als bij persoonlijke items, en de vorige versie wordt bewaard.
 - Collecties wijzigen: enkel binnen de collecties waar je mag bewerken; de andere blijven.
