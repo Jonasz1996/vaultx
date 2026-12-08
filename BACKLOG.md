@@ -37,7 +37,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 172. [x] **Frontend: grootte van de startbundel bewaken** (#292): CI faalt als de eerste JavaScript boven een grens
      komt (nu 136 kB gzip); Mermaid, KaTeX en Cytoscape blijven aparte stukken die pas laden als je ze nodig
      hebt.
-173. [ ] **Notities: Obsidian Bases (`.base`) tonen** als tabel: globale en per-view `filters` (`and`/`or`/`not`,
+173. [x] (#296) **Notities: Obsidian Bases (`.base`) tonen** als tabel: globale en per-view `filters` (`and`/`or`/`not`,
      `file.hasTag`, `file.inFolder`, `file.hasLink`, vergelijkingen op eigenschappen), `order`, `groupBy`
      en `limit`, alleen lezen. Wat VaultX niet kent, staat er met een uitleg in plaats van een fout.
 174. [x] (#294) **Systeemstatus: websockets in NPM met één klik herstellen.** Bij *npm … websockets LET OP* een knop

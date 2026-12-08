@@ -8,6 +8,7 @@ import { Marked, type Tokens } from "marked";
 import markedFootnote from "marked-footnote";
 import type { DiagramResolver } from "./diagrams";
 import { loadedExtras, loadExtras } from "./extras";
+import type { BaseCell, BaseResult } from "./bases";
 import type { DvResult, DvValue } from "./dataview";
 import { taskRef, type QueryResult, type Task } from "./tasks";
 import {
@@ -22,7 +23,7 @@ import {
   type NoteIndex,
   type Properties,
 } from "./model";
-import { formatSize, isImage, looksLikeFile, type FileResolver } from "./files";
+import { baseName, extOf, formatSize, isImage, looksLikeFile, textOfDataUrl, type FileResolver } from "./files";
 
 export interface AppRef {
   name: string;
@@ -41,6 +42,10 @@ export interface RenderContext {
   tasks?: (source: string) => QueryResult;
   /** ```dataview-blokken (plugin Dataview-lite); zonder wordt de broncode getoond. */
   dataview?: (source: string) => DvResult;
+  /** Obsidian Bases (plugin Bases): ```base-blokken en ![[X.base]]; zonder blijft het broncode of een bijlage. */
+  bases?: (source: string, opts: { view?: string | null; self?: string }) => BaseResult | null;
+  /** Id van de getoonde notitie: `this` in een base. Ingesloten notities staan achteraan in `trail`. */
+  self?: string;
   /** Diepte van ingesloten notities; stopt bij 2 (en bij lussen). */
   depth?: number;
   trail?: string[];
@@ -129,9 +134,35 @@ function linkHtml(inner: string, ctx: RenderContext): string {
   return `<a class="wikilink" data-note="${esc(note.id)}"${heading ? ` data-heading="${esc(slug(heading))}"` : ""}>${label}</a>`;
 }
 
+/** Een .base-bijlage, ingesloten als ![[Boeken.base]] of ![[Boeken.base#Weergave]]. */
+function baseEmbedHtml(target: string, view: string | null, ctx: RenderContext): string | null {
+  const f = ctx.files?.find(target);
+  if (!f || !ctx.bases) return null;
+  const title = `${baseName(f.name).replace(/\.base$/i, "")}${view ? ` › ${view}` : ""}`;
+  if (f.size > BASE_MAX_BYTES) return `<span class="embed-missing">Base ${esc(f.name)} is te groot om te tonen.</span>`;
+  const url = ctx.files!.dataUrl(f.id);
+  const source = url ? textOfDataUrl(url) : null;
+  if (url && source === null) return `<span class="embed-missing">Base ${esc(f.name)} is geen leesbare tekst.</span>`;
+  if (source === null) {
+    if (ctx.files!.broken(f.id)) return `<span class="embed-missing">Base ${esc(f.name)} kon niet ontsleuteld worden.</span>`;
+    ctx.files!.request(f.id);
+    return `<span class="file-loading">Base ${esc(f.name)} ontsleutelen…</span>`;
+  }
+  return baseHtml(ctx.bases(source, { view, self: selfOf(ctx) }), title);
+}
+
+/** Een .base is klein (YAML); groter is geen base om in de browser door te rekenen. */
+const BASE_MAX_BYTES = 1024 * 1024;
+
+const selfOf = (ctx: RenderContext) => (ctx.trail?.length ? ctx.trail[ctx.trail.length - 1] : ctx.self);
+
 function embedHtml(inner: string, ctx: RenderContext): string {
   const { target, heading, alias } = parseLinkInner(inner);
   const note = ctx.index.resolve(target);
+  if (!note && ctx.bases && extOf(target) === "base") {
+    const base = baseEmbedHtml(target, heading, ctx);
+    if (base) return base;
+  }
   if (!note) {
     const file = fileHtml(target, ctx, true, alias);
     if (file) return file;
@@ -242,6 +273,43 @@ function dataviewHtml(r: DvResult, ctx: RenderContext): string {
   return `<div class="dataview"><table><thead><tr>${head.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table>${count}</div>`;
 }
 
+function baseCell(c: BaseCell): string {
+  if (c.error) return `<span class="muted" title="${esc(c.error)}">⚠</span>`;
+  if (!c.parts.length) return '<span class="muted">-</span>';
+  return c.parts
+    .map((p) => {
+      if (p.noteId) return `<a class="wikilink" data-note="${esc(p.noteId)}">${esc(p.text)}</a>`;
+      if (p.url) return `<a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">${esc(p.text)}</a>`;
+      return esc(p.text);
+    })
+    .join("");
+}
+
+/** Een Obsidian Base als tabel, alleen lezen; wat VaultX niet kent, staat eronder uitgelegd. Null = de engine laadt nog. */
+function baseHtml(r: BaseResult | null, title?: string): string {
+  const head = title ? `<div class="embed-title">${esc(title)}</div>` : "";
+  if (!r) return `<div class="dataview base-view">${head}<span class="file-loading">Base laden…</span></div>`;
+  if (r.error) return `<div class="dataview base-view">${head}<div class="small task-error">Base: ${esc(r.error)}</div></div>`;
+  const n = r.columns.length;
+  const rows = r.groups
+    .map((g) => {
+      const label = r.groups.length > 1 || g.label !== null ? `<tr class="base-group"><th colspan="${n}" scope="colgroup">${esc(g.label ?? "(leeg)")} <span class="muted">${g.rows.length}</span></th></tr>` : "";
+      return label + g.rows.map((row) => `<tr>${row.cells.map((c) => `<td>${baseCell(c)}</td>`).join("")}</tr>`).join("");
+    })
+    .join("");
+  const foot = r.summaries
+    ? `<tfoot><tr>${r.summaries.map((x) => `<td>${x ? `<span class="muted">${esc(x.label)}</span> ${esc(x.value ?? "-")}` : ""}</td>`).join("")}</tr></tfoot>`
+    : "";
+  const what = r.shown < r.matched ? `${r.shown} van ${r.matched} resultaten` : `${r.shown} ${r.shown === 1 ? "resultaat" : "resultaten"}`;
+  const others = r.views.filter((v) => v !== r.view);
+  const meta = [r.views.length > 1 ? `Weergave ${esc(r.view)}` : "", what, others.length ? `ook: ${others.map(esc).join(", ")}` : ""].filter(Boolean).join(" · ");
+  const notices = r.notices.length ? `<ul class="small muted base-notices">${r.notices.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : "";
+  return (
+    `<div class="dataview base-view">${head}<table><thead><tr>${r.columns.map((c) => `<th scope="col">${esc(c.label)}</th>`).join("")}</tr></thead>` +
+    `<tbody>${rows}</tbody>${foot}</table><div class="small muted">${meta}</div>${notices}</div>`
+  );
+}
+
 function codeHtml(text: string, lang: string | undefined, ctx: RenderContext): string {
   const l = (lang ?? "").trim().split(/\s+/)[0] ?? "";
   if (l.toLowerCase() === "mermaid" && ctx.diagrams) {
@@ -255,6 +323,7 @@ function codeHtml(text: string, lang: string | undefined, ctx: RenderContext): s
   }
   if (l.toLowerCase() === "tasks" && ctx.tasks) return tasksHtml(ctx.tasks(text));
   if (l.toLowerCase() === "dataview" && ctx.dataview) return dataviewHtml(ctx.dataview(text), ctx);
+  if (l.toLowerCase() === "base" && ctx.bases) return baseHtml(ctx.bases(text, { self: selfOf(ctx) }));
   if (l.toLowerCase() === "math" || l.toLowerCase() === "latex") return `<div class="math-block">${mathHtml(text, true)}</div>`;
   const { highlight } = loadedExtras();
   if (!highlight) void loadExtras().catch(() => {});

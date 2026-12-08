@@ -275,6 +275,15 @@ PLUGINS: tuple[Plugin, ...] = (
         requires=("notities",),
     ),
     Plugin(
+        "bases",
+        "Obsidian Bases",
+        "Bases uit Obsidian (```base-blokken en ingesloten .base-bestanden) tonen in Notities als tabel, "
+        "alleen lezen: filters, formules, sorteren, groeperen en samenvattingen. Wat VaultX niet kent "
+        "(bv. kaarten), staat er met een uitleg bij. Uit = je ziet de broncode of de bijlage.",
+        "kennis",
+        requires=("notities",),
+    ),
+    Plugin(
         "links",
         "Links",
         "Bladwijzers en archief zoals Linkwarden (collecties, tags, leesbare versie, import).",

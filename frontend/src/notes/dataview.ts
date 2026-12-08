@@ -328,7 +328,7 @@ export type LiveBody = (note: Note) => string;
  * en de tags daaruit (backlog 128). Links tellen pas na bewaren (FROM [[notitie]] blijft op de
  * bewaarde tekst). Zonder verschil dezelfde index.
  */
-function liveIndex(index: NoteIndex, live?: LiveBody): NoteIndex {
+export function liveIndex(index: NoteIndex, live?: LiveBody): NoteIndex {
   if (!live) return index;
   let tagsOf: Map<string, string[]> | null = null;
   const notes = index.notes.map((n) => {

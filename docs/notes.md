@@ -166,6 +166,68 @@ In een ingesloten notitie (`![[…]]`) of een canvaskaart werkt dat ook. In `WHE
 `TASK FROM #werk WHERE !completed SORT due`. DataviewJS wordt niet ondersteund.
 Staat de plugin uit, dan zie je de broncode van het blok, zoals in Obsidian zonder Dataview.
 
+## Obsidian Bases
+
+Met de plugin *Obsidian Bases* (*Instellingen > Plugins*, standaard aan) toont VaultX
+[Bases](https://help.obsidian.md/bases) uit Obsidian als tabel, alleen lezen:
+
+- een ```` ```base ````-blok in een notitie (zelfde YAML als een `.base`-bestand)
+- een ingesloten `.base`-bestand: `![[Boeken.base]]`, of één weergave met `![[Boeken.base#Gelezen]]`.
+  Een `.base` uit Obsidian komt via VaultX Sync of de import als **bijlage** binnen (geen notitie);
+  de browser ontsleutelt hem pas als een notitie hem insluit. De Bases-engine zelf laadt ook pas dan.
+
+```yaml
+filters:
+  and:
+    - file.hasTag("boek")
+    - 'status != "gelezen"'
+formulas:
+  prijs: 'if(price, price.toFixed(2) + " euro")'
+properties:
+  formula.prijs:
+    displayName: Prijs
+views:
+  - type: table
+    name: Te lezen
+    order: [file.name, auteur, formula.prijs]
+    sort:
+      - property: rating
+        direction: DESC
+    groupBy:
+      property: genre
+    summaries:
+      formula.prijs: Sum
+    limit: 50
+```
+
+Wat werkt:
+
+- `filters` voor de hele base en per weergave, met `and`, `or` en `not` (ook genest) en
+  uitdrukkingen met `==` `!=` `>` `<` `>=` `<=` `&&` `||` `!` `+` `-` `*` `/` `%` en haakjes
+- eigenschappen als `status` of `note.status`, `file.name`, `file.basename`, `file.path`,
+  `file.folder`, `file.ext`, `file.size`, `file.ctime`, `file.mtime`, `file.tags`, `file.links`,
+  `file.embeds`, `file.backlinks`, `file.properties`, `formula.naam` en `this` (de notitie waarin de
+  base staat). Tekst als `"[[Notitie]]"` is een link en `2026-12-08` een datum, zoals in Obsidian
+- functies `if`, `date`, `now`, `today`, `number`, `list`, `link`, `file`, `max`, `min`, `duration`,
+  en methoden zoals `file.hasTag()` (ook geneste tags), `file.inFolder()`, `file.hasLink()`,
+  `file.hasProperty()`, `.contains()`, `.startsWith()`, `.lower()`, `.replace()`, `.split()`,
+  `.join()`, `.filter()`, `.map()`, `.reduce()`, `.sort()`, `.unique()`, `.toFixed()`, `.round()`,
+  `.format("D MMMM YYYY")` en `.relative()` voor datums; datum min datum geeft milliseconden en
+  datum plus `"1 week"` (of `"3d"`, `"1M"`, `"1y"`) een nieuwe datum
+- per weergave `order` (kolommen), `sort` (meerdere kolommen, lege waarden achteraan), `groupBy`,
+  `groupOrder`, `limit` en de vaste samenvattingen (`Sum`, `Average`, `Min`, `Max`, `Range`,
+  `Median`, `Stddev`, `Earliest`, `Latest`, `Checked`, `Unchecked`, `Empty`, `Filled`, `Unique`)
+- `displayName` uit `properties` als kolomnaam; de naamkolom linkt naar de notitie
+- de open notitie telt zoals je ze nu ziet (eigenschappen en tags uit het concept), net als bij
+  Dataview-lite
+
+Wat VaultX anders doet: een weergave als kaarten, lijst of kaart toont het als tabel; eigen
+samenvattingen (`summaries` bovenaan), `html()`, `image()`, `icon()`, reguliere uitdrukkingen en
+onbekende functies tellen niet mee. Dat staat telkens onder de tabel, met de reden; de rest van de base
+werkt gewoon. Rijen zijn je notities en canvassen, geen bijlagen. Een base bewerk je in Obsidian (of
+als tekst in het blok); VaultX schrijft niets terug. Staat de plugin uit, dan zie je de broncode van
+het blok en een link naar de bijlage, zoals in Obsidian zonder Bases.
+
 ## Obsidian
 
 Wil je je notities in Obsidian zelf bewerken, met al je community-plugins, gebruik dan de
