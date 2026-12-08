@@ -151,6 +151,9 @@ LIMIT 20
   `file.ctime`, `file.mtime`, `file.cday`, `file.mday`, `file.tags`, en inline velden zoals in
   Dataview: `sleutel:: waarde` op een eigen regel (ook in een lijst of vet) of `[sleutel:: waarde]`
   in een zin; komt een veld meer keer voor, dan is het een lijst
+- de open notitie telt zoals je ze nu ziet: velden, inline velden en tags uit het concept, ook als
+  je nog niet bewaarde (zoals Obsidian). Links uit het concept tellen pas na bewaren
+  (`FROM [[notitie]]`)
 
 `TASK` toont de taken van de gekozen notities, gegroepeerd per notitie. Een vinkje in het resultaat
 vinkt de taak af in de notitie waar ze staat, net als in een ```` ```tasks ````-blok (met ✅ en de

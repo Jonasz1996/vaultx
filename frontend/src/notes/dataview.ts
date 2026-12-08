@@ -8,7 +8,7 @@
 // scheduled, start, completion, created, priority en tags in WHERE en SORT (andere velden komen van
 // de notitie). DataviewJS niet.
 
-import { maskCode, splitFrontmatter, type Note, type NoteIndex } from "./model";
+import { extractTags, maskCode, splitFrontmatter, textOf, type Note, type NoteIndex } from "./model";
 import { parseTasks, type Task } from "./tasks";
 
 export type DvValue = string | number | boolean | null | string[];
@@ -318,9 +318,30 @@ function inSource(src: string, note: Note, index: NoteIndex): boolean {
 
 /**
  * Tekst van een notitie zoals je ze nu ziet: de open notitie kan een concept hebben dat nog niet
- * bewaard is. Taken lezen hun regels daaruit, zodat een vinkje in de weergave de juiste regel raakt.
+ * bewaard is. Taken lezen hun regels daaruit, zodat een vinkje in de weergave de juiste regel raakt;
+ * LIST en TABLE lezen er velden, inline velden en tags uit.
  */
 export type LiveBody = (note: Note) => string;
+
+/**
+ * De index met de notities zoals je ze nu ziet: een notitie met een ander concept krijgt die tekst
+ * en de tags daaruit (backlog 128). Links tellen pas na bewaren (FROM [[notitie]] blijft op de
+ * bewaarde tekst). Zonder verschil dezelfde index.
+ */
+function liveIndex(index: NoteIndex, live?: LiveBody): NoteIndex {
+  if (!live) return index;
+  let tagsOf: Map<string, string[]> | null = null;
+  const notes = index.notes.map((n) => {
+    const body = live(n);
+    if (body === n.body) return n;
+    const copy = { ...n, body };
+    tagsOf ??= new Map(index.tagsOf);
+    tagsOf.set(n.id, extractTags(textOf(copy)));
+    return copy;
+  });
+  if (!tagsOf) return index;
+  return { ...index, notes, tagsOf, byId: new Map(notes.map((n) => [n.id, n])) };
+}
 
 /** TASK: alle taken van de gekozen notities, gefilterd per taak, gegroepeerd per notitie. */
 function runTasks(q: Query, notes: Note[], index: NoteIndex, live?: LiveBody): { note: Note; tasks: Task[] }[] {
@@ -348,7 +369,7 @@ function runTasks(q: Query, notes: Note[], index: NoteIndex, live?: LiveBody): {
   return [...groups.values()];
 }
 
-export function runDataview(source: string, index: NoteIndex, live?: LiveBody): DvResult {
+export function runDataview(source: string, saved: NoteIndex, live?: LiveBody): DvResult {
   let q: Query;
   try {
     q = parseQuery(source);
@@ -356,6 +377,7 @@ export function runDataview(source: string, index: NoteIndex, live?: LiveBody): 
     return { kind: "list", withoutId: false, columns: [], rows: [], error: (e as Error).message };
   }
   try {
+    const index = liveIndex(saved, live);
     let notes = index.notes.filter((n) => n.kind !== "canvas");
     if (q.from) notes = notes.filter((n) => inSource(q.from!, n, index));
     if (q.kind === "task")

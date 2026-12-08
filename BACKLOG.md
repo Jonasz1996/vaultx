@@ -29,7 +29,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
      in de CLI), in plaats van stil tot een minuut te wachten.
 127. [ ] **Bitwarden: nieuwste CLI nu al lokaal tegen VaultX** (niet wachten op de workflow van maandag):
      breuken fixen, en slaagt ze, de geteste versie ophogen met `.github/scripts/bitwarden_tested.py`.
-128. [ ] **Notities: Dataview `LIST` en `TABLE` lezen ook het concept** van de open notitie (velden,
+128. [x] (#249) **Notities: Dataview `LIST` en `TABLE` lezen ook het concept** van de open notitie (velden,
      tags, inline velden), zoals `TASK` sinds #238.
 129. [ ] **Configs-kluis: sjablonen met invulvelden**: `{{naam}}` en `{{naam|standaard}}` in een
      sjabloon; *Nieuw uit sjabloon* vraagt de waarden en vult ze in, in de browser.

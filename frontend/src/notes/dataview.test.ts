@@ -54,6 +54,26 @@ describe("dataview-lite", () => {
     expect(names('LIST FROM "Infra" SORT file.name DESC LIMIT 1')).toEqual(["Proxmox"]);
   });
 
+  it("LIST en TABLE lezen het concept van de open notitie: velden, inline velden en tags (backlog 128)", () => {
+    const draft = "---\nstatus: klaar\nprioriteit: 3\n---\n# OPNsense\neigenaar:: Jonas\nZie [[Proxmox]] #infra #nieuw";
+    const live = (n: { id: string; body: string }) => (n.id === "OPNsense" ? draft : n.body);
+    const run = (src: string) => runDataview(src, index, live);
+    // Bewaard: status bezig, prioriteit 1, geen eigenaar, geen #nieuw.
+    expect(names('LIST WHERE status = "klaar"')).toEqual(["Proxmox"]);
+    expect(run('LIST WHERE status = "klaar"').rows.map((r) => r.note.title)).toEqual(["OPNsense", "Proxmox"]);
+    const table = run('TABLE prioriteit, eigenaar FROM "Infra" SORT prioriteit DESC');
+    expect(table.rows.map((r) => [r.note.title, ...r.values])).toEqual([
+      ["OPNsense", "3", "Jonas"],
+      ["Proxmox", "2", null],
+    ]);
+    expect(run("LIST FROM #nieuw").rows.map((r) => r.note.title)).toEqual(["OPNsense"]);
+    expect(names("LIST FROM #nieuw")).toEqual([]);
+    expect(run('LIST WHERE contains(file.tags, "#nieuw")').rows.map((r) => r.note.title)).toEqual(["OPNsense"]);
+    // Zonder verschil met de bewaarde tekst: dezelfde index, hetzelfde resultaat.
+    const same = (n: { body: string }) => n.body;
+    expect(runDataview('TABLE status FROM "Infra"', index, same)).toEqual(runDataview('TABLE status FROM "Infra"', index));
+  });
+
   it("geeft een duidelijke fout bij onbekende syntaxis", () => {
     expect(runDataview("TASK status FROM #infra", index).error).toContain("TASK toont geen velden");
     expect(runDataview("CALENDAR file.ctime", index).error).toContain("LIST, TABLE of TASK");
