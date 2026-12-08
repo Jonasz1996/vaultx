@@ -85,7 +85,7 @@ als plugin (aan/uit, niets in de kern als hij uit staat).
 112. [ ] **Bitwarden-latest workflow: `BITWARDEN_TESTED` mee laten bewegen**: als de nieuwste CLI slaagt,
      opent de workflow een PR die de vaste versie in ci.yml en `vault_auth.py` samen ophoogt.
 113. [ ] **E2E: VaultX Sync 429** in de Obsidian-e2e (limiet laag zetten, sync moet toch afgerond raken).
-114. [ ] **Docs: runbook update met preflight-API** in `docs/clusterforge.md` als vaste stap vóór elke update,
+114. [x] (#234) **Docs: runbook update met preflight-API** in `docs/clusterforge.md` als vaste stap vóór elke update,
      met wat te doen bij `pip_install: true` en `downgrade: true`.
 
 ## Ronde 10 (7/12, zelfde focus: bugfixes, media, ClusterForge; nieuwe functies als plugin)

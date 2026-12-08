@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import shutil
 from pathlib import Path
 
@@ -157,3 +158,18 @@ async def test_preflight_api(tmp_path, admin, make_client):
         headers={**auth, "Authorization": f"Bearer {bob_key}"},
     )
     assert r.status_code == 403
+
+
+def test_runbook_explains_every_decision():
+    """Backlog 114: het runbook zegt bij elk beslissend veld van de preflight wat je doet."""
+    runbook = (REPO / "docs" / "clusterforge.md").read_text(encoding="utf-8")
+    update = runbook.split("## Updaten", 1)[1].split("\n## ", 1)[0]
+    first = update.split("\n2. ", 1)[0]
+    assert "Preflight" in first, "Preflight hoort de eerste stap van Updaten te zijn"
+    rows = [line for line in first.splitlines() if line.strip().startswith("| `")]
+    fields = {m for line in rows for m in re.findall(r"`([a-z_.]+)", line.split("|")[1])}
+    schema = json.loads((CONTRACT / "preflight.schema.json").read_text(encoding="utf-8"))
+    for field in ("pip_install", "downgrade", "migrations.added", "database.matches_current"):
+        top = field.split(".")[0]
+        assert top in schema["properties"], field
+        assert field in fields, f"{field} ontbreekt in de tabel van stap 1 in docs/clusterforge.md"

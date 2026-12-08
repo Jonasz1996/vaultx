@@ -26,9 +26,22 @@ alias vx='/opt/vaultx/venv/bin/python -m app.cli'
 
 ## Updaten
 
-1. **Kijk in [CHANGELOG.md](../CHANGELOG.md)** welke PR's erbij komen en of er een migratie in zit
-   (kolom *Migratie*). Zonder migratie is terugdraaien triviaal.
-2. **Controleer de back-up van vannacht, met de migraties van de nieuwe versie** (optioneel, maar
+1. **Preflight, vóór elke update**: vraag VaultX wat de nieuwe commit meebrengt. Via de API, zonder
+   SSH (ClusterForge kan dit zelf doen vóór *Toepassen*), of op een node met `vx preflight`; hoe
+   staat bij [Preflight](#preflight-wat-brengt-de-nieuwe-commit-mee). Er verandert niets. Lees het
+   antwoord zo:
+
+   | In het antwoord | Betekent | Doe |
+   |---|---|---|
+   | alles `false`, `migrations.added` leeg | enkel code | gewoon updaten; terugdraaien = de vorige commit terugzetten |
+   | `migrations.added` niet leeg | nieuwe migraties; de eerste node die start voert ze uit onder de lock | stap 4 (verse dump) is dan verplicht. Noteer `current.migrations`: dat is de migratie om naar terug te gaan |
+   | `pip_install: true` | andere Python-pakketten (`requirements.added`, `changed`, `removed`) | de update moet `pip install -r backend/requirements.txt` doen in de venv van **elke** node. Doet de template van ClusterForge dat niet bij het herbouwen, dan start `cf-vaultx` op de nieuwe code niet (`ModuleNotFoundError` in `journalctl -u cf-vaultx`): draai dan per node `/opt/vaultx/venv/bin/pip install -r /opt/vaultx/backend/requirements.txt && systemctl restart cf-vaultx`. Stap 3 faalt in dat geval ook: sla hem over |
+   | `downgrade: true` | de commit is **ouder** dan wat er draait; zijn code kent de migraties in `migrations.removed` niet | meestal een verkeerde commit: stop en kijk *Versie van VaultX* na. Wil je echt terug, volg dan [Terugdraaien](#terugdraaien): eerst het schema terug (of de dump), pas daarna de oude commit. Anders weigert VaultX alle wijzigingen |
+   | `database.matches_current: false` | de database staat niet op de migratie van de code die nu draait | een vorige update liep half, of een node draait nog oude code: eerst `vx doctor` op elke node en dat oplossen. Staat `matches_target` al op `true`, dan is deze update al (deels) gebeurd |
+
+2. **Kijk in [CHANGELOG.md](../CHANGELOG.md)** welke PR's erbij komen en wat er *Bij de update*
+   moet gebeuren (bv. een instelling of een nginx-regel).
+3. **Controleer de back-up van vannacht, met de migraties van de nieuwe versie** (optioneel, maar
    dan weet je vooraf dat de update op je echte data werkt). Op node 157, met de code van de
    *nieuwe* versie in een tijdelijke map:
 
@@ -38,19 +51,19 @@ alias vx='/opt/vaultx/venv/bin/python -m app.cli'
      "$(ls -1 /var/backups/vaultx/vaultx-*.dump | tail -n 1)"
    ```
 
-   Nieuwe Python-pakketten in die versie? Dan faalt dit met een `ModuleNotFoundError`; sla de stap
-   dan over of gebruik de nachtelijke controle na de update.
-3. **Verse dump vlak voor de update** (je terugweg als er een migratie in zit), op node 157:
+   Nieuwe Python-pakketten in die versie (`pip_install: true`)? Dan faalt dit met een
+   `ModuleNotFoundError`; sla de stap dan over of gebruik de nachtelijke controle na de update.
+4. **Verse dump vlak voor de update** (je terugweg als er een migratie in zit), op node 157:
 
    ```bash
    runuser -u postgres -- pg_dump -Fc vaultx > /var/backups/vaultx/vaultx-$(date +%Y%m%d-%H%M%S).dump
    ```
 
-4. **ClusterForge**: open de cluster *vaultx* > **Wijzigen** > zet *Versie van VaultX* op de
+5. **ClusterForge**: open de cluster *vaultx* > **Wijzigen** > zet *Versie van VaultX* op de
    **merge-commit** (niet `main`: ClusterForge bouwt enkel opnieuw als de waarde verandert) >
    **Toepassen**. ClusterForge bouwt node per node opnieuw, zet de nginx-config en voert de
    migraties uit onder een slot (maar één node tegelijk).
-5. **Nakijken**, op elke node of via de API (zie [bewaking.md](bewaking.md#na-een-update-doctor)):
+6. **Nakijken**, op elke node of via de API (zie [bewaking.md](bewaking.md#na-een-update-doctor)):
 
    ```bash
    vx doctor
@@ -93,7 +106,8 @@ VaultX-bundel is).
 git -C /pad/naar/vaultx archive <commit> backend/requirements.txt backend/app/__init__.py \
     backend/alembic/versions | gzip > /tmp/preflight.tar.gz
 curl -fsS -X POST -H "Authorization: Bearer vxk_..." -H "Content-Type: application/gzip" \
-    --data-binary @/tmp/preflight.tar.gz https://vaultx.jbogaert.be/api/v1/health/preflight
+    --data-binary @/tmp/preflight.tar.gz https://vaultx.jbogaert.be/api/v1/health/preflight \
+  | jq '{pip_install, downgrade, migraties: [.migrations.added[].id], database, notes}'
 ```
 
 Een volledige `git archive` (met of zonder `--prefix`) werkt ook, tot 50 MB; let dan op
@@ -118,7 +132,7 @@ manieren, kies er één:
   daarna in ClusterForge de vorige commit en pas toe. Downgrades verwijderen de tabellen en
   kolommen van de nieuwe functies (bv. noodtoegang), met hun inhoud.
 - **Dump van vlak voor de update terugzetten** (alles na die dump is weg): zie hieronder, met de
-  dump uit stap 3 van *Updaten*, en zet de vorige commit in ClusterForge.
+  dump uit stap 4 van *Updaten*, en zet de vorige commit in ClusterForge.
 
 ## Back-up controleren
 
@@ -174,6 +188,7 @@ Bitwarden-apps synchroniseren daarna gewoon (items die je na de dump maakte, zij
 
 | Je ziet | Betekent | Doe |
 |---|---|---|
+| `cf-vaultx` start niet na een update, `ModuleNotFoundError` in de log | de nieuwe versie heeft Python-pakketten die de venv niet heeft (preflight: `pip_install: true`) | `/opt/vaultx/venv/bin/pip install -r /opt/vaultx/backend/requirements.txt && systemctl restart cf-vaultx` op die node |
 | "VaultX wordt bijgewerkt" blijft staan | een node draait nog oude code op een nieuwer schema | werk die node bij in ClusterForge, of draai terug (zie boven) |
 | `doctor`: **migraties FOUT** | code nieuwer dan het schema, de migratie liep niet | ClusterForge-log nakijken; `alembic upgrade head` op één node |
 | `doctor`: **npm ... niet te ontsleutelen** | andere `VAULTX_SECRET_KEY` op deze node | overal dezelfde sleutel zetten |
