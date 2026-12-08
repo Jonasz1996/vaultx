@@ -20,6 +20,7 @@ from app.schemas.configs import (
     ConfigUpdate,
     ConfigVersionOut,
 )
+from app.services import ntfy
 from app.services.configs import MAX_VERSIONS, ConfigsService, StaleConfigError
 
 router = APIRouter(prefix="/me/configs", tags=["configs"])
@@ -83,6 +84,8 @@ async def report_transfer(
 ) -> Response:
     _enabled(settings)
     await ConfigsService(db).report(p, body)
+    if body.event == "export" and body.whole:
+        ntfy.export_done(settings, "configs", p.user.id, f"{body.files} bestanden")
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

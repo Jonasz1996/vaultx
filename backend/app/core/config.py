@@ -136,6 +136,9 @@ class Settings(BaseSettings):
     # Lagere prioriteiten gaan niet weg. Vaste tabel van het centrale meldingsysteem: 1 gelukt/ruis,
     # 2 info, 3 waarschuwing, 4 degraded/back-up mislukt, 5 dienst plat/dataverlies.
     ntfy_min_priority: int = Field(2, ge=1, le=5)
+    # Een melding als iemand de hele Configs-kluis, alle notities of een noodkit exporteert (backlog
+    # 137): een struikeldraad als iemand anders een sessie gebruikt. Zonder naam of inhoud.
+    ntfy_exports: bool = True
     # Ook infra melden (dienst up/down, back-up, certificaten van hosts, LDAP-outpost). Uit: dat meldt
     # ClusterForge (rolverdeling 8/12). Enkel aanzetten als VaultX zonder ClusterForge draait.
     ntfy_infra: bool = False

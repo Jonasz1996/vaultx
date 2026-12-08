@@ -15,6 +15,7 @@ VaultX leest, de eerste die gezet is wint:
 | Token | *Access token* (verborgen) | `NTFY_TOKEN` of `VAULTX_NTFY_TOKEN` | **melden uit** |
 | Topic | *Topic* | `NTFY_TOPIC` of `VAULTX_NTFY_TOPIC` | `vaultx` |
 | Minimale prioriteit | *Minimale prioriteit* | `VAULTX_NTFY_MIN_PRIORITY` | 2 (info) |
+| Melding bij een volledige export | *Melding bij een volledige export* | `VAULTX_NTFY_EXPORTS` | aan |
 | Ook infra melden | *Ook infra melden (zonder ClusterForge)* | `VAULTX_NTFY_INFRA` | uit: infra meldt ClusterForge |
 
 - **Token**: het schrijf-token van het app-account `app-vaultx` op de centrale ntfy. Dat mag enkel
@@ -107,6 +108,7 @@ Enkel eigen functionele zaken:
 | Toegangsaanvraag wacht (+ Opgelost) | 3 | probleem | iemand vraagt toegang tot een app | Dashboard |
 | ... verloopt / ... verlopen (+ Opgelost) | 2, 3, 4 | probleem | plugin *Verloopoverzicht*: 30, 7 en 1 dag vooraf en als het verlopen is (Authentik-token van VaultX, API-sleutels, kluisitems); zie [verloopoverzicht.md](verloopoverzicht.md) | de pagina van wat verloopt |
 | Nieuwe versie van een SSO-plugin | 2 | melding | een nieuwere versie is klaar om uit te rollen | SSO > SSO-plugins |
+| Hele Configs-kluis geëxporteerd / Alle notities geëxporteerd / Noodkit gemaakt | 3 | melding | iemand exporteert de hele Configs-kluis, alle notities (onversleutelde zip) of maakt een noodkit; enkel het aantal, per account en soort 1× per uur; uit te zetten met *Melding bij een volledige export* | Auditlog (de export) |
 | Eenmalige link geopend | 2 | melding | een eenmalige Send werd geopend (de inhoud is nu van de server gewist); geen naam of inhoud | Webkluis |
 
 De problemen uit het dashboard (apps achter Authentik, toegangsaanvragen, sync met media) bekijkt

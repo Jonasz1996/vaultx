@@ -19,7 +19,8 @@ auditlog, met **enkel aantallen**, nooit titels, paden of inhoud:
 | `vault.config.import.done` | na een import in de Configs-kluis | `created`, `updated`, `unchanged`, `skipped` |
 
 De browser meldt ze na afloop (zoals Bitwarden een kluis-export meldt). Lukt dat melden niet, dan
-gaat de export of import toch door. Daarnaast zet de server zelf `vault.note.import` en
+gaat de export of import toch door. Een volledige export (hele Configs-kluis, alle notities,
+noodkit) geeft ook een ntfy-melding met prioriteit 3, zonder naam (zie [ntfy.md](ntfy.md)). Daarnaast zet de server zelf `vault.note.import` en
 `vault.config.import` per pakje dat hij aanmaakt.
 
 ## Exporteren (CSV)

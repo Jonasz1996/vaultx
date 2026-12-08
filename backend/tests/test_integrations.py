@@ -233,12 +233,18 @@ async def test_ntfy_fields_topic_and_minimum_priority(admin):
     group = next(g for g in r.json()["groups"] if g["id"] == "ntfy")
     assert group["label"] == "Meldingen (ntfy)"
     keys = [f["key"] for f in group["fields"]]
-    assert keys == ["ntfy_url", "ntfy_token", "ntfy_topic", "ntfy_min_priority", "ntfy_infra"]
-    url, token, topic, prio, infra = group["fields"]
+    assert keys == ["ntfy_url", "ntfy_token", "ntfy_topic", "ntfy_min_priority", "ntfy_exports", "ntfy_infra"]
+    url, token, topic, prio, exports, infra = group["fields"]
     assert url["env_name"] == "NTFY_URL of VAULTX_NTFY_URL" and token["kind"] == "secret"
     assert topic["kind"] == "text" and topic["placeholder"] == "vaultx"
     assert prio["kind"] == "choice" and prio["value"] == 2
     assert infra["kind"] == "bool" and infra["value"] is False and infra["env_name"] == "VAULTX_NTFY_INFRA"
+    # Backlog 137: melding bij een volledige export, standaard aan.
+    assert (
+        exports["kind"] == "bool"
+        and exports["value"] is True
+        and exports["env_name"] == "VAULTX_NTFY_EXPORTS"
+    )
     assert [o["value"] for o in prio["options"]] == [1, 2, 3, 4, 5]
 
     r = await _put(admin, {"values": {"ntfy_topic": "vaultx-prod", "ntfy_min_priority": 4}})
