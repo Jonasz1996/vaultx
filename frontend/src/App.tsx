@@ -40,6 +40,7 @@ function page<K extends string>(load: () => Promise<Record<K, ComponentType<any>
 const RELOAD_KEY = "vx-chunk-reload";
 
 const NotesPage = page(() => import("./pages/Notes"), "NotesPage");
+const ConfigsPage = page(() => import("./pages/Configs"), "ConfigsPage");
 const LinksPage = page(() => import("./pages/Links"), "LinksPage");
 const AccessPage = page(() => import("./pages/Access"), "AccessPage");
 const ApplicationDetailPage = page(() => import("./pages/ApplicationDetail"), "ApplicationDetailPage");
@@ -117,6 +118,7 @@ export const router = createBrowserRouter([
             path: "links",
             element: <LinksPage />,
           },
+          { path: "configs", element: <ConfigsPage /> },
           { path: "users", element: <UsersPage /> },
           { path: "kluizen", element: <VaultsPage /> },
           { path: "users/:userId", element: <UserDetailPage /> },

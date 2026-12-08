@@ -48,6 +48,8 @@ COUNTS = [
     ("bijlagen", "SELECT count(*) FROM vault_attachments"),
     ("Sends", "SELECT count(*) FROM vault_sends"),
     ("notities", "SELECT count(*) FROM vault_notes"),
+    # Bestanden en mappen samen: wat wat is, staat in de versleutelde inhoud.
+    ("configs", "SELECT count(*) FROM vault_config_files WHERE deleted_at IS NULL"),
     ("links", "SELECT count(*) FROM links"),
 ]
 

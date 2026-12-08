@@ -59,10 +59,15 @@ als plugin (aan/uit, niets in de kern als hij uit staat).
      kaarten; het meldingscentrum is de centrale ntfy (#219), geen aparte lijst in VaultX. Het token van
      media en ntfy kent VaultX niet, toestellen van VaultX Sync verlopen niet.*
 
-122. [ ] **Bestanden/Configs-kluis** (Jonas 7/12 01:45): aparte, end-to-end versleutelde kluis met
+122. [x] **Bestanden/Configs-kluis** (Jonas 7/12 01:45): aparte, end-to-end versleutelde kluis met
      mappen en submappen voor configs, txt-bestanden, scripts en templates (nu overal verspreid), met
      versiegeschiedenis, zoeken en syntax-highlighting. Als plugin; hergebruikt wat kan van Notities
      (versleuteling, versies, highlight.js) maar met een eigen boom en zonder Markdown-weergave.
+     *Gedaan in #233 (plugin `configs-kluis`, migratie 0054): menu Configs-kluis met boom, zoeken in
+     namen en inhoud, editor met kleuren en regelnummers, een versie per bewaring (50) met vergelijken
+     en terugzetten, conflicten tussen toestellen, templates, map/zip importeren (opnieuw importeren
+     werkt bij) en zip exporteren (scripts uitvoerbaar). Paden en namen enkel versleuteld, ook niet in
+     de URL.*
 
 ## Ronde 11 (7/12 avond, zelfde focus: bugfixes, media, ClusterForge; nieuwe functies als plugin)
 

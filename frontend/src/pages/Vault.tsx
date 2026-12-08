@@ -295,7 +295,7 @@ function ResetVault({ s, onDone }: { s: VaultStatus; onDone: () => void }) {
     <Card title="Kluis leegmaken">
       <p className="muted small">
         Master password vergeten? Niemand kan het herstellen. Je kan de kluis wel verwijderen en opnieuw activeren;
-        al je items gaan dan definitief verloren en alle apparaten worden afgemeld.
+        al je items, notities en configs gaan dan definitief verloren en alle apparaten worden afgemeld.
       </p>
       <p className="muted small">
         Vul je master password in om te bevestigen. Ben je het vergeten, laat het veld dan leeg: dat kan enkel binnen

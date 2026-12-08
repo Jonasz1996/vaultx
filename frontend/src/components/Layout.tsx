@@ -12,6 +12,7 @@ const nav = [
   { to: "/mijn-apps", label: "Mijn apps" },
   { to: "/vault", label: "Mijn kluis" },
   { to: "/notes", label: "Notities" },
+  { to: "/configs", label: "Configs-kluis" },
   { to: "/links", label: "Links" },
   { to: "/browserextensies", label: "Browserextensies" },
   { to: "/users", label: "Gebruikers", adminOnly: true },

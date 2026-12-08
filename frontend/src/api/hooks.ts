@@ -41,6 +41,7 @@ export function usePlugins() {
 /** Menu-pad naar plugin; een pad zonder plugin hoort bij de kern. */
 export const PAGE_PLUGIN: Record<string, string | string[]> = {
   "/notes": "notities",
+  "/configs": "configs-kluis",
   "/links": "links",
   "/catalog": "npm",
   "/npm": "npm",

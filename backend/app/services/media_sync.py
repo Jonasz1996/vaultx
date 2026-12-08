@@ -81,6 +81,8 @@ TABLES: tuple[str, ...] = (
     "vault_notes",
     "vault_note_versions",
     "vault_note_files",
+    "vault_config_files",
+    "vault_config_versions",
     "vault_emergency_access",
 )
 

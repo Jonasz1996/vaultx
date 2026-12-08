@@ -17,6 +17,7 @@ from app.models.catalog import (
     NpmConnection,
 )
 from app.models.config_export import ConfigExport
+from app.models.configs import VaultConfigFile, VaultConfigVersion
 from app.models.device_unlock import VaultDeviceUnlock
 from app.models.fill_event import VaultFillEvent
 from app.models.integration import IntegrationSetting
@@ -57,6 +58,8 @@ from app.models.verloop import ExpiryReminder, VaultExpiryMark
 from app.models.webauthn import WebAuthnCredential
 
 __all__ = [
+    "VaultConfigFile",
+    "VaultConfigVersion",
     "ExpiryReminder",
     "VaultExpiryMark",
     "VaultLeakCheck",

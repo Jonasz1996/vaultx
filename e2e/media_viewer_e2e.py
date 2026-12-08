@@ -46,6 +46,9 @@ def enc_file(user_key: bytes, data: bytes) -> bytes:
     return bytes([2]) + iv + mac + body
 
 
+CONFIG = "server {\n    listen 443 ssl;\n    server_name vaultx.example.org;\n}"
+
+
 def snapshot() -> bytes:
     account, enroll = new_enrollment("jonas@example.com", PASSWORD)
     uid = str(uuid.uuid4())
@@ -97,6 +100,21 @@ def snapshot() -> bytes:
         "size": 10,
         "data": {"$b64": base64.b64encode(enc_file(account.user_key, b"inhoud van de bijlage")).decode()},
     }
+    # Configs-kluis (backlog 122): het id zit in de versleutelde inhoud; een omgewisselde rij valt weg.
+    config_id, swapped_id = str(uuid.uuid4()), str(uuid.uuid4())
+
+    def config_row(row_id: str, doc_id: str) -> dict:
+        doc = {"v": 1, "id": doc_id, "kind": "file", "path": "nginx/sites/vaultx.conf", "lang": "", "body": CONFIG}
+        return {
+            "id": row_id,
+            "user_id": uid,
+            "content": account.enc(json.dumps(doc)),
+            "revision": 1,
+            "created_at": "2026-12-06T10:00:00+00:00",
+            "updated_at": "2026-12-06T10:00:00+00:00",
+            "deleted_at": None,
+        }
+
     payload = {
         "format": "vaultx-snapshot",
         "version": 1,
@@ -122,6 +140,7 @@ def snapshot() -> bytes:
             "vault_ciphers": [cipher],
             "vault_notes": notes,
             "vault_note_files": [file],
+            "vault_config_files": [config_row(config_id, config_id), config_row(swapped_id, config_id)],
         },
     }
     blob, _ = media_sync.seal(payload, PASSPHRASE)
@@ -209,6 +228,15 @@ def main() -> None:
             page.screenshot(path=str(shots / "02-notitie.png"))
         md.locator("a.wikilink", has_text="Contacten").first.click()
         expect(detail).to_contain_text("Telefoon van de hoster")
+        page.get_by_role("tab", name="Configs").click()
+        expect(page.locator("#list button")).to_have_count(1)
+        page.get_by_role("button", name="vaultx.conf").click()
+        expect(detail.locator("h2")).to_have_text("vaultx.conf")
+        expect(detail).to_contain_text("nginx/sites/vaultx.conf")
+        expect(detail.locator("pre")).to_have_text(CONFIG)
+        with page.expect_download() as dl:
+            detail.get_by_role("button", name="Downloaden").click()
+        assert Path(dl.value.path()).read_text() == CONFIG
         page.get_by_role("tab", name="Bijlagen").click()
         page.get_by_role("button", name="Runbooks/schema.txt").click()
         with page.expect_download() as dl:

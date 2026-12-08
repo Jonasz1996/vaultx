@@ -22,7 +22,8 @@ De Bitwarden-apps en -extensies werken niet met de snapshot; dat hoeft ook niet.
 
 - Gebruikers, organisaties, teams, lidmaatschappen, kluisaccounts (met de **versleutelde** user
   key en KDF-instellingen), mappen, items met versies en bijlagen, gedeelde kluizen, notities met
-  versies en bijlagen, noodtoegang, beveiligingssleutels.
+  versies en bijlagen, de [Configs-kluis](configs-kluis.md) met versies, noodtoegang,
+  beveiligingssleutels.
 - Niet: Sends, aangemelde apparaten, sessies, NPM/Authentik-configuratie (daarvoor is er de
   config-back-up), audit.
 - De kluisinhoud is al end-to-end versleuteld; daarbovenop gaat de hele snapshot door
@@ -74,8 +75,8 @@ stilgevallen of draait op geen enkele node).
 
 Open de viewer op media (bv. `https://media.jbogaert.be/vaultx/`), *Laatste snapshot van media
 laden* (of een snapshotbestand kiezen), wachtzin, kies je account, master password. Je ziet je
-items (wachtwoord tonen/kopiëren, TOTP-code), notities en bijlagen (downloaden). Alles gebeurt in
-je browser; *Vergrendelen* wist de sleutels.
+items (wachtwoord tonen/kopiëren, TOTP-code), notities, configs (tekst kopiëren of downloaden) en
+bijlagen (downloaden). Alles gebeurt in je browser; *Vergrendelen* wist de sleutels.
 
 De viewer is één HTML-bestand dat VaultX bij elke push meestuurt; je kan hem ook downloaden bij
 *Integraties* (*Viewer downloaden*) en lokaal openen met een snapshotbestand.

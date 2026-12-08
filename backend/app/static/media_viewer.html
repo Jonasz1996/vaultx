@@ -85,6 +85,7 @@
     <div class="row tabs" role="tablist">
       <button role="tab" aria-selected="true" data-tab="items">Kluis</button>
       <button role="tab" aria-selected="false" data-tab="notes">Notities</button>
+      <button role="tab" aria-selected="false" data-tab="configs">Configs</button>
       <button role="tab" aria-selected="false" data-tab="files">Bijlagen</button>
       <input type="search" id="search" placeholder="Zoeken" aria-label="Zoeken" style="max-width:280px;margin-left:auto">
     </div>
@@ -204,7 +205,7 @@
 
   // ------------------------------------------------------------ inhoud
   const TYPES = { 1: "Login", 2: "Notitie", 3: "Kaart", 4: "Identiteit", 5: "SSH-sleutel" };
-  let items = [], notes = [], files = [];
+  let items = [], notes = [], files = [], configs = [];
 
   async function totpCode(secret) {
     try {
@@ -268,6 +269,17 @@
     notes.sort((a, b) => (a.folder + "/" + a.title).localeCompare(b.folder + "/" + b.title, "nl"));
     noteIndex = null;
     try { if (window.VaultXMarkdown) noteIndex = VaultXMarkdown.prepare(notes); } catch { /* dan platte tekst */ }
+    // Configs-kluis (backlog 122): pad en inhoud in één blob, met het id erin (niet omgewisseld).
+    configs = [];
+    for (const c of t.vault_config_files || []) {
+      if (c.user_id !== uid || c.deleted_at) continue;
+      try {
+        const doc = JSON.parse(await decText(c.content, keys.user));
+        if (doc.id !== c.id || doc.kind === "folder") continue;
+        configs.push({ id: c.id, path: doc.path || "naamloos", body: doc.body || "", updated: c.updated_at });
+      } catch { /* overslaan */ }
+    }
+    configs.sort((a, b) => a.path.localeCompare(b.path, "nl"));
     files = [];
     for (const f of t.vault_note_files || []) if (f.user_id === uid) files.push({ id: f.id, name: await decText(f.name, keys.user), size: f.size, data: f.data });
     for (const a of t.vault_attachments || []) {
@@ -283,6 +295,7 @@
     const list = $("list"); list.replaceChildren();
     const rows = current === "items" ? items.map((i) => ({ id: i.id, label: i.name, sub: [TYPES[i.type], i.folder, i.shared ? "gedeeld" : ""].filter(Boolean).join(" · "), hay: i.name + " " + i.fields.filter((f) => !f.secret).map((f) => f.value).join(" ") }))
       : current === "notes" ? notes.map((n) => ({ id: n.id, label: n.title, sub: n.folder, hay: n.folder + " " + n.title + " " + n.body }))
+      : current === "configs" ? configs.map((c) => ({ id: c.id, label: c.path.split("/").pop(), sub: c.path.includes("/") ? c.path.slice(0, c.path.lastIndexOf("/")) : "", hay: c.path + " " + c.body }))
       : files.map((f) => ({ id: f.id, label: f.name, sub: `${Math.round(f.size / 1024)} kB`, hay: f.name }));
     for (const r of rows.filter((r) => !q || r.hay.toLowerCase().includes(q))) {
       const b = el("button", { type: "button" }, el("div", { textContent: r.label }), el("div", { className: "muted small", textContent: r.sub || "" }));
@@ -333,6 +346,14 @@
       const t = el("button", { className: "ghost", type: "button", textContent: "Broncode" });
       t.onclick = () => { const showSrc = view.isConnected; (showSrc ? view : src).replaceWith(showSrc ? src : view); t.textContent = showSrc ? "Weergave" : "Broncode"; };
       d.append(el("div", { className: "row" }, c, ...(view === src ? [] : [t])), view);
+    } else if (current === "configs") {
+      const c = configs.find((x) => x.id === id);
+      const name = c.path.split("/").pop();
+      d.append(el("h2", { textContent: name }), el("p", { className: "muted small", textContent: `${c.path} · gewijzigd ${new Date(c.updated).toLocaleString("nl-BE")}` }));
+      const cp = el("button", { className: "ghost", type: "button", textContent: "Tekst kopiëren" }); cp.onclick = () => copy(c.body);
+      const dl = el("button", { className: "ghost", type: "button", textContent: "Downloaden" });
+      dl.onclick = () => { const a = el("a", { href: URL.createObjectURL(new Blob([c.body], { type: "text/plain" })), download: name }); document.body.append(a); a.click(); a.remove(); };
+      d.append(el("div", { className: "row" }, cp, dl), el("pre", { textContent: c.body }));
     } else {
       const f = files.find((x) => x.id === id);
       d.append(el("h2", { textContent: f.name }), el("p", { className: "muted small", textContent: `${Math.round(f.size / 1024)} kB` }));
@@ -386,7 +407,7 @@
       await load(account);
       $("unlock-err").textContent = "";
       $("step-unlock").hidden = true; $("view").hidden = false; $("lock").hidden = false;
-      $("meta").textContent = `${account.email}: ${items.length} items, ${notes.length} notities, ${files.length} bijlagen. Alleen lezen.`;
+      $("meta").textContent = `${account.email}: ${items.length} items, ${notes.length} notities, ${configs.length} configs, ${files.length} bijlagen. Alleen lezen.`;
       renderList();
     } catch (e) { $("unlock-err").textContent = String(e.message || e); }
   };

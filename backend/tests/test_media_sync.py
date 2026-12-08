@@ -10,6 +10,8 @@ from sqlalchemy import text
 
 from app.core.db import get_engine
 from app.services import media_sync
+from tests.test_configs import doc as config_doc
+from tests.test_configs import read as read_config
 from tests.test_notes import note, read
 from tests.test_vault import bearer, enroll, login_item
 
@@ -105,6 +107,9 @@ async def test_push_status_and_restore_into_empty_vault(admin, make_client, medi
     assert r.status_code == 200, r.text
     r = await c.post_json("/api/v1/me/notes", note(account, "Runbook", "# Herstel"))
     assert r.status_code == 201, r.text
+    # Configs-kluis (backlog 122) gaat mee in de snapshot.
+    r = await c.post_json("/api/v1/me/configs", config_doc(account, "nginx/vaultx.conf", "listen 80;"))
+    assert r.status_code == 201, r.text
 
     r = await admin.post_json("/api/v1/media-sync/push", {})
     assert r.status_code == 200, r.text
@@ -141,6 +146,8 @@ async def test_push_status_and_restore_into_empty_vault(admin, make_client, medi
     assert [account.dec(x["name"]) for x in sync["ciphers"]] == ["Grafana"]
     notes = (await c.get("/api/v1/me/notes")).json()
     assert [read(account, n)["title"] for n in notes] == ["Runbook"]
+    configs = (await c.get("/api/v1/me/configs")).json()
+    assert [read_config(account, f)["path"] for f in configs] == ["nginx/vaultx.conf"]
 
 
 async def test_not_configured_and_admin_only(admin, make_client):

@@ -13,6 +13,7 @@ Nieuw? Begin met [aan-de-slag.md](aan-de-slag.md). Wat elke versie bracht: [../C
 | [vaultx-profiel.md](vaultx-profiel.md) | VaultX-profiel: bladwijzers en instellingen van de Invuller syncen tussen browsers, policies |
 | [notes.md](notes.md) | Versleutelde notities, zoals Obsidian |
 | [obsidian.md](obsidian.md) | Obsidian met al zijn plugins op je VaultX-notities (plugin VaultX Sync) |
+| [configs-kluis.md](configs-kluis.md) | Configs, scripts en templates in een eigen versleutelde kluis: mappen, versies, zoeken, import/export |
 | [links.md](links.md) | Links bewaren en archiveren, zoals Linkwarden |
 | [toegang.md](toegang.md) | Mijn apps en de toegangsmatrix: wie kan waar in |
 | [dashboard-api.md](dashboard-api.md) | Lees-API met een persoonlijke sleutel, voor je dashboard |
