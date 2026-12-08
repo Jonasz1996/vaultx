@@ -16,7 +16,10 @@ Controleert, zonder iets te wijzigen:
 - de nodes: draait de service op elke node dezelfde commit, en draait deze node de code die op
   schijf staat (na een update niet herstart)? "let op", nooit een fout;
 - live sync: geeft de proxy host van VaultX in NPM de WebSocket-upgrade door, en komt een
-  WebSocket-handshake via de publieke URL tot bij de hub? "let op", nooit een fout.
+  WebSocket-handshake via de publieke URL tot bij de hub? "let op", nooit een fout;
+- de proxy vóór VaultX, via de publieke URL: ziet VaultX het schema https (X-Forwarded-Proto), krijgt
+  de webapp één CSP die WebAssembly toelaat en geblokkeerde inhoud aan VaultX meldt, en HSTS?
+  "let op" of "info", nooit een fout.
 
 Een "fout" geeft exitcode 1, zodat een script of ClusterForge-stap erop kan stoppen. Geheimen komen
 nooit in de uitvoer. ``--json`` en ``GET /api/v1/health/details`` geven hetzelfde als object
@@ -42,7 +45,7 @@ from app import __version__
 from app.core.config import Settings
 from app.core.security import open_secret
 from app.models import NpmConnection, User
-from app.services import live_sync, oidc_provider
+from app.services import live_sync, oidc_provider, proxy_check
 from app.services.api_keys import ApiKeyService
 from app.services.authentik_client import AuthentikClient, AuthentikError
 from app.services.npm import ClientFactory, default_client_factory
@@ -344,6 +347,14 @@ async def _live_sync(settings: Settings, npm_gaps: list[str | None] | None) -> l
             f"Bitwarden-apps krijgen geen live sync en VaultX logt 404 op GET /notifications/hub. {fix}"
         )
     return [Finding("live-sync", WARN, msg)]
+
+
+async def _proxy(settings: Settings) -> list[Finding]:
+    """Backlog 167: de nginx vóór VaultX, gezien via de publieke URL (zie app.services.proxy_check).
+    Nooit een fout: VaultX zelf werkt, het gaat over wat ervoor staat."""
+    result = await proxy_check.probe(settings.public_url)
+    out = [Finding("proxy", OK, result.summary)] if result.ok else []
+    return out + [Finding("proxy", level, message) for level, message in result.problems]
 
 
 async def _api_keys(db: AsyncSession) -> list[Finding]:
@@ -667,6 +678,7 @@ CHECKS = (
     "authentik-provider",
     "npm",
     "live-sync",
+    "proxy",
     "api-sleutels",
     "plugins",
     "media-sync",
@@ -721,6 +733,8 @@ async def run_checks(
         findings += await _npm(db, settings, npm_factory, npm_gaps)
     if want("live-sync"):
         findings += await _live_sync(settings, npm_gaps)
+    if want("proxy"):
+        findings += await _proxy(settings)
     if want("api-sleutels"):
         findings += await _api_keys(db)
     if want("plugins"):

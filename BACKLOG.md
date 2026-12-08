@@ -22,7 +22,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
      bewaarde organisatiesleutel toegang; een test zet dat vast voor sync, items, bijlagen, delen,
      collecties en export (lid zonder sleutel, gedeactiveerd account). De andere meldingen van 1.37.4 en
      1.37.5 opnieuw nakijken in `docs/vaultwarden-meldingen-2026.md`.
-167. [ ] **`doctor`: de nginx vóór VaultX nakijken** (controle `proxy`): via de publieke URL kijken of VaultX
+167. [x] **`doctor`: de nginx vóór VaultX nakijken** (#288) (controle `proxy`): via de publieke URL kijken of VaultX
      het schema `https` ziet (`X-Forwarded-Proto`, #84), of de CSP `report-uri` en `Reporting-Endpoints`
      meegeeft (#119) en of er niet twee CSP-headers zijn (NPM en de nodes). Zo ziet Jonas de open punten
      uit de mergelijst zonder SSH. Nooit *FOUT*.

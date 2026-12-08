@@ -118,6 +118,36 @@ def live_sync_offline():
     live_sync.TRANSPORT = None
 
 
+# Zoals de nginx op de nodes de webapp uitlevert (deploy/debian/nginx-vaultx.conf), met HSTS van NPM.
+GOOD_PROXY_HEADERS = {
+    "content-security-policy": (
+        "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self' 'wasm-unsafe-eval'; "
+        "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; "
+        "report-uri /api/v1/csp-report; report-to csp"
+    ),
+    "reporting-endpoints": 'csp="/api/v1/csp-report"',
+    "strict-transport-security": "max-age=63072000",
+}
+
+
+@pytest.fixture(autouse=True)
+def proxy_check_offline():
+    """De proef van doctor proxy (backlog 167) gaat in tests nooit het netwerk op: standaard ziet
+    "VaultX" het schema van de publieke URL en krijgt de webapp de headers van de nodes."""
+    from app.services import proxy_check
+
+    def proxy(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/health":
+            return httpx.Response(
+                200, json={"status": "ok", "service": "vaultx", "proto": request.url.scheme}
+            )
+        return httpx.Response(200, headers=GOOD_PROXY_HEADERS, text="<!doctype html>")
+
+    proxy_check.TRANSPORT = httpx.MockTransport(proxy)
+    yield
+    proxy_check.TRANSPORT = None
+
+
 @pytest.fixture(scope="session")
 def fake_oidc() -> FakeOIDCProvider:
     return FAKE
