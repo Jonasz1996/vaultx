@@ -5,8 +5,10 @@ import {
   cleanPath,
   diffHunks,
   fillTemplate,
+  fromTemplatePath,
   indentUnit,
   isJinja,
+  isTemplate,
   languageOf,
   lineCount,
   lineDiff,
@@ -298,5 +300,28 @@ describe("invulvelden in templates (backlog 129)", () => {
     expect(isJinja("ansible/templates/nginx.conf.j2")).toBe(true);
     expect(isJinja("x.JINJA2")).toBe(true);
     expect(isJinja("templates/nginx-site.conf")).toBe(false);
+  });
+});
+
+describe("templates (backlog 139)", () => {
+  it("herkent templates aan map of naam", () => {
+    expect(isTemplate("templates/nginx-site.conf")).toBe(true);
+    expect(isTemplate("ansible/roles/web/templates/nginx.conf.j2")).toBe(true);
+    expect(isTemplate("nginx/site.conf.tpl")).toBe(true);
+    expect(isTemplate("docker/compose-template.yml")).toBe(true);
+    expect(isTemplate("nginx/site.conf")).toBe(false);
+  });
+
+  it("stelt een pad voor zonder de map templates en zonder template in de naam", () => {
+    expect(fromTemplatePath("templates/nginx-site.conf")).toBe("nginx-site.conf");
+    expect(fromTemplatePath("templates/nginx/site.conf.tpl")).toBe("nginx/site.conf");
+    expect(fromTemplatePath("docker/compose-template.yml")).toBe("docker/compose.yml");
+    expect(fromTemplatePath("docker/template-compose.yml")).toBe("docker/compose.yml");
+    expect(fromTemplatePath("docker/compose.template.yml")).toBe("docker/compose.yml");
+    expect(fromTemplatePath("my_template_v2.yaml")).toBe("my_v2.yaml");
+    expect(fromTemplatePath("nginx/template.conf")).toBe("nginx/nieuw.conf");
+    expect(fromTemplatePath("Templates/template")).toBe("nieuw");
+    // Jinja blijft Jinja: dat vult VaultX standaard niet in.
+    expect(fromTemplatePath("roles/web/templates/nginx.conf.j2")).toBe("roles/web/nginx.conf.j2");
   });
 });

@@ -412,6 +412,25 @@ export interface TemplateField {
 // `{{#each}}` en `{{ include "x" . }}` (Jinja, Helm, GitHub Actions, Handlebars) blijven zo staan.
 const FIELD_RE = /\{\{\s*([\p{L}_][\p{L}\p{N}_-]*)\s*(?:\|([^{}\n]*?))?\s*\}\}/gu;
 
+/** Een template: in een map "templates" of met template, .tpl, .tmpl, .j2 of .jinja in de naam. */
+export function isTemplate(path: string): boolean {
+  return path.split("/").some((p) => /^templates?$/i.test(p)) || /template|\.tpl$|\.tmpl$|\.j2$|\.jinja2?$/i.test(baseName(path));
+}
+
+/**
+ * Voorgesteld pad voor een nieuw bestand uit een template (backlog 139): zonder de map
+ * "templates", zonder .tpl/.tmpl en zonder het woord template in de naam. Jinja (.j2) blijft,
+ * want dat wordt standaard niet ingevuld. Bestaat het pad al, dan maakt uniquePath er (2) van.
+ */
+export function fromTemplatePath(path: string): string {
+  const dirs = dirName(path)
+    .split("/")
+    .filter((p) => p && !/^templates?$/i.test(p));
+  const name = baseName(path).replace(/\.(tpl|tmpl)$/i, "");
+  const rest = name.replace(/(^|[-_. ])template(?=[-_. ]|$)/i, "").replace(/^[-_ ]+/, "");
+  return [...dirs, rest && !rest.startsWith(".") ? rest : `nieuw${rest}`].join("/");
+}
+
 /** Jinja-bestanden (Ansible): `{{ x | filter }}` is daar geen invulveld, dus standaard niet invullen. */
 export function isJinja(path: string): boolean {
   return /\.(j2|jinja2?)$/i.test(baseName(path));

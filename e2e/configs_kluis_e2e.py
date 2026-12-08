@@ -5,8 +5,8 @@
    Esc en dan Tab verlaat het tekstvak, Ctrl+S bewaart als nieuwe versie.
 3. Versies: wijzigingen per versie, verschil met nu, een oude versie terugzetten.
 4. Zoeken in namen en inhoud, naar de regel springen (gemarkeerd); het pad komt nooit in de URL.
-5. Nieuw bestand vanuit een template (invulveld {{ naam }} ingevuld), hernoemen, een map
-   verplaatsen (met alles erin), slepen.
+5. Nieuw bestand vanuit een template (via *+ Bestand* en via het ⋯-menu van het template, met
+   invulveld {{ naam }} ingevuld), hernoemen, een map verplaatsen (met alles erin), slepen.
 6. Zip importeren (binair, te groot en .git blijven buiten), opnieuw importeren werkt bij met een
    versie; alles exporteren als zip (scripts uitvoerbaar, lege map mee).
 7. Conflict: een ander toestel bewaart intussen; verschil bekijken en toch bewaren.
@@ -338,6 +338,19 @@ def main() -> None:
             page.get_by_role("button", name="+ Bestand", exact=True).click()
             d = dialog(page)
             d.get_by_label("Beginnen met").select_option(label="Template templates/nginx-site.conf")
+            expect(d.get_by_label("naam", exact=True)).to_be_visible()
+            d.get_by_role("button", name="Annuleren").click()
+            expect(d).to_have_count(0)
+            # Backlog 139: vanuit het template zelf, met het template al gekozen en een voorstel
+            # voor het pad zonder de map templates.
+            tree_item(page, "nginx-site.conf").click()
+            page.get_by_role("button", name="Meer acties voor dit bestand").click()
+            page.get_by_role("button", name="Nieuw bestand uit dit template…").click()
+            d = dialog(page)
+            expect(d.locator("input[list='configs-folders']")).to_have_value("nginx-site.conf")
+            expect(d.get_by_label("Beginnen met").locator("option:checked")).to_have_text(
+                "Template templates/nginx-site.conf"
+            )
             # Backlog 129: {{ naam }} is een invulveld; het nieuwe bestand krijgt de waarde.
             expect(d.get_by_role("checkbox", name="Het invulveld invullen")).to_be_checked()
             d.get_by_label("naam", exact=True).fill("wiki")
