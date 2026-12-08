@@ -451,15 +451,71 @@ async def test_client_version_per_device(make_client):
     assert by_name == {"edge": "2026.12.1", "cli": None}
 
 
+def _bitwarden_tested_script():
+    import importlib.util
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parents[2] / ".github" / "scripts" / "bitwarden_tested.py"
+    spec = importlib.util.spec_from_file_location("bitwarden_tested", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def test_tested_bitwarden_version_matches_ci():
     import re
     from pathlib import Path
 
     from app.services.vault_auth import BITWARDEN_TESTED
 
-    ci = (Path(__file__).resolve().parents[2] / ".github" / "workflows" / "ci.yml").read_text()
-    pinned = set(re.findall(r"@bitwarden/cli@([0-9.]+)", ci))
-    assert pinned == {BITWARDEN_TESTED}, "BITWARDEN_TESTED in vault_auth.py gelijk zetten met ci.yml"
+    root = Path(__file__).resolve().parents[2]
+    pinned = (root / ".github" / "bitwarden-cli-version").read_text().strip()
+    assert pinned == BITWARDEN_TESTED, (
+        "BITWARDEN_TESTED in vault_auth.py gelijk zetten met .github/bitwarden-cli-version "
+        "(python .github/scripts/bitwarden_tested.py <versie> doet beide)"
+    )
+    assert _bitwarden_tested_script().current(root) == BITWARDEN_TESTED
+    # CI leest de versie uit dat bestand; geen tweede vaste versie in een workflow (backlog 112: die
+    # mag de workflow die ophoogt niet pushen).
+    for wf in (root / ".github" / "workflows").glob("*.yml"):
+        assert not re.findall(r"@bitwarden/cli@[0-9]", wf.read_text()), f"vaste versie in {wf.name}"
+    assert (
+        'npm install -g "@bitwarden/cli@$(cat .github/bitwarden-cli-version)"'
+        in (root / ".github" / "workflows" / "ci.yml").read_text()
+    )
+
+
+def test_bitwarden_tested_script_bumps_both_together(tmp_path):
+    """Backlog 112: de workflow bitwarden-latest hoogt de geteste versie op met dit script."""
+    import shutil
+    from pathlib import Path
+
+    import pytest
+
+    script = _bitwarden_tested_script()
+    root = Path(__file__).resolve().parents[2]
+    for rel in (script.VERSION_FILE, script.AUTH_FILE):
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(root / rel, tmp_path / rel)
+    old = script.current(tmp_path)
+    year = int(old.split(".")[0])
+    newer = f"{year + 1}.1.0"
+
+    assert script.main([old, "--root", str(tmp_path)]) == 0  # al de geteste versie: niets
+    assert script.bump(newer, tmp_path) is True
+    assert (tmp_path / script.VERSION_FILE).read_text() == f"{newer}\n"
+    assert f'BITWARDEN_TESTED = "{newer}"' in (tmp_path / script.AUTH_FILE).read_text()
+    assert script.current(tmp_path) == newer
+    # Ouder, onzin of iets dat in een branchnaam of shell kan ontsnappen: weigeren, niets wijzigen.
+    for bad in (old, "latest", f"{newer};echo x", "2026.1", "1.2.3", f"{newer}\nx"):
+        with pytest.raises(script.Fout):
+            script.bump(bad, tmp_path)
+        assert script.main([bad, "--root", str(tmp_path)]) == 1
+    assert script.current(tmp_path) == newer
+    # Lopen de twee bestanden uiteen, dan weigert het script ook.
+    (tmp_path / script.VERSION_FILE).write_text(f"{old}\n")
+    with pytest.raises(script.Fout, match="verschillen"):
+        script.current(tmp_path)
 
 
 async def test_old_bitwarden_client_is_flagged(make_client):
