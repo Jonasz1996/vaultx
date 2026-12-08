@@ -117,6 +117,7 @@ proxy host of van een custom location. nginx negeert commentaar.
 # vaultx.tags = monitoring, ops
 # vaultx.description = Dashboards van het team
 # vaultx.ignore = true        # niet in de catalogus opnemen
+# vaultx.hardening = nee      # niet op het tabblad Beveiliging van NPM beheren
 ```
 
 Het voorbeeld uit de opdracht, `grafana.domain.be` met `# vaultx.auth = oidc`,

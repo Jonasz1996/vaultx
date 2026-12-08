@@ -10,6 +10,7 @@ Op **NPM > (koppeling) > NPM beheren** beheer je alles in Nginx Proxy Manager zo
 | Streams | TCP/UDP-doorsturen van een poort naar een host |
 | Access lists | gebruikers (basic auth) en adressen, Satisfy Any, auth doorgeven |
 | Certificaten | Let's Encrypt aanvragen (HTTP- of DNS-challenge), eigen certificaat opladen, vernieuwen, nieuw bestand opladen, verwijderen |
+| Beveiliging | per proxy host de beveiligingsinstellingen van NPM die uit staan, en ze in één keer aanzetten (zie hieronder) |
 | Journaal | elke wijziging met resultaat, controle, wat er veranderde en de volledige config ervoor; een verwijderd object kun je opnieuw aanmaken |
 
 ## Wat VaultX vereist
@@ -35,6 +36,35 @@ VaultX staat nooit in het aanvraagpad: het schrijft enkel via de NPM-API.
 - Bewerk je iets anders aan een host, dan stuurt VaultX enkel de gewijzigde velden: de Advanced-config raakt het niet aan.
 - Een eigen `location /` in Advanced vervangt de location van NPM. VaultX waarschuwt dan dat een access list op die host niet geldt voor `/`.
 
+## Beveiliging per proxy host
+
+Het tabblad **Beveiliging** toont de actieve proxy hosts waar een of meer van deze instellingen van NPM uit
+staan:
+
+| Instelling | Wat ze doet | Vooraf aangevinkt |
+|---|---|---|
+| TLS afdwingen (*Force SSL*) | http wordt doorgestuurd naar https | ja |
+| HTTP/2 | sneller over https, de app merkt niets | ja |
+| HSTS | de browser gebruikt daarna lange tijd enkel nog https voor die naam, ook als je HSTS later weer uitzet | **nee** |
+| Block Common Exploits | NPM weigert bekende aanvalspatronen in de URL | ja |
+
+- De eerste drie doen enkel iets met een certificaat. Een host zonder certificaat krijgt het label
+  *geen certificaat* en enkel Block Common Exploits.
+- HSTS staat nooit vooraf aangevinkt: open je een app thuis ook via http met dezelfde naam (bijvoorbeeld
+  zonder NPM ertussen), dan weigert de browser dat na HSTS. Vink het enkel aan als de naam altijd via https
+  gaat.
+- Vink per host aan wat je wil, klik **Voorbeeld voor N host(s)** en daarna **Toepassen**. Elke host gaat
+  apart door dezelfde controle als een gewone wijziging: VaultX stuurt enkel de aangevinkte velden, kijkt na
+  of nginx de config aanvaardt en of de host nog antwoordt, en zet anders terug. Alles staat in het journaal.
+- Staat een host bewust zo, zet dan in *Advanced* van die host:
+
+  ```nginx
+  # vaultx.hardening = nee
+  ```
+
+  Ze komt dan niet meer in de lijst, enkel in de regel *Bewust zo* eronder. Uitgeschakelde hosts tellen niet
+  mee.
+
 ## Wachtwoorden en sleutels
 
 - Access lists: een leeg wachtwoord bij een bestaande gebruiker laat het oude wachtwoord staan (zoals in NPM). Wachtwoorden komen niet in het journaal of de auditlog.
@@ -45,7 +75,7 @@ VaultX staat nooit in het aanvraagpad: het schrijft enkel via de NPM-API.
 
 `/api/v1/organizations/{org}/npm-connections/{conn}/manage`
 
-- `GET` overzicht van alle objecten; `GET /dns-providers`; `GET /changes?kind=`.
+- `GET` overzicht van alle objecten (bij proxy hosts ook `hardening`: `missing`, `skip`, `no_cert`); `GET /dns-providers`; `GET /changes?kind=`.
 - `POST /{kind}/preview` en `POST /{kind}/apply` met `{"action", "npm_id", "data", "expected_modified_on", "confirm_removals", "verify"}`; `kind` is `proxy_host`, `redirection_host`, `dead_host`, `stream`, `access_list` of `certificate`, `action` is `create`, `update`, `delete`, `enable`, `disable`, `renew` of `upload`.
 
 Getest tegen een echte NPM 2.16 met `e2e/npm_manage_e2e.py` (CI-job `npm-e2e`).

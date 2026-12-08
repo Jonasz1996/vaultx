@@ -130,3 +130,24 @@ def test_secret_box_roundtrip_and_context_binding():
         except Exception:
             continue
         raise AssertionError("ontsleutelen had moeten mislukken")
+
+
+def test_hardening_missing_settings_and_opt_out():
+    from app.services.npm_detect import analyze, hardening
+
+    full = {"certificate_id": 3, "ssl_forced": True, "http2_support": True, "hsts_enabled": True}
+    assert hardening({**full, "block_exploits": True}) == {"missing": [], "skip": False, "no_cert": False}
+    assert hardening({"certificate_id": 3})["missing"] == [
+        "ssl_forced",
+        "http2_support",
+        "hsts_enabled",
+        "block_exploits",
+    ]
+    # Zonder certificaat weigert NPM TLS, HTTP/2 en HSTS: enkel Block Common Exploits telt.
+    assert hardening({"certificate_id": 0}) == {"missing": ["block_exploits"], "skip": False, "no_cert": True}
+    for value in ("nee", "Nee", "uit", "no", "false", "0"):
+        assert hardening({"advanced_config": f"# vaultx.hardening = {value}\n"})["skip"] is True
+    assert hardening({"advanced_config": "# vaultx.hardening = ja\n"})["skip"] is False
+    # Het label is gekend: geen waarschuwing "onbekend label".
+    host = {"id": 1, "domain_names": ["a.example.com"], "advanced_config": "# vaultx.hardening = nee\n"}
+    assert not [w for w in analyze(host).warnings if w["code"] == "label_unknown"]

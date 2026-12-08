@@ -762,6 +762,10 @@ details.callout summary { color: inherit; }
 .grid-location { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 3fr) minmax(0, 1fr) auto; gap: 6px; }
 .grid-location input, .grid-location select { min-width: 0; width: 100%; box-sizing: border-box; }
 .changes-table td { vertical-align: top; }
+.hardening-legend { display: grid; gap: 6px; margin: 14px 0 6px; }
+.hardening-legend div { display: grid; grid-template-columns: minmax(150px, max-content) 1fr; gap: 10px; }
+.hardening-legend dt { font-weight: 600; }
+.hardening-legend dd { margin: 0; }
 .cell-pre { margin: 0; white-space: pre-wrap; word-break: break-word; font-size: 12px; max-height: 260px; overflow: auto; }
 textarea.mono { width: 100%; box-sizing: border-box; }
 /* Loginpagina: accountherstel */

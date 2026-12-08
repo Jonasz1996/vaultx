@@ -36,7 +36,7 @@ DEFAULT_LOCATION_RE = re.compile(r"^(?:.*;)?\s*?location\s*?/\s*?\{", re.M | re.
 # Begin van een blok dat VaultX zelf schreef (zie npm_protect.py).
 MANAGED_MARK = "# >>> vaultx:authentik"
 
-KNOWN_LABELS = {"app", "auth", "type", "tags", "description", "ignore"}
+KNOWN_LABELS = {"app", "auth", "type", "tags", "description", "ignore", "hardening"}
 AUTH_ALIASES = {
     "forward-auth": AuthMethod.forward_auth.value,
     "forwardauth": AuthMethod.forward_auth.value,
@@ -252,3 +252,28 @@ def analyze(host: dict[str, Any]) -> Detection:
     elif not host.get("ssl_forced"):
         det.warn("tls_not_forced", "TLS is niet afgedwongen: HTTP wordt niet doorgestuurd naar HTTPS")
     return det
+
+
+# Backlog 199: de beveiligingsinstellingen van NPM per proxy host. De eerste drie doen enkel iets
+# met een certificaat (NPM negeert ze zonder); Block Common Exploits kan altijd.
+HARDENING: tuple[tuple[str, bool], ...] = (
+    ("ssl_forced", True),
+    ("http2_support", True),
+    ("hsts_enabled", True),
+    ("block_exploits", False),
+)
+HARDENING_OFF = {"nee", "no", "uit", "off", "false", "0"}
+
+
+def hardening(host: dict[str, Any]) -> dict[str, Any]:
+    """Welke beveiligingsinstellingen een proxy host mist. ``skip``: de host staat bewust zo
+    (``# vaultx.hardening = nee`` in Advanced); ``no_cert``: zonder certificaat kan enkel Block
+    Common Exploits."""
+    labels = parse_labels(host.get("advanced_config"))
+    has_cert = bool(host.get("certificate_id"))
+    missing = [key for key, needs_cert in HARDENING if not host.get(key) and (has_cert or not needs_cert)]
+    return {
+        "missing": missing,
+        "skip": labels.get("hardening", "").strip().lower() in HARDENING_OFF,
+        "no_cert": not has_cert,
+    }

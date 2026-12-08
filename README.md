@@ -67,6 +67,7 @@ Alle handleidingen: [docs/README.md](docs/README.md). Nieuw? Begin met
 
 - Scherm "NPM beheren" per koppeling: proxy hosts, redirects, 404-hosts, streams, access lists en certificaten (Let's Encrypt aanvragen of eigen certificaat opladen) aanmaken, bewerken, aan/uit zetten en verwijderen
 - Elke wijziging eerst als voorbeeld met controles; daarna controleert VaultX nginx en de host zelf en zet terug bij een fout. Journaal met "opnieuw aanmaken"
+- Tabblad *Beveiliging*: per proxy host zien welke beveiligingsinstellingen van NPM uit staan (TLS afdwingen, HTTP/2, HSTS, Block Common Exploits) en ze in één keer aanzetten, met voorbeeld, controle en terugzetten; HSTS enkel bewust
 - Je Advanced-config (CSS-thema, security headers, Authentik) blijft heel: VaultX-blokken zijn onaantastbaar, beschermde regels weghalen vraagt een bevestiging
 - Getest tegen een echte NPM 2.16.0 (ook in CI). Zie [docs/npm-beheer.md](docs/npm-beheer.md)
 

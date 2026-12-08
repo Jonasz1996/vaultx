@@ -327,6 +327,27 @@ def main() -> None:
         plan = preview("certificate", "delete", cert_id)
         assert "certificate_in_use" in blocks(plan), plan
 
+        step("Beveiliging per host: HSTS ontbreekt op de HTTPS-host en gaat aan met enkel dat veld")
+
+        def hardening_of(host_id: int) -> dict:
+            rows = admin.get(mbase).raise_for_status().json()["proxy_host"]
+            return next(r for r in rows if r["id"] == host_id)["hardening"]
+
+        assert hardening_of(secure_id) == {"missing": ["hsts_enabled"], "skip": False, "no_cert": False}
+        plain = hardening_of(app_id)
+        assert plain["no_cert"] and "hsts_enabled" not in plain["missing"], plain
+        ch = do("proxy_host", "update", secure_id, {"hsts_enabled": True})
+        assert ch["status"] == "applied" and ch["probe_after"]["status"] == 200, ch
+        hsts = ""
+        for _ in range(20):
+            r = visit(args.proxy, args.https_port, secure, https=True, want=200, contains="<title>app")
+            hsts = r.headers.get("strict-transport-security", "")
+            if "max-age" in hsts:
+                break
+            time.sleep(0.5)
+        assert "max-age" in hsts, r.headers
+        assert hardening_of(secure_id)["missing"] == []
+
         step("Let's Encrypt voor een .test-domein faalt netjes (niets achtergelaten)")
         le_before = len(npm.get("/nginx/certificates").json())
         ch = do("certificate", "create", data={"provider": "letsencrypt", "domain_names": [f"le{SUFFIX}"]})
