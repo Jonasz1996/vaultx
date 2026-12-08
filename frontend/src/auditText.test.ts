@@ -106,6 +106,21 @@ describe("describeAudit", () => {
     expect(describeAudit(entry("bestaat.niet"))).toBeNull();
   });
 
+  it("kent ook Links en acties die enkel geweigerd voorkomen (backlog 152)", () => {
+    expect(
+      describeAudit(
+        entry("links.import", { source: "linkwarden", links_created: 12, links_updated: 0, collections_created: 2, archives_added: 0, skipped: 1 }),
+      ),
+    ).toBe("Links importeren uit Linkwarden: 12 nieuwe links, 2 nieuwe collecties, 1 overgeslagen");
+    expect(describeAudit(entry("links.import", { source: "iets", links_created: 1 }))).toBe("Links importeren: 1 nieuwe link");
+    expect(describeAudit(entry("links.tag.rename", { old: "homelab", new: "lab" }))).toBe("Tag hernoemen: homelab → lab");
+    // AuditService.deny() schrijft geen details; "geweigerd" staat in de kolom ernaast.
+    expect(describeAudit(entry("sso_plugin.rollout", {}, "denied"))).toBe("SSO-plugin uitrollen of verwijderen");
+    expect(describeAudit(entry("npm_manage.network_preview", {}, "denied"))).toBe(
+      "NPM beheren: voorbeeld van een netwerkwijziging bekijken",
+    );
+  });
+
   it("struikelt niet over rare details", () => {
     expect(describeAudit(entry("vault.config.export", { count: "acht", scope: 3 }))).toBe("Configs exporteren");
     expect(describeAudit(entry("media_sync.push", { size: 1536, items: 2, notes: 0, pruned: 0 }))).toBe(
