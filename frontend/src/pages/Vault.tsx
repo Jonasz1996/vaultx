@@ -221,6 +221,14 @@ function Enrolled({ s, onChange }: { s: VaultStatus; onChange: () => void }) {
                     <td>{d.name}</td>
                     <td>
                       {d.type_name}
+                      {d.login_via === "authentik" && (
+                        <>
+                          {" "}
+                          <Badge title="Deze app meldde de laatste keer aan via Authentik (plugin Bitwarden-apps via Authentik).">
+                            via Authentik
+                          </Badge>
+                        </>
+                      )}
                       {d.push && !d.revoked_at && (
                         <>
                           {" "}

@@ -35,7 +35,7 @@ from app.core.network import from_outside, is_external, lan_host
 from app.core.security import new_token, pkce_challenge
 from app.models import AuditLog, User
 from app.repositories import UserRepository
-from app.services import account_reset, ntfy
+from app.services import account_reset, bitwarden_sso, ntfy
 from app.services.audit import AuditService
 from app.services.identity import IdentityService, UnknownIdentityError
 from app.services.ldap_login import LdapLoginService, ldap_source
@@ -218,6 +218,12 @@ async def callback(
     audit = AuditService(db)
 
     async def fail(reason: str, detail: str | None = None) -> RedirectResponse:
+        if saved and saved.get("bw"):
+            # Bitwarden-app via Authentik (backlog 177): de app toont de reden bij het inruilen.
+            target = await bitwarden_sso.fail(db, settings, meta, saved["bw"], reason, detail)
+            resp = RedirectResponse(target, status_code=303)
+            resp.delete_cookie(STATE_COOKIE, path="/auth")
+            return resp
         await audit.record(
             "auth.login",
             Actor.anonymous(meta),
@@ -271,6 +277,14 @@ async def callback(
     except OIDCError as exc:
         log.warning("Login mislukt: %s", exc.message)
         return await fail("token_invalid", exc.message)
+
+    if saved.get("bw"):
+        # Bitwarden-app via Authentik (plugin bitwarden-sso, backlog 177): geen sessie in de
+        # webinterface, wel een eenmalige code voor de app (of de reden waarom niet).
+        target = await bitwarden_sso.finish(db, settings, meta, claims, saved["bw"], idp_mfa=used_mfa(claims))
+        resp = RedirectResponse(target, status_code=303)
+        resp.delete_cookie(STATE_COOKIE, path="/auth")
+        return resp
 
     if saved.get("l"):
         # "Authentik-account koppelen" vanuit Mijn account: de identiteit hangt daarna aan het
