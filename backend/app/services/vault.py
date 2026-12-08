@@ -16,6 +16,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
+from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
@@ -32,6 +33,7 @@ from app.models import (
     UserSession,
     VaultAccount,
     VaultCipher,
+    VaultCipherArchive,
     VaultCipherVersion,
     VaultDevice,
     VaultFolder,
@@ -63,6 +65,7 @@ from app.services.vault_auth import (
     normalize_email,
     totp_context,
 )
+from app.services.vault_orgs import access_for, org_archives, visible_org_ciphers_by_id
 from app.services.vault_push import PushType, publish
 from app.services.webauthn import SCOPE_VAULT, WebAuthnError, WebAuthnService
 
@@ -1054,29 +1057,56 @@ class VaultService:
     ) -> list[VaultCipher]:
         """Archiveren vanuit de Bitwarden-apps (backlog 165, `PUT /ciphers/archive` en `/unarchive`):
         het item verdwijnt uit de lijst en uit het invullen, maar blijft in de kluis, de export en
-        het archief. Enkel eigen items buiten de prullenbak. Bitwarden bewaart een archief per persoon,
-        ook voor items van een gedeelde kluis; dat kent VaultX nog niet, dus die blijven staan."""
-        ciphers = [
-            x
-            for x in await self.ciphers.owned_many(c.account.user_id, cipher_ids)
-            if x.deleted_at is None and (x.archived_at is None) == archived
-        ]
-        if not ciphers:
+        het archief. Items buiten de prullenbak: je eigen items, en items van een gedeelde kluis die
+        je ziet (ook met enkel leesrecht). Die laatste archiveer je enkel voor jezelf, zoals Bitwarden
+        (backlog 168): de anderen zien ze gewoon, het item zelf verandert niet."""
+        owned = await self.ciphers.owned_many(c.account.user_id, cipher_ids)
+        own = [x for x in owned if x.deleted_at is None and (x.archived_at is None) == archived]
+        mine = {x.id for x in owned}
+        others = [i for i in dict.fromkeys(cipher_ids) if i not in mine]
+        shared: list[VaultCipher] = []
+        if others:
+            visible = await visible_org_ciphers_by_id(self.db, await access_for(self.db, c.user.id), others)
+            current = await org_archives(self.db, c.user.id, [x.id for x in visible])
+            shared = [x for x in visible if x.deleted_at is None and (x.id in current) != archived]
+        if not own and not shared:
             raise InvalidOperationError(
-                "Niets gearchiveerd: enkel je eigen items buiten de prullenbak (items van een gedeelde "
-                "kluis archiveer je in VaultX niet)."
+                "Niets gearchiveerd: geen van deze items staat buiten de prullenbak en nog niet in je "
+                "archief."
                 if archived
                 else "Niets uit het archief gehaald: geen van deze items staat in je archief."
             )
         now = await self._touch(c)
         action = "vault.item.archive" if archived else "vault.item.unarchive"
-        for cipher in ciphers:
+        for cipher in own:
             cipher.archived_at = now if archived else None
             cipher.revision_date = now
             await self._record(c, action, "vault_item", cipher.id)
-        await self._push_many(c, ciphers, PushType.SYNC_CIPHER_UPDATE, now)
+        for cipher in shared:
+            if archived:
+                self.db.add(VaultCipherArchive(cipher_id=cipher.id, user_id=c.user.id, archived_at=now))
+            else:
+                await self.db.execute(
+                    delete(VaultCipherArchive).where(
+                        VaultCipherArchive.cipher_id == cipher.id, VaultCipherArchive.user_id == c.user.id
+                    )
+                )
+            await self.audit.record(
+                action,
+                c.actor,
+                organization_id=cipher.organization_id,
+                target_type="vault_item",
+                target_id=cipher.id,
+                details={"client": c.client_label, "enkel_voor_jou": True},
+            )
+        if shared:
+            # Het gedeelde item zelf verandert niet (geen nieuwe revisie voor de anderen): je eigen
+            # apparaten halen alles opnieuw op, zoals Bitwarden na archiveren.
+            await self.push(c, PushType.SYNC_CIPHERS, revision=now)
+        else:
+            await self._push_many(c, own, PushType.SYNC_CIPHER_UPDATE, now)
         await self.db.commit()
-        return ciphers
+        return own + shared
 
     async def delete_ciphers(self, c: VaultCaller, cipher_ids: list[UUID]) -> None:
         ciphers = await self.ciphers.owned_many(c.account.user_id, cipher_ids)

@@ -1570,6 +1570,24 @@ function ItemDetail({
     },
   });
   const folder = folders.find((f) => f.id === item.folderId);
+  // Archiveren kan ook bij een item van een gedeelde kluis, ook met enkel leesrecht: dat archief is
+  // van jou alleen, zoals in Bitwarden (backlog 168).
+  const archiveButton = !item.deletedDate && (
+    <button
+      className="btn btn-ghost"
+      disabled={act.isPending}
+      onClick={() => act.mutate(item.archivedDate ? "unarchive" : "archive")}
+      title={
+        org
+          ? "Enkel voor jou: de anderen van de gedeelde kluis zien het gewoon"
+          : item.archivedDate
+            ? undefined
+            : "Uit de lijst en uit het invullen, maar niet weg"
+      }
+    >
+      {item.archivedDate ? "Uit het archief halen" : "Archiveren"}
+    </button>
+  );
   // De koppelingen van een SSH-sleutel (vx:login) staan onder "Hoort bij", niet bij Eigen velden.
   const shownFields = sshOn ? item.fields.filter((f) => !isSshLinkField(item, f.name)) : item.fields;
   const row = (label: string, value: string, opts: Partial<Parameters<typeof FieldRow>[0]> = {}) => (
@@ -1603,7 +1621,9 @@ function ItemDetail({
           </div>
         </div>
         <div className="wv-view-actions">
-          {!item.edit ? null : item.deletedDate ? (
+          {!item.edit ? (
+            archiveButton || null
+          ) : item.deletedDate ? (
             <>
               <button className="btn" disabled={act.isPending} onClick={() => act.mutate("restore")}>
                 Terugzetten
@@ -1652,16 +1672,7 @@ function ItemDetail({
                   Delen via link…
                 </button>
               )}
-              {!org && (
-                <button
-                  className="btn btn-ghost"
-                  disabled={act.isPending}
-                  onClick={() => act.mutate(item.archivedDate ? "unarchive" : "archive")}
-                  title={item.archivedDate ? undefined : "Uit de lijst en uit het invullen, maar niet weg"}
-                >
-                  {item.archivedDate ? "Uit het archief halen" : "Archiveren"}
-                </button>
-              )}
+              {archiveButton}
               <button className="btn btn-ghost btn-danger-text" disabled={act.isPending} onClick={() => act.mutate("trash")}>
                 Naar prullenbak
               </button>

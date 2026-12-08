@@ -772,10 +772,15 @@ in staat), dan **Uit het archief halen**. De webkluis archiveert ook zelf (**Arc
 item), en de Invuller vult gearchiveerde items niet in (0.9.1, filter *Archief* op het tabblad
 *Kluis*). Gezondheid en verloop tellen ze wel mee: het wachtwoord bestaat nog.
 
-Enkel je eigen items, niet die in de prullenbak (backlog 165). Bitwarden archiveert per persoon, ook
-voor items van een gedeelde kluis; dat kent VaultX nog niet, dus een item van een gedeelde kluis
-archiveren geeft een melding en verandert niets. De audit noteert `vault.item.archive` en
-`vault.item.unarchive`.
+Niet voor items in de prullenbak (backlog 165). Een item van een gedeelde kluis archiveer je, zoals
+in Bitwarden, enkel voor jezelf (backlog 168): het verdwijnt uit jouw lijst, de anderen van de gedeelde
+kluis zien het gewoon, en het item zelf verandert niet (geen nieuwe versie, geen melding bij de
+anderen). Dat kan ook met enkel leesrecht. Wie zo'n item bewerkt, haalt niemand uit het archief. Een
+gearchiveerd eigen item delen, of een item gearchiveerd aanmaken in een gedeelde kluis, houdt het in
+het archief van wie dat deed. Wordt het item definitief verwijderd, dan verdwijnt het ook uit ieders
+archief. De audit noteert `vault.item.archive` en `vault.item.unarchive` (bij een gedeeld item met
+`enkel_voor_jou`). Bij de update naar migratie 0058 komen items van een gedeelde kluis die vroeger
+toch een archiefdatum kregen (via de Bitwarden-apps, vóór backlog 165) weer gewoon in de lijst.
 
 ## Prullenbak automatisch legen
 

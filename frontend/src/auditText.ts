@@ -191,8 +191,10 @@ const ACTIONS: Record<string, Phrase> = {
   "vault.item.update": (d) => sum("Kluisitem wijzigen", itemType(d)),
   "vault.item.trash": "Kluisitem naar de prullenbak",
   "vault.item.restore": "Kluisitem terugzetten uit de prullenbak",
-  "vault.item.archive": "Kluisitem archiveren",
-  "vault.item.unarchive": "Kluisitem uit het archief halen",
+  // Backlog 168: een item van een gedeelde kluis archiveert ieder voor zichzelf.
+  "vault.item.archive": (d) => sum("Kluisitem archiveren", d.enkel_voor_jou === true && "gedeeld item, enkel voor zichzelf"),
+  "vault.item.unarchive": (d) =>
+    sum("Kluisitem uit het archief halen", d.enkel_voor_jou === true && "gedeeld item, enkel voor zichzelf"),
   "vault.item.delete": "Kluisitem definitief verwijderen",
   "vault.item.purge": (d) =>
     sum("Kluisitem automatisch uit de prullenbak wissen", num(d.days) !== null && `na ${num(d.days)} dagen`),

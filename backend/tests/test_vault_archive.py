@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
-import os
+from sqlalchemy import func, select
 
-from tests.bw_crypto import wrap_for
+from app.core.db import get_sessionmaker
+from app.models import VaultCipherArchive
 from tests.test_vault import bearer, enroll, login_item
-from tests.test_vault_orgs import BASE, _enc, _org_cipher, _person
+from tests.test_vault_org_ciphers import _item as _org_item
+from tests.test_vault_org_ciphers import _setup
+from tests.test_vault_orgs import _person
 
 
 async def _item(c, account, h, name: str) -> str:
@@ -57,16 +60,91 @@ async def test_archive_and_unarchive_own_items(make_client, admin):
     assert sorted(acts) == ["vault.item.archive"] * 3 + ["vault.item.unarchive"] * 2
 
 
-async def test_shared_vault_items_are_not_archived(admin, make_client):
-    """Bitwarden archiveert per persoon, ook in een gedeelde kluis; dat kent VaultX nog niet."""
-    org = (await admin.post_json("/api/v1/organizations", {"slug": "acme", "name": "Acme"})).json()
-    olga, olga_acc, olga_pl, olga_bw = await _person(make_client, "olga", ["vaultx:acme:admin"])
-    org_key = os.urandom(64)
-    body = {"key": wrap_for(olga_pl["public_key"], org_key), "collection_name": _enc(org_key, "Algemeen")}
-    assert (await olga.post_json(f"{BASE}/{org['id']}", body)).status_code == 204
-    [view] = (await olga.get(BASE)).json()
-    shared = await _org_cipher(org["id"], org_key, "wifi", [view["collections"][0]["id"]])
-    r = await olga.put("/api/ciphers/archive", json={"ids": [shared]}, headers=olga_bw)
-    assert r.status_code == 400 and "gedeelde kluis" in r.json()["message"]
-    sync = (await olga.get("/api/sync", headers=olga_bw)).json()
-    assert next(x for x in sync["ciphers"] if x["id"] == shared)["archivedDate"] is None
+async def test_shared_vault_items_are_archived_per_person(admin, make_client):
+    """Backlog 168: zoals Bitwarden archiveert ieder een item van een gedeelde kluis voor zichzelf,
+    ook met enkel leesrecht. De anderen zien het gewoon; het item zelf krijgt geen nieuwe revisie."""
+    org, key, cols, (olga, olga_bw), (bob, bob_acc, bob_bw) = await _setup(admin, make_client)
+    create = {"cipher": _org_item(key, "wifi", org["id"]), "collectionIds": [cols["Docs"]]}
+    r = await olga.post("/api/ciphers/create", json=create, headers=olga_bw)
+    assert r.status_code == 200, r.text
+    iid, rev = r.json()["id"], r.json()["revisionDate"]
+
+    def item(sync: dict) -> dict:
+        return next(x for x in sync["ciphers"] if x["id"] == iid)
+
+    before = (await bob.get("/api/accounts/revision-date", headers=bob_bw)).json()
+    r = await bob.put(f"/api/ciphers/{iid}/archive", headers=bob_bw)  # Docs: alleen lezen voor Bob
+    assert r.status_code == 200, r.text
+    out = r.json()
+    assert out["archivedDate"] and out["collectionIds"] == [cols["Docs"]] and out["edit"] is False
+    assert (await bob.get("/api/accounts/revision-date", headers=bob_bw)).json() > before
+    assert item((await bob.get("/api/sync", headers=bob_bw)).json())["archivedDate"]
+    theirs = item((await olga.get("/api/sync", headers=olga_bw)).json())
+    assert theirs["archivedDate"] is None and theirs["revisionDate"] == rev
+    assert (await bob.get(f"/api/ciphers/{iid}", headers=bob_bw)).json()["archivedDate"]
+    assert (await olga.get(f"/api/ciphers/{iid}", headers=olga_bw)).json()["archivedDate"] is None
+    r = await bob.put("/api/ciphers/archive", json={"ids": [iid]}, headers=bob_bw)
+    assert r.status_code == 400 and "Niets gearchiveerd" in r.json()["message"]
+
+    # Olga bewerkt het item, ook met een archiefdatum in haar opslag: het archief van Bob blijft,
+    # het hare verandert niet.
+    edit = _org_item(key, "wifi 2", org["id"], archivedDate="2026-12-01T00:00:00Z", lastKnownRevisionDate=rev)
+    r = await olga.put(f"/api/ciphers/{iid}", json=edit, headers=olga_bw)
+    assert r.status_code == 200 and r.json()["archivedDate"] is None
+    assert item((await bob.get("/api/sync", headers=bob_bw)).json())["archivedDate"]
+
+    # Samen met een eigen item in één keer; dan weer uit het archief.
+    mine = await _item(bob, bob_acc, bob_bw, "Mijn NAS")
+    r = await bob.put("/api/ciphers/unarchive", json={"ids": [iid]}, headers=bob_bw)
+    assert r.status_code == 200 and r.json()["data"][0]["archivedDate"] is None
+    r = await bob.put("/api/ciphers/archive", json={"ids": [mine, iid]}, headers=bob_bw)
+    assert r.status_code == 200, r.text
+    assert sorted(x["id"] for x in r.json()["data"]) == sorted([mine, iid])
+    assert all(x["archivedDate"] for x in r.json()["data"])
+    assert item((await olga.get("/api/sync", headers=olga_bw)).json())["archivedDate"] is None
+
+    # Wie het item niet ziet, archiveert niets.
+    eve, _, _, eve_bw = await _person(make_client, "eve", [])
+    r = await eve.put(f"/api/ciphers/{iid}/archive", headers=eve_bw)
+    assert r.status_code == 400
+
+    audit = (await admin.get("/api/v1/audit", params={"action": "vault.item.archive"})).json()["items"]
+    shared = [e for e in audit if e["target_id"] == iid]
+    assert len(shared) == 2 and all(e["details"]["enkel_voor_jou"] for e in shared)
+    assert all(e["organization_id"] == org["id"] for e in shared)
+
+    # Definitief weg: het archief van Bob gaat mee (ON DELETE CASCADE).
+    assert (await olga.delete(f"/api/ciphers/{iid}", headers=olga_bw)).status_code == 200
+    async with get_sessionmaker()() as db:
+        assert (await db.scalar(select(func.count()).select_from(VaultCipherArchive))) == 0
+
+
+async def test_archived_when_shared_or_created_stays_with_that_person(admin, make_client):
+    """Een gearchiveerd eigen item delen, of een item gearchiveerd aanmaken in een gedeelde kluis: het
+    staat enkel in het archief van wie het deed (backlog 168)."""
+    org, key, cols, (olga, olga_bw), (bob, bob_acc, bob_bw) = await _setup(admin, make_client)
+    pid = await _item(bob, bob_acc, bob_bw, "Oude NAS")
+    r = await bob.put(f"/api/ciphers/{pid}/archive", headers=bob_bw)
+    rev = r.json()["revisionDate"]
+    shared = _org_item(key, "Oude NAS", org["id"], lastKnownRevisionDate=rev)
+    r = await bob.put(
+        f"/api/ciphers/{pid}/share",
+        json={"cipher": shared, "collectionIds": [cols["Servers"]]},
+        headers=bob_bw,
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["organizationId"] == org["id"] and r.json()["archivedDate"]
+    assert (
+        next(x for x in (await olga.get("/api/sync", headers=olga_bw)).json()["ciphers"] if x["id"] == pid)[
+            "archivedDate"
+        ]
+        is None
+    )
+
+    create = {
+        "cipher": _org_item(key, "archief", org["id"], archivedDate="2026-12-01T00:00:00Z"),
+        "collectionIds": [cols["Servers"]],
+    }
+    r = await bob.post("/api/ciphers/create", json=create, headers=bob_bw)
+    assert r.status_code == 200 and r.json()["archivedDate"]
+    assert (await olga.get(f"/api/ciphers/{r.json()['id']}", headers=olga_bw)).json()["archivedDate"] is None

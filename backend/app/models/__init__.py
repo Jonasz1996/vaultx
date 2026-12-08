@@ -48,6 +48,7 @@ from app.models.vault import (
 )
 from app.models.vault_emergency import VaultEmergencyAccess
 from app.models.vault_org import (
+    VaultCipherArchive,
     VaultCipherCollection,
     VaultCollection,
     VaultCollectionAccess,
@@ -120,6 +121,7 @@ __all__ = [
     "VaultDeviceUnlock",
     "VaultFillEvent",
     "VaultFolder",
+    "VaultCipherArchive",
     "VaultCipherCollection",
     "VaultCollection",
     "VaultCollectionAccess",

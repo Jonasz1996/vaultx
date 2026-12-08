@@ -389,9 +389,11 @@ def cipher_json(
     *,
     collection_ids: list[Any] | None = None,
     perm: Any = None,
+    archived_at: datetime | None = None,
 ) -> dict[str, Any]:
-    """Een item. Voor een item van een gedeelde kluis: ``collection_ids`` en de rechten (``perm``)
-    van de gebruiker; map en favoriet zijn daar (nog) niet per gebruiker."""
+    """Een item. Voor een item van een gedeelde kluis: ``collection_ids``, de rechten (``perm``) en
+    wanneer deze gebruiker het archiveerde (``archived_at``, per persoon zoals Bitwarden, backlog
+    168); map en favoriet zijn daar (nog) niet per gebruiker."""
     org = cipher.organization_id is not None
     edit = not perm.read_only if org and perm is not None else True
     return {
@@ -410,7 +412,7 @@ def cipher_json(
         "revisionDate": iso(cipher.revision_date),
         "creationDate": iso(cipher.created_at),
         "deletedDate": iso(cipher.deleted_at),
-        "archivedDate": iso(cipher.archived_at),
+        "archivedDate": iso(archived_at if org else cipher.archived_at),
         "object": "cipherDetails",
     }
 
