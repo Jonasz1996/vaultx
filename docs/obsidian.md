@@ -114,13 +114,19 @@ in Obsidian *Map openen als kluis*. De zip is **niet versleuteld**.
 - **Limiet per toestel**: hoogstens 600 aanvragen per minuut per toestel
   (`VAULTX_NOTES_SYNC_RATE_PER_MINUTE`, 0 = geen limiet), zodat een verkeerd ingestelde plugin de
   server niet overspoelt. Daarboven antwoordt VaultX `429` met `Retry-After`; VaultX Sync 0.2.1
-  wacht dan en probeert opnieuw (een grote eerste sync duurt dan wat langer). *Je toestellen* toont
+  (en `vaultx-notes`) wacht dan zo lang als gevraagd, hoogstens een minuut per keer en vijf keer per
+  aanvraag, en gaat verder (een grote eerste sync duurt dan wat langer). *Je toestellen* toont
   een melding "te veel aanvragen" als het de laatste 24 uur gebeurde; de webinterface heeft geen limiet.
   De dialoog noemt de limiet; `doctor` meldt (als info) hoeveel toestellen er de laatste 24 uur tegenaan liepen.
 
 ## Voor ontwikkelaars
 
 - `src/engine.ts`: de synchronisatie zonder Obsidian (unit-tests in `src/engine.test.ts`).
+- `e2e/obsidian_sync_e2e.py` (repo-root) draait `e2e/sync.ts` (twee toestellen), `vaultx-notes` en
+  `e2e/limiet.ts` tegen een echte VaultX. Dat laatste start een tweede VaultX met een limiet van 10
+  per minuut: het toestel gebruikt die eerst op, daarna moet een volledige sync in een lege map toch
+  afgerond raken (429, wachten op `Retry-After`, verder) en toont *Je toestellen* de melding. Die stap
+  duurt ongeveer een minuut.
 - `src/api.ts`: inloggen (`/identity/connect/token`, client `desktop`) en de notitie-API
   `/api/v1/me/notes`, die naast de websessie ook een VaultX-access-token aanvaardt.
 - `src/cli.ts`, `src/nodefs.ts`, `src/vaultx-notes.ts`: het commando vaultx-notes (een map op

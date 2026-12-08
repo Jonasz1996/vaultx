@@ -1,49 +1,11 @@
 // End-to-end: twee "Obsidian-toestellen" (in het geheugen) synchroniseren via een echte VaultX.
 //   node e2e-bundle.mjs <server> <email> <master password>
 // Gebouwd met esbuild door e2e/obsidian_sync_e2e.py.
-import { type Http, VaultXRemote, login, refreshSession } from "../src/api";
-import { type LocalFs, type SyncState, emptyState, syncOnce } from "../src/engine";
+import { VaultXRemote, login, refreshSession } from "../src/api";
+import { type SyncState, emptyState, syncOnce } from "../src/engine";
+import { MemFs, assert, http, opt } from "./harness";
 
 const [server, email, password] = process.argv.slice(2);
-
-const http: Http = async (req) => {
-  const r = await fetch(req.url, { method: req.method, headers: req.headers, body: req.body as BodyInit | undefined });
-  const bytes = await r.arrayBuffer();
-  return { status: r.status, text: new TextDecoder().decode(bytes), bytes };
-};
-
-class MemFs implements LocalFs {
-  files = new Map<string, string | Uint8Array>();
-  async list() {
-    return [...this.files.keys()];
-  }
-  async readText(p: string) {
-    return this.files.get(p) as string;
-  }
-  async writeText(p: string, t: string) {
-    this.files.set(p, t);
-  }
-  async readBytes(p: string) {
-    const v = this.files.get(p)!;
-    return typeof v === "string" ? new TextEncoder().encode(v) : v;
-  }
-  async writeBytes(p: string, d: Uint8Array) {
-    this.files.set(p, d);
-  }
-  async remove(p: string) {
-    this.files.delete(p);
-  }
-  async rename(a: string, b: string) {
-    this.files.set(b, this.files.get(a)!);
-    this.files.delete(a);
-  }
-}
-
-function assert(cond: unknown, msg: string): asserts cond {
-  if (!cond) throw new Error(`MISLUKT: ${msg}`);
-}
-
-const opt = { syncConfig: true, maxFileBytes: 25 * 1024 * 1024, pluginDir: ".obsidian/plugins/vaultx-sync" };
 
 async function device(id: string) {
   const session = await login(http, server, email, password, { deviceId: id }, `Obsidian e2e ${id}`, 8);
