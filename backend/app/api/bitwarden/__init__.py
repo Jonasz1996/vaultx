@@ -6,7 +6,7 @@ protocol, afgeleid uit het gedrag en de publieke broncode van de clients.
 
 from fastapi import APIRouter
 
-from app.api.bitwarden import core, icons, identity, notifications, sends, sso
+from app.api.bitwarden import auth_requests, core, icons, identity, notifications, sends, sso
 
 router = APIRouter()
 router.include_router(identity.router)
@@ -14,6 +14,8 @@ router.include_router(sso.router)
 # Vóór core: /api/organizations/domain/... mag niet bij /api/organizations/{id}/... belanden.
 router.include_router(sso.api_router)
 router.include_router(core.router)
+# Inloggen met apparaat (plugin inloggen-met-apparaat): /api/auth-requests.
+router.include_router(auth_requests.router)
 router.include_router(sends.router)
 router.include_router(icons.router)
 router.include_router(notifications.router)

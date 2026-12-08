@@ -231,6 +231,14 @@ function Enrolled({ s, onChange }: { s: VaultStatus; onChange: () => void }) {
                           </Badge>
                         </>
                       )}
+                      {d.login_via === "toestel" && (
+                        <>
+                          {" "}
+                          <Badge title="Deze app meldde de laatste keer aan met goedkeuring van een ander toestel (plugin Inloggen met apparaat).">
+                            via ander toestel
+                          </Badge>
+                        </>
+                      )}
                       {d.push && !d.revoked_at && (
                         <>
                           {" "}

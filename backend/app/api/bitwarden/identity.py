@@ -203,6 +203,22 @@ async def _token(
     identifier = _form_value(form, "deviceIdentifier", "device_identifier")
     if not username or not password or not identifier:
         raise IdentityError("invalid_request", "username, password en deviceIdentifier zijn verplicht")
+    auth_request = _form_value(form, "authRequest", "auth_request")
+    if auth_request:
+        # Inloggen met apparaat (plugin inloggen-met-apparaat, backlog 194): het wachtwoord is de
+        # toegangscode van de aanvraag die een ander toestel goedkeurde.
+        grant = await svc.auth_request_grant(
+            username=username,
+            access_code=password[:256],
+            auth_request_id=auth_request[:64],
+            client_id=client_id,
+            device_identifier=identifier[:255],
+            device_name=_device_name(form),
+            device_type=_device_type(form),
+            meta=meta,
+            two_factor=_two_factor(form),
+        )
+        return token_json(grant)
     grant = await svc.password_grant(
         username=username,
         password_hash=password,

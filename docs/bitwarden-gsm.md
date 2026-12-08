@@ -43,8 +43,12 @@ Knoppen die je in de app ziet maar die VaultX niet kent:
 
 - *Eenmalige aanmelding voor bedrijven* (*Enterprise single sign-on*): werkt met de plugin
   *Bitwarden-apps via Authentik*, zie [Inloggen via Authentik](#inloggen-via-authentik-plugin-bitwarden-sso).
-- *Inloggen met apparaat* toont de app niet: VaultX zegt altijd dat je gsm nog niet bekend is, omdat
-  die manier van inloggen niet bestaat (zie [bitwarden.md](bitwarden.md#wat-de-apps-vragen-en-vaultx-bewust-niet-kent)).
+- *Inloggen met apparaat*: werkt met de plugin *Inloggen met apparaat*, op een gsm die al eens
+  aanmeldde. Een ander toestel (bv. de webkluis van VaultX) keurt goed na het vergelijken van de
+  vingerafdrukzin; de gsm vraagt het antwoord zelf op. Zonder de plugin toont de app de knop niet.
+  Omgekeerd keurt de gsm-app aanvragen van je andere toestellen goed: met de plugin *Pushmeldingen op
+  gsm* krijg je er een melding van, anders zie je ze bij het openen van de app. Zie
+  [bitwarden.md](bitwarden.md#inloggen-met-apparaat-plugin-inloggen-met-apparaat).
 - *Account aanmaken*: de server verwijst naar VaultX.
 
 ## Tweede stap op de gsm

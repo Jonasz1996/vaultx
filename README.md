@@ -104,6 +104,7 @@ Alle handleidingen: [docs/README.md](docs/README.md). Nieuw? Begin met
 - Live synchronisatie: een wijziging in de ene app staat meteen in de andere (desktop, browserextensie, webkluis); afmelden of deactiveren sluit de app meteen af. Zet in NPM "Websockets Support" aan op de VaultX-host
 - De Bitwarden-app op je gsm: inloggen, tweede stap, passkeys, synchroniseren, pushmeldingen via de relay van Bitwarden (plugin, standaard uit) ([docs/bitwarden-gsm.md](docs/bitwarden-gsm.md))
 - Aanmelden in de Bitwarden-apps via Authentik (*Eenmalige aanmelding*, plugin `bitwarden-sso`, standaard uit): enkel met een gekoppeld account, de tweede stap van je kluis blijft gelden en je ontgrendelt met je master password ([docs/bitwarden.md](docs/bitwarden.md#inloggen-via-authentik-plugin-bitwarden-sso))
+- Inloggen met apparaat zoals Bitwarden (plugin `inloggen-met-apparaat`, standaard uit): op een toestel dat al eens aanmeldde zonder master password, na goedkeuring op een ander toestel met de vingerafdrukzin; 15 minuten, eenmalig, de tweede stap blijft gelden ([docs/bitwarden.md](docs/bitwarden.md#inloggen-met-apparaat-plugin-inloggen-met-apparaat))
 - Alles getest met de echte Bitwarden CLI 2026.11.1 in CI. Zie [docs/bitwarden.md](docs/bitwarden.md)
 
 **Gewone accounts naast Authentik**

@@ -43,7 +43,7 @@ from app import plugins
 from app.core.background import Background
 from app.core.config import Settings, get_settings
 from app.models import VaultDevice
-from app.services.vault_push import CIPHER_TYPES, FOLDER_TYPES, SEND_TYPES, PushType
+from app.services.vault_push import AUTH_TYPES, CIPHER_TYPES, FOLDER_TYPES, SEND_TYPES, PushType
 
 log = logging.getLogger(__name__)
 
@@ -256,6 +256,9 @@ def relay_body(msg: dict[str, Any]) -> dict[str, Any]:
         }
     elif type_ in FOLDER_TYPES or type_ in SEND_TYPES:
         payload = {"id": msg.get("i"), "userId": user, "revisionDate": when}
+    elif type_ in AUTH_TYPES:
+        # Inloggen met apparaat: de gsm toont "Probeer je in te loggen?" en haalt de aanvraag zelf op.
+        payload = {"id": msg.get("i"), "userId": user}
     else:
         payload = {"userId": user, "date": when}
     return {

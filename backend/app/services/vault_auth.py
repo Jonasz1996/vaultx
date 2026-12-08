@@ -877,6 +877,136 @@ class VaultAuthService:
             login_via="authentik",
         )
 
+    async def auth_request_grant(
+        self,
+        *,
+        username: str,
+        access_code: str,
+        auth_request_id: str,
+        client_id: str,
+        device_identifier: str,
+        device_name: str,
+        device_type: int,
+        meta: RequestMeta,
+        two_factor: TwoFactorInput | None = None,
+    ) -> TokenGrant:
+        """Inloggen met apparaat (plugin inloggen-met-apparaat, backlog 194): ``grant_type=password`` met
+        de toegangscode als wachtwoord en ``authRequest=<id>``, zoals de Bitwarden-apps.
+
+        Zoals Bitwarden (AuthRequest.IsValidForAuthentication): beantwoord en goedgekeurd, niet verlopen
+        (15 minuten), nog niet gebruikt, van deze kluis en de toegangscode klopt (constante tijd). Strenger:
+        enkel het toestel dat aanvroeg. De tweede stap van de kluis blijft gelden, zoals bij Vaultwarden;
+        zonder (juiste) code blijft de aanvraag geldig voor een nieuwe poging."""
+        from app import plugins
+        from app.models import VaultAuthRequest
+        from app.services.vault_auth_requests import LOGIN_VIA, OFF, PLUGIN, is_expired
+
+        invalid = IdentityError(
+            "invalid_grant",
+            "Deze aanmeldaanvraag is ongeldig, verlopen of al gebruikt. Vraag opnieuw aan.",
+            "invalid_auth_request",
+        )
+        if not plugins.is_enabled(PLUGIN, self.settings):
+            raise IdentityError("invalid_grant", OFF, "auth_request_off")
+        try:
+            request_id = UUID(auth_request_id)
+        except ValueError:
+            raise invalid from None
+        now = datetime.now(UTC)
+        details: dict[str, Any] = {"via": "ander toestel", "client": device_type_name(device_type)}
+        account = await self.accounts.by_email(normalize_email(username))
+        if account is None:
+            await self.audit.record(
+                "vault.login",
+                Actor.anonymous(meta),
+                outcome="failure",
+                target_type="vault",
+                details={**details, "reason": "onbekend e-mailadres"},
+            )
+            await self.db.commit()
+            raise invalid
+        account = await self.accounts.lock(account.user_id)
+        assert account is not None
+        user = await self.users.get(account.user_id)
+        assert user is not None
+        actor = Actor.for_user(user, meta)
+        if account.locked_until is not None and account.locked_until > now:
+            await self.audit.record(
+                "vault.login",
+                actor,
+                outcome="denied",
+                target_type="vault",
+                target_id=account.user_id,
+                details={**details, "reason": "tijdelijk vergrendeld"},
+            )
+            await self.db.commit()
+            raise IdentityError(
+                "invalid_grant",
+                "Te veel mislukte pogingen. Probeer het over enkele minuten opnieuw.",
+                "account_locked",
+            )
+        row = await self.db.scalar(
+            select(VaultAuthRequest).where(VaultAuthRequest.id == request_id).with_for_update()
+        )
+        if (
+            row is None
+            or row.user_id != account.user_id
+            or row.approved is not True
+            or row.response_date is None
+            or row.authentication_date is not None
+            or is_expired(row, now)
+            or row.device_identifier != device_identifier
+            or not hmac.compare_digest(row.access_code_hash, hash_token(access_code))
+        ):
+            failed = {**details, "reason": "ongeldige, verlopen of gebruikte aanmeldaanvraag"}
+            if await self._count_failure(account, now):
+                failed["locked_until"] = account.locked_until.isoformat()
+            await self.audit.record(
+                "vault.login",
+                actor,
+                outcome="failure",
+                target_type="vault",
+                target_id=account.user_id,
+                details=failed,
+            )
+            await self.db.commit()
+            raise invalid
+        if not user.is_active:
+            await self.audit.record(
+                "vault.login",
+                actor,
+                outcome="denied",
+                target_type="vault",
+                target_id=account.user_id,
+                details={**details, "reason": "gebruiker gedeactiveerd"},
+            )
+            await self.db.commit()
+            raise IdentityError("invalid_grant", "Je VaultX-account is gedeactiveerd.", "user_disabled")
+
+        device = await self.devices.by_identifier(account.user_id, device_identifier)
+        remember_token: str | None = None
+        extra: dict[str, Any] = {"via": "ander toestel", "request": str(row.id)}
+        if account.two_factor_enabled:
+            two_factor_method, remember_token = await self._second_step(
+                account, actor, device, two_factor, device_type, now
+            )
+            extra["two_factor"] = two_factor_method
+        row.authentication_date = now
+        return await self._issue(
+            account,
+            user,
+            actor,
+            device,
+            client_id=client_id,
+            device_identifier=device_identifier,
+            device_name=device_name,
+            device_type=device_type,
+            now=now,
+            remember_token=remember_token,
+            extra=extra,
+            login_via=LOGIN_VIA,
+        )
+
     async def refresh_grant(self, refresh_token: str, client_id: str) -> TokenGrant:
         invalid = IdentityError("invalid_grant", "Je sessie is verlopen. Log opnieuw in.", "invalid_grant")
         device = await self.devices.by_refresh_hash(hash_token(refresh_token))

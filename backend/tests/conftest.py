@@ -16,7 +16,13 @@ import httpx
 import pytest
 import pytest_asyncio
 
-from app.services.login_attempts import IDENTITY_IP, LDAP_TEST, PRELOGIN_IP
+from app.services.login_attempts import (
+    AUTH_REQUEST_IP,
+    AUTH_RESPONSE_IP,
+    IDENTITY_IP,
+    LDAP_TEST,
+    PRELOGIN_IP,
+)
 from tests.fake_authentik import TOKEN as AUTHENTIK_TOKEN
 from tests.fake_authentik import FakeAuthentik
 from tests.fake_ldap import FakeLdap
@@ -261,6 +267,8 @@ async def app(fake_npm: FakeNPM, fake_authentik: FakeAuthentik, fake_ldap: FakeL
     LDAP_TEST.reset()
     IDENTITY_IP.reset()
     PRELOGIN_IP.reset()
+    AUTH_REQUEST_IP.reset()
+    AUTH_RESPONSE_IP.reset()
     yield application
     await application.state.oidc.aclose()
 

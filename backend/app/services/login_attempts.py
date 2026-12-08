@@ -99,3 +99,13 @@ IDENTITY_IP_WINDOW = 15 * 60
 PRELOGIN_IP = Attempts()
 PRELOGIN_IP_LIMIT = 60
 PRELOGIN_IP_WINDOW = 60
+
+# Inloggen met apparaat (backlog 194): aanvragen zonder token, per IP. Opnieuw versturen in de app is
+# een nieuwe aanvraag; 10 per kwartier laat dat ruim toe.
+AUTH_REQUEST_IP = Attempts()
+AUTH_REQUEST_IP_LIMIT = 10
+AUTH_REQUEST_IP_WINDOW = 15 * 60
+# Het antwoord opvragen: de gsm-apps vragen elke 4 seconden, 15 minuten lang.
+AUTH_RESPONSE_IP = Attempts()
+AUTH_RESPONSE_IP_LIMIT = 120
+AUTH_RESPONSE_IP_WINDOW = 60

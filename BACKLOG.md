@@ -36,7 +36,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 193. [x] (#317) **Links: RSS-feeds volgen** (plugin `links-rss`, standaard uit), zoals Linkwarden: per collectie een of
      meer feeds; VaultX haalt ze elk uur op met dezelfde beveiligde fetch als het archiveren, voegt nieuwe
      items toe als link met tag `rss` en archiveert ze zoals een gewone link.
-194. [ ] **Inloggen met apparaat, de server** (plugin `inloggen-met-apparaat`, standaard uit), zoals Bitwarden en
+194. [x] (#318) **Inloggen met apparaat, de server** (plugin `inloggen-met-apparaat`, standaard uit), zoals Bitwarden en
      Vaultwarden: een nieuw toestel vraagt aanmelden aan, een toestel waar je al aangemeld bent keurt goed, en
      de user key gaat versleuteld voor de publieke sleutel van het nieuwe toestel. `/api/auth-requests`,
      aanmelden met `authRequest`, het echte antwoord op `knowndevice`, meldingen naar je andere toestellen,

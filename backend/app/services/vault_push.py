@@ -62,11 +62,21 @@ class PushType(IntEnum):
     SYNC_SEND_CREATE = 12
     SYNC_SEND_UPDATE = 13
     SYNC_SEND_DELETE = 14
+    # Inloggen met apparaat (plugin inloggen-met-apparaat, backlog 194): een nieuwe aanvraag voor de
+    # andere toestellen, en het antwoord (ook naar de anonieme hub van het toestel dat aanvroeg).
+    AUTH_REQUEST = 15
+    AUTH_REQUEST_RESPONSE = 16
 
 
 CIPHER_TYPES = {PushType.SYNC_CIPHER_UPDATE, PushType.SYNC_CIPHER_CREATE, PushType.SYNC_LOGIN_DELETE}
 FOLDER_TYPES = {PushType.SYNC_FOLDER_DELETE, PushType.SYNC_FOLDER_CREATE, PushType.SYNC_FOLDER_UPDATE}
 SEND_TYPES = {PushType.SYNC_SEND_CREATE, PushType.SYNC_SEND_UPDATE, PushType.SYNC_SEND_DELETE}
+AUTH_TYPES = {PushType.AUTH_REQUEST, PushType.AUTH_REQUEST_RESPONSE}
+# Zo heet de methode op de anonieme hub bij Bitwarden (met die tikfout; de apps luisteren erop).
+ANONYMOUS_TARGET = "AuthRequestResponseRecieved"
+# De anonieme hub vraagt geen token: hoogstens zoveel open verbindingen, en per IP-adres (Vaultwarden: 25).
+MAX_ANONYMOUS = 500
+MAX_ANONYMOUS_PER_IP = 25
 
 
 async def publish(
@@ -179,10 +189,10 @@ class Protocol:
     def close(self) -> bytes | str:
         return self.encode([7, None, False], {"type": 7, "allowReconnect": False})
 
-    def invocation(self, update: dict[str, Any]) -> bytes | str:
+    def invocation(self, update: dict[str, Any], target: str = "ReceiveMessage") -> bytes | str:
         return self.encode(
-            [1, {}, None, "ReceiveMessage", [update]],
-            {"type": 1, "target": "ReceiveMessage", "arguments": [update]},
+            [1, {}, None, target, [update]],
+            {"type": 1, "target": target, "arguments": [update]},
         )
 
     def is_close(self, data: bytes | str) -> bool:
@@ -229,6 +239,8 @@ def update_json(msg: dict[str, Any]) -> dict[str, Any]:
         }
     elif type_ in FOLDER_TYPES or type_ in SEND_TYPES:
         payload = {"Id": msg["i"], "UserId": msg["u"], "RevisionDate": when}
+    elif type_ in AUTH_TYPES:
+        payload = {"Id": msg["i"], "UserId": msg["u"]}
     else:
         payload = {"UserId": msg["u"], "Date": when}
     return {"ContextId": msg["c"], "Type": int(type_), "Payload": payload}
@@ -280,6 +292,9 @@ class NotificationHub:
             make_url(database_url).set(drivername="postgresql").render_as_string(hide_password=False)
         )
         self._conns: dict[UUID, list[Connection]] = {}
+        # Anonieme hub (inloggen met apparaat): per aanvraag-id de toestellen die op het antwoord wachten.
+        self._anon: dict[str, list[Connection]] = {}
+        self._anon_ips: dict[str, int] = {}
         self._task: asyncio.Task[None] | None = None
         self.listening = asyncio.Event()
 
@@ -297,7 +312,7 @@ class NotificationHub:
             with contextlib.suppress(asyncio.CancelledError):
                 await self._task
             self._task = None
-        for conns in list(self._conns.values()):
+        for conns in [*self._conns.values(), *self._anon.values()]:
             for conn in conns:
                 conn.offer(None)
 
@@ -314,6 +329,36 @@ class NotificationHub:
         if not conns:
             self._conns.pop(conn.user_id, None)
 
+    @property
+    def anonymous_count(self) -> int:
+        return sum(self._anon_ips.values())
+
+    def reserve_anonymous(self, ip: str | None) -> bool:
+        """Een plaats op de anonieme hub voor dit IP-adres; False als er te veel open staan."""
+        key = ip or "?"
+        if self.anonymous_count >= MAX_ANONYMOUS or self._anon_ips.get(key, 0) >= MAX_ANONYMOUS_PER_IP:
+            return False
+        self._anon_ips[key] = self._anon_ips.get(key, 0) + 1
+        return True
+
+    def release_anonymous(self, ip: str | None) -> None:
+        key = ip or "?"
+        left = self._anon_ips.get(key, 0) - 1
+        if left > 0:
+            self._anon_ips[key] = left
+        else:
+            self._anon_ips.pop(key, None)
+
+    def add_anonymous(self, request_id: str, conn: Connection) -> None:
+        self._anon.setdefault(request_id, []).append(conn)
+
+    def remove_anonymous(self, request_id: str, conn: Connection) -> None:
+        conns = self._anon.get(request_id, [])
+        if conn in conns:
+            conns.remove(conn)
+        if not conns:
+            self._anon.pop(request_id, None)
+
     def dispatch(self, raw: str) -> None:
         try:
             msg = json.loads(raw)
@@ -329,6 +374,10 @@ class NotificationHub:
             conn.offer(conn.protocol.invocation(update))
             if update["Type"] == PushType.LOG_OUT:
                 conn.offer(None)
+        if update["Type"] == PushType.AUTH_REQUEST_RESPONSE and msg.get("i"):
+            # Het toestel dat aanvroeg, wacht op de anonieme hub (zonder token) op het antwoord.
+            for conn in list(self._anon.get(str(msg["i"]), [])):
+                conn.offer(conn.protocol.invocation(update, ANONYMOUS_TARGET))
 
     def _resync_all(self) -> None:
         """Na een onderbroken LISTEN kunnen meldingen gemist zijn: laat elke app syncen."""

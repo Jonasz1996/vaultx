@@ -65,7 +65,8 @@ async def test_push_token_is_accepted_and_known_device_is_always_no(make_client)
     r = await c.get("/api/notifications", params={"pageSize": 50}, headers=h)
     assert r.status_code == 200 and r.json()["data"] == [] and r.json()["object"] == "list"
 
-    # Een bekend toestel: toch "nee", zodat de apps *Inloggen met apparaat* niet tonen.
+    # Een bekend toestel: zonder de plugin inloggen-met-apparaat toch "nee", zodat de apps die knop
+    # niet tonen.
     email = base64.urlsafe_b64encode(account.email.encode()).decode().rstrip("=")
     r = await c.get(
         "/api/devices/knowndevice", headers={"X-Request-Email": email, "X-Device-Identifier": "dev-9"}
