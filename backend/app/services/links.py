@@ -21,6 +21,8 @@ from app.services.audit import AuditService
 from app.services.principal import Actor, Principal
 
 ARCHIVE_KINDS = ("screenshot", "pdf", "readable", "page", "preview")
+# Zoveel links geeft de snelkiezer (Ctrl+O) hoogstens mee; daarboven de nieuwste.
+QUICK_MAX = 5000
 
 
 class LinksService:
@@ -167,6 +169,10 @@ class LinksService:
 
     async def get(self, p: Principal, link_id: UUID) -> Link:
         return await self._link(p, link_id)
+
+    async def quick(self, p: Principal) -> tuple[list[dict[str, Any]], bool]:
+        """Alle links compact voor de snelkiezer (Ctrl+O, backlog 170); hoogstens QUICK_MAX."""
+        return await self.links.quick(p.user.id, QUICK_MAX)
 
     async def create(self, p: Principal, data: LinkIn) -> Link:
         if data.collection_id is not None:

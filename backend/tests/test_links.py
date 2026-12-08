@@ -451,3 +451,52 @@ async def test_malformed_import_is_a_clear_error(make_client):
     r = await c.post_json("/api/v1/links/import", {"format": "linkwarden", "data": bad})
     assert r.status_code == 422
     assert "verwachte vorm" in r.json()["detail"]
+
+
+async def test_quick_links_for_the_picker(make_client, monkeypatch):
+    """Backlog 170: Ctrl+O op de pagina Links haalt één compacte lijst (titel, adres, tags), enkel van
+    jezelf, de nieuwste eerst, in een vast aantal SQL-opdrachten."""
+    from app.services import links as links_service
+    from tests.test_sync_queries import get as counted
+
+    other = await make_client()
+    await other.login("mia")
+    await _link(other, "https://mia.example/", name="Van Mia", tags=["prive"])
+    c = await make_client()
+    await c.login("jonas")
+    col = await _col(c, "Homelab")
+    grafana = await _link(
+        c,
+        "https://grafana.com/docs/",
+        name="Grafana docs",
+        description="Dashboards voor Prometheus",
+        collection_id=col["id"],
+        tags=["monitoring", "Docs"],
+        pinned=True,
+    )
+    seen_one, body = await counted(c, "/api/v1/links/quick")
+    assert body == {
+        "items": [
+            {
+                "id": grafana["id"],
+                "name": "Grafana docs",
+                "url": "https://grafana.com/docs/",
+                "tags": ["Docs", "monitoring"],
+                "collection_id": col["id"],
+                "pinned": True,
+            }
+        ],
+        "truncated": False,
+    }
+    for i in range(6):
+        await _link(c, f"https://app{i}.lan/", name=f"App {i}", tags=[f"t{i}", "lan"])
+    seen_many, body = await counted(c, "/api/v1/links/quick")
+    assert len(seen_many) == len(seen_one), (seen_one, seen_many)
+    assert [i["name"] for i in body["items"]][:2] == ["App 5", "App 4"]  # nieuwste eerst
+    assert body["items"][0]["tags"] == ["lan", "t5"] and len(body["items"]) == 7
+    assert "Van Mia" not in {i["name"] for i in body["items"]}
+
+    monkeypatch.setattr(links_service, "QUICK_MAX", 3)
+    body = (await c.get("/api/v1/links/quick")).json()
+    assert body["truncated"] is True and [i["name"] for i in body["items"]] == ["App 5", "App 4", "App 3"]
+    assert (await (await make_client()).get("/api/v1/links/quick")).status_code == 401

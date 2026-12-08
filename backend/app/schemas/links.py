@@ -143,6 +143,23 @@ class LinkPage(BaseModel):
     offset: int
 
 
+class QuickLink(BaseModel):
+    """Wat de snelkiezer (Ctrl+O) van een link nodig heeft: geen beschrijving, tekst of archieven."""
+
+    id: UUID
+    name: str
+    url: str
+    tags: list[str]
+    collection_id: UUID | None
+    pinned: bool
+
+
+class QuickLinks(BaseModel):
+    items: list[QuickLink]
+    # Meer links dan QUICK_MAX: enkel de nieuwste staan erin.
+    truncated: bool
+
+
 LinkSort = Literal["newest", "oldest", "name", "name_desc"]
 
 

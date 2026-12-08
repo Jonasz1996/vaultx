@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -287,6 +288,36 @@ def main() -> None:
             dialog.locator("li", has_text="#docs").get_by_role("button", name="Hernoemen").click()
             expect(dialog.locator("li", has_text="#backup")).to_contain_text("2 links")
             dialog.get_by_role("button", name="Sluiten").click()
+
+            step("Ctrl+O: link openen op titel, adres of tag, recent bovenaan (backlog 170)")
+            # Het nieuwe tabblad gaat niet echt naar buiten.
+            ctx.route(re.compile(r"^https://grafana\.com/"), lambda r: r.fulfill(status=200, body="docs", content_type="text/html"))
+            side.get_by_placeholder("Zoeken in links").click()
+            page.keyboard.press("Control+o")  # ook vanuit het zoekveld
+            box = page.get_by_role("combobox", name="Link zoeken op titel, adres of tag")
+            expect(box).to_be_focused()
+            options = page.get_by_role("listbox", name="Links", exact=True).get_by_role("option")
+            expect(options).to_have_count(5)
+            box.fill("#backup")  # enkel tags (docs werd hierboven backup)
+            expect(options).to_have_count(2)
+            box.fill("grafana.com")  # adres
+            expect(options).to_have_count(1)
+            expect(options.first).to_contain_text("Grafana documentatie")
+            expect(options.first).to_contain_text("grafana.com · Monitoring · #backup #monitoring")
+            shot(page, "06-snelkiezer", page.locator("dialog[open]"))
+            with ctx.expect_page() as opened:
+                page.keyboard.press("Enter")
+            tab = opened.value
+            tab.wait_for_load_state()
+            assert tab.url == "https://grafana.com/docs", tab.url
+            tab.close()
+            expect(box).to_be_hidden()
+            page.keyboard.press("Control+o")
+            expect(options.first).to_contain_text("Grafana documentatie")  # recent bovenaan
+            expect(options.first).to_contain_text("recent geopend")
+            page.keyboard.press("Escape")
+            expect(box).to_be_hidden()
+            assert "Grafana" not in page.evaluate("localStorage.getItem('vaultx.links.recent')")  # enkel id's
 
             assert not errors, errors
             browser.close()
