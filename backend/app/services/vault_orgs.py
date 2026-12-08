@@ -42,7 +42,7 @@ from app.models import (
 from app.models.membership import OrgRole
 from app.repositories import MembershipRepository
 from app.services.audit import AuditService
-from app.services.principal import Principal
+from app.services.principal import Actor, Principal
 from app.services.vault_push import PushType, publish
 
 # Bitwarden OrganizationUserType en -Status.
@@ -218,6 +218,41 @@ async def touch_members(db: AsyncSession, org_id: UUID, *, push: bool = True) ->
     if push:
         for uid in users:
             await publish(db, uid, PushType.SYNC_VAULT)
+
+
+async def forget_member(db: AsyncSession, org_id: UUID, user_id: UUID, actor: Actor) -> bool:
+    """Een beheerder haalde iemand uit de organisatie (backlog 156, zoals Bitwarden): zijn bewaarde
+    organisatiesleutel en zijn eigen toegang tot collecties verdwijnen. Komt hij terug, dan moet een
+    beheerder hem opnieuw bevestigen. Zijn apps synchroniseren meteen, zodat de gedeelde kluis ook
+    uit hun cache gaat.
+
+    Een groepssync uit Authentik roept dit niet op: dan blijft de sleutel staan, anders moet na elke
+    hapering bij het inloggen iedereen opnieuw bevestigd worden. Werkt ook als de plugin uit staat,
+    zodat ze later aanzetten niemand zonder bevestiging terugbrengt. Geeft True als er een sleutel was.
+    """
+    await db.execute(
+        delete(VaultCollectionAccess).where(
+            VaultCollectionAccess.user_id == user_id,
+            VaultCollectionAccess.collection_id.in_(
+                select(VaultCollection.id).where(VaultCollection.organization_id == org_id)
+            ),
+        )
+    )
+    key = await db.get(VaultOrgKey, (org_id, user_id))
+    if key is None:
+        return False
+    await db.delete(key)
+    now = datetime.now(UTC)
+    await db.execute(
+        update(VaultAccount)
+        .where(VaultAccount.user_id == user_id, VaultAccount.revision_date < now)
+        .values(revision_date=now)
+    )
+    await publish(db, user_id, PushType.SYNC_VAULT)
+    await AuditService(db).record(
+        "vault.org_key_revoke", actor, organization_id=org_id, target_type="user", target_id=user_id
+    )
+    return True
 
 
 class VaultOrgService:

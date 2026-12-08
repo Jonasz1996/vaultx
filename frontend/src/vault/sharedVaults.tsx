@@ -409,7 +409,8 @@ function OrgPanel({
             if (!e.target_id) return "";
             if (e.target_type === "vault_item") return itemNames.get(e.target_id) ?? "een item dat je niet (meer) ziet";
             if (e.target_type === "collection") return names.data?.[e.target_id] ?? "een verwijderde collectie";
-            if (e.target_type === "user") return memberName(e.target_id);
+            if (e.target_type === "user")
+              return org.members.find((m) => m.user_id === e.target_id)?.name ?? "een vroeger lid";
             return "";
           }}
         />
@@ -535,6 +536,7 @@ function CollectionDialog({
 export const ACTIVITY: Record<string, string> = {
   "vault.org_enable": "zette de gedeelde kluis aan",
   "vault.org_confirm": "bevestigde",
+  "vault.org_key_revoke": "haalde uit de organisatie en trok de sleutel in van",
   "vault.collection_create": "maakte collectie",
   "vault.collection_update": "wijzigde collectie",
   "vault.collection_delete": "verwijderde collectie",

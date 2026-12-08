@@ -95,6 +95,14 @@ describe("describeAudit", () => {
     expect(describeAudit(entry("membership.updated", { from: "member", to: "admin" }))).toBe(
       "Rol van een teamlid wijzigen: Lid → Beheerder",
     );
+    // Backlog 156: uit de organisatie (geen team) neemt ook de sleutel van de gedeelde kluis mee.
+    expect(describeAudit(entry("membership.deleted", { team_id: null, role: "member", vault_key_removed: true }))).toBe(
+      "Lid uit de organisatie verwijderen: sleutel van de gedeelde kluis ingetrokken",
+    );
+    expect(describeAudit(entry("membership.deleted", { team_id: "t1", role: "member" }))).toBe("Lid uit een team verwijderen");
+    expect(describeAudit(entry("membership.created", { team_id: null, role: "admin" }))).toBe(
+      "Lid toevoegen aan de organisatie: Beheerder",
+    );
   });
 
   it("kent NPM beheren en geeft null voor onbekende acties", () => {

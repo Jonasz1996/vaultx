@@ -220,7 +220,15 @@ items naast je persoonlijke kluis.
 
 **Wie erin mag, komt uit Authentik.** Lid van de organisatie ben je via de groep `vaultx:<org>`,
 beheerder via `vaultx:<org>:admin` of `:owner`, lid van een team via `vaultx:<org>/<team>`.
-Haal je iemand uit een groep, dan verdwijnt zijn toegang bij de volgende login.
+Haal je iemand uit een groep, dan verdwijnt zijn toegang bij de volgende login. Zijn bewaarde
+organisatiesleutel blijft dan staan: komt hij terug in de groep, dan heeft hij meteen weer
+toegang, zodat een hapering bij het inloggen niemand opnieuw laat bevestigen.
+
+**Iemand uit de organisatie halen.** Haalt een beheerder een (handmatig toegevoegd) lid uit de
+organisatie in VaultX zelf, dan verdwijnen ook zijn bewaarde organisatiesleutel en de toegang tot
+collecties die hij persoonlijk kreeg, en synchroniseren zijn apps meteen. Komt hij later terug,
+dan moet een beheerder hem opnieuw bevestigen, zoals bij Bitwarden (backlog 156). De activiteit
+van de gedeelde kluis toont wie de sleutel introk.
 
 **Aanzetten (beheerder, eenmalig).** Mijn kluis > Items > ontgrendel de webkluis > in de zijbalk
 bij *Gedeelde kluizen* op **beheren** > *Gedeelde kluis aanzetten*. Je browser maakt de
