@@ -18,6 +18,13 @@ Dit is het eerste deel. Wat er nog komt staat onderaan.
   je een tag; hernoemen naar een bestaande naam voegt beide samen.
 - **Zoeken** in titel, URL, beschrijving, tags en de tekst van gearchiveerde pagina's.
   Meerdere woorden moeten allemaal voorkomen. Sorteren op datum of naam.
+- **Snelkiezer (Ctrl+O, ⌘O op Mac)**, zoals in Notities, de Configs-kluis en de webkluis: typ een
+  stuk van de titel (letters in volgorde volstaan), het adres of een tag en druk Enter; de link gaat
+  open in een nieuw tabblad. `#tag` zoekt enkel in tags. Zonder zoekterm staan de recent geopende
+  links bovenaan (per toestel, ook wat je in de lijst aanklikte), dan de vastgepinde, dan de
+  nieuwste. De browser bewaart enkel de id's van de laatste 30, nooit titels of adressen. Enkel
+  gewone adressen (http, https, ftp, mailto) gaan open. Met meer dan 5000 links kiest de snelkiezer
+  uit de nieuwste 5000; de zoekbalk zoekt in alles.
 - **Archieven** uit Linkwarden: screenshot (in een venster), leesbare versie (gesaneerd,
   zonder scripts of afbeeldingen van buitenaf), pdf en volledige pagina (in een nieuw
   tabblad). De volledige pagina komt met `Content-Security-Policy: sandbox` en laadt
@@ -123,4 +130,5 @@ Alles onder `/api/v1/links` (sessie of Authentik-token, zoals de rest van de API
 `PATCH/DELETE /tags/{id}`, `GET /` (zoeken: `q`, `collection_id`, `unsorted`, `tag`,
 `pinned`, `sort`, `limit`, `offset`), `POST /`, `GET/PATCH/DELETE /{id}`,
 `GET /{id}/archives/{screenshot|pdf|readable|page|preview}`, `POST /import`,
-`GET /export`. Zie `/api/docs`.
+`GET /export`, `GET /quick` (al je links compact voor de snelkiezer: titel, adres, tags,
+collectie, vastgepind). Zie `/api/docs`.

@@ -693,6 +693,22 @@ export interface LinkPage {
   offset: number;
 }
 
+/** GET /api/v1/links/quick: wat de snelkiezer (Ctrl+O) van een link nodig heeft (backlog 170). */
+export interface QuickLink {
+  id: string;
+  name: string;
+  url: string;
+  tags: string[];
+  collection_id: string | null;
+  pinned: boolean;
+}
+
+export interface QuickLinks {
+  items: QuickLink[];
+  /** Meer links dan de server meegeeft: enkel de nieuwste staan erin. */
+  truncated: boolean;
+}
+
 export interface LinkImportResult {
   collections_created: number;
   links_created: number;

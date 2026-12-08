@@ -83,7 +83,7 @@ Alle handleidingen: [docs/README.md](docs/README.md). Nieuw? Begin met
 
 **Links (zoals Linkwarden)**
 
-- "Links" in het menu: bladwijzers met titel, beschrijving en tags, in geneste collecties met een kleur, vastpinnen, zoeken (ook in de tekst van gearchiveerde pagina's) en filteren op collectie of tag, tags hernoemen en samenvoegen, export als JSON
+- "Links" in het menu: bladwijzers met titel, beschrijving en tags, in geneste collecties met een kleur, vastpinnen, zoeken (ook in de tekst van gearchiveerde pagina's) en filteren op collectie of tag, snelkiezer Ctrl+O, tags hernoemen en samenvoegen, export als JSON
 - Importeren uit de Linkwarden-export (JSON) en uit de bladwijzers van Edge, Chrome of Firefox (HTML), of rechtstreeks uit een Linkwarden-database met `python -m app.cli import-linkwarden`, inclusief de screenshots, pdf's, leesbare versies en volledige pagina's die Linkwarden al had gemaakt. Opnieuw importeren vult aan zonder dubbels
 - Getest in Chromium (ook in CI). Zie [docs/links.md](docs/links.md)
 

@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import DOMPurify from "dompurify";
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router";
 import { api } from "../api/client";
 import type {
@@ -10,9 +10,13 @@ import type {
   LinkItem,
   LinkPage,
   LinkTag,
+  QuickLink,
+  QuickLinks,
 } from "../api/types";
 import { Badge, Empty, ErrorBox, Loading, Modal } from "../components/ui";
 import { formatDate } from "../format";
+import { LinkSwitcher } from "../links/linkSwitcher";
+import { openableUrl, recentLinks } from "../links/quickOpen";
 
 const LIMIT = 50;
 const COLORS = ["#0ea5e9", "#22c55e", "#eab308", "#f97316", "#ef4444", "#a855f7", "#64748b"];
@@ -90,6 +94,37 @@ export function LinksPage() {
   const [managingTags, setManagingTags] = useState(false);
   const [reading, setReading] = useState<LinkItem | null>(null);
   const [shot, setShot] = useState<LinkItem | null>(null);
+  // Snelkiezer (Ctrl+O, backlog 170): de compacte lijst pas ophalen als hij opengaat.
+  const [switcherOpen, setSwitcherOpen] = useState(false);
+  const [recent, setRecent] = useState<string[]>(() => recentLinks.load());
+  const quick = useQuery({
+    queryKey: ["links", "quick"],
+    queryFn: () => api.get<QuickLinks>("/api/v1/links/quick"),
+    enabled: switcherOpen,
+    staleTime: 60_000,
+  });
+  const markOpened = (id: string) => setRecent((r) => recentLinks.push(id, r));
+  const openLink = (link: QuickLink) => {
+    const url = openableUrl(link.url);
+    if (!url) return;
+    window.open(url, "_blank", "noopener,noreferrer");
+    markOpened(link.id);
+  };
+  const dialogOpen =
+    editing !== null || editingCol !== null || importing || managingTags || reading !== null || shot !== null;
+  const onKey = useRef<(e: KeyboardEvent) => void>(() => {});
+  onKey.current = (e: KeyboardEvent) => {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== "o") return;
+    if (switcherOpen) e.preventDefault(); // niet het bestandsvenster van de browser
+    if (switcherOpen || dialogOpen) return;
+    e.preventDefault();
+    setSwitcherOpen(true);
+  };
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => onKey.current(e);
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, []);
 
   const collections = useQuery({
     queryKey: ["links", "collections"],
@@ -157,7 +192,13 @@ export function LinksPage() {
   return (
     <div className="links-app">
       <aside className="notes-side" aria-label="Lijsten en filters">
-        <input className="search notes-search" placeholder="Zoeken in links" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input
+          className="search notes-search"
+          placeholder="Zoeken in links"
+          title="Ctrl+O (⌘O): link openen op titel, adres of tag"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+        />
         <div className="notes-side-actions">
           <button className="btn btn-primary" onClick={() => setEditing("new")}>
             Link toevoegen
@@ -303,7 +344,14 @@ export function LinksPage() {
                       onError={(e) => (e.currentTarget.style.visibility = "hidden")}
                     />
                     <div className="link-body">
-                      <a className="link-title" href={l.url} target="_blank" rel="noreferrer noopener">
+                      <a
+                        className="link-title"
+                        href={l.url}
+                        target="_blank"
+                        rel="noreferrer noopener"
+                        onClick={() => markOpened(l.id)}
+                        onAuxClick={(e) => e.button === 1 && markOpened(l.id)}
+                      >
                         {l.name || l.url}
                       </a>
                       <div className="muted small truncate-line">
@@ -421,6 +469,16 @@ export function LinksPage() {
           />
         )}
       </Modal>
+      <LinkSwitcher
+        open={switcherOpen}
+        links={quick.data?.items ?? []}
+        loading={quick.isLoading}
+        truncated={quick.data?.truncated ?? false}
+        collections={cols}
+        recent={recent}
+        onOpen={openLink}
+        onClose={() => setSwitcherOpen(false)}
+      />
       <Modal title="Links importeren" open={importing} onClose={() => setImporting(false)} wide>
         <ImportForm onImported={refresh} />
       </Modal>

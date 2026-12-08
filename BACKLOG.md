@@ -30,7 +30,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
      archiveren verbergt het enkel voor jou (`archivedDate` per gebruiker in de sync). Nu geeft het een
      melding en verandert niets (#279).
 169. [x] **Webkluis: `t` kopieert de TOTP-code** (#289) van het geselecteerde item, zoals `u` en `p`.
-170. [ ] **Links: Ctrl+O** opent een link op titel, adres of tag, met de recent geopende bovenaan (gedeelde
+170. [x] **Links: Ctrl+O** (#290) opent een link op titel, adres of tag, met de recent geopende bovenaan (gedeelde
      snelkiezer, enkel id's in localStorage), zoals in Notities, de Configs-kluis en de webkluis.
 171. [ ] **SQL-telling ook voor Links, Notities en de Configs-kluis**: de lijsten die de webapp ophaalt,
      mogen niet meegroeien met het aantal links, notities, bestanden of versies (zoals #281 voor de kluis).

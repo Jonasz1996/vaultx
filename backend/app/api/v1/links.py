@@ -17,6 +17,8 @@ from app.schemas.links import (
     LinkPage,
     LinkSort,
     LinkUpdate,
+    QuickLink,
+    QuickLinks,
     TagOut,
     TagRename,
 )
@@ -128,6 +130,14 @@ async def export_links(p: CurrentPrincipal, db: DbSession) -> Response:
         media_type="application/json",
         headers={"Content-Disposition": 'attachment; filename="vaultx-links.json"'},
     )
+
+
+@router.get("/quick", response_model=QuickLinks, summary="Alle links compact, voor de snelkiezer (Ctrl+O)")
+async def quick_links(p: CurrentPrincipal, db: DbSession) -> QuickLinks:
+    """Titel, adres, tags, collectie en vastgepind van al je links (de nieuwste QUICK_MAX), zodat de
+    snelkiezer meteen zoekt terwijl je typt. Geen beschrijving, tekst of archieven."""
+    items, truncated = await LinksService(db).quick(p)
+    return QuickLinks(items=[QuickLink(**i) for i in items], truncated=truncated)
 
 
 @router.get("", response_model=LinkPage, summary="Links zoeken en filteren")
