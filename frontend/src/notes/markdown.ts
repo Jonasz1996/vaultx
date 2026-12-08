@@ -9,7 +9,7 @@ import markedFootnote from "marked-footnote";
 import type { DiagramResolver } from "./diagrams";
 import { loadedExtras, loadExtras } from "./extras";
 import type { DvResult, DvValue } from "./dataview";
-import type { QueryResult, Task } from "./tasks";
+import { taskRef, type QueryResult, type Task } from "./tasks";
 import {
   appLinkName,
   BLOCK_ID_RE,
@@ -177,7 +177,7 @@ function tasksHtml(r: QueryResult): string {
       t.done ? `✅ ${t.done}` : "",
     ].filter(Boolean);
     return (
-      `<li class="task-item${done ? " task-done" : ""}"><input type="checkbox" aria-label="Taak afvinken" data-task-ref="${esc(t.noteId)}:${t.line}"${done ? " checked" : ""}> ` +
+      `<li class="task-item${done ? " task-done" : ""}"><input type="checkbox" aria-label="Taak afvinken" data-task-ref="${esc(taskRef(t))}"${done ? " checked" : ""}> ` +
       `<span class="task-desc">${esc(t.description)}</span>` +
       (meta.length ? ` <span class="task-meta">${meta.join(" ")}</span>` : "") +
       ` <a class="wikilink task-source" data-note="${esc(t.noteId)}">${esc(t.noteTitle)}</a></li>`
@@ -204,7 +204,7 @@ function dvCell(v: DvValue, ctx: RenderContext): string {
   return esc(s);
 }
 
-/** Resultaat van een ```dataview-blok (alleen lezen). */
+/** Resultaat van een ```dataview-blok; taken van `TASK` vink je hier af, in de notitie waar ze staan. */
 function dataviewHtml(r: DvResult, ctx: RenderContext): string {
   if (r.error) return `<div class="dataview"><div class="small task-error">Dataview: ${esc(r.error)}</div></div>`;
   const link = (id: string, title: string) => `<a class="wikilink" data-note="${esc(id)}">${esc(title)}</a>`;
@@ -215,7 +215,7 @@ function dataviewHtml(r: DvResult, ctx: RenderContext): string {
       const done = t.status === "done" || t.status === "cancelled";
       const due = t.due ? ` <span class="small muted">📅 ${esc(t.due)}</span>` : "";
       const cls = t.status === "cancelled" ? " task-cancelled" : "";
-      return `<li class="task-list-item${cls}"><input type="checkbox" disabled${done ? " checked" : ""} aria-label="Taak (alleen lezen)"> ${esc(t.description)}${due}</li>`;
+      return `<li class="task-list-item${cls}"><input type="checkbox" aria-label="Taak afvinken" data-task-ref="${esc(taskRef(t))}"${done ? " checked" : ""}> ${esc(t.description)}${due}</li>`;
     };
     const body = groups
       .map((g) => `<div class="dv-task-note">${link(g.note.id, g.note.title)}<ul class="contains-task-list">${g.tasks.map(item).join("")}</ul></div>`)

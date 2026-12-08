@@ -17,6 +17,8 @@ export interface Task {
   folder: string;
   /** Regelnummer in de volledige body (inclusief frontmatter), vanaf 0. */
   line: number;
+  /** Vingerafdruk van de ruwe regel: een vinkje buiten de notitie raakt alleen precies deze taak. */
+  key: string;
   status: TaskStatus;
   /** Beschrijving zonder datums, prioriteit en herhaling (tags blijven staan, zoals in Tasks). */
   description: string;
@@ -75,13 +77,13 @@ export function parseTasks(note: TaskNote): Task[] {
     const m = LINE_RE.exec(raw);
     if (!m) return;
     const t = parseLine(m[4].replace(/️/g, ""));
-    out.push({ noteId: note.id, noteTitle: note.title, folder: note.folder, line: i, status: STATUS[m[2]], ...t });
+    out.push({ noteId: note.id, noteTitle: note.title, folder: note.folder, line: i, key: lineKey(raw), status: STATUS[m[2]], ...t });
   });
   return out;
 }
 
 function parseLine(text: string) {
-  const t: Omit<Task, "noteId" | "noteTitle" | "folder" | "line" | "status"> = {
+  const t: Omit<Task, "noteId" | "noteTitle" | "folder" | "line" | "key" | "status"> = {
     description: text,
     priority: 3,
     tags: [],
@@ -104,6 +106,43 @@ function parseLine(text: string) {
 
 export function allTasks(notes: TaskNote[]): Task[] {
   return notes.flatMap(parseTasks);
+}
+
+/** Korte vingerafdruk (FNV-1a, 32 bit) van een taakregel. */
+export function lineKey(raw: string): string {
+  let h = 2166136261;
+  for (let i = 0; i < raw.length; i++) h = Math.imul(h ^ raw.charCodeAt(i), 16777619);
+  return (h >>> 0).toString(36);
+}
+
+/**
+ * Verwijzing naar een taak voor een vinkje buiten de notitie zelf (```tasks, Dataview `TASK`):
+ * notitie, regel en vingerafdruk van die regel.
+ */
+export function taskRef(t: Pick<Task, "noteId" | "line" | "key">): string {
+  return `${t.noteId}:${t.line}:${t.key}`;
+}
+
+export function parseTaskRef(ref: string): { noteId: string; line: number; key: string } | null {
+  const m = /^(.+):(\d+):([0-9a-z]+)$/.exec(ref);
+  return m ? { noteId: m[1], line: Number(m[2]), key: m[3] } : null;
+}
+
+/**
+ * Waar de taak nu staat: op `line` als die regel nog dezelfde is, anders de dichtstbijzijnde
+ * taakregel met precies dezelfde tekst (er kwamen intussen regels bij of af). -1 als de taak er
+ * zo niet meer staat; dan vinkt VaultX niets af in plaats van een andere regel te raken.
+ */
+export function locateTask(body: string, line: number, key: string): number {
+  const lines = body.split("\n");
+  const masked = maskCode(body).split("\n");
+  const fits = (i: number) => LINE_RE.test(masked[i] ?? "") && lineKey(lines[i]) === key;
+  if (fits(line)) return line;
+  let best = -1;
+  for (let i = 0; i < lines.length; i++) {
+    if (fits(i) && (best < 0 || Math.abs(i - line) < Math.abs(best - line))) best = i;
+  }
+  return best;
 }
 
 // ------------------------------------------------------------------ datums

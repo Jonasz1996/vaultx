@@ -382,10 +382,29 @@ def main() -> None:
             editor.fill(
                 editor.input_value()
                 + '\n\n```dataview\nTABLE file.folder AS "Map"\nSORT file.name\nLIMIT 3\n```\n'
+                + "\n```dataview\nTASK WHERE !completed and !due\nSORT text\n```\n"
             )
             saved(page)
             expect(preview.locator(".dataview table tbody tr")).to_have_count(3, timeout=10_000)
+            dv_task = preview.locator(".dataview .dv-task-note li")
+            # Gegroepeerd per notitie, in de volgorde van SORT text.
+            expect(dv_task).to_have_text(["back-up testen", "restore proberen", "melk"])
             a11y_check(page, "notities (opmaak + dataview)")
+
+            step("Dataview TASK: afvinken in de weergave raakt de juiste regel in de juiste notitie")
+            # Eerst een regel erbij die nog niet bewaard is: het vinkje volgt het concept.
+            editor.fill("Eerst nog dit.\n" + editor.input_value())
+            dv_task.filter(has_text="restore proberen").locator("input[type=checkbox]").click()
+            expect(dv_task).to_have_text(["back-up testen", "melk"])
+            saved(page)
+            value = editor.input_value()
+            assert value.startswith("Eerst nog dit.\n"), value
+            assert f"- [ ] back-up testen\n- [x] restore proberen ✅ {today.isoformat()}\n" in value, value
+            dv_task.filter(has_text="melk").locator("input[type=checkbox]").click()
+            expect(dv_task).to_have_text(["back-up testen"])
+            shot(page, "08b-dataview-taken")
+            boodschappen = body_of(page, "Boodschappen")
+            assert f"- [x] melk ✅ {today.isoformat()}\n- [x] brood" in boodschappen, boodschappen
 
             step("Versiegeschiedenis")
             open_note(page, "Proxmox herstel")

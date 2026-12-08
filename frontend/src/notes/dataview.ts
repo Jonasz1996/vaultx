@@ -1,11 +1,12 @@
-// Dataview-lite (backlog 62): ```dataview-blokken uit Obsidian alleen-lezen tonen in VaultX.
+// Dataview-lite (backlog 62): ```dataview-blokken uit Obsidian tonen in VaultX.
 // Ondersteund: LIST [veld] en TABLE [WITHOUT ID] veld [AS "naam"], ...; FROM #tag, "map",
 // [[notitie]] (notities die ernaar linken), met and/or en - of ! ervoor; WHERE met = != < > <= >=,
 // contains(veld, "x"), een kaal veld (waar) en and/or; SORT veld [ASC|DESC], ...; LIMIT n.
 // Velden: eigenschappen uit de frontmatter en file.name, file.folder, file.path, file.ctime,
 // file.mtime, file.tags, en inline velden `sleutel:: waarde`. TASK (backlog 101) toont taken per
-// notitie, alleen lezen, met taakvelden completed, status, text, due, scheduled, start, completion,
-// created, priority en tags in WHERE en SORT (andere velden komen van de notitie). DataviewJS niet.
+// notitie (afvinken in de weergave: backlog 111), met taakvelden completed, status, text, due,
+// scheduled, start, completion, created, priority en tags in WHERE en SORT (andere velden komen van
+// de notitie). DataviewJS niet.
 
 import { maskCode, splitFrontmatter, type Note, type NoteIndex } from "./model";
 import { parseTasks, type Task } from "./tasks";
@@ -315,9 +316,17 @@ function inSource(src: string, note: Note, index: NoteIndex): boolean {
   return neg ? !hit : hit;
 }
 
+/**
+ * Tekst van een notitie zoals je ze nu ziet: de open notitie kan een concept hebben dat nog niet
+ * bewaard is. Taken lezen hun regels daaruit, zodat een vinkje in de weergave de juiste regel raakt.
+ */
+export type LiveBody = (note: Note) => string;
+
 /** TASK: alle taken van de gekozen notities, gefilterd per taak, gegroepeerd per notitie. */
-function runTasks(q: Query, notes: Note[], index: NoteIndex): { note: Note; tasks: Task[] }[] {
-  let all = notes.flatMap((note) => parseTasks(note).map((task) => ({ note, task })));
+function runTasks(q: Query, notes: Note[], index: NoteIndex, live?: LiveBody): { note: Note; tasks: Task[] }[] {
+  let all = notes.flatMap((note) =>
+    parseTasks(live ? { ...note, body: live(note) } : note).map((task) => ({ note, task })),
+  );
   if (q.where) all = all.filter(({ note, task }) => evalCond(q.where!, note, index, task));
   const sort = q.sort.length ? q.sort : [{ field: "file.name", desc: false }];
   all = all
@@ -339,7 +348,7 @@ function runTasks(q: Query, notes: Note[], index: NoteIndex): { note: Note; task
   return [...groups.values()];
 }
 
-export function runDataview(source: string, index: NoteIndex): DvResult {
+export function runDataview(source: string, index: NoteIndex, live?: LiveBody): DvResult {
   let q: Query;
   try {
     q = parseQuery(source);
@@ -350,7 +359,7 @@ export function runDataview(source: string, index: NoteIndex): DvResult {
     let notes = index.notes.filter((n) => n.kind !== "canvas");
     if (q.from) notes = notes.filter((n) => inSource(q.from!, n, index));
     if (q.kind === "task")
-      return { kind: "task", withoutId: false, columns: [], rows: [], tasks: runTasks(q, notes, index) };
+      return { kind: "task", withoutId: false, columns: [], rows: [], tasks: runTasks(q, notes, index, live) };
     if (q.where) notes = notes.filter((n) => evalCond(q.where!, n, index));
     const sort = q.sort.length ? q.sort : [{ field: "file.name", desc: false }];
     notes = [...notes].sort((a, b) => {

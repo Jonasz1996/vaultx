@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { parseQuery, runDataview } from "./dataview";
 import { renderBody } from "./markdown";
 import { buildIndex } from "./model";
+import { lineKey, locateTask, parseTaskRef } from "./tasks";
 
 const note = (title: string, folder: string, body: string, updated = "2026-12-01T10:00:00Z") => ({
   v: 1 as const,
@@ -118,9 +119,10 @@ describe("dataview-lite: TASK (backlog 101)", () => {
     expect(texts("TASK WHERE due")).toEqual(["Werk: Backup testen"]);
     expect(texts('TASK WHERE file.folder = "Infra" and !completed LIMIT 1')).toEqual(["Werk: Backup testen"]);
     expect(texts("TASK WHERE !checked SORT text DESC")).toEqual(["Thuis: Lampen", "Werk: Backup testen"]);
+    expect(texts("TASK WHERE !completed and !due")).toEqual(["Thuis: Lampen | Oude taak", "Werk: OPNsense #dringend"]);
   });
 
-  it("rendert alleen lezen, enkel als de plugin aan staat", () => {
+  it("rendert vinkjes die naar de juiste regel in de juiste notitie wijzen (backlog 111)", () => {
     const html = renderBody(idx.notes.find((n) => n.title === "Lijst")!.body, {
       index: idx,
       apps: [],
@@ -130,8 +132,24 @@ describe("dataview-lite: TASK (backlog 101)", () => {
     expect(html).toContain("Backup testen");
     expect(html).toContain("📅 2026-12-10");
     expect(html).toContain("2 taken");
-    expect(html).toMatch(/<input type="checkbox" disabled="" aria-label="Taak \(alleen lezen\)">/);
+    const refs = [...html.matchAll(/<input type="checkbox" aria-label="Taak afvinken" data-task-ref="([^"]+)">/g)].map((m) => m[1]);
+    const werk = idx.byId.get("Werk")!.body.split("\n");
+    expect(refs.map(parseTaskRef)).toEqual([
+      { noteId: "Werk", line: 1, key: lineKey(werk[1]) },
+      { noteId: "Werk", line: 3, key: lineKey(werk[3]) },
+    ]);
+    // Geen in-notitievinkje: die tellen de taken van de notitie zelf.
     expect(html).not.toContain("data-task=");
+    expect(html).not.toContain("disabled");
     expect(html).not.toContain("Lampen");
+  });
+
+  it("leest de open notitie uit het concept, zodat de regels kloppen", () => {
+    const draft = "Nieuwe regel bovenaan\n" + idx.byId.get("Werk")!.body;
+    const live = (n: { id: string; body: string }) => (n.id === "Werk" ? draft : n.body);
+    const [g] = runDataview("TASK FROM #werk WHERE !completed", idx, live).tasks!;
+    expect(g.tasks.map((t) => t.line)).toEqual([2, 4]);
+    const lines = draft.split("\n");
+    expect(g.tasks.every((t) => locateTask(draft, t.line, t.key) === t.line && lineKey(lines[t.line]) === t.key)).toBe(true);
   });
 });
