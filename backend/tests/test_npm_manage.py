@@ -394,8 +394,10 @@ async def test_overview_reports_missing_hardening_and_bulk_fix_uses_update(admin
         "missing": ["ssl_forced", "http2_support", "hsts_enabled"],
         "skip": False,
         "no_cert": False,
+        "forward_auth": False,
     }
-    assert by["proxmox.domain.be"] == {"missing": [], "skip": False, "no_cert": True}
+    # De Advanced-config van Jonas heeft Authentik forward auth.
+    assert by["proxmox.domain.be"] == {"missing": [], "skip": False, "no_cert": True, "forward_auth": True}
     assert by["bewust.domain.be"]["skip"] is True
     flags = {"ssl_forced": True, "http2_support": True, "hsts_enabled": True}
     plan, change = await _do(admin, base, "proxy_host", "update", 1, flags)
@@ -404,3 +406,33 @@ async def test_overview_reports_missing_hardening_and_bulk_fix_uses_update(admin
     assert host["ssl_forced"] and host["http2_support"] and host["hsts_enabled"]
     after = {h["label"]: h["hardening"] for h in (await admin.get(base)).json()["proxy_host"]}
     assert after["grafana.domain.be"]["missing"] == []
+
+
+async def test_block_exploits_on_authentik_host_over_http_warns(admin, fake_npm):
+    """Block Common Exploits aanzetten op een host met Authentik forward auth over http breekt de
+    aanmelding (NPM weigert ?rd=http://...): het voorbeeld waarschuwt, ook vanuit Beveiliging."""
+    _, base = await _setup(admin, fake_npm)
+    fa = "auth_request /outpost.goauthentik.io/auth/nginx;\n"
+    risky = proxy_host(6, ["fa.domain.be"], advanced_config=fa)
+    safe = proxy_host(7, ["fa-tls.domain.be"], advanced_config=fa, certificate_id=5, ssl_forced=True)
+    for h in (risky, safe):
+        h["block_exploits"] = False
+    fake_npm.hosts += [risky, safe]
+    by = {h["label"]: h["hardening"] for h in (await admin.get(base)).json()["proxy_host"]}
+    assert by["fa.domain.be"] == {
+        "missing": ["block_exploits"],
+        "skip": False,
+        "no_cert": True,
+        "forward_auth": True,
+    }
+    body = {"action": "update", "npm_id": 6, "data": {"block_exploits": True}}
+    plan = (await admin.post_json(f"{base}/proxy_host/preview", body)).json()
+    assert "block_exploits_http" in _codes(plan, "warn") and plan["can_apply"], plan
+    body = {"action": "update", "npm_id": 7, "data": {"block_exploits": True}}
+    plan = (await admin.post_json(f"{base}/proxy_host/preview", body)).json()
+    assert "block_exploits_http" not in _codes(plan, "warn"), plan
+    # TLS afdwingen weghalen op een host met Block Common Exploits: dezelfde waarschuwing.
+    safe["block_exploits"] = True
+    body = {"action": "update", "npm_id": 7, "data": {"ssl_forced": False}}
+    plan = (await admin.post_json(f"{base}/proxy_host/preview", body)).json()
+    assert "block_exploits_http" in _codes(plan, "warn"), plan

@@ -29,7 +29,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
-from app.services.npm_detect import DEFAULT_LOCATION_RE
+from app.services.npm_detect import DEFAULT_LOCATION_RE, exploits_block_login
 from app.services.npm_protect import Check, balanced, sanitize_location
 
 Kind = Literal["proxy_host", "redirection_host", "dead_host", "stream", "access_list", "certificate"]
@@ -663,6 +663,14 @@ def _check_proxy(plan: ManagePlan, inv: Inventory, after: dict[str, Any], confir
             "De Advanced-config heeft een eigen 'location /': nginx gebruikt die in plaats van de "
             "location van NPM, dus de access list geldt niet voor '/'. Zet de regels in een custom "
             "location '/' als de access list moet werken.",
+        )
+    if exploits_block_login(after) and not exploits_block_login(plan.before or {}):
+        # Zoals npm_protect (block_exploits_http): NPM weigert dan de aanmeldredirect van Authentik.
+        plan.warn(
+            "block_exploits_http",
+            "'Block Common Exploits' met Authentik forward auth op een host die over http bereikbaar is: "
+            "NPM weigert dan de aanmeldredirect van Authentik (?rd=http://…) met 403 en niemand kan nog "
+            "aanmelden. Dwing eerst TLS af (certificaat en TLS afdwingen), of laat die optie uit.",
         )
     before_locs = {loc.get("path"): loc for loc in plan.before.get("locations") or []}
     paths: set[str] = set()

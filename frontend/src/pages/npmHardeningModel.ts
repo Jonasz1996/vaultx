@@ -7,6 +7,8 @@ export interface HardeningInfo {
   missing: Setting[];
   skip: boolean;
   no_cert: boolean;
+  /** Authentik forward auth op de host: zonder afgedwongen TLS breekt Block Common Exploits de aanmelding. */
+  forward_auth?: boolean;
 }
 
 export const SETTINGS: { key: Setting; label: string; why: string; byDefault: boolean }[] = [
@@ -50,6 +52,8 @@ export interface Candidate {
   label: string;
   missing: Setting[];
   noCert: boolean;
+  /** Authentik forward auth over http: Block Common Exploits zou de aanmelding breken. */
+  loginRisk: boolean;
 }
 
 /** De actieve hosts die iets missen, de hosts die bewust zo staan, en hoeveel er uit staan. */
@@ -65,15 +69,24 @@ export function candidates(rows: HostRow[]): { open: Candidate[]; skipped: strin
     } else if (h.skip) {
       skipped.push(r.label);
     } else {
-      open.push({ id: r.id, label: r.label, missing: [...h.missing], noCert: h.no_cert });
+      open.push({
+        id: r.id,
+        label: r.label,
+        missing: [...h.missing],
+        noCert: h.no_cert,
+        loginRisk: Boolean(h.forward_auth) && h.no_cert,
+      });
     }
   }
   return { open, skipped, disabled };
 }
 
-/** Vooraf aangevinkt: alles wat ontbreekt, behalve HSTS. */
+/** Vooraf aangevinkt: alles wat ontbreekt, behalve HSTS, en behalve Block Common Exploits op een host met
+ * Authentik forward auth die enkel over http kan (NPM weigert dan de aanmeldredirect ?rd=http://…). */
 export function initialChoice(c: Candidate): Setting[] {
-  return SETTINGS.filter((s) => s.byDefault && c.missing.includes(s.key)).map((s) => s.key);
+  return SETTINGS.filter(
+    (s) => s.byDefault && c.missing.includes(s.key) && !(s.key === "block_exploits" && c.loginRisk),
+  ).map((s) => s.key);
 }
 
 export function toggle(choice: Setting[], key: Setting): Setting[] {

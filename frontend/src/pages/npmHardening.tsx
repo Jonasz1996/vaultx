@@ -125,6 +125,12 @@ export function HardeningCard({
                         <Badge title="Zonder certificaat doen TLS afdwingen, HTTP/2 en HSTS niets in NPM.">geen certificaat</Badge>
                       </>
                     )}
+                    {c.loginRisk && (
+                      <div className="small muted">
+                        Authentik forward auth over http: Block Common Exploits zou de aanmelding breken (NPM weigert
+                        de aanmeldredirect). Daarom niet vooraf aangevinkt.
+                      </div>
+                    )}
                   </td>
                   {SETTINGS.map((s) => (
                     <td key={s.key}>
