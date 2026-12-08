@@ -250,3 +250,32 @@ def test_access_token_not_logged(app, caplog):
             "/notifications/hub?access_token=eyJh.geheim.sig",
         )
     assert "geheim" not in caplog.text and "access_token=***" in caplog.text
+
+
+def test_access_log_with_token_keeps_the_uvicorn_format():
+    """Bugfix 8/12: de filter wiste de argumenten, en de AccessFormatter van uvicorn pakt er vijf uit.
+    Elke GET /notifications/hub?access_token=... gaf zo een "Logging error" met TypeError-traceback."""
+    import logging
+
+    from uvicorn.logging import AccessFormatter
+
+    from app.core.logging import _RedactTokenFilter
+
+    path = "/notifications/hub?access_token=eyJh.geheim.sig&id=1"
+    for client in ("", "10.0.0.5:4242"):  # leeg: geen client-adres (bv. een Unix-socket achter nginx)
+        record = logging.LogRecord(
+            "uvicorn.access",
+            logging.INFO,
+            __file__,
+            1,
+            '%s - "%s %s HTTP/%s" %d',
+            (client, "GET", path, "1.1", 404),
+            None,
+        )
+        assert _RedactTokenFilter().filter(record)
+        fmt = AccessFormatter('%(client_addr)s - "%(request_line)s" %(status_code)s', use_colors=False)
+        line = fmt.format(record)
+        assert "geheim" not in line and "access_token=***&id=1" in line and line.endswith("404 Not Found")
+    # Een kant-en-klare boodschap zonder argumenten wordt ook gemaskeerd.
+    record = logging.LogRecord("uvicorn.error", logging.INFO, __file__, 1, f"open {path}", None, None)
+    assert _RedactTokenFilter().filter(record) and "geheim" not in record.getMessage()
