@@ -258,10 +258,18 @@ bij *Gedeelde kluizen* op **beheren** > *Gedeelde kluis aanzetten*. Je browser m
 organisatiesleutel; VaultX krijgt hem enkel versleuteld met de publieke sleutel van elk lid.
 
 **Leden bevestigen.** Een nieuw lid ziet niets tot een beheerder hem bevestigt (knop
-*Bevestigen* in hetzelfde venster). Dat kan pas als het lid zijn kluis heeft geactiveerd. Bij
+*Bevestigen…* in hetzelfde venster). Dat kan pas als het lid zijn kluis heeft geactiveerd. Bij
 bevestigen versleutelt jouw browser de organisatiesleutel voor dat lid. Wachten er leden, dan
 meldt de webkluis dat bovenaan na het ontgrendelen, met één knop om ze allemaal te bevestigen
 (*Synchroniseren* kijkt opnieuw).
+
+**Vingerafdrukzin.** Voor het bevestigen toont de webkluis per lid vijf woorden, zoals Bitwarden.
+Het lid ziet dezelfde woorden in de eigen Bitwarden-app (*Accountbeveiliging* > *Vingerafdrukzin*)
+of in de webkluis bij *Gedeelde kluizen* zolang het op bevestiging wacht. Vergelijk ze samen,
+bijvoorbeeld aan de telefoon, en bevestig enkel als ze overeenkomen. Zo weet je dat de publieke
+sleutel die VaultX gaf echt van dat lid is: wie de server in handen heeft, kan er anders een eigen
+sleutel tussen schuiven en meelezen (backlog 187). Je browser rekent de zin zelf uit, uit de
+sleutel waarvoor hij zo meteen versleutelt; je eigen zin komt uit je eigen private key.
 
 **Collecties en rechten.** Per collectie kies je per team of per persoon: alleen lezen, lezen
 met verborgen wachtwoorden, bewerken of beheren. Beheerders van de organisatie zien altijd
@@ -444,8 +452,10 @@ wachttijd je kluis **bekijken**, of als je dat toestaat **overnemen**. Alles in 
 *Mijn kluis > Items > Noodtoegang…*:
 
 1. **Toegang geven**: e-mailadres van die persoon, wachttijd (1 tot 30 dagen), wat die persoon
-   mag (*bekijken* of *overnemen*) en je master password. Je browser versleutelt je user key met de publieke sleutel van die persoon; de
-   vingerafdruk (5 groepen van 4 tekens) kan je samen vergelijken.
+   mag (*bekijken* of *overnemen*) en je master password. Je browser versleutelt je user key met de publieke sleutel van die persoon.
+   Vergelijk eerst samen de **vingerafdrukzin**: vijf woorden die die persoon ook ziet in de eigen
+   Bitwarden-app (*Accountbeveiliging* > *Vingerafdrukzin*) of hier bij *Noodtoegang* onder *Bij wie
+   mag ik*. Geef enkel toegang als ze overeenkomen (zie *Vingerafdrukzin* bij [Gedeelde kluizen](#gedeelde-kluizen-organisaties-en-collecties)).
 2. **Aanvragen**: de vertrouwde persoon kiest *Toegang aanvragen*. Bovenaan jouw kluis verschijnt
    een melding met *Weigeren* en *Nu goedkeuren*. Doe je niets, dan gaat de aanvraag na de
    wachttijd vanzelf door.

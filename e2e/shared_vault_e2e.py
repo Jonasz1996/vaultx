@@ -30,7 +30,7 @@ sys.path.insert(0, str(ROOT / "e2e"))
 from a11y import check as a11y_check  # noqa: E402
 from notes_e2e import BACKEND, DB, FRONTEND, free_port, step, wait_http  # noqa: E402
 
-from tests.bw_crypto import decrypt, encrypt, new_enrollment, unwrap_with  # noqa: E402
+from tests.bw_crypto import decrypt, encrypt, fingerprint_phrase, new_enrollment, unwrap_with  # noqa: E402
 
 PASSWORD = "gedeelde-kluis-master-password"
 CSRF = {"X-VaultX-CSRF": "1"}
@@ -77,6 +77,10 @@ class Bob:
         r = httpx.get(f"{self.api}/api/sync", headers=self.headers)
         assert r.status_code == 200, r.text
         return r.json()
+
+    def phrase(self) -> str:
+        """Wat de Bitwarden-app van dit lid toont als vingerafdrukzin: eigen id en eigen publieke sleutel."""
+        return fingerprint_phrase(self.sync()["profile"]["id"], self.payload["public_key"])
 
     def org_key(self, sync: dict) -> bytes:
         [org] = sync["profile"]["organizations"]
@@ -186,13 +190,22 @@ def main() -> None:
             page.get_by_role("button", name="Ontgrendelen").click()
             expect(page.get_by_role("button", name="+ Nieuw")).to_be_visible(timeout=30_000)
 
-            step("Gedeelde kluis aanzetten, Bob bevestigen, collectie Servers voor team Ops")
+            step("Gedeelde kluis aanzetten, Bob bevestigen na zijn vingerafdrukzin (backlog 187)")
             page.get_by_role("button", name="beheren").click()
             dialog = page.locator("dialog[open]")
             dialog.get_by_role("button", name="Gedeelde kluis aanzetten").click()
             expect(dialog.get_by_text("Algemeen", exact=True)).to_be_visible(timeout=30_000)
-            dialog.get_by_role("button", name="Bevestigen").click()
+            dialog.get_by_role("button", name="Bob bevestigen").click()
+            confirm = page.locator("dialog[open]").last
+            expect(confirm.get_by_role("heading", name="Bob bevestigen")).to_be_visible()
+            # Dezelfde vijf woorden als in Bobs eigen Bitwarden-app (eigen id, eigen sleutel).
+            expect(confirm.locator(".wv-phrase")).to_have_text(bob.phrase(), timeout=30_000)
+            shot(page, "01a-vingerafdrukzin", confirm)
+            a11y_check(page, "gedeelde kluis: lid bevestigen met vingerafdrukzin")
+            confirm.get_by_role("button", name="Komt overeen, bevestigen").click()
             expect(dialog.get_by_text(re.compile("leden zijn bevestigd"))).to_be_visible(timeout=30_000)
+
+            step("Collectie Servers voor team Ops")
             dialog.get_by_role("button", name="+ collectie").click()
             editor = page.locator("dialog[open]").last
             editor.get_by_label("Naam").fill("Servers")
@@ -301,7 +314,7 @@ def main() -> None:
                 detail.get_by_role("button", name="Downloaden").click()
             assert Path(dl.value.path()).read_bytes() == ATTACHMENT
 
-            step("Carl komt erbij: de webkluis meldt het en Jonas bevestigt in één klik")
+            step("Carl komt erbij: de webkluis meldt het, Jonas vergelijkt de vingerafdrukzin en bevestigt")
             carl_ctx = browser.new_context()
             login(fake, carl_ctx.new_page(), ui, "carl", ["vaultx:acme/ops"])
             carl = Bob(api, carl_ctx, ui, "carl")
@@ -309,7 +322,11 @@ def main() -> None:
             banner = page.locator(".wv-pending")
             expect(banner).to_contain_text("1 lid wacht op toegang tot Acme: Carl", timeout=30_000)
             shot(page, "03-lid-wacht", banner)
-            banner.get_by_role("button", name="Bevestigen").click()
+            banner.get_by_role("button", name="Bevestigen…").click()
+            confirm = page.locator("dialog[open]")
+            expect(confirm.locator(".wv-phrase")).to_have_text(carl.phrase(), timeout=30_000)
+            confirm.get_by_role("button", name="Komt overeen, bevestigen").click()
+            expect(confirm).to_be_hidden(timeout=30_000)
             expect(banner).to_be_hidden(timeout=30_000)
             sync = carl.sync()
             assert carl.org_key(sync) == key

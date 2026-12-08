@@ -397,6 +397,45 @@ export async function openPrivateKey(encPrivateKey: string, userKey: UserKey): P
   }
 }
 
+/**
+ * De eigen publieke sleutel (SPKI, base64), afgeleid uit de eigen private key zoals de Bitwarden-apps
+ * dat doen: niet de kopie op de server, want net die moet de vingerafdrukzin controleren.
+ */
+export async function ownPublicKey(encPrivateKey: string, userKey: UserKey): Promise<string> {
+  const pkcs8 = await decryptToBytes(encPrivateKey, userKey);
+  try {
+    const priv = await subtle().importKey("pkcs8", pkcs8, RSA_OAEP, true, ["decrypt"]);
+    const { n, e } = await subtle().exportKey("jwk", priv);
+    const pub = await subtle().importKey("jwk", { kty: "RSA", n, e, alg: "RSA-OAEP", ext: true }, RSA_OAEP, true, ["encrypt"]);
+    return toB64(await subtle().exportKey("spki", pub));
+  } finally {
+    pkcs8.fill(0);
+  }
+}
+
+// Vingerafdrukzin (backlog 187), zoals Bitwarden: wie een gedeelde kluis of noodtoegang voor iemand
+// versleutelt, vergelijkt eerst vijf woorden met wat die persoon zelf ziet. Verschillen ze, dan is de
+// publieke sleutel die de server gaf niet van die persoon (ETH Zürich 2026, BW01/BW09).
+//   vingerafdruk = HKDF-Expand(SHA-256(publieke sleutel als SPKI), info = gebruikers-id, 32 bytes)
+//   woorden      = dat getal (big-endian), telkens modulo de woordenlijst (EFF, 7776): 5 woorden
+
+/** De vingerafdrukzin ("woord-woord-woord-woord-woord") van publieke sleutel `publicKeyB64` van `userId`. */
+export async function fingerprintPhrase(userId: string, publicKeyB64: string, words: readonly string[]): Promise<string> {
+  const keyHash = new Uint8Array(await subtle().digest("SHA-256", fromB64(publicKeyB64)));
+  const print = await hkdfExpand32(keyHash, userId);
+  let rest = 0n;
+  for (const b of print) rest = (rest << 8n) | BigInt(b);
+  const size = BigInt(words.length);
+  // Minstens 64 bits: 5 woorden van elk 12,9 bits.
+  const count = Math.ceil(64 / Math.log2(words.length));
+  const out: string[] = [];
+  for (let i = 0; i < count; i++) {
+    out.push(words[Number(rest % size)]);
+    rest /= size;
+  }
+  return out.join("-");
+}
+
 /** Een organisatiesleutel (EncString type 4) openen met de eigen private key. */
 export async function openOrgKey(enc: string, privateKey: CryptoKey): Promise<UserKey> {
   return importSymmetricKey(await openOrgKeyRaw(enc, privateKey));

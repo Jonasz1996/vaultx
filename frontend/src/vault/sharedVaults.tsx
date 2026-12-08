@@ -1,6 +1,7 @@
 // Gedeelde kluizen beheren in de webkluis: aanzetten, leden bevestigen en collecties per team of persoon.
 // De organisatiesleutel ontstaat in deze browser en gaat enkel versleuteld (per lid, met zijn publieke
-// sleutel) naar VaultX. Collectienamen worden hier met die sleutel versleuteld.
+// sleutel) naar VaultX. Collectienamen worden hier met die sleutel versleuteld. Voor het bevestigen toont
+// de webkluis de vingerafdrukzin van elk lid (backlog 187), om te vergelijken met wat het lid zelf ziet.
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -9,6 +10,7 @@ import { useMe } from "../api/hooks";
 import type { AuditEntry, AuditPage } from "../api/types";
 import { formatDate } from "../format";
 import { Badge, Empty, ErrorBox, Loading, Modal } from "../components/ui";
+import { OwnPhrase, Phrase, phraseKey, usePhrases, WhereOwnPhrase } from "./fingerprint";
 import {
   decryptText,
   encryptText,
@@ -135,32 +137,104 @@ export function PendingMembersBanner({
   privateKey: string | null;
   onChanged: () => void;
 }) {
-  const qc = useQueryClient();
   const orgs = useQuery({ queryKey: ORGS_KEY, queryFn: () => api.get<OrgRow[]>("/api/v1/me/vault/orgs") });
+  const [confirming, setConfirming] = useState<ConfirmGroup[] | null>(null);
   const pending = (orgs.data ?? []).map((o) => ({ org: o, members: confirmable(o) })).filter((x) => x.members.length);
-  const confirmAll = useMutation({
+  if (!pending.length && !confirming) return null;
+  const total = pending.reduce((n, x) => n + x.members.length, 0);
+  return (
+    <>
+      {pending.length > 0 && (
+        <div className="info-box row wrap wv-pending" role="status">
+          <span>
+            {total === 1 ? "1 lid wacht" : `${total} leden wachten`} op toegang tot{" "}
+            {pending.map((x) => x.org.name).join(", ")}:{" "}
+            {pending.flatMap((x) => x.members.map((m) => m.name)).join(", ")}.
+          </span>
+          <button className="btn btn-primary" onClick={() => setConfirming(pending)}>
+            {total === 1 ? "Bevestigen…" : "Allemaal bevestigen…"}
+          </button>
+        </div>
+      )}
+      {confirming && (
+        <ConfirmMembersDialog
+          groups={confirming}
+          userKey={userKey}
+          privateKey={privateKey}
+          onChanged={onChanged}
+          onClose={() => setConfirming(null)}
+        />
+      )}
+    </>
+  );
+}
+
+interface ConfirmGroup {
+  org: OrgRow;
+  members: Member[];
+}
+
+/**
+ * Leden bevestigen na het vergelijken van hun vingerafdrukzin (backlog 187). De zinnen komen uit
+ * precies de publieke sleutels waarmee daarna de organisatiesleutel versleuteld wordt: een
+ * momentopname bij het openen, ook als de lijst intussen opnieuw van de server komt.
+ */
+function ConfirmMembersDialog({
+  groups,
+  userKey,
+  privateKey,
+  onChanged,
+  onClose,
+}: {
+  groups: ConfirmGroup[];
+  userKey: UserKey;
+  privateKey: string | null;
+  onChanged: () => void;
+  onClose: () => void;
+}) {
+  const qc = useQueryClient();
+  const [snapshot] = useState(groups);
+  const people = snapshot.flatMap((g) => g.members.map((m) => ({ org: g.org, member: m, key: m.public_key! })));
+  const phrases = usePhrases(people.map((p) => ({ user_id: p.member.user_id, public_key: p.key })));
+  const confirm = useMutation({
     mutationFn: async () => {
-      for (const { org, members } of pending) await confirmMembers(org, members, userKey, privateKey);
+      for (const g of snapshot) await confirmMembers(g.org, g.members, userKey, privateKey);
     },
+    onSuccess: onClose,
     onSettled: async () => {
       await qc.invalidateQueries({ queryKey: ORGS_KEY });
       onChanged();
     },
   });
-  if (!pending.length) return null;
-  const total = pending.reduce((n, x) => n + x.members.length, 0);
+  const one = people.length === 1 ? people[0].member : null;
+  const manyOrgs = snapshot.length > 1;
   return (
-    <div className="info-box row wrap wv-pending" role="status">
-      <span>
-        {total === 1 ? "1 lid wacht" : `${total} leden wachten`} op toegang tot{" "}
-        {pending.map((x) => x.org.name).join(", ")}:{" "}
-        {pending.flatMap((x) => x.members.map((m) => m.name)).join(", ")}.
-      </span>
-      <button className="btn btn-primary" disabled={confirmAll.isPending} onClick={() => confirmAll.mutate()}>
-        {confirmAll.isPending ? "Bezig…" : total === 1 ? "Bevestigen" : "Allemaal bevestigen"}
-      </button>
-      <ErrorBox error={confirmAll.error} />
-    </div>
+    <Modal title={one ? `${one.name} bevestigen` : `${people.length} leden bevestigen`} open onClose={onClose}>
+      <p className="small">
+        Vergelijk eerst de vingerafdrukzin met wat {one ? one.name : "elk lid"} zelf ziet:{" "}
+        <WhereOwnPhrase inVaultX="Gedeelde kluizen" />. Bevestig enkel als de woorden overeenkomen; anders is de sleutel
+        niet van die persoon en kan iemand anders meelezen.
+      </p>
+      <ul className="plain-list stack" aria-label="Vingerafdrukzinnen">
+        {people.map(({ org, member, key }) => (
+          <li key={`${org.organization_id}:${member.user_id}`}>
+            <strong>{member.name}</strong> {member.email && <span className="muted small">({member.email})</span>}
+            {manyOrgs && <span className="muted small"> · {org.name}</span>}
+            <br />
+            <Phrase value={phrases.data?.[phraseKey({ user_id: member.user_id, public_key: key })]} />
+          </li>
+        ))}
+      </ul>
+      <ErrorBox error={phrases.error ?? confirm.error} />
+      <div className="row">
+        <button className="btn btn-primary" disabled={!phrases.data || confirm.isPending} onClick={() => confirm.mutate()}>
+          {confirm.isPending ? "Bezig…" : one ? "Komt overeen, bevestigen" : "Komen overeen, allemaal bevestigen"}
+        </button>
+        <button className="btn btn-ghost" onClick={onClose}>
+          Annuleren
+        </button>
+      </div>
+    </Modal>
   );
 }
 
@@ -256,10 +330,7 @@ function OrgPanel({
     onSuccess: done,
   });
 
-  const confirmMember = useMutation({
-    mutationFn: (members: Member[]) => confirmMembers(org, members, userKey, privateKey),
-    onSettled: done,
-  });
+  const [confirming, setConfirming] = useState<Member[] | null>(null);
 
   const remove = useMutation({
     mutationFn: (c: Collection) => api.delete(`${base}/collections/${c.id}`),
@@ -301,6 +372,12 @@ function OrgPanel({
       <section className="stack">
         {title}
         <p className="small muted">Je wacht op bevestiging door een beheerder van de organisatie.</p>
+        <OwnPhrase
+          meId={meId}
+          userKey={userKey}
+          privateKey={privateKey}
+          hint="Een beheerder ziet bij het bevestigen dezelfde vijf woorden. Vergelijk ze samen, bijvoorbeeld aan de telefoon."
+        />
       </section>
     );
   }
@@ -326,12 +403,8 @@ function OrgPanel({
                     {m.name} {m.email && <span className="muted small">({m.email})</span>}
                   </span>
                   {m.has_vault && m.public_key ? (
-                    <button
-                      className="btn"
-                      disabled={confirmMember.isPending}
-                      onClick={() => confirmMember.mutate([m])}
-                    >
-                      Bevestigen
+                    <button className="btn" onClick={() => setConfirming([m])} aria-label={`${m.name} bevestigen`}>
+                      Bevestigen…
                     </button>
                   ) : (
                     <span className="muted small">heeft nog geen kluis</span>
@@ -342,16 +415,20 @@ function OrgPanel({
           )}
           {confirmable(org).length > 1 && (
             <div>
-              <button
-                className="btn"
-                disabled={confirmMember.isPending}
-                onClick={() => confirmMember.mutate(confirmable(org))}
-              >
-                Allemaal bevestigen ({confirmable(org).length})
+              <button className="btn" onClick={() => setConfirming(confirmable(org))}>
+                Allemaal bevestigen ({confirmable(org).length})…
               </button>
             </div>
           )}
-          <ErrorBox error={confirmMember.error} />
+          {confirming && (
+            <ConfirmMembersDialog
+              groups={[{ org, members: confirming }]}
+              userKey={userKey}
+              privateKey={privateKey}
+              onChanged={onChanged}
+              onClose={() => setConfirming(null)}
+            />
+          )}
         </>
       )}
       <h4 className="row wrap">

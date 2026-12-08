@@ -615,6 +615,9 @@ details.callout summary { color: inherit; }
 .wv-gen { gap: 12px; padding-top: 4px; }
 .wv-gen input[type="number"] { width: 72px; }
 .wv-gen-history { list-style: none; margin: 0; padding: 0; max-height: 50vh; overflow-y: auto; }
+/* Vingerafdrukzin (backlog 187): vijf woorden om voor te lezen, in de kleur die Bitwarden er ook voor gebruikt. */
+.wv-phrase { font-size: 14px; font-weight: 600; color: var(--danger); }
+.wv-own-phrase { margin: 4px 0; }
 .release-list { list-style: none; margin: 0 0 12px; padding: 0; }
 .release-item { padding: 6px 0; border-bottom: 1px solid var(--border); }
 .release-item p { margin: 4px 0 0; }

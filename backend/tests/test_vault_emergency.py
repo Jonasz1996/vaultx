@@ -43,7 +43,8 @@ async def test_emergency_access_flow(make_client):
 
     # Verkeerde vingerafdruk of wachttijd: geweigerd.
     cand = (await jonas.get(f"{BASE}/lookup", params={"email": "bob@example.com"})).json()
-    assert len(cand["phrase"]) == 24
+    # De vingerafdrukzin rekent de webkluis zelf uit (backlog 187): de server stuurt er geen mee.
+    assert "phrase" not in cand and len(cand["fingerprint"]) == 64
     bad = {
         "grantee_id": cand["user_id"],
         "wait_days": 7,

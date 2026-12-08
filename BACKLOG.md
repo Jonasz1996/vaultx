@@ -50,7 +50,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
      Alembic krijgt `path_separator = os` (nu de enige waarschuwing uit de eigen configuratie).
 186. [x] **Frontend-lint zonder waarschuwingen** (`--max-warnings 0` in CI): *Links* rekent de kolommen niet
      meer bij elke render uit; de bewuste uitzonderingen krijgen een regel uitleg.
-187. [ ] **Webkluis: vingerafdrukzin bij het bevestigen van een lid en bij noodtoegang** (uit 180, ETH Zürich
+187. [x] **Webkluis: vingerafdrukzin bij het bevestigen van een lid en bij noodtoegang** (#311) (uit 180, ETH Zürich
      BW01/BW09), zoals Bitwarden: de vijf woorden van de publieke sleutel van het lid (dezelfde als in zijn
      Bitwarden-app onder *Account* > *Vingerafdrukzin*), om te vergelijken vóór de sleutel van de gedeelde kluis
      of de noodtoegang voor hem versleuteld wordt.

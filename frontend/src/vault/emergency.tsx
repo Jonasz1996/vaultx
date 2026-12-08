@@ -5,13 +5,16 @@
  * Toegang geven: je browser versleutelt je user key met de publieke sleutel van die persoon (na je
  * master password). De server geeft die blob pas vrij als je een aanvraag goedkeurt, of na de
  * wachttijd als je niet weigert. De vertrouwde persoon ontsleutelt alles in de eigen browser.
+ * Voor je toegang geeft, toont de webkluis de vingerafdrukzin van die persoon (backlog 187).
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { api } from "../api/client";
+import { useMe } from "../api/hooks";
 import { Badge, Empty, ErrorBox, Loading, Modal } from "../components/ui";
 import { formatDate } from "../format";
 import { openOrgKey, openPrivateKey, takeoverPayload, type UserKey } from "./crypto";
+import { OwnPhrase, Phrase, phraseKey, usePhrases, WhereOwnPhrase } from "./fingerprint";
 import { decryptCipher, type ItemView, type RawCipher } from "./items";
 import { useWebVault } from "./webSession";
 
@@ -47,7 +50,6 @@ interface Candidate {
   email: string;
   public_key: string;
   fingerprint: string;
-  phrase: string;
 }
 
 function days(n: number): string {
@@ -132,6 +134,7 @@ export function EmergencyDialog({
 }) {
   const qc = useQueryClient();
   const overview = useOverview(true);
+  const me = useMe();
   const [viewing, setViewing] = useState<EmergencyRow | null>(null);
   const [regrant, setRegrant] = useState<EmergencyRow | null>(null);
   const [takingOver, setTakingOver] = useState<EmergencyRow | null>(null);
@@ -229,6 +232,12 @@ export function EmergencyDialog({
 
           <section className="stack">
             <h3>Bij wie mag ik</h3>
+            <OwnPhrase
+              meId={me.data?.id ?? null}
+              userKey={userKey}
+              privateKey={privateKey}
+              hint="Wie jou als vertrouwd persoon toevoegt, ziet dezelfde vijf woorden. Vergelijk ze samen, bijvoorbeeld aan de telefoon."
+            />
             {data.trusted.length === 0 ? (
               <Empty>Niemand koos jou als vertrouwd persoon.</Empty>
             ) : (
@@ -283,6 +292,9 @@ function GrantForm({ again, onDone }: { again: EmergencyRow | null; onDone: () =
   const [kind, setKind] = useState<"view" | "takeover">(again?.access_type ?? "view");
   const [password, setPassword] = useState("");
   const target = again?.email ?? email;
+  // De zin uit precies de sleutel waarvoor "Toegang geven" zo meteen versleutelt.
+  const phrases = usePhrases(candidate ? [candidate] : []);
+  const phrase = candidate ? phrases.data?.[phraseKey(candidate)] : undefined;
 
   const lookup = useMutation({
     mutationFn: (addr: string) => api.get<Candidate>(`${BASE}/lookup`, { email: addr }),
@@ -315,11 +327,11 @@ function GrantForm({ again, onDone }: { again: EmergencyRow | null; onDone: () =
   };
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (password) grant.mutate();
+    if (password && phrase) grant.mutate();
   };
 
   return (
-    <div className="stack">
+    <div className="stack wv-grant">
       <h4>{again ? `Noodtoegang van ${again.name} ${again.key_valid ? "wijzigen" : "opnieuw bevestigen"}` : "Vertrouwd persoon toevoegen"}</h4>
       {!candidate ? (
         <form className="row wrap" onSubmit={search}>
@@ -334,11 +346,13 @@ function GrantForm({ again, onDone }: { again: EmergencyRow | null; onDone: () =
       ) : (
         <form className="stack" onSubmit={submit}>
           <p>
-            <strong>{candidate.name}</strong> ({candidate.email})<br />
-            <span className="small muted">
-              Vingerafdruk van de sleutel: <code>{candidate.phrase}</code>. Vergelijk ze eventueel met wat die persoon in
-              de eigen noodtoegang ziet.
-            </span>
+            <strong>{candidate.name}</strong> ({candidate.email})
+          </p>
+          <p className="small">
+            Vingerafdrukzin: <Phrase value={phrase} />
+            <br />
+            Vergelijk die eerst met wat {candidate.name} zelf ziet: <WhereOwnPhrase inVaultX="Noodtoegang" />. Geef enkel
+            toegang als de woorden overeenkomen; anders is de sleutel niet van die persoon.
           </p>
           {!again && (
             <label>
@@ -380,7 +394,7 @@ function GrantForm({ again, onDone }: { again: EmergencyRow | null; onDone: () =
             />
           </label>
           <div className="row">
-            <button className="btn btn-primary" disabled={grant.isPending || !password}>
+            <button className="btn btn-primary" disabled={grant.isPending || !password || !phrase}>
               {grant.isPending ? "Bezig…" : "Toegang geven"}
             </button>
             <button
@@ -396,7 +410,7 @@ function GrantForm({ again, onDone }: { again: EmergencyRow | null; onDone: () =
           </div>
         </form>
       )}
-      <ErrorBox error={lookup.error ?? grant.error} />
+      <ErrorBox error={lookup.error ?? phrases.error ?? grant.error} />
     </div>
   );
 }
