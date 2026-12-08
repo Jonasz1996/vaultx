@@ -378,14 +378,23 @@ def main() -> None:
             preview.locator(".code-block").last.hover()
             shot(page, "08-opmaak")
 
-            step("Dataview-tabel en toegankelijkheid (axe) van de notitieweergave")
+            step("Dataview-tabel, Obsidian Base en toegankelijkheid (axe) van de notitieweergave")
             editor.fill(
                 editor.input_value()
                 + '\n\n```dataview\nTABLE file.folder AS "Map"\nSORT file.name\nLIMIT 3\n```\n'
                 + "\n```dataview\nTASK WHERE !completed and !due\nSORT text\n```\n"
+                + "\n```base\nformulas:\n  map: if(file.folder == \"/\", \"hoofdmap\", file.folder)\n"
+                + "views:\n  - type: table\n    name: Eerste twee\n    limit: 2\n    order: [file.name, formula.map]\n"
+                + "  - type: cards\n    name: Kaarten\n```\n"
             )
             saved(page)
-            expect(preview.locator(".dataview table tbody tr")).to_have_count(3, timeout=10_000)
+            expect(preview.locator(".dataview:not(.base-view) table tbody tr")).to_have_count(3, timeout=10_000)
+            # De Bases-engine laadt apart, pas als een notitie een base toont (backlog 173).
+            base = preview.locator(".base-view")
+            expect(base.locator("table tbody tr")).to_have_count(2, timeout=10_000)
+            expect(base.locator("thead th")).to_have_text(["Naam", "map"])
+            expect(base).to_contain_text(re.compile(r"Weergave Eerste twee · 2 van \d+ resultaten · ook: Kaarten"))
+            expect(base.locator("tbody a.wikilink").first).to_be_visible()
             dv_task = preview.locator(".dataview .dv-task-note li")
             # Gegroepeerd per notitie, in de volgorde van SORT text.
             expect(dv_task).to_have_text(["back-up testen", "restore proberen", "melk"])

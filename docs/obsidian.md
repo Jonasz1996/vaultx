@@ -98,6 +98,8 @@ in Obsidian *Map openen als kluis*. De zip is **niet versleuteld**.
 - **Hernoemen** in Obsidian hernoemt dezelfde VaultX-notitie (de geschiedenis blijft); hernoemen in
   VaultX hernoemt het bestand.
 - Bestanden groter dan 25 MB worden overgeslagen (melding).
+- `.base`-bestanden (Obsidian Bases) gaan mee als bijlage. VaultX toont ze als tabel waar een notitie
+  ze insluit (`![[Boeken.base]]`), met de plugin *Obsidian Bases*: zie [notes.md](notes.md#obsidian-bases).
 
 ## Veiligheid
 

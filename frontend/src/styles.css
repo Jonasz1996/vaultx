@@ -282,6 +282,11 @@ fieldset.form-group legend { font-weight: 600; padding: 0 4px; }
 .task-done .task-desc { text-decoration: line-through; opacity: 0.6; }
 li.task-cancelled { text-decoration: line-through; opacity: 0.6; }
 .dataview { margin: 0.6em 0; }
+/* Obsidian Bases: groepen als tussenkop, samenvattingen onderaan */
+.base-view { overflow-x: auto; }
+.base-view .base-group th { text-align: left; background: var(--surface-2); font-weight: 600; }
+.base-view tfoot td { border-top: 2px solid var(--border); font-size: 0.9em; }
+.base-notices { margin: 4px 0 0; padding-left: 1.2em; }
 .dv-task-note > ul { margin: 0.2em 0 0.5em; }
 .task-meta { font-size: 0.85em; opacity: 0.8; }
 .task-source { font-size: 0.85em; margin-left: auto; cursor: pointer; }

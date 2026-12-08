@@ -36,6 +36,7 @@ import {
   type Heading,
   type Note,
   type NoteDoc,
+  type NoteIndex,
 } from "../notes/model";
 import {
   AttachmentList,
@@ -51,6 +52,7 @@ import {
 import { useVaultKey } from "../notes/session";
 import { pushRecent } from "../notes/recent";
 import { reportNotes, useNotesStore, type NoteVersion } from "../notes/store";
+import type { BaseOptions, BaseResult } from "../notes/bases";
 import { runDataview, type LiveBody } from "../notes/dataview";
 import { allTasks, appendTask, locateTask, parseTaskRef, runQuery, taskLine, toggleTaskAt, type Task } from "../notes/tasks";
 import { TasksView } from "../notes/TasksView";
@@ -64,6 +66,22 @@ type View = "note" | "graph" | "trash" | "tasks";
 const INBOX = "Taken";
 
 const MODE_KEY = "vaultx.notes.mode";
+
+type BasesEngine = (source: string, index: NoteIndex, opts: BaseOptions) => BaseResult;
+
+/** Als het stuk met de Bases-engine niet laadt (bv. net een nieuwe versie uitgerold). */
+const basesUnavailable: BasesEngine = () => ({
+  error: "de weergave van bases kon niet laden; herlaad de pagina.",
+  views: [],
+  view: "",
+  type: "",
+  columns: [],
+  groups: [],
+  matched: 0,
+  shown: 0,
+  summaries: null,
+  notices: [],
+});
 
 function storedMode(): Mode {
   try {
@@ -150,6 +168,9 @@ function Workspace({ userKey }: { userKey: UserKey }) {
   const [obsidian, setObsidian] = useState(false);
   const obsidianOn = usePluginOn("obsidian-sync");
   const dataviewOn = usePluginOn("dataview");
+  const basesOn = usePluginOn("bases");
+  // De Bases-engine laadt pas als een notitie een base toont: Notities zelf blijft even klein.
+  const [basesEngine, setBasesEngine] = useState<BasesEngine | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [importPlan, setImportPlan] = useState<ImportPlan | null>(null);
@@ -193,10 +214,21 @@ function Workspace({ userKey }: { userKey: UserKey }) {
       diagrams: { get: getDiagram, request: requestDiagram },
       tasks: (source: string) => runQuery(tasksRef.current, source, isoDate()),
       dataview: dataviewOn ? (source: string) => runDataview(source, index, liveBody.current) : undefined,
+      bases: basesOn
+        ? (source: string, opts: { view?: string | null; self?: string }) => {
+            if (!basesEngine) {
+              void import("../notes/bases")
+                .then((m) => setBasesEngine(() => m.runBase))
+                .catch(() => setBasesEngine(() => basesUnavailable));
+              return null;
+            }
+            return basesEngine(source, index, { view: opts.view ?? undefined, self: opts.self ? index.byId.get(opts.self) : null, live: liveBody.current });
+          }
+        : undefined,
     }),
     // filesLoaded, diagramsDrawn en extrasReady: opnieuw renderen zodra een afbeelding, diagram of
     // wiskunde en code-kleuren klaar zijn
-    [index, apps, findFile, dataUrl, requestFile, brokenFile, filesLoaded, getDiagram, requestDiagram, diagramsDrawn, extrasReady, dataviewOn],
+    [index, apps, findFile, dataUrl, requestFile, brokenFile, filesLoaded, getDiagram, requestDiagram, diagramsDrawn, extrasReady, dataviewOn, basesOn, basesEngine],
   );
 
   const flash = useCallback((msg: string) => {
@@ -587,7 +619,11 @@ function Workspace({ userKey }: { userKey: UserKey }) {
       await store.create(emptyDoc(INBOX, "", `# ${INBOX}\n\n${line}\n`));
     });
 
-  const rendered = useMemo(() => (draft && !isCanvas(draft) ? renderNote(draft.body, ctx) : null), [draft, ctx]);
+  // self: `this` in een base is de open notitie.
+  const rendered = useMemo(
+    () => (draft && !isCanvas(draft) ? renderNote(draft.body, currentId ? { ...ctx, self: currentId } : ctx) : null),
+    [draft, ctx, currentId],
+  );
   const previewRef = useRef<HTMLDivElement>(null);
 
   const scrollToHeading = useCallback((s: string) => {

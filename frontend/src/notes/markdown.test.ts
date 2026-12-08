@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 // jsdom: in happy-dom geeft DOMPurify de HTML ongefilterd terug (isSupported is daar false).
 import { describe, expect, it } from "vitest";
-import { renderBody } from "./markdown";
-import { buildIndex } from "./model";
+import { runBase } from "./bases";
+import { renderBody, type RenderContext } from "./markdown";
+import { buildIndex, type Note } from "./model";
 
 const ctx = { index: buildIndex([]), apps: [] };
 
@@ -130,5 +131,62 @@ describe("markdown: callouts met regeleinden", () => {
     const html = renderBody("> [!info]- Callouts\n> eerste regel\n> tweede regel", ctx);
     expect(html).toContain('<summary class="callout-title">Callouts</summary>');
     expect(html).toContain("<p>eerste regel<br>tweede regel</p>");
+  });
+});
+
+describe("markdown: Obsidian Bases (backlog 173)", () => {
+  const note = (title: string, body: string): Note => ({
+    v: 1,
+    title,
+    folder: "Boeken",
+    body,
+    pinned: false,
+    id: title,
+    revision: 1,
+    created_at: "2026-11-01T10:00:00Z",
+    updated_at: "2026-12-01T10:00:00Z",
+    deleted_at: null,
+  });
+  const index = buildIndex([
+    note("Dune", "---\nstatus: gelezen\nscore: 5\n---\n#boek"),
+    note("Solaris", "---\nstatus: <img src=x onerror=alert(1)>\nscore: 3\n---\n#boek"),
+  ]);
+  const yaml = 'filters: file.hasTag("boek")\nviews:\n  - type: table\n    name: Alles\n    order: [file.name, status, score]\n    summaries:\n      score: Average\n  - type: cards\n    name: Kaarten\n';
+  const bases: RenderContext["bases"] = (source, opts) => runBase(source, index, { view: opts.view ?? undefined });
+  const requested: string[] = [];
+  let loaded = false;
+  const files: RenderContext["files"] = {
+    find: (name) => (name.toLowerCase() === "boeken.base" ? { id: "f1", name: "Bases/Boeken.base", size: 200, created_at: "" } : null),
+    dataUrl: () => (loaded ? `data:application/octet-stream;base64,${btoa(String.fromCharCode(...new TextEncoder().encode(yaml)))}` : undefined),
+    request: (id) => requested.push(id),
+    broken: () => false,
+  };
+  const c: RenderContext = { index, apps: [], bases, files };
+
+  it("een ```base-blok wordt een tabel met links, samenvatting en uitleg", () => {
+    const html = renderBody("```base\n" + yaml + "```", c);
+    expect(html).toContain('class="dataview base-view"');
+    expect(html).toContain('<a class="wikilink" data-note="Dune">Dune</a>');
+    expect(html).toMatch(/<tfoot>.*Gemiddelde<\/span> 4<\/td>/);
+    expect(html).toContain("Weergave Alles · 2 resultaten · ook: Kaarten");
+    expect(html).not.toContain("<img");
+    expect(html).toContain("&lt;img src=x onerror=alert(1)&gt;");
+  });
+
+  it("![[Boeken.base#Kaarten]] ontsleutelt de bijlage en toont die weergave", () => {
+    loaded = false;
+    expect(renderBody("![[Boeken.base#Kaarten]]", c)).toContain("Base Bases/Boeken.base ontsleutelen…");
+    expect(requested).toEqual(["f1"]);
+    loaded = true;
+    const html = renderBody("![[Boeken.base#Kaarten]]", c);
+    expect(html).toContain('<div class="embed-title">Boeken › Kaarten</div>');
+    expect(html).toContain('<li>De weergave "cards" toont VaultX als tabel.</li>');
+  });
+
+  it("zonder de plugin blijft het broncode en een bijlage", () => {
+    const off = { ...c, bases: undefined };
+    expect(renderBody("```base\nfilters: x\n```", off)).toContain('class="code-block"');
+    loaded = true;
+    expect(renderBody("![[Boeken.base]]", off)).toContain('class="file-link"');
   });
 });

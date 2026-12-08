@@ -52,6 +52,18 @@ export function findFile<T extends { name: string }>(list: readonly T[], name: s
   return list.find((f) => f.name.toLowerCase() === n) ?? list.find((f) => baseName(f.name).toLowerCase() === baseName(n)) ?? null;
 }
 
+/** De tekst (UTF-8) in een data:-URL, bv. van een .base-bijlage; null als het geen base64 is. */
+export function textOfDataUrl(url: string): string | null {
+  const comma = url.indexOf(",");
+  if (!url.startsWith("data:") || comma < 0 || !url.slice(0, comma).endsWith(";base64")) return null;
+  try {
+    const bin = atob(url.slice(comma + 1));
+    return new TextDecoder("utf-8", { fatal: true }).decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
+  } catch {
+    return null;
+  }
+}
+
 /** Wat de Markdown-weergave nodig heeft om bijlagen te tonen. */
 export interface FileResolver {
   find: (name: string) => NoteFile | null;
