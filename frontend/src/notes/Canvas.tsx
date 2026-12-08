@@ -571,9 +571,12 @@ function Handles({
 function TextEditor({ value, onDone }: { value: string; onDone: (v: string) => void }) {
   const [text, setText] = useState(value);
   const ref = useRef<HTMLTextAreaElement>(null);
+  // Bij het openen: focus en de cursor achteraan (de lengte uit het veld zelf, niet uit de state).
   useEffect(() => {
-    ref.current?.focus();
-    ref.current?.setSelectionRange(text.length, text.length);
+    const el = ref.current;
+    if (!el) return;
+    el.focus();
+    el.setSelectionRange(el.value.length, el.value.length);
   }, []);
   return (
     <textarea

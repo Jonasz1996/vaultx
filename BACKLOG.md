@@ -48,7 +48,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
      ClusterForge te zetten. Enkel als een beheerder kijkt, een uur in de cache; GitHub plat = niets mis.
 185. [x] **Tests: geen DeprecationWarnings uit eigen code** (#309) (pytest maakt er een fout van voor `app.*`), en
      Alembic krijgt `path_separator = os` (nu de enige waarschuwing uit de eigen configuratie).
-186. [ ] **Frontend-lint zonder waarschuwingen** (`--max-warnings 0` in CI): *Links* rekent de kolommen niet
+186. [x] **Frontend-lint zonder waarschuwingen** (`--max-warnings 0` in CI): *Links* rekent de kolommen niet
      meer bij elke render uit; de bewuste uitzonderingen krijgen een regel uitleg.
 187. [ ] **Webkluis: vingerafdrukzin bij het bevestigen van een lid en bij noodtoegang** (uit 180, ETH Zürich
      BW01/BW09), zoals Bitwarden: de vijf woorden van de publieke sleutel van het lid (dezelfde als in zijn

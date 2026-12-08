@@ -80,7 +80,7 @@ export function SendReceivePage() {
         fail(err, null);
         setPending(false);
       });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- eenmalig bij het openen van de link; attempt en fail horen bij de eerste weergave
   }, []);
 
   const submit = (e: FormEvent) => {

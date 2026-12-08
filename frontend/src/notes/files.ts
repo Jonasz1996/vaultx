@@ -113,6 +113,7 @@ export function useNoteFiles(key: UserKey) {
   const find = useCallback(
     (name: string): NoteFile | null => findFile(ref.current, name),
     // files als afhankelijkheid: een nieuwe find na elke wijziging laat de weergave opnieuw renderen
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- find leest ref (altijd de nieuwste lijst), files is de trigger
     [files],
   );
 
