@@ -472,6 +472,14 @@ const ACTIONS: Record<string, Phrase> = {
   "app_login.remove": "Automatisch aanmelden weghalen",
   "authentik_events.view": "Authentik-gebeurtenissen bekijken",
   "authentik_mfa.view": "Overzicht tweede factor in Authentik bekijken",
+  "authentik_sessions.view": "Sessies in Authentik bekijken",
+  "authentik.session.logout": (d) =>
+    sum(
+      d.alles === true ? "Alle sessies in Authentik afmelden" : "Sessie in Authentik afmelden",
+      str(d.gebruiker),
+      d.alles === true && amount(d.sessies, "sessie", "sessies"),
+      d.onvolledig === true && "niet afgemaakt",
+    ),
   "authentik_group.view": "Authentik-groep van een team bekijken",
   "authentik_group.create": (d) => sum("Authentik-groep aanmaken", str(d.group)),
   "authentik_group.sync": (d) =>

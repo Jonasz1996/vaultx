@@ -93,6 +93,11 @@ table { width: 100%; border-collapse: collapse; }
 th { text-align: left; font-weight: 600; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.03em; padding: 8px 10px; border-bottom: 1px solid var(--border); }
 td { padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
 tr:last-child td { border-bottom: none; }
+/* Toegang > Sessies in Authentik: de gebruiker als rijkop (th scope=rowgroup) naast zijn sessies. */
+.ak-sessions tbody th { color: inherit; font-size: inherit; text-transform: none; letter-spacing: normal; padding: 9px 10px; vertical-align: top; }
+.ak-sessions tbody th .row { margin-top: 6px; }
+.ak-sessions tbody { border-bottom: 1px solid var(--border); }
+.ak-sessions tbody:last-child, .ak-sessions tbody:last-child th { border-bottom: none; }
 details summary { cursor: pointer; color: var(--primary); }
 
 .plain-list { list-style: none; margin: 0; padding: 0; }

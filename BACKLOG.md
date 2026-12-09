@@ -26,7 +26,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 211. [x] **Invuller: pagina bewaren in Links** (#339): in het contextmenu en de popup van VaultX Invuller *Bewaren in Links*
      met collectie en tags, en *staat al in Links* als het adres er al is. Vervangt de browserextensie van
      Linkwarden. Enkel met de plugin `links` aan; met het token van de Invuller (ook zonder Authentik).
-212. [ ] **Authentik: actieve sessies bekijken en afmelden** (op *Toegang*, instantiebeheerders): per gebruiker de
+212. [x] **Authentik: actieve sessies bekijken en afmelden** (#340) (op *Toegang*, instantiebeheerders): per gebruiker de
      sessies in Authentik (laatst gebruikt, IP-adres, browser, vervalt), met *Afmelden* per sessie of alles van
      die gebruiker. In de auditlog; mist het token het recht, dan zegt VaultX welk.
 213. [ ] **Authentik: tokens die nooit verlopen** (op *Toegang*, alleen lezen): API-tokens en app-wachtwoorden zonder

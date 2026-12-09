@@ -564,6 +564,110 @@ def main() -> None:
             a11y += a11y_problems(page, "/toegang (tweede factor, rechten ontbreken)")
             page.unroute("**/api/v1/authentik-mfa")
 
+            step("Toegang: sessies in Authentik bekijken en afmelden (backlog 212; Authentik nagebootst)")
+            where["url"] = "/toegang (sessies)"
+            firefox = {
+                "browser": "Firefox 133",
+                "os": "Windows 10",
+                "device": None,
+                "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0",
+                "place": "Gent, BE",
+                "network": "Voorbeeld ISP",
+                "last_used": "2026-12-09T08:00:00Z",
+                "expires": "2026-12-23T08:00:00Z",
+            }
+            iphone = {**firefox, "browser": "Mobile Safari 18", "os": "iOS 18", "device": "iPhone", "network": None}
+            ak_sessions = {
+                "authentik": True,
+                "error": None,
+                "missing_rights": [],
+                "total": 3,
+                "truncated": False,
+                "users": [
+                    {
+                        "pk": 4,
+                        "username": "akadmin",
+                        "name": "authentik Default Admin",
+                        "is_superuser": True,
+                        "link": "https://authentik.example.org/if/admin/#/identity/users/4",
+                        "sessions": [
+                            {**firefox, "uuid": "11111111-1111-4111-8111-111111111111", "last_ip": "192.0.2.10"},
+                            {**iphone, "uuid": "22222222-2222-4222-8222-222222222222", "last_ip": "192.0.2.11"},
+                        ],
+                    },
+                    {
+                        "pk": 7,
+                        "username": "bob",
+                        "name": "",
+                        "is_superuser": False,
+                        "link": None,
+                        "sessions": [
+                            {**firefox, "uuid": "33333333-3333-4333-8333-333333333333", "last_ip": "192.0.2.12"}
+                        ],
+                    },
+                ],
+            }
+            sess = {"body": json.loads(json.dumps(ak_sessions)), "calls": []}
+
+            def fake_sessions(route) -> None:
+                req = route.request
+                rest = req.url.split("/api/v1/authentik-sessions", 1)[1]
+                sess["calls"].append((req.method, rest))
+                body = sess["body"]
+                ended = 0
+                if req.method == "DELETE":
+                    for u in body["users"]:
+                        before = len(u["sessions"])
+                        u["sessions"] = [x for x in u["sessions"] if rest != f"/{x['uuid']}"]
+                        ended += before - len(u["sessions"])
+                elif req.method == "POST":
+                    for u in body["users"]:
+                        if rest == f"/users/{u['pk']}/logout":
+                            ended, u["sessions"] = len(u["sessions"]), []
+                body["users"] = [u for u in body["users"] if u["sessions"]]
+                body["total"] = sum(len(u["sessions"]) for u in body["users"])
+                answer_body = body if req.method == "GET" else {"ended": ended}
+                route.fulfill(status=200, content_type="application/json", body=json.dumps(answer_body))
+
+            page.route("**/api/v1/authentik-sessions**", fake_sessions)
+            page.goto(f"{ui}/toegang")
+            card = page.locator(".card", has=page.get_by_role("heading", name="Sessies in Authentik"))
+            expect(card).to_contain_text("3 sessies in Authentik, van 2 gebruikers", timeout=30_000)
+            bob_row = card.locator("tr", has_text="192.0.2.12")
+            expect(bob_row).to_contain_text("Firefox 133 · Windows 10")
+            expect(bob_row).to_contain_text("Gent, BE · Voorbeeld ISP")
+            expect(card.locator("tbody", has_text="akadmin")).to_contain_text("Mobile Safari 18 · iOS 18 · iPhone")
+            a11y += a11y_problems(page, "/toegang (sessies)")
+            if shots:
+                page.screenshot(path=str(shots / "toegang-sessies.png"), full_page=True)
+            # Afmelden vraagt eerst "Zeker?"; pas de tweede klik beëindigt de sessie.
+            card.get_by_role("button", name=re.compile(r"^Afmelden\s*: bob, Firefox 133")).click()
+            sure = card.get_by_role("button", name=re.compile(r"^Zeker\? Afmelden\s*: bob"))
+            expect(sure).to_be_visible()
+            assert [c for c in sess["calls"] if c[0] != "GET"] == [], sess["calls"]
+            sure.click()
+            expect(card.get_by_role("status")).to_have_text("Sessie van bob afgemeld.")
+            expect(card).to_contain_text("2 sessies in Authentik, van 1 gebruiker")
+            assert ("DELETE", "/33333333-3333-4333-8333-333333333333") in sess["calls"], sess["calls"]
+            # Alles van één gebruiker (bv. een verloren laptop).
+            card.get_by_role("button", name=re.compile(r"^Alles afmelden\s*: akadmin")).click()
+            card.get_by_role("button", name=re.compile(r"^Zeker\? Alle 2 afmelden\s*: akadmin")).click()
+            expect(card.get_by_role("status")).to_have_text("2 sessies van akadmin afgemeld.")
+            expect(card).to_contain_text("Niemand is aangemeld in Authentik.")
+            assert ("POST", "/users/4/logout") in sess["calls"], sess["calls"]
+            a11y += a11y_problems(page, "/toegang (sessies, afgemeld)")
+            # Zonder leesrecht: geen lege lijst, maar het recht dat ontbreekt.
+            sess["body"] = {
+                **ak_sessions,
+                "users": [],
+                "total": 0,
+                "error": "Het Authentik-token mag niet alles lezen wat hiervoor nodig is.",
+                "missing_rights": ["authentik_core.view_authenticatedsession"],
+            }
+            card.get_by_role("button", name="Opnieuw laden").click()
+            expect(card).to_contain_text("authentik_core.view_authenticatedsession")
+            page.unroute("**/api/v1/authentik-sessions**")
+
             step("Integraties: Authentik-token in VaultX zelf zetten")
             where["url"] = "/instellingen/integraties"
             page.goto(f"{ui}/instellingen/integraties")
