@@ -15,6 +15,7 @@ export function ItemSwitcher({
   currentId,
   onOpen,
   onClose,
+  onClosed,
 }: {
   open: boolean;
   items: ItemView[];
@@ -24,6 +25,8 @@ export function ItemSwitcher({
   currentId: string | null;
   onOpen: (id: string) => void;
   onClose: () => void;
+  /** Meteen na het sluiten: hier zet de webkluis de focus op het gekozen item (backlog 209). */
+  onClosed?: () => void;
 }) {
   const options = useCallback(
     (q: string): PickerOption[] => {
@@ -52,6 +55,7 @@ export function ItemSwitcher({
       footer="Sneltoets: Ctrl+O (⌘O op Mac). Recent geopende items (op dit toestel) staan bovenaan; daarna kopieer je met u en p."
       onPick={(o) => onOpen(o.key)}
       onClose={onClose}
+      onClosed={onClosed}
     />
   );
 }

@@ -442,6 +442,8 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
   // Backlog 190: de lijst rendert bij veel items enkel wat in beeld is (vault/virtualList.tsx).
   const listHandle = useRef<VirtualListHandle>(null);
   const revealAfter = useRef<string | null>(null);
+  // Backlog 209: het item dat Ctrl+O koos; de focus gaat ernaartoe zodra de snelkiezer dicht is.
+  const focusAfterClose = useRef<string | null>(null);
   const filterKey = JSON.stringify(filter);
   // Een ander filter of een nieuwe zoekterm begint bovenaan (vóór een item tonen, hieronder).
   useLayoutEffect(() => {
@@ -562,12 +564,18 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
     setEditing(null);
     setSelectedId(id);
     setRecent(recentItems.push(id));
-    // Na de render in beeld scrollen: de lijst kan intussen een ander filter tonen. De focus pas daarna
-    // (setTimeout): de snelkiezer geeft bij het sluiten de focus terug aan waar hij vandaan kwam.
+    // Na de render in beeld scrollen: de lijst kan intussen een ander filter tonen. De focus pas als de
+    // snelkiezer dicht is (focusOpened): bij het sluiten geeft de browser de focus terug aan waar ze
+    // vandaan kwam, vaak het zoekveld. Niet met een setTimeout: een toets vlak na Enter kwam soms vóór
+    // die timer en belandde dan in het zoekveld (backlog 209).
     revealAfter.current = id;
-    setTimeout(() => {
-      document.querySelector<HTMLElement>(`[data-item="${CSS.escape(id)}"] .wv-main`)?.focus({ preventScroll: true });
-    });
+    focusAfterClose.current = id;
+  };
+  const focusOpened = () => {
+    const id = focusAfterClose.current;
+    focusAfterClose.current = null;
+    const index = id ? visible.findIndex((i) => i.id === id) : -1;
+    if (index >= 0) listHandle.current?.reveal(index, ".wv-main");
   };
 
   const newItem = (type: CipherType) => {
@@ -991,6 +999,7 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
         currentId={selectedId}
         onOpen={openItem}
         onClose={() => setSwitcherOpen(false)}
+        onClosed={focusOpened}
       />
       {sendsOpen && <SendsDialog userKey={userKey} onClose={() => setSendsOpen(false)} />}
       {appsOpen && (
