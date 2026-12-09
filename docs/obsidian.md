@@ -102,6 +102,12 @@ in Obsidian *Map openen als kluis*. De zip is **niet versleuteld**.
   Elke notitie heeft dan een nieuwe revisie, maar dezelfde inhoud: VaultX Sync schrijft daarvoor geen
   bestanden opnieuw en maakt geen conflictkopie. Wat je intussen in Obsidian wijzigde, gaat gewoon naar
   VaultX. Hetzelfde geldt als je in VaultX enkel *vastpinnen* wijzigt.
+- **Enkel wat veranderde** (0.2.4): de eerste sync na het ontgrendelen haalt alle notities op, daarna
+  vraagt VaultX Sync enkel wat sinds de vorige sync veranderde (en wat definitief weg is), en
+  ontsleutelt het geen notities of bestandsnamen die het al kent. De lijst met bijlagen komt enkel
+  opnieuw als er iets veranderde (ETag). Wat VaultX Sync zo onthoudt, staat enkel in het geheugen:
+  weg bij vergrendelen of herstarten, nooit in `data.json`. Met een VaultX van vóór deze versie (zonder
+  `/changes`) haalt de plugin zoals vroeger telkens alles op. De API staat in [notes.md](notes.md#api).
 - Bestanden groter dan 25 MB worden overgeslagen (melding).
 - `.base`-bestanden (Obsidian Bases) gaan mee als bijlage. VaultX toont ze als tabel waar een notitie
   ze insluit (`![[Boeken.base]]`), met de plugin *Obsidian Bases*: zie [notes.md](notes.md#obsidian-bases).

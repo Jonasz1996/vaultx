@@ -16,7 +16,7 @@ import {
   normalizePath,
   requestUrl,
 } from "obsidian";
-import { type Http, NeedsTwoFactor, type Session, VaultXRemote, login, refreshSession } from "./api";
+import { type Http, NeedsTwoFactor, RemoteCache, type Session, VaultXRemote, login, lowerHeaders, refreshSession } from "./api";
 import { type LocalFs, type SyncState, emptyState, renameInState, syncOnce, syncable } from "./engine";
 
 interface Settings {
@@ -50,7 +50,7 @@ const http: Http = async (req) => {
   } catch {
     text = "";
   }
-  return { status: r.status, text, bytes: r.arrayBuffer };
+  return { status: r.status, text, bytes: r.arrayBuffer, headers: lowerHeaders(r.headers) };
 };
 
 function deviceType(): number {
@@ -134,6 +134,8 @@ class ObsidianFs implements LocalFs {
 export default class VaultXSync extends Plugin {
   settings: Settings = { ...DEFAULTS };
   private session: Session | null = null;
+  /** Wat de vorige sync zag (backlog 224): enkel in het geheugen, weg bij vergrendelen. */
+  private cache = new RemoteCache();
   private running = false;
   private timer: number | null = null;
   private status!: HTMLElement;
@@ -191,6 +193,8 @@ export default class VaultXSync extends Plugin {
 
   lock() {
     this.session = null; // de user key verdwijnt uit het geheugen
+    // En de ontsleutelde notities ook: een nieuw object, zodat een sync die nog loopt niets terugzet.
+    this.cache = new RemoteCache();
     this.setStatus();
   }
 
@@ -213,6 +217,7 @@ export default class VaultXSync extends Plugin {
       deviceType(),
       totp,
     );
+    this.cache = new RemoteCache();
     this.settings.refreshToken = this.session.credentials.refreshToken;
     this.settings.rememberToken = this.session.credentials.rememberToken;
     await this.save();
@@ -235,6 +240,7 @@ export default class VaultXSync extends Plugin {
         this.settings.refreshToken = fresh.credentials.refreshToken;
         return fresh;
       }, this.manifest.version);
+      remote.cache = this.cache;
       // Backlog 126: VaultX limiteert per toestel. Wacht de sync, dan staat dat in de statusbalk, met
       // één melding per sync (niet bij elke 429 van een grote eerste sync).
       let told = false;

@@ -1,7 +1,7 @@
 {
   "name": "vaultx-obsidian-sync",
   "private": true,
-  "version": "0.2.3",
+  "version": "0.2.4",
   "type": "module",
   "scripts": {
     "build": "tsc --noEmit && node esbuild.config.mjs",

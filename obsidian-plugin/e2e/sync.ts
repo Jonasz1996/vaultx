@@ -1,8 +1,8 @@
 // End-to-end: twee "Obsidian-toestellen" (in het geheugen) synchroniseren via een echte VaultX.
 //   node e2e-bundle.mjs <server> <email> <master password>
 // Gebouwd met esbuild door e2e/obsidian_sync_e2e.py.
-import { VaultXRemote, login, refreshSession } from "../src/api";
-import { type SyncState, emptyState, syncOnce } from "../src/engine";
+import { type Http, VaultXRemote, login, refreshSession } from "../src/api";
+import { type RemoteNote, type SyncState, emptyState, syncOnce } from "../src/engine";
 import { MemFs, assert, http, opt } from "./harness";
 
 const [server, email, password] = process.argv.slice(2);
@@ -10,7 +10,7 @@ const [server, email, password] = process.argv.slice(2);
 async function device(id: string) {
   const session = await login(http, server, email, password, { deviceId: id }, `Obsidian e2e ${id}`, 8);
   const remote = new VaultXRemote(http, server, session, (s) => refreshSession(http, server, s), `0.0.0-${id}`);
-  return { fs: new MemFs(), remote, state: emptyState() as SyncState, token: session.accessToken };
+  return { fs: new MemFs(), remote, state: emptyState() as SyncState, token: session.accessToken, session };
 }
 
 const a = await device("obsidian-a");
@@ -72,4 +72,35 @@ assert(
   JSON.stringify(versions) === JSON.stringify(["0.0.0-obsidian-a", "0.0.0-obsidian-b"]),
   `versies ${JSON.stringify(versions)}`,
 );
+
+console.log("Incrementeel (backlog 224): B ziet via /changes hetzelfde als de hele lijst, ook na definitief verwijderen");
+assert(b.remote.cache.cursor && !b.remote.cache.legacy, "B gebruikt /changes niet");
+assert(b.remote.cache.filesTag, "geen ETag voor de lijst met bijlagen");
+const canvas = notes.find((n) => n.doc.title === "Bord" && n.deleted)!;
+const gone = await http({
+  url: `${server.replace(/\/+$/, "")}/api/v1/me/notes/${canvas.id}`,
+  method: "DELETE",
+  headers: { Authorization: `Bearer ${a.token}` },
+});
+assert(gone.status === 204, `definitief verwijderen: ${gone.status}`);
+b.fs.files.set("Nieuw van B.md", "# Nieuw\nna het verwijderen");
+await sync(b);
+const view = (list: RemoteNote[]) => JSON.stringify([...list].sort((x, y) => x.id.localeCompare(y.id)));
+const incremental = await b.remote.listNotes();
+const whole = await new VaultXRemote(http, server, b.session, (s) => refreshSession(http, server, s), "0.0.0-obsidian-b").listNotes();
+assert(!incremental.some((n) => n.id === canvas.id), "definitief verwijderd canvas staat nog in de lijst van B");
+assert(incremental.some((n) => n.doc.title === "Nieuw van B"), "nieuwe notitie van B ontbreekt");
+assert(view(incremental) === view(whole), "de incrementele lijst verschilt van de hele lijst");
+// Bijlagen: niets veranderd = 304, en dezelfde lijst.
+const statuses: number[] = [];
+const watched: Http = async (req) => {
+  const r = await http(req);
+  if (req.url.endsWith("/files")) statuses.push(r.status);
+  return r;
+};
+const probe = new VaultXRemote(watched, server, b.session, (s) => refreshSession(http, server, s), "0.0.0-obsidian-b");
+probe.cache = b.remote.cache;
+const files = await probe.listFiles();
+assert(statuses.join(",") === "304", `lijst met bijlagen: ${statuses.join(",")} in plaats van 304`);
+assert(files.some((f) => f.path === "Bijlagen/schema.png"), "bijlage ontbreekt na 304");
 console.log("OK");

@@ -6,7 +6,11 @@ import type { LocalFs } from "../src/engine";
 export const http: Http = async (req) => {
   const r = await fetch(req.url, { method: req.method, headers: req.headers, body: req.body as BodyInit | undefined });
   const bytes = await r.arrayBuffer();
-  return { status: r.status, text: new TextDecoder().decode(bytes), bytes };
+  const headers: Record<string, string> = {};
+  r.headers.forEach((value, name) => {
+    headers[name] = value;
+  });
+  return { status: r.status, text: new TextDecoder().decode(bytes), bytes, headers };
 };
 
 export class MemFs implements LocalFs {
