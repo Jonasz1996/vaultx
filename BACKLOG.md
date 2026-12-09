@@ -31,7 +31,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 201. [x] (#327) **Authentik: opruimlijst** (op *SSO-migratie*): applicaties waarvan de host niet meer in NPM staat,
      providers zonder applicatie en applicaties zonder aanmelding in 90 dagen (uit de events), met een link
      naar Authentik. Alleen lezen; de provider van VaultX en de ingebouwde van Authentik staan er nooit in.
-202. [ ] **Sleutelrotatie van de user key, de server** (backlog 48): één endpoint dat alles wat met de user key
+202. [x] (#329) **Sleutelrotatie van de user key, de server** (backlog 48): één endpoint dat alles wat met de user key
      versleuteld is in één transactie vervangt (items en hun bijlagesleutels, mappen, Sends, de private key,
      noodtoegang, notities en de Configs-kluis). Weigert als er iets ontbreekt of bijkomt (elke id precies één
      keer). Meldt alle toestellen af, trekt de ontgrendelapparaten en open aanvragen *Inloggen met apparaat* in,

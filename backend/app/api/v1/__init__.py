@@ -20,6 +20,7 @@ from app.api.v1 import (
     header_login,
     integrations,
     inventory,
+    key_rotation,
     ldap,
     link_feeds,
     links,
@@ -56,12 +57,23 @@ api_router.include_router(inventory.router, dependencies=[Depends(_plugins.requi
 api_router.include_router(integrations.router)
 api_router.include_router(plugins.router)
 api_router.include_router(media_sync.router, dependencies=[Depends(_plugins.require("media-sync"))])
+api_router.include_router(key_rotation.router, dependencies=[Depends(_plugins.require("sleutelrotatie"))])
 api_router.include_router(vault.router)
 api_router.include_router(vault_orgs.router, dependencies=[Depends(_plugins.require("gedeelde-kluizen"))])
 api_router.include_router(device_unlock.router, dependencies=[Depends(_plugins.require("invuller"))])
 api_router.include_router(fill_insights.router, dependencies=[Depends(_plugins.require("invuller"))])
-api_router.include_router(notes.router, dependencies=[Depends(_plugins.require("notities"))])
-api_router.include_router(configs.router, dependencies=[Depends(_plugins.require("configs-kluis"))])
+# Voor notes.router: /me/notes/key-rotation/... mag niet bij /me/notes/{note_id} terechtkomen.
+api_router.include_router(
+    key_rotation.upload_router, dependencies=[Depends(_plugins.require("sleutelrotatie"))]
+)
+api_router.include_router(
+    notes.router,
+    dependencies=[Depends(_plugins.require("notities")), Depends(key_rotation.notes_key_guard)],
+)
+api_router.include_router(
+    configs.router,
+    dependencies=[Depends(_plugins.require("configs-kluis")), Depends(key_rotation.configs_key_guard)],
+)
 api_router.include_router(link_feeds.router, dependencies=[Depends(_plugins.require("links-rss"))])
 api_router.include_router(links.router, dependencies=[Depends(_plugins.require("links"))])
 api_router.include_router(users.router)

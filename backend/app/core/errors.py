@@ -59,6 +59,9 @@ def install_error_handlers(app: FastAPI) -> None:
     async def _handle(request: Request, exc: VaultXError) -> JSONResponse:
         headers = {"WWW-Authenticate": "Bearer"} if exc.status_code == 401 else {}
         content: dict[str, object] = {"error": exc.code, "detail": exc.message}
+        extra = getattr(exc, "extra", None)
+        if isinstance(extra, dict):
+            content.update({k: v for k, v in extra.items() if k not in content})
         retry = getattr(exc, "retry_after", None)
         if retry is not None:
             headers["Retry-After"] = str(retry)

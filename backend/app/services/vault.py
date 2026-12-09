@@ -381,6 +381,13 @@ class VaultService:
         zelf wijzigen en noodtoegang overnemen."""
         account.master_password_hash = await run_in_threadpool(hash_master_password, master_password_hash)
         account.user_key = user_key
+        return await self.sign_out_everywhere(account, now, reason=reason)
+
+    async def sign_out_everywhere(
+        self, account: VaultAccount, now: datetime, *, reason: str
+    ) -> tuple[int, int]:
+        """Nieuwe security stamp en revisie, alle apparaten afmelden en ontgrendelen met Authentik
+        intrekken. Geeft (afgemelde apparaten, ingetrokken ontgrendelingen) terug."""
         account.security_stamp = new_security_stamp()
         account.revision_date = max(now, account.revision_date + timedelta(microseconds=1))
         account.updated_at = now

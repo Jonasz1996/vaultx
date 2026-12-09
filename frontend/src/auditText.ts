@@ -167,6 +167,13 @@ const ACTIONS: Record<string, Phrase> = {
   "vault.unlock": "Kluis ontgrendelen",
   "vault.password.change": (d) =>
     sum("Masterwachtwoord wijzigen", some(d.devices_signed_out, "toestel afgemeld", "toestellen afgemeld")),
+  "vault.key_rotation.start": "Sleutel van de kluis vervangen: starten",
+  "vault.key_rotation.commit": (d) =>
+    sum("Sleutel van de kluis vervangen", some(d.devices_signed_out, "toestel afgemeld", "toestellen afgemeld")),
+  "vault.key_rotation.undo": (d) =>
+    sum("Sleutelrotatie ongedaan maken", some(d.devices_signed_out, "toestel afgemeld", "toestellen afgemeld")),
+  "vault.key_rotation.cancel": "Sleutelrotatie afbreken",
+  "vault.key_rotation.backup_delete": "Back-up van een sleutelrotatie wissen",
   "vault.export": (d) =>
     sum(
       str(d.format) === "noodkit" || !d.format ? "Noodkit maken" : `Kluis exporteren (${str(d.format)})`,
