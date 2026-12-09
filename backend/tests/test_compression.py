@@ -24,3 +24,13 @@ async def test_sync_is_gzipped(make_client):
     assert "content-encoding" not in r.headers
     r = await jonas.get("/api/v1/me", headers={"Accept-Encoding": "gzip"})
     assert "content-encoding" not in r.headers
+
+
+async def test_notes_list_is_gzipped(make_client):
+    """Backlog 218: de lijst van notities (VaultX Sync haalt ze elke 5 minuten op)."""
+    jonas, _, _, _ = await _person(make_client, "jonas", [])
+    for _ in range(20):
+        assert (await jonas.post_json("/api/v1/me/notes", {"content": ENC})).status_code == 201
+    r = await jonas.get("/api/v1/me/notes", headers={"Accept-Encoding": "gzip"})
+    assert r.status_code == 200 and r.headers.get("content-encoding") == "gzip"
+    assert len(r.json()) == 20 and int(r.headers["content-length"]) < len(r.content) / 2
