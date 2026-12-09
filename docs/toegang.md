@@ -92,8 +92,11 @@ authentik_core.delete_authenticatedsession
 authentik_core.view_user
 ```
 
-Zonder het leesrecht geeft Authentik enkel de eigen sessies van het token (een serviceaccount heeft er
-geen), en zou niemand aangemeld lijken. VaultX kijkt dat eerst na en toont dan de rechten die ontbreken.
+Zonder het leesrecht geeft Authentik geen fout, maar stil enkel de eigen sessies van het token (een
+serviceaccount heeft er geen). Ziet VaultX enkel sessies van het token zelf, of geen, dan staat er een
+opmerking met dat recht bij de kaart in plaats van *Niemand is aangemeld*: VaultX kan niet zien of er echt
+niemand anders aangemeld is. Geeft Authentik een 403 (oudere versies, of zonder `authentik_core.view_user`),
+dan toont de kaart de rechten die ontbreken. Een token van een superuser ziet alles.
 Zonder het recht om te verwijderen zegt *Afmelden* welk recht ontbreekt. API: `GET /api/v1/authentik-sessions`,
 `DELETE /api/v1/authentik-sessions/{uuid}` en `POST /api/v1/authentik-sessions/users/{pk}/logout` (enkel
 instantiebeheerders).

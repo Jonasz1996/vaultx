@@ -36,6 +36,10 @@ class AuthentikSessionsOut(BaseModel):
     users: list[AuthentikSessionUserOut] = Field(default_factory=list, description="Op gebruikersnaam")
     total: int = Field(0, description="Aantal sessies")
     truncated: bool = Field(False, description="Meer dan 2000 sessies: enkel de eerste 2000")
+    hint: str | None = Field(
+        None,
+        description="Enkel sessies van het token zelf (of geen): misschien mist het token het leesrecht",
+    )
 
 
 class SessionsEnded(BaseModel):

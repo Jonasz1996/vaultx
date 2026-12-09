@@ -107,8 +107,9 @@ function SessionsBody({
         <strong>{sessions(d.total)}</strong> in Authentik
         {d.users.length > 0 && <>, van {d.users.length === 1 ? "1 gebruiker" : `${d.users.length} gebruikers`}</>}.
       </p>
+      {d.hint && <p className="warn-box small">{d.hint}</p>}
       {d.users.length === 0 ? (
-        <Empty>Niemand is aangemeld in Authentik.</Empty>
+        !d.hint && <Empty>Niemand is aangemeld in Authentik.</Empty>
       ) : (
         <div className="table-wrap">
           <table className="ak-sessions">

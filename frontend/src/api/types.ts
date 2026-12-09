@@ -228,6 +228,7 @@ export interface AuthentikSessions {
   users: AuthentikSessionUser[];
   total: number;
   truncated: boolean;
+  hint: string | null;
 }
 
 export interface SessionsEnded {

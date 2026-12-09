@@ -37,7 +37,7 @@ async def test_sessions_per_user_newest_first(admin, make_client, fake_authentik
     r = await admin.get("/api/v1/authentik-sessions")
     assert r.status_code == 200, r.text
     d = r.json()
-    assert d["authentik"] and d["error"] is None and d["missing_rights"] == []
+    assert d["authentik"] and d["error"] is None and d["missing_rights"] == [] and d["hint"] is None
     assert d["total"] == 3 and not d["truncated"]
     # Op gebruikersnaam; bob heeft geen sessie en staat er niet in.
     assert [u["username"] for u in d["users"]] == ["carol", "jonas"]
@@ -118,21 +118,38 @@ async def test_missing_rights_are_named(admin, fake_authentik):
     pk = _people(ak)
     sid = ak.add_session(pk["bob"])
 
-    # Zonder leesrecht op sessies: geen (lege) lijst, maar het recht dat ontbreekt.
+    # Zonder leesrecht op sessies geeft Authentik geen fout maar enkel de sessies van het token zelf
+    # (owner_field), voor een serviceaccount dus geen: de kaart zegt dat het recht kan ontbreken.
+    ak.own_only = {"/core/authenticated_sessions/"}
+    d = (await admin.get("/api/v1/authentik-sessions")).json()
+    assert d["users"] == [] and d["total"] == 0 and d["missing_rights"] == []
+    assert "authentik_core.view_authenticatedsession" in d["hint"] and "zonder foutmelding" in d["hint"]
+    own = ak.add_session(ak.me["pk"])
+    d = (await admin.get("/api/v1/authentik-sessions")).json()
+    assert d["total"] == 1 and d["hint"]
+    del ak.sessions[own]
+    # Met het recht en anderen aangemeld: geen opmerking.
+    ak.own_only = set()
+    d = (await admin.get("/api/v1/authentik-sessions")).json()
+    assert d["total"] == 1 and d["hint"] is None
+    # Een token van een superuser ziet alles: een lege lijst is dan echt leeg.
+    ak.me["is_superuser"] = True
+    saved = dict(ak.sessions)
+    ak.sessions.clear()
+    d = (await admin.get("/api/v1/authentik-sessions")).json()
+    assert d["users"] == [] and d["hint"] is None
+    ak.sessions.update(saved)
+    ak.me["is_superuser"] = False
+
+    # Een 403 (oudere versies, of zonder recht op gebruikers): het recht dat ontbreekt, geen lijst.
     ak.forbidden = {"GET /core/authenticated_sessions/"}
     d = (await admin.get("/api/v1/authentik-sessions")).json()
     assert d["missing_rights"] == ["authentik_core.view_authenticatedsession"]
-    assert d["users"] == [] and "niemand aangemeld" in d["error"]
+    assert d["users"] == [] and "mag niet alles lezen" in d["error"]
     ak.forbidden = {"GET /core/users/"}
     d = (await admin.get("/api/v1/authentik-sessions")).json()
     assert d["missing_rights"] == ["authentik_core.view_user"]
-    # Een token van een superuser mag alles: geen controle vooraf.
     ak.forbidden = set()
-    ak.me["is_superuser"] = True
-    before = len(ak.requests)
-    d = (await admin.get("/api/v1/authentik-sessions")).json()
-    assert d["missing_rights"] == [] and d["total"] == 1
-    assert not any(r.url.params.get("page_size") == "1" for r in ak.requests[before:])
 
     # Afmelden zonder het recht om te verwijderen: een duidelijke fout, niets veranderd.
     ak.fail["DELETE /core/authenticated_sessions/"] = (403, {"detail": NO_PERMISSION})

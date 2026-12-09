@@ -8,10 +8,12 @@ OIDC-apps met back-channel logout (zoals VaultX: dan eindigt ook de VaultX-sessi
 hun eigen sessie tot ze vervalt. Elke afmelding komt in de auditlog met de gebruikersnaam en het aantal
 sessies, zonder IP-adressen.
 
-Rechten van het token: zonder ``authentik_core.view_authenticatedsession`` geeft Authentik 403 op de
-lijst (of enkel de eigen sessies van het token, en een serviceaccount heeft er geen); VaultX toont dan
-geen lijst maar het recht dat ontbreekt. Afmelden vraagt ``authentik_core.delete_authenticatedsession``.
-Een token van een superuser mag alles.
+Rechten van het token: zonder ``authentik_core.view_authenticatedsession`` geeft Authentik geen fout,
+maar enkel de eigen sessies van het token (de lijst heeft een ``owner_field``), en een serviceaccount
+heeft er geen. Zie VaultX enkel sessies van het token zelf (of geen), dan zegt de kaart dat erbij
+(``hint``), want dan kan het ook zijn dat niemand anders aangemeld is. Een 403 (oudere versies, of
+zonder ``authentik_core.view_user``) geeft het recht dat ontbreekt. Afmelden vraagt
+``authentik_core.delete_authenticatedsession``. Een token van een superuser mag alles.
 """
 
 from __future__ import annotations
@@ -37,6 +39,12 @@ NOT_SET = "De Authentik-API is niet ingesteld (Integraties > Authentik-API)."
 NO_DELETE = (
     "Het Authentik-token mag geen sessies beëindigen. Geef het VaultX-serviceaccount in Authentik het recht "
     f"{DELETE_RIGHT} (via zijn rol), of gebruik een token van een beheerder."
+)
+ONLY_OWN = (
+    "Authentik toont enkel sessies van het token van VaultX zelf, of geen. Is er echt niemand anders "
+    f"aangemeld? Zonder het recht {SESSION_RIGHT} toont Authentik enkel de eigen sessies van het token, "
+    "zonder foutmelding. Geef het VaultX-serviceaccount dat recht (via zijn rol), of gebruik een token van "
+    "een beheerder."
 )
 NO_VIEW = (
     "Het Authentik-token mag de sessies niet lezen. Geef het VaultX-serviceaccount in Authentik het recht "
@@ -101,31 +109,37 @@ def group(sessions: list[dict[str, Any]], users: dict[int, dict[str, Any]], publ
 
 
 async def collect(client: AuthentikClient, public_base: str) -> dict[str, Any]:
+    me = await client.me()
     missing: list[str] = []
-    superuser = bool((await client.me()).get("is_superuser"))
-    if not superuser and await client.can_list("/core/authenticated_sessions/") is False:
-        missing.append(SESSION_RIGHT)
     users: list[dict[str, Any]] = []
+    sessions: list[dict[str, Any]] = []
     try:
         users = await client.list_all("/core/users/", {"include_groups": "false", "include_roles": "false"})
     except AuthentikError as exc:
         if exc.status != 403:
             raise
         missing.append(USER_RIGHT)
+    try:
+        sessions = await client.sessions()
+    except AuthentikError as exc:
+        if exc.status != 403:
+            raise
+        missing.append(SESSION_RIGHT)
     if missing:
         return {
             "authentik": True,
             "missing_rights": missing,
-            "error": "Het Authentik-token mag niet alles lezen wat hiervoor nodig is. Zonder het recht op "
-            "sessies geeft Authentik enkel de eigen sessies van het token, en zou niemand aangemeld lijken.",
+            "error": "Het Authentik-token mag niet alles lezen wat hiervoor nodig is.",
         }
-    sessions = await client.sessions()
     people = group(sessions, {int(u["pk"]): u for u in users if "pk" in u}, public_base)
+    # Zonder leesrecht filtert Authentik stil op de eigenaar: dan zie je enkel de sessies van het token.
+    only_own = not me.get("is_superuser") and all(s.get("user") == me.get("pk") for s in sessions)
     return {
         "authentik": True,
         "users": people,
         "total": sum(len(u["sessions"]) for u in people),
         "truncated": len(sessions) >= MAX_SESSIONS,
+        "hint": ONLY_OWN if only_own else None,
     }
 
 
@@ -168,6 +182,7 @@ class AuthentikSessionsService:
             "users": [],
             "total": 0,
             "truncated": False,
+            "hint": None,
         }
         if not self.settings.authentik_api_enabled:
             return out | {"error": NOT_SET}
