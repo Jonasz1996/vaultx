@@ -3,7 +3,7 @@
 // mee in de versleutelde inhoud, zodat de server twee bestanden niet ongemerkt kan omwisselen.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ApiError, api } from "../api/client";
+import { ApiError, api, mutationHeaders } from "../api/client";
 import { decryptText, encryptText, type UserKey } from "../vault/crypto";
 import { MAX_CONTENT, parseConfigDoc, type ConfigDoc, type ConfigFile } from "./model";
 
@@ -60,7 +60,7 @@ class ConflictError extends Error {
 async function fetchPut(path: string, body: unknown): Promise<EncryptedConfig> {
   const res = await fetch(path, {
     method: "PUT",
-    headers: { Accept: "application/json", "Content-Type": "application/json", "X-VaultX-CSRF": "1" },
+    headers: { Accept: "application/json", "Content-Type": "application/json", ...mutationHeaders() },
     credentials: "same-origin",
     body: JSON.stringify(body),
   });

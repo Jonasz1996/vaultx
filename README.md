@@ -154,6 +154,8 @@ Alle handleidingen: [docs/README.md](docs/README.md). Nieuw? Begin met
 - Activeren in VaultX zelf (na Authentik-login); de browser leidt de sleutels af, de server ziet nooit het master password
 - Login, sync, items (alle types) en mappen; prullenbak; apparaten afmelden
 - Wie in VaultX gedeactiveerd wordt, verliest meteen de toegang tot zijn kluis op alle apparaten
+- De encryptiesleutel van je kluis vervangen (sleutelrotatie), met 7 dagen om ongedaan te maken. Zie
+  [docs/sleutelrotatie.md](docs/sleutelrotatie.md)
 - Getest met Bitwarden CLI 2026.11.1 (ook in CI). Zie [docs/bitwarden.md](docs/bitwarden.md)
 - VaultX is niet verbonden met Bitwarden, Inc.
 
@@ -174,9 +176,6 @@ Alle handleidingen: [docs/README.md](docs/README.md). Nieuw? Begin met
 - Admin UI: dashboard, gebruikers, organisaties, teams, audit
 - OpenAPI-documentatie op `/api/docs`
 - Docker Compose, en een handleiding voor een Debian-container zonder Docker
-
-**Nog niet**: sleutelrotatie van de user key; zie [BACKLOG.md](BACKLOG.md) en
-[docs/bitwarden.md](docs/bitwarden.md#bekende-beperkingen-van-deze-versie).
 
 ## Wijzigingen
 

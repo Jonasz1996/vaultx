@@ -13,6 +13,26 @@ export class ApiError extends Error {
 
 const TEST_TIMEOUT_MS = 15_000;
 
+// Sleutelgeneratie van de kluis die dit tabblad ontgrendelde (backlog 203). Na een sleutelrotatie
+// weigeren notities en configs een opslag met een oudere generatie (409 key_rotated), zodat een
+// tabblad dat nog de vorige sleutel heeft niets onleesbaars wegschrijft. null = niet meesturen.
+let keyGeneration: number | null = null;
+
+export function setKeyGeneration(generation: number | null): void {
+  keyGeneration = generation;
+}
+
+export function currentKeyGeneration(): number | null {
+  return keyGeneration;
+}
+
+/** Headers voor een wijzigende request: de CSRF-header en, na ontgrendelen, de sleutelgeneratie. */
+export function mutationHeaders(): Record<string, string> {
+  const headers: Record<string, string> = { "X-VaultX-CSRF": "1" };
+  if (keyGeneration !== null) headers["X-VaultX-Key-Generation"] = String(keyGeneration);
+  return headers;
+}
+
 type Query = Record<string, string | number | boolean | null | undefined>;
 
 function withQuery(path: string, query?: Query): string {
@@ -26,8 +46,7 @@ function withQuery(path: string, query?: Query): string {
 }
 
 async function request<T>(method: string, path: string, body?: unknown, query?: Query): Promise<T> {
-  const headers: Record<string, string> = { Accept: "application/json" };
-  if (method !== "GET") headers["X-VaultX-CSRF"] = "1";
+  const headers: Record<string, string> = { Accept: "application/json", ...(method !== "GET" ? mutationHeaders() : {}) };
   if (body !== undefined) headers["Content-Type"] = "application/json";
   // Testknoppen ("Verbinding testen") laden nooit eindeloos: de server geeft na 10 s op, de
   // browser na 15 s (bv. als een proxy ertussen blijft hangen).

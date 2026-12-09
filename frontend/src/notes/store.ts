@@ -2,7 +2,7 @@
 // gaat eerst door encryptText met de user key van de ontgrendelde kluis.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ApiError, api } from "../api/client";
+import { ApiError, api, mutationHeaders } from "../api/client";
 import type { EncryptedNote, EncryptedNoteVersion } from "../api/types";
 import { decryptText, encryptText, type UserKey } from "../vault/crypto";
 import { docOf, parseDoc, type Note, type NoteDoc } from "./model";
@@ -241,7 +241,7 @@ class ConflictError extends Error {
 async function fetchPut(path: string, body: unknown): Promise<EncryptedNote> {
   const res = await fetch(path, {
     method: "PUT",
-    headers: { Accept: "application/json", "Content-Type": "application/json", "X-VaultX-CSRF": "1" },
+    headers: { Accept: "application/json", "Content-Type": "application/json", ...mutationHeaders() },
     credentials: "same-origin",
     body: JSON.stringify(body),
   });
