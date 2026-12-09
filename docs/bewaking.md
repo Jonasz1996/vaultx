@@ -133,6 +133,16 @@ OK      npm NPM       http://192.168.10.x:81 aangemeld (NPM 2.16.0)
   wordt, een oudere outpost dan Authentik (zet het image op de versie van Authentik), of geen
   API-token. Nooit een fout: inloggen via Authentik en met e-mail en master password werkt ook als
   de outpost plat ligt. De controle duurt hoogstens 15 seconden.
+- **outposts** (met een Authentik-API-token): elke outpost van Authentik (proxy, LDAP, RADIUS, RAC, ook
+  de ingebouwde), één regel per outpost. **OK**: het aantal instanties dat zich de laatste 10 minuten
+  meldde, met hostnaam en versie. **LET OP**: Authentik ziet geen draaiende instantie terwijl er
+  providers aan de outpost hangen (de container draait niet, of bereikt Authentik niet: `AUTHENTIK_HOST`,
+  token), een of alle instanties meldden zich meer dan 10 minuten niet, of een instantie draait een
+  andere versie dan Authentik verwacht (zet het image van de outpost op die versie, bv. `docker compose
+  pull` en `up -d`). **INFO**: een outpost zonder providers en zonder instantie (niet in gebruik), geen
+  API-token, of het token mag de outposts niet lezen (`authentik_outposts.view_outpost`). Nooit een
+  fout: aanmelden met e-mail en master password werkt ook als een outpost plat ligt. Hoogstens 15
+  seconden. Meldingen via ntfy over outposts komen van ClusterForge, niet van VaultX.
 - **bitwarden INFO**: Bitwarden-apps die de laatste 30 dagen synchroniseerden met een oudere versie
   dan CI test (`BITWARDEN_TESTED`), met naam, soort, versie en eigenaar, bv. `chrome (Chrome-extensie
   2026.5.0, van jonas@…)`. Ze werken meestal nog; werk ze bij. Afgemelde toestellen en VaultX' eigen
@@ -189,7 +199,7 @@ komen nooit in de uitvoer.
 
 **Eén controle draaien** (voor een timer, een monitor of ClusterForge): `doctor --only media-sync`,
 of meerdere met komma's of een herhaalde `--only` (`--only npm,authentik`). Namen: `database`,
-`migraties`, `instellingen`, `authentik`, `authentik-provider`, `ldap`, `npm` (alle koppelingen), `live-sync`, `proxy`, `api-sleutels`,
+`migraties`, `instellingen`, `authentik`, `authentik-provider`, `ldap`, `outposts`, `npm` (alle koppelingen), `live-sync`, `proxy`, `api-sleutels`,
 `audit`, `plugins`, `media-sync`, `ntfy`, `push`, `bitwarden`, `bitwarden-sso`, `nodes`; dezelfde als `x-vaultx-checks` in het contract. De exitcode telt dan enkel die
 controles, behalve een onbereikbare database (die staat er altijd bij). Een onbekende naam geeft
 exitcode 2. Via de API: `GET /api/v1/health/details?only=media-sync` (onbekend: 422).

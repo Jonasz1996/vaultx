@@ -10,6 +10,8 @@ Controleert, zonder iets te wijzigen:
   id_token en of de e-mailmapping email_verified doorgeeft. "let op" of "info", nooit een fout;
 - LDAP-login (plugin ldap): antwoordt de outpost, kan het bind-account binden en zoeken, en ziet
   Authentik een draaiende outpost in de juiste versie? "let op" of "info", nooit een fout;
+- de outposts van Authentik (proxy, LDAP, RADIUS, RAC): meldde elke instantie zich de laatste 10
+  minuten, en draait ze de versie van Authentik? "let op" of "info", nooit een fout;
 - elke actieve NPM-koppeling: wachtwoord te ontsleutelen (VAULTX_SECRET_KEY klopt), aanmelden,
   versie lezen;
 - API-sleutels zonder vervaldatum, verlopen of (lang) niet gebruikt: "let op", nooit een fout;
@@ -451,6 +453,92 @@ async def _ldap_outpost_health(
             )
         )
     return out
+
+
+OUTPOST_KINDS = {"proxy": "proxy", "ldap": "LDAP", "radius": "RADIUS", "rac": "RAC"}
+
+
+async def _outposts(settings: Settings, factory: Callable[[], AuthentikClient] | None) -> list[Finding]:
+    """Backlog 214: elke outpost van Authentik. Meldde elke instantie zich de laatste 10 minuten, en
+    draait ze de versie van Authentik? Nooit FOUT: aanmelden met e-mail en master password werkt ook
+    als een outpost plat ligt. Hoogstens 15 seconden."""
+    name = "outposts"
+    if not settings.authentik_api_enabled:
+        return [Finding(name, INFO, "Niet nagekeken: geen API-token voor Authentik")]
+
+    async def collect() -> list[tuple[dict[str, Any], list[dict[str, Any]]]]:
+        async with _ak_factory(settings, factory)() as client:
+            return [(o, await client.outpost_health(str(o["pk"]))) for o in await client.all_outposts()]
+
+    try:
+        healths = await within(collect(), settings.authentik_base_url, 15)
+    except TestTimeout as exc:
+        return [Finding(name, INFO, f"Niet nagekeken: {exc}")]
+    except AuthentikError as exc:
+        if exc.status == 403:
+            return [
+                Finding(
+                    name,
+                    INFO,
+                    "Niet nagekeken: het API-token mag de outposts niet lezen "
+                    "(authentik_outposts.view_outpost)",
+                )
+            ]
+        return [Finding(name, INFO, f"Niet nagekeken: {exc.message}")]
+    except Exception as exc:  # noqa: BLE001 - de controle authentik meldt een kapotte API al
+        return [Finding(name, INFO, f"Niet nagekeken: {type(exc).__name__}")]
+    if not healths:
+        return [Finding(name, INFO, "Authentik toont geen enkele outpost (ook de ingebouwde niet)")]
+    now = datetime.now(UTC)
+    return [_outpost(o, states, now) for o, states in healths]
+
+
+def _outpost(outpost: dict[str, Any], states: list[dict[str, Any]], now: datetime) -> Finding:
+    name = "outposts"
+    kind = OUTPOST_KINDS.get(str(outpost.get("type")), str(outpost.get("type") or "?"))
+    label = f"Outpost {outpost.get('name') or outpost.get('pk')} ({kind})"
+    providers = len(outpost.get("providers") or [])
+    if not states:
+        if not providers:
+            return Finding(
+                name, INFO, f"{label}: geen providers en geen draaiende instantie (niet in gebruik)"
+            )
+        return Finding(
+            name,
+            WARN,
+            f"{label}: Authentik ziet geen draaiende instantie, terwijl er {providers} provider(s) aan "
+            "hangen. De container draait niet of bereikt Authentik niet (AUTHENTIK_HOST, token).",
+        )
+    seen = [_when(s.get("last_seen")) for s in states]
+    hosts = ", ".join(sorted({str(s.get("hostname") or "?") for s in states}))
+    versions = ", ".join(sorted({str(s.get("version") or "?") for s in states}))
+    stale = [
+        str(s.get("hostname") or "?")
+        for s, t in zip(states, seen, strict=True)
+        if t is None or now - t > LDAP_STALE
+    ]
+    if len(stale) == len(states):
+        latest = max((t for t in seen if t is not None), default=None)
+        when = f"om {latest:%Y-%m-%d %H:%M} UTC" if latest else "nooit"
+        return Finding(
+            name, WARN, f"{label} ({hosts}) meldde zich laatst {when} bij Authentik: draait de container nog?"
+        )
+    problems = []
+    if stale:
+        problems.append(
+            f"{len(stale)} van {len(states)} instanties meldden zich meer dan 10 minuten niet "
+            f"({', '.join(stale)})"
+        )
+    old = [s for s in states if s.get("version_outdated")]
+    if old:
+        should = old[0].get("version_should") or "de versie van Authentik"
+        problems.append(
+            f"draait versie {versions}, Authentik verwacht {should}: zet het image van de outpost op "
+            "die versie"
+        )
+    if problems:
+        return Finding(name, WARN, f"{label} ({hosts}): " + "; ".join(problems))
+    return Finding(name, OK, f"{label}: {len(states)} instantie(s) ({hosts}, versie {versions})")
 
 
 def _when(value: Any) -> datetime | None:
@@ -1148,6 +1236,7 @@ CHECKS = (
     "authentik",
     "authentik-provider",
     "ldap",
+    "outposts",
     "npm",
     "live-sync",
     "proxy",
@@ -1205,6 +1294,8 @@ async def run_checks(
         findings += await _authentik_provider(settings, authentik_factory)
     if want("ldap"):
         findings += await _ldap(db, settings, authentik_factory, ldap_factory)
+    if want("outposts"):
+        findings += await _outposts(settings, authentik_factory)
     npm_gaps: list[str | None] | None = None
     if want("npm"):
         npm_gaps = []
