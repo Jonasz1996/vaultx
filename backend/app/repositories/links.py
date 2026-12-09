@@ -1,11 +1,31 @@
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import Select, func, or_, select
+from sqlalchemy import ColumnElement, Select, Text, cast, func, literal, literal_column, or_, select
+from sqlalchemy.dialects.postgresql import TSQUERY
 from sqlalchemy.orm import undefer
 
 from app.models import Link, LinkArchive, LinkCollection, LinkTag, link_tag_map
 from app.repositories.base import Repository
+
+# Backlog 206: zoeken in de tekst van een pagina met PostgreSQL full-text (migratie 0068: GIN-index
+# ix_links_text_fts en de functie vaultx_links_with_text). Configuratie "simple": geen stamwoorden en
+# geen stopwoorden, want pagina's zijn Nederlands, Engels of iets anders. Enkel de eerste
+# TEXT_SEARCH_CHARS tekens (hetzelfde getal als in de migratie).
+TEXT_SEARCH_CHARS = 100_000
+TEXT_SEARCH_CONFIG = literal_column("'simple'::regconfig")
+# Het stukje tekst rond een treffer (ts_headline). De treffers staan tussen twee
+# stuurtekens die in de tekst zelf niet kunnen voorkomen (ze worden eerst weggehaald).
+SNIPPET_START, SNIPPET_STOP = "\x02", "\x03"
+FRAGMENT_DELIMITER = " … "
+HEADLINE_OPTIONS = (
+    f'StartSel="{SNIPPET_START}", StopSel="{SNIPPET_STOP}", MaxWords=30, MinWords=12, '
+    f'MaxFragments=2, FragmentDelimiter="{FRAGMENT_DELIMITER}"'
+)
+# Zoveel tekens van het begin en het einde van de tekst, om te zien of het stukje daar begint of eindigt.
+SNIPPET_EDGE = 400
+# Zoveel woorden per zoekterm in de tekst, hoogstens ("a-b-c" geeft a, b, c en a-b-c).
+MAX_LEXEMES = 16
 
 
 class LinkCollectionRepository(Repository[LinkCollection]):
@@ -70,6 +90,36 @@ def _like(q: str) -> str:
     return "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
 
 
+def _lexeme(word: str) -> str:
+    """Een woord als tsquery: tussen aanhalingstekens (zoals de syntaxis van PostgreSQL het wil) en
+    als voorvoegsel, zodat "dedup" ook "deduplicatie" vindt. Eén letter of cijfer enkel exact: als
+    voorvoegsel zou dat bijna elke pagina vinden."""
+    quoted = "'" + word.replace("\\", "\\\\").replace("'", "''") + "'"
+    return quoted + ":*" if len(word) >= 2 else quoted
+
+
+def tsquery_all(lexemes: list[str]) -> str:
+    """Alle woorden moeten in de tekst staan (één zoekterm, bv. "e-mail")."""
+    return " & ".join(_lexeme(w) for w in lexemes)
+
+
+def tsquery_any(lexemes: list[str]) -> str:
+    """Eender welk woord (om alle treffers in het stukje tekst aan te duiden)."""
+    return " | ".join(_lexeme(w) for w in lexemes)
+
+
+def _tsquery(tsquery: str) -> ColumnElement[Any]:
+    return cast(literal(tsquery, Text), TSQUERY)
+
+
+def text_matches(tsquery: str) -> ColumnElement[bool]:
+    """Staat de zoekterm in de tekst van de pagina? Via vaultx_links_with_text (migratie 0068), die
+    altijd de GIN-index neemt: zelf zou PostgreSQL bij een veelvoorkomend woord de tekst van elke link
+    opnieuw ontleden. De functie geeft links van alle gebruikers; de zoekopdracht houdt het bij die
+    van de gebruiker."""
+    return Link.id.in_(select(func.vaultx_links_with_text(_tsquery(tsquery))))
+
+
 class LinkRepository(Repository[Link]):
     model = Link
 
@@ -118,7 +168,11 @@ class LinkRepository(Repository[Link]):
         tag: str | None = None,
         pinned: bool | None = None,
         sort: str = "newest",
+        text_queries: dict[str, str] | None = None,
     ) -> Select:
+        """Elk woord van ``q`` moet ergens staan: in de titel, het adres, de beschrijving of een tag
+        (een stuk van een woord volstaat), of in de tekst van de pagina (``text_queries``: de tsquery
+        per woord, uit text_terms; daar telt het begin van een woord, backlog 206)."""
         stmt = select(Link).where(Link.user_id == user_id)
         if collection_id is not None:
             stmt = stmt.where(Link.collection_id == collection_id)
@@ -136,19 +190,20 @@ class LinkRepository(Repository[Link]):
             )
         for word in (q or "").split():
             pattern = _like(word)
-            stmt = stmt.where(
-                or_(
-                    Link.name.ilike(pattern),
-                    Link.url.ilike(pattern),
-                    Link.description.ilike(pattern),
-                    Link.text_content.ilike(pattern),
-                    Link.id.in_(
-                        select(link_tag_map.c.link_id)
-                        .join(LinkTag, LinkTag.id == link_tag_map.c.tag_id)
-                        .where(LinkTag.user_id == user_id, LinkTag.name.ilike(pattern))
-                    ),
-                )
-            )
+            where = [
+                Link.name.ilike(pattern),
+                Link.url.ilike(pattern),
+                Link.description.ilike(pattern),
+                Link.id.in_(
+                    select(link_tag_map.c.link_id)
+                    .join(LinkTag, LinkTag.id == link_tag_map.c.tag_id)
+                    .where(LinkTag.user_id == user_id, LinkTag.name.ilike(pattern))
+                ),
+            ]
+            tsquery = (text_queries or {}).get(word)
+            if tsquery:
+                where.append(text_matches(tsquery))
+            stmt = stmt.where(or_(*where))
         order = {
             "newest": (Link.created_at.desc(), Link.id),
             "oldest": (Link.created_at.asc(), Link.id),
@@ -156,6 +211,35 @@ class LinkRepository(Repository[Link]):
             "name_desc": (func.lower(Link.name).desc(), Link.id),
         }[sort]
         return stmt.order_by(*order)
+
+    async def text_terms(self, words: list[str]) -> list[list[str]]:
+        """De woorden van elke zoekterm zoals PostgreSQL ze in de tekst van een pagina ziet: dezelfde
+        parser als de index, dus "vaultx.example.com" blijft één woord en "e-mail" wordt e, e-mail en
+        mail. Eén query voor alle zoektermen."""
+        if not words:
+            return []
+        row = (
+            await self.db.execute(
+                select(*[func.tsvector_to_array(func.to_tsvector(TEXT_SEARCH_CONFIG, w)) for w in words])
+            )
+        ).one()
+        return [list(lexemes or [])[:MAX_LEXEMES] for lexemes in row]
+
+    async def snippets(self, link_ids: list[UUID], tsquery: str) -> dict[UUID, tuple[str, str, str]]:
+        """Per link het stukje tekst rond de treffers (ts_headline, met SNIPPET_START/STOP rond elke
+        treffer), met het begin en het einde van de tekst (om te zien of het stukje daar begint of
+        eindigt). Enkel links waarvan de tekst een treffer heeft (via de index): ts_headline ontleedt
+        de hele tekst. Eén query voor de hele pagina."""
+        if not link_ids:
+            return {}
+        column = Link.__table__.c.text_content
+        source = func.translate(func.left(column, TEXT_SEARCH_CHARS), SNIPPET_START + SNIPPET_STOP, "")
+        headline = func.ts_headline(TEXT_SEARCH_CONFIG, source, _tsquery(tsquery), HEADLINE_OPTIONS)
+        head, tail = func.left(column, SNIPPET_EDGE), func.right(column, SNIPPET_EDGE)
+        rows = await self.db.execute(
+            select(Link.id, headline, head, tail).where(Link.id.in_(link_ids), text_matches(tsquery))
+        )
+        return {row[0]: (row[1], row[2], row[3]) for row in rows if row[1] and SNIPPET_START in row[1]}
 
     async def in_collection(self, user_id: UUID, collection_id: UUID | None) -> list[Link]:
         cond = Link.collection_id.is_(None) if collection_id is None else Link.collection_id == collection_id

@@ -253,6 +253,14 @@ def main() -> None:
             side.get_by_placeholder("Zoeken in links").fill("container browser")
             expect(page.locator(".link-row")).to_have_count(1)
             expect(page.locator(".link-row")).to_contain_text("Portainer")
+            # Backlog 206: het stukje tekst van de pagina, met de gezochte woorden aangeduid.
+            snippet = page.locator(".link-row .link-snippet")
+            expect(snippet).to_contain_text("Container beheer in de browser")
+            expect(snippet.locator("mark")).to_have_text(["Container", "browser"])
+            a11y_check(page, "Links > zoeken in de tekst")
+            shot(page, "02b-zoeken-in-tekst")
+            side.get_by_placeholder("Zoeken in links").fill("contain")  # het begin van een woord volstaat
+            expect(snippet.locator("mark")).to_have_text(["Container"])
             side.get_by_placeholder("Zoeken in links").fill("")
             side.get_by_role("button", name="#virtualisatie").click()
             expect(page.locator(".link-row")).to_have_count(2)
@@ -428,6 +436,7 @@ def main() -> None:
             reader.get_by_role("button", name="Sluiten").click()
             side.get_by_placeholder("Zoeken in links").fill("deduplicatie")  # tekst uit de kopie
             expect(page.locator(".link-row")).to_have_count(1)
+            expect(page.locator(".link-row .link-snippet mark")).to_have_text("deduplicatie")
             side.get_by_placeholder("Zoeken in links").fill("")
 
             side.get_by_role("button", name="Leesbare kopieën").click()

@@ -7,6 +7,7 @@ collecties, tags en importeren wel.
 
 from __future__ import annotations
 
+import re
 from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
@@ -16,6 +17,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.errors import InvalidOperationError, NotFoundError
 from app.models import Link, LinkArchive, LinkCollection, LinkTag
 from app.repositories import LinkCollectionRepository, LinkRepository, LinkTagRepository
+from app.repositories.links import (
+    FRAGMENT_DELIMITER,
+    SNIPPET_START,
+    SNIPPET_STOP,
+    tsquery_all,
+    tsquery_any,
+)
 from app.schemas.links import CollectionIn, CollectionUpdate, LinkIn, LinkUpdate
 from app.services import link_archive
 from app.services.audit import AuditService
@@ -24,6 +32,62 @@ from app.services.principal import Actor, Principal
 ARCHIVE_KINDS = ("screenshot", "pdf", "readable", "page", "preview")
 # Zoveel links geeft de snelkiezer (Ctrl+O) hoogstens mee; daarboven de nieuwste.
 QUICK_MAX = 5000
+# Backlog 206: het stukje tekst rond een treffer, hoogstens zoveel tekens.
+SNIPPET_MAX = 320
+_MARKS = re.compile(f"([{SNIPPET_START}{SNIPPET_STOP}])")
+_SPACE = re.compile(r"\s+")
+
+
+def _norm(text: str) -> str:
+    return _SPACE.sub(" ", text).strip()
+
+
+def snippet_parts(
+    headline: str, head: str = "", tail: str = "", limit: int = SNIPPET_MAX
+) -> list[tuple[str, bool]]:
+    """De uitvoer van ts_headline als stukken (tekst, treffer?), witruimte samengevoegd en hoogstens
+    ``limit`` tekens. Gewone tekst, geen HTML: de webinterface zet treffers zelf in <mark>. "…" vooraan
+    of achteraan als het stukje niet aan het begin (``head``) of einde (``tail``) van de tekst staat."""
+    parts: list[tuple[str, bool]] = []
+
+    def add(text: str, hit: bool) -> None:
+        if parts and parts[-1][1] == hit:
+            parts[-1] = (parts[-1][0] + text, hit)
+        else:
+            parts.append((text, hit))
+
+    plain = _MARKS.sub("", headline)
+    fragments = [_norm(f) for f in plain.split(FRAGMENT_DELIMITER)]
+    if fragments[0] and not _norm(head).startswith(fragments[0][:200]):
+        add("… ", False)
+    used, hit, full = 0, False, False
+    for piece in _MARKS.split(headline):
+        if piece in (SNIPPET_START, SNIPPET_STOP):
+            hit = piece == SNIPPET_START
+            continue
+        text = _SPACE.sub(" ", piece)
+        if not used:
+            text = text.lstrip()
+        if not text:
+            continue
+        full = used + len(text) > limit
+        if full:
+            # Afkappen tussen twee woorden, niet in een woord.
+            room = max(0, limit - used)
+            cut = text[:room]
+            if text[room : room + 1] not in ("", " ") and " " in cut:
+                cut = cut[: cut.rfind(" ")]
+            text = cut.rstrip() + "…"
+        used += len(text)
+        add(text, hit)
+        if full:
+            break
+    if not used:
+        return []
+    parts[-1] = (parts[-1][0].rstrip(), parts[-1][1])
+    if not full and fragments[-1] and not _norm(tail).endswith(fragments[-1][-200:]):
+        add(" …", False)
+    return parts
 
 
 class LinksService:
@@ -164,9 +228,23 @@ class LinksService:
         return link
 
     async def search(
-        self, p: Principal, *, limit: int, offset: int, **filters: Any
-    ) -> tuple[list[Link], int]:
-        return await self.links.page(self.links.search(p.user.id, **filters), limit=limit, offset=offset)
+        self, p: Principal, *, limit: int, offset: int, q: str | None = None, **filters: Any
+    ) -> tuple[list[Link], int, dict[UUID, list[tuple[str, bool]]]]:
+        """Een pagina links, het totaal en (bij een zoekterm) per link het stukje tekst rond de
+        treffers in de tekst van de pagina (backlog 206)."""
+        words = (q or "").split()
+        lexemes = await self.links.text_terms(words)
+        text_queries = {word: tsquery_all(found) for word, found in zip(words, lexemes, strict=True) if found}
+        stmt = self.links.search(p.user.id, q=q, text_queries=text_queries, **filters)
+        items, total = await self.links.page(stmt, limit=limit, offset=offset)
+        every = sorted({lexeme for found in lexemes for lexeme in found})
+        snippets: dict[UUID, list[tuple[str, bool]]] = {}
+        if items and every:
+            found = await self.links.snippets([i.id for i in items], tsquery_any(every))
+            for link_id, (headline, head, tail) in found.items():
+                if parts := snippet_parts(headline, head, tail):
+                    snippets[link_id] = parts
+        return items, total, snippets
 
     async def get(self, p: Principal, link_id: UUID) -> Link:
         return await self._link(p, link_id)

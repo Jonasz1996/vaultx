@@ -116,6 +116,13 @@ class ArchiveOut(ORMModel):
     created_at: datetime
 
 
+class LinkSnippetPart(BaseModel):
+    """Een stuk van de tekst rond een treffer (backlog 206): ``hit`` = het gezochte woord."""
+
+    text: str
+    hit: bool
+
+
 class LinkOut(ORMModel):
     id: UUID
     url: str
@@ -132,6 +139,8 @@ class LinkOut(ORMModel):
     # Plugin links-archief (backlog 205): de leesbare kopie wacht nog, of bewaren lukte niet (met de fout).
     archive_status: Literal["wachtrij", "mislukt"] | None = None
     archive_error: str | None = None
+    # Backlog 206: bij een zoekterm het stukje tekst van de pagina rond de treffers (anders leeg).
+    snippet: list[LinkSnippetPart] | None = None
 
     @field_validator("tags", mode="before")
     @classmethod

@@ -20,6 +20,7 @@ import { ArchiveSettings, CopyActions, SaveCopyChip } from "../links/archive";
 import { FeedManager } from "../links/feeds";
 import { LinkSwitcher } from "../links/linkSwitcher";
 import { openableUrl, recentLinks } from "../links/quickOpen";
+import { LinkSnippet } from "../links/snippet";
 
 const LIMIT = 50;
 const COLORS = ["#0ea5e9", "#22c55e", "#eab308", "#f97316", "#ef4444", "#a855f7", "#64748b"];
@@ -403,6 +404,7 @@ export function LinksPage() {
                         {formatDate(l.created_at)}
                       </div>
                       {l.description && <div className="link-desc">{l.description}</div>}
+                      {l.snippet && <LinkSnippet parts={l.snippet} />}
                       <div className="row wrap">
                         {l.tags.map((t) => (
                           <button key={t} className="chip" onClick={() => go(view, t)}>
