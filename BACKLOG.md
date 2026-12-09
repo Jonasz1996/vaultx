@@ -28,7 +28,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 222. [x] (#351) **`verify-backup`: alle end-to-end-onderdelen nakijken**: de controle *versleuteling* kijkt nu enkel kluisitems
      en sleutels na. Ook notities (met versies en bijlagen), de Configs-kluis, Sends, het VaultX-profiel,
      noodtoegang, organisatiesleutels, collectienamen en ontgrendelen met Authentik: alles moet een EncString zijn.
-223. [ ] **Notities: enkel wat veranderde ophalen** (API): `ETag` en `304` op de lijst van notities en bijlagen, en
+223. [x] (#352) **Notities: enkel wat veranderde ophalen** (API): `ETag` en `304` op de lijst van notities en bijlagen, en
      `?since=` met enkel de gewijzigde notities en de id's van wat definitief weg is. VaultX Sync vraagt de hele
      lijst nu elke 5 minuten (5000 notities: megabytes, ook als er niets veranderde).
 224. [ ] **VaultX Sync (Obsidian) gebruikt de incrementele sync** (223), met terugval op de hele lijst bij een oudere

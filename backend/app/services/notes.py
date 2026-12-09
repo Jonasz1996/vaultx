@@ -9,14 +9,16 @@ terugzetten, verwijderen en importeren wel.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
+from sqlalchemy import exists, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import ConflictError, InvalidOperationError, NotFoundError
-from app.models import VaultAccount, VaultNote, VaultNoteFile, VaultNoteVersion
+from app.models import VaultAccount, VaultNote, VaultNoteFile, VaultNoteTombstone, VaultNoteVersion
 from app.repositories import (
     VaultAccountRepository,
     VaultNoteFileRepository,
@@ -32,6 +34,22 @@ from app.services.principal import Principal
 # tijdens het typen elke seconde), en niet meer dan zoveel versies per notitie.
 VERSION_INTERVAL = timedelta(minutes=10)
 MAX_VERSIONS = 50
+
+# Backlog 223: zo lang onthoudt VaultX welke notities definitief weg zijn (de trigger van migratie 0070
+# ruimt oudere op); wie langer niet vroeg, krijgt de hele lijst. De overlap vangt een wijziging op die
+# net vóór de vorige vraag begon maar pas daarna vastlag: die komt dan nog eens mee (de client
+# vergelijkt revisies, dus dubbel kan geen kwaad).
+TOMBSTONE_DAYS = 90
+CHANGES_OVERLAP = timedelta(minutes=5)
+
+
+@dataclass(slots=True)
+class NoteChanges:
+    notes: list[VaultNote]
+    deleted: list[UUID]
+    cursor: datetime
+    full: bool
+
 
 # EncArrayBuffer: type (1) + IV (16) + MAC (32) + minstens één AES-blok.
 ENC_FILE_HEADER = 1 + 16 + 32
@@ -99,6 +117,51 @@ class NotesService:
     async def list(self, p: Principal) -> list[VaultNote]:
         account = await self._account(p)
         return await self.notes.for_user(account.user_id)
+
+    async def list_tag(self, p: Principal) -> str:
+        """ETag van de lijst (backlog 223), zonder de inhoud te lezen: het aantal notities, de laatste
+        wijziging en de som van de revisies. Elke wijziging (ook prullenbak, terugzetten en een
+        sleutelrotatie) zet changed_at; een verwijdering verandert het aantal."""
+        account = await self._account(p)
+        count, latest, revisions = (
+            await self.db.execute(
+                select(
+                    func.count(),
+                    func.max(VaultNote.changed_at),
+                    func.coalesce(func.sum(VaultNote.revision), 0),
+                ).where(VaultNote.user_id == account.user_id)
+            )
+        ).one()
+        stamp = int(latest.timestamp() * 1_000_000) if latest else 0
+        return f'W/"notes-{count}-{stamp}-{revisions}"'
+
+    async def changes(self, p: Principal, since: datetime | None) -> NoteChanges:
+        """Wat veranderde sinds ``since`` (de ``cursor`` van de vorige keer), met de ids van wat
+        definitief weg is. Zonder ``since``, of als die ouder is dan wat VaultX onthoudt (of in de
+        toekomst ligt), de hele lijst met ``full``. De cursor is de klok van de database, net als
+        changed_at: de klokken van de nodes doen er niet toe."""
+        account = await self._account(p)
+        now = await self.db.scalar(select(func.now()))
+        assert now is not None
+        oldest = now - timedelta(days=TOMBSTONE_DAYS) + CHANGES_OVERLAP
+        if since is None or since < oldest or since > now + CHANGES_OVERLAP:
+            return NoteChanges(await self.notes.for_user(account.user_id), [], now, True)
+        start = since - CHANGES_OVERLAP
+        notes = await self.db.scalars(
+            select(VaultNote)
+            .where(VaultNote.user_id == account.user_id, VaultNote.changed_at > start)
+            .order_by(VaultNote.changed_at)
+        )
+        # Een id dat (met hetzelfde id) opnieuw aangemaakt werd, is niet weg.
+        live = exists().where(VaultNote.id == VaultNoteTombstone.note_id)
+        deleted = await self.db.scalars(
+            select(VaultNoteTombstone.note_id)
+            .where(
+                VaultNoteTombstone.user_id == account.user_id, VaultNoteTombstone.deleted_at > start, ~live
+            )
+            .order_by(VaultNoteTombstone.deleted_at)
+        )
+        return NoteChanges(list(notes), list(deleted), now, False)
 
     async def create(self, p: Principal, data: NoteCreate) -> VaultNote:
         account = await self._account(p)

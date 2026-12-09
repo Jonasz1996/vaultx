@@ -86,7 +86,8 @@ domeinen waarvan de apps een **pictogram** vragen (`/icons/<domein>/icon.png`, z
 - **Notities**: per notitie één EncString met titel, map, tekst en vastgepind; bijlagen met een
   versleutelde naam; versies even versleuteld. Kanban-borden en Excalidraw-tekeningen zijn gewone
   notities (of bijlagen). VaultX Sync voor Obsidian versleutelt op dezelfde manier. Leesbaar:
-  revisie, datums en grootte.
+  revisie, datums en grootte, en 90 dagen lang het id en tijdstip van een definitief verwijderde
+  notitie (zodat VaultX Sync die op je andere toestellen ook weghaalt).
 - **Configs-kluis**: pad, taal en inhoud samen in één EncString, met het id van het bestand erin (de
   server kan twee bestanden dus niet ongemerkt omwisselen). Paden komen nooit in de adresbalk. Zie
   [configs-kluis.md](configs-kluis.md#wat-de-server-ziet).

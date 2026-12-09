@@ -13,7 +13,8 @@ from starlette.middleware.gzip import GZipMiddleware
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 GZIP_PATHS = ("/api/sync", "/api/ciphers", "/api/v1/me/vault/emergency/")
-GZIP_EXACT = ("/api/sync", "/api/v1/me/notes")  # enkel de lijst zelf, niet de bijlagen eronder
+# Enkel de lijsten zelf, niet de bijlagen eronder.
+GZIP_EXACT = ("/api/sync", "/api/v1/me/notes", "/api/v1/me/notes/changes")
 
 
 class VaultGZipMiddleware:

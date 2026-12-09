@@ -333,14 +333,15 @@ Alles onder `/api/v1/me/notes`, met de VaultX-sessie (cookie + CSRF-header):
 
 | Methode | Pad | |
 | --- | --- | --- |
-| GET | `/api/v1/me/notes` | alle notities (versleuteld), ook in de prullenbak |
+| GET | `/api/v1/me/notes` | alle notities (versleuteld), ook in de prullenbak; met `ETag` (stuur die mee in `If-None-Match`: 304 als er niets veranderde) |
+| GET | `/api/v1/me/notes/changes?since=<cursor>` | enkel wat veranderde sinds de vorige vraag, plus de ids van wat definitief weg is (`{cursor, full, notes, deleted}`); zonder `since` of na meer dan 90 dagen de hele lijst met `full: true`. Een notitie kan twee keer meekomen: vergelijk de revisie |
 | POST | `/api/v1/me/notes` | `{content}` |
 | POST | `/api/v1/me/notes/import` | `{notes: [{content}]}`, max. 200 per keer |
 | PUT | `/api/v1/me/notes/{id}` | `{content, base_revision}`; 409 met `current` als iemand anders intussen bewaarde |
 | POST | `/api/v1/me/notes/{id}/trash` en `/restore` | prullenbak |
 | DELETE | `/api/v1/me/notes/{id}` | definitief |
 | GET | `/api/v1/me/notes/{id}/versions` | eerdere versies (versleuteld) |
-| GET | `/api/v1/me/notes/files` | bijlagen (versleutelde namen, groottes, opslag en limieten) |
+| GET | `/api/v1/me/notes/files` | bijlagen (versleutelde namen, groottes, opslag en limieten); met `ETag` en 304 zoals de lijst |
 | POST | `/api/v1/me/notes/files` | body: de versleutelde bytes (`application/octet-stream`), header `X-VaultX-File-Name`: versleutelde naam |
 | GET | `/api/v1/me/notes/files/{id}` | versleutelde bytes |
 | DELETE | `/api/v1/me/notes/files/{id}` | bijlage verwijderen |
