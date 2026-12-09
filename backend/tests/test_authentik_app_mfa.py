@@ -100,14 +100,15 @@ async def test_the_weakest_login_flow_counts_for_every_web_app(admin, fake_authe
     assert data["default_flow"]["verdict"] == "required"
     assert [(a["slug"], a["verdict"]) for a in data["apps"]] == [("wiki", "required")]
 
-    # Een beleid op de MFA-stap (bv. enkel voor beheerders, of niet op het LAN): een beleid beslist.
-    target = binding["policybindingmodel_ptr_id"]
-    ak.bindings.append({"pk": str(uuid.uuid4()), "target": target, "enabled": True, "group": "x"})
-    data = (await admin.get(URL)).json()
-    assert data["default_flow"]["verdict"] == "conditional"
-    assert data["apps"][0]["verdict"] == "conditional"
-    ak.bindings[-1]["enabled"] = False  # een uitgeschakeld beleid telt niet
-    assert (await admin.get(URL)).json()["apps"][0]["verdict"] == "required"
+    # Een beleid op de MFA-stap (bv. enkel voor beheerders, of niet op het LAN): een beleid beslist. Echte
+    # Authentik toont het doel als de pk van de flow-binding (fsb_uuid); policybindingmodel_ptr_id telt ook.
+    for key in ("pk", "policybindingmodel_ptr_id"):
+        ak.bindings.append({"pk": str(uuid.uuid4()), "target": binding[key], "enabled": True, "group": "x"})
+        data = (await admin.get(URL)).json()
+        assert data["default_flow"]["verdict"] == "conditional", key
+        assert data["apps"][0]["verdict"] == "conditional", key
+        ak.bindings[-1]["enabled"] = False  # een uitgeschakeld beleid telt niet
+        assert (await admin.get(URL)).json()["apps"][0]["verdict"] == "required", key
 
     # Een oude app met een eigen flow zonder MFA: wie zich daar aanmeldt, heeft een sessie voor alles.
     ak.add_flow("pw-only")
