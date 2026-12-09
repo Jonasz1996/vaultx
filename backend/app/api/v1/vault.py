@@ -108,26 +108,38 @@ async def enroll(
 
 
 class VaultExportReport(BaseModel):
-    """Wat de browser meldt na een noodkit (backlog 136): enkel aantallen. De noodkit is een
-    versleutelde export die helemaal in de browser gemaakt wordt."""
+    """Wat de browser meldt na een export (backlog 136, 207): enkel aantallen. Een noodkit, een
+    .json of een .zip met bijlagen wordt helemaal in de browser gemaakt."""
 
-    format: Literal["noodkit"] = "noodkit"
+    format: Literal["noodkit", "json", "zip"] = "noodkit"
     items: int = Field(ge=0, le=1_000_000)
     notes: int = Field(default=0, ge=0, le=1_000_000)
+    attachments: int = Field(default=0, ge=0, le=1_000_000)
+    # Met een wachtwoord beveiligd (de noodkit altijd).
+    encrypted: bool = True
 
 
 @router.post(
     "/report",
     status_code=status.HTTP_204_NO_CONTENT,
-    summary="Een export van de kluis (noodkit) melden voor de auditlog (enkel aantallen)",
+    summary="Een export van de kluis (noodkit, .json of .zip) melden voor de auditlog (enkel aantallen)",
 )
 async def report_export(
     body: VaultExportReport, p: CurrentPrincipal, db: DbSession, settings: SettingsDep
 ) -> Response:
     if not settings.vault_enabled:
         raise NotFoundError("De kluis is uitgeschakeld op deze server")
-    await VaultService(db).record_export(p, body.format, items=body.items, notes=body.notes)
-    ntfy.export_done(settings, "noodkit", p.user.id, f"{body.items} items, {body.notes} notities")
+    if body.format != "noodkit" and not plugins.is_enabled("kluis-export", settings):
+        raise NotFoundError("Exporteren met bijlagen staat uit (plugin kluis-export)")
+    encrypted = body.encrypted or body.format == "noodkit"
+    await VaultService(db).record_export(
+        p, body.format, items=body.items, notes=body.notes, attachments=body.attachments, encrypted=encrypted
+    )
+    if body.format == "noodkit":
+        ntfy.export_done(settings, "noodkit", p.user.id, f"{body.items} items, {body.notes} notities")
+    else:
+        amount = f"{body.items} items, {body.attachments} bijlagen" + ("" if encrypted else ", ONVERSLEUTELD")
+        ntfy.export_done(settings, "kluis", p.user.id, amount)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

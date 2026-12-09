@@ -185,6 +185,8 @@ const ACTIONS: Record<string, Phrase> = {
       str(d.format) === "noodkit" || !d.format ? "Noodkit maken" : `Kluis exporteren (${str(d.format)})`,
       amount(d.items, "item", "items"),
       some(d.notes, "notitie", "notities"),
+      some(d.attachments, "bijlage", "bijlagen"),
+      d.versleuteld === false ? "niet versleuteld" : null,
     ),
   "vault.import": (d) => sum("Kluis importeren", amount(d.items, "item", "items"), some(d.folders, "map", "mappen")),
   "vault.reset": (d) => sum("Kluis leegmaken", some(d.items_deleted, "item verwijderd", "items verwijderd")),

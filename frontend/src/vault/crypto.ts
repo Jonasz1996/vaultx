@@ -380,16 +380,67 @@ export async function createVaultKeys(
   };
 }
 
+/** Sleutelafleiding van een export met wachtwoord, zoals in het bestand (Bitwarden: PBKDF2 of Argon2id). */
+export interface ExportKdf {
+  salt: string;
+  kdfType: number;
+  kdfIterations: number;
+  kdfMemory?: number | null;
+  kdfParallelism?: number | null;
+}
+
 /**
- * Bitwarden-export "met wachtwoord beveiligd" (noodkit): PBKDF2-SHA256(wachtwoord, salt) -> HKDF
- * "enc"/"mac" -> 64 bytes, en daarmee de JSON-export als EncString type 2. Dit bestand kan je
- * importeren in VaultX, Bitwarden en Vaultwarden, ook zonder deze server.
+ * De sleutel van een export met wachtwoord (64 bytes): de master key uit het wachtwoord en de salt
+ * van het bestand, uitgerekt met HKDF, zoals Bitwarden. Anders dan bij ontgrendelen gelden hier geen
+ * ondergrenzen (een oude export met 100.000 iteraties moet nog open), enkel grenzen tegen een bestand
+ * dat de browser laat vastlopen.
+ */
+async function exportKeyBytes(password: string, kdf: ExportKdf): Promise<Uint8Array<ArrayBuffer>> {
+  const pw = enc.encode(password);
+  let master: Uint8Array<ArrayBuffer>;
+  if (kdf.kdfType === 0) {
+    if (!Number.isInteger(kdf.kdfIterations) || kdf.kdfIterations < 1 || kdf.kdfIterations > 10_000_000)
+      throw new Error("Ongeldige sleutelafleiding in de export.");
+    master = await pbkdf2(pw, enc.encode(kdf.salt), kdf.kdfIterations);
+  } else if (kdf.kdfType === 1) {
+    const memory = kdf.kdfMemory ?? 0;
+    const parallelism = kdf.kdfParallelism ?? 0;
+    if (!Number.isInteger(kdf.kdfIterations) || kdf.kdfIterations < 1 || kdf.kdfIterations > 100)
+      throw new Error("Ongeldige sleutelafleiding in de export.");
+    if (!Number.isInteger(memory) || memory < 1 || memory > 1024 || !Number.isInteger(parallelism) || parallelism < 1 || parallelism > 16)
+      throw new Error("Ongeldige sleutelafleiding in de export.");
+    const { argon2id } = await import("hash-wasm");
+    master = new Uint8Array(
+      await argon2id({
+        password: pw,
+        salt: new Uint8Array(await subtle().digest("SHA-256", enc.encode(kdf.salt))),
+        iterations: kdf.kdfIterations,
+        memorySize: memory * 1024,
+        parallelism,
+        hashLength: 32,
+        outputType: "binary",
+      }),
+    );
+  } else {
+    throw new Error("Onbekende sleutelafleiding in de export.");
+  }
+  try {
+    return await stretchKey(master);
+  } finally {
+    master.fill(0);
+    pw.fill(0);
+  }
+}
+
+/**
+ * Export met wachtwoord in het standaardformaat van Bitwarden ("JSON, met wachtwoord beveiligd"):
+ * PBKDF2-SHA256 met een eigen salt, de JSON als EncString type 2. Bitwarden, Vaultwarden en VaultX
+ * lezen dit bestand met enkel het wachtwoord.
  */
 export async function encryptExport(plainJson: string, password: string, iterations = PBKDF2_ITERATIONS): Promise<string> {
   if (!password) throw new Error("Geef een wachtwoord voor de export.");
   const salt = toB64(globalThis.crypto.getRandomValues(new Uint8Array(16)));
-  const master = await pbkdf2(enc.encode(password), enc.encode(salt), iterations);
-  const key = concat(await hkdfExpand32(master, "enc"), await hkdfExpand32(master, "mac"));
+  const key = await exportKeyBytes(password, { salt, kdfType: 0, kdfIterations: iterations });
   try {
     const validation = await encryptType2(enc.encode(globalThis.crypto.randomUUID()), key);
     const data = await encryptType2(enc.encode(plainJson), key);
@@ -409,24 +460,47 @@ export async function encryptExport(plainJson: string, password: string, iterati
       2,
     );
   } finally {
-    master.fill(0);
     key.fill(0);
   }
 }
 
-/** Een export met wachtwoord weer openen (controle na het maken, en voor tests). */
+export class ExportPasswordError extends Error {}
+
+/** Een export met wachtwoord openen (ook van Bitwarden, met PBKDF2 of Argon2id). */
 export async function decryptExport(fileJson: string, password: string): Promise<string> {
-  const f = JSON.parse(fileJson) as { salt: string; kdfType: number; kdfIterations: number; encKeyValidation_DO_NOT_EDIT: string; data: string };
-  if (f.kdfType !== 0) throw new Error("Enkel PBKDF2-exports worden hier ondersteund.");
-  const master = await pbkdf2(enc.encode(password), enc.encode(f.salt), f.kdfIterations);
-  const key = concat(await hkdfExpand32(master, "enc"), await hkdfExpand32(master, "mac"));
+  const f = JSON.parse(fileJson) as ExportKdf & { encKeyValidation_DO_NOT_EDIT?: unknown; data?: unknown };
+  if (typeof f.salt !== "string" || typeof f.data !== "string" || typeof f.encKeyValidation_DO_NOT_EDIT !== "string")
+    throw new Error("Dit is geen export met wachtwoord.");
+  const key = await exportKeyBytes(password, f);
   try {
-    await decryptType2(f.encKeyValidation_DO_NOT_EDIT, key);
+    try {
+      await decryptType2(f.encKeyValidation_DO_NOT_EDIT, key);
+    } catch {
+      throw new ExportPasswordError("Verkeerd wachtwoord voor deze export.");
+    }
     return new TextDecoder().decode(await decryptType2(f.data, key));
   } finally {
-    master.fill(0);
     key.fill(0);
   }
+}
+
+/** Een nieuwe sleutel (64 bytes) voor één bestand, met de base64-vorm om hem versleuteld mee te geven. */
+export async function newFileKey(): Promise<{ key: UserKey; b64: string }> {
+  const raw = globalThis.crypto.getRandomValues(new Uint8Array(64));
+  const b64 = toB64(raw);
+  return { key: await importSymmetricKey(raw), b64 };
+}
+
+/** De sleutel van een bestand uit zijn base64-vorm (newFileKey). */
+export async function fileKey(b64: string): Promise<UserKey> {
+  let raw: Uint8Array<ArrayBuffer>;
+  try {
+    raw = fromB64(b64);
+  } catch {
+    throw new Error("Ongeldige sleutel voor een bijlage.");
+  }
+  if (raw.length !== 64) throw new Error("Ongeldige sleutel voor een bijlage.");
+  return importSymmetricKey(raw);
 }
 
 // --- Gedeelde kluizen: organisatiesleutel per lid (EncString type 4, RSA-OAEP met SHA-1) -------

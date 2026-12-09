@@ -281,6 +281,14 @@ PLUGINS: tuple[Plugin, ...] = (
         "kluis",
     ),
     Plugin(
+        "kluis-export",
+        "Exporteren en importeren met bijlagen",
+        "In de webkluis je kluis exporteren als .zip met bijlagen (zoals Bitwarden) of als .json, met of "
+        "zonder wachtwoord, en zo'n export (ook een Bitwarden-export) weer importeren, bijlagen "
+        "inbegrepen. Alles gebeurt in je browser; de server ziet niets onversleuteld.",
+        "kluis",
+    ),
+    Plugin(
         "sleutelrotatie",
         "Sleutel van je kluis vervangen",
         "Bij Master password wijzigen ook de encryptiesleutel van je kluis vervangen, zoals Bitwarden: de "

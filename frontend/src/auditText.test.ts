@@ -28,6 +28,12 @@ describe("describeAudit", () => {
     expect(describeAudit(entry("vault.export", { format: "noodkit", items: 40, notes: 3 }))).toBe(
       "Noodkit maken: 40 items, 3 notities",
     );
+    expect(
+      describeAudit(entry("vault.export", { format: "zip", items: 9, notes: 0, attachments: 3, versleuteld: false })),
+    ).toBe("Kluis exporteren (zip): 9 items, 3 bijlagen, niet versleuteld");
+    expect(
+      describeAudit(entry("vault.export", { format: "json", items: 9, notes: 0, attachments: 0, versleuteld: true })),
+    ).toBe("Kluis exporteren (json): 9 items");
     expect(describeAudit(entry("audit.export", { rows: 5000, truncated: true }))).toBe(
       "Auditlog exporteren: 5000 regels, afgekapt",
     );
