@@ -30,6 +30,7 @@ from app.core.errors import (
     TooManyAttemptsError,
 )
 from app.core.security import (
+    SealedSecretError,
     dummy_password_hash,
     hash_password,
     hash_token,
@@ -91,8 +92,17 @@ def open_login_totp(settings: Settings, user_id: UUID, sealed: bytes) -> str:
     return open_secret(settings.secret_key.get_secret_value(), sealed, login_totp_context(user_id))
 
 
+# Het geheim van de authenticator-app gaat niet open met deze VAULTX_SECRET_KEY (docs/backup.md).
+LOGIN_TOTP_UNREADABLE = (
+    "De code van je authenticator-app is op deze server niet na te kijken: VAULTX_SECRET_KEY is veranderd "
+    "sinds je de app koppelde. Gebruik je herstelcode of een beveiligingssleutel, of vraag een beheerder "
+    "om je tweede stap uit te zetten (python -m app.cli reset-login-2fa)."
+)
+
+
 def check_login_totp(settings: Settings, user: User, code: str) -> bool:
-    """Code uit de authenticator-app; een gebruikte tijdstap telt niet opnieuw."""
+    """Code uit de authenticator-app; een gebruikte tijdstap telt niet opnieuw. Gooit
+    SealedSecretError als het geheim niet opengaat (andere VAULTX_SECRET_KEY)."""
     if not user.login_totp_secret or not code:
         return False
     step = totp.verify(
@@ -259,8 +269,13 @@ class PasswordLoginService:
             except WebAuthnError:
                 via = None
         elif code:
-            if check_login_totp(self.settings, user, code):
-                via = "authenticator-app"
+            try:
+                if check_login_totp(self.settings, user, code):
+                    via = "authenticator-app"
+            except SealedSecretError:
+                # Geen fout van de gebruiker: telt niet mee voor de vergrendeling.
+                await self._deny(user, actor, "failure", "tweede stap niet te openen (VAULTX_SECRET_KEY)")
+                raise AuthenticationError(LOGIN_TOTP_UNREADABLE) from None
         elif recovery_code and user.login_recovery_code_hash:
             given = hash_token(totp.normalize_recovery_code(recovery_code))
             if hmac.compare_digest(given, user.login_recovery_code_hash):
@@ -543,8 +558,12 @@ class LoginSecurityKeyService:
         await self.db.commit()
 
     def _code_or_recovery(self, user: User, code: str | None, recovery_code: str | None) -> str | None:
-        if code and check_login_totp(self.settings, user, code):
-            return "authenticator-app"
+        try:
+            if code and check_login_totp(self.settings, user, code):
+                return "authenticator-app"
+        except SealedSecretError:
+            if not recovery_code:
+                raise InvalidOperationError(LOGIN_TOTP_UNREADABLE) from None
         if recovery_code and user.login_recovery_code_hash:
             given = hash_token(totp.normalize_recovery_code(recovery_code))
             if hmac.compare_digest(given, user.login_recovery_code_hash):
@@ -570,7 +589,10 @@ class LoginSecurityKeyService:
         assert user is not None
         if user.login_totp_pending is None:
             raise InvalidOperationError("Begin opnieuw: er is geen authenticator-app in afwachting")
-        secret = open_login_totp(self.settings, user.id, user.login_totp_pending)
+        try:
+            secret = open_login_totp(self.settings, user.id, user.login_totp_pending)
+        except SealedSecretError:
+            raise InvalidOperationError("Begin opnieuw: de nieuwe koppeling is niet meer te lezen") from None
         step = totp.verify(secret, code, None)
         if step is None:
             raise InvalidOperationError("De code klopt niet. Kijk of de klok van je telefoon juist staat.")

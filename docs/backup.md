@@ -6,10 +6,12 @@ Alles wat VaultX bewaart, staat op twee plaatsen:
   de versleutelde kluis, notities en hun bijlagen. Bijlagen kunnen de database
   groot maken (standaard tot 1 GB per gebruiker).
 - **`VAULTX_SECRET_KEY`** (in `/etc/vaultx/vaultx.env` of `docker/.env`).
-  Daarmee zijn de NPM-wachtwoorden, de client secrets van automatische login en
-  de sleutel van de kluistokens versleuteld. Een database zonder die sleutel kan
-  je terugzetten, maar dan moet je elke NPM-koppeling en automatische login
-  opnieuw invullen en loggen alle Bitwarden-apps opnieuw in.
+  Daarmee versleutelt VaultX een paar eigen geheimen (Integraties, NPM-wachtwoorden,
+  client secrets van automatische login, het bindwachtwoord van de LDAP-outpost,
+  authenticator-apps en API-sleutels van kluizen) en ondertekent het kortlevende
+  tokens. Een database zonder die sleutel kan je terugzetten: accounts, kluizen,
+  sessies en de Bitwarden-apps werken gewoon, maar die geheimen vul je opnieuw in;
+  zie [Een andere `VAULTX_SECRET_KEY`](#een-andere-vaultx_secret_key).
 
 Kluis en notities zijn end-to-end versleuteld met het master password van elke
 gebruiker. Een back-up bevat dus nooit klare tekst, en zonder dat master
@@ -124,3 +126,41 @@ docker compose -f docker/docker-compose.yml exec -T db createdb -U vaultx -E UTF
 docker compose -f docker/docker-compose.yml exec -T db pg_restore -U vaultx -d vaultx < vaultx-<datum>.dump
 docker compose -f docker/docker-compose.yml start backend
 ```
+
+## Een andere `VAULTX_SECRET_KEY`
+
+Dat gebeurt als je een database terugzet zonder de env-file van dezelfde nacht, als je bewust een
+nieuwe sleutel kiest (bv. na een lek), of als één node een andere sleutel heeft dan de andere. De
+controle `geheime-sleutel` van `python -m app.cli doctor` (en *Systeemstatus*) zegt dan per soort
+hoeveel geheimen niet opengaan, en wat je doet. Heb je de oude sleutel nog, zet die dan op elke node
+terug: dan werkt alles weer zoals voorheen en gaat er niets verloren.
+
+**Blijft gewoon werken**, want het staat als hash of end-to-end versleuteld in de database, niet met
+de sleutel van de server:
+
+- accounts, VaultX-wachtwoorden en master passwords, de kluizen (ook gedeelde kluizen en
+  noodtoegang), notities en bijlagen;
+- aangemelde sessies in de webapp, en ontgrendelen met Authentik in de Invuller;
+- de Bitwarden-apps: hun access token is met de sleutel ondertekend en wordt geweigerd, waarna ze het
+  zelf verversen met hun refresh token. Niemand hoeft opnieuw in te loggen;
+- onthouden toestellen (*2FA onthouden*), herstelcodes, beveiligingssleutels en passkeys, en de
+  API-sleutels van het dashboard (`vxk_...`);
+- de auditlog en de dagelijkse controle van de auditketen.
+
+**Opnieuw invullen**, want VaultX versleutelde of ondertekende het zelf met de sleutel:
+
+| Wat | Wat je doet |
+| --- | --- |
+| Waarden in *Integraties* (Authentik-token, ntfy, wachtzin van Sync met media, pushrelay, ...) | Opnieuw invullen. Tot dan geldt de env-variabele; de pagina toont ze als *niet te lezen*. |
+| Wachtwoord van een NPM-koppeling | Opnieuw invullen bij de koppeling (`doctor`: FOUT bij `npm <koppeling>`). |
+| Client secret van een automatische login | Die login weghalen en opnieuw inrichten. |
+| Bindwachtwoord van de LDAP-outpost | De outpost weghalen en opnieuw opzetten (SSO-migratie). Tot dan lukt LDAP-login enkel met de gebruikersnaam. |
+| Authenticator-app van een kluis | Aanmelden met de herstelcode (die zet de tweede stap uit) en de app opnieuw koppelen, of `python -m app.cli reset-vault-2fa <e-mail>`. |
+| Authenticator-app van een VaultX-login | Aanmelden met de herstelcode of een beveiligingssleutel, of `python -m app.cli reset-login-2fa <gebruiker>`. |
+| API-sleutel van een kluis (`bw login --apikey`) | *Vernieuwen* in de webkluis en de nieuwe sleutel in je script zetten. |
+| Wachtwoord van een Send | De Send bewerken en het wachtwoord opnieuw zetten (of weghalen). |
+
+Een downloadlink van een bijlage of een Send-bestand die net open stond, en een aanmelding die net
+bezig was (via Authentik of bij de tweede stap), begin je opnieuw. VaultX geeft in deze gevallen
+geen interne fout: de Bitwarden-apps en de loginpagina zeggen wat er aan de hand is, en een code die
+VaultX niet kan nakijken, telt niet als foute poging (vanaf #350).

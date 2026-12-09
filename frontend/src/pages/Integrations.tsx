@@ -26,7 +26,9 @@ interface FieldInfo {
   kind: "url" | "secret" | "bool" | "text" | "choice";
   help: string;
   env_name: string;
-  source: "vaultx" | "env" | "leeg";
+  /** onleesbaar: bewaard in VaultX, maar niet te ontsleutelen met deze VAULTX_SECRET_KEY (de
+   * env-variabele geldt dan); opnieuw invullen of wissen. */
+  source: "vaultx" | "env" | "leeg" | "onleesbaar";
   updated_at: string | null;
   value?: string | number | boolean | null;
   is_set?: boolean;
@@ -48,6 +50,7 @@ const SOURCE: Record<
   vaultx: { label: "ingesteld in VaultX", tone: "good" },
   env: { label: "uit env-variabele", tone: "neutral" },
   leeg: { label: "niet ingesteld", tone: "warn" },
+  onleesbaar: { label: "niet te lezen, vul opnieuw in", tone: "warn" },
 };
 
 /** Testknop per groep: welk veld van de aanvraag (sleutel) uit welk formulierveld (waarde) komt. Een leeg
@@ -199,7 +202,7 @@ function GroupCard({ group }: { group: Group }) {
             </span>
           );
           const clear =
-            f.source === "vaultx" ? (
+            f.source === "vaultx" || f.source === "onleesbaar" ? (
               <button
                 type="button"
                 className="btn btn-ghost small"
@@ -270,9 +273,11 @@ function GroupCard({ group }: { group: Group }) {
                 autoComplete={f.kind === "secret" ? "new-password" : "off"}
                 placeholder={
                   f.kind === "secret"
-                    ? f.is_set
-                      ? `ingesteld${f.hint ? ` (${f.hint})` : ""}; leeg laten = ongewijzigd`
-                      : "nog niet ingesteld"
+                    ? f.source === "onleesbaar"
+                      ? "niet te lezen met deze VAULTX_SECRET_KEY: vul opnieuw in"
+                      : f.is_set
+                        ? `ingesteld${f.hint ? ` (${f.hint})` : ""}; leeg laten = ongewijzigd`
+                        : "nog niet ingesteld"
                     : (f.placeholder ?? "")
                 }
                 value={
@@ -284,6 +289,8 @@ function GroupCard({ group }: { group: Group }) {
                 }
               />
               <small className="muted">
+                {f.source === "onleesbaar" &&
+                  "De bewaarde waarde gaat niet open met deze VAULTX_SECRET_KEY (sleutel veranderd?): vul ze opnieuw in of kies Wissen. "}
                 {f.help} Fallback: <code>{f.env_name}</code>.
                 {f.updated_at && ` Gewijzigd ${formatDate(f.updated_at)}.`}{" "}
                 {clear}

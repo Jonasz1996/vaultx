@@ -4,6 +4,9 @@ Controleert, zonder iets te wijzigen:
 
 - de database: bereikbaar, en staat het schema op de nieuwste migratie;
 - instellingen die enkel bij testen horen (dezelfde als de waarschuwing bij het starten);
+- gaat alles open wat VaultX met VAULTX_SECRET_KEY versleutelde (Integraties, NPM, LDAP-bind, de
+  authenticator-apps, API-sleutels)? Zo niet, dan is de sleutel veranderd of verschilt hij tussen de
+  nodes. "let op" of "info", nooit een fout;
 - de Authentik-API (als het token gezet is, in de omgeving of in Integraties): token geldig,
   outposts leesbaar;
 - de OAuth2-provider van VaultX in Authentik: redirect-URI's, scopes, signing key, claims in het
@@ -1229,10 +1232,43 @@ async def _audit(db: AsyncSession, now: datetime | None = None) -> list[Finding]
     return out
 
 
+async def _secret_key(db: AsyncSession, settings: Settings) -> list[Finding]:
+    """Backlog 221: gaat alles open wat VaultX met VAULTX_SECRET_KEY versleutelde? Nooit een FOUT: de
+    kluizen en het aanmelden werken gewoon; wat niet opengaat, moet opnieuw ingevuld worden."""
+    from app.services import secret_check
+
+    tallies = await secret_check.scan(db, settings)
+    total = sum(t.total for t in tallies)
+    if not total:
+        return [
+            Finding("geheime-sleutel", INFO, "Nog niets met VAULTX_SECRET_KEY versleuteld om na te kijken")
+        ]
+    bad = [t for t in tallies if t.unreadable]
+    if not bad:
+        return [Finding("geheime-sleutel", OK, f"{total} versleutelde geheimen gaan open met deze sleutel")]
+    unreadable = sum(t.unreadable for t in bad)
+    parts = "; ".join(f"{t.kind.label}: {t.unreadable} van {t.total}, {t.kind.fix}" for t in bad)
+    sends = await secret_check.password_sends(db)
+    also = (
+        f" Ook Sends met een wachtwoord ({sends}) gaan dan niet open: zet hun wachtwoord opnieuw."
+        if sends
+        else ""
+    )
+    return [
+        Finding(
+            "geheime-sleutel",
+            WARN,
+            f"{unreadable} van {total} geheimen gaan niet open met deze VAULTX_SECRET_KEY: de sleutel is "
+            f"veranderd, of verschilt tussen de nodes ({parts}).{also} Zie docs/backup.md.",
+        )
+    ]
+
+
 CHECKS = (
     "database",
     "migraties",
     "instellingen",
+    "geheime-sleutel",
     "authentik",
     "authentik-provider",
     "ldap",
@@ -1288,6 +1324,8 @@ async def run_checks(
     await _integrations(db, settings)
     if want("instellingen"):
         findings += _settings(settings)
+    if want("geheime-sleutel"):
+        findings += await _secret_key(db, settings)
     if want("authentik"):
         findings += await _authentik(settings, authentik_factory)
     if want("authentik-provider"):

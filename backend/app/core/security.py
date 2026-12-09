@@ -13,6 +13,7 @@ import secrets
 
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
+from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
@@ -59,10 +60,20 @@ def seal_secret(master: str, plaintext: str, context: str) -> bytes:
     return _SECRET_BOX_VERSION + nonce + ct
 
 
+class SealedSecretError(ValueError):
+    """Een geheim dat VaultX zelf versleutelde, gaat niet open. Meestal is VAULTX_SECRET_KEY anders dan
+    toen het bewaard werd (na een terugzetting, een nieuwe sleutel, of een node met een andere sleutel);
+    zie docs/backup.md#een-andere-vaultx_secret_key."""
+
+
 def open_secret(master: str, sealed: bytes, context: str) -> str:
     if sealed[:1] != _SECRET_BOX_VERSION:
-        raise ValueError("Onbekend formaat van versleuteld geheim")
-    return AESGCM(_secret_box_key(master)).decrypt(sealed[1:13], sealed[13:], context.encode()).decode()
+        raise SealedSecretError("Onbekend formaat van versleuteld geheim")
+    try:
+        plain = AESGCM(_secret_box_key(master)).decrypt(sealed[1:13], sealed[13:], context.encode())
+    except (InvalidTag, ValueError) as exc:  # ValueError: te kort (bv. een kapotte rij)
+        raise SealedSecretError("Niet te ontsleutelen met deze VAULTX_SECRET_KEY") from exc
+    return plain.decode()
 
 
 # Master password hash van Bitwarden-clients. De client stuurt base64(PBKDF2(master key,

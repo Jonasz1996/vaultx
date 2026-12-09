@@ -23,6 +23,7 @@ from starlette.concurrency import run_in_threadpool
 from app.core.config import Settings, get_settings
 from app.core.errors import ConflictError, InvalidOperationError, NotFoundError, PermissionDeniedError
 from app.core.security import (
+    SealedSecretError,
     hash_master_password,
     hash_token,
     open_secret,
@@ -82,6 +83,12 @@ class StaleCipherError(Exception):
 
 # Zoveel vorige versies bewaart VaultX per item (bij elke wijziging en bij definitief verwijderen).
 CIPHER_VERSIONS_KEPT = 50
+
+# De authenticator-app is niet na te kijken: VAULTX_SECRET_KEY is anders dan toen ze gekoppeld werd.
+TOTP_UNREADABLE_HERE = (
+    "De code van je authenticator-app is op deze server niet na te kijken: VAULTX_SECRET_KEY is veranderd "
+    "sinds je de app koppelde. Gebruik je herstelcode of een beveiligingssleutel."
+)
 
 # Velden van een login waarvan het verdwijnen bij een update in het auditlog komt.
 _LOGIN_FIELDS = ("username", "password", "totp", "uris", "fido2Credentials")
@@ -470,12 +477,17 @@ class VaultService:
             except WebAuthnError:
                 via = None
         elif code:
+            unreadable = False
             if account.totp_secret is not None:
-                secret = self._open_totp(settings, account, account.totp_secret)
-                step = totp.verify(secret, code, account.totp_last_step)
-                if step is not None:
-                    account.totp_last_step = step
-                    via = "authenticator"
+                try:
+                    secret = self._open_totp(settings, account, account.totp_secret)
+                except SealedSecretError:  # andere VAULTX_SECRET_KEY dan bij het koppelen
+                    unreadable = True
+                else:
+                    step = totp.verify(secret, code, account.totp_last_step)
+                    if step is not None:
+                        account.totp_last_step = step
+                        via = "authenticator"
             if (
                 via is None
                 and account.recovery_code_hash
@@ -484,6 +496,8 @@ class VaultService:
                 )
             ):
                 via = "herstelcode"
+            if via is None and unreadable:
+                raise InvalidOperationError(TOTP_UNREADABLE_HERE)
         if via is None:
             await self._count_failure(account, settings)
             await self.audit.record(
@@ -518,7 +532,15 @@ class VaultService:
             account.api_key_created_at = datetime.now(UTC)
             action = "vault.api_key.rotate" if rotate else "vault.api_key.create"
         else:
-            secret = open_secret(master, account.api_key, context)
+            try:
+                secret = open_secret(master, account.api_key, context)
+            except SealedSecretError:
+                # Niet zelf vervangen: is de sleutel van de server later weer de oude, dan werkt de
+                # bestaande API-sleutel opnieuw. Vernieuwen blijft de keuze van de gebruiker.
+                raise InvalidOperationError(
+                    "Je API-sleutel is op deze server niet te lezen: VAULTX_SECRET_KEY is veranderd sinds "
+                    "hij gemaakt werd. Kies Vernieuwen voor een nieuwe sleutel."
+                ) from None
         await self.audit.record(action, p.actor, target_type="vault", target_id=account.user_id)
         await self.db.commit()
         assert account.api_key_created_at is not None
@@ -551,7 +573,10 @@ class VaultService:
             raise ConflictError("Er is al een authenticator-app gekoppeld")
         if account.totp_pending is None:
             raise InvalidOperationError("Begin opnieuw: er is geen nieuwe koppeling klaar")
-        secret = self._open_totp(settings, account, account.totp_pending)
+        try:
+            secret = self._open_totp(settings, account, account.totp_pending)
+        except SealedSecretError:
+            raise InvalidOperationError("Begin opnieuw: de nieuwe koppeling is niet meer te lezen") from None
         step = totp.verify(secret, code, None)
         if step is None:
             raise InvalidOperationError(

@@ -153,7 +153,9 @@ met een sleutel uit `VAULTX_SECRET_KEY` en per waarde een eigen context:
 
 Zonder `VAULTX_SECRET_KEY` is een dump van deze gegevens waardeloos; met de sleutel zijn ze leesbaar.
 Wat ClusterForge in de omgeving zet (`/etc/vaultx/vaultx.env`, zoals `NTFY_TOKEN`), staat daar
-leesbaar voor root en de dienst.
+leesbaar voor root en de dienst. Met een andere sleutel gaan precies deze gegevens (en wachtwoorden
+van Sends) niet meer open; de rest werkt gewoon: zie
+[backup.md](backup.md#een-andere-vaultx_secret_key) en de controle `geheime-sleutel` van `doctor`.
 
 Nooit leesbaar, enkel als hash: het VaultX-wachtwoord, de hash van je master password, tokens van
 sessies en apps, API-sleutels, herstelcodes en het wachtwoord van een Send. **Nooit bewaard**: je

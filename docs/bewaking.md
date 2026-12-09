@@ -105,6 +105,15 @@ OK      npm NPM       http://192.168.10.x:81 aangemeld (NPM 2.16.0)
   update; staat het er toch, dan liep die stap niet (zie het ClusterForge-log).
 - **npm ... Wachtwoord niet te ontsleutelen**: deze node heeft een andere `VAULTX_SECRET_KEY` dan
   de node waarop de koppeling gemaakt werd. Zet op elke node dezelfde sleutel.
+- **geheime-sleutel**: gaat alles open wat VaultX zelf met `VAULTX_SECRET_KEY` versleutelde? Dat zijn
+  de waarden in *Integraties*, de wachtwoorden van NPM-koppelingen, de client secrets van automatische
+  login, het bindwachtwoord van de LDAP-outpost, de authenticator-apps van kluizen en van VaultX-logins
+  en de API-sleutels van kluizen. **OK**: hoeveel er opengaan. **LET OP**: per soort hoeveel niet
+  opengaan en wat je dan doet; de sleutel is veranderd (een terugzetting met een andere env-file, een
+  nieuwe sleutel) of verschilt tussen de nodes. Zet eerst overal dezelfde, oude sleutel terug als je
+  die nog hebt; anders vul je opnieuw in wat de melding noemt
+  ([backup.md](backup.md#een-andere-vaultx_secret_key)). **INFO**: nog niets om na te kijken. Nooit
+  een fout: de kluizen, sessies en het aanmelden met e-mail en master password werken gewoon.
 - **authentik FOUT**: token verlopen of ingetrokken, of Authentik onbereikbaar
   (zie [runbook-authentik-plat.md](runbook-authentik-plat.md)). Het token mag in de omgeving of in
   *Integraties > Authentik-API* staan; ook `doctor` op de commandolijn leest Integraties.
@@ -199,7 +208,7 @@ komen nooit in de uitvoer.
 
 **Eén controle draaien** (voor een timer, een monitor of ClusterForge): `doctor --only media-sync`,
 of meerdere met komma's of een herhaalde `--only` (`--only npm,authentik`). Namen: `database`,
-`migraties`, `instellingen`, `authentik`, `authentik-provider`, `ldap`, `outposts`, `npm` (alle koppelingen), `live-sync`, `proxy`, `api-sleutels`,
+`migraties`, `instellingen`, `geheime-sleutel`, `authentik`, `authentik-provider`, `ldap`, `outposts`, `npm` (alle koppelingen), `live-sync`, `proxy`, `api-sleutels`,
 `audit`, `plugins`, `media-sync`, `ntfy`, `push`, `bitwarden`, `bitwarden-sso`, `nodes`; dezelfde als `x-vaultx-checks` in het contract. De exitcode telt dan enkel die
 controles, behalve een onbereikbare database (die staat er altijd bij). Een onbekende naam geeft
 exitcode 2. Via de API: `GET /api/v1/health/details?only=media-sync` (onbekend: 422).
