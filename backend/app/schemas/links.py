@@ -187,6 +187,46 @@ class LinkPage(BaseModel):
     offset: int
 
 
+class InvullerLookupIn(BaseModel):
+    """Backlog 211: VaultX Invuller vraagt of de pagina al in Links staat (POST: het adres van de
+    pagina komt zo niet in de logs van de webserver)."""
+
+    url: str = Field(min_length=1, max_length=MAX_URL)
+
+
+class InvullerLink(BaseModel):
+    """Een link zoals VaultX Invuller hem toont en bewerkt (geen archieven of tekst)."""
+
+    id: UUID
+    url: str
+    name: str
+    description: str
+    collection_id: UUID | None
+    tags: list[str]
+    pinned: bool
+    created_at: datetime
+    exact: bool = Field(True, description="False: enkel een / op het einde of het #-deel verschilt")
+
+    @field_validator("tags", mode="before")
+    @classmethod
+    def _tag_names(cls, v: object) -> object:
+        # Op naam, zoals de webinterface ze toont (ook net na bewaren, in de volgorde van het formulier).
+        names = [t if isinstance(t, str) else t.name for t in v]  # type: ignore[union-attr]
+        return sorted(names, key=str.lower)
+
+
+class InvullerCollection(BaseModel):
+    id: UUID
+    name: str
+    parent_id: UUID | None
+
+
+class InvullerLookup(BaseModel):
+    items: list[InvullerLink] = Field(description="Links met dit adres (hoogstens 5), het exacte eerst")
+    collections: list[InvullerCollection]
+    tags: list[str] = Field(description="De meest gebruikte tags, als suggesties")
+
+
 class QuickLink(BaseModel):
     """Wat de snelkiezer (Ctrl+O) van een link nodig heeft: geen beschrijving, tekst of archieven."""
 

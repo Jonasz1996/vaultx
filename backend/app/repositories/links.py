@@ -142,6 +142,40 @@ class LinkRepository(Repository[Link]):
         result = await self.db.execute(stmt.execution_options(synchronize_session=False))
         return int(result.rowcount or 0)
 
+    async def by_urls(self, user_id: UUID, exact: str, bases: list[str], limit: int) -> list[dict[str, Any]]:
+        """Backlog 211: de links van deze gebruiker die zonder hun #-deel een van ``bases`` zijn (VaultX
+        Invuller vraagt of een pagina al in Links staat). Exact ``exact`` eerst, dan de nieuwste. Twee
+        queries; geen archieven of tekst."""
+        if not bases:
+            return []
+        rows = (
+            await self.db.execute(
+                select(
+                    Link.id,
+                    Link.url,
+                    Link.name,
+                    Link.description,
+                    Link.collection_id,
+                    Link.pinned,
+                    Link.created_at,
+                )
+                .where(Link.user_id == user_id, func.split_part(Link.url, "#", 1).in_(bases))
+                .order_by((Link.url == exact).desc(), Link.created_at.desc(), Link.id)
+                .limit(limit)
+            )
+        ).all()
+        if not rows:
+            return []
+        tags: dict[UUID, list[str]] = {}
+        for link_id, name in await self.db.execute(
+            select(link_tag_map.c.link_id, LinkTag.name)
+            .join(LinkTag, LinkTag.id == link_tag_map.c.tag_id)
+            .where(link_tag_map.c.link_id.in_([r.id for r in rows]))
+            .order_by(func.lower(LinkTag.name))
+        ):
+            tags.setdefault(link_id, []).append(name)
+        return [{**r._asdict(), "tags": tags.get(r.id, [])} for r in rows]
+
     async def quick(self, user_id: UUID, limit: int) -> tuple[list[dict[str, Any]], bool]:
         """Id, titel, adres, collectie, vastgepind en tags van de nieuwste ``limit`` links, voor de
         snelkiezer: twee queries, hoeveel links of tags er ook zijn (geen archieven of tekst)."""

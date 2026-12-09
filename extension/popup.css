@@ -200,6 +200,13 @@ details.card summary { cursor: pointer; color: var(--muted); font-size: 12px; }
 /* Voorstel om een login op te slaan of bij te werken (tabblad Tab). */
 .card.proposal { border: 1px solid var(--accent); background: var(--accent-soft); margin: 10px; }
 .card.proposal .row { flex-wrap: wrap; }
+/* Bewaren in Links (popup/links.js, 0.9.5) */
+.tab-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.tag-chips { display: flex; flex-wrap: wrap; gap: 4px; margin: -2px 0 10px; }
+.tag-chips .chip { border-radius: 999px; }
+.links-known { border-color: var(--accent); background: var(--accent-soft); }
+.links-known p { margin: 0 0 6px; overflow-wrap: anywhere; }
+.ok-line { display: flex; align-items: center; gap: 4px; margin: 0 0 8px; color: var(--accent); font-weight: 600; }
 kbd { font: 12px ui-monospace, monospace; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; white-space: nowrap; }
 
 /* venster "Aanmelden met een passkey" (passkey.html) */

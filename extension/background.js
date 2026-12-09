@@ -15,7 +15,7 @@
 // De volledige kluis voor het popupvenster (lijst, bekijken, bewerken, mappen, bijlagen, generator)
 // staat in bg/kluis.js; dat script laadt na dit bestand in dezelfde scope.
 
-/* global importScripts, VXBw, VXMatch, VXTotp, VXProfile, VXVault, VXI18n, pinStatus */
+/* global importScripts, VXBw, VXMatch, VXTotp, VXProfile, VXVault, VXI18n, pinStatus, scheduleMenus */
 if (typeof importScripts === "function") {
   importScripts(
     "lib/vendor/argon2.umd.min.js",
@@ -30,6 +30,7 @@ if (typeof importScripts === "function") {
     "lib/save.js",
     "lib/export.js",
     "lib/passkey.js",
+    "lib/links.js",
   );
 }
 
@@ -654,12 +655,15 @@ async function refreshLdapHosts() {
 
 /** Welke plugins aan staan in VaultX (bv. passkeys); een oudere VaultX zonder deze route: geen. */
 async function refreshPlugins() {
+  const before = JSON.stringify((await local.get("plugins")) || []);
   try {
     const data = await api("GET", "/api/vaultx/plugins");
     await local.set("plugins", Array.isArray(data.enabled) ? data.enabled.filter((k) => typeof k === "string") : []);
   } catch (err) {
     if (err instanceof ApiError && err.status === 404) await local.set("plugins", []);
   }
+  // Bv. Links aan of uit: het contextmenu meteen bijwerken (bg/pagina.js).
+  if (JSON.stringify((await local.get("plugins")) || []) !== before && typeof scheduleMenus === "function") scheduleMenus();
 }
 
 /** Browserextensies: de versie die VaultX aanbiedt (/extensies/versie.json, openbaar). */
@@ -1151,6 +1155,8 @@ async function status() {
     syncedAt: vault?.syncedAt ?? null,
     count: (vault?.ciphers || []).filter((c) => !c.deletedDate).length,
     logins: (vault?.ciphers || []).filter((c) => c.type === 1 && !c.deletedDate).length,
+    // Plugin links aan in VaultX: de knop "Bewaren in Links" op Tab (popup/links.js).
+    links: ((await local.get("plugins")) || []).includes("links"),
     version: ext.runtime.getManifest().version,
     latestVersion: newer((await local.get("latestVersion")) || "", ext.runtime.getManifest().version) ? await local.get("latestVersion") : null,
   };
@@ -1538,7 +1544,7 @@ connectHub();
 
 // De volledige kluis (popupvenster): zelfde scope, na alles hierboven. Firefox laadt het via
 // background.scripts in manifest.json.
-if (typeof importScripts === "function") importScripts("bg/kluis.js", "bg/send.js", "bg/pagina.js", "bg/beveiliging.js", "bg/passkey.js");
+if (typeof importScripts === "function") importScripts("bg/kluis.js", "bg/send.js", "bg/pagina.js", "bg/beveiliging.js", "bg/passkey.js", "bg/links.js");
 
 // Voor de tests (Node): de functies zonder browser.
 if (typeof module !== "undefined" && module.exports) module.exports = { normalizeServer };

@@ -13,6 +13,8 @@
   const popout = params.has("popout");
   // Vanuit het contextmenu of een sneltoets: meteen dit item (na het ontgrendelen).
   let startItem = params.get("item");
+  // Vanuit het contextmenu "Bewaren in Links" (bg/links.js): dat formulier, na het ontgrendelen.
+  let startLinks = params.has("links");
   if (popout) document.documentElement.classList.add("popout");
 
   VXP.state = { status: null, settings: null, vault: null, server: "", route: null, stack: [], ui: {} };
@@ -307,6 +309,15 @@
       VXP.state.stack = [{ view: "vault" }];
       VXP.state.route = null;
       return show({ view: "item", id }, { keepStack: true });
+    }
+    if (startLinks) {
+      startLinks = false;
+      const draft = await call("vx-links-draft").catch(() => null);
+      if (draft) {
+        VXP.state.stack = [{ view: "tab" }];
+        VXP.state.route = null;
+        return show({ view: "links", draft }, { keepStack: true });
+      }
     }
     return show({ view: VXP.state.ui.top && TOP_VIEWS.has(VXP.state.ui.top) ? VXP.state.ui.top : "tab" });
   }

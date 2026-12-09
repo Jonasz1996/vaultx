@@ -200,10 +200,15 @@ Zie `vaultx/fase-10/linkwarden-vergelijking.md` in het project:
    stukje tekst rond de treffer is er ook. Nog niet: voorbeeldafbeeldingen, bestanden opladen als
    link.
 3. Delen: collecties met andere VaultX-gebruikers en teams, publieke alleen-lezen pagina.
-4. Markeringen in de leesbare versie, een bladwijzer "Opslaan in VaultX".
+4. Markeringen in de leesbare versie.
 
-VaultX bouwt geen eigen browserextensie. Bekeken wordt nog of de officiële
-Linkwarden-extensie met VaultX kan praten, zoals de Bitwarden-apps nu met de kluis.
+## Bewaren vanuit de browser
+
+**VaultX Invuller** (de browserextensie van VaultX, vanaf 0.9.5) vervangt de browserextensie van
+Linkwarden: rechtsklik > *VaultX* > *Pagina bewaren in Links…* (of *Link bewaren in Links…* op een
+link), of in het popupvenster *Tab* > *Bewaren in Links*. Met collectie, tags en de geselecteerde
+tekst als beschrijving; staat het adres er al, dan zegt de Invuller dat en werk je die link bij. Zie
+[invuller.md](invuller.md#bewaren-in-links-095-plugin-links).
 
 ## API
 
@@ -220,3 +225,7 @@ en `POST /feeds/{id}/refresh`, en met de plugin `links-archief`: `POST /archief/
 bewaren of vernieuwen), `DELETE /archief/{id}`, `GET/PUT /archief/instellingen` (`auto`: `uit`,
 `zelf` of `alles`) en `POST /archief/opnieuw`. Een link heeft dan ook `archive_status` (`wachtrij` of
 `mislukt`) en `archive_error`. Zie `/api/docs`.
+
+Voor VaultX Invuller (met het kluis-token van de extensie, niet de sessie): `POST
+/api/vaultx/links/lookup` (`url`; geeft de links met dat adres, hoogstens 5, met `exact`, plus je
+collecties en de meest gebruikte tags), `POST /api/vaultx/links` en `PATCH /api/vaultx/links/{id}`.

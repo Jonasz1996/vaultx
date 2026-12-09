@@ -164,11 +164,13 @@
           ? h("button", { type: "button", class: "link small pad-x", onclick: () => call("vx-forget-site", { tabId: tab.id }).then(() => VXP.show({ view: "tab" })) }, t("Keuze voor deze site vergeten"))
           : null,
         page
-          ? h("div", { class: "pad-x" }, h("button", {
+          ? h("div", { class: "pad-x tab-actions" }, h("button", {
               type: "button",
               class: "small-btn",
               onclick: () => VXP.go({ view: "edit", type: 1, prefill: { name: page.hostname, uri: page.origin } }),
-            }, icon("plus", 16), " ", t("Login toevoegen voor deze site")))
+            }, icon("plus", 16), " ", t("Login toevoegen voor deze site")),
+            // Plugin links aan in VaultX: deze pagina bewaren in Links (popup/links.js).
+            VXP.linksButton ? VXP.linksButton(tab) : null)
           : null,
       ),
     );

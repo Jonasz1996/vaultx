@@ -384,7 +384,8 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         "links",
         "Links",
-        "Bladwijzers en archief zoals Linkwarden (collecties, tags, leesbare versie, import).",
+        "Bladwijzers en archief zoals Linkwarden (collecties, tags, leesbare versie, import), en pagina's "
+        "bewaren vanuit VaultX Invuller (contextmenu of popupvenster).",
         "kennis",
         pages=("/links",),
     ),

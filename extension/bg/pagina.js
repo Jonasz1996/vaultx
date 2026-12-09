@@ -3,7 +3,7 @@
 //     en na een geslaagde login de vraag "Opslaan in VaultX?" in de pagina zelf)
 //   - het aantal passende logins op het icoon van de extensie
 //   - kaarten en identiteiten invullen in een formulier (afrekenen, adres)
-//   - het contextmenu (rechtermuisknop) en de sneltoetsen
+//   - het contextmenu (rechtermuisknop) en de sneltoetsen; "Bewaren in Links" staat in bg/links.js
 //
 // Geladen na background.js en bg/kluis.js, in dezelfde globale scope.
 //
@@ -14,7 +14,7 @@
 /* global VXMatch, VXSave, VXTotp, VXVault, VXI18n, t, nl, ext, local, session, settings, items, candidatesFor,
    preferredFor, frameIsTrusted, serverUrl, fillTab, lock, unlockWithAuthentik, handlers, POPUP_ONLY, lockHooks,
    changeHooks, withKey, vaultData, findRaw, orgKeysFor, checkReprompt, saveItem, copyFromBackground,
-   generateWithSaved, touch, browserName, ApiError */
+   generateWithSaved, touch, browserName, ApiError, addLinkMenus, saveFromMenu */
 
 const PROPOSAL_TTL_MS = 10 * 60_000;
 const USERNAME_TTL_MS = 10 * 60_000;
@@ -433,8 +433,11 @@ async function buildMenus() {
   if (!s.contextMenu || !(await local.get("auth"))) return;
   await addMenu({ id: "vx", title: "VaultX" });
   const all = await items();
+  // Bewaren in Links (bg/links.js): het venster vraagt eerst te ontgrendelen als het moet.
+  const linkMenus = () => (typeof addLinkMenus === "function" ? addLinkMenus() : undefined);
   if (!all) {
     await addMenu({ id: "vx-unlock", parentId: "vx", title: menuTitle(t("Kluis ontgrendelen…")) });
+    await linkMenus();
     return;
   }
   const [tab] = await ext.tabs.query({ active: true, lastFocusedWindow: true }).catch(() => []);
@@ -482,6 +485,7 @@ async function buildMenus() {
       for (const i of idents) await addMenu({ id: `form:${i.id}`, parentId: "vx-idents", title: menuTitle(i.sub ? `${i.name} (${i.sub})` : i.name) });
     }
   }
+  await linkMenus();
 }
 
 /** Een gegenereerd wachtwoord in het veld waar de cursor staat (en een leeg bevestigingsveld). */
@@ -497,6 +501,7 @@ async function insertValue(tabId, value, frameId) {
 async function onMenuClick(info, tab) {
   const id = String(info.menuItemId || "");
   if (id === "vx-unlock") return openPopout();
+  if (id === "vx-links-page" || id === "vx-links-link") return saveFromMenu(id === "vx-links-link" ? "link" : "page", info, tab);
   if (id === "vx-gen") {
     const value = await generateWithSaved();
     if (info.editable && tab?.id != null) await insertValue(tab.id, value, info.frameId);
