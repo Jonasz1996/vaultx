@@ -32,7 +32,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 213. [x] **Authentik: tokens die nooit verlopen** (#342) (op *Toegang*, alleen lezen): API-tokens en app-wachtwoorden zonder
      vervaldatum of met een vervaldatum ver weg, met de eigenaar en een link naar Authentik. Tokens die Authentik
      zelf beheert (outposts) staan er niet in.
-214. [ ] **Systeemstatus: Authentik-outposts gezond en bijgewerkt**: een controle `outposts` die per outpost (proxy en
+214. [x] **Systeemstatus: Authentik-outposts gezond en bijgewerkt** (#343): een controle `outposts` die per outpost (proxy en
      LDAP) nakijkt of elke instantie de laatste minuten nog contact had en dezelfde versie draait als Authentik.
      Nooit een FOUT, hoogstens *let op*.
 215. [ ] **Links: kapotte links vinden** (nieuwe plugin `links-controle`, standaard uit): eens per week kijkt VaultX met

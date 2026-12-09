@@ -404,6 +404,10 @@ class AuthentikClient:
     async def delete_outpost(self, pk: str) -> None:
         await self._request("DELETE", f"/outposts/instances/{pk}/")
 
+    async def all_outposts(self) -> list[dict[str, Any]]:
+        """Elke outpost (proxy, LDAP, RADIUS, RAC), ook de ingebouwde (backlog 214)."""
+        return await self._list("/outposts/instances/")
+
     async def outpost_health(self, pk: str) -> list[dict[str, Any]]:
         data = await self._request("GET", f"/outposts/instances/{pk}/health/")
         return [h for h in data or [] if isinstance(h, dict)]
