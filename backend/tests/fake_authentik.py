@@ -97,6 +97,9 @@ class FakeAuthentik:
         self.token_list: list[dict[str, Any]] = []
         # Backlog 212: actieve sessies (zoals /core/authenticated_sessions/ ze geeft), op uuid.
         self.sessions: dict[str, dict[str, Any]] = {}
+        # "/pad/" van een lijst met owner_field waarop het token geen globaal leesrecht heeft: Authentik
+        # geeft dan geen 403 maar enkel de objecten van het token zelf (self.me).
+        self.own_only: set[str] = set()
         # MFA op de LDAP-outpost: de standaardflow heeft een MFA-stap die overslaat zonder authenticator.
         self.stages: dict[str, dict[str, Any]] = {}
         self.flow_bindings: list[dict[str, Any]] = []
@@ -439,6 +442,8 @@ class FakeAuthentik:
                 for x in self.sessions.values()
                 if name is None or self.users.get(x["user"], {}).get("username") == name
             ]
+            if path in self.own_only:
+                found = [x for x in found if x["user"] == self.me["pk"]]
             return httpx.Response(200, json=_page(found))
         if ms := re.fullmatch(r"/core/authenticated_sessions/([0-9a-f-]{36})/", path):
             if ms.group(1) not in self.sessions:

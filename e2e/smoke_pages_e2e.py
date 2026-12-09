@@ -583,6 +583,7 @@ def main() -> None:
                 "missing_rights": [],
                 "total": 3,
                 "truncated": False,
+                "hint": None,
                 "users": [
                     {
                         "pk": 4,
@@ -656,6 +657,19 @@ def main() -> None:
             expect(card).to_contain_text("Niemand is aangemeld in Authentik.")
             assert ("POST", "/users/4/logout") in sess["calls"], sess["calls"]
             a11y += a11y_problems(page, "/toegang (sessies, afgemeld)")
+            # Zonder leesrecht geeft Authentik stil enkel de sessies van het token: geen "Niemand is aangemeld".
+            sess["body"] = {
+                **ak_sessions,
+                "users": [],
+                "total": 0,
+                "hint": "Authentik toont enkel sessies van het token van VaultX zelf, of geen. "
+                "Zonder het recht authentik_core.view_authenticatedsession toont Authentik enkel de eigen "
+                "sessies van het token, zonder foutmelding.",
+            }
+            card.get_by_role("button", name="Opnieuw laden").click()
+            expect(card).to_contain_text("zonder foutmelding")
+            expect(card.get_by_text("Niemand is aangemeld in Authentik.")).to_have_count(0)
+            a11y += a11y_problems(page, "/toegang (sessies, enkel eigen sessies)")
             # Zonder leesrecht: geen lege lijst, maar het recht dat ontbreekt.
             sess["body"] = {
                 **ak_sessions,
