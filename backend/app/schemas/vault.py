@@ -173,6 +173,9 @@ class VaultUnlock(BaseModel):
 class VaultUnlockOut(BaseModel):
     # User key, versleuteld met de master key: de browser pakt hem zelf uit.
     user_key: str
+    # Generatie van de user key (backlog 202): de browser stuurt ze mee bij het schrijven van
+    # notities en configs (X-VaultX-Key-Generation), zodat een vorige sleutel niets meer opslaat.
+    key_generation: int = 1
 
 
 class VaultPasswordChange(BaseModel):

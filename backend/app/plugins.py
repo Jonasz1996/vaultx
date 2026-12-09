@@ -281,6 +281,15 @@ PLUGINS: tuple[Plugin, ...] = (
         "kluis",
     ),
     Plugin(
+        "sleutelrotatie",
+        "Sleutel van je kluis vervangen",
+        "Bij Master password wijzigen ook de encryptiesleutel van je kluis vervangen, zoals Bitwarden: de "
+        "browser versleutelt alles opnieuw (items, notities, Configs-kluis, Sends, noodtoegang, ...) en "
+        "VaultX vervangt het in één keer, met 7 dagen een back-up om ongedaan te maken. Uit = enkel het "
+        "master password wijzigen.",
+        "kluis",
+    ),
+    Plugin(
         "wachtwoordgezondheid",
         "Wachtwoordgezondheid",
         "Zwakke, hergebruikte en gelekte wachtwoorden (Have I Been Pwned met k-anonimiteit), dagelijks "

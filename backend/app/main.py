@@ -23,6 +23,7 @@ from app.services import (
     app_monitor,
     audit_check,
     integrations,
+    key_rotation,
     link_feeds,
     media_sync,
     nodes,
@@ -71,6 +72,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     herinneringen = verloop.start_scheduler(settings, getattr(app.state, "authentik_client_factory", None))
     expirer = start_expirer(settings, getattr(app.state, "authentik_client_factory", None))
     feeds = link_feeds.start_scheduler(settings)
+    rotations = key_rotation.start_scheduler(settings)
     if settings.vault_enabled and not hasattr(app.state, "vault_hub"):
         app.state.vault_hub = NotificationHub(settings.database_url)
         app.state.vault_hub.start()
@@ -93,6 +95,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await ntfy.stop_scheduler(meldingen)
         await verloop.stop_scheduler(herinneringen)
         await link_feeds.stop_scheduler(feeds)
+        await key_rotation.stop_scheduler(rotations)
         await _drain_background()
         await app.state.oidc.aclose()
         await dispose_engine()

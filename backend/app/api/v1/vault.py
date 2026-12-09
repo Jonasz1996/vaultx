@@ -142,7 +142,7 @@ async def unlock(
     if not settings.vault_enabled:
         raise NotFoundError("De kluis is uitgeschakeld op deze server")
     account = await VaultService(db).unlock(p, body.master_password_hash, settings)
-    return VaultUnlockOut(user_key=account.user_key)
+    return VaultUnlockOut(user_key=account.user_key, key_generation=account.key_generation)
 
 
 @router.post(

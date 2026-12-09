@@ -50,6 +50,7 @@ from app.models.vault import (
     VaultSsoCode,
 )
 from app.models.vault_emergency import VaultEmergencyAccess
+from app.models.vault_key_rotation import VaultKeyRotation, VaultKeyRotationRow
 from app.models.vault_org import (
     VaultCipherArchive,
     VaultCipherCollection,
@@ -138,6 +139,8 @@ __all__ = [
     "VaultAuthRequest",
     "VaultSsoCode",
     "VaultEmergencyAccess",
+    "VaultKeyRotation",
+    "VaultKeyRotationRow",
     "WebAuthnCredential",
     "VaultNote",
     "VaultNoteFile",
