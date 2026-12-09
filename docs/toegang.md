@@ -65,6 +65,39 @@ Zonder die rechten laat Authentik toestellen stil weg uit de lijst, en zou ieder
 factor lijken. VaultX kijkt daarom eerst na welke lijsten het token mag lezen en toont dan geen lijst,
 maar de rechten die ontbreken. API: `GET /api/v1/authentik-mfa` (enkel instantiebeheerders).
 
+## Wie is aangemeld in Authentik?
+
+Instantiebeheerders zien ook de kaart **Sessies in Authentik**: per gebruiker de sessies die Authentik
+nu kent, de laatst gebruikte eerst, met het toestel (browser en systeem), het IP-adres (met plaats en
+netwerk als Authentik GeoIP heeft), wanneer ze laatst gebruikt is en wanneer ze vervalt.
+
+- **Afmelden** beëindigt één sessie in Authentik (twee keer klikken: de knop vraagt *Zeker?*).
+  **Alles afmelden** doet dat voor alle sessies van die gebruiker, bv. bij een verloren laptop.
+- Wie de sessie gebruikte, moet opnieuw aanmelden in Authentik. Apps achter forward auth volgen meteen
+  (Authentik verwittigt zijn outposts), net als OIDC-apps met back-channel logout, zoals VaultX zelf
+  als je die volgens [authentik.md](authentik.md#uitloggen) instelde: meld je je eigen sessie af, dan
+  ben je ook in VaultX afgemeld. Andere apps houden hun eigen sessie tot ze vervalt: meld de persoon
+  daar apart af als dat nodig is. Een kluis blijft hoe dan ook versleuteld.
+- Elke afmelding staat in de auditlog met de gebruikersnaam en het aantal sessies, zonder IP-adressen.
+  Loopt *Alles afmelden* halverwege mis (Authentik plat), dan staat wat al afgemeld is er ook in, als
+  *niet afgemaakt*.
+- Sessies in VaultX zelf staan hier niet: die trek je in via *Gebruikers* > de gebruiker > *Actieve
+  sessies* (je eigen: *Mijn kluis* > *Apps, apparaten en beveiliging* > *Overal afmelden*).
+
+Rechten van het VaultX-serviceaccount (een token van een beheerder mag alles):
+
+```
+authentik_core.view_authenticatedsession
+authentik_core.delete_authenticatedsession
+authentik_core.view_user
+```
+
+Zonder het leesrecht geeft Authentik enkel de eigen sessies van het token (een serviceaccount heeft er
+geen), en zou niemand aangemeld lijken. VaultX kijkt dat eerst na en toont dan de rechten die ontbreken.
+Zonder het recht om te verwijderen zegt *Afmelden* welk recht ontbreekt. API: `GET /api/v1/authentik-sessions`,
+`DELETE /api/v1/authentik-sessions/{uuid}` en `POST /api/v1/authentik-sessions/users/{pk}/logout` (enkel
+instantiebeheerders).
+
 ## Mijn apps (voor elke gebruiker)
 
 **Mijn apps** in het menu is de startpagina per gebruiker. Ze gebruikt dezelfde

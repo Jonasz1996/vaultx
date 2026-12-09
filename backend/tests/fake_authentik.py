@@ -95,6 +95,8 @@ class FakeAuthentik:
         # Backlog 201: systeeminstellingen (bewaartermijn van gebeurtenissen).
         self.admin_settings: dict[str, Any] = {"event_retention": "days=365"}
         self.token_list: list[dict[str, Any]] = []
+        # Backlog 212: actieve sessies (zoals /core/authenticated_sessions/ ze geeft), op uuid.
+        self.sessions: dict[str, dict[str, Any]] = {}
         # MFA op de LDAP-outpost: de standaardflow heeft een MFA-stap die overslaat zonder authenticator.
         self.stages: dict[str, dict[str, Any]] = {}
         self.flow_bindings: list[dict[str, Any]] = []
@@ -155,6 +157,29 @@ class FakeAuthentik:
         }
         self.devices.setdefault(user, []).append(d)
         return d
+
+    def add_session(self, user: int, *, ip: str = "192.0.2.10", ua: str = "Firefox", **extra: Any) -> str:
+        """Een sessie zoals Authentik ze geeft (met de user agent ontleed); geeft de uuid."""
+        sid = str(uuid.uuid4())
+        self.sessions[sid] = {
+            "uuid": sid,
+            "current": False,
+            "user_agent": {
+                "device": {"brand": None, "family": "Other", "model": None},
+                "os": {"family": "Windows", "major": "10", "minor": None, "patch": None, "patch_minor": None},
+                "user_agent": {"family": ua, "major": "133", "minor": "0", "patch": ""},
+                "string": f"Mozilla/5.0 (Windows NT 10.0; Win64; x64) {ua}/133.0",
+            },
+            "geo_ip": None,
+            "asn": None,
+            "user": user,
+            "last_ip": ip,
+            "last_user_agent": f"Mozilla/5.0 (Windows NT 10.0; Win64; x64) {ua}/133.0",
+            "last_used": "2026-12-09T08:00:00.000000Z",
+            "expires": "2026-12-23T08:00:00.000000Z",
+            **extra,
+        }
+        return sid
 
     def group(self, name: str) -> dict[str, Any] | None:
         return next((g for g in self.groups if g["name"] == name), None)
@@ -402,9 +427,29 @@ class FakeAuthentik:
                 json={"username": body["name"], "token": token, "user_uid": uuid.uuid4().hex, "user_pk": pk},
             )
         if mu := re.fullmatch(r"/core/users/(\d+)/", path):
+            if m == "GET" and int(mu.group(1)) in self.users:
+                return httpx.Response(200, json=self.users[int(mu.group(1))])
             if m != "DELETE" or self.users.pop(int(mu.group(1)), None) is None:
                 return httpx.Response(404, json={"detail": "No User matches the given query."})
             return httpx.Response(204)
+        if path == "/core/authenticated_sessions/" and m == "GET":
+            name = q.get("user__username")
+            found = [
+                x
+                for x in self.sessions.values()
+                if name is None or self.users.get(x["user"], {}).get("username") == name
+            ]
+            return httpx.Response(200, json=_page(found))
+        if ms := re.fullmatch(r"/core/authenticated_sessions/([0-9a-f-]{36})/", path):
+            if ms.group(1) not in self.sessions:
+                return httpx.Response(
+                    404, json={"detail": "No AuthenticatedSession matches the given query."}
+                )
+            if m == "GET":
+                return httpx.Response(200, json=self.sessions[ms.group(1)])
+            if m == "DELETE":
+                del self.sessions[ms.group(1)]
+                return httpx.Response(204)
         if path == "/core/users/me/" and m == "GET":
             return httpx.Response(200, json={"user": self.me, "original": None})
         if path == "/core/tokens/" and m == "GET":

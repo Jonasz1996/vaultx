@@ -155,6 +155,16 @@ describe("describeAudit", () => {
     expect(
       describeAudit(entry("links.bulk", { actie: "delete", aantal: 60, hosts: ["a.example", "b.example"], hosts_meer: 58, gewijzigd: 60 })),
     ).toBe("Links verwijderen: 60 links, a.example, b.example en 58 meer");
+    // Backlog 212: afmelden in Authentik, zonder IP-adressen.
+    expect(describeAudit(entry("authentik.session.logout", { gebruiker: "bob", sessies: 1 }))).toBe(
+      "Sessie in Authentik afmelden: bob",
+    );
+    expect(describeAudit(entry("authentik.session.logout", { gebruiker: "bob", sessies: 3, alles: true }))).toBe(
+      "Alle sessies in Authentik afmelden: bob, 3 sessies",
+    );
+    expect(
+      describeAudit(entry("authentik.session.logout", { gebruiker: "bob", sessies: 1, alles: true, onvolledig: true })),
+    ).toBe("Alle sessies in Authentik afmelden: bob, 1 sessie, niet afgemaakt");
     // AuditService.deny() schrijft geen details; "geweigerd" staat in de kolom ernaast.
     expect(describeAudit(entry("sso_plugin.rollout", {}, "denied"))).toBe("SSO-plugin uitrollen of verwijderen");
     expect(describeAudit(entry("npm_manage.network_preview", {}, "denied"))).toBe(

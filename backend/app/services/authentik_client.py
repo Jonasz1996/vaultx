@@ -175,6 +175,26 @@ class AuthentikClient:
             raise
         return True
 
+    # ------------------------------------------------------------ sessies (backlog 212)
+
+    async def sessions(self) -> list[dict[str, Any]]:
+        """De actieve sessies van alle gebruikers (hoogstens 20 pagina's). Zonder het recht
+        ``authentik_core.view_authenticatedsession`` geeft Authentik 403 of enkel de eigen sessies."""
+        return await self._list("/core/authenticated_sessions/")
+
+    async def user_sessions(self, username: str) -> list[dict[str, Any]]:
+        return await self._list("/core/authenticated_sessions/", {"user__username": username})
+
+    async def session(self, session_uuid: str) -> dict[str, Any]:
+        return await self._request("GET", f"/core/authenticated_sessions/{session_uuid}/")
+
+    async def end_session(self, session_uuid: str) -> None:
+        """Een sessie beëindigen: wie ze gebruikt, moet opnieuw aanmelden bij Authentik."""
+        await self._request("DELETE", f"/core/authenticated_sessions/{session_uuid}/")
+
+    async def user(self, pk: int) -> dict[str, Any]:
+        return await self._request("GET", f"/core/users/{int(pk)}/")
+
     # ------------------------------------------------------------ opruimlijst (backlog 201)
 
     async def providers_without_application(self) -> list[dict[str, Any]]:

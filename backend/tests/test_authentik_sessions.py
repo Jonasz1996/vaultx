@@ -1,0 +1,179 @@
+"""Backlog 212: actieve sessies in Authentik bekijken en afmelden (Toegang, enkel beheerders)."""
+
+from __future__ import annotations
+
+from uuid import uuid4
+
+NO_PERMISSION = "You do not have permission to perform this action."
+
+
+def _people(ak) -> dict[str, int]:
+    pk = {name: ak.add_person(name) for name in ("jonas", "bob", "carol")}
+    ak.users[pk["jonas"]].update(name="Jonas", is_superuser=True)
+    return pk
+
+
+async def _audit(admin) -> list[dict]:
+    r = await admin.get("/api/v1/audit", params={"action": "authentik.session.logout", "limit": 50})
+    return r.json()["items"]
+
+
+async def test_sessions_per_user_newest_first(admin, make_client, fake_authentik):
+    ak = fake_authentik
+    pk = _people(ak)
+    old = ak.add_session(pk["jonas"], ip="192.0.2.10", last_used="2026-12-01T08:00:00Z")
+    new = ak.add_session(
+        pk["jonas"],
+        ip="198.51.100.7",
+        ua="Mobile Safari",
+        last_used="2026-12-09T07:59:00Z",
+        geo_ip={"city": "Gent", "country": "BE", "continent": "EU", "lat": 51.0, "long": 3.7},
+        asn={"asn": 6848, "as_org": "Telenet BV", "network": "198.51.100.0/24"},
+    )
+    ak.sessions[new]["user_agent"]["device"] = {"brand": "Apple", "family": "iPhone", "model": "iPhone"}
+    ak.sessions[new]["user_agent"]["os"] = {"family": "iOS", "major": "18", "minor": "1"}
+    ak.add_session(pk["carol"], last_used=None, expires=None)
+
+    r = await admin.get("/api/v1/authentik-sessions")
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert d["authentik"] and d["error"] is None and d["missing_rights"] == []
+    assert d["total"] == 3 and not d["truncated"]
+    # Op gebruikersnaam; bob heeft geen sessie en staat er niet in.
+    assert [u["username"] for u in d["users"]] == ["carol", "jonas"]
+    jonas = d["users"][1]
+    assert jonas["is_superuser"] and jonas["name"] == "Jonas"
+    assert jonas["link"].endswith(f"/if/admin/#/identity/users/{pk['jonas']}")
+    # Laatst gebruikt eerst; plaats, netwerk, browser, systeem en toestel uit wat Authentik ontleedde.
+    assert [s["uuid"] for s in jonas["sessions"]] == [new, old]
+    phone = jonas["sessions"][0]
+    assert (phone["last_ip"], phone["place"], phone["network"]) == ("198.51.100.7", "Gent, BE", "Telenet BV")
+    assert (phone["browser"], phone["os"], phone["device"]) == ("Mobile Safari 133", "iOS 18", "iPhone")
+    pc = jonas["sessions"][1]
+    assert (pc["browser"], pc["os"], pc["device"], pc["place"]) == ("Firefox 133", "Windows 10", None, None)
+    assert pc["expires"].startswith("2026-12-23")
+    carol = d["users"][0]["sessions"][0]
+    assert carol["last_used"] is None and carol["expires"] is None
+
+    # Een gewone gebruiker ziet dit niet en mag niemand afmelden (geweigerd in de auditlog).
+    member = await make_client()
+    await member.login("bob")
+    assert (await member.get("/api/v1/authentik-sessions")).status_code == 403
+    r = await member.delete(f"/api/v1/authentik-sessions/{old}", headers=member.mutating_headers())
+    assert r.status_code == 403
+    r = await member.post(
+        f"/api/v1/authentik-sessions/users/{pk['jonas']}/logout", headers=member.mutating_headers()
+    )
+    assert r.status_code == 403
+    assert len(ak.sessions) == 3
+    denied = [a for a in await _audit(admin) if a["outcome"] == "denied"]
+    assert len(denied) == 2
+
+
+async def test_end_one_session_or_all_of_a_user(admin, fake_authentik):
+    ak = fake_authentik
+    pk = _people(ak)
+    a = ak.add_session(pk["bob"])
+    b = ak.add_session(pk["bob"], ip="192.0.2.11")
+    c = ak.add_session(pk["bob"], ip="192.0.2.12")
+    keep = ak.add_session(pk["carol"])
+
+    r = await admin.delete(f"/api/v1/authentik-sessions/{a}", headers=admin.mutating_headers())
+    assert r.status_code == 200, r.text
+    assert r.json() == {"ended": 1}
+    assert set(ak.sessions) == {b, c, keep}
+    # Al weg: 404 met uitleg.
+    r = await admin.delete(f"/api/v1/authentik-sessions/{a}", headers=admin.mutating_headers())
+    assert r.status_code == 404 and "bestaat niet meer" in r.json()["detail"]
+
+    # Alles van bob: enkel zijn sessies; carol blijft aangemeld.
+    r = await admin.post(
+        f"/api/v1/authentik-sessions/users/{pk['bob']}/logout", headers=admin.mutating_headers()
+    )
+    assert r.status_code == 200, r.text
+    assert r.json() == {"ended": 2}
+    assert set(ak.sessions) == {keep}
+    r = await admin.post(
+        f"/api/v1/authentik-sessions/users/{pk['bob']}/logout", headers=admin.mutating_headers()
+    )
+    assert r.json() == {"ended": 0}
+    r = await admin.post("/api/v1/authentik-sessions/users/999/logout", headers=admin.mutating_headers())
+    assert r.status_code == 404
+
+    # Auditlog: gebruikersnaam en aantal, geen IP-adressen.
+    rows = [x for x in await _audit(admin) if x["outcome"] == "success"]
+    assert [
+        (x["details"]["gebruiker"], x["details"]["sessies"], x["details"].get("alles")) for x in rows
+    ] == [
+        ("bob", 0, True),
+        ("bob", 2, True),
+        ("bob", 1, None),
+    ]
+    assert all("192.0.2" not in str(x) for x in rows)
+    assert {x["target_id"] for x in rows} == {str(pk["bob"])}
+
+
+async def test_missing_rights_are_named(admin, fake_authentik):
+    ak = fake_authentik
+    pk = _people(ak)
+    sid = ak.add_session(pk["bob"])
+
+    # Zonder leesrecht op sessies: geen (lege) lijst, maar het recht dat ontbreekt.
+    ak.forbidden = {"GET /core/authenticated_sessions/"}
+    d = (await admin.get("/api/v1/authentik-sessions")).json()
+    assert d["missing_rights"] == ["authentik_core.view_authenticatedsession"]
+    assert d["users"] == [] and "niemand aangemeld" in d["error"]
+    ak.forbidden = {"GET /core/users/"}
+    d = (await admin.get("/api/v1/authentik-sessions")).json()
+    assert d["missing_rights"] == ["authentik_core.view_user"]
+    # Een token van een superuser mag alles: geen controle vooraf.
+    ak.forbidden = set()
+    ak.me["is_superuser"] = True
+    before = len(ak.requests)
+    d = (await admin.get("/api/v1/authentik-sessions")).json()
+    assert d["missing_rights"] == [] and d["total"] == 1
+    assert not any(r.url.params.get("page_size") == "1" for r in ak.requests[before:])
+
+    # Afmelden zonder het recht om te verwijderen: een duidelijke fout, niets veranderd.
+    ak.fail["DELETE /core/authenticated_sessions/"] = (403, {"detail": NO_PERMISSION})
+    r = await admin.delete(f"/api/v1/authentik-sessions/{sid}", headers=admin.mutating_headers())
+    assert r.status_code == 422 and "authentik_core.delete_authenticatedsession" in r.json()["detail"]
+    r = await admin.post(
+        f"/api/v1/authentik-sessions/users/{pk['bob']}/logout", headers=admin.mutating_headers()
+    )
+    assert r.status_code == 422 and "authentik_core.delete_authenticatedsession" in r.json()["detail"]
+    assert sid in ak.sessions
+    assert await _audit(admin) == []
+
+
+async def test_authentik_down_or_not_set(admin, fake_authentik):
+    fake_authentik.down = True
+    d = (await admin.get("/api/v1/authentik-sessions")).json()
+    assert not d["authentik"] and "niet bereikbaar" in d["error"]
+    r = await admin.delete(f"/api/v1/authentik-sessions/{uuid4()}", headers=admin.mutating_headers())
+    assert r.status_code == 502 and "niet bereikbaar" in r.json()["detail"]
+    r = await admin.delete("/api/v1/authentik-sessions/geen-uuid", headers=admin.mutating_headers())
+    assert r.status_code == 422
+
+
+async def test_half_done_is_still_in_the_audit_log(admin, fake_authentik):
+    ak = fake_authentik
+    pk = _people(ak)
+    first = ak.add_session(pk["bob"])
+    broken = ak.add_session(pk["bob"], ip="192.0.2.11")
+    ak.add_session(pk["bob"], ip="192.0.2.12")
+    # Authentik valt weg bij de tweede sessie: de eerste is al beëindigd en dat staat in de auditlog.
+    ak.fail[f"DELETE /core/authenticated_sessions/{broken}/"] = (500, {"detail": "boom"})
+    r = await admin.post(
+        f"/api/v1/authentik-sessions/users/{pk['bob']}/logout", headers=admin.mutating_headers()
+    )
+    assert r.status_code == 502, r.text
+    assert first not in ak.sessions and broken in ak.sessions
+    rows = [x for x in await _audit(admin) if x["outcome"] == "success"]
+    assert [x["details"] for x in rows] == [
+        {"gebruiker": "bob", "sessies": 1, "alles": True, "onvolledig": True}
+    ]
+    # Mislukt de enige sessie, dan is er niets gebeurd en komt er niets bij.
+    r = await admin.delete(f"/api/v1/authentik-sessions/{broken}", headers=admin.mutating_headers())
+    assert r.status_code == 502
+    assert len([x for x in await _audit(admin) if x["outcome"] == "success"]) == 1

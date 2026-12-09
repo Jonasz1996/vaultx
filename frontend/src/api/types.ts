@@ -198,6 +198,42 @@ export interface AuthentikMfa {
   truncated: boolean;
 }
 
+// Backlog 212: sessies in Authentik op Toegang (instantiebeheerders).
+export interface AuthentikSession {
+  uuid: string;
+  last_ip: string | null;
+  place: string | null;
+  network: string | null;
+  browser: string | null;
+  os: string | null;
+  device: string | null;
+  user_agent: string;
+  last_used: string | null;
+  expires: string | null;
+}
+
+export interface AuthentikSessionUser {
+  pk: number;
+  username: string;
+  name: string;
+  is_superuser: boolean;
+  link: string | null;
+  sessions: AuthentikSession[];
+}
+
+export interface AuthentikSessions {
+  authentik: boolean;
+  error: string | null;
+  missing_rights: string[];
+  users: AuthentikSessionUser[];
+  total: number;
+  truncated: boolean;
+}
+
+export interface SessionsEnded {
+  ended: number;
+}
+
 // Backlog 201: opruimlijst voor Authentik op SSO-migratie.
 export interface CleanupReason {
   code: "host_weg" | "geen_aanmelding" | "zonder_app";
