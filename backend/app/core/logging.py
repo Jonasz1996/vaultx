@@ -13,18 +13,26 @@ class _RequestIdFilter(logging.Filter):
         return True
 
 
-_TOKEN_RE = re.compile(r"(access_token=)[^&\s\"]+")
+# Parameters in een adres die zelf een sleutel zijn, of samen met een id toegang geven:
+# - access_token: de Bitwarden-apps op /notifications/hub?access_token=...
+# - code: inloggen met apparaat (/api/auth-requests/<id>/response?code=), de OIDC-code van Authentik
+#   (/auth/callback?code=) en de code van Bitwarden-SSO;
+# - token: de aanvraag-id op /notifications/anonymous-hub?Token=...;
+# - state: hoort bij de code van een OIDC-login.
+# Enkel als echte parameter (na ? of &): code_challenge= of ?response_type=code blijven staan.
+_SECRET_PARAMS = ("access_token", "code", "token", "state")
+_TOKEN_RE = re.compile(r"(?<=[?&])((?:" + "|".join(_SECRET_PARAMS) + r")=)[^&\s\"#]+", re.IGNORECASE)
 
 
 def _scrub(value: object) -> object:
-    if isinstance(value, str) and "access_token=" in value:
+    if isinstance(value, str) and "=" in value:
         return _TOKEN_RE.sub(r"\1***", value)
     return value
 
 
 class _RedactTokenFilter(logging.Filter):
-    """De Bitwarden-apps zetten hun access token in de URL van de notificatie-hub
-    (?access_token=...); uvicorn logt die URL. Het token hoort niet in de logs.
+    """uvicorn logt bij elk verzoek het pad met de query. Codes en tokens daarin (zie _SECRET_PARAMS)
+    horen niet in de logs: ze worden ``***`` (backlog 220; eerst enkel access_token, bugfix 8/12).
 
     Het token wordt in de argumenten zelf vervangen: de AccessFormatter van uvicorn pakt de vijf
     argumenten van een toegangsregel uit (client, methode, pad, versie, status). Ze wissen gaf bij
