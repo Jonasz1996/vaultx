@@ -20,6 +20,7 @@ import { ArchiveSettings, CopyActions, SaveCopyChip } from "../links/archive";
 import { BrokenChip, summaryText, useCheckSummary } from "../links/check";
 import { LinkBulkBar } from "../links/bulk";
 import { FeedManager } from "../links/feeds";
+import { ShareManager } from "../links/shareManager";
 import { LinkSwitcher } from "../links/linkSwitcher";
 import { openableUrl, recentLinks } from "../links/quickOpen";
 import { toggleSelection } from "../links/selection";
@@ -115,6 +116,8 @@ export function LinksPage() {
   const feedsOn = usePluginOn("links-rss");
   const archiveOn = usePluginOn("links-archief");
   const checkOn = usePluginOn("links-controle");
+  const shareOn = usePluginOn("links-delen");
+  const [sharing, setSharing] = useState(false);
   const checks = useCheckSummary(checkOn);
   const [managingArchive, setManagingArchive] = useState(false);
   const [reading, setReading] = useState<LinkItem | null>(null);
@@ -150,6 +153,7 @@ export function LinksPage() {
     managingTags ||
     managingFeeds ||
     managingArchive ||
+    sharing ||
     reading !== null ||
     shot !== null;
   const onKey = useRef<(e: KeyboardEvent) => void>(() => {});
@@ -344,6 +348,11 @@ export function LinksPage() {
               Leesbare kopieën
             </button>
           )}
+          {shareOn && (
+            <button className="btn btn-ghost" onClick={() => setSharing(true)}>
+              Gedeelde links
+            </button>
+          )}
         </div>
       </aside>
 
@@ -377,6 +386,11 @@ export function LinksPage() {
             {current && (
               <button className="btn" onClick={() => setEditingCol(current)}>
                 Collectie bewerken
+              </button>
+            )}
+            {current && shareOn && (
+              <button className="btn" onClick={() => setSharing(true)}>
+                Delen
               </button>
             )}
             <button
@@ -599,6 +613,9 @@ export function LinksPage() {
         {managingFeeds && (
           <FeedManager collections={tree} defaultCollection={current?.id ?? null} onChanged={refresh} />
         )}
+      </Modal>
+      <Modal title="Collecties delen" open={sharing} onClose={() => setSharing(false)} wide>
+        {sharing && <ShareManager collections={tree} defaultCollection={current?.id ?? null} />}
       </Modal>
       <Modal title="Tags beheren" open={managingTags} onClose={() => setManagingTags(false)}>
         <TagManager tags={tags.data ?? []} onChanged={refresh} />

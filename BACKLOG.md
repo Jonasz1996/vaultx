@@ -37,7 +37,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
      two-step login* van Bitwarden: VaultX haalt wekelijks de publieke lijst van 2fa.directory op; de webkluis
      vergelijkt die in je browser met je logins zonder TOTP-sleutel. De server ziet niet welke sites in je kluis
      staan.
-226. [ ] **Links: een collectie delen via een geheime link** (nieuwe plugin, standaard uit), zoals de publieke collecties
+226. [x] (#355) **Links: een collectie delen via een geheime link** (nieuwe plugin, standaard uit), zoals de publieke collecties
      van Linkwarden: een pagina zonder login met titels, adressen, beschrijvingen en tags, met vervaldatum,
      intrekken en een regel in de auditlog. Niet geïndexeerd door zoekmachines.
 227. [ ] **Authentik: herstellink voor een gebruiker** (op *Toegang*, instantiebeheerders): een eenmalige link van

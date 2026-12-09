@@ -443,6 +443,19 @@ PLUGINS: tuple[Plugin, ...] = (
         default_enabled=False,
     ),
     Plugin(
+        "links-delen",
+        "Collecties delen in Links",
+        "Een collectie delen via een geheime link, zoals de publieke collecties van Linkwarden: wie de link "
+        "heeft, ziet zonder in te loggen de titels, adressen, beschrijvingen en tags van de links erin (en "
+        "als je dat kiest ook van de subcollecties). Geen leesbare kopieën, geen tekst van de pagina's en "
+        "niet wie deelde. Elke link verloopt (na een dag tot een jaar), kan je intrekken en komt in de "
+        "auditlog; VaultX bewaart enkel een hash, dus je ziet de link één keer. Zoekmachines indexeren de "
+        "pagina niet. Standaard uit: aan = iedereen met zo'n link leest die collectie.",
+        "kennis",
+        requires=("links",),
+        default_enabled=False,
+    ),
+    Plugin(
         "config-backup",
         "Config-back-up",
         "Nachtelijke export van de configuratie van NPM en Authentik.",

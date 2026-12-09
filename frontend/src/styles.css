@@ -758,6 +758,25 @@ details.callout summary { color: inherit; }
 .color-swatch.active { border-color: var(--text); }
 .link-shot { max-width: 100%; height: auto; border: 1px solid var(--border); border-radius: 6px; }
 .link-readable { max-width: 720px; margin: 0 auto; }
+/* Backlog 226: een gedeelde collectie (publieke pagina /gedeeld#..., plugin links-delen). */
+.shared-page { max-width: 860px; margin: 0 auto; padding: 32px 16px 48px; display: flex; flex-direction: column; gap: 14px; }
+.shared-head { display: flex; flex-direction: column; gap: 6px; }
+.shared-head h1 { margin: 0; display: flex; align-items: center; gap: 10px; overflow-wrap: anywhere; }
+.shared-head p { margin: 0; }
+.shared-page .link-dot { width: 12px; height: 12px; }
+.shared-row { grid-template-columns: minmax(0, 1fr); }
+.shared-page .chip { font-size: 12px; line-height: 20px; }
+.shared-sub { font-size: 15px; margin: 8px 0 6px; overflow-wrap: anywhere; }
+.shared-foot { margin-top: 12px; }
+.share-form { display: flex; flex-direction: column; gap: 10px; margin: 6px 0; }
+.share-url { display: flex; gap: 8px; }
+.share-url input { flex: 1; min-width: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.share-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.share-list > li { display: flex; gap: 12px; align-items: center; justify-content: space-between; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }
+.share-list > li.share-expired { background: var(--surface-2); }
+@media (max-width: 700px) {
+  .share-list > li { flex-direction: column; align-items: stretch; }
+}
 .link-readable img { max-width: 100%; height: auto; }
 .wide-pre { max-width: none; white-space: pre-wrap; }
 .grow { flex: 1; }
