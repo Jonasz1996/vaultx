@@ -124,6 +124,12 @@ begint bovenaan. Zoeken in de pagina met `Ctrl+F` vindt dan enkel wat in beeld s
 zoekveld (`/`). Met 5000 items (CI meet het, `e2e/web_vault_perf_e2e.py`) staat de lijst er ruim een
 seconde na het ontgrendelen en reageren zoeken, een andere map en scrollen in minder dan 0,1 s.
 
+Ook de server blijft vlot met een grote kluis: `/api/sync` (wat elke Bitwarden-app vraagt bij het
+openen en na elke push) en `/api/ciphers` met 5000 items in 200 mappen antwoorden in een vast
+aantal query's, lokaal in 0,3 tot 0,5 s, met ongeveer 450 bytes per item bovenop de versleutelde
+inhoud, en gecomprimeerd (gzip) in minder dan de helft. De test `tests/test_sync_large_vault.py`
+bewaakt dat in CI (hoogstens 4 s, 20 query's en 600 bytes per item).
+
 **Snelkiezer (Ctrl+O)**, zoals in Notities en de Configs-kluis: typ een stuk van de naam (letters in
 volgorde volstaan), de gebruikersnaam of de website en druk Enter. Zonder zoekterm staan de recent
 geopende items bovenaan (per toestel, nieuwste eerst, het open item niet), dan je favorieten, dan de
