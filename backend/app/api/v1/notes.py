@@ -9,6 +9,7 @@ from sqlalchemy import func, select
 
 from app import plugins
 from app.api.deps import DbSession, MetaDep, OIDCDep, SettingsDep, current_principal
+from app.api.etag import NOT_MODIFIED, etag_matches, not_modified
 from app.core.config import Settings
 from app.core.errors import InvalidOperationError, NotFoundError, TooManyAttemptsError, VaultXError
 from app.models import AuditLog, VaultDevice
@@ -100,24 +101,6 @@ def _enabled(settings: Settings) -> None:
 
 # Backlog 223: een client die de lijst al heeft, stuurt de ETag mee en krijgt 304 zonder inhoud. Nooit
 # in de cache van de browser (no-store): de client bewaart zelf wat hij nodig heeft.
-NOT_MODIFIED = {304: {"description": "Niets veranderd sinds de ETag in If-None-Match"}}
-
-
-def _etag_matches(request: Request, tag: str) -> bool:
-    """If-None-Match, met de zwakke vergelijking van RFC 9110 (W/ telt niet mee)."""
-    given = request.headers.get("if-none-match")
-    if not given:
-        return False
-    wanted = tag.removeprefix("W/")
-    return any(t.strip() == "*" or t.strip().removeprefix("W/") == wanted for t in given.split(","))
-
-
-def _not_modified(tag: str) -> Response:
-    return Response(
-        status_code=status.HTTP_304_NOT_MODIFIED, headers={"ETag": tag, "Cache-Control": "no-store"}
-    )
-
-
 @router.get(
     "",
     response_model=list[NoteOut],
@@ -131,8 +114,8 @@ async def list_notes(
     _enabled(settings)
     svc = NotesService(db)
     tag = await svc.list_tag(p)
-    if _etag_matches(request, tag):
-        return _not_modified(tag)
+    if etag_matches(request, tag):
+        return not_modified(tag)
     response.headers["ETag"] = tag
     response.headers["Cache-Control"] = "no-store"
     return [NoteOut.model_validate(n) for n in await svc.list(p)]
@@ -277,8 +260,8 @@ async def list_files(
     )
     # Enkel namen en groottes: de lijst zelf hashen is goedkoop en altijd juist.
     tag = 'W/"files-' + hashlib.sha256(out.model_dump_json().encode()).hexdigest()[:32] + '"'
-    if _etag_matches(request, tag):
-        return _not_modified(tag)
+    if etag_matches(request, tag):
+        return not_modified(tag)
     response.headers["ETag"] = tag
     response.headers["Cache-Control"] = "no-store"
     return out
