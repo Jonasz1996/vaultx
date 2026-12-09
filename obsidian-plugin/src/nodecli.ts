@@ -58,7 +58,11 @@ export function nodeHttp(extra: Record<string, string> = {}): Http {
       signal: AbortSignal.timeout(120_000),
     });
     const bytes = await r.arrayBuffer();
-    return { status: r.status, text: new TextDecoder().decode(bytes), bytes };
+    const headers: Record<string, string> = {};
+    r.headers.forEach((value, name) => {
+      headers[name] = value;
+    });
+    return { status: r.status, text: new TextDecoder().decode(bytes), bytes, headers };
   };
 }
 

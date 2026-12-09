@@ -28,6 +28,15 @@ export interface HttpResponse {
   status: number;
   text: string;
   bytes: ArrayBuffer;
+  /** Headers van het antwoord, namen in kleine letters (enkel ETag wordt gebruikt). */
+  headers?: Record<string, string>;
+}
+
+/** Headers met namen in kleine letters: Obsidian op een telefoon behoudt soms "ETag" of "Etag". */
+export function lowerHeaders(headers: Record<string, string> | undefined): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(headers ?? {})) out[k.toLowerCase()] = v;
+  return out;
 }
 
 export type Http = (req: HttpRequest) => Promise<HttpResponse>;
@@ -155,6 +164,58 @@ interface EncryptedNote {
   deleted_at: string | null;
 }
 
+interface ChangesBody {
+  cursor: string;
+  full: boolean;
+  notes: EncryptedNote[];
+  deleted: string[];
+}
+
+function changesBody(text: string): ChangesBody | null {
+  try {
+    const b = JSON.parse(text) as Partial<ChangesBody> | null;
+    if (!b || typeof b.cursor !== "string" || !b.cursor || typeof b.full !== "boolean") return null;
+    if (!Array.isArray(b.notes) || !Array.isArray(b.deleted)) return null;
+    return b as ChangesBody;
+  } catch {
+    return null;
+  }
+}
+
+interface CachedNote {
+  /** De versleutelde inhoud: dezelfde tekst hoeft niet opnieuw ontsleuteld te worden. */
+  content: string;
+  doc: Doc;
+  revision: number;
+  deleted: boolean;
+}
+
+/** Wat VaultX Sync tussen twee syncs onthoudt (backlog 224), enkel in het geheugen: weg bij vergrendelen
+ * of herstarten, en nooit in data.json. Een sync vraagt dan enkel wat veranderde sinds de vorige keer, en
+ * ontsleutelt geen notities of bestandsnamen die hij al kent. */
+export class RemoteCache {
+  /** Voor welke server: een andere server begint opnieuw. */
+  base = "";
+  /** De cursor van /changes; leeg = de volgende keer de hele lijst. */
+  cursor?: string;
+  /** Een oudere VaultX zonder /changes: dan altijd de hele lijst. */
+  legacy = false;
+  notes = new Map<string, CachedNote>();
+  /** ETag van de lijst met bijlagen (If-None-Match) en per bijlage de versleutelde naam en het pad. */
+  filesTag?: string;
+  files = new Map<string, { name: string; path: string }>();
+
+  /** Alles vergeten (vergrendelen, andere server): de volgende sync haalt weer alles op. */
+  reset(base = ""): void {
+    this.base = base;
+    this.cursor = undefined;
+    this.legacy = false;
+    this.notes = new Map();
+    this.filesTag = undefined;
+    this.files = new Map();
+  }
+}
+
 /** Hoe vaak VaultX Sync na een 429 opnieuw probeert, per aanvraag. */
 export const RATE_RETRIES = 5;
 
@@ -164,6 +225,8 @@ export class VaultXRemote implements Remote {
   /** Vóór elke wachttijd na een 429 (seconden, poging 1..RATE_RETRIES): Obsidian of de CLI toont dat
    * de sync wacht, in plaats van stil tot een minuut te blijven staan. */
   onWait?: (seconds: number, attempt: number) => void;
+  /** Wat de vorige sync zag (backlog 224). Obsidian geeft elke sync dezelfde mee tot je vergrendelt. */
+  cache = new RemoteCache();
 
   constructor(
     private http: Http,
@@ -239,9 +302,66 @@ export class VaultXRemote implements Remote {
     return encryptText(JSON.stringify(payload), this.session.key);
   }
 
+  /** De cache, leeg voor een andere server. */
+  private current(): RemoteCache {
+    if (this.cache.base !== this.base) this.cache.reset(this.base);
+    return this.cache;
+  }
+
+  /** Ontsleutelt enkel wat nieuw of anders is; revisie en prullenbak komen altijd van de server. */
+  private async remember(into: Map<string, CachedNote>, known: Map<string, CachedNote>, notes: EncryptedNote[]) {
+    const opened = await Promise.all(
+      notes.map(async (e) => {
+        const old = known.get(e.id);
+        const doc = old && old.content === e.content ? old.doc : (await this.open(e)).doc;
+        return { id: e.id, entry: { content: e.content, doc, revision: e.revision, deleted: e.deleted_at !== null } };
+      }),
+    );
+    for (const { id, entry } of opened) into.set(id, entry);
+  }
+
+  private notesOf(cache: RemoteCache): RemoteNote[] {
+    return [...cache.notes].map(([id, n]) => ({ id, revision: n.revision, deleted: n.deleted, doc: n.doc }));
+  }
+
+  /** Backlog 224: bij VaultX met /changes enkel wat veranderde sinds de vorige sync (de rest kent de
+   * cache al); bij een oudere VaultX de hele lijst. De engine krijgt altijd alle notities. */
   async listNotes(): Promise<RemoteNote[]> {
+    const c = this.current();
+    let missing = false;
+    if (!c.legacy) {
+      let r: HttpResponse | undefined;
+      try {
+        r = await this.call("GET", `/changes${c.cursor ? `?since=${encodeURIComponent(c.cursor)}` : ""}`);
+      } catch (err) {
+        const status = err instanceof VaultXError ? err.status : 0;
+        if (status === 422 && c.cursor) {
+          // VaultX aanvaardt de cursor niet (meer): opnieuw alles.
+          c.cursor = undefined;
+          return this.listNotes();
+        }
+        // 405/404: een oudere VaultX kent /changes niet. Staat de kluis uit (ook 404), dan faalt de
+        // hele lijst hieronder met de uitleg van VaultX.
+        if (status !== 404 && status !== 405) throw err;
+        missing = true;
+      }
+      const body = r ? changesBody(r.text) : null;
+      if (body) {
+        const next = body.full ? new Map<string, CachedNote>() : new Map(c.notes);
+        for (const id of body.deleted) next.delete(id);
+        await this.remember(next, c.notes, body.notes);
+        c.notes = next;
+        c.cursor = body.cursor;
+        return this.notesOf(c);
+      }
+      c.cursor = undefined; // onverwacht antwoord (bv. van een proxy): deze keer de hele lijst
+    }
     const r = await this.call("GET", "");
-    return Promise.all((JSON.parse(r.text) as EncryptedNote[]).map((e) => this.open(e)));
+    const next = new Map<string, CachedNote>();
+    await this.remember(next, c.notes, JSON.parse(r.text) as EncryptedNote[]);
+    c.notes = next;
+    if (missing) c.legacy = true;
+    return this.notesOf(c);
   }
 
   async createNote(doc: Doc) {
@@ -268,10 +388,22 @@ export class VaultXRemote implements Remote {
     await this.call("POST", `/${id}/trash`);
   }
 
+  /** Met de ETag van de vorige keer: 304 = niets veranderd. Gekende namen niet opnieuw ontsleutelen. */
   async listFiles(): Promise<RemoteFile[]> {
-    const r = await this.call("GET", "/files");
+    const c = this.current();
+    const r = await this.call("GET", "/files", undefined, c.filesTag ? { "If-None-Match": c.filesTag } : {});
+    if (r.status === 304 && c.filesTag) return [...c.files].map(([id, f]) => ({ id, path: f.path }));
     const files = (JSON.parse(r.text) as { files: { id: string; name: string }[] }).files;
-    return Promise.all(files.map(async (f) => ({ id: f.id, path: await decryptText(f.name, this.session.key) })));
+    const opened = await Promise.all(
+      files.map(async (f) => {
+        const old = c.files.get(f.id);
+        const path = old && old.name === f.name ? old.path : await decryptText(f.name, this.session.key);
+        return [f.id, { name: f.name, path }] as const;
+      }),
+    );
+    c.files = new Map(opened);
+    c.filesTag = lowerHeaders(r.headers).etag || undefined;
+    return opened.map(([id, f]) => ({ id, path: f.path }));
   }
 
   async uploadFile(path: string, data: Uint8Array): Promise<string> {

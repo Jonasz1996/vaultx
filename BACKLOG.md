@@ -31,7 +31,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 223. [x] (#352) **Notities: enkel wat veranderde ophalen** (API): `ETag` en `304` op de lijst van notities en bijlagen, en
      `?since=` met enkel de gewijzigde notities en de id's van wat definitief weg is. VaultX Sync vraagt de hele
      lijst nu elke 5 minuten (5000 notities: megabytes, ook als er niets veranderde).
-224. [ ] **VaultX Sync (Obsidian) gebruikt de incrementele sync** (223), met terugval op de hele lijst bij een oudere
+224. [x] (#353) **VaultX Sync (Obsidian) gebruikt de incrementele sync** (223), met terugval op de hele lijst bij een oudere
      VaultX.
 225. [ ] **Webkluis: waar kan tweestapsverificatie aan?** (nieuwe plugin, standaard uit), zoals het rapport *Inactive
      two-step login* van Bitwarden: VaultX haalt wekelijks de publieke lijst van 2fa.directory op; de webkluis
