@@ -40,7 +40,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
      vervangen* (zoals Bitwarden). De browser ontsleutelt alles, versleutelt het met een nieuwe sleutel,
      controleert het resultaat en stuurt het pas dan. De vingerafdrukzin blijft (zelfde sleutelpaar). Noodtoegang
      krijgt de nieuwe sleutel voor elke vertrouwde persoon. e2e met een Bitwarden-client die daarna alles leest.
-204. [ ] **Sleutelrotatie: de rest en de docs**: Invuller en VaultX Sync vragen na een rotatie netjes om opnieuw
+204. [x] (#331) **Sleutelrotatie: de rest en de docs**: Invuller en VaultX Sync vragen na een rotatie netjes om opnieuw
      aan te melden in plaats van een fout; `docs/bitwarden.md` (bekende beperking weg) en
      `docs/runbook-server-overgenomen.md` (stap 8 met rotatie in plaats van een nieuwe kluis).
 205. [ ] **Links: leesbare kopie bewaren** (nieuwe plugin `links-archief`, standaard uit), zoals Linkwarden: per link
@@ -540,7 +540,7 @@ dan de grote Bitwarden-functies.
     tweestapsverificatie, noodtoegang) en `docs/aan-de-slag.md`.
 47. [x] (#124) **Docs nalopen**: verouderde "nog niet"-zinnen en fase-verwijzingen weg, een index
     `docs/README.md`.
-48. [~] **Sleutelrotatie van de user key** (nu 202-204): nieuwe user key, alles opnieuw versleuteld in de browser
+48. [x] **Sleutelrotatie van de user key** (gedaan in 202-204, #329-#331): nieuwe user key, alles opnieuw versleuteld in de browser
     (items, mappen, Sends, noodtoegang, lidmaatschappen), zoals Bitwarden "Rotate encryption key".
 49. [x] **Inloggen in de Bitwarden-apps via Authentik** ("Enterprise single sign-on"); het master
     password blijft nodig om te ontgrendelen. Gedaan in 177-179 (#300, #302, #303).

@@ -120,12 +120,33 @@ async function saveAccess(data) {
   }
 }
 
+// VaultX kent dit apparaat niet meer: na een nieuw master password, een nieuwe sleutel voor de kluis
+// (sleutelrotatie), "Overal afmelden" of als je het apparaat verwijderde. De lokale kopie (versleuteld
+// met de vorige sleutel) en het token zijn dan niets meer waard: netjes afmelden en zeggen waarom.
+const SIGNED_OUT = nl(
+  "Je bent afgemeld bij VaultX: nieuw master password, een nieuwe sleutel voor je kluis of Overal afmelden. Meld opnieuw aan.",
+);
+
+async function signedOut() {
+  await logout();
+  await session.set("signedOut", SIGNED_OUT);
+}
+
 async function accessToken(force = false) {
   const cur = await session.get("access");
   if (!force && cur && cur.exp - Date.now() > 60_000) return cur.token;
   const auth = await local.get("auth");
   if (!auth?.refresh) throw new ApiError(401, t("Afgemeld bij VaultX"));
-  const data = await tokenRequest({ grant_type: "refresh_token", refresh_token: auth.refresh, client_id: "browser" });
+  let data;
+  try {
+    data = await tokenRequest({ grant_type: "refresh_token", refresh_token: auth.refresh, client_id: "browser" });
+  } catch (err) {
+    if (err instanceof ApiError && err.data?.error === "invalid_grant") {
+      await signedOut();
+      throw new ApiError(401, t(SIGNED_OUT));
+    }
+    throw err;
+  }
   await saveAccess(data);
   return data.access_token;
 }
@@ -261,7 +282,7 @@ async function setUnlocked(userKey, via = "password") {
   const now = Date.now();
   await session.set("unlock", { key: VXBw.toB64(userKey), at: now, via });
   await session.set("activity", now);
-  await ext.storage.session.remove(["lockReason", "manualLock"]);
+  await ext.storage.session.remove(["lockReason", "manualLock", "signedOut"]);
   // Na een ontgrendeling met het master password: dit apparaat ook laten ontgrendelen met
   // Authentik (als dat kan). Op de achtergrond; mislukt het, dan blijft alles gewoon werken.
   if (via === "password") registerDevice(userKey.slice()).catch(() => undefined);
@@ -755,7 +776,7 @@ async function connectHub() {
       }
       if (msg.type === 1 && Array.isArray(msg.arguments)) {
         const type = msg.arguments[0]?.Type;
-        if (type === 11) logout(); // LogOut: dit apparaat werd afgemeld
+        if (type === 11) signedOut(); // LogOut: dit apparaat werd afgemeld
         else sync().catch(() => undefined);
       } else if (msg.type === 6) {
         ws.send('{"type":6}\x1e');
@@ -1118,6 +1139,8 @@ async function status() {
       via: u?.via || null,
     },
     lockReason: unlocked ? null : known((await session.get("lockReason")) || null),
+    // Afgemeld door VaultX (bv. na een sleutelrotatie): het aanmeldscherm zegt waarom.
+    signedOut: auth ? null : known((await session.get("signedOut")) || null),
     manualLock: !unlocked && Boolean(await session.get("manualLock")),
     pin: typeof pinStatus === "function" ? await pinStatus() : { set: false, usable: false },
     configured: Boolean(auth),

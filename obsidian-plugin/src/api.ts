@@ -301,7 +301,13 @@ export async function refreshSession(http: Http, server: string, s: Session): Pr
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: form({ grant_type: "refresh_token", client_id: "desktop", refresh_token: s.credentials.refreshToken }),
   });
-  if (r.status !== 200) throw new VaultXError("Sessie verlopen: ontgrendel opnieuw", 401);
+  // VaultX kent dit toestel niet meer: na een nieuw master password, een nieuwe sleutel voor de kluis
+  // (sleutelrotatie), "Overal afmelden" of na 30 dagen niet gebruikt. Opnieuw ontgrendelen meldt aan.
+  if (r.status !== 200)
+    throw new VaultXError(
+      "je bent afgemeld (nieuw master password, nieuwe sleutel voor je kluis of Overal afmelden). Ontgrendel opnieuw",
+      401,
+    );
   const body = json(r);
   return {
     ...s,

@@ -1885,6 +1885,19 @@ def main() -> None:
             pk = [i for i in d["items"] if i["host"].startswith(("passkey.", "pkprompt.")) and i["passkeys"]]
             assert sum(i["passkeys"] for i in pk) == 3 and d["passkeys"] == 3, d
 
+            step("Afgemeld door VaultX (Overal afmelden, of een nieuwe sleutel): netjes afmelden en zeggen waarom")
+            web.post("/auth/logout-everywhere").raise_for_status()
+            worker.evaluate("sync().catch(() => null)")
+            wait_until(lambda: worker.evaluate("status()")["configured"] is False, "de extensie meldt af")
+            st = worker.evaluate("status()")
+            assert st["signedOut"] and st["signedOut"].startswith("Je bent afgemeld bij VaultX"), st
+            assert worker.evaluate("local.get('vault')") is None  # de kopie met de vorige sleutel is weg
+            popup = open_popup(520)
+            expect(popup.get_by_text("Je bent afgemeld bij VaultX")).to_be_visible()
+            expect(popup.get_by_role("button", name="Aanmelden")).to_be_visible()
+            shot(popup, "09-afgemeld-door-vaultx")
+            popup.close()
+
             assert not errors, errors
             ctx.close()
         step("OK: VaultX Invuller vult in en verstuurt waar het mag, en nergens anders")

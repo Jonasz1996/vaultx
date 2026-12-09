@@ -141,6 +141,29 @@ describe("syncOnce", () => {
     expect(res.report.conflicts).toEqual(["A (conflict 2026-12-06).md"]);
   });
 
+  it("nieuwe revisie met dezelfde inhoud (sleutelrotatie in VaultX): geen pull, geen conflict", async () => {
+    const fs = new MemFs();
+    const remote = new MemRemote();
+    fs.files.set("A.md", "basis");
+    fs.files.set("B.md", "blijft");
+    fs.files.set("C.md", "weg");
+    const first = await run(fs, remote, emptyState());
+    // VaultX versleutelt alles opnieuw: elke notitie een revisie verder, de inhoud blijft.
+    for (const n of remote.notes.values()) n.revision++;
+    fs.files.set("A.md", "lokaal gewijzigd");
+    fs.files.delete("C.md");
+    const res = await run(fs, remote, first.state);
+    expect(res.report).toMatchObject({ pulled: 0, pushed: 1, deletedRemote: 1, deletedLocal: 0, conflicts: [] });
+    expect(remote.byTitle("A")!.doc.body).toBe("lokaal gewijzigd");
+    expect(remote.byTitle("C")!.deleted).toBe(true);
+    expect(fs.files.get("B.md")).toBe("blijft");
+    expect([...fs.files.keys()].sort()).toEqual(["A.md", "B.md"]);
+    // De stand kent de nieuwe revisies: een volgende ronde doet niets.
+    const again = await run(fs, remote, res.state);
+    expect(again.report).toMatchObject({ pulled: 0, pushed: 0, deletedLocal: 0, deletedRemote: 0 });
+    expect(again.state.notes["B.md"].revision).toBe(remote.byTitle("B")!.revision);
+  });
+
   it("verwijderen: lokaal weg = prullenbak in VaultX; in VaultX weg = lokaal weg", async () => {
     const fs = new MemFs();
     const remote = new MemRemote();

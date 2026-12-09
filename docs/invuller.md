@@ -66,6 +66,13 @@ Klik op het VaultX-icoon en vul in:
 De extensie verschijnt in VaultX bij **Mijn kluis → Apps, apparaten en beveiliging** als
 "VaultX Invuller (Chrome)" en kan daar afgemeld worden.
 
+**Afgemeld door VaultX** (0.9.4): na een nieuw master password, een nieuwe sleutel voor je kluis
+([sleutelrotatie](sleutelrotatie.md)), *Overal afmelden* of als je het apparaat afmeldt, kent VaultX
+de extensie niet meer. Ze meldt dan zelf netjes af: de lokale kopie van je kluis (versleuteld met de
+vorige sleutel) en het token zijn weg, en het aanmeldscherm zegt waarom. Meld opnieuw aan met je
+master password. Vroeger bleef ze een fout tonen tot je zelf afmeldde, en ontgrendelde ze na een
+sleutelrotatie nog met de vorige sleutel.
+
 ## Wat er gebeurt
 
 - **Synchroniseren** bij het aanmelden, bij het openen van de browser, elke 5

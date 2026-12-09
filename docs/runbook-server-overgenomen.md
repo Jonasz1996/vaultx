@@ -151,21 +151,27 @@ Op de schone VaultX, via het adres op het LAN (de proxy host in NPM staat nog ui
 
 Ontgrendelde je iets in de browser terwijl de server niet te vertrouwen was, of typte je je master
 password in iets dat van de server kwam, ga er dan van uit dat **je master password en je user key
-gekend zijn**. Een nieuw master password alleen helpt dan niet: wie je user key en een oude kopie van
-de database heeft, leest alles. VaultX kan de user key nog niet vervangen
-([bekende beperking](bitwarden.md#bekende-beperkingen-van-deze-versie)). Dan:
+gekend zijn**. Een nieuw master password alleen helpt dan niet: dat pakt dezelfde user key enkel
+opnieuw in, en wie die sleutel en een oude kopie van de database heeft, leest alles. Dan:
 
 1. Verander de **wachtwoorden in je kluis zelf**, te beginnen met wat het meest openzet: Authentik,
    Proxmox, OPNsense, NPM, je e-mail, de bank. Voor NPM, Proxmox en OPNsense kan VaultX dat zelf
    ([wachtwoorden roteren](bitwarden.md#wachtwoorden-roteren-npm-proxmox-opnsense)). Maak ook nieuwe
    SSH-sleutels en haal de oude uit `authorized_keys`, en vervang de geheimen in je Configs-kluis.
-2. Een nieuwe user key krijg je enkel met een nieuwe kluis: exporteer in een Bitwarden-app (JSON met
-   een wachtwoord), maak de kluis leeg (*Mijn kluis* > *Apps, apparaten en beveiliging* >
-   **Kluis leegmaken**), activeer ze opnieuw met een nieuw master
-   password en importeer in de extensie of de desktop-app (*Importeren*, zie
-   [bitwarden.md](bitwarden.md#importeren)). Notities en de Configs-kluis exporteer je vooraf apart
-   (de kluis leegmaken wist ze); gedeelde kluizen maak je opnieuw (een organisatiesleutel vervangen
-   kan niet), en noodtoegang stel je opnieuw in.
+2. **Vervang de sleutel van je kluis**, pas als de server weer schoon is (stap 7): *Mijn kluis* >
+   **Master password wijzigen**, vink **Ook de encryptiesleutel van mijn kluis vervangen** aan en kies
+   meteen een nieuw master password. Klik daarna op **Back-up nu wissen**: die back-up is met de oude
+   sleutel versleuteld. Items, mappen, Sends, notities, de Configs-kluis en noodtoegang krijgen zo een
+   nieuwe sleutel, zonder export en import. Zie [sleutelrotatie.md](sleutelrotatie.md).
+3. Het **sleutelpaar** blijft daarbij hetzelfde (en dus ook je vingerafdrukzin), en wie je oude user
+   key had, kon ook je private key lezen. Gedeelde kluizen (hun sleutel staat versleuteld met je
+   publieke sleutel) maak je daarom opnieuw: nieuwe gedeelde kluis, items verhuizen, de oude
+   verwijderen. Wil je ook een nieuw sleutelpaar, dan kan dat enkel met een nieuwe kluis: exporteer in
+   een Bitwarden-app (JSON met een wachtwoord), maak de kluis leeg (*Mijn kluis* > *Apps, apparaten en
+   beveiliging* > **Kluis leegmaken**), activeer ze opnieuw met een nieuw master password en importeer
+   in de extensie of de desktop-app (*Importeren*, zie [bitwarden.md](bitwarden.md#importeren)).
+   Notities en de Configs-kluis exporteer je dan vooraf apart (de kluis leegmaken wist ze), en
+   noodtoegang stel je opnieuw in.
 
 Gebruikte je tijdens die periode enkel de Bitwarden-apps uit de winkels, dan volstaan stap 6 en 7.
 

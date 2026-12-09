@@ -224,6 +224,8 @@
     "Nog niet ingesteld": "Not set up yet",
     "Fout {status}": "Error {status}",
     "Afgemeld bij VaultX": "Logged out of VaultX",
+    "Je bent afgemeld bij VaultX: nieuw master password, een nieuwe sleutel voor je kluis of Overal afmelden. Meld opnieuw aan.":
+      "You were logged out of VaultX: new master password, a new key for your vault, or Log out everywhere. Log in again.",
     "VaultX antwoordt niet zoals verwacht ({status})": "VaultX did not answer as expected ({status})",
     "Meld je eerst aan": "Log in first",
     "Master password klopt niet": "Wrong master password",

@@ -76,6 +76,7 @@
     const form = h(
       "form",
       {},
+      status.signedOut ? h("p", { class: "warn small" }, status.signedOut) : null,
       h("p", { class: "muted" }, t("Meld je één keer aan met je VaultX-kluis (e-mail en master password).")),
       field(t("Adres van VaultX"), h("input", { name: "server", type: "url", required: true, placeholder: "https://vaultx.example.be", value: status.server || "", readonly: status.serverLocked === true })),
       field(t("E-mail"), h("input", { name: "email", type: "email", required: true, autocomplete: "username", value: status.email || "" })),
