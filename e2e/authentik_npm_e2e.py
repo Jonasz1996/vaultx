@@ -488,8 +488,8 @@ def main() -> None:
         assert "authentik_flows.view_flow" not in apps_mfa["missing_rights"], apps_mfa
         assert apps_mfa["apps"] == [], apps_mfa
         # Een flow met een verplichte MFA-stap en een groepsbeleid op die stap: "een beleid beslist". Bevestigt
-        # de velden tegen echte Authentik (stage_obj.component, not_configured_action, policybindingmodel_ptr_id
-        # als doel van een beleid op een stap).
+        # de velden tegen echte Authentik (stage_obj.component, not_configured_action, het doel van een beleid
+        # op een stap).
         mfa_flow = ak.c.post(
             "/flows/instances/",
             json={
@@ -509,7 +509,9 @@ def main() -> None:
             ).raise_for_status().json()
             _, verdicts = asyncio.run(app_mfa_overview(args.authentik, args.authentik_token))
             assert verdicts["vaultx-e2e-mfa"] == "required", verdicts
-            ak.c.post(
+            # Zoals de beheerinterface: het beleid op policybindingmodel_ptr_id. Authentik toont het doel
+            # daarna als de pk van de flow-binding (fsb_uuid); VaultX herkent beide.
+            policy = ak.c.post(
                 "/policies/bindings/",
                 json={
                     "target": fsb["policybindingmodel_ptr_id"],
@@ -518,7 +520,10 @@ def main() -> None:
                     "enabled": True,
                     "timeout": 30,
                 },
-            ).raise_for_status()
+            ).raise_for_status().json()
+            shown = {fsb["pk"]: "pk", fsb["policybindingmodel_ptr_id"]: "policybindingmodel_ptr_id"}
+            assert policy["target"] in shown, (policy, fsb)
+            print(f"    doel van een beleid op een stap: {shown[policy['target']]} van de flow-binding")
             overview, verdicts = asyncio.run(app_mfa_overview(args.authentik, args.authentik_token))
             assert verdicts["vaultx-e2e-mfa"] == "conditional", verdicts
         finally:

@@ -839,6 +839,11 @@ class FakeAuthentik:
             return httpx.Response(200, json=_page(self.bindings))
         if path == "/policies/bindings/" and m == "POST":
             body = self._json(request)
+            # Zoals Authentik: het doel komt terug als de pk van het object zelf; bij een flow-binding is dat
+            # de fsb-pk, ook als het beleid op policybindingmodel_ptr_id gemaakt is.
+            for fb in self.flow_bindings:
+                if body.get("target") == fb.get("policybindingmodel_ptr_id"):
+                    body = {**body, "target": fb["pk"]}
             b = {"pk": str(uuid.uuid4()), **body}
             self.bindings.append(b)
             return httpx.Response(201, json=b)

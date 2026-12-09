@@ -146,8 +146,10 @@ def analyse(
         if flow is None:
             continue
         stage = by_pk.get(str(b.get("stage") or stage_obj.get("pk") or ""))
-        target = str(b.get("policybindingmodel_ptr_id") or b.get("pk") or "")
-        steps.setdefault(flow.pk, []).append(stage_verdict(stage, target in guarded))
+        # Authentik toont het doel van een beleid op een stap als de pk van de flow-binding (fsb_uuid),
+        # ook als het beleid op policybindingmodel_ptr_id gemaakt is (zoals de beheerinterface doet).
+        ids = {str(b[k]) for k in ("pk", "policybindingmodel_ptr_id") if b.get(k)}
+        steps.setdefault(flow.pk, []).append(stage_verdict(stage, bool(ids & guarded)))
         if stage is not None:
             flow.classes |= {c for c in stage.get("device_classes") or [] if isinstance(c, str)}
     for pk, verdicts in steps.items():
