@@ -49,9 +49,9 @@ Dit is het eerste deel. Wat er nog komt staat onderaan.
   ook weer importeren, bv. bij een andere gebruiker.
 
 Links zijn niet end-to-end versleuteld zoals de kluis en de notities: archiveren, zoeken
-in de tekst, RSS en publieke deellinks (volgende delen) werken alleen als de server de
-URL en de tekst kan lezen. Ze horen bij je VaultX-account, niet bij je kluis, en zijn
-enkel voor jou zichtbaar. Aanmaken, verwijderen, collecties, tags en imports staan in de
+in de tekst, RSS en geheime deellinks werken alleen als de server de URL en de tekst kan
+lezen. Ze horen bij je VaultX-account, niet bij je kluis, en zijn enkel voor jou zichtbaar
+(behalve een collectie die je zelf deelt, zie hieronder). Aanmaken, verwijderen, collecties, tags en imports staan in de
 auditlog (`links.*`).
 
 ## RSS-feeds (plugin `links-rss`)
@@ -156,6 +156,38 @@ ronde; met meerdere nodes kijkt telkens één node een link na. Opnieuw nakijken
 de auditlog (`links.check`) met enkel de host en de uitkomst; de wekelijkse ronde niet. De plugin
 uitzetten stopt de rondes en verbergt *Kapot*; de stand blijft bewaard tot je hem weer aanzet.
 
+## Een collectie delen (plugin `links-delen`)
+
+Zoals de publieke collecties van Linkwarden, maar met een geheime link. De plugin staat **standaard
+uit**: aan betekent dat iedereen met zo'n link die collectie kan lezen (*Instellingen > Plugins* >
+*Collecties delen in Links*).
+
+- Open een collectie en klik **Delen** (of **Gedeelde links** onderaan de zijbalk). Kies hoe lang de
+  link geldt (1 dag, 7, 30 of 90 dagen of 1 jaar; nooit voor altijd), of de **subcollecties**
+  meedoen (ook die er later bijkomen) en eventueel voor wie hij is: dat label ziet enkel jij.
+- **Geheime link maken** toont de link, `https://vaultx.example.com/gedeeld#…`, met **Kopiëren**.
+  **Je ziet hem één keer**: VaultX bewaart enkel een hash (SHA-256) van het geheime deel. Kwijt? Maak
+  een nieuwe en trek de oude in. De link begint met het adres uit `VAULTX_PUBLIC_URL`, ook als je
+  VaultX via het LAN opende.
+- Wie de link opent, ziet zonder in te loggen de naam en beschrijving van de collectie en per link
+  de titel, het adres, de beschrijving, de tags en de datum, met een zoekveld (subcollecties elk
+  onder een eigen kop). Niet: leesbare kopieën, screenshots of tekst van de pagina's, het label of
+  wie deelde. Enkel gewone adressen (http, https, ftp, mailto) zijn klikbaar. Bij meer dan 2000 links
+  toont de pagina de 2000 nieuwste.
+- Onder **Gedeelde links** staat per link tot wanneer hij geldt en hoe vaak (en wanneer laatst) hij
+  geopend werd. **Intrekken** werkt meteen; een verlopen link kan je er verwijderen.
+- Een collectie verwijderen haalt haar deellinks mee weg. Een gedeactiveerd account deelt niets
+  meer. De plugin uitzetten maakt elke deellink onbruikbaar; zet je hem weer aan, dan werken de
+  links die nog niet verlopen zijn opnieuw.
+
+Privacy en veiligheid: het geheime deel staat na de `#`, dus de browser stuurt het nooit mee als hij
+de pagina laadt: niet in de access log van NPM of nginx en niet in een Referer. De pagina vraagt de
+inhoud op met één `POST /api/v1/gedeeld`, met het token in de body. Zoekmachines nemen de pagina niet
+op (`X-Robots-Tag: noindex` op het antwoord en `<meta name="robots" content="noindex">` in de
+webinterface). Aanmaken en intrekken staan in de auditlog (`links.share.create`,
+`links.share.revoke`) met de naam van de collectie, nooit de link. Hoogstens 100 deellinks per
+gebruiker (ook verlopen).
+
 ## Importeren
 
 Opnieuw importeren is veilig. Een collectie met dezelfde naam op dezelfde plaats wordt
@@ -235,7 +267,8 @@ Zie `vaultx/fase-10/linkwarden-vergelijking.md` in het project:
    screenshot, pdf en volledige pagina vragen een headless Chromium. Zoeken in de tekst met het
    stukje tekst rond de treffer is er ook. Nog niet: voorbeeldafbeeldingen, bestanden opladen als
    link.
-3. Delen: collecties met andere VaultX-gebruikers en teams, publieke alleen-lezen pagina.
+3. Delen met andere VaultX-gebruikers en teams. Een publieke alleen-lezen pagina via een geheime
+   link is er (plugin `links-delen`).
 4. Markeringen in de leesbare versie.
 
 ## Bewaren vanuit de browser
@@ -263,7 +296,11 @@ bewaren of vernieuwen), `DELETE /archief/{id}`, `GET/PUT /archief/instellingen` 
 `mislukt`) en `archive_error`. Met de plugin `links-controle`: `GET /controle` (`kapot`,
 `onbereikbaar`, `overgeslagen`, `nagekeken`, `links`), `POST /controle/{id}` (meteen nakijken; 429
 binnen 30 seconden) en `broken=true` bij `GET /`; een kapotte link heeft `check_status` (`kapot`),
-`check_reason` en `check_since`. Zie `/api/docs`.
+`check_reason` en `check_since`. Met de plugin `links-delen`: `GET /shares` (optioneel
+`collection_id`), `POST /shares` (`collection_id`, `label`, `days` = 1, 7, 30, 90 of 365,
+`include_subcollections`; geeft `share` en enkel dan `url`) en `DELETE /shares/{id}`; zonder login
+`POST /api/v1/gedeeld` met `{"token": …}` (404 = onbekend of ingetrokken, 410 = verlopen). Zie
+`/api/docs`.
 
 Voor VaultX Invuller (met het kluis-token van de extensie, niet de sessie): `POST
 /api/vaultx/links/lookup` (`url`; geeft de links met dat adres, hoogstens 5, met `exact`, plus je

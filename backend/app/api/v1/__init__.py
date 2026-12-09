@@ -27,6 +27,7 @@ from app.api.v1 import (
     link_archive,
     link_check,
     link_feeds,
+    link_shares,
     links,
     me,
     media_sync,
@@ -82,6 +83,8 @@ api_router.include_router(
 api_router.include_router(link_feeds.router, dependencies=[Depends(_plugins.require("links-rss"))])
 api_router.include_router(link_archive.router, dependencies=[Depends(_plugins.require("links-archief"))])
 api_router.include_router(link_check.router, dependencies=[Depends(_plugins.require("links-controle"))])
+api_router.include_router(link_shares.router, dependencies=[Depends(_plugins.require("links-delen"))])
+api_router.include_router(link_shares.public_router, dependencies=[Depends(_plugins.require("links-delen"))])
 api_router.include_router(links.router, dependencies=[Depends(_plugins.require("links"))])
 api_router.include_router(users.router)
 api_router.include_router(organizations.router)

@@ -210,6 +210,30 @@ class LinkArchiveSettings(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class LinkShare(Base):
+    """Backlog 226 (plugin links-delen): een collectie delen via een geheime link, zoals de publieke
+    collecties van Linkwarden. VaultX bewaart enkel de SHA-256 van het token; de link zelf zie je één
+    keer. Een collectie verwijderen haalt ook haar deellinks weg."""
+
+    __tablename__ = "link_shares"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=new_uuid)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    collection_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("link_collections.id", ondelete="CASCADE"), index=True
+    )
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    # Voor wie (enkel voor de eigenaar, nooit op de gedeelde pagina).
+    label: Mapped[str] = mapped_column(String(200), default="")
+    include_subcollections: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    open_count: Mapped[int] = mapped_column(Integer, default=0)
+    last_opened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 __all__ = [
     "Link",
     "LinkArchive",
@@ -218,6 +242,7 @@ __all__ = [
     "LinkCheck",
     "LinkCollection",
     "LinkFeed",
+    "LinkShare",
     "LinkTag",
     "link_tag_map",
 ]

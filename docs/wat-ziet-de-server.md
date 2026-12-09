@@ -107,7 +107,9 @@ beschrijving, tags, collecties, de leesbare kopie van een pagina, feeds en de ui
 controle op kapotte links staan leesbaar in de database. Zo zoekt VaultX in de tekst van duizenden
 pagina's en haalt het pagina's en feeds zelf op. *Bewaren in Links* in de Invuller stuurt het adres,
 de titel en de geselecteerde tekst. Een adres met een token of wachtwoord erin hoort dus in de kluis,
-niet in Links. Zie [links.md](links.md).
+niet in Links. Een collectie die je deelt (plugin `links-delen`, standaard uit), lezen ook de mensen
+met de link: titels, adressen, beschrijvingen en tags. Van die link bewaart VaultX enkel een hash. Zie
+[links.md](links.md#een-collectie-delen-plugin-links-delen).
 
 ### Auditlog
 
@@ -213,6 +215,7 @@ zekerheid nog eens uit. Meldingen blijven 72 uur in de cache van ntfy. Zie
 | Websites in je kluis | het IP-adres van VaultX dat hun pictogram ophaalt, niet jouw browser | als een app of de webkluis een pictogram toont; `VAULTX_VAULT_ICONS=false` zet het ophalen uit (de apps vragen het pictogram dan nog wel aan VaultX, zet het ook in de app uit) |
 | Websites in Links | het IP-adres van VaultX, zonder cookies | plugins `links-archief`, `links-controle` en `links-rss` (standaard uit) |
 | Have I Been Pwned | de eerste 5 tekens van de SHA-1 van een wachtwoord, vanaf het IP-adres van VaultX | plugin `wachtwoordgezondheid`; uit met *Integraties* > HIBP of `VAULTX_HIBP_ENABLED=false` |
+| Wie een gedeelde collectie opent | de titels, adressen, beschrijvingen, tags en datums van de links in die collectie, niet wie deelde | plugin `links-delen` (standaard uit), enkel met een geheime link die je zelf maakte |
 | 2FA Directory | enkel het IP-adres van VaultX dat hoogstens eens per week de lijst met sites ophaalt; niet welke sites in je kluis staan (je browser vergelijkt) | plugin `tweestap-mogelijk` (standaard uit) |
 | Pushrelay van Bitwarden | willekeurige id's, het pushtoken van de app, het soort wijziging en het id van het item | plugin `push` (standaard uit), [bitwarden-gsm.md](bitwarden-gsm.md) |
 | media | de versleutelde snapshot en de kop | plugin `media-sync` |

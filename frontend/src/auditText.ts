@@ -323,6 +323,19 @@ const ACTIONS: Record<string, Phrase> = {
   },
   "links.collection.create": (d) => sum("Linkcollectie aanmaken", str(d.name)),
   "links.collection.delete": (d) => sum("Linkcollectie verwijderen", str(d.name)),
+  "links.share.create": (d) =>
+    sum(
+      "Collectie delen via een geheime link",
+      str(d.name),
+      num(d.dagen) !== null && (num(d.dagen) === 1 ? "1 dag geldig" : `${num(d.dagen)} dagen geldig`),
+      d.subcollecties === true && "met subcollecties",
+    ),
+  "links.share.revoke": (d) =>
+    sum(
+      d.verlopen === true ? "Verlopen deellink verwijderen" : "Deellink intrekken",
+      str(d.name),
+      num(d.geopend) !== null && (num(d.geopend) === 1 ? "1 keer geopend" : `${num(d.geopend)} keer geopend`),
+    ),
   "links.tag.rename": (d) => sum("Tag hernoemen", str(d.old) && str(d.new) && `${str(d.old)} → ${str(d.new)}`),
   "links.tag.delete": (d) => sum("Tag verwijderen", str(d.name)),
   "links.feed.create": (d) =>

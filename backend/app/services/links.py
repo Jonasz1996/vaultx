@@ -1,8 +1,8 @@
 """Links, collecties en tags (fase 10): een bladwijzerbeheerder zoals Linkwarden.
 
-Alles is per gebruiker; delen met anderen komt in een latere batch. Gewone bewerkingen
-van een link komen niet in de auditlog (net als bij notities), aanmaken, verwijderen,
-collecties, tags en importeren wel.
+Alles is per gebruiker; een collectie delen via een geheime link kan met de plugin links-delen
+(app/services/link_shares.py). Gewone bewerkingen van een link komen niet in de auditlog (net als
+bij notities), aanmaken, verwijderen, collecties, tags en importeren wel.
 """
 
 from __future__ import annotations

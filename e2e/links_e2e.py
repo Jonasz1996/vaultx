@@ -537,6 +537,92 @@ def main() -> None:
             expect(rows.filter(has_text="Verdwenen pagina")).to_have_count(0)
             blog.shutdown()
 
+            step("Een collectie delen (plugin links-delen): geheime link, pagina zonder login, intrekken")
+            r = page.request.put(f"{ui}/api/v1/plugins", headers=csrf, data={"changes": {"links-delen": True}})
+            assert r.ok, r.text()
+            r = page.request.post(f"{ui}/api/v1/links/collections", headers=csrf, data={"name": "Leeslijst"})
+            assert r.ok, r.text()
+            shared_id = r.json()["id"]
+            r = page.request.post(
+                f"{ui}/api/v1/links/collections", headers=csrf, data={"name": "Later", "parent_id": shared_id}
+            )
+            assert r.ok, r.text()
+            later_id = r.json()["id"]
+            for body in (
+                {
+                    "url": "https://restic.example.org/docs",
+                    "name": "Restic-handleiding",
+                    "description": "Back-ups met deduplicatie",
+                    "tags": ["backup"],
+                    "collection_id": shared_id,
+                },
+                {"url": "https://later.example.org/", "name": "Om later te lezen", "collection_id": later_id},
+            ):
+                r = page.request.post(f"{ui}/api/v1/links", headers=csrf, data=body)
+                assert r.ok, r.text()
+            page.reload()
+            side.locator(".link-col", has_text="Leeslijst").click()
+            expect(page.get_by_role("heading", name="Leeslijst")).to_be_visible()
+            page.get_by_role("button", name="Delen", exact=True).click()
+            dialog = page.locator("dialog[open]")
+            expect(dialog.get_by_role("heading", name="Collecties delen")).to_be_visible()
+            expect(dialog.locator("select").first).to_have_value(shared_id)  # de open collectie
+            dialog.get_by_label("Ook de subcollecties").check()
+            dialog.get_by_label("Voor wie?").fill("Voor An")
+            dialog.get_by_label("Geldig").select_option(label="7 dagen")
+            dialog.get_by_role("button", name="Geheime link maken").click()
+            secret = dialog.get_by_label("Geheime link")
+            expect(secret).to_have_value(re.compile(rf"^{re.escape(ui)}/gedeeld#[A-Za-z0-9_-]{{43}}$"))
+            shared_url = secret.input_value()
+            expect(dialog.get_by_text("Deze link zie je maar één keer")).to_be_visible()
+            shares = dialog.get_by_role("list", name="Deellinks")
+            expect(shares).to_contain_text("Leeslijst (met subcollecties)")
+            expect(shares).to_contain_text("Voor An")
+            expect(shares).to_contain_text("nog niet geopend")
+            a11y_check(page, "Links > Collecties delen")
+            shot(page, "13-delen", dialog)
+            page.keyboard.press("Escape")
+            expect(dialog).to_be_hidden()
+
+            # Iemand zonder account (een eigen context: geen cookies van VaultX).
+            anon = browser.new_context(viewport={"width": 1000, "height": 800}, locale="nl-BE")
+            pub = anon.new_page()
+            pub.on("pageerror", lambda e: errors.append(f"gedeeld: {e}"))
+            pub.goto(shared_url)
+            expect(pub.get_by_role("heading", level=1, name="Leeslijst")).to_be_visible()
+            expect(pub.get_by_text("2 links · gedeeld via VaultX")).to_be_visible()
+            restic = pub.get_by_role("link", name="Restic-handleiding")
+            expect(restic).to_have_attribute("href", "https://restic.example.org/docs")
+            expect(restic).to_have_attribute("rel", "noopener noreferrer")
+            expect(pub.get_by_text("Back-ups met deduplicatie")).to_be_visible()
+            expect(pub.get_by_text("#backup")).to_be_visible()
+            expect(pub.get_by_role("heading", level=2, name="Later")).to_be_visible()
+            expect(pub.get_by_role("link", name="Om later te lezen")).to_be_visible()
+            expect(pub.get_by_text("Voor An")).to_have_count(0)  # het label is enkel voor de eigenaar
+            assert "noindex" in (pub.locator('meta[name="robots"]').get_attribute("content") or "")
+            pub.get_by_label("Zoeken in deze collectie").fill("dedup")
+            expect(pub.locator(".link-row")).to_have_count(1)
+            expect(pub.get_by_text("1 link gevonden")).to_be_visible()
+            a11y_check(pub, "Gedeelde collectie")
+            shot(pub, "14-gedeeld")
+            token = shared_url.split("#", 1)[1]
+            r = pub.request.post(f"{ui}/api/v1/gedeeld", data={"token": token})
+            assert r.ok and "noindex" in r.headers["x-robots-tag"], r.headers
+
+            # De eigenaar ziet hoe vaak hij geopend werd en trekt hem in (de bevestiging zegt OK).
+            side.get_by_role("button", name="Gedeelde links").click()
+            shares = page.locator("dialog[open]").get_by_role("list", name="Deellinks")
+            expect(shares).to_contain_text("2 keer geopend")
+            shares.get_by_role("button", name="Intrekken: Leeslijst (Voor An)").click()
+            expect(page.locator("dialog[open]").get_by_text("ingetrokken: wie hem heeft, ziet niets meer")).to_be_visible()
+            expect(page.locator("dialog[open]").get_by_text("Je deelt nog geen collecties.")).to_be_visible()
+            page.keyboard.press("Escape")
+            pub.reload()
+            expect(pub.get_by_role("alert")).to_contain_text("Deze link bestaat niet (meer)")
+            pub.goto(f"{ui}/gedeeld")
+            expect(pub.get_by_role("alert")).to_contain_text("Deze link is onvolledig")
+            anon.close()
+
             assert not errors, errors
             browser.close()
         print("OK: links in de browser werken")

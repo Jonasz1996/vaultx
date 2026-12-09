@@ -32,6 +32,7 @@ from app.models.links import (
     LinkCheck,
     LinkCollection,
     LinkFeed,
+    LinkShare,
     LinkTag,
     link_tag_map,
 )
@@ -113,6 +114,7 @@ __all__ = [
     "LinkArchiveSettings",
     "LinkCheck",
     "LinkFeed",
+    "LinkShare",
     "LinkTag",
     "Membership",
     "MembershipSource",

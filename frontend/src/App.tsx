@@ -68,6 +68,7 @@ const VaultsPage = page(() => import("./pages/Vaults"), "VaultsPage");
 const VaultPage = page(() => import("./pages/Vault"), "VaultPage");
 const MyAppsPage = page(() => import("./pages/MyApps"), "MyAppsPage");
 const SendReceivePage = page(() => import("./pages/SendReceive"), "SendReceivePage");
+const SharedCollectionPage = page(() => import("./pages/SharedCollection"), "SharedCollectionPage");
 const NewIdentityPage = page(() => import("./pages/NewIdentity"), "NewIdentityPage");
 
 /** Laat enkel ingelogde gebruikers door; anders naar de loginpagina. */
@@ -102,6 +103,8 @@ export const router = createBrowserRouter([
   { path: "/login/nieuw", element: <NewIdentityPage /> },
   // Een Send-link openen kan zonder account.
   { path: "/send", element: <SendReceivePage /> },
+  // Een gedeelde collectie uit Links (plugin links-delen): ook zonder account, enkel lezen.
+  { path: "/gedeeld", element: <SharedCollectionPage /> },
   {
     element: <RequireAuth />,
     children: [

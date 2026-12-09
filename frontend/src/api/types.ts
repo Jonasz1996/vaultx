@@ -844,6 +844,46 @@ export interface LinkCheckSummary {
   links: number;
 }
 
+/** Een geheime link naar een collectie (backlog 226, plugin links-delen). De link zelf zie je één keer. */
+export interface LinkShare {
+  id: string;
+  collection_id: string;
+  collection_name: string;
+  label: string;
+  include_subcollections: boolean;
+  created_at: string;
+  expires_at: string;
+  expired: boolean;
+  open_count: number;
+  last_opened_at: string | null;
+}
+
+export interface LinkShareCreated {
+  share: LinkShare;
+  url: string;
+}
+
+/** Wat wie de link heeft, te zien krijgt (zonder login). */
+export interface SharedLink {
+  name: string;
+  url: string;
+  description: string;
+  tags: string[];
+  /** Pad van de subcollectie onder de gedeelde collectie; leeg = de collectie zelf. */
+  collection: string;
+  created_at: string;
+}
+
+export interface SharedCollection {
+  name: string;
+  description: string;
+  color: string;
+  expires_at: string;
+  total: number;
+  truncated: boolean;
+  links: SharedLink[];
+}
+
 /** Een stuk van de tekst rond een treffer; `hit` = het gezochte woord (backlog 206). */
 export interface LinkSnippetPart {
   text: string;
