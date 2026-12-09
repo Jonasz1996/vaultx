@@ -23,6 +23,15 @@ import {
   PBKDF2_ITERATIONS,
 } from "../vault/crypto";
 import { createCredential, getAssertion, webAuthnSupported } from "../webauthn";
+import { rotateVaultKey, type RotationProgress, type RotationResult } from "../vault/keyRotation";
+import {
+  KeyRotationCard,
+  RotateKeyOption,
+  RotationDone,
+  RotationProgressView,
+  useKeyRotation,
+  useLockAfterRotation,
+} from "../vault/keyRotationUi";
 
 const BASE = "/api/v1/me/vault";
 
@@ -145,6 +154,7 @@ function Enrolled({ s, onChange }: { s: VaultStatus; onChange: () => void }) {
   const invullerOn = usePluginOn("invuller");
   const sshOn = usePluginOn("ssh-kluis");
   const domainsOn = usePluginOn("domeinen");
+  const rotationOn = usePluginOn("sleutelrotatie");
   const [showRevoked, setShowRevoked] = useState(false);
   const revoke = useMutation({
     mutationFn: (id: string) => api.post(`${BASE}/devices/${id}/revoke`),
@@ -305,6 +315,7 @@ function Enrolled({ s, onChange }: { s: VaultStatus; onChange: () => void }) {
       </Card>
       <TwoFactor s={s} onChange={onChange} />
       <ChangePassword s={s} onDone={onChange} />
+      {rotationOn && <KeyRotationCard s={s} params={() => unlockParams(s)} />}
       <ResetVault s={s} onDone={onChange} />
     </>
   );
@@ -903,15 +914,22 @@ function ChangePassword({ s, onDone }: { s: VaultStatus; onDone: () => void }) {
   const [confirmPw, setConfirmPw] = useState("");
   const [kdf, setKdf] = useState<number>(s.kdf ?? 0);
   const [done, setDone] = useState(false);
+  // Backlog 203: ook de encryptiesleutel vervangen (plugin sleutelrotatie).
+  const rotationOn = usePluginOn("sleutelrotatie");
+  const rotation = useKeyRotation(rotationOn);
+  const blockers = rotation.data?.blockers ?? [];
+  const [rotate, setRotate] = useState(false);
+  const rotating = rotate && rotationOn && blockers.length === 0;
+  const [progress, setProgress] = useState<RotationProgress | null>(null);
+  const [rotated, setRotated] = useState<RotationResult | null>(null);
+  const lockAll = useLockAfterRotation();
   const mismatch = confirmPw.length > 0 && confirmPw !== password;
+  // Bij een sleutelrotatie mag het master password blijven: dan blijven de nieuwe velden leeg.
+  const needsNew = !rotating || password.length > 0 || confirmPw.length > 0;
 
   const change = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (): Promise<RotationResult | null> => {
       const params = unlockParams(s);
-      const old = await deriveLogin(params, current);
-      const { user_key } = await api.post<{ user_key: string }>(`${BASE}/unlock`, {
-        master_password_hash: old.loginHash,
-      });
       // Zelfde KDF als nu blijft ongewijzigd; anders de standaard van Bitwarden.
       const next =
         kdf === s.kdf
@@ -919,22 +937,40 @@ function ChangePassword({ s, onDone }: { s: VaultStatus; onDone: () => void }) {
           : kdf === 1
             ? { kdf: 1, ...ARGON2_DEFAULTS }
             : { kdf: 0, iterations: PBKDF2_ITERATIONS };
+      if (rotating)
+        return rotateVaultKey({
+          params,
+          currentPassword: current,
+          newPassword: password || current,
+          next,
+          onProgress: setProgress,
+        });
+      const old = await deriveLogin(params, current);
+      const { user_key } = await api.post<{ user_key: string }>(`${BASE}/unlock`, {
+        master_password_hash: old.loginHash,
+      });
       const payload = await changeMasterPassword(old, user_key, params.salt, password, next);
-      return api.post<VaultStatus>(`${BASE}/password`, payload);
+      await api.post<VaultStatus>(`${BASE}/password`, payload);
+      return null;
     },
-    onSuccess: () => {
+    onSuccess: (result) => {
       setCurrent("");
       setPassword("");
       setConfirmPw("");
-      setDone(true);
+      setDone(result === null);
+      setRotated(result);
+      setRotate(false);
+      if (result) lockAll("De sleutel van je kluis is vervangen. Ontgrendel opnieuw met je master password.");
       onDone();
     },
+    onSettled: () => setProgress(null),
   });
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (mismatch || !current) return;
+    if (mismatch || !current || (needsNew && (!password || confirmPw !== password))) return;
     setDone(false);
+    setRotated(null);
     change.mutate();
   };
 
@@ -946,6 +982,7 @@ function ChangePassword({ s, onDone }: { s: VaultStatus; onDone: () => void }) {
           worden al je apparaten afgemeld en log je in de Bitwarden-apps opnieuw in met het nieuwe wachtwoord.
         </p>
         {done && <div className="info-box small">Master password gewijzigd. Log opnieuw in op je apparaten.</div>}
+        {rotated && <RotationDone r={rotated} />}
         <label className="field">
           <span>Huidig master password</span>
           <input
@@ -957,11 +994,11 @@ function ChangePassword({ s, onDone }: { s: VaultStatus; onDone: () => void }) {
           />
         </label>
         <label className="field">
-          <span>Nieuw master password</span>
+          <span>{rotating ? "Nieuw master password (leeg = je huidige houden)" : "Nieuw master password"}</span>
           <input
             type="password"
             autoComplete="new-password"
-            required
+            required={needsNew}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
@@ -971,7 +1008,7 @@ function ChangePassword({ s, onDone }: { s: VaultStatus; onDone: () => void }) {
           <input
             type="password"
             autoComplete="new-password"
-            required
+            required={needsNew}
             value={confirmPw}
             onChange={(e) => setConfirmPw(e.target.value)}
           />
@@ -987,13 +1024,23 @@ function ChangePassword({ s, onDone }: { s: VaultStatus; onDone: () => void }) {
             </option>
           </select>
         </label>
+        {rotationOn && (
+          <RotateKeyOption checked={rotate} onChange={setRotate} blockers={blockers} disabled={change.isPending} />
+        )}
+        {progress && <RotationProgressView p={progress} />}
         <ErrorBox error={change.error} />
         <div className="form-actions">
           <button
             className="btn btn-primary"
-            disabled={change.isPending || !current || !password || mismatch || !confirmPw}
+            disabled={change.isPending || !current || mismatch || (needsNew && (!password || !confirmPw))}
           >
-            {change.isPending ? "Sleutels afleiden…" : "Wijzigen en alle apparaten afmelden"}
+            {change.isPending
+              ? rotating
+                ? "Sleutel vervangen…"
+                : "Sleutels afleiden…"
+              : rotating
+                ? "Sleutel vervangen en alle apparaten afmelden"
+                : "Wijzigen en alle apparaten afmelden"}
           </button>
         </div>
       </form>

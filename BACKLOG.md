@@ -36,7 +36,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
      noodtoegang, notities en de Configs-kluis). Weigert als er iets ontbreekt of bijkomt (elke id precies één
      keer). Meldt alle toestellen af, trekt de ontgrendelapparaten en open aanvragen *Inloggen met apparaat* in,
      en bewaart de oude versie 7 dagen voor *ongedaan maken* (of tot je ze wist).
-203. [ ] **Sleutelrotatie, de webkluis**: bij *Master password wijzigen* een vinkje *Ook mijn encryptiesleutel
+203. [x] (#330) **Sleutelrotatie, de webkluis**: bij *Master password wijzigen* een vinkje *Ook mijn encryptiesleutel
      vervangen* (zoals Bitwarden). De browser ontsleutelt alles, versleutelt het met een nieuwe sleutel,
      controleert het resultaat en stuurt het pas dan. De vingerafdrukzin blijft (zelfde sleutelpaar). Noodtoegang
      krijgt de nieuwe sleutel voor elke vertrouwde persoon. e2e met een Bitwarden-client die daarna alles leest.

@@ -6,6 +6,25 @@ gestolen export, een overgenomen server), dan volstaat een nieuw master password
 dezelfde sleutel enkel opnieuw in. Een sleutelrotatie maakt een **nieuwe user key** en versleutelt
 alles opnieuw, zoals *Ook mijn encryptiesleutel vervangen* in Bitwarden.
 
+## In de webkluis
+
+*Mijn kluis > Apps, apparaten en beveiliging > Master password wijzigen*: vul je huidige master
+password in en vink **Ook de encryptiesleutel van mijn kluis vervangen** aan. Een nieuw master
+password mag, maar hoeft niet: laat de nieuwe velden leeg om je huidige te houden. Je ziet per
+soort hoeveel er al opnieuw versleuteld is; laat het tabblad open tot *Sleutel van je kluis
+vervangen* verschijnt. Daaronder staat dan de kaart **Sleutelrotatie** met *Ongedaan maken* en
+*Back-up nu wissen*.
+
+- Kan het niet, dan staat onder het vinkje waarom (zie *Hoe het werkt*, stap 1).
+- Waarden die al vóór de rotatie niet te ontsleutelen waren, blijven zoals ze waren; het resultaat
+  zegt hoeveel en welke soort.
+- Gebruikt een item nog een heel oud versleutelingsformaat (type 0 of 1, zonder sterke controle),
+  dan stopt de rotatie zonder iets te wijzigen: open en bewaar dat item eerst in een Bitwarden-app.
+- Noodtoegang voor iemand van wie de sleutel intussen veranderde (een nieuwe kluis), krijgt de
+  nieuwe sleutel niet: bevestig die persoon opnieuw bij *Noodtoegang*.
+- Viel de verbinding weg net bij het vervangen, dan kijkt de webkluis na of het toch lukte; enkel
+  als het niet lukte, breekt hij het klaarzetten af.
+
 ## Wat er vervangen wordt
 
 Alles wat met je user key versleuteld is, in één keer:
@@ -91,8 +110,10 @@ Soorten (`kind`): `cipher`, `cipher_version`, `attachment`, `folder`, `send`, `e
 
 Het klaarzetten staat onder `/api/v1/me/notes/`, omdat nginx daar grotere aanvragen toelaat (30 MB
 in `deploy/debian/nginx-vaultx.conf`, voor bijlagen van notities); de rest van de API houdt het bij
-1 MB. Na de rotatie stuurt de webinterface bij het schrijven van notities en configs de header
-`X-VaultX-Key-Generation` mee; past die niet meer bij de kluis, dan is het antwoord 409 `key_rotated`.
+1 MB. De webinterface stuurt bij elke wijziging de header `X-VaultX-Key-Generation` mee (de
+generatie die `POST /api/v1/me/vault/unlock` gaf); bij notities en configs is het antwoord 409
+`key_rotated` als die niet meer bij de kluis past. Bijlagen van notities haalt hij op met `?g=<generatie>`
+erbij: de browser bewaart een bijlage onder haar id, en een rotatie verandert de inhoud onder dat id.
 
 Audit: `vault.key_rotation.start`, `.commit` (aantallen per soort, afgemelde toestellen),
 `.undo`, `.cancel`, `.backup_delete`.

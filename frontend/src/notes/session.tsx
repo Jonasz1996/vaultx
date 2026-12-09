@@ -3,7 +3,7 @@
 // gooit hem weg.
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { api } from "../api/client";
+import { api, setKeyGeneration } from "../api/client";
 import type { VaultStatus } from "../api/types";
 import { deriveLogin, openUserKey, type UserKey } from "../vault/crypto";
 
@@ -21,7 +21,12 @@ export function VaultKeyProvider({ children }: { children: ReactNode }) {
   const [key, setKey] = useState<UserKey | null>(null);
   const lastActivity = useRef(Date.now());
 
-  const lock = useCallback(() => setKey(null), []);
+  // Vergrendelen vergeet ook de sleutelgeneratie: zonder sleutel schrijft dit tabblad niets weg.
+  const forget = useCallback(() => {
+    setKey(null);
+    setKeyGeneration(null);
+  }, []);
+  const lock = forget;
 
   const unlock = useCallback(async (status: VaultStatus, masterPassword: string) => {
     if (!status.kdf_salt || status.kdf === null || !status.kdf_iterations) throw new Error("Je kluis is nog niet actief");
@@ -36,9 +41,13 @@ export function VaultKeyProvider({ children }: { children: ReactNode }) {
       masterPassword,
     );
     try {
-      const res = await api.post<{ user_key: string }>("/api/v1/me/vault/unlock", { master_password_hash: loginHash });
+      const res = await api.post<{ user_key: string; key_generation?: number }>("/api/v1/me/vault/unlock", {
+        master_password_hash: loginHash,
+      });
       lastActivity.current = Date.now();
-      setKey(await openUserKey(masterKey, res.user_key));
+      const opened = await openUserKey(masterKey, res.user_key);
+      setKeyGeneration(res.key_generation ?? null);
+      setKey(opened);
     } finally {
       masterKey.fill(0);
     }
@@ -50,7 +59,7 @@ export function VaultKeyProvider({ children }: { children: ReactNode }) {
     const events = ["keydown", "pointerdown", "wheel"] as const;
     events.forEach((e) => window.addEventListener(e, touch, { passive: true }));
     const check = () => {
-      if (Date.now() - lastActivity.current > AUTO_LOCK_MINUTES * 60_000) setKey(null);
+      if (Date.now() - lastActivity.current > AUTO_LOCK_MINUTES * 60_000) forget();
     };
     // Browsers vertragen timers in achtergrondtabs: bij terugkeren naar de tab meteen controleren.
     const onVisible = () => document.visibilityState === "visible" && check();
@@ -61,7 +70,7 @@ export function VaultKeyProvider({ children }: { children: ReactNode }) {
       document.removeEventListener("visibilitychange", onVisible);
       window.clearInterval(timer);
     };
-  }, [key]);
+  }, [key, forget]);
 
   return <VaultKeyContext.Provider value={{ key, unlock, lock }}>{children}</VaultKeyContext.Provider>;
 }

@@ -82,7 +82,7 @@ function fromB64(s: string): Uint8Array<ArrayBuffer> {
   return out;
 }
 
-function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
+export function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
   if (a.length !== b.length) return false;
   let diff = 0;
   for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
@@ -206,6 +206,54 @@ export async function changeMasterPassword(
   } finally {
     rawUserKey.fill(0);
   }
+}
+
+/**
+ * Sleutelrotatie (backlog 203): een nieuwe user key, ingepakt met de master key van het (nieuwe of
+ * hetzelfde) master password, zoals changeMasterPassword maar met een andere sleutel erin. Het
+ * inpakken wordt meteen gecontroleerd. `raw` is de nieuwe sleutel: nodig om hem voor noodtoegang te
+ * versleutelen; wis hem daarna (fill(0)).
+ */
+export async function rotationPayload(
+  current: { masterKey: Uint8Array<ArrayBuffer>; loginHash: string },
+  salt: string,
+  newPassword: string,
+  next: Omit<UnlockParams, "salt">,
+): Promise<{ payload: PasswordChangePayload; raw: Uint8Array<ArrayBuffer> }> {
+  const raw = globalThis.crypto.getRandomValues(new Uint8Array(64));
+  const fresh = await deriveLogin({ ...next, salt }, newPassword);
+  try {
+    const stretched = await stretchKey(fresh.masterKey);
+    const userKey = await encryptType2(raw, stretched);
+    const check = await decryptType2(userKey, stretched);
+    const ok = sameBytes(check, raw);
+    check.fill(0);
+    stretched.fill(0);
+    if (!ok) throw new Error("Controle van de nieuwe sleutel mislukt");
+    return {
+      payload: {
+        current_master_password_hash: current.loginHash,
+        kdf: next.kdf,
+        kdf_iterations: next.iterations,
+        kdf_memory: next.kdf === 1 ? (next.memory ?? null) : null,
+        kdf_parallelism: next.kdf === 1 ? (next.parallelism ?? null) : null,
+        master_password_hash: fresh.loginHash,
+        user_key: userKey,
+      },
+      raw,
+    };
+  } catch (err) {
+    raw.fill(0);
+    throw err;
+  } finally {
+    fresh.masterKey.fill(0);
+  }
+}
+
+/** SHA-256 (hex) van een publieke sleutel (base64 SPKI), zoals de vingerafdruk bij noodtoegang. */
+export async function publicKeyFingerprint(publicKeyB64: string): Promise<string> {
+  const digest = new Uint8Array(await subtle().digest("SHA-256", fromB64(publicKeyB64)));
+  return Array.from(digest, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 /** Stap 2: de user key uitpakken die de server na controle van de login-hash teruggeeft. */

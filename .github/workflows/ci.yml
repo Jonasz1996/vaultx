@@ -563,6 +563,11 @@ jobs:
         env:
           VAULTX_DATABASE_URL: postgresql+psycopg://vaultx:vaultx@localhost:5432/vaultx_e2e
         run: e2e/run.sh e2e/emergency_e2e.py notes-shots/noodtoegang
+      - name: Sleutel van de kluis vervangen in Chromium (vervangen, ongedaan maken, back-up wissen)
+        if: matrix.group == 'kluis'
+        env:
+          VAULTX_DATABASE_URL: postgresql+psycopg://vaultx:vaultx@localhost:5432/vaultx_e2e
+        run: e2e/run.sh e2e/key_rotation_e2e.py notes-shots/sleutelrotatie
       - name: YubiKey en passkeys in Chromium (virtuele FIDO2-sleutel, Bitwarden-connector)
         if: matrix.group == 'kluis'
         env:

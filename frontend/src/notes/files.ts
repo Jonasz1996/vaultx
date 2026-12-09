@@ -3,7 +3,7 @@
 // worden als data:-URL getoond (de CSP van VaultX laat geen blob:-afbeeldingen toe).
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ApiError, api } from "../api/client";
+import { ApiError, api, currentKeyGeneration, mutationHeaders } from "../api/client";
 import type { EncryptedNoteFile, EncryptedNoteFiles } from "../api/types";
 export { looksLikeFile } from "./model";
 export { formatSize } from "../format";
@@ -120,7 +120,9 @@ export function useNoteFiles(key: UserKey) {
   /** Ontsleutelde inhoud van een bijlage. */
   const bytes = useCallback(
     async (id: string): Promise<Uint8Array<ArrayBuffer>> => {
-      const res = await fetch(`${BASE}/${id}`, { credentials: "same-origin" });
+      // De server laat de browser een bijlage onbeperkt bewaren (de inhoud onder een id verandert niet),
+      // behalve bij een sleutelrotatie: de generatie in de URL haalt dan de nieuwe versie op.
+      const res = await fetch(`${BASE}/${id}?g=${currentKeyGeneration() ?? 1}`, { credentials: "same-origin" });
       if (!res.ok) throw new ApiError(res.status, "error", res.status === 404 ? "Bijlage niet gevonden" : res.statusText);
       return decryptBytes(new Uint8Array(await res.arrayBuffer()), key);
     },
@@ -170,7 +172,7 @@ export function useNoteFiles(key: UserKey) {
         headers: {
           Accept: "application/json",
           "Content-Type": "application/octet-stream",
-          "X-VaultX-CSRF": "1",
+          ...mutationHeaders(),
           "X-VaultX-File-Name": await encryptText(name, key),
         },
         body: sealed,
