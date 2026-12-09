@@ -32,6 +32,7 @@ from starlette.concurrency import run_in_threadpool
 from app.core.config import Settings
 from app.core.context import RequestMeta
 from app.core.security import (
+    SealedSecretError,
     derive_key,
     dummy_master_password_hash,
     hash_token,
@@ -68,8 +69,23 @@ def totp_context(user_id: UUID) -> str:
     return f"vault-totp:{user_id}"
 
 
+# Het geheim van de authenticator-app gaat niet open met deze VAULTX_SECRET_KEY (docs/backup.md).
+VAULT_TOTP_UNREADABLE = (
+    "De code van je authenticator-app is op deze server niet na te kijken: VAULTX_SECRET_KEY is veranderd "
+    "sinds je de app koppelde. Meld je aan met je herstelcode, of vraag een beheerder om de tweede stap "
+    "van je kluis uit te zetten (python -m app.cli reset-vault-2fa)."
+)
+
+
 def api_key_context(user_id: UUID) -> str:
     return f"vault-api-key:{user_id}"
+
+
+# Het geheim van de API-sleutel gaat niet open met deze VAULTX_SECRET_KEY (docs/backup.md).
+API_KEY_UNREADABLE = (
+    "Deze API-sleutel is op deze server niet na te kijken: VAULTX_SECRET_KEY is veranderd sinds hij "
+    "gemaakt werd. Maak een nieuwe in de webkluis (Account > API-sleutel > Vernieuwen)."
+)
 
 
 def clear_two_factor(account: VaultAccount) -> None:
@@ -634,9 +650,22 @@ class VaultAuthService:
             raise IdentityError(
                 "invalid_grant", "Te veel mislukte pogingen. Probeer het over enkele minuten opnieuw."
             )
-        stored = open_secret(
-            self.settings.secret_key.get_secret_value(), account.api_key, api_key_context(account.user_id)
-        )
+        try:
+            stored = open_secret(
+                self.settings.secret_key.get_secret_value(), account.api_key, api_key_context(account.user_id)
+            )
+        except SealedSecretError:
+            # Andere VAULTX_SECRET_KEY: niet na te kijken, dus ook geen poging voor de vergrendeling.
+            await self.audit.record(
+                "vault.login",
+                actor,
+                outcome="failure",
+                target_type="vault",
+                target_id=account.user_id,
+                details={**details, "reason": "API-sleutel niet te openen (VAULTX_SECRET_KEY)"},
+            )
+            await self.db.commit()
+            raise IdentityError("invalid_client", API_KEY_UNREADABLE) from None
         if not hmac.compare_digest(stored.encode(), client_secret.encode()):
             if await self._count_failure(account, now):
                 details["locked_until"] = account.locked_until.isoformat()
@@ -704,11 +733,28 @@ class VaultAuthService:
 
         method: str | None = None
         if two_factor.provider == TwoFactorProvider.AUTHENTICATOR and account.totp_secret is not None:
-            secret = open_secret(
-                self.settings.secret_key.get_secret_value(),
-                account.totp_secret,
-                totp_context(account.user_id),
-            )
+            try:
+                secret = open_secret(
+                    self.settings.secret_key.get_secret_value(),
+                    account.totp_secret,
+                    totp_context(account.user_id),
+                )
+            except SealedSecretError:
+                # Andere VAULTX_SECRET_KEY dan bij het koppelen: geen fout van de gebruiker, dus geen
+                # poging voor de vergrendeling, en een uitleg in plaats van een interne fout.
+                await self.audit.record(
+                    "vault.login",
+                    actor,
+                    outcome="failure",
+                    target_type="vault",
+                    target_id=account.user_id,
+                    details={
+                        "reason": "tweede stap niet te openen (VAULTX_SECRET_KEY)",
+                        "client": device_type_name(device_type),
+                    },
+                )
+                await self.db.commit()
+                raise IdentityError("invalid_grant", VAULT_TOTP_UNREADABLE, "invalid_two_factor") from None
             step = totp.verify(secret, two_factor.token, account.totp_last_step)
             if step is not None:
                 account.totp_last_step = step

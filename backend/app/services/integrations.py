@@ -203,6 +203,9 @@ BY_KEY = {f.key: f for f in FIELDS}
 _env_values: dict[str, Any] = {}
 _applied: set[str] = set()
 _loaded_at: float = 0.0
+# Bewaard in VaultX, maar niet te ontsleutelen met deze VAULTX_SECRET_KEY (backlog 221): dan geldt de
+# env-variabele, en de pagina Integraties zegt dat de waarde opnieuw ingevuld moet worden.
+_unreadable: set[str] = set()
 
 
 def _context(key: str) -> str:
@@ -240,17 +243,21 @@ async def load(db: AsyncSession, settings: Settings) -> None:
     rows = (await db.execute(select(IntegrationSetting))).scalars().all()
     master = settings.secret_key.get_secret_value()
     values: dict[str, Any] = {}
+    unreadable: set[str] = set()
     for row in rows:
         fd = BY_KEY.get(row.key)
         if fd is None:
             continue
         try:
             raw = json.loads(open_secret(master, row.value_ciphertext, _context(row.key)))
-        except Exception:  # noqa: BLE001 - InvalidTag: andere VAULTX_SECRET_KEY
+        except Exception:  # noqa: BLE001 - SealedSecretError: andere VAULTX_SECRET_KEY
             log.warning("Integratie-instelling %s niet te ontsleutelen (andere VAULTX_SECRET_KEY?)", row.key)
+            unreadable.add(row.key)
             continue
         values[row.key] = _decode(fd, raw)
     _apply(settings, values)
+    _unreadable.clear()
+    _unreadable.update(unreadable)
     _loaded_at = time.monotonic()
 
 
@@ -318,7 +325,7 @@ class IntegrationService:
                     "kind": fd.kind,
                     "help": fd.help,
                     "env_name": " of ".join(names),
-                    "source": "vaultx"
+                    "source": ("onleesbaar" if fd.key in _unreadable else "vaultx")
                     if row
                     else ("env" if env_set or fd.kind in ("bool", "choice") else "leeg"),
                     "updated_at": row.updated_at.isoformat() if row else None,

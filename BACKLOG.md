@@ -16,11 +16,11 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 
 ## Ronde 22 (9/12, zelf opgesteld na ronde 21: wat de server ziet, notities, Authentik, Linkwarden, Bitwarden)
 
-220. [~] **Toegangslog: codes en tokens uit het adres maskeren** (beveiliging): de toegangslog van uvicorn schrijft het
+220. [x] (#349) **Toegangslog: codes en tokens uit het adres maskeren** (beveiliging): de toegangslog van uvicorn schrijft het
      pad met de query. Behalve `access_token` (al gemaskeerd) staan daar ook de code van inloggen met apparaat
      (`/api/auth-requests/<id>/response?code=`), de OIDC-code van Authentik (`/auth/callback?code=&state=`) en de
      code van Bitwarden-SSO. `code`, `token` en `state` krijgen ook `***`, met een test per soort.
-221. [ ] **Nieuwe `VAULTX_SECRET_KEY`: wat werkt nog?** (docs-bugfix + test): `docs/backup.md` zegt dat alle
+221. [x] (#350) **Nieuwe `VAULTX_SECRET_KEY`: wat werkt nog?** (docs-bugfix + test): `docs/backup.md` zegt dat alle
      Bitwarden-apps opnieuw moeten inloggen, maar refresh tokens en sessies staan als hash in de database en
      overleven een nieuwe sleutel. Een test die de sleutel vervangt en nagaat wat blijft werken (apps via hun
      refresh token, sessies, ontgrendelen met Authentik) en wat opnieuw moet (Integraties, NPM, automatische login,
