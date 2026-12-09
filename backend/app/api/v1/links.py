@@ -16,6 +16,7 @@ from app.schemas.links import (
     LinkIn,
     LinkOut,
     LinkPage,
+    LinkSnippetPart,
     LinkSort,
     LinkUpdate,
     QuickLink,
@@ -50,17 +51,22 @@ PAGE_CSP = (
 )
 
 
-async def _links_out(db: DbSession, links: list[Link]) -> list[LinkOut]:
+async def _links_out(
+    db: DbSession, links: list[Link], snippets: dict[UUID, list[tuple[str, bool]]] | None = None
+) -> list[LinkOut]:
     """Links naar de API, met de stand van een leesbare kopie die nog wacht of mislukte (plugin
-    links-archief; één query voor de hele lijst, niets als de plugin uit staat)."""
+    links-archief; één query voor de hele lijst, niets als de plugin uit staat) en bij een zoekterm
+    het stukje tekst rond de treffers (backlog 206)."""
     states = await link_archive.states(db, [link.id for link in links])
     out = []
     for link in links:
         item = LinkOut.model_validate(link)
+        update: dict[str, object] = {}
         if link.id in states:
-            status_, error = states[link.id]
-            item = item.model_copy(update={"archive_status": status_, "archive_error": error})
-        out.append(item)
+            update["archive_status"], update["archive_error"] = states[link.id]
+        if snippets and link.id in snippets:
+            update["snippet"] = [LinkSnippetPart(text=text, hit=hit) for text, hit in snippets[link.id]]
+        out.append(item.model_copy(update=update) if update else item)
     return out
 
 
@@ -161,7 +167,13 @@ async def list_links(
     p: CurrentPrincipal,
     db: DbSession,
     q: str | None = Query(
-        None, max_length=500, description="Zoekt in titel, URL, beschrijving, tekst en tags"
+        None,
+        max_length=500,
+        description=(
+            "Elk woord moet ergens staan: in titel, URL, beschrijving of tags (een stuk van een woord "
+            "volstaat) of in de tekst van de pagina (het begin van een woord, met het stukje tekst "
+            "rond de treffer in `snippet`)"
+        ),
     ),
     collection_id: UUID | None = None,
     unsorted: bool = Query(False, description="Enkel links zonder collectie"),
@@ -171,7 +183,7 @@ async def list_links(
     limit: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0),
 ) -> LinkPage:
-    items, total = await LinksService(db).search(
+    items, total, snippets = await LinksService(db).search(
         p,
         q=q,
         collection_id=collection_id,
@@ -182,7 +194,7 @@ async def list_links(
         limit=limit,
         offset=offset,
     )
-    return LinkPage(items=await _links_out(db, items), total=total, limit=limit, offset=offset)
+    return LinkPage(items=await _links_out(db, items, snippets), total=total, limit=limit, offset=offset)
 
 
 @router.post("", response_model=LinkOut, status_code=status.HTTP_201_CREATED, summary="Link opslaan")

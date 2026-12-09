@@ -763,6 +763,14 @@ export interface LinkItem {
   archive_status?: "wachtrij" | "mislukt" | null;
   /** De fout van de laatste poging (ook bij "wachtrij": dan volgt nog een poging). */
   archive_error?: string | null;
+  /** Backlog 206: bij een zoekterm het stukje tekst van de pagina rond de treffers. */
+  snippet?: LinkSnippetPart[] | null;
+}
+
+/** Een stuk van de tekst rond een treffer; `hit` = het gezochte woord (backlog 206). */
+export interface LinkSnippetPart {
+  text: string;
+  hit: boolean;
 }
 
 /** GET/PUT /api/v1/links/archief/instellingen (backlog 205). */

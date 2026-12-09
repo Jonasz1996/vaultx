@@ -13,12 +13,14 @@ from sqlalchemy import (
     Column,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     LargeBinary,
     String,
     Table,
     Text,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, deferred, mapped_column, relationship
@@ -71,6 +73,15 @@ class LinkTag(Base):
 
 class Link(TimestampMixin, Base):
     __tablename__ = "links"
+    # Backlog 206: full-text over de tekst van de pagina (migratie 0068, met de functie
+    # vaultx_links_with_text die altijd deze index neemt; zie app/repositories/links.py).
+    __table_args__ = (
+        Index(
+            "ix_links_text_fts",
+            text("to_tsvector('simple'::regconfig, left(text_content, 100000))"),
+            postgresql_using="gin",
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=new_uuid)
     user_id: Mapped[uuid.UUID] = mapped_column(

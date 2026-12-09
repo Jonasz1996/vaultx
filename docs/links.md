@@ -16,9 +16,16 @@ Dit is het eerste deel. Wat er nog komt staat onderaan.
   Een ster pint een link vast; "Vastgepind" toont ze allemaal.
 - **Tags**: klik een tag om te filteren. Onder "Tags > beheren" hernoem je of verwijder
   je een tag; hernoemen naar een bestaande naam voegt beide samen.
-- **Zoeken** in titel, URL, beschrijving, tags en de tekst van gearchiveerde pagina's (ook een
-  leesbare kopie die VaultX zelf bewaarde).
-  Meerdere woorden moeten allemaal voorkomen. Sorteren op datum of naam.
+- **Zoeken** in titel, URL, beschrijving, tags en de tekst van gearchiveerde pagina's (een
+  leesbare kopie die VaultX zelf bewaarde, de tekst uit een Linkwarden-import of uit een RSS-feed).
+  Meerdere woorden moeten allemaal voorkomen, elk ergens. In titel, URL, beschrijving en tags
+  volstaat een stuk van een woord; in de tekst van een pagina het begin van een woord (`dedup` vindt
+  *deduplicatie*, `plicatie` niet), met PostgreSQL full-text: ook bij duizenden bewaarde pagina's
+  blijft dat snel. Vindt VaultX het woord in de tekst, dan staat onder de link **het stukje tekst
+  rond de treffer**, met het gezochte woord aangeduid. Een adres in de tekst blijft één woord
+  (`vaultx.example` vindt *vaultx.example.com*), een koppelteken niet (`e-mail`). Eén letter zoekt in
+  de tekst enkel als heel woord. VaultX zoekt in de eerste 100.000 tekens van een pagina (een lang
+  artikel past daar ruim in). Sorteren op datum of naam.
 - **Snelkiezer (Ctrl+O, ⌘O op Mac)**, zoals in Notities, de Configs-kluis en de webkluis: typ een
   stuk van de titel (letters in volgorde volstaan), het adres of een tag en druk Enter; de link gaat
   open in een nieuw tabblad. `#tag` zoekt enkel in tags. Zonder zoekterm staan de recent geopende
@@ -181,9 +188,9 @@ commandolijn.
 Zie `vaultx/fase-10/linkwarden-vergelijking.md` in het project:
 
 2. VaultX archiveert verder zelf: de leesbare kopie is er (plugin `links-archief`);
-   screenshot, pdf en volledige pagina vragen een headless Chromium. Ook nog:
-   volledige-tekst-zoeken met het stukje tekst rond de treffer, voorbeeldafbeeldingen,
-   bestanden opladen als link.
+   screenshot, pdf en volledige pagina vragen een headless Chromium. Zoeken in de tekst met het
+   stukje tekst rond de treffer is er ook. Nog niet: voorbeeldafbeeldingen, bestanden opladen als
+   link.
 3. Delen: collecties met andere VaultX-gebruikers en teams, publieke alleen-lezen pagina.
 4. Markeringen in de leesbare versie, bulk bewerken, een bladwijzer "Opslaan in VaultX".
 
@@ -195,7 +202,8 @@ Linkwarden-extensie met VaultX kan praten, zoals de Bitwarden-apps nu met de klu
 Alles onder `/api/v1/links` (sessie of Authentik-token, zoals de rest van de API):
 `GET/POST /collections`, `PATCH/DELETE /collections/{id}`, `GET /tags`,
 `PATCH/DELETE /tags/{id}`, `GET /` (zoeken: `q`, `collection_id`, `unsorted`, `tag`,
-`pinned`, `sort`, `limit`, `offset`), `POST /`, `GET/PATCH/DELETE /{id}`,
+`pinned`, `sort`, `limit`, `offset`; bij `q` geeft elke link die in de tekst gevonden werd `snippet`:
+stukken `{text, hit}`, gewone tekst), `POST /`, `GET/PATCH/DELETE /{id}`,
 `GET /{id}/archives/{screenshot|pdf|readable|page|preview}`, `POST /import`,
 `GET /export`, `GET /quick` (al je links compact voor de snelkiezer: titel, adres, tags,
 collectie, vastgepind), met de plugin `links-rss`: `GET/POST /feeds`, `PATCH/DELETE /feeds/{id}`

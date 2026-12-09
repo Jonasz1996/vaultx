@@ -47,7 +47,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
      **Bewaren** haalt de pagina op met de beveiligde fetch, houdt enkel de leesbare tekst over (titels,
      alinea's, lijsten, links; geen scripts, stijlen of externe afbeeldingen) en toont die in de link. Optioneel
      automatisch voor nieuwe links. Hoogstens 2 MB per pagina.
-206. [ ] **Links: zoeken in bewaarde pagina's**: het zoekveld van Links vindt ook woorden uit de leesbare kopie
+206. [x] (#333) **Links: zoeken in bewaarde pagina's**: het zoekveld van Links vindt ook woorden uit de leesbare kopie
      (PostgreSQL full-text), met het stukje tekst rond de treffer.
 207. [ ] **Webkluis: export met bijlagen** (`.zip`, zoals Bitwarden): de JSON-export plus de bijlagen, ontsleuteld
      in de browser; met een wachtwoord blijft de JSON versleuteld. Importeren in VaultX leest zo'n zip ook.
