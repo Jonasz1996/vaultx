@@ -122,6 +122,12 @@ class FakeAuthentik:
                 "stage_obj": {"pk": validate["pk"], "component": validate["component"]},
             }
         )
+        # Backlog 227: de brand (met herstelflow) en herstellinks. Oudere Authentik: GET in plaats van
+        # POST op /recovery/, en /core/tenants/current/ in plaats van /core/brands/current/.
+        self.recovery_flow: str | None = "default-recovery-flow"
+        self.brand_domain = "authentik.example.com"
+        self.old_api = False
+        self.recovery_tokens: dict[int, str] = {}
         self.transport = httpx.MockTransport(self._handle)
 
     # ------------------------------------------------------------ hulp voor tests
@@ -403,11 +409,16 @@ class FakeAuthentik:
         if path == "/core/users/" and m == "GET":
             name = q.get("username")
             active = q.get("is_active")
+            search = (q.get("search") or "").lower()
             found = [
                 u
                 for u in self.users.values()
                 if (name is None or u["username"] == name)
                 and (active is None or u.get("is_active", True) == (active == "true"))
+                and (
+                    not search
+                    or any(search in str(u.get(k) or "").lower() for k in ("username", "name", "email"))
+                )
             ]
             return httpx.Response(200, json=_page(found))
         if path == "/authenticators/admin/all/" and m == "GET":
@@ -429,6 +440,28 @@ class FakeAuthentik:
                 200,
                 json={"username": body["name"], "token": token, "user_uid": uuid.uuid4().hex, "user_pk": pk},
             )
+        if path in ("/core/brands/current/", "/core/tenants/current/") and m == "GET":
+            if (path == "/core/tenants/current/") != self.old_api:
+                return httpx.Response(404, json={"detail": "Not found."})
+            brand = {"matched_domain": self.brand_domain, "branding_title": "authentik"}
+            if self.recovery_flow:
+                brand["flow_recovery"] = self.recovery_flow
+            return httpx.Response(200, json=brand)
+        if (mr := re.fullmatch(r"/core/users/(\d+)/recovery/", path)) and m in ("GET", "POST"):
+            if (m == "GET") != self.old_api:
+                return httpx.Response(405, json={"detail": f'Method "{m}" not allowed.'})
+            pk = int(mr.group(1))
+            if pk not in self.users:
+                return httpx.Response(404, json={"detail": "No User matches the given query."})
+            if not self.recovery_flow:
+                if self.old_api:
+                    return httpx.Response(404, json={"link": ""})
+                return httpx.Response(400, json={"non_field_errors": ["No recovery flow set."]})
+            # Zoals Authentik: dezelfde link per gebruiker, gebouwd met het adres van de request.
+            token = self.recovery_tokens.setdefault(pk, uuid.uuid4().hex + uuid.uuid4().hex)
+            origin = f"{request.url.scheme}://{request.url.netloc.decode()}"
+            link = f"{origin}/if/flow/{self.recovery_flow}/?flow_token={token}"
+            return httpx.Response(200, json={"link": link})
         if mu := re.fullmatch(r"/core/users/(\d+)/", path):
             if m == "GET" and int(mu.group(1)) in self.users:
                 return httpx.Response(200, json=self.users[int(mu.group(1))])

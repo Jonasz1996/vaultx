@@ -187,6 +187,31 @@ export interface AuthentikMfaUser {
   link: string | null;
 }
 
+/** Toegang > Herstellink (backlog 227): kan Authentik een herstellink maken? */
+export interface AuthentikRecovery {
+  authentik: boolean;
+  error: string | null;
+  /** Slug van de herstelflow van de brand die Authentik voor VaultX kiest; null = geen. */
+  flow: string | null;
+  domain: string | null;
+}
+
+export interface AuthentikRecoveryUser {
+  pk: number;
+  username: string;
+  name: string;
+  email: string;
+  is_superuser: boolean;
+  last_login: string | null;
+  link: string | null;
+}
+
+/** De link staat enkel in dit antwoord; VaultX bewaart of logt hem nooit. */
+export interface AuthentikRecoveryLink {
+  username: string;
+  link: string;
+}
+
 export interface AuthentikMfa {
   authentik: boolean;
   error: string | null;

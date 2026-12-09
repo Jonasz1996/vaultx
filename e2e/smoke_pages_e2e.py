@@ -759,6 +759,70 @@ def main() -> None:
             expect(card.get_by_text("Elk token verloopt")).to_have_count(0)
             page.unroute("**/api/v1/authentik-tokens")
 
+            step("Toegang: herstellink voor een gebruiker (backlog 227; Authentik nagebootst)")
+            where["url"] = "/toegang (herstellink)"
+            once = "https://authentik.example.org/if/flow/default-recovery-flow/?flow_token=e2e-eenmalig"
+            rec = {
+                "status": {
+                    "authentik": True,
+                    "error": None,
+                    "flow": "default-recovery-flow",
+                    "domain": "authentik.example.org",
+                },
+                "calls": [],
+            }
+
+            def fake_recovery(route) -> None:
+                req = route.request
+                rest = req.url.split("/api/v1/authentik-recovery", 1)[1]
+                rec["calls"].append((req.method, rest))
+                if req.method == "POST":
+                    body = {"username": "an", "link": once}
+                elif rest.startswith("/users"):
+                    body = [
+                        {
+                            "pk": 5,
+                            "username": "an",
+                            "name": "An Peeters",
+                            "email": "an@example.org",
+                            "is_superuser": False,
+                            "last_login": "2026-12-08T09:00:00Z",
+                            "link": None,
+                        }
+                    ]
+                else:
+                    body = rec["status"]
+                route.fulfill(status=200, content_type="application/json", body=json.dumps(body))
+
+            page.route("**/api/v1/authentik-recovery**", fake_recovery)
+            page.goto(f"{ui}/toegang")
+            card = page.locator(".card", has=page.get_by_role("heading", name="Herstellink voor een gebruiker"))
+            card.get_by_label("Gebruiker in Authentik").fill("an")
+            card.get_by_role("button", name="Zoeken").click()
+            expect(card.locator("tr", has_text="An Peeters")).to_contain_text("an@example.org", timeout=30_000)
+            assert ("POST", "/users/5") not in rec["calls"], rec["calls"]  # zoeken maakt nog niets
+            card.get_by_role("button", name="Herstellink maken: an").click()
+            expect(card.get_by_label("Herstellink voor an")).to_have_value(once)
+            expect(card.get_by_role("status")).to_contain_text("Werkt één keer")
+            assert ("POST", "/users/5") in rec["calls"], rec["calls"]
+            a11y += a11y_problems(page, "/toegang (herstellink)")
+            if shots:
+                card.screenshot(path=str(shots / "toegang-herstellink.png"))
+            card.get_by_role("button", name="Verbergen").click()
+            expect(card.get_by_label("Herstellink voor an")).to_have_count(0)
+            # Zonder herstelflow in Authentik: geen zoekveld, wel wat er ontbreekt.
+            rec["status"] = {
+                "authentik": True,
+                "error": "Authentik heeft geen herstelflow voor de brand die VaultX gebruikt (authentik.example.org)",
+                "flow": None,
+                "domain": "authentik.example.org",
+            }
+            page.reload()
+            expect(card.locator(".warn-box")).to_contain_text("geen herstelflow", timeout=30_000)
+            expect(card.get_by_label("Gebruiker in Authentik")).to_have_count(0)
+            a11y += a11y_problems(page, "/toegang (herstellink, geen herstelflow)")
+            page.unroute("**/api/v1/authentik-recovery**")
+
             step("Integraties: Authentik-token in VaultX zelf zetten")
             where["url"] = "/instellingen/integraties"
             page.goto(f"{ui}/instellingen/integraties")
