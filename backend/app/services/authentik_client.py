@@ -195,6 +195,51 @@ class AuthentikClient:
     async def user(self, pk: int) -> dict[str, Any]:
         return await self._request("GET", f"/core/users/{int(pk)}/")
 
+    # ------------------------------------------------------------ herstellink (backlog 227)
+
+    async def search_users(self, search: str, limit: int) -> list[dict[str, Any]]:
+        """Actieve gebruikers waarvan gebruikersnaam, naam of e-mailadres ``search`` bevat (één pagina)."""
+        params = {
+            "search": search,
+            "is_active": "true",
+            "include_groups": "false",
+            "include_roles": "false",
+            "ordering": "username",
+            "page_size": limit,
+        }
+        data = await self._request("GET", "/core/users/", params=params)
+        if not isinstance(data, dict) or not isinstance(data.get("results"), list):
+            raise AuthentikError("Onverwacht antwoord van Authentik op /core/users/")
+        return [u for u in data["results"] if isinstance(u, dict)]
+
+    async def current_brand(self) -> dict[str, Any]:
+        """De brand die Authentik kiest op het adres waarmee VaultX hem aanspreekt (met ``flow_recovery``).
+        Oudere versies (vóór 2024.2) noemen dat een tenant."""
+        try:
+            data = await self._request("GET", "/core/brands/current/")
+        except AuthentikError as exc:
+            if exc.status != 404:
+                raise
+            data = await self._request("GET", "/core/tenants/current/")
+        if not isinstance(data, dict):
+            raise AuthentikError("Onverwacht antwoord van Authentik op /core/brands/current/")
+        return data
+
+    async def recovery_link(self, pk: int) -> str:
+        """Een eenmalige herstellink voor een gebruiker (recht ``authentik_core.reset_user_password``).
+        Recente versies: POST; oudere: GET (een POST geeft daar 405). De link zelf nooit loggen."""
+        path = f"/core/users/{int(pk)}/recovery/"
+        try:
+            data = await self._request("POST", path, json={})
+        except AuthentikError as exc:
+            if exc.status != 405:
+                raise
+            data = await self._request("GET", path)
+        link = data.get("link") if isinstance(data, dict) else None
+        if not isinstance(link, str) or not link.startswith(("https://", "http://")) or len(link) > 4000:
+            raise AuthentikError("Authentik gaf geen bruikbare herstellink terug")
+        return link
+
     # ------------------------------------------------------------ tokens (backlog 213)
 
     async def user_tokens(self, intent: str) -> list[dict[str, Any]]:

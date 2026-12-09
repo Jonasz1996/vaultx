@@ -166,6 +166,13 @@ const counts = {
   skipped: (d: Details) => some(d.skipped, "overgeslagen"),
 };
 
+/** Waarom Authentik geen herstellink gaf (backlog 227). */
+const RECOVERY_FAILED: Record<string, string> = {
+  "geen recht": "het token mag dat niet",
+  "geen herstelflow": "geen herstelflow in Authentik",
+  weigert: "Authentik weigerde",
+};
+
 const ACTIONS: Record<string, Phrase> = {
   // Aanmelden bij VaultX
   "auth.login": login,
@@ -502,6 +509,13 @@ const ACTIONS: Record<string, Phrase> = {
   "authentik_mfa.view": "Overzicht tweede factor in Authentik bekijken",
   "authentik_sessions.view": "Sessies in Authentik bekijken",
   "authentik_tokens.view": "Tokens in Authentik die nooit verlopen bekijken",
+  "authentik_recovery.view": "Herstellinks van Authentik bekijken",
+  "authentik.recovery_link": (d) =>
+    sum(
+      "Herstellink van Authentik maken",
+      str(d.gebruiker),
+      str(d.fout) && (RECOVERY_FAILED[str(d.fout) ?? ""] ?? str(d.fout)),
+    ),
   "authentik.session.logout": (d) =>
     sum(
       d.alles === true ? "Alle sessies in Authentik afmelden" : "Sessie in Authentik afmelden",

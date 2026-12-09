@@ -40,7 +40,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 226. [x] (#355) **Links: een collectie delen via een geheime link** (nieuwe plugin, standaard uit), zoals de publieke collecties
      van Linkwarden: een pagina zonder login met titels, adressen, beschrijvingen en tags, met vervaldatum,
      intrekken en een regel in de auditlog. Niet geïndexeerd door zoekmachines.
-227. [ ] **Authentik: herstellink voor een gebruiker** (op *Toegang*, instantiebeheerders): een eenmalige link van
+227. [x] (#356) **Authentik: herstellink voor een gebruiker** (op *Toegang*, instantiebeheerders): een eenmalige link van
      Authentik om wachtwoord of tweede factor opnieuw in te stellen, één keer getoond om te kopiëren, nooit
      bewaard of gelogd. Zonder herstelflow in Authentik zegt de kaart wat er ontbreekt.
 228. [ ] **Authentik: apps zonder tweede factor**: per applicatie in Authentik of de aanmeldflow een tweede factor vraagt;

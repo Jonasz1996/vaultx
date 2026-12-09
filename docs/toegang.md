@@ -65,6 +65,45 @@ Zonder die rechten laat Authentik toestellen stil weg uit de lijst, en zou ieder
 factor lijken. VaultX kijkt daarom eerst na welke lijsten het token mag lezen en toont dan geen lijst,
 maar de rechten die ontbreken. API: `GET /api/v1/authentik-mfa` (enkel instantiebeheerders).
 
+## Herstellink voor een gebruiker
+
+Is iemand zijn wachtwoord of zijn tweede factor kwijt (gsm verloren, nieuw toestel)? Instantiebeheerders
+zien de kaart **Herstellink voor een gebruiker**: zoek de gebruiker (gebruikersnaam, naam of e-mailadres;
+enkel actieve accounts, geen serviceaccounts) en klik **Herstellink maken**. Dat is hetzelfde als *Create
+recovery link* in Authentik zelf: een eenmalige link naar de herstelflow, waar die persoon een nieuw
+wachtwoord of een nieuw toestel instelt.
+
+- **VaultX toont de link één keer**, met *Kopiëren* en *Verbergen*. Hij komt nooit in de database, de
+  auditlog, een log of een melding. Geef hem enkel aan die persoon, via een veilig kanaal: wie de link
+  heeft, stelt het wachtwoord en de tweede factor van dat account in.
+- De link werkt één keer. Hoe lang, bepaalt Authentik (*System* > *Settings* > *Default token
+  duration*). Een nieuwe link voor dezelfde gebruiker vervangt de vorige.
+- De auditlog krijgt een regel `authentik.recovery_link` met voor wie (ook als Authentik weigert, met de
+  reden). Staat ntfy aan, dan meldt VaultX dát er een herstellink gemaakt werd (prioriteit 3, zonder
+  naam), zodat een misbruikt beheerdersaccount opvalt.
+- Spreekt VaultX Authentik aan op een intern adres (*Integraties* > *Authentik-API*), dan bouwt Authentik
+  de link met dat adres. VaultX zet er dan het publieke adres van Authentik voor (*Publieke URL van
+  Authentik*, of het adres van de OIDC-issuer).
+
+**Zonder herstelflow maakt Authentik geen herstellink.** De kaart kijkt dat vooraf na: Authentik kiest de
+brand op het adres waarmee VaultX het aanspreekt, en heeft die brand geen herstelflow, dan zegt de kaart
+dat in plaats van het zoekveld. Importeer in Authentik een herstelflow (bv. het voorbeeld *Recovery with
+email verification*, of een eigen flow met een wachtwoord- en een MFA-stap; de e-mailstap is niet nodig
+voor een link die je zelf doorgeeft) en kies hem bij *System* > *Brands* > de brand > *Default flows* >
+*Recovery flow*.
+
+Rechten van het VaultX-serviceaccount (een token van een beheerder mag alles):
+
+```
+authentik_core.view_user
+authentik_core.reset_user_password
+```
+
+Zonder die rechten zegt de kaart welk recht ontbreekt. API: `GET /api/v1/authentik-recovery` (is er een
+herstelflow?), `GET /api/v1/authentik-recovery/users?search=` en `POST
+/api/v1/authentik-recovery/users/{pk}` (geeft `username` en `link`, enkel in dat antwoord; enkel
+instantiebeheerders).
+
 ## Wie is aangemeld in Authentik?
 
 Instantiebeheerders zien ook de kaart **Sessies in Authentik**: per gebruiker de sessies die Authentik
