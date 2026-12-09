@@ -43,7 +43,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
      seconden*. Zo weet je in ClusterForge hoe lang de eerste node na een update bezig is.
 217. [ ] **Tests: Bitwarden-CLI na een sleutelrotatie** (CI): na een rotatie in de webkluis is de CLI afgemeld, en na
      opnieuw aanmelden ontsleutelt ze alle items, mappen en bijlagen met de nieuwe sleutel.
-218. [ ] **Tests: 5000 notities en 5000 links**: zoals 208, een tijds- en groottegrens voor de lijst en sync van Notities
+218. [x] **Tests: 5000 notities en 5000 links** (#347): zoals 208, een tijds- en groottegrens voor de lijst en sync van Notities
      en voor de lijst en het zoeken (ook full-text) in Links.
 219. [ ] **Docs: wat ziet de server?** (`docs/wat-ziet-de-server.md`): per onderdeel wat end-to-end versleuteld is
      (kluis, notities, Configs-kluis, Sends), wat VaultX wel leest (Links en bewaarde pagina's, auditlog, apps,

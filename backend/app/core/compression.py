@@ -1,8 +1,10 @@
-"""Gzip voor de grote JSON-antwoorden aan de Bitwarden-clients (sync en itemlijsten).
+"""Gzip voor de grote JSON-antwoorden aan de Bitwarden-clients (sync en itemlijsten) en de lijst van
+notities (webinterface en VaultX Sync voor Obsidian, backlog 218: 5000 notities zijn zo'n 13 MB).
 
 Een volle kluis is snel een paar megabyte JSON; de clients sturen `Accept-Encoding: gzip` mee.
-Enkel deze paden: geen BREACH-achtige risico's op pagina's die invoer van buitenaf weerspiegelen,
-en geen dubbel werk op bijlagen (die zijn versleuteld en dus niet te comprimeren).
+Enkel deze paden: geen BREACH-achtige risico's op pagina's die invoer van buitenaf weerspiegelen (de
+notities zijn end-to-end versleuteld), en geen dubbel werk op bijlagen (die zijn versleuteld en dus
+niet te comprimeren).
 """
 
 from __future__ import annotations
@@ -11,6 +13,7 @@ from starlette.middleware.gzip import GZipMiddleware
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 GZIP_PATHS = ("/api/sync", "/api/ciphers", "/api/v1/me/vault/emergency/")
+GZIP_EXACT = ("/api/sync", "/api/v1/me/notes")  # enkel de lijst zelf, niet de bijlagen eronder
 
 
 class VaultGZipMiddleware:
@@ -20,7 +23,7 @@ class VaultGZipMiddleware:
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         path = scope.get("path", "") if scope["type"] == "http" else ""
-        if path == "/api/sync" or (path.startswith(GZIP_PATHS) and "/attachment" not in path):
+        if path in GZIP_EXACT or (path.startswith(GZIP_PATHS) and "/attachment" not in path):
             await self.gzip(scope, receive, send)
         else:
             await self.app(scope, receive, send)
