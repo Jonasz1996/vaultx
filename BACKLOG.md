@@ -29,7 +29,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 212. [x] **Authentik: actieve sessies bekijken en afmelden** (#340) (op *Toegang*, instantiebeheerders): per gebruiker de
      sessies in Authentik (laatst gebruikt, IP-adres, browser, vervalt), met *Afmelden* per sessie of alles van
      die gebruiker. In de auditlog; mist het token het recht, dan zegt VaultX welk.
-213. [ ] **Authentik: tokens die nooit verlopen** (op *Toegang*, alleen lezen): API-tokens en app-wachtwoorden zonder
+213. [x] **Authentik: tokens die nooit verlopen** (#342) (op *Toegang*, alleen lezen): API-tokens en app-wachtwoorden zonder
      vervaldatum of met een vervaldatum ver weg, met de eigenaar en een link naar Authentik. Tokens die Authentik
      zelf beheert (outposts) staan er niet in.
 214. [ ] **Systeemstatus: Authentik-outposts gezond en bijgewerkt**: een controle `outposts` die per outpost (proxy en

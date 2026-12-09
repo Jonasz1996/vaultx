@@ -235,6 +235,33 @@ export interface SessionsEnded {
   ended: number;
 }
 
+// Backlog 213: tokens in Authentik die nooit verlopen (Toegang, enkel lezen).
+export interface AuthentikToken {
+  identifier: string;
+  description: string;
+  intent: "api" | "app_password";
+  kind: string;
+  owner: { pk: number | null; username: string; name: string; is_active: boolean };
+  own: boolean;
+  never: boolean;
+  expires: string | null;
+  days_left: number | null;
+  link: string | null;
+}
+
+export interface AuthentikTokens {
+  authentik: boolean;
+  error: string | null;
+  missing_rights: string[];
+  hint: string | null;
+  items: AuthentikToken[];
+  checked: number;
+  never: number;
+  far: number;
+  far_days: number;
+  truncated: boolean;
+}
+
 // Backlog 201: opruimlijst voor Authentik op SSO-migratie.
 export interface CleanupReason {
   code: "host_weg" | "geen_aanmelding" | "zonder_app";

@@ -473,6 +473,7 @@ const ACTIONS: Record<string, Phrase> = {
   "authentik_events.view": "Authentik-gebeurtenissen bekijken",
   "authentik_mfa.view": "Overzicht tweede factor in Authentik bekijken",
   "authentik_sessions.view": "Sessies in Authentik bekijken",
+  "authentik_tokens.view": "Tokens in Authentik die nooit verlopen bekijken",
   "authentik.session.logout": (d) =>
     sum(
       d.alles === true ? "Alle sessies in Authentik afmelden" : "Sessie in Authentik afmelden",
