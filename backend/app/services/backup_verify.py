@@ -7,8 +7,10 @@ Een dump die niet terug te zetten is, is geen back-up. Deze controle:
    (`vaultx_verify_<tijd>`, achteraf weer verwijderd) of in een bestaande database waarvan de naam
    met `vaultx_verify` begint (`--into`), nooit in de echte database;
 3. controleert het schema tegenover deze code, telt gebruikers, kluizen, items, notities en links,
-   kijkt of alle kluisitems er versleuteld uitzien en of de huidige ``VAULTX_SECRET_KEY`` de
-   geheimen in de dump kan openen (anders is de dump zonder de bijhorende .env niet bruikbaar);
+   kijkt of alles wat end-to-end versleuteld hoort er versleuteld uitziet (kluis, notities,
+   Configs-kluis, Sends, VaultX-profiel, noodtoegang, gedeelde kluizen, ontgrendelen met Authentik,
+   bestanden) en of de huidige ``VAULTX_SECRET_KEY`` de geheimen in de dump kan openen (anders is
+   de dump zonder de bijhorende .env niet bruikbaar);
 4. met ``--upgrade`` voert hij ook de migraties van deze code uit op de teruggezette data: zo weet
    je vóór een update dat die op je echte data werkt.
 
@@ -38,8 +40,42 @@ from app.services.doctor import BACKEND_DIR, FAIL, INFO, OK, WARN, Finding, know
 
 PREFIX = "vaultx_verify"
 DEFAULT_MAX_AGE_HOURS = 48
-# Ook items in de prullenbak en versies: alles wat de server bewaart moet versleuteld zijn.
+# Ook items in de prullenbak en versies: alles wat de server bewaart moet versleuteld zijn. Een
+# EncString begint met zijn type ("2." AES-CBC-HMAC, "4." RSA, "7." COSE, ...).
 ENC_STRING = r"^[0-9]+\."
+
+# Backlog 222: wat end-to-end versleuteld hoort, per onderdeel: (label, tabel, verplichte kolommen,
+# andere kolommen). Een verplichte waarde moet er zijn (de naam van een kluisitem, ook in de prullenbak,
+# en de user key van een kluis). Een andere lege of ontbrekende waarde telt niet (een Send zonder
+# notities, een vraag om in te loggen met een apparaat zonder antwoord); elke gezette waarde moet een
+# EncString zijn. Vaste tekst uit de code, geen invoer: veilig in de query.
+_LOGIN = ("data->>'notes'", "data#>>'{login,username}'", "data#>>'{login,password}'", "data#>>'{login,totp}'")
+E2E_TEXT: tuple[tuple[str, str, tuple[str, ...], tuple[str, ...]], ...] = (
+    ("kluisitems", "vault_ciphers", ("data->>'name'",), _LOGIN),
+    ("versies van kluisitems", "vault_cipher_versions", (), ("data->>'name'", *_LOGIN)),
+    ("sleutels van kluizen", "vault_accounts", ("user_key",), ("private_key",)),
+    ("mappen", "vault_folders", (), ("name",)),
+    ("bijlagen", "vault_attachments", (), ("file_name", "key")),
+    ("notities", "vault_notes", (), ("content",)),
+    ("versies van notities", "vault_note_versions", (), ("content",)),
+    ("bijlagen van notities", "vault_note_files", (), ("name",)),
+    ("Configs-kluis", "vault_config_files", (), ("content",)),
+    ("versies in de Configs-kluis", "vault_config_versions", (), ("content",)),
+    ("Sends", "vault_sends", (), ("name", "key", "text", "notes", "file_name")),
+    ("VaultX-profiel", "browser_profile_versions", (), ("data",)),
+    ("noodtoegang", "vault_emergency_access", (), ("key_encrypted",)),
+    ("organisatiesleutels", "vault_org_keys", (), ("key",)),
+    ("collecties", "vault_collections", (), ("name",)),
+    ("ontgrendelen met Authentik", "vault_device_unlock", (), ("blob",)),
+    ("inloggen met apparaat", "vault_auth_requests", (), ("key",)),
+)
+# Versleutelde bestanden (EncArrayBuffer): de eerste byte is het type (0 tot 7; Bitwarden gebruikt 2).
+# Een pdf, afbeelding, zip of tekst begint met een hogere byte. Enkel die ene byte wordt gelezen.
+E2E_FILES: tuple[tuple[str, str, str], ...] = (
+    ("bijlagen (inhoud)", "vault_attachments", "data"),
+    ("bijlagen van notities (inhoud)", "vault_note_files", "data"),
+    ("Send-bestanden", "vault_sends", "file_data"),
+)
 
 COUNTS = [
     ("gebruikers", "SELECT count(*) FROM users"),
@@ -201,48 +237,110 @@ class BackupVerifier:
         users = conn.execute("SELECT count(*) FROM users").fetchone()[0] if counts else 0
         if counts and users == 0:
             self._add("inhoud", FAIL, "Geen enkele gebruiker in de dump")
+        self._check_encryption(conn)
+
+    def _count(self, conn: psycopg.Connection, query: str, params: tuple = ()) -> int | None:
+        """Aantal, of None als de tabel of kolom (nog) niet bestaat in een oudere dump."""
         try:
-            bad = conn.execute(
-                "SELECT (SELECT count(*) FROM vault_ciphers WHERE coalesce(data->>'name', '') !~ %s)"
-                " + (SELECT count(*) FROM vault_accounts WHERE user_key !~ %s)",
-                (ENC_STRING, ENC_STRING),
-            ).fetchone()[0]
-        except psycopg.errors.UndefinedTable:
+            return conn.execute(query, params).fetchone()[0]  # type: ignore[index]
+        except (psycopg.errors.UndefinedTable, psycopg.errors.UndefinedColumn):
             conn.rollback()
-            return
-        if bad:
-            self._add("versleuteling", FAIL, f"{bad} kluisitem(s) of sleutel(s) zien er niet versleuteld uit")
+            return None
+
+    def _check_encryption(self, conn: psycopg.Connection) -> None:
+        """Backlog 222: alles wat end-to-end versleuteld hoort, ziet er versleuteld uit. Telt rijen per
+        onderdeel; toont nooit een waarde. Een tabel die een oudere dump nog niet heeft, slaat hij over."""
+        bad: dict[str, int] = {}
+        for label, table, required, optional in E2E_TEXT:
+            conds = [f"coalesce({c}, '') !~ %s" for c in required]
+            conds += [f"(coalesce({c}, '') <> '' AND ({c}) !~ %s)" for c in optional]
+            query = f"SELECT count(*) FROM {table} WHERE " + " OR ".join(conds)  # noqa: S608
+            n = self._count(conn, query, (ENC_STRING,) * len(conds))
+            if n is None and table == "vault_ciphers":
+                return  # geen kluis in de dump: niets na te kijken (de controle inhoud meldt het al)
+            if n is not None:
+                bad[label] = n
+        for label, table, column in E2E_FILES:
+            first = f"get_byte(substring({column} from 1 for 1), 0)"
+            query = f"SELECT count(*) FROM {table} WHERE octet_length({column}) > 0 AND {first} > 7"  # noqa: S608
+            n = self._count(conn, query)
+            if n is not None:
+                bad[label] = n
+        problems = [f"{label}: {n}" for label, n in bad.items() if n]
+        if problems:
+            self._add(
+                "versleuteling",
+                FAIL,
+                "Ziet er niet versleuteld uit (aantal rijen): " + "; ".join(problems) + ". Een client of "
+                "script schreef daar iets zonder EncString; bekijk wie die onderdelen het laatst wijzigde.",
+            )
         else:
-            self._add("versleuteling", OK, "Alle kluisitems en sleutels zijn versleuteld (EncString)")
+            self._add(
+                "versleuteling",
+                OK,
+                f"Alles wat end-to-end versleuteld hoort, is versleuteld ({len(bad)} onderdelen: kluis, "
+                "notities, Configs-kluis, Sends, VaultX-profiel, noodtoegang, gedeelde kluizen, ontgrendelen "
+                "met Authentik en bestanden)",
+            )
 
     def _check_secret_key(self, conn: psycopg.Connection) -> None:
-        try:
-            rows = conn.execute("SELECT id, secret_ciphertext FROM npm_connections").fetchall()
-        except psycopg.errors.UndefinedTable:
-            conn.rollback()
-            rows = []
-        if not rows:
-            self._add("geheime sleutel", INFO, "Geen NPM-koppelingen om VAULTX_SECRET_KEY mee te toetsen")
-            return
-        if not self.secret_key:
-            self._add("geheime sleutel", WARN, "VAULTX_SECRET_KEY niet gezet: niet te controleren")
-            return
+        """Gaat wat VaultX met VAULTX_SECRET_KEY versleutelde open (dezelfde soorten als de doctor-controle
+        geheime-sleutel, backlog 221)? Niets = de dump hoort bij een andere sleutel (FOUT); een deel = die
+        waarden gaan ook op de server niet open (LET OP, zie doctor). Toont nooit een waarde."""
+        from sqlalchemy.dialects import postgresql
+
+        from app.services.secret_check import KINDS
+
+        total = 0
+        unreadable: list[str] = []
         failed = 0
-        for conn_id, ciphertext in rows:
+        for kind in KINDS:
+            query = kind.query().compile(dialect=postgresql.dialect(), compile_kwargs={"literal_binds": True})
             try:
-                open_secret(self.secret_key, ciphertext, f"npm:{conn_id}")
-            except Exception:  # noqa: BLE001 - InvalidTag: andere sleutel
-                failed += 1
-        if failed:
+                rows = conn.execute(str(query)).fetchall()
+            except (psycopg.errors.UndefinedTable, psycopg.errors.UndefinedColumn):
+                conn.rollback()
+                continue
+            if not rows or not self.secret_key:
+                total += len(rows)
+                continue
+            bad = 0
+            for key, sealed in rows:
+                try:
+                    open_secret(self.secret_key, bytes(sealed), kind.context(key))
+                except Exception:  # noqa: BLE001 - SealedSecretError: andere sleutel
+                    bad += 1
+            total += len(rows)
+            failed += bad
+            if bad:
+                unreadable.append(f"{kind.label}: {bad} van {len(rows)}")
+        if not total:
+            self._add(
+                "geheime sleutel",
+                INFO,
+                "Geen versleutelde geheimen in de dump om VAULTX_SECRET_KEY mee te toetsen",
+            )
+        elif not self.secret_key:
+            self._add("geheime sleutel", WARN, "VAULTX_SECRET_KEY niet gezet: niet te controleren")
+        elif failed == total:
             self._add(
                 "geheime sleutel",
                 FAIL,
-                f"{failed} van {len(rows)} NPM-wachtwoord(en) niet te openen met de huidige "
-                "VAULTX_SECRET_KEY. "
+                f"Geen van de {total} geheimen in de dump gaat open met de huidige VAULTX_SECRET_KEY. "
                 "Bewaar de .env van dezelfde nacht naast de dump (backup.sh doet dat).",
             )
+        elif failed:
+            self._add(
+                "geheime sleutel",
+                WARN,
+                f"{failed} van {total} geheimen gaan niet open met de huidige VAULTX_SECRET_KEY "
+                f"({'; '.join(unreadable)}); de rest wel. Die gaan dan ook op de server niet open: zie "
+                "doctor --only geheime-sleutel en docs/backup.md.",
+            )
         else:
-            self._add("geheime sleutel", OK, "De huidige VAULTX_SECRET_KEY opent de geheimen in de dump")
+            self._add(
+                "geheime sleutel", OK, f"De huidige VAULTX_SECRET_KEY opent alle {total} geheimen in de dump"
+            )
 
     def _upgrade(self, name: str) -> None:
         url = self.admin.set(database=name).render_as_string(hide_password=False)
