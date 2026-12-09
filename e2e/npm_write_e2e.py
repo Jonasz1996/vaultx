@@ -312,22 +312,24 @@ def main() -> None:
             change = protect(name)
             assert change["status"] == "applied", change
             assert change["probe_after"]["status"] == 302, change
-        r = visit(args.proxy, args.http_port, f"app{SUFFIX}")
+        # nginx in NPM herlaadt asynchroon: na drie wijzigingen kort na elkaar kan een oude
+        # worker nog even een verbinding aannemen (CI zag dat eens op /api/x), dus wachten op 302.
+        r = visit(args.proxy, args.http_port, f"app{SUFFIX}", want=302)
         assert r.status_code == 302 and "/outpost.goauthentik.io/start" in r.headers["location"], (
             r.status_code
         )
-        r = visit(args.proxy, args.https_port, f"secure{SUFFIX}", https=True)
+        r = visit(args.proxy, args.https_port, f"secure{SUFFIX}", https=True, want=302)
         assert r.status_code == 302 and "/outpost.goauthentik.io/start" in r.headers["location"], (
             r.status_code
         )
-        r = visit(args.proxy, args.http_port, f"multi{SUFFIX}", path="/api/x")
+        r = visit(args.proxy, args.http_port, f"multi{SUFFIX}", path="/api/x", want=302)
         assert r.status_code == 302, f"custom location /api niet beschermd: {r.status_code}"
         step("Met Authentik-sessie: de app krijgt de identiteit van de outpost")
         for domain, https, p in (
             (f"app{SUFFIX}", False, args.http_port),
             (f"secure{SUFFIX}", True, args.https_port),
         ):
-            r = visit(args.proxy, p, domain, https=https, cookie=True)
+            r = visit(args.proxy, p, domain, https=https, cookie=True, want=200)
             assert r.status_code == 200 and r.json()["user"] == "jonas", (r.status_code, r.text)
         catalog = admin.get("/api/v1/catalog", params={"organization_id": org_id}).json()
         app = next(a for a in catalog if a["url"] == f"http://app{SUFFIX}")
