@@ -12,6 +12,8 @@ from app.schemas.links import (
     CollectionOut,
     CollectionUpdate,
     ImportResult,
+    LinkBulk,
+    LinkBulkResult,
     LinkImportIn,
     LinkIn,
     LinkOut,
@@ -142,6 +144,17 @@ async def import_links(body: LinkImportIn, p: CurrentPrincipal, db: DbSession) -
     # Een bestand van tientallen MB parsen mag de andere verzoeken niet ophouden.
     data = await run_in_threadpool(parse_upload, body.format, body.data)
     return await LinkImporter(db).apply(p.user.id, p.actor, data)
+
+
+@router.post(
+    "/bulk",
+    response_model=LinkBulkResult,
+    summary="Meerdere links tegelijk verplaatsen, taggen, vastpinnen of verwijderen",
+)
+async def bulk_links(body: LinkBulk, p: CurrentPrincipal, db: DbSession) -> LinkBulkResult:
+    """Backlog 210 (Links > Selecteren). Alles of niets: is één link niet (meer) van jou, dan 404 en
+    verandert er niets. Eén regel in de auditlog (`links.bulk`), bij verwijderen met de hosts."""
+    return LinkBulkResult(changed=await LinksService(db).bulk(p, body))
 
 
 @router.get("/export", summary="Alle links en collecties als JSON")

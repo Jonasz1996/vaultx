@@ -1,7 +1,7 @@
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, Select, Text, cast, func, literal, literal_column, or_, select
+from sqlalchemy import ColumnElement, Select, Text, cast, delete, func, literal, literal_column, or_, select
 from sqlalchemy.dialects.postgresql import TSQUERY
 from sqlalchemy.orm import undefer
 
@@ -125,6 +125,22 @@ class LinkRepository(Repository[Link]):
 
     async def owned(self, user_id: UUID, link_id: UUID) -> Link | None:
         return await self.db.scalar(select(Link).where(Link.id == link_id, Link.user_id == user_id))
+
+    async def owned_many(self, user_id: UUID, ids: list[UUID]) -> list[Link]:
+        """De links met die id's die van deze gebruiker zijn (backlog 210), met tags en archieven
+        (zonder inhoud: die en de tekst van de pagina laden pas als iemand ze vraagt)."""
+        if not ids:
+            return []
+        stmt = select(Link).where(Link.user_id == user_id, Link.id.in_(ids))
+        return list((await self.db.scalars(stmt)).all())
+
+    async def delete_many(self, user_id: UUID, ids: list[UUID]) -> int:
+        """In één statement; archieven, tags en wachtende kopieën gaan mee via ON DELETE CASCADE."""
+        if not ids:
+            return 0
+        stmt = delete(Link).where(Link.user_id == user_id, Link.id.in_(ids))
+        result = await self.db.execute(stmt.execution_options(synchronize_session=False))
+        return int(result.rowcount or 0)
 
     async def quick(self, user_id: UUID, limit: int) -> tuple[list[dict[str, Any]], bool]:
         """Id, titel, adres, collectie, vastgepind en tags van de nieuwste ``limit`` links, voor de

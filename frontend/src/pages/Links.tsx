@@ -17,9 +17,11 @@ import type {
 import { Badge, Empty, ErrorBox, Loading, Modal } from "../components/ui";
 import { formatDate } from "../format";
 import { ArchiveSettings, CopyActions, SaveCopyChip } from "../links/archive";
+import { LinkBulkBar } from "../links/bulk";
 import { FeedManager } from "../links/feeds";
 import { LinkSwitcher } from "../links/linkSwitcher";
 import { openableUrl, recentLinks } from "../links/quickOpen";
+import { toggleSelection } from "../links/selection";
 import { LinkSnippet } from "../links/snippet";
 
 const LIMIT = 50;
@@ -112,6 +114,14 @@ export function LinksPage() {
   const [managingArchive, setManagingArchive] = useState(false);
   const [reading, setReading] = useState<LinkItem | null>(null);
   const [shot, setShot] = useState<LinkItem | null>(null);
+  // Selecteren (backlog 210): aanvinken, met Shift een reeks; een ander filter begint opnieuw.
+  const [picking, setPicking] = useState(false);
+  const [picked, setPicked] = useState<Set<string>>(() => new Set());
+  const anchor = useRef<string | null>(null);
+  useEffect(() => {
+    setPicked(new Set());
+    anchor.current = null;
+  }, [view, tag, q, sort]);
   // Snelkiezer (Ctrl+O, backlog 170): de compacte lijst pas ophalen als hij opengaat.
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [recent, setRecent] = useState<string[]>(() => recentLinks.load());
@@ -186,6 +196,7 @@ export function LinksPage() {
   const tree = useMemo(() => flatten(cols), [cols]);
   const colById = useMemo(() => new Map(cols.map((c) => [c.id, c])), [cols]);
   const items = feed.data?.pages.flatMap((p) => p.items) ?? [];
+  const order = items.map((l) => l.id);
   const total = feed.data?.pages[0]?.total ?? 0;
   const current = colById.get(view);
 
@@ -346,6 +357,17 @@ export function LinksPage() {
                 Collectie bewerken
               </button>
             )}
+            <button
+              className={picking ? "btn btn-primary" : "btn"}
+              aria-pressed={picking}
+              onClick={() => {
+                setPicking(!picking);
+                setPicked(new Set());
+                anchor.current = null;
+              }}
+            >
+              Selecteren
+            </button>
             <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Sorteren">
               <option value="newest">Nieuwste eerst</option>
               <option value="oldest">Oudste eerst</option>
@@ -354,6 +376,21 @@ export function LinksPage() {
             </select>
           </div>
         </header>
+        {picking && (
+          <LinkBulkBar
+            picked={items.filter((l) => picked.has(l.id)).map((l) => l.id)}
+            loaded={items.length}
+            total={total}
+            tree={tree}
+            tags={tags.data ?? []}
+            onPickAll={(all) => setPicked(new Set(all ? items.map((l) => l.id) : []))}
+            onDone={() => {
+              setPicked(new Set());
+              anchor.current = null;
+              refresh();
+            }}
+          />
+        )}
         <ErrorBox error={feed.error ?? update.error ?? remove.error} />
         {feed.isLoading ? (
           <Loading />
@@ -371,7 +408,20 @@ export function LinksPage() {
                 const col = l.collection_id ? colById.get(l.collection_id) : undefined;
                 const kinds = l.archives.map((a) => a.kind).filter((k) => k !== "preview");
                 return (
-                  <li key={l.id} className="link-row">
+                  <li key={l.id} className={picking ? "link-row picking" : "link-row"}>
+                    {picking && (
+                      <input
+                        type="checkbox"
+                        className="link-pick"
+                        aria-label={`${l.name || l.url} selecteren`}
+                        checked={picked.has(l.id)}
+                        onChange={(e) => {
+                          const shift = "shiftKey" in e.nativeEvent && (e.nativeEvent as MouseEvent).shiftKey;
+                          setPicked(toggleSelection(order, picked, l.id, anchor.current, shift));
+                          anchor.current = l.id;
+                        }}
+                      />
+                    )}
                     <img
                       className="link-icon"
                       src={`/icons/${hostOf(l.url)}/icon.png`}

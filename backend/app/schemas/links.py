@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field, StringConstraints, field_validator
+from pydantic import BaseModel, Field, StringConstraints, field_validator, model_validator
 
 from app.schemas.common import ORMModel
 
@@ -107,6 +107,38 @@ class LinkUpdate(BaseModel):
     @classmethod
     def _tags(cls, v: list[str] | None) -> list[str] | None:
         return None if v is None else _clean_tags(v)
+
+
+# Backlog 210: zoveel links hoogstens in één bulkactie (de webinterface laadt er 50 per keer).
+MAX_BULK = 1000
+LinkBulkAction = Literal["move", "tag", "untag", "pin", "unpin", "delete"]
+
+
+class LinkBulk(BaseModel):
+    """Meerdere links tegelijk (backlog 210): verplaatsen, tags toevoegen of weghalen, vastpinnen of
+    losmaken, verwijderen. Alles of niets: is één link niet (meer) van jou, dan verandert er niets."""
+
+    ids: list[UUID] = Field(min_length=1, max_length=MAX_BULK)
+    action: LinkBulkAction
+    collection_id: UUID | None = Field(None, description="Bij move: de collectie; leeg = zonder collectie")
+    tags: list[str] = Field(default_factory=list, max_length=MAX_TAGS, description="Bij tag en untag")
+
+    @field_validator("tags")
+    @classmethod
+    def _tags(cls, v: list[str]) -> list[str]:
+        return _clean_tags(v)
+
+    @model_validator(mode="after")
+    def _needs_tags(self) -> "LinkBulk":
+        if self.action in ("tag", "untag") and not self.tags:
+            raise ValueError("Geef minstens één tag")
+        return self
+
+
+class LinkBulkResult(BaseModel):
+    changed: int = Field(
+        description="Hoeveel links echt veranderden (al in die collectie of met die tag telt niet)"
+    )
 
 
 class ArchiveOut(ORMModel):
