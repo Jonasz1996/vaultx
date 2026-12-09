@@ -129,6 +129,9 @@ class LinkOut(ORMModel):
     created_at: datetime
     updated_at: datetime
     imported_at: datetime | None
+    # Plugin links-archief (backlog 205): de leesbare kopie wacht nog, of bewaren lukte niet (met de fout).
+    archive_status: Literal["wachtrij", "mislukt"] | None = None
+    archive_error: str | None = None
 
     @field_validator("tags", mode="before")
     @classmethod
@@ -222,3 +225,21 @@ class FeedOut(ORMModel):
 class FeedCreated(BaseModel):
     feed: FeedOut
     added: int
+
+
+class ArchiveSettingsIn(BaseModel):
+    """Leesbare kopie (backlog 205): nieuwe links automatisch bewaren? uit, zelf (links die je zelf
+    toevoegt) of alles (ook links uit RSS-feeds)."""
+
+    auto: Literal["uit", "zelf", "alles"]
+
+
+class ArchiveSettingsOut(BaseModel):
+    auto: Literal["uit", "zelf", "alles"]
+    # Links die nog bewaard worden, en links waarbij het niet lukte.
+    wachtrij: int
+    mislukt: int
+
+
+class ArchiveRetried(BaseModel):
+    aantal: int

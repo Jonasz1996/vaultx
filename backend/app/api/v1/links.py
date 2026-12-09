@@ -6,6 +6,7 @@ from fastapi import APIRouter, Query, Response, status
 from starlette.concurrency import run_in_threadpool
 
 from app.api.deps import CurrentPrincipal, DbSession
+from app.models import Link
 from app.schemas.links import (
     CollectionIn,
     CollectionOut,
@@ -22,6 +23,7 @@ from app.schemas.links import (
     TagOut,
     TagRename,
 )
+from app.services import link_archive
 from app.services.link_import import LinkImporter, parse_upload
 from app.services.links import LinksService
 
@@ -46,6 +48,20 @@ PAGE_CSP = (
     "sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline' data:; "
     "font-src data:; media-src data:"
 )
+
+
+async def _links_out(db: DbSession, links: list[Link]) -> list[LinkOut]:
+    """Links naar de API, met de stand van een leesbare kopie die nog wacht of mislukte (plugin
+    links-archief; één query voor de hele lijst, niets als de plugin uit staat)."""
+    states = await link_archive.states(db, [link.id for link in links])
+    out = []
+    for link in links:
+        item = LinkOut.model_validate(link)
+        if link.id in states:
+            status_, error = states[link.id]
+            item = item.model_copy(update={"archive_status": status_, "archive_error": error})
+        out.append(item)
+    return out
 
 
 def _collection_out(c, counts) -> CollectionOut:
@@ -166,22 +182,22 @@ async def list_links(
         limit=limit,
         offset=offset,
     )
-    return LinkPage(items=[LinkOut.model_validate(i) for i in items], total=total, limit=limit, offset=offset)
+    return LinkPage(items=await _links_out(db, items), total=total, limit=limit, offset=offset)
 
 
 @router.post("", response_model=LinkOut, status_code=status.HTTP_201_CREATED, summary="Link opslaan")
 async def create_link(body: LinkIn, p: CurrentPrincipal, db: DbSession) -> LinkOut:
-    return LinkOut.model_validate(await LinksService(db).create(p, body))
+    return (await _links_out(db, [await LinksService(db).create(p, body)]))[0]
 
 
 @router.get("/{link_id}", response_model=LinkOut, summary="Eén link")
 async def get_link(link_id: UUID, p: CurrentPrincipal, db: DbSession) -> LinkOut:
-    return LinkOut.model_validate(await LinksService(db).get(p, link_id))
+    return (await _links_out(db, [await LinksService(db).get(p, link_id)]))[0]
 
 
 @router.patch("/{link_id}", response_model=LinkOut, summary="Link wijzigen")
 async def update_link(link_id: UUID, body: LinkUpdate, p: CurrentPrincipal, db: DbSession) -> LinkOut:
-    return LinkOut.model_validate(await LinksService(db).update(p, link_id, body))
+    return (await _links_out(db, [await LinksService(db).update(p, link_id, body)]))[0]
 
 
 @router.delete("/{link_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Link verwijderen")

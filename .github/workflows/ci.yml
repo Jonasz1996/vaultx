@@ -605,7 +605,7 @@ jobs:
           path: |
             obsidian-plugin/main.js
             obsidian-plugin/manifest.json
-      - name: Links in Chromium (Linkwarden-import, collecties, zoeken, archieven)
+      - name: Links in Chromium (Linkwarden-import, collecties, zoeken, archieven, RSS, leesbare kopie)
         if: matrix.group == 'notities'
         env:
           VAULTX_DATABASE_URL: postgresql+psycopg://vaultx:vaultx@localhost:5432/vaultx_e2e

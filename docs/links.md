@@ -16,7 +16,8 @@ Dit is het eerste deel. Wat er nog komt staat onderaan.
   Een ster pint een link vast; "Vastgepind" toont ze allemaal.
 - **Tags**: klik een tag om te filteren. Onder "Tags > beheren" hernoem je of verwijder
   je een tag; hernoemen naar een bestaande naam voegt beide samen.
-- **Zoeken** in titel, URL, beschrijving, tags en de tekst van gearchiveerde pagina's.
+- **Zoeken** in titel, URL, beschrijving, tags en de tekst van gearchiveerde pagina's (ook een
+  leesbare kopie die VaultX zelf bewaarde).
   Meerdere woorden moeten allemaal voorkomen. Sorteren op datum of naam.
 - **Snelkiezer (Ctrl+O, ⌘O op Mac)**, zoals in Notities, de Configs-kluis en de webkluis: typ een
   stuk van de titel (letters in volgorde volstaan), het adres of een tag en druk Enter; de link gaat
@@ -65,6 +66,44 @@ VaultX (geen XML-bommen), en HTML uit een feed wordt platte tekst (geen scripts)
 soms een persoonlijke sleutel: de auditlog (`links.feed.*`) en de serverlog tonen enkel de host.
 
 Met meerdere nodes haalt telkens één node een feed op (een atomaire claim in de database).
+
+## Leesbare kopie bewaren (plugin `links-archief`)
+
+Zoals in Linkwarden bewaar je van een link een **leesbare kopie**: de tekst van de pagina zonder
+menu's, reclame, scripts of afbeeldingen. Je leest ze in VaultX, ook als de site verdwenen of
+veranderd is, en het zoekveld van Links vindt ook woorden uit die tekst. De plugin staat **standaard
+uit**: aan betekent dat VaultX die pagina's zelf ophaalt (*Instellingen > Plugins* > *Leesbare kopie in
+Links*).
+
+- Bij een link zonder kopie staat de knop **Kopie bewaren**. VaultX haalt de pagina meteen op; daarna
+  staat er **Leesbaar** bij de link. Had de link nog geen titel, dan krijgt hij die van de pagina.
+- In de leesbare versie zie je wanneer ze bewaard is, en kan je **Opnieuw bewaren** (de pagina
+  veranderde) of de **Kopie verwijderen** (de tekst om in te zoeken gaat dan ook weg). Een kopie uit
+  een Linkwarden-import vervang je zo ook.
+- Onderaan de zijbalk, **Leesbare kopieën**: nieuwe links automatisch bewaren? *Nee* (standaard),
+  *Links die ik zelf toevoeg* (in Links of via de API) of *Ook links uit RSS-feeds*. Een import (Linkwarden, bladwijzers) bewaart niets vanzelf. Die links bewaart VaultX op
+  de achtergrond, hoogstens 20 per minuut; tot dan staat er *Wordt bewaard…* bij. Lukt het niet, dan
+  nog eens na 10 minuten en na een uur; daarna staat de reden bij de link (*Opnieuw bewaren*) en kan
+  je onder Leesbare kopieën alle mislukte **opnieuw proberen**.
+
+Wat blijft: koppen, alinea's, lijsten, citaten, code, tabellen, definities, figuurbijschriften en
+links (absoluut, enkel http, https en mailto). Wat wegvalt: scripts, stijlen, formulieren, knoppen,
+iframes, video, afbeeldingen, navigatie, zijbalken, voetteksten, reacties en deelknoppen, en alle
+attributen behalve het adres van een link. VaultX zoekt het artikel zoals de leesweergave van
+Firefox (Readability, die Linkwarden ook gebruikt): elke alinea geeft punten aan het blok waarin ze
+staat, een blok met veel links verliest punten, en het blok met de meeste punten is het artikel. De
+kopie heeft hetzelfde formaat als die uit Linkwarden en de webinterface saneert ze bij het tonen nog
+eens. Een pagina die haar inhoud enkel met JavaScript laadt, heeft geen leesbare tekst: dat zegt
+VaultX dan. Een pdf of afbeelding bewaart VaultX niet (enkel HTML en tekst).
+
+Veiligheid: dezelfde beveiligde fetch als de RSS-feeds en de websitepictogrammen. Enkel publieke
+adressen of je eigen apps uit NPM en de catalogus; een **beheerder** mag ook een pagina op het LAN
+bewaren. Stuurt een eigen app door naar een andere host (de aanmeldpagina van Authentik), dan bewaart
+VaultX niets: er gaan geen cookies of aanmeldgegevens mee, dus je zou enkel de aanmeldpagina krijgen.
+Hoogstens 2 MB per pagina (een grotere: het begin, met een melding), 10 seconden per stap, 25 in
+totaal, 3 doorverwijzingen. De site ziet je VaultX-server, niet je browser. De auditlog
+(`links.archive.*`) en de serverlog tonen enkel de host; wat op de achtergrond bewaard wordt, staat
+niet in de auditlog. Met meerdere nodes bewaart telkens één node een link (een atomaire claim).
 
 ## Importeren
 
@@ -141,9 +180,10 @@ commandolijn.
 
 Zie `vaultx/fase-10/linkwarden-vergelijking.md` in het project:
 
-2. VaultX archiveert zelf (headless Chromium): screenshot, pdf, volledige pagina en
-   leesbare versie bij het opslaan, opnieuw archiveren, volledige-tekst-zoeken,
-   voorbeeldafbeeldingen, bestanden opladen als link.
+2. VaultX archiveert verder zelf: de leesbare kopie is er (plugin `links-archief`);
+   screenshot, pdf en volledige pagina vragen een headless Chromium. Ook nog:
+   volledige-tekst-zoeken met het stukje tekst rond de treffer, voorbeeldafbeeldingen,
+   bestanden opladen als link.
 3. Delen: collecties met andere VaultX-gebruikers en teams, publieke alleen-lezen pagina.
 4. Markeringen in de leesbare versie, bulk bewerken, een bladwijzer "Opslaan in VaultX".
 
@@ -158,5 +198,8 @@ Alles onder `/api/v1/links` (sessie of Authentik-token, zoals de rest van de API
 `pinned`, `sort`, `limit`, `offset`), `POST /`, `GET/PATCH/DELETE /{id}`,
 `GET /{id}/archives/{screenshot|pdf|readable|page|preview}`, `POST /import`,
 `GET /export`, `GET /quick` (al je links compact voor de snelkiezer: titel, adres, tags,
-collectie, vastgepind), en met de plugin `links-rss`: `GET/POST /feeds`, `PATCH/DELETE /feeds/{id}`
-en `POST /feeds/{id}/refresh`. Zie `/api/docs`.
+collectie, vastgepind), met de plugin `links-rss`: `GET/POST /feeds`, `PATCH/DELETE /feeds/{id}`
+en `POST /feeds/{id}/refresh`, en met de plugin `links-archief`: `POST /archief/{id}` (leesbare kopie
+bewaren of vernieuwen), `DELETE /archief/{id}`, `GET/PUT /archief/instellingen` (`auto`: `uit`,
+`zelf` of `alles`) en `POST /archief/opnieuw`. Een link heeft dan ook `archive_status` (`wachtrij` of
+`mislukt`) en `archive_error`. Zie `/api/docs`.

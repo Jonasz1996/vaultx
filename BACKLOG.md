@@ -43,7 +43,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 204. [x] (#331) **Sleutelrotatie: de rest en de docs**: Invuller en VaultX Sync vragen na een rotatie netjes om opnieuw
      aan te melden in plaats van een fout; `docs/bitwarden.md` (bekende beperking weg) en
      `docs/runbook-server-overgenomen.md` (stap 8 met rotatie in plaats van een nieuwe kluis).
-205. [ ] **Links: leesbare kopie bewaren** (nieuwe plugin `links-archief`, standaard uit), zoals Linkwarden: per link
+205. [x] (#332) **Links: leesbare kopie bewaren** (nieuwe plugin `links-archief`, standaard uit), zoals Linkwarden: per link
      **Bewaren** haalt de pagina op met de beveiligde fetch, houdt enkel de leesbare tekst over (titels,
      alinea's, lijsten, links; geen scripts, stijlen of externe afbeeldingen) en toont die in de link. Optioneel
      automatisch voor nieuwe links. Hoogstens 2 MB per pagina.

@@ -17,6 +17,7 @@ from app.core.errors import InvalidOperationError, NotFoundError
 from app.models import Link, LinkArchive, LinkCollection, LinkTag
 from app.repositories import LinkCollectionRepository, LinkRepository, LinkTagRepository
 from app.schemas.links import CollectionIn, CollectionUpdate, LinkIn, LinkUpdate
+from app.services import link_archive
 from app.services.audit import AuditService
 from app.services.principal import Actor, Principal
 
@@ -196,6 +197,8 @@ class LinksService:
         )
         await self.db.flush()
         await self._audit(p.actor, "links.link.create", "link", link.id, url=link.url)
+        # Plugin links-archief: een leesbare kopie bewaren als de gebruiker dat voor nieuwe links wil.
+        await link_archive.queue_new(self.db, p.user.id, [link], "zelf")
         await self.db.commit()
         return link
 

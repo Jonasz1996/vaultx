@@ -759,6 +759,19 @@ export interface LinkItem {
   created_at: string;
   updated_at: string;
   imported_at: string | null;
+  /** Plugin links-archief (backlog 205): de leesbare kopie wacht nog, of bewaren lukte niet. */
+  archive_status?: "wachtrij" | "mislukt" | null;
+  /** De fout van de laatste poging (ook bij "wachtrij": dan volgt nog een poging). */
+  archive_error?: string | null;
+}
+
+/** GET/PUT /api/v1/links/archief/instellingen (backlog 205). */
+export type LinkArchiveAuto = "uit" | "zelf" | "alles";
+
+export interface LinkArchiveSettings {
+  auto: LinkArchiveAuto;
+  wachtrij: number;
+  mislukt: number;
 }
 
 export interface LinkPage {

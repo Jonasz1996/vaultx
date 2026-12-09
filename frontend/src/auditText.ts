@@ -34,6 +34,12 @@ function sum(base: string, ...parts: Part[]): string {
   return rest.length ? `${base}: ${rest.join(", ")}` : base;
 }
 
+const ARCHIVE_AUTO: Record<string, string> = {
+  uit: "nee",
+  zelf: "links die ik zelf toevoeg",
+  alles: "ook links uit RSS-feeds",
+};
+
 const ITEM_TYPES: Record<number, string> = {
   1: "login",
   2: "veilige notitie",
@@ -287,6 +293,12 @@ const ACTIONS: Record<string, Phrase> = {
     sum("RSS-feed volgen", str(d.host), str(d.collectie), amount(d.toegevoegd, "nieuwe link", "nieuwe links")),
   "links.feed.update": (d) => sum("RSS-feed wijzigen", str(d.host)),
   "links.feed.delete": (d) => sum("RSS-feed niet meer volgen", str(d.host)),
+  "links.archive.save": (d) =>
+    sum("Leesbare kopie bewaren", str(d.host), bytes(d.grootte), d.ingekort === true && "ingekort (groter dan 2 MB)"),
+  "links.archive.delete": (d) => sum("Leesbare kopie verwijderen", str(d.host)),
+  "links.archive.settings": (d) =>
+    sum("Nieuwe links automatisch bewaren", ARCHIVE_AUTO[str(d.automatisch) ?? ""] ?? str(d.automatisch)),
+  "links.archive.retry": (d) => sum("Mislukte leesbare kopieën opnieuw proberen", amount(d.aantal, "link", "links")),
   "links.import": (d) =>
     sum(
       ["Links importeren", LINK_SOURCES[str(d.source) ?? ""]].filter(Boolean).join(" "),

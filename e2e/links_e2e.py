@@ -3,8 +3,8 @@
 Importeert een Linkwarden-export via de webinterface en een nagebootste Linkwarden-database
 met gearchiveerde bestanden via `python -m app.cli import-linkwarden`, en controleert daarna
 in de browser: collectieboom, zoeken (ook in de gearchiveerde tekst), tags, vastpinnen, een
-link toevoegen en bewerken, de leesbare versie (gesaneerd) en de screenshot, zonder
-CSP-fouten.
+link toevoegen en bewerken, de leesbare versie (gesaneerd) en de screenshot, RSS-feeds en een
+leesbare kopie die VaultX zelf bewaart (backlog 205), zonder CSP-fouten.
 
     cd frontend && npm ci && npm run build && cd ..
     VAULTX_DATABASE_URL=postgresql+psycopg://vaultx:vaultx@localhost:5432/vaultx_e2e \\
@@ -58,9 +58,24 @@ BLOG = """<!doctype html><html><head><title>Blog</title>
 <link rel="alternate" type="application/rss+xml" href="/feed.xml"></head><body>Blog</body></html>"""
 
 
+# Leesbare kopie (backlog 205): een artikel met navigatie, een script en een afbeelding van buitenaf.
+ARTICLE = """<!doctype html><html lang="nl"><head><title>Restic in het homelab | Blog</title>
+<script>window.hacked = true</script></head><body>
+<nav><a href="/">Home</a> <a href="/over">Over ons</a></nav>
+<article><h1>Restic in het homelab</h1>
+<p>Restic maakt versleutelde back-ups naar een NAS, met deduplicatie, zodat elke nacht een back-up
+weinig ruimte kost. Dit artikel legt uit hoe je het opzet, met een snapshotbeleid en controles.</p>
+<img src="https://tracker.example/pixel.gif" alt="">
+<h2>Opzetten</h2><p>Eerst <code>restic init</code>, daarna een cronjob die elke nacht om drie uur draait,
+met <a href="/docs/restic">de documentatie</a> erbij.</p></article>
+<footer>Copyright Blog</footer></body></html>"""
+
+
 class _Blog(BaseHTTPRequestHandler):
     def do_GET(self) -> None:  # noqa: N802
         body, kind = (FEED, "application/rss+xml") if self.path == "/feed.xml" else (BLOG, "text/html")
+        if self.path == "/artikel.html":
+            body = ARTICLE
         data = body.encode()
         self.send_response(200)
         self.send_header("Content-Type", kind)
@@ -384,6 +399,52 @@ def main() -> None:
             expect(feeds.get_by_text("Je volgt nog geen feeds.")).to_be_visible()
             feeds.get_by_role("button", name="Sluiten").click()
             expect(page.locator(".link-row")).to_have_count(3)  # de links blijven
+
+            step("Leesbare kopie (plugin links-archief): bewaren, lezen, zoeken en verwijderen")
+            r = page.request.put(f"{ui}/api/v1/plugins", headers=csrf, data={"changes": {"links-archief": True}})
+            assert r.ok, r.text()
+            article = f"http://127.0.0.1:{blog.server_address[1]}/artikel.html"
+            r = page.request.post(f"{ui}/api/v1/links", headers=csrf, data={"url": article})
+            assert r.ok, r.text()
+            page.reload()
+            side.get_by_text("Alle links").click()
+            row = page.locator(".link-row", has_text="127.0.0.1")
+            row.get_by_role("button", name="Kopie bewaren").click()
+            # De titel van de pagina wordt de naam van de link, en de kopie staat erbij.
+            row = page.locator(".link-row", has_text="Restic in het homelab")
+            expect(row.get_by_role("button", name="Leesbaar")).to_be_visible()
+            shot(page, "08-kopie-bewaard", row)
+            phase["readable"] = True
+            row.get_by_role("button", name="Leesbaar").click()
+            reader = page.locator("dialog[open]")
+            expect(reader.get_by_role("heading", name="Opzetten")).to_be_visible()
+            expect(reader.get_by_text("Bewaard op")).to_be_visible()
+            assert reader.locator(".link-readable script, .link-readable img, .link-readable nav").count() == 0
+            assert "Copyright" not in reader.locator(".link-readable").inner_text()
+            assert page.evaluate("window.hacked") is None
+            phase["readable"] = False
+            a11y_check(page, "Links > leesbare kopie")
+            shot(page, "09-kopie-lezen", reader)
+            reader.get_by_role("button", name="Sluiten").click()
+            side.get_by_placeholder("Zoeken in links").fill("deduplicatie")  # tekst uit de kopie
+            expect(page.locator(".link-row")).to_have_count(1)
+            side.get_by_placeholder("Zoeken in links").fill("")
+
+            side.get_by_role("button", name="Leesbare kopieën").click()
+            settings = page.locator("dialog[open]")
+            settings.get_by_label("Links die ik zelf toevoeg").check()
+            expect(settings.get_by_role("status")).to_have_text("Bewaard.")
+            a11y_check(page, "Links > Leesbare kopieën")
+            shot(page, "10-kopie-instellingen", settings)
+            settings.get_by_role("button", name="Sluiten").click()
+
+            row.get_by_role("button", name="Leesbaar").click()
+            reader.get_by_role("button", name="Kopie verwijderen").click()  # bevestigen gebeurt vanzelf
+            expect(reader).to_be_hidden()
+            expect(row.get_by_role("button", name="Kopie bewaren")).to_be_visible()
+            side.get_by_placeholder("Zoeken in links").fill("deduplicatie")
+            expect(page.get_by_text("Geen links gevonden.")).to_be_visible()
+            side.get_by_placeholder("Zoeken in links").fill("")
             blog.shutdown()
 
             assert not errors, errors
