@@ -541,6 +541,64 @@ def main() -> None:
             shot(page, "06b-obsidian")
             page.keyboard.press("Escape")
 
+            step("Dagnotitie zoals Daily notes in Obsidian: map, formaat, sjabloon, toetsenbord (backlog 229)")
+            page.get_by_role("button", name="+ Nieuw").click()
+            # Pas typen als de nieuwe notitie open staat (anders krijgt de vorige de titel).
+            expect(page.locator(".note-title")).to_have_value("Naamloos")
+            expect(page.locator(".note-title")).to_be_focused()
+            page.locator(".note-title").fill("Dag")
+            page.locator(".note-title").press("Enter")
+            page.locator("textarea.editor").fill("# {{title}}\n\nGisteren was {{yesterday}}, dag {{date:DDDD}}.")
+            saved(page)
+            more = page.locator("button[aria-label=Meer]")
+            more.focus()
+            page.keyboard.press("Enter")
+            item = page.get_by_role("button", name="Dagnotitie instellen…")
+            item.focus()
+            page.keyboard.press("Enter")
+            dialog = page.get_by_role("dialog").filter(has=page.get_by_role("heading", name="Dagnotitie instellen"))
+            # Zonder .obsidian/daily-notes.json: wat VaultX altijd deed.
+            expect(dialog.get_by_label("Map voor nieuwe dagnotities")).to_have_value("Dagboek")
+            dialog.get_by_label("Map voor nieuwe dagnotities").fill("Journaal")
+            dialog.get_by_label("Formaat van de naam").fill("YYYY/MM/YYYY-MM-DD")
+            today = date.today()
+            expect(dialog).to_contain_text(f"Journaal/{today:%Y/%m/%Y-%m-%d}")
+            dialog.get_by_label("Sjabloon").fill("Dag")
+            a11y_check(page, "notities (dagnotitie instellen)")
+            shot(page, "06c-dagnotitie")
+            dialog.get_by_role("button", name="Opslaan").click()
+            expect(dialog).to_be_hidden()
+            expect(more).to_be_focused()
+            expect(page.locator(".toast")).to_contain_text("Dagnotitie ingesteld")
+            page.get_by_role("button", name="Vandaag").click()
+            expect(page.locator(".note-title")).to_have_value(f"{today:%Y-%m-%d}")
+            expect(page.locator(".note-folder")).to_have_value(f"Journaal/{today:%Y/%m}")
+            yesterday = today - timedelta(days=1)
+            day_of_year = today.timetuple().tm_yday
+            daily_body = f"# {today:%Y-%m-%d}\n\nGisteren was {yesterday:%Y/%m/%Y-%m-%d}, dag {day_of_year:03d}."
+            # De notitie staat open: rechtstreeks lezen (de snelkiezer zoekt ook in de tekst, en de taken in
+            # Boodschappen dragen de datum van vandaag).
+            page.get_by_role("button", name="Naast elkaar").click()
+            daily_text = page.locator("textarea.editor").input_value()
+            assert daily_text == daily_body, daily_text
+            # Opnieuw Vandaag: dezelfde notitie, geen tweede. De instellingen komen terug uit het versleutelde
+            # bestand (een nieuwe bijlage, opnieuw gelezen).
+            open_note(page, "Dag")
+            page.get_by_role("button", name="Vandaag").click()
+            expect(page.locator(".note-title")).to_have_value(f"{today:%Y-%m-%d}")
+            page.keyboard.press("Control+o")
+            page.get_by_role("combobox", name="Notitie zoeken of een nieuwe maken").fill(f"{today:%Y-%m-%d}")
+            found = page.get_by_role("listbox", name="Notities").get_by_role("option")
+            # Eén notitie met die naam, plus de regel "Nieuwe notitie ..." (die er altijd bij staat).
+            expect(found.filter(has_text=f"Journaal/{today:%Y/%m}")).to_have_count(1)
+            page.keyboard.press("Escape")
+            more.click()
+            page.get_by_role("button", name="Dagnotitie instellen…").click()
+            expect(dialog.get_by_label("Formaat van de naam")).to_have_value("YYYY/MM/YYYY-MM-DD")
+            expect(dialog.get_by_label("Sjabloon")).to_have_value("Dag")
+            page.keyboard.press("Escape")
+            expect(dialog).to_be_hidden()
+
             step("Prullenbak: verwijderen en terugzetten")
             open_note(page, "Boodschappen")
             page.get_by_role("button", name="Verwijderen").click()
@@ -711,24 +769,29 @@ def main() -> None:
 
             step("Server ziet enkel versleutelde tekst")
             notes = page.request.get(f"{ui}/api/v1/me/notes").json()
-            assert len(notes) == 10 and all(n["content"].startswith("2.") for n in notes), notes
+            # 10 notities + het sjabloon "Dag" en de dagnotitie van vandaag (backlog 229)
+            assert len(notes) == 12 and all(n["content"].startswith("2.") for n in notes), notes
             dsn = DB.replace("postgresql+psycopg://", "postgresql://")
             with psycopg.connect(dsn) as conn:
                 rows = conn.execute(
                     "SELECT content FROM vault_notes UNION ALL SELECT content FROM vault_note_versions"
                 ).fetchall()
             assert rows
-            plains = ("Proxmox", "Grafana", "geheim-wifi", "Welkom", "infra", "Certificaten", "Sprintbord", "Thuisnetwerk")
+            plains = (
+                "Proxmox", "Grafana", "geheim-wifi", "Welkom", "infra", "Certificaten", "Sprintbord", "Thuisnetwerk",
+                "Gisteren was", "Journaal",
+            )
             for (content,) in rows:
                 for plain in (*plains, "kanban", "excalidraw"):
                     assert plain not in content, f"klare tekst '{plain}' in de database"
             print(f"    {len(rows)} versleutelde blobs in de database, geen klare tekst")
             with psycopg.connect(dsn) as conn:
                 files = conn.execute("SELECT name, data FROM vault_note_files").fetchall()
-            assert len(files) == 5, files
+            assert len(files) == 6, files  # 5 bijlagen + .obsidian/daily-notes.json (backlog 229)
             for name, data in files:
                 assert name.startswith("2.") and "png" not in name and "router" not in name, name
                 assert data[0] == 2 and b"PNG" not in data[:64] and b"geheim-router" not in data
+                assert b"Journaal" not in data and b"YYYY" not in data, name
             print(f"    {len(files)} bijlagen in de database, namen en inhoud versleuteld")
 
             step("Vergrendelen en opnieuw ontgrendelen")
@@ -736,7 +799,8 @@ def main() -> None:
             expect(page.get_by_role("heading", name="Kluis ontgrendelen")).to_be_visible()
             page.locator("input[type=password]").fill(PASSWORD)
             page.get_by_role("button", name="Ontgrendelen").click()
-            expect(page.locator(".tree .tree-item")).to_have_count(11, timeout=30_000)
+            # + "Dag", de dagnotitie en haar mappen Journaal, jaar en maand (backlog 229)
+            expect(page.locator(".tree .tree-item")).to_have_count(16, timeout=30_000)
             open_note(page, "Infra-overzicht")
             expect(page.locator(".canvas-node")).to_have_count(2)
             expect(page.locator(".canvas-edge")).to_have_count(1)

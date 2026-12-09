@@ -3,6 +3,7 @@
 
 import { zipSync, strToU8 } from "fflate";
 import { parseCanvas, serializeCanvas } from "./canvas";
+import { SETTINGS_FILE } from "./daily";
 import { cleanFolder, cleanTitle, emptyDoc, isoDate, notePath, type Note, type NoteDoc, type NoteIndex } from "./model";
 
 export interface ImportPlan {
@@ -17,7 +18,7 @@ const MAX_NOTE_BYTES = 1_000_000;
 /**
  * Leest .md-bestanden en neemt de andere bestanden mee als bijlagen. Bij een map
  * (webkitdirectory) wordt de mapnaam van de kluis zelf weggelaten en worden .obsidian,
- * .trash en andere verborgen mappen overgeslagen.
+ * .trash en andere verborgen mappen overgeslagen, behalve .obsidian/daily-notes.json (de dagnotitie).
  */
 export async function planImport(
   files: File[],
@@ -34,7 +35,8 @@ export async function planImport(
     const rel = (f as File & { webkitRelativePath?: string }).webkitRelativePath || f.name;
     const parts = rel.split("/");
     if (parts.length > 1 && (f as File & { webkitRelativePath?: string }).webkitRelativePath) parts.shift();
-    if (parts.some((p) => p.startsWith("."))) continue;
+    // Verborgen mappen niet, behalve de instellingen van de dagnotitie (plugin dagnotitie, backlog 229).
+    if (parts.some((p) => p.startsWith(".")) && parts.join("/").toLowerCase() !== SETTINGS_FILE) continue;
     const name = parts.pop()!;
     if (!/\.(md|markdown|txt|canvas)$/i.test(name)) {
       const path = [...parts, name].join("/");
@@ -83,15 +85,17 @@ export const OBSIDIAN_APP_SETTINGS = {
 /**
  * Zip die de echte Obsidian-app rechtstreeks als kluis opent: één .md-bestand per notitie (met
  * frontmatter, tags en [[links]] zoals ze zijn), in de mappenstructuur van de notities, de bijlagen
- * en `.obsidian/app.json`.
+ * en `.obsidian/app.json` (plus `.obsidian/daily-notes.json` als VaultX dat heeft).
  */
 export function exportZip(notes: Note[], attachments: { name: string; data: Uint8Array }[] = []): Blob {
   const files: Record<string, Uint8Array> = {};
   files[".obsidian/app.json"] = strToU8(JSON.stringify(OBSIDIAN_APP_SETTINGS, null, 2));
   for (const a of attachments) {
     const path = a.name.split("/").map(safeName).join("/");
-    // Een bijlage met de naam van de instellingen of in .obsidian zelf overschrijft ze niet.
-    if (!path.startsWith(".obsidian/")) files[path] = a.data;
+    // Een bijlage met de naam van de instellingen of in .obsidian zelf overschrijft ze niet; de instellingen
+    // van de dagnotitie gaan wel mee (zelfde bestand als Obsidian).
+    if (a.name.toLowerCase() === SETTINGS_FILE) files[SETTINGS_FILE] = a.data;
+    else if (!path.startsWith(".obsidian/")) files[path] = a.data;
   }
   for (const n of notes.filter((x) => !x.deleted_at)) {
     const dir = n.folder ? n.folder.split("/").map(safeName).join("/") + "/" : "";

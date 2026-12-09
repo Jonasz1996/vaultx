@@ -15,8 +15,9 @@ import { baseName, isImage, mimeOf, useNoteFiles, type NoteFile } from "../notes
 import { GraphView } from "../notes/Graph";
 import { download, exportZip, planImport, type ImportPlan } from "../notes/importExport";
 import { renderNote, type AppRef, type RenderContext } from "../notes/markdown";
+import { applyDailyTemplate, dailyTarget, parseSettings, serializeSettings, SETTINGS_FILE, VAULTX_DEFAULTS, type DailySettings } from "../notes/daily";
+import { DailyDialog, type DailySource } from "../notes/DailyDialog";
 import {
-  DAILY_FOLDER,
   TEMPLATE_FOLDER,
   applyTemplate,
   buildIndex,
@@ -210,6 +211,9 @@ function Workspace({ userKey }: { userKey: UserKey }) {
   const basesOn = usePluginOn("bases");
   const kanbanOn = usePluginOn("kanban");
   const excalidrawOn = usePluginOn("excalidraw");
+  const dailyOn = usePluginOn("dagnotitie");
+  const [dailyDialog, setDailyDialog] = useState(false);
+  const moreButton = useRef<HTMLButtonElement>(null);
   // Ook de tekenmodule laadt pas als een notitie een Excalidraw-tekening toont.
   const [drawEngine, setDrawEngine] = useState<DrawEngine | null>(null);
   // Een bord toont als bord, tenzij je voor deze notitie Bewerken, Naast elkaar of Lezen koos.
@@ -292,6 +296,22 @@ function Workspace({ userKey }: { userKey: UserKey }) {
     setToast(msg);
     window.setTimeout(() => setToast((t) => (t === msg ? null : t)), 4000);
   }, []);
+
+  // Dagnotitie (plugin dagnotitie, backlog 229): de instellingen van Obsidian uit .obsidian/daily-notes.json,
+  // versleuteld bij de bijlagen. Zonder dat bestand: zoals VaultX het altijd deed (map Dagboek).
+  const dailyFile = files.files?.find((f) => f.name.toLowerCase() === SETTINGS_FILE) ?? null;
+  const readFile = files.bytes;
+  const dailyCfg = useQuery({
+    queryKey: ["notes-daily-settings", dailyFile?.id ?? null],
+    enabled: dailyOn && files.files !== null,
+    staleTime: Infinity,
+    gcTime: 0, // niet in het geheugen houden na vergrendelen
+    queryFn: async (): Promise<{ settings: DailySettings; source: DailySource }> => {
+      if (!dailyFile) return { settings: VAULTX_DEFAULTS, source: "vaultx" };
+      const parsed = parseSettings(new TextDecoder().decode(await readFile(dailyFile.id)));
+      return parsed ? { settings: parsed, source: "file" } : { settings: VAULTX_DEFAULTS, source: "broken" };
+    },
+  });
 
   const openNote = useCallback(
     (id: string, heading?: string) => {
@@ -446,15 +466,54 @@ function Workspace({ userKey }: { userKey: UserKey }) {
     });
 
   const templates = index.notes.filter((n) => n.folder === TEMPLATE_FOLDER || n.folder.startsWith(`${TEMPLATE_FOLDER}/`));
+  /** Keuzelijst voor het sjabloon van de dagnotitie: eerst de sjablonen, dan de rest (hoogstens 500). */
+  const dailyNotePaths = () => {
+    const first = new Set(templates.map((n) => n.id));
+    return [...templates, ...index.notes.filter((n) => !first.has(n.id) && !n.kind)].slice(0, 500).map(notePath);
+  };
 
-  const daily = () =>
+  /** De dagnotitie van vandaag openen, of maken met het sjabloon (zoals Daily notes in Obsidian). */
+  const openToday = () => {
+    const cfg = dailyCfg.data;
+    if (!cfg || !store.notes) return;
     run(async () => {
-      const title = isoDate();
-      const existing = index.resolve(`${DAILY_FOLDER}/${title}`);
+      const now = new Date();
+      const s = cfg.settings;
+      const target = dailyTarget(s, now);
+      const wanted = target.path.toLowerCase();
+      const existing = index.notes.find((n) => notePath(n).toLowerCase() === wanted);
       if (existing) return openNote(existing.id);
-      const tpl = templates.find((t) => t.title.toLowerCase() === "dagnotitie");
-      await createNote(title, DAILY_FOLDER, applyTemplate(tpl ? tpl.body : DAILY_DEFAULT, title));
+      let body = "";
+      if (s.template) {
+        const tpl = index.resolve(s.template);
+        if (tpl) body = applyDailyTemplate(tpl.body, s, now, now);
+        else flash(`Sjabloon "${s.template}" niet gevonden: de dagnotitie is leeg.`);
+      } else if (cfg.source !== "file") {
+        // Zonder instellingen van Obsidian, zoals altijd: Sjablonen/Dagnotitie als die bestaat.
+        const tpl = templates.find((t) => t.title.toLowerCase() === "dagnotitie");
+        body = applyDailyTemplate(tpl ? tpl.body : DAILY_DEFAULT, s, now, now);
+      }
+      await createNote(target.title, target.folder, body);
     });
+  };
+
+  const saveDaily = async (s: DailySettings) => {
+    // Een bijlage verandert niet: het oude bestand weg, het nieuwe onder dezelfde naam (zoals VaultX Sync).
+    for (const f of (files.files ?? []).filter((x) => x.name.toLowerCase() === SETTINGS_FILE)) await files.remove(f.id);
+    await files.upload(new Blob([serializeSettings(s)], { type: "application/json" }), SETTINGS_FILE);
+    flash("Dagnotitie ingesteld.");
+  };
+
+  // Obsidian: "Open daily note on startup". Eén keer per bezoek, enkel als er geen notitie open staat.
+  const autorunDone = useRef(false);
+  const dailyLoaded = dailyCfg.data;
+  const notesLoaded = store.notes !== null;
+  useEffect(() => {
+    if (autorunDone.current || !dailyOn || !dailyLoaded || !notesLoaded) return;
+    autorunDone.current = true;
+    if (dailyLoaded.settings.autorun && !currentId) openToday();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- enkel zodra notities en instellingen er zijn
+  }, [dailyOn, dailyLoaded, notesLoaded]);
 
   const welcome = () =>
     run(async () => {
@@ -793,9 +852,16 @@ function Workspace({ userKey }: { userKey: UserKey }) {
           <button className="btn btn-primary" onClick={newNote} title="Nieuwe notitie">
             + Nieuw
           </button>
-          <button className="btn" onClick={daily} title="Dagnotitie van vandaag">
-            Vandaag
-          </button>
+          {dailyOn && (
+            <button
+              className="btn"
+              onClick={openToday}
+              disabled={!dailyCfg.data}
+              title={dailyCfg.data ? `Dagnotitie van vandaag: ${dailyTarget(dailyCfg.data.settings, new Date()).path}` : "Dagnotitie van vandaag"}
+            >
+              Vandaag
+            </button>
+          )}
           <button className={`btn${view === "graph" ? " selected" : ""}`} onClick={() => setView(view === "graph" ? "note" : "graph")}>
             Grafiek
           </button>
@@ -803,7 +869,7 @@ function Workspace({ userKey }: { userKey: UserKey }) {
             Taken
           </button>
           <div className="menu-wrap">
-            <button className="btn btn-ghost" onClick={() => setMenu(!menu)} aria-label="Meer">
+            <button ref={moreButton} className="btn btn-ghost" onClick={() => setMenu(!menu)} aria-label="Meer">
               ⋯
             </button>
             {menu && (
@@ -844,9 +910,26 @@ function Workspace({ userKey }: { userKey: UserKey }) {
                     Obsidian (VaultX Sync)…
                   </button>
                 )}
+                {dailyOn && (
+                  <button className="menu-item" onClick={() => (setMenu(false), setDailyDialog(true))}>
+                    Dagnotitie instellen…
+                  </button>
+                )}
               </div>
             )}
             <ObsidianDialog open={obsidian} onClose={() => setObsidian(false)} />
+            {dailyOn && (
+              <DailyDialog
+                open={dailyDialog}
+                onClose={() => setDailyDialog(false)}
+                onClosed={() => moreButton.current?.focus()}
+                settings={dailyCfg.data?.settings ?? VAULTX_DEFAULTS}
+                source={dailyCfg.data?.source ?? "vaultx"}
+                folders={index.folders}
+                notePaths={dailyDialog ? dailyNotePaths() : []}
+                onSave={saveDaily}
+              />
+            )}
           </div>
         </div>
         <input

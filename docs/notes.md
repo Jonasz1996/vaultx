@@ -52,7 +52,7 @@ sleutel van je kluis.
 | Zoeken | Links boven: woorden, `"exacte zin"`, `#tag`, `map:Runbooks`, `-uitsluiten` |
 | Snelkiezer | Ctrl+O of Ctrl+K: notitie openen of aanmaken. Zonder zoekterm staan de recent geopende notities bovenaan (per toestel, nieuwste eerst, de open notitie niet: Ctrl+O en Enter springt terug naar de vorige), daarna de rest. De browser bewaart daarvoor enkel de id's van de laatste 30, nooit titels of inhoud. Pijltjes kiezen, Enter opent; een schermlezer leest de gekozen notitie voor (combobox met lijst). |
 | Grafiek | Alle notities en links, optioneel tags en niet-bestaande notities, of enkel rond de huidige notitie. Rechts ook een lokale grafiek. |
-| Dagnotitie | "Vandaag" opent of maakt `Dagboek/JJJJ-MM-DD` (met sjabloon `Sjablonen/Dagnotitie` als dat bestaat) |
+| Dagnotitie | "Vandaag" opent of maakt de notitie van vandaag, zoals *Daily notes* in Obsidian: map, formaat en sjabloon naar keuze (plugin `dagnotitie`, zie [Dagnotitie](#dagnotitie)) |
 | Sjablonen | Notities in de map `Sjablonen`; invoegen via de werkbalk. `{{title}}`, `{{date}}`, `{{time}}` worden ingevuld. |
 | Bladwijzers | ☆ bij de titel |
 | Mappen | Pad bovenaan de notitie, of sleep een notitie naar een map in de boom |
@@ -315,6 +315,29 @@ Obsidian, **alleen lezen**. Tekenen en wijzigen doe je in Obsidian; via VaultX S
 De tekening wordt in je browser getekend en als afbeelding getoond: wat er ook in staat, er loopt geen
 code en er laadt niets van buiten. De tekenmodule laadt pas als een notitie een tekening toont. Staat
 de plugin uit, dan zie je de Markdown, zoals in Obsidian zonder Excalidraw.
+
+## Dagnotitie
+
+Plugin `dagnotitie` (staat aan). **Vandaag** opent de notitie van vandaag of maakt ze, zoals de
+kernplugin *Daily notes* van Obsidian. Instellen via menu ⋯ > **Dagnotitie instellen…**:
+
+| Instelling | Betekenis |
+|---|---|
+| Map | Waar nieuwe dagnotities komen; leeg = de hoofdmap |
+| Formaat | De naam, in het formaat van Obsidian (moment.js): `YYYY-MM-DD` (standaard), `DD-MM-YYYY`, `YYYY/MM/YYYY-MM-DD` (een `/` maakt submappen), `dddd D MMMM YYYY`, `GGGG-[W]WW` (weeknummer), tekst tussen `[ ]` blijft staan |
+| Taal | Dag- en maandnamen in het Engels (zoals Obsidian standaard) of het Nederlands (Obsidian in het Nederlands) |
+| Sjabloon | Een notitie, bv. `Sjablonen/Dagnotitie`. Ingevuld zoals Obsidian: `{{date}}` en `{{title}}` (de naam), `{{time}}`, `{{date:dddd D MMMM}}`, `{{date+1d:YYYY-MM-DD}}` (ook `-1w`, `+1M`, ...), `{{yesterday}}` en `{{tomorrow}}` |
+| Openen bij het starten | De dagnotitie opent als je Notities opent (zonder andere notitie in de adresbalk) |
+
+VaultX bewaart deze instellingen in **hetzelfde bestand als Obsidian**, `.obsidian/daily-notes.json`,
+versleuteld zoals elke bijlage (de server ziet enkel een blob). Zet je in VaultX Sync *Instellingen en
+plugins meesynchroniseren* aan (of `vaultx-notes --config`), dan gebruiken Obsidian en VaultX dezelfde
+map, naam en sjabloon, en maken ze dus dezelfde notitie. Een Obsidian-kluis importeren (menu ⋯) neemt het bestand mee als VaultX er nog geen
+heeft; exporteren zet het in de zip.
+
+Zonder dat bestand doet VaultX wat het altijd deed: `Dagboek/JJJJ-MM-DD`, met sjabloon
+`Sjablonen/Dagnotitie` als dat bestaat. Staat het sjabloon uit de instellingen er niet, dan maakt VaultX
+een lege dagnotitie en zegt het dat. Staat de plugin uit, dan is er geen knop Vandaag.
 
 ## Obsidian
 
