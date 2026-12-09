@@ -1,3 +1,4 @@
+import hashlib
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
 from uuid import UUID
@@ -12,6 +13,7 @@ from app.core.config import Settings
 from app.core.errors import InvalidOperationError, NotFoundError, TooManyAttemptsError, VaultXError
 from app.models import AuditLog, VaultDevice
 from app.schemas.notes import (
+    NoteChangesOut,
     NoteCreate,
     NoteFileOut,
     NoteFilesOut,
@@ -96,10 +98,75 @@ def _enabled(settings: Settings) -> None:
         raise NotFoundError("De kluis is uitgeschakeld op deze server")
 
 
-@router.get("", response_model=list[NoteOut], summary="Al mijn notities (versleuteld), ook in de prullenbak")
-async def list_notes(p: CurrentPrincipal, db: DbSession, settings: SettingsDep) -> list[NoteOut]:
+# Backlog 223: een client die de lijst al heeft, stuurt de ETag mee en krijgt 304 zonder inhoud. Nooit
+# in de cache van de browser (no-store): de client bewaart zelf wat hij nodig heeft.
+NOT_MODIFIED = {304: {"description": "Niets veranderd sinds de ETag in If-None-Match"}}
+
+
+def _etag_matches(request: Request, tag: str) -> bool:
+    """If-None-Match, met de zwakke vergelijking van RFC 9110 (W/ telt niet mee)."""
+    given = request.headers.get("if-none-match")
+    if not given:
+        return False
+    wanted = tag.removeprefix("W/")
+    return any(t.strip() == "*" or t.strip().removeprefix("W/") == wanted for t in given.split(","))
+
+
+def _not_modified(tag: str) -> Response:
+    return Response(
+        status_code=status.HTTP_304_NOT_MODIFIED, headers={"ETag": tag, "Cache-Control": "no-store"}
+    )
+
+
+@router.get(
+    "",
+    response_model=list[NoteOut],
+    summary="Al mijn notities (versleuteld), ook in de prullenbak",
+    description="Met ETag: stuur die mee in If-None-Match en je krijgt 304 als er niets veranderde.",
+    responses=NOT_MODIFIED,
+)
+async def list_notes(
+    request: Request, response: Response, p: CurrentPrincipal, db: DbSession, settings: SettingsDep
+):
     _enabled(settings)
-    return [NoteOut.model_validate(n) for n in await NotesService(db).list(p)]
+    svc = NotesService(db)
+    tag = await svc.list_tag(p)
+    if _etag_matches(request, tag):
+        return _not_modified(tag)
+    response.headers["ETag"] = tag
+    response.headers["Cache-Control"] = "no-store"
+    return [NoteOut.model_validate(n) for n in await svc.list(p)]
+
+
+@router.get(
+    "/changes",
+    response_model=NoteChangesOut,
+    summary="Wat veranderde sinds de vorige keer (VaultX Sync)",
+    description="Zonder since, of met een since ouder dan 90 dagen: de hele lijst (full=true). Daarna "
+    "enkel wat veranderde, en de ids van wat definitief weg is. Stuur de cursor van het antwoord de "
+    "volgende keer mee als since. Een notitie kan twee keer meekomen; vergelijk de revisie.",
+)
+async def note_changes(
+    p: CurrentPrincipal, db: DbSession, settings: SettingsDep, since: str | None = None
+) -> NoteChangesOut:
+    _enabled(settings)
+    when: datetime | None = None
+    if since:
+        try:
+            when = datetime.fromisoformat(since.replace(" ", "+"))
+        except ValueError:
+            raise InvalidOperationError("since: gebruik de cursor van het vorige antwoord") from None
+        if when.tzinfo is None:
+            raise InvalidOperationError(
+                "since: tijdzone ontbreekt; gebruik de cursor van het vorige antwoord"
+            )
+    result = await NotesService(db).changes(p, when)
+    return NoteChangesOut(
+        cursor=result.cursor.isoformat(),
+        full=result.full,
+        notes=[NoteOut.model_validate(n) for n in result.notes],
+        deleted=result.deleted,
+    )
 
 
 @router.post("", response_model=NoteOut, status_code=status.HTTP_201_CREATED, summary="Notitie aanmaken")
@@ -190,16 +257,31 @@ async def sync_devices(p: CurrentPrincipal, db: DbSession, settings: SettingsDep
     return out
 
 
-@router.get("/files", response_model=NoteFilesOut, summary="Mijn bijlagen (namen versleuteld, zonder inhoud)")
-async def list_files(p: CurrentPrincipal, db: DbSession, settings: SettingsDep) -> NoteFilesOut:
+@router.get(
+    "/files",
+    response_model=NoteFilesOut,
+    summary="Mijn bijlagen (namen versleuteld, zonder inhoud)",
+    description="Met ETag: stuur die mee in If-None-Match en je krijgt 304 als er niets veranderde.",
+    responses=NOT_MODIFIED,
+)
+async def list_files(
+    request: Request, response: Response, p: CurrentPrincipal, db: DbSession, settings: SettingsDep
+):
     _enabled(settings)
     files, used = await NotesService(db).list_files(p)
-    return NoteFilesOut(
+    out = NoteFilesOut(
         files=[NoteFileOut.model_validate(f) for f in files],
         used_bytes=used,
         quota_bytes=settings.vault_note_storage_mb * MiB,
         max_file_bytes=settings.vault_note_file_max_mb * MiB,
     )
+    # Enkel namen en groottes: de lijst zelf hashen is goedkoop en altijd juist.
+    tag = 'W/"files-' + hashlib.sha256(out.model_dump_json().encode()).hexdigest()[:32] + '"'
+    if _etag_matches(request, tag):
+        return _not_modified(tag)
+    response.headers["ETag"] = tag
+    response.headers["Cache-Control"] = "no-store"
+    return out
 
 
 @router.post(

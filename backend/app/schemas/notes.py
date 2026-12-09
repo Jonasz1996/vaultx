@@ -44,6 +44,18 @@ class NoteOut(ORMModel):
     deleted_at: datetime | None
 
 
+class NoteChangesOut(BaseModel):
+    """GET /me/notes/changes (backlog 223): wat veranderde sinds de vorige vraag."""
+
+    cursor: str = Field(description="Geef dit de volgende keer mee als ?since= (klok van de database)")
+    full: bool = Field(
+        description="true: notes is de hele lijst (eerste vraag, of langer dan 90 dagen geleden); "
+        "vervang dan alles wat je had"
+    )
+    notes: list[NoteOut] = Field(description="Aangemaakt, gewijzigd, naar de prullenbak of teruggezet")
+    deleted: list[UUID] = Field(description="Definitief verwijderd sinds since")
+
+
 class NoteVersionOut(ORMModel):
     revision: int
     content: str

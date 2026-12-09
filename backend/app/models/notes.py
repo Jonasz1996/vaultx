@@ -9,7 +9,7 @@ revisienummer en tijdstempels; links, tags en zoeken rekent de browser uit.
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Integer, LargeBinary, Text, UniqueConstraint
+from sqlalchemy import DateTime, ForeignKey, Index, Integer, LargeBinary, Text, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, deferred, mapped_column
 
@@ -18,6 +18,7 @@ from app.models.base import Base, new_uuid, utcnow
 
 class VaultNote(Base):
     __tablename__ = "vault_notes"
+    __table_args__ = (Index("ix_vault_notes_user_changed", "user_id", "changed_at"),)
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=new_uuid)
     user_id: Mapped[uuid.UUID] = mapped_column(
@@ -30,6 +31,22 @@ class VaultNote(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Laatste wijziging van welke aard ook (backlog 223), voor GET /me/notes/changes. Een trigger
+    # (migratie 0070) zet hem bij elke INSERT en UPDATE op now() van de database; nooit zelf zetten.
+    changed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class VaultNoteTombstone(Base):
+    """Een definitief verwijderde notitie (backlog 223): enkel id, eigenaar en tijdstip, 90 dagen lang.
+    Geschreven door een trigger bij elke DELETE op vault_notes (migratie 0070); geen foreign key, zodat
+    het verwijderen van een account niet geblokkeerd wordt."""
+
+    __tablename__ = "vault_note_tombstones"
+    __table_args__ = (Index("ix_vault_note_tombstones_user_deleted", "user_id", "deleted_at"),)
+
+    note_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    deleted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class VaultNoteVersion(Base):
@@ -68,4 +85,4 @@ class VaultNoteFile(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
-__all__ = ["VaultNote", "VaultNoteFile", "VaultNoteVersion"]
+__all__ = ["VaultNote", "VaultNoteFile", "VaultNoteTombstone", "VaultNoteVersion"]
