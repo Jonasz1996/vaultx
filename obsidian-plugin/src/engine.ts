@@ -203,7 +203,11 @@ export async function syncOnce(
     const localText = hasLocal ? await fs.readText(path) : null;
     const localHash = localText === null ? null : await sha256(localText);
     const lChanged = hasLocal && localHash !== st.hash;
-    const rChanged = alive && r.revision !== st.revision;
+    // Een nieuwe revisie in VaultX met dezelfde inhoud op hetzelfde pad is niets nieuws voor Obsidian:
+    // zo gaat het na een sleutelrotatie (alles opnieuw versleuteld) of als enkel "vastgepind" wijzigde.
+    // Geen bestanden opnieuw schrijven en geen conflictkopieën voor wat hier intussen wijzigde.
+    const same = alive && docPath(r.doc) === st.rpath && (await sha256(r.doc.body)) === st.hash;
+    const rChanged = alive && r.revision !== st.revision && !same;
 
     if (hasLocal && !alive) {
       if (!lChanged) await removeLocal(path);
@@ -234,10 +238,11 @@ export async function syncOnce(
       target = rpath;
     }
     if (!lChanged && !rChanged && !localMoved) {
-      next.notes[target] = { ...st, rpath };
+      next.notes[target] = { ...st, rpath, revision: r!.revision };
     } else if ((lChanged || localMoved) && !rChanged) {
       const doc = pathToDoc(target, localText!, r!.doc.pinned);
-      const res = await remote.updateNote(r!.id, doc, st.revision);
+      // De revisie van VaultX als basis: die is gelijk aan de vorige, of heeft dezelfde inhoud.
+      const res = await remote.updateNote(r!.id, doc, r!.revision);
       if ("revision" in res) {
         await track(target, r!.id, res.revision, localText!);
         report.pushed++;

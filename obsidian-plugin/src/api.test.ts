@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type HttpRequest, type HttpResponse, type Session, VaultXError, VaultXRemote } from "./api";
+import { type HttpRequest, type HttpResponse, type Session, VaultXError, VaultXRemote, refreshSession } from "./api";
 
 const session = { key: {} as Session["key"], accessToken: "t", credentials: { deviceId: "d" } } as Session;
 const reply = (status: number, body: unknown): HttpResponse => ({
@@ -69,5 +69,16 @@ describe("VaultXRemote: te veel aanvragen (429)", () => {
     );
     await expect(remote.listNotes()).rejects.toThrow(VaultXError);
     await expect(remote.listNotes()).rejects.toThrow("Te veel aanvragen");
+  });
+});
+
+describe("afgemeld door VaultX (backlog 204)", () => {
+  it("een geweigerd refresh-token (bv. na een sleutelrotatie) zegt waarom en vraagt opnieuw ontgrendelen", async () => {
+    const http = async () => reply(400, { error: "invalid_grant", error_description: "invalid_grant" });
+    const s = { ...session, credentials: { deviceId: "d", refreshToken: "oud" } } as Session;
+    const err = await refreshSession(http, "https://vaultx.test", s).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(VaultXError);
+    expect((err as VaultXError).status).toBe(401); // de plugin vergrendelt dan
+    expect((err as VaultXError).message).toMatch(/afgemeld.*nieuwe sleutel.*Ontgrendel opnieuw/);
   });
 });

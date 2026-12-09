@@ -55,6 +55,14 @@ vervangt enkel blobs.
 - Een tabblad met *Notities* of de *Configs-kluis* dat nog openstond met de vorige sleutel, kan
   niets meer opslaan: het krijgt de melding dat de sleutel vervangen is. Vergrendel en ontgrendel
   daar opnieuw. Zo komt er nooit iets met de oude sleutel bij.
+- **VaultX Invuller** (0.9.4) meldt zelf af en zegt waarom op het aanmeldscherm; meld opnieuw aan.
+  Oudere versies tonen een fout tot je afmeldt en weer aanmeldt.
+- **VaultX Sync** in Obsidian meldt "je bent afgemeld"; ontgrendel opnieuw. Elke notitie heeft dan
+  een nieuwe revisie met dezelfde inhoud: vanaf 0.2.3 schrijft de plugin daarvoor niets opnieuw en
+  maakt ze geen conflictkopieën (oudere versies schrijven alles één keer opnieuw).
+- **Sync met media**: de volgende snapshot (of meteen met *Nu naar media sturen*) heeft de nieuwe
+  sleutel. Oudere snapshots bij media blijven leesbaar met je vorige master password; verwijder ze
+  daar als je oude sleutel gelekt is.
 
 ## Back-up en ongedaan maken
 

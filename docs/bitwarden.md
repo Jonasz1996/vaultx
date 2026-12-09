@@ -850,11 +850,14 @@ vertrouwde persoon een nieuw master password zetten en blijven je items behouden
 
 Bewust nog niet gebouwd, in deze volgorde voorgesteld:
 
-1. Sleutelrotatie van de user key (de API-sleutel voor `bw login --apikey` is er, zie hierboven).
-2. Tweestapsverificatie via e-mail, Duo of Yubico OTP (die laatste vraagt de cloud-API van
+1. Tweestapsverificatie via e-mail, Duo of Yubico OTP (die laatste vraagt de cloud-API van
    Yubico; een YubiKey werkt wel als FIDO2-sleutel, zie hierboven).
-3. Bitwarden-**v2-accounts** (COSE, signing keys, security state): het datamodel
+2. Bitwarden-**v2-accounts** (COSE, signing keys, security state): het datamodel
    heeft er al een kolom voor, de endpoints nog niet.
+
+De **sleutel van je kluis vervangen** (sleutelrotatie) kan sinds #329/#330 in de webkluis van
+VaultX, niet vanuit een Bitwarden-app: zie [sleutelrotatie.md](sleutelrotatie.md). Daarna zijn alle
+apps afgemeld; meld opnieuw aan.
 
 Inloggen in de Bitwarden-apps via Authentik kan sinds #300-#302 (zie
 [Inloggen via Authentik](#inloggen-via-authentik-plugin-bitwarden-sso)).
@@ -931,7 +934,7 @@ of gedeelde kluis nodig heeft, staat hierboven. De rest bestaat bewust niet:
 | `/api/emergency-access/...` | Noodtoegang zit in VaultX zelf (zie *Noodtoegang*). |
 | `/api/organizations/...` (leden, uitnodigen, beleid, *verlaten*) | Wie lid is, komt uit Authentik of uit de organisatiepagina van VaultX. Enkel `.../export` bestaat, en `domain/sso/verified` voor de SSO-identificatie (plugin *Bitwarden-apps via Authentik*). |
 | `/api/ciphers/import-organization` | Importeren rechtstreeks in een gedeelde kluis kan niet: importeer in je eigen kluis en deel daarna (*Delen…* of `bw move`). |
-| `/api/accounts/password`, `.../kdf`, `.../set-password`, `.../key-management/rotate-user-account-keys` | Master password en sleutelafleiding wijzig je op *Mijn kluis*. Sleutelrotatie staat bij de beperkingen. |
+| `/api/accounts/password`, `.../kdf`, `.../set-password`, `.../key-management/rotate-user-account-keys` | Master password, sleutelafleiding en de sleutel van je kluis (sleutelrotatie, [sleutelrotatie.md](sleutelrotatie.md)) wijzig je op *Mijn kluis* in VaultX. |
 | `/api/accounts/avatar`, `PUT .../profile`, `.../security-stamp`, `.../verify-email`, `.../delete-recover`, premium en facturen | Horen bij de webkluis van Bitwarden of bitwarden.com. Je naam komt uit Authentik; alle apparaten afmelden kan op *Mijn kluis*. |
 | `/api/hibp/breach` | Rapport van de Bitwarden-webkluis. VaultX heeft *Wachtwoordgezondheid*. |
 | `/api/tasks`, `/events/collect`, web push | De apps vragen ze enkel als de server ze aanzet (*Access Intelligence* van een organisatie, `useEvents`, `pushTechnology`). VaultX zet ze niet aan. |

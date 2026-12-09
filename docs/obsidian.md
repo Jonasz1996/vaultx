@@ -97,6 +97,11 @@ in Obsidian *Map openen als kluis*. De zip is **niet versleuteld**.
   andere kant gewijzigd, dan blijft het bestaan.
 - **Hernoemen** in Obsidian hernoemt dezelfde VaultX-notitie (de geschiedenis blijft); hernoemen in
   VaultX hernoemt het bestand.
+- **Na een [sleutelrotatie](sleutelrotatie.md)** (0.2.3) is VaultX Sync afgemeld: Obsidian meldt
+  "je bent afgemeld (…). Ontgrendel opnieuw"; ontgrendelen meldt opnieuw aan met de nieuwe sleutel.
+  Elke notitie heeft dan een nieuwe revisie, maar dezelfde inhoud: VaultX Sync schrijft daarvoor geen
+  bestanden opnieuw en maakt geen conflictkopie. Wat je intussen in Obsidian wijzigde, gaat gewoon naar
+  VaultX. Hetzelfde geldt als je in VaultX enkel *vastpinnen* wijzigt.
 - Bestanden groter dan 25 MB worden overgeslagen (melding).
 - `.base`-bestanden (Obsidian Bases) gaan mee als bijlage. VaultX toont ze als tabel waar een notitie
   ze insluit (`![[Boeken.base]]`), met de plugin *Obsidian Bases*: zie [notes.md](notes.md#obsidian-bases).
