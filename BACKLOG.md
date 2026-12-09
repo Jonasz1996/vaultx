@@ -25,7 +25,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
      overleven een nieuwe sleutel. Een test die de sleutel vervangt en nagaat wat blijft werken (apps via hun
      refresh token, sessies, ontgrendelen met Authentik) en wat opnieuw moet (Integraties, NPM, automatische login,
      LDAP-bind, tweede stap, CLI-sleutel), en de docs (`backup.md`, `wat-ziet-de-server.md`) daarop afstemmen.
-222. [ ] **`verify-backup`: alle end-to-end-onderdelen nakijken**: de controle *versleuteling* kijkt nu enkel kluisitems
+222. [x] (#351) **`verify-backup`: alle end-to-end-onderdelen nakijken**: de controle *versleuteling* kijkt nu enkel kluisitems
      en sleutels na. Ook notities (met versies en bijlagen), de Configs-kluis, Sends, het VaultX-profiel,
      noodtoegang, organisatiesleutels, collectienamen en ontgrendelen met Authentik: alles moet een EncString zijn.
 223. [ ] **Notities: enkel wat veranderde ophalen** (API): `ETag` en `304` op de lijst van notities en bijlagen, en

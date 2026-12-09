@@ -86,14 +86,22 @@ OK      dump             vaultx-20261201-031500.dump: 4.2 MiB, database vaultx, 
 OK      terugzetten      Teruggezet in database vaultx_verify
 OK      schema           Op de nieuwste migratie van deze code (0034)
 OK      inhoud           3 gebruikers, 2 kluizen, 412 kluisitems, 9 bijlagen, 1 Sends, 57 notities, 830 links
-OK      versleuteling    Alle kluisitems en sleutels zijn versleuteld (EncString)
-OK      geheime sleutel  De huidige VAULTX_SECRET_KEY opent de geheimen in de dump
+OK      versleuteling    Alles wat end-to-end versleuteld hoort, is versleuteld (20 onderdelen: kluis, notities, ...)
+OK      geheime sleutel  De huidige VAULTX_SECRET_KEY opent alle 7 geheimen in de dump
 OK      migraties        Migraties van deze code lopen zonder fout op de teruggezette data
 ```
 
 - **FOUT** (exitcode 1): de dump is onleesbaar, niet terug te zetten, bevat iets onversleuteld,
-  of de huidige `VAULTX_SECRET_KEY` past niet (zet dan de `.env` van dezelfde nacht terug).
-- **LET OP**: de dump is ouder dan 48 uur (`--max-age-hours`), of nieuwer dan deze code.
+  of de huidige `VAULTX_SECRET_KEY` opent geen enkel geheim in de dump (zet dan de `.env` van
+  dezelfde nacht terug). *versleuteling* kijkt alles na wat end-to-end versleuteld hoort: kluisitems
+  (naam, notities, gebruikersnaam, wachtwoord, TOTP) en hun versies, sleutels van kluizen, mappen,
+  bijlagen, notities met versies en bijlagen, de Configs-kluis, Sends, het VaultX-profiel,
+  noodtoegang, organisatiesleutels, collecties, ontgrendelen met Authentik en inloggen met apparaat.
+  Elke waarde moet een EncString zijn, en een bestand moet met het type van Bitwarden beginnen; de
+  melding noemt per onderdeel hoeveel rijen niet kloppen, nooit een waarde.
+- **LET OP**: de dump is ouder dan 48 uur (`--max-age-hours`), of nieuwer dan deze code; of een deel
+  van de geheimen gaat niet open met de huidige sleutel (die gaan dan ook op de server niet open:
+  zie [Een andere `VAULTX_SECRET_KEY`](#een-andere-vaultx_secret_key)).
 - `--upgrade` voert ook de migraties van deze code uit op de kopie: zo weet je vóór een update dat
   ze op je echte data werken. `--json` geeft hetzelfde als object, voor een ClusterForge-taak.
 - Zonder `--into` maakt hij zelf een tijdelijke database `vaultx_verify_<tijd>` en verwijdert die
