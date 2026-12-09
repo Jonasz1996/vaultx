@@ -9,6 +9,7 @@ import type { AccessDoor, AccessOverview, AppAccess, Organization, Page } from "
 import { AccessRequestsCard } from "../components/accessRequests";
 import { AuthentikMfaCard } from "../components/authentikMfa";
 import { AuthentikSessionsCard } from "../components/authentikSessions";
+import { AuthentikTokensCard } from "../components/authentikTokens";
 import { Badge, Card, Empty, ErrorBox, Loading, PageHeader } from "../components/ui";
 
 const DOOR_LABEL: Record<string, string> = {
@@ -104,6 +105,7 @@ export function AccessPage() {
       />
       {me?.is_admin && <AuthentikMfaCard />}
       {me?.is_admin && <AuthentikSessionsCard />}
+      {me?.is_admin && <AuthentikTokensCard />}
       {!orgId && <Empty>Je beheert geen organisatie.</Empty>}
       {orgId && <AccessRequestsCard orgId={orgId} />}
       {data.isLoading && <Loading />}

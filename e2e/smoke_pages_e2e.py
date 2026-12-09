@@ -682,6 +682,83 @@ def main() -> None:
             expect(card).to_contain_text("authentik_core.view_authenticatedsession")
             page.unroute("**/api/v1/authentik-sessions**")
 
+            step("Toegang: tokens in Authentik die nooit verlopen (backlog 213; Authentik nagebootst)")
+            where["url"] = "/toegang (tokens)"
+            owner = {"pk": 1, "username": "jonas", "name": "Jonas", "is_active": True}
+            ak_tokens = {
+                "authentik": True,
+                "error": None,
+                "missing_rights": [],
+                "hint": None,
+                "checked": 4,
+                "never": 2,
+                "far": 1,
+                "far_days": 365,
+                "truncated": False,
+                "items": [
+                    {
+                        "identifier": "bob-mail",
+                        "description": "",
+                        "intent": "app_password",
+                        "kind": "app-wachtwoord",
+                        "owner": {"pk": 2, "username": "bob", "name": "", "is_active": False},
+                        "own": False,
+                        "never": True,
+                        "expires": None,
+                        "days_left": None,
+                        "link": "https://authentik.example.org/if/admin/#/identity/users/2",
+                    },
+                    {
+                        "identifier": "vaultx-api",
+                        "description": "VaultX",
+                        "intent": "api",
+                        "kind": "API-token",
+                        "owner": {"pk": 7, "username": "vaultx-api", "name": "", "is_active": True},
+                        "own": True,
+                        "never": True,
+                        "expires": None,
+                        "days_left": None,
+                        "link": "https://authentik.example.org/if/admin/#/identity/users/7",
+                    },
+                    {
+                        "identifier": "jonas-script",
+                        "description": "Back-up script",
+                        "intent": "api",
+                        "kind": "API-token",
+                        "owner": owner,
+                        "own": False,
+                        "never": False,
+                        "expires": "2028-01-15T08:00:00Z",
+                        "days_left": 401,
+                        "link": "https://authentik.example.org/if/admin/#/identity/users/1",
+                    },
+                ],
+            }
+            tok = {"body": ak_tokens}
+            page.route(
+                "**/api/v1/authentik-tokens",
+                lambda route: route.fulfill(
+                    status=200, content_type="application/json", body=json.dumps(tok["body"])
+                ),
+            )
+            page.goto(f"{ui}/toegang")
+            card = page.locator(".card", has=page.get_by_role("heading", name="Tokens die nooit verlopen"))
+            expect(card).to_contain_text("verlopen er 2 nooit en 1 pas over meer dan 365 dagen", timeout=30_000)
+            expect(card.locator("tr", has_text="bob-mail")).to_contain_text("uitgeschakeld")
+            expect(card.locator("tr", has_text="vaultx-api")).to_contain_text("serviceaccount van VaultX")
+            expect(card.locator("tr", has_text="jonas-script")).to_contain_text("over 401 dagen")
+            expect(card.get_by_role("link", name=re.compile(r"^Openen in Authentik\s*: bob$"))).to_have_attribute(
+                "href", "https://authentik.example.org/if/admin/#/identity/users/2"
+            )
+            a11y += a11y_problems(page, "/toegang (tokens)")
+            if shots:
+                card.screenshot(path=str(shots / "toegang-tokens.png"))
+            tok["body"] = {**ak_tokens, "items": [], "checked": 0, "never": 0, "far": 0, "hint": "zonder foutmelding"}
+            card.get_by_role("button", name="Opnieuw nakijken").click()
+            expect(card).to_contain_text("zonder foutmelding")
+            expect(card.get_by_text("Elk token verloopt")).to_have_count(0)
+            page.unroute("**/api/v1/authentik-tokens")
+
             step("Integraties: Authentik-token in VaultX zelf zetten")
             where["url"] = "/instellingen/integraties"
             page.goto(f"{ui}/instellingen/integraties")

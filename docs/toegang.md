@@ -101,6 +101,33 @@ Zonder het recht om te verwijderen zegt *Afmelden* welk recht ontbreekt. API: `G
 `DELETE /api/v1/authentik-sessions/{uuid}` en `POST /api/v1/authentik-sessions/users/{pk}/logout` (enkel
 instantiebeheerders).
 
+## Tokens die nooit verlopen
+
+Instantiebeheerders zien ook de kaart **Tokens die nooit verlopen**: de API-tokens en app-wachtwoorden in
+Authentik zonder vervaldatum (*Expiring* uit) of die pas over meer dan een jaar verlopen, met de eigenaar
+(ook als die uitgeschakeld is) en een link naar die gebruiker in Authentik. Er verandert niets, en VaultX
+vraagt nooit de sleutels op.
+
+- Tokens die Authentik zelf beheert, zoals het token van elke outpost, staan er niet in: die horen zo.
+  Verlopen tokens ook niet, en herstel- of verificatietokens van een flow ook niet.
+- Het Authentik-token van VaultX zelf staat erbij als het nooit verloopt (badge *serviceaccount van
+  VaultX*). Het *Verloopoverzicht* waarschuwt op tijd als dat token wel verloopt.
+- Opruimen doe je in Authentik (*Directory* > *Tokens and App passwords*): zet *Expiring* aan met een
+  datum (tot dan blijft het token werken), of verwijder het als niemand het nog gebruikt.
+- Gewone gebruikers maken in Authentik standaard enkel tokens die verlopen. Met het attribuut
+  `goauthentik.io/user/token-maximum-lifetime` (bv. `days=90`) op een groep zet je in recente versies
+  een maximum.
+
+Recht van het VaultX-serviceaccount (een token van een beheerder mag alles):
+
+```
+authentik_core.view_token
+```
+
+Zonder dat recht geeft Authentik geen fout, maar stil enkel de tokens van het token zelf. Ziet VaultX
+enkel die, dan staat er een opmerking met het recht bij de kaart. API: `GET /api/v1/authentik-tokens`
+(enkel instantiebeheerders).
+
 ## Mijn apps (voor elke gebruiker)
 
 **Mijn apps** in het menu is de startpagina per gebruiker. Ze gebruikt dezelfde

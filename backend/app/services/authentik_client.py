@@ -195,6 +195,13 @@ class AuthentikClient:
     async def user(self, pk: int) -> dict[str, Any]:
         return await self._request("GET", f"/core/users/{int(pk)}/")
 
+    # ------------------------------------------------------------ tokens (backlog 213)
+
+    async def user_tokens(self, intent: str) -> list[dict[str, Any]]:
+        """Alle tokens met deze intent (``api`` of ``app_password``), zonder de sleutels. Zonder het recht
+        ``authentik_core.view_token`` geeft Authentik geen fout maar enkel de tokens van het token zelf."""
+        return await self._list("/core/tokens/", {"intent": intent})
+
     # ------------------------------------------------------------ opruimlijst (backlog 201)
 
     async def providers_without_application(self) -> list[dict[str, Any]]:

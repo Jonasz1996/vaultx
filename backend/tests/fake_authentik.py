@@ -464,6 +464,12 @@ class FakeAuthentik:
                 if q.get("user__username") in (None, t["user_obj"]["username"])
                 and q.get("intent") in (None, t["intent"])
             ]
+            if path in self.own_only:
+                found = [
+                    t
+                    for t in found
+                    if t.get("user") == self.me["pk"] or t["user_obj"]["username"] == self.me["username"]
+                ]
             return httpx.Response(200, json=_page(found))
         if mt := re.fullmatch(r"/core/tokens/([^/]+)/view_key/", path):
             key = self.tokens.get(mt.group(1))
