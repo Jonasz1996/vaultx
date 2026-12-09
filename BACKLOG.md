@@ -23,9 +23,9 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 210. [x] (#338) **Links: meerdere links tegelijk** (plugin `links`), zoals Linkwarden: links aanvinken (ook met Shift) en in
      één keer naar een collectie verplaatsen, tags toevoegen of weghalen, of verwijderen. Eén API-oproep met een
      controle per link, één regel in de auditlog.
-211. [ ] **Invuller: pagina bewaren in Links**: in het contextmenu en de popup van VaultX Invuller *Bewaren in Links*
+211. [x] **Invuller: pagina bewaren in Links** (#339): in het contextmenu en de popup van VaultX Invuller *Bewaren in Links*
      met collectie en tags, en *staat al in Links* als het adres er al is. Vervangt de browserextensie van
-     Linkwarden. Enkel met de plugin `links` aan; gebruikt de VaultX-sessie van de browser.
+     Linkwarden. Enkel met de plugin `links` aan; met het token van de Invuller (ook zonder Authentik).
 212. [ ] **Authentik: actieve sessies bekijken en afmelden** (op *Toegang*, instantiebeheerders): per gebruiker de
      sessies in Authentik (laatst gebruikt, IP-adres, browser, vervalt), met *Afmelden* per sessie of alles van
      die gebruiker. In de auditlog; mist het token het recht, dan zegt VaultX welk.

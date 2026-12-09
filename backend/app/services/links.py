@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from datetime import UTC, datetime
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, urlunsplit
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -35,6 +35,10 @@ ARCHIVE_KINDS = ("screenshot", "pdf", "readable", "page", "preview")
 QUICK_MAX = 5000
 # Backlog 210: zoveel hosts hoogstens in de auditregel van een bulkverwijdering.
 BULK_AUDIT_HOSTS = 50
+# Backlog 211: zoveel links hoogstens als VaultX Invuller vraagt of een pagina al in Links staat.
+LOOKUP_MAX = 5
+# Zoveel tags (de meest gebruikte) geeft VaultX de Invuller als suggesties.
+INVULLER_TAGS = 500
 # Backlog 206: het stukje tekst rond een treffer, hoogstens zoveel tekens.
 SNIPPET_MAX = 320
 _MARKS = re.compile(f"([{SNIPPET_START}{SNIPPET_STOP}])")
@@ -47,6 +51,23 @@ def _host(url: str) -> str:
         return urlsplit(url).hostname or url[:100]
     except ValueError:
         return url[:100]
+
+
+def url_variants(url: str) -> list[str]:
+    """Backlog 211: de adressen zonder #-deel die als "dezelfde pagina" tellen, dat van ``url`` eerst:
+    met of zonder / op het einde van het pad. Geen andere host, poort, schema of hoofdletters:
+    https://a/X en https://a/x kunnen twee pagina's zijn."""
+    base = url.strip().split("#", 1)[0]
+    out: dict[str, None] = {base: None}
+    try:
+        s = urlsplit(base)
+    except ValueError:
+        return list(out)
+    if s.scheme and s.netloc:
+        toggled = s.path[:-1] if s.path.endswith("/") else s.path + "/"
+        for path in ("", "/") if s.path in ("", "/") else (toggled,):
+            out.setdefault(urlunsplit((s.scheme, s.netloc, path, s.query, "")), None)
+    return list(out)
 
 
 def _norm(text: str) -> str:
@@ -126,6 +147,10 @@ class LinksService:
             await self.collections_repo.for_user(p.user.id),
             await self.collections_repo.link_counts(p.user.id),
         )
+
+    async def collection_list(self, p: Principal) -> list[LinkCollection]:
+        """Mijn collecties op naam, zonder het aantal links (VaultX Invuller, backlog 211)."""
+        return await self.collections_repo.for_user(p.user.id)
 
     async def create_collection(self, p: Principal, data: CollectionIn) -> LinkCollection:
         if data.parent_id is not None:
@@ -264,7 +289,22 @@ class LinksService:
         """Alle links compact voor de snelkiezer (Ctrl+O, backlog 170); hoogstens QUICK_MAX."""
         return await self.links.quick(p.user.id, QUICK_MAX)
 
-    async def create(self, p: Principal, data: LinkIn) -> Link:
+    async def lookup(self, p: Principal, url: str) -> list[dict[str, Any]]:
+        """Backlog 211: staat dit adres al in Links? Hoogstens LOOKUP_MAX links, het exacte adres
+        eerst; ``exact`` is False als het enkel in een / op het einde of het #-deel verschilt (ook
+        een bewaarde link met een ander #-deel is dezelfde pagina)."""
+        url = url.strip()
+        hits = await self.links.by_urls(p.user.id, url, url_variants(url), LOOKUP_MAX)
+        return [{**h, "exact": h["url"] == url} for h in hits]
+
+    async def popular_tags(self, p: Principal, limit: int = INVULLER_TAGS) -> list[str]:
+        """De namen van de meest gebruikte tags (dan op naam), als suggesties in VaultX Invuller."""
+        ranked = sorted(
+            await self.tags_repo.with_counts(p.user.id), key=lambda tn: (-tn[1], tn[0].name.lower())
+        )
+        return [t.name for t, _ in ranked[:limit]]
+
+    async def create(self, p: Principal, data: LinkIn, *, via: str | None = None) -> Link:
         if data.collection_id is not None:
             await self._collection(p, data.collection_id)
         tags, _ = await self.resolve_tags(p.user.id, data.tags)
@@ -285,7 +325,8 @@ class LinksService:
             )
         )
         await self.db.flush()
-        await self._audit(p.actor, "links.link.create", "link", link.id, url=link.url)
+        extra = {"via": via} if via else {}
+        await self._audit(p.actor, "links.link.create", "link", link.id, url=link.url, **extra)
         # Plugin links-archief: een leesbare kopie bewaren als de gebruiker dat voor nieuwe links wil.
         await link_archive.queue_new(self.db, p.user.id, [link], "zelf")
         await self.db.commit()

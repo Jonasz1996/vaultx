@@ -234,7 +234,8 @@ Rechtsklik op een pagina > **VaultX**: *Automatisch invullen*, *Gebruikersnaam k
 *Wachtwoord kopiëren* (telkens de logins voor deze pagina), *Verificatiecode kopiëren* (als een
 login er een heeft), *Wachtwoord genereren (gekopieerd)* (in het veld zetten en kopiëren),
 *Kaart invullen* en *Identiteit invullen*. Is de kluis vergrendeld, dan staat er enkel *Kluis
-ontgrendelen…*. Uit te zetten in *Instellingen > Invullen*.
+ontgrendelen…*. Uit te zetten in *Instellingen > Invullen*. Vanaf 0.9.5 ook *Pagina bewaren in
+Links…* en (op een link) *Link bewaren in Links…*, zie [Bewaren in Links](#bewaren-in-links-095-plugin-links).
 
 ### Sneltoetsen
 
@@ -374,6 +375,37 @@ verdwijnt. Opslaan doet de achtergrond, met dezelfde code als de kaart in het po
 ### Toestemmingen (0.9.0)
 
 Geen nieuwe.
+
+## Bewaren in Links (0.9.5, plugin `links`)
+
+Zoals de browserextensie van Linkwarden: een pagina of link bewaren in [Links](links.md), met
+collectie, tags en een beschrijving. Enkel als de plugin `links` aan staat in VaultX (de Invuller
+kent de plugins na elke synchronisatie).
+
+- **Contextmenu** (rechtsklik) > **VaultX** > *Pagina bewaren in Links…*: de pagina met haar titel;
+  had je tekst geselecteerd, dan wordt die de beschrijving. Op een link: *Link bewaren in Links…*
+  (het adres van de link; Firefox geeft ook de tekst van de link als titel). Er opent een venster;
+  is de kluis vergrendeld, dan eerst ontgrendelen.
+- **Popupvenster** > *Tab* > **Bewaren in Links** (naast *Login toevoegen voor deze site*).
+- Het formulier: adres, titel, **collectie** (met het pad, bv. *Homelab › Proxmox*; de vorige keuze
+  staat klaar), **tags** (gescheiden door komma's; de meest gebruikte tags staan eronder om aan te
+  klikken) en beschrijving. **Bewaren in Links** maakt de link; daarna *Openen in VaultX*.
+- **Staat al in Links**: het venster zegt het meteen (ook als enkel een `/` op het einde of het
+  `#`-deel verschilt) en vult het formulier met die link. **Bijwerken** past die link aan (collectie,
+  tags, titel, beschrijving, en het adres van de pagina); *Als nieuwe link bewaren* maakt toch een
+  tweede.
+- Met het token van de Invuller (`/api/vaultx/links`), niet met de sessie van de browser: het werkt
+  dus ook met enkel de lokale login, zonder Authentik, en opent geen tabblad om aan te melden.
+- **Privacy**: de Invuller stuurt het adres van een pagina pas naar VaultX als je zelf *Bewaren in
+  Links* kiest (niet bij het openen van het popupvenster of een ander tabblad), en dan in een POST,
+  zodat het niet in de logs van de webserver of NPM staat. Wat het contextmenu onthoudt (adres,
+  titel, selectie) staat enkel in het geheugen van de browser, hoogstens 10 minuten. De auditlog
+  zegt *Link toevoegen* met `via: invuller`.
+- Plugin `links` uit: geen knop en geen menu, en het venster zegt *Links staat uit in VaultX*.
+
+### Toestemmingen (0.9.5)
+
+Geen nieuwe (`contextMenus` en `tabs` waren er al).
 
 ## LDAP-apps: één login voor allemaal (ESSO)
 

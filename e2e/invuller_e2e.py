@@ -1278,6 +1278,103 @@ def page_steps(
 # ---------------------------------------------------------------------------- test
 
 
+def links_steps(ctx, worker, sites: Sites, web: httpx.Client, open_popup, nav, visit, shot, errors: list) -> None:
+    """Backlog 211 (0.9.5): een pagina bewaren in Links, zoals de browserextensie van Linkwarden."""
+
+    def menu_click(item: dict, url: str) -> Page:
+        """Klik in het contextmenu (zoals de browser het meldt); het venster dat opent."""
+        with ctx.expect_page() as info:
+            worker.evaluate(
+                """async ([item, url]) => {
+                    const tab = (await chrome.tabs.query({})).find((x) => (x.url || '').startsWith(url));
+                    await onMenuClick({ frameId: 0, pageUrl: tab.url, ...item }, tab);
+                }""",
+                [item, url],
+            )
+        pop = info.value
+        pop.on("pageerror", lambda e: errors.append(str(e)))
+        pop.on("console", lambda m: errors.append(m.text) if "i18n" in m.text else None)
+        expect(pop.get_by_role("heading", name="Bewaren in Links")).to_be_visible(timeout=15000)
+        return pop
+
+    def saved(url: str) -> list[dict]:
+        return [x for x in web.get("/api/v1/links", params={"limit": 200}).json()["items"] if x["url"] == url]
+
+    step(
+        "Bewaren in Links (0.9.5): contextmenu met de selectie als beschrijving, collectie en tags; "
+        "daarna 'staat al in Links' en bijwerken"
+    )
+    lezen = web.post("/api/v1/links/collections", json={"name": "Lezen"}).json()
+    later = web.post("/api/v1/links/collections", json={"name": "Later", "parent_id": lezen["id"]}).json()
+    web.post("/api/v1/links", json={"url": "https://wiki.example.com/", "tags": ["homelab"]}).raise_for_status()
+    assert worker.evaluate("refreshPlugins().then(() => buildMenus()).then(() => status())")["links"] is True
+    site = visit(sites.url("artikel"))
+    url = site.url
+    pop = menu_click({"menuItemId": "vx-links-page", "selectionText": "  Een stuk tekst uit het artikel  "}, url)
+    expect(pop.get_by_label("Adres")).to_have_value(url)
+    expect(pop.get_by_label("Titel")).to_have_value("Aanmelden bij artikel")
+    expect(pop.get_by_label("Beschrijving")).to_have_value("Een stuk tekst uit het artikel")
+    expect(pop.get_by_role("region", name="Staat al in Links")).to_have_count(0)
+    options = pop.get_by_label("Collectie").locator("option").all_inner_texts()
+    assert options == ["Zonder collectie", "Lezen", "Lezen › Later"], options
+    pop.get_by_label("Collectie").select_option(label="Lezen › Later")
+    pop.get_by_label("Tags").fill("lezen, ")
+    pop.get_by_role("button", name="Tag homelab toevoegen").click()  # de meest gebruikte tags
+    expect(pop.get_by_label("Tags")).to_have_value("lezen, homelab")
+    shot(pop, "19-bewaren-in-links")
+    pop.get_by_role("button", name="Bewaren in Links").click()
+    expect(pop.get_by_role("status").filter(has_text="Bewaard in Links.")).to_be_visible(timeout=15000)
+    expect(pop.get_by_role("region", name="Staat al in Links")).to_contain_text("Deze pagina staat al in Links.")
+    [link] = saved(url)
+    got = (link["name"], link["description"], link["collection_id"], link["tags"])
+    assert got == ("Aanmelden bij artikel", "Een stuk tekst uit het artikel", later["id"], ["homelab", "lezen"]), link
+    # Bijwerken: een andere collectie en andere tags; geen tweede link.
+    pop.get_by_label("Collectie").select_option(label="Lezen")
+    pop.get_by_label("Tags").fill("lezen")
+    shot(pop, "19-staat-al-in-links")
+    pop.get_by_role("button", name="Bijwerken").click()
+    expect(pop.get_by_role("status").filter(has_text="Bijgewerkt in Links.")).to_be_visible(timeout=15000)
+    [link] = saved(url)
+    assert (link["collection_id"], link["tags"]) == (lezen["id"], ["lezen"]), link
+    pop.close()
+
+    step("Bewaren in Links: de knop op Tab en een link uit het contextmenu (de vorige collectie staat klaar)")
+    popup = open_popup(640)
+    nav(popup, "Tab")
+    popup.get_by_role("button", name="Bewaren in Links").click()
+    expect(popup.get_by_role("region", name="Staat al in Links")).to_be_visible(timeout=15000)
+    expect(popup.get_by_label("Adres")).to_have_value(url)
+    expect(popup.get_by_label("Collectie")).to_have_value(lezen["id"])  # die van de bestaande link
+    popup.close()
+    doc = "https://docs.example.com/handleiding#installeren"
+    pop = menu_click({"menuItemId": "vx-links-link", "linkUrl": doc, "linkText": " Handleiding "}, url)
+    expect(pop.get_by_label("Adres")).to_have_value(doc)
+    expect(pop.get_by_label("Titel")).to_have_value("Handleiding")
+    expect(pop.get_by_label("Collectie")).to_have_value(lezen["id"])  # de vorige keuze
+    pop.get_by_role("button", name="Bewaren in Links").click()
+    expect(pop.get_by_role("status").filter(has_text="Bewaard in Links.")).to_be_visible(timeout=15000)
+    assert [(x["name"], x["collection_id"]) for x in saved(doc)] == [("Handleiding", lezen["id"])]
+    pop.close()
+    site.close()
+
+    step("Bewaren in Links: plugin links uit in VaultX, dan geen knop en een duidelijke melding")
+    web.put("/api/v1/plugins", json={"changes": {"links": False}}).raise_for_status()
+    try:
+        assert worker.evaluate("refreshPlugins().then(() => status())")["links"] is False
+        site = visit(sites.url("artikel"))
+        popup = open_popup(640)
+        nav(popup, "Tab")
+        expect(popup.get_by_role("button", name="Login toevoegen voor deze site")).to_be_visible(timeout=15000)
+        expect(popup.get_by_role("button", name="Bewaren in Links")).to_have_count(0)
+        popup.close()
+        reply = worker.evaluate("(url) => linksLookup({ url })", site.url)
+        assert reply == {"enabled": False, "message": "Links staat uit in VaultX (Instellingen > Plugins)."}, reply
+        site.close()
+    finally:
+        web.put("/api/v1/plugins", json={"changes": {"links": True}}).raise_for_status()
+        worker.evaluate("refreshPlugins()")
+
+
 def passkey_item(
     api: str,
     headers: dict,
@@ -1877,6 +1974,7 @@ def main() -> None:
 
             vault_steps(ctx, sites, api, account, headers, open_popup, nav, visit, shot)
             page_steps(ctx, worker, sites, api, account, headers, open_popup, nav, visit, shot)
+            links_steps(ctx, worker, sites, web, open_popup, nav, visit, shot, errors)
             passkey_steps(ctx, worker, sites, api, account, headers, visit, shot, errors)
 
             step("Inzicht: aanmelden met een passkey telt apart (id en host, geen sleutel)")

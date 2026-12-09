@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "VaultX Invuller",
   "short_name": "VaultX",
-  "version": "0.9.4",
+  "version": "0.9.5",
   "default_locale": "en",
   "description": "__MSG_extDescription__",
   "icons": {
@@ -56,12 +56,14 @@
       "lib/save.js",
       "lib/export.js",
       "lib/passkey.js",
+      "lib/links.js",
       "background.js",
       "bg/kluis.js",
       "bg/send.js",
       "bg/pagina.js",
       "bg/beveiliging.js",
-      "bg/passkey.js"
+      "bg/passkey.js",
+      "bg/links.js"
     ]
   },
   "permissions": [
