@@ -120,6 +120,42 @@ totaal, 3 doorverwijzingen. De site ziet je VaultX-server, niet je browser. De a
 (`links.archive.*`) en de serverlog tonen enkel de host; wat op de achtergrond bewaard wordt, staat
 niet in de auditlog. Met meerdere nodes bewaart telkens één node een link (een atomaire claim).
 
+## Kapotte links vinden (plugin `links-controle`)
+
+Sites verdwijnen of verhuizen. Met deze plugin kijkt VaultX **eens per week** na of elke link nog
+antwoordt. De plugin staat **standaard uit**: aan betekent dat VaultX die sites zelf bezoekt
+(*Instellingen > Plugins* > *Kapotte links vinden*).
+
+- In de zijbalk van Links staat dan **Kapot**, met het aantal. Bovenaan die lijst staat hoeveel van
+  je links al nagekeken zijn en hoeveel de laatste keer niet antwoordden.
+- Bij een kapotte link staat waarom en sinds wanneer (*Kapot: HTTP 404, sinds 9 dec 2026*), met
+  **Opnieuw nakijken** (meteen; hoogstens eens per 30 seconden per link). Antwoordt de site weer,
+  dan verdwijnt de link uit *Kapot*.
+- **Er wordt niets vanzelf verwijderd.** Verwijderen of het adres aanpassen doe je zelf; een nieuw
+  adres wordt in de volgende ronde nagekeken.
+
+Wanneer is een link kapot?
+
+| Antwoord | Gevolg |
+|----------|--------|
+| HTTP 404 of 410, of de host bestaat niet (meer) | meteen kapot |
+| HTTP 500 of hoger, geen antwoord binnen 10 seconden (15 in totaal), geen verbinding, een fout in het certificaat, meer dan 3 doorverwijzingen | onbereikbaar: de dag erna nog eens; **drie keer na elkaar** = kapot |
+| Elk ander antwoord, ook 401, 403 of 429 (de site bestaat, maar wil geen bezoek van een robot) | in orde |
+| Een adres op het LAN (bij een gewone gebruiker) of geen http/https | niet nagekeken |
+
+Antwoordt in een ronde geen enkele van minstens drie links die de vorige keer wel antwoordden, dan
+ligt het aan het netwerk van VaultX zelf: die ronde telt niet en VaultX probeert het na een uur
+opnieuw, hoogstens een dag lang.
+
+Veiligheid en privacy: dezelfde beveiligde fetch als de leesbare kopie, de RSS-feeds en de
+websitepictogrammen. Enkel publieke adressen of je eigen apps uit NPM en de catalogus; een
+**beheerder** laat ook links op het LAN nakijken. VaultX leest hoogstens 16 kB van het antwoord en
+stuurt geen cookies of aanmeldgegevens mee. De site ziet het IP-adres van je VaultX-server (en de
+User-Agent *VaultX link check*), niet je browser. Hoogstens 20 links per minuut en 2 per site per
+ronde; met meerdere nodes kijkt telkens één node een link na. Opnieuw nakijken met de hand staat in
+de auditlog (`links.check`) met enkel de host en de uitkomst; de wekelijkse ronde niet. De plugin
+uitzetten stopt de rondes en verbergt *Kapot*; de stand blijft bewaard tot je hem weer aanzet.
+
 ## Importeren
 
 Opnieuw importeren is veilig. Een collectie met dezelfde naam op dezelfde plaats wordt
@@ -224,7 +260,10 @@ collectie, vastgepind), `POST /bulk` (`ids` tot 1000, `action` = `move`, `tag`, 
 en `POST /feeds/{id}/refresh`, en met de plugin `links-archief`: `POST /archief/{id}` (leesbare kopie
 bewaren of vernieuwen), `DELETE /archief/{id}`, `GET/PUT /archief/instellingen` (`auto`: `uit`,
 `zelf` of `alles`) en `POST /archief/opnieuw`. Een link heeft dan ook `archive_status` (`wachtrij` of
-`mislukt`) en `archive_error`. Zie `/api/docs`.
+`mislukt`) en `archive_error`. Met de plugin `links-controle`: `GET /controle` (`kapot`,
+`onbereikbaar`, `overgeslagen`, `nagekeken`, `links`), `POST /controle/{id}` (meteen nakijken; 429
+binnen 30 seconden) en `broken=true` bij `GET /`; een kapotte link heeft `check_status` (`kapot`),
+`check_reason` en `check_since`. Zie `/api/docs`.
 
 Voor VaultX Invuller (met het kluis-token van de extensie, niet de sessie): `POST
 /api/vaultx/links/lookup` (`url`; geeft de links met dat adres, hoogstens 5, met `exact`, plus je

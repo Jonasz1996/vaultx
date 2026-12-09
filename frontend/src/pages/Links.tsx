@@ -17,6 +17,7 @@ import type {
 import { Badge, Empty, ErrorBox, Loading, Modal } from "../components/ui";
 import { formatDate } from "../format";
 import { ArchiveSettings, CopyActions, SaveCopyChip } from "../links/archive";
+import { BrokenChip, summaryText, useCheckSummary } from "../links/check";
 import { LinkBulkBar } from "../links/bulk";
 import { FeedManager } from "../links/feeds";
 import { LinkSwitcher } from "../links/linkSwitcher";
@@ -45,6 +46,8 @@ interface TreeNode {
 /** Collecties als boom, in volgorde om te tonen (ouder, dan kinderen op naam). */
 /** Vaste lege lijst zolang de collecties laden: `[]` in de render zou elke keer een nieuwe zijn. */
 const NO_COLLECTIONS: LinkCollection[] = [];
+/** Zijbalkfilters die geen collectie zijn (?c=...). */
+const SPECIAL_VIEWS = new Set(["unsorted", "pinned", "broken"]);
 
 function flatten(cols: LinkCollection[]): TreeNode[] {
   const ids = new Set(cols.map((c) => c.id));
@@ -100,7 +103,7 @@ function archiveUrl(link: LinkItem, kind: LinkArchiveKind, download = false): st
 export function LinksPage() {
   const qc = useQueryClient();
   const [params, setParams] = useSearchParams();
-  const view = params.get("c") ?? ""; // "" = alles, "unsorted", "pinned" of een collectie-id
+  const view = params.get("c") ?? ""; // "" = alles, "unsorted", "pinned", "broken" of een collectie-id
   const tag = params.get("tag") ?? "";
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<Sort>("newest");
@@ -111,6 +114,8 @@ export function LinksPage() {
   const [managingFeeds, setManagingFeeds] = useState(false);
   const feedsOn = usePluginOn("links-rss");
   const archiveOn = usePluginOn("links-archief");
+  const checkOn = usePluginOn("links-controle");
+  const checks = useCheckSummary(checkOn);
   const [managingArchive, setManagingArchive] = useState(false);
   const [reading, setReading] = useState<LinkItem | null>(null);
   const [shot, setShot] = useState<LinkItem | null>(null);
@@ -170,9 +175,10 @@ export function LinksPage() {
     q,
     sort,
     tag,
-    collection_id: view && view !== "unsorted" && view !== "pinned" ? view : undefined,
+    collection_id: view && !SPECIAL_VIEWS.has(view) ? view : undefined,
     unsorted: view === "unsorted" ? true : undefined,
     pinned: view === "pinned" ? true : undefined,
+    broken: view === "broken" ? true : undefined,
   };
   const feed = useInfiniteQuery({
     queryKey: ["links", "list", filters],
@@ -213,7 +219,9 @@ export function LinksPage() {
       ? "Zonder collectie"
       : view === "pinned"
         ? "Vastgepind"
-        : "Alle links";
+        : view === "broken"
+          ? "Kapot"
+          : "Alle links";
 
   const path = (c: LinkCollection | undefined): string => {
     const parts: string[] = [];
@@ -260,6 +268,18 @@ export function LinksPage() {
               <span>Zonder collectie</span>
             </button>
           </li>
+          {checkOn && (
+            <li>
+              <button
+                className={`tree-item${view === "broken" ? " active" : ""}`}
+                onClick={() => go("broken")}
+                title="Links die niet meer antwoorden; VaultX kijkt elke link eens per week na"
+              >
+                <span>Kapot</span>
+                <span className="count">{checks?.kapot || ""}</span>
+              </button>
+            </li>
+          )}
         </ul>
         <div className="side-label">Collecties</div>
         {collections.isLoading ? (
@@ -339,6 +359,8 @@ export function LinksPage() {
                 </>
               ) : view === "" && !q && !tag ? (
                 `${total} links in ${cols.length} collecties.`
+              ) : view === "broken" && !q && !tag ? (
+                summaryText(checks)
               ) : null}
               {tag && (
                 <>
@@ -396,7 +418,9 @@ export function LinksPage() {
           <Loading />
         ) : items.length === 0 ? (
           <Empty>
-            {q || tag || view
+            {view === "broken" && !q && !tag
+              ? "Geen kapotte links gevonden."
+              : q || tag || view
               ? "Geen links gevonden."
               : "Nog geen links. Voeg er een toe of importeer je Linkwarden-export of browserbladwijzers."}
           </Empty>
@@ -483,6 +507,7 @@ export function LinksPage() {
                           ),
                         )}
                         {archiveOn && !kinds.includes("readable") && <SaveCopyChip link={l} onSaved={refresh} />}
+                        {checkOn && l.check_status === "kapot" && <BrokenChip link={l} onChecked={refresh} />}
                       </div>
                     </div>
                     <div className="link-actions">

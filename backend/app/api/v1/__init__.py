@@ -25,6 +25,7 @@ from app.api.v1 import (
     key_rotation,
     ldap,
     link_archive,
+    link_check,
     link_feeds,
     links,
     me,
@@ -79,6 +80,7 @@ api_router.include_router(
 )
 api_router.include_router(link_feeds.router, dependencies=[Depends(_plugins.require("links-rss"))])
 api_router.include_router(link_archive.router, dependencies=[Depends(_plugins.require("links-archief"))])
+api_router.include_router(link_check.router, dependencies=[Depends(_plugins.require("links-controle"))])
 api_router.include_router(links.router, dependencies=[Depends(_plugins.require("links"))])
 api_router.include_router(users.router)
 api_router.include_router(organizations.router)

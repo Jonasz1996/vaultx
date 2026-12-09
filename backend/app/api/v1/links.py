@@ -26,7 +26,7 @@ from app.schemas.links import (
     TagOut,
     TagRename,
 )
-from app.services import link_archive
+from app.services import link_archive, link_check
 from app.services.link_import import LinkImporter, parse_upload
 from app.services.links import LinksService
 
@@ -60,12 +60,16 @@ async def _links_out(
     links-archief; één query voor de hele lijst, niets als de plugin uit staat) en bij een zoekterm
     het stukje tekst rond de treffers (backlog 206)."""
     states = await link_archive.states(db, [link.id for link in links])
+    broken = await link_check.states(db, [link.id for link in links])
     out = []
     for link in links:
         item = LinkOut.model_validate(link)
         update: dict[str, object] = {}
         if link.id in states:
             update["archive_status"], update["archive_error"] = states[link.id]
+        if link.id in broken:
+            update["check_status"] = "kapot"
+            update["check_reason"], update["check_since"] = broken[link.id]
         if snippets and link.id in snippets:
             update["snippet"] = [LinkSnippetPart(text=text, hit=hit) for text, hit in snippets[link.id]]
         out.append(item.model_copy(update=update) if update else item)
@@ -192,10 +196,13 @@ async def list_links(
     unsorted: bool = Query(False, description="Enkel links zonder collectie"),
     tag: str | None = Query(None, max_length=100),
     pinned: bool | None = None,
+    broken: bool = Query(False, description="Enkel kapotte links (plugin links-controle)"),
     sort: LinkSort = "newest",
     limit: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0),
 ) -> LinkPage:
+    if broken and not link_check.active():  # met de plugin uit is er geen enkele link "kapot"
+        return LinkPage(items=[], total=0, limit=limit, offset=offset)
     items, total, snippets = await LinksService(db).search(
         p,
         q=q,
@@ -203,6 +210,7 @@ async def list_links(
         unsorted=unsorted,
         tag=tag,
         pinned=pinned,
+        broken=broken,
         sort=sort,
         limit=limit,
         offset=offset,

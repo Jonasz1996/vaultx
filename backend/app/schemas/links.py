@@ -173,6 +173,10 @@ class LinkOut(ORMModel):
     archive_error: str | None = None
     # Backlog 206: bij een zoekterm het stukje tekst van de pagina rond de treffers (anders leeg).
     snippet: list[LinkSnippetPart] | None = None
+    # Plugin links-controle (backlog 215): de link is kapot, met de reden en sinds wanneer.
+    check_status: Literal["kapot"] | None = None
+    check_reason: str | None = None
+    check_since: datetime | None = None
 
     @field_validator("tags", mode="before")
     @classmethod
@@ -324,3 +328,13 @@ class ArchiveSettingsOut(BaseModel):
 
 class ArchiveRetried(BaseModel):
     aantal: int
+
+
+class LinkCheckSummary(BaseModel):
+    """Backlog 215: hoeveel van mijn links kapot zijn (plugin links-controle)."""
+
+    kapot: int
+    onbereikbaar: int = Field(description="Nog geen drie keer na elkaar onbereikbaar")
+    overgeslagen: int = Field(description="Adressen die VaultX niet ophaalt (LAN, geen http of https)")
+    nagekeken: int
+    links: int

@@ -73,6 +73,9 @@ met <a href="/docs/restic">de documentatie</a> erbij.</p></article>
 
 class _Blog(BaseHTTPRequestHandler):
     def do_GET(self) -> None:  # noqa: N802
+        if self.path == "/weg.html":  # backlog 215: een pagina die niet meer bestaat
+            self.send_error(404)
+            return
         body, kind = (FEED, "application/rss+xml") if self.path == "/feed.xml" else (BLOG, "text/html")
         if self.path == "/artikel.html":
             body = ARTICLE
@@ -500,6 +503,38 @@ def main() -> None:
             expect(page.get_by_text("Geen links gevonden.")).to_be_visible()
             page.get_by_role("button", name="Selecteren").click()
             expect(bar).to_be_hidden()
+
+            step("Kapotte links (plugin links-controle): nakijken, de lijst Kapot en een nieuw adres")
+            r = page.request.put(f"{ui}/api/v1/plugins", headers=csrf, data={"changes": {"links-controle": True}})
+            assert r.ok, r.text()
+            gone = f"http://127.0.0.1:{blog.server_address[1]}/weg.html"
+            r = page.request.post(f"{ui}/api/v1/links", headers=csrf, data={"url": gone, "name": "Verdwenen pagina"})
+            assert r.ok, r.text()
+            gone_id = r.json()["id"]
+            # De wekelijkse ronde draait op de achtergrond; hier meteen (een beheerder mag het LAN).
+            r = page.request.post(f"{ui}/api/v1/links/controle/{gone_id}", headers=csrf, data={})
+            assert r.ok and r.json()["check_status"] == "kapot", r.text()
+            page.reload()
+            # De ronde op de achtergrond kan intussen ook andere links nakijken (*.example bestaat niet):
+            # enkel naar deze link kijken, niet naar de aantallen.
+            broken = side.get_by_role("button", name="Kapot")
+            expect(broken.locator(".count")).to_have_text(re.compile(r"^[1-9]\d*$"))
+            broken.click()
+            expect(page.get_by_role("heading", name="Kapot", exact=True)).to_be_visible()
+            expect(page.get_by_text(re.compile(r"\d+ van \d+ links nagekeken"))).to_be_visible()
+            row = rows.filter(has_text="Verdwenen pagina")
+            expect(row.locator(".chip-warn")).to_contain_text("Kapot: HTTP 404, sinds")
+            a11y_check(page, "Links > Kapot")
+            shot(page, "12-kapot")
+            row.get_by_role("button", name="Opnieuw nakijken").click()  # net nagekeken: even wachten
+            expect(row.get_by_role("alert")).to_contain_text("net nagekeken")
+            # Een nieuw adres: niet meer kapot, de volgende ronde kijkt het na.
+            r = page.request.patch(f"{ui}/api/v1/links/{gone_id}", headers=csrf, data={"url": article})
+            assert r.ok and r.json()["check_status"] is None, r.text()
+            page.reload()
+            expect(page.get_by_role("heading", name="Kapot", exact=True)).to_be_visible()
+            expect(page.locator(".links-main").locator(".empty, .link-list")).to_have_count(1)  # geladen
+            expect(rows.filter(has_text="Verdwenen pagina")).to_have_count(0)
             blog.shutdown()
 
             assert not errors, errors

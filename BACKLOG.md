@@ -35,7 +35,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 214. [x] **Systeemstatus: Authentik-outposts gezond en bijgewerkt** (#343): een controle `outposts` die per outpost (proxy en
      LDAP) nakijkt of elke instantie de laatste minuten nog contact had en dezelfde versie draait als Authentik.
      Nooit een FOUT, hoogstens *let op*.
-215. [ ] **Links: kapotte links vinden** (nieuwe plugin `links-controle`, standaard uit): eens per week kijkt VaultX met
+215. [x] **Links: kapotte links vinden** (#344, nieuwe plugin `links-controle`, standaard uit): eens per week kijkt VaultX met
      de beveiligde fetch na of elke link nog antwoordt, en toont een filter *Kapot* (404, 410, onbekende host,
      drie keer na elkaar onbereikbaar). Niets wordt vanzelf verwijderd; in de auditlog enkel de host.
 216. [ ] **Preflight: lange migraties vooraf aankondigen**: een migratie kan zeggen welke tabellen ze helemaal

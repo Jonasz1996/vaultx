@@ -70,6 +70,7 @@ async def test_export_npm_and_authentik_without_secrets(admin, fake_npm, fake_au
         "bitwarden-sso",
         "inloggen-met-apparaat",
         "links-archief",
+        "links-controle",
         "links-rss",
         "push",
         "updates",

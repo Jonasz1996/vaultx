@@ -155,6 +155,10 @@ describe("describeAudit", () => {
     expect(
       describeAudit(entry("links.bulk", { actie: "delete", aantal: 60, hosts: ["a.example", "b.example"], hosts_meer: 58, gewijzigd: 60 })),
     ).toBe("Links verwijderen: 60 links, a.example, b.example en 58 meer");
+    // Backlog 215: enkel de host, nooit het hele adres.
+    expect(describeAudit(entry("links.check", { host: "b.example", uitkomst: "ok" }))).toBe(
+      "Link opnieuw nakijken: b.example, bereikbaar",
+    );
     // Backlog 212: afmelden in Authentik, zonder IP-adressen.
     expect(describeAudit(entry("authentik.session.logout", { gebruiker: "bob", sessies: 1 }))).toBe(
       "Sessie in Authentik afmelden: bob",

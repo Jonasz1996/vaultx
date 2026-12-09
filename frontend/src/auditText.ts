@@ -44,6 +44,14 @@ const LINKS_BULK: Record<string, string> = {
   delete: "Links verwijderen",
 };
 
+/** Backlog 215: uitkomst van Opnieuw nakijken (plugin links-controle). */
+const CHECK_RESULT: Record<string, string> = {
+  ok: "bereikbaar",
+  kapot: "kapot",
+  onbereikbaar: "onbereikbaar",
+  overgeslagen: "niet nagekeken",
+};
+
 const ARCHIVE_AUTO: Record<string, string> = {
   uit: "nee",
   zelf: "links die ik zelf toevoeg",
@@ -306,6 +314,10 @@ const ACTIONS: Record<string, Phrase> = {
       num(d.gewijzigd) !== null && num(d.gewijzigd) !== num(d.aantal) && `${num(d.gewijzigd)} gewijzigd`,
       strings(d.hosts).length > 0 && strings(d.hosts).join(", ") + (num(d.hosts_meer) ? ` en ${num(d.hosts_meer)} meer` : ""),
     ),
+  "links.check": (d) => {
+    const result = str(d.uitkomst);
+    return sum("Link opnieuw nakijken", str(d.host), result && (CHECK_RESULT[result] ?? result));
+  },
   "links.collection.create": (d) => sum("Linkcollectie aanmaken", str(d.name)),
   "links.collection.delete": (d) => sum("Linkcollectie verwijderen", str(d.name)),
   "links.tag.rename": (d) => sum("Tag hernoemen", str(d.old) && str(d.new) && `${str(d.old)} → ${str(d.new)}`),
