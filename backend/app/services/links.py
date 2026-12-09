@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 from datetime import UTC, datetime
 from typing import Any
+from urllib.parse import urlsplit
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -24,7 +25,7 @@ from app.repositories.links import (
     tsquery_all,
     tsquery_any,
 )
-from app.schemas.links import CollectionIn, CollectionUpdate, LinkIn, LinkUpdate
+from app.schemas.links import MAX_TAGS, CollectionIn, CollectionUpdate, LinkBulk, LinkIn, LinkUpdate
 from app.services import link_archive
 from app.services.audit import AuditService
 from app.services.principal import Actor, Principal
@@ -32,10 +33,20 @@ from app.services.principal import Actor, Principal
 ARCHIVE_KINDS = ("screenshot", "pdf", "readable", "page", "preview")
 # Zoveel links geeft de snelkiezer (Ctrl+O) hoogstens mee; daarboven de nieuwste.
 QUICK_MAX = 5000
+# Backlog 210: zoveel hosts hoogstens in de auditregel van een bulkverwijdering.
+BULK_AUDIT_HOSTS = 50
 # Backlog 206: het stukje tekst rond een treffer, hoogstens zoveel tekens.
 SNIPPET_MAX = 320
 _MARKS = re.compile(f"([{SNIPPET_START}{SNIPPET_STOP}])")
 _SPACE = re.compile(r"\s+")
+
+
+def _host(url: str) -> str:
+    """Enkel de host voor de auditlog; een adres dat urlsplit niet leest, ingekort."""
+    try:
+        return urlsplit(url).hostname or url[:100]
+    except ValueError:
+        return url[:100]
 
 
 def _norm(text: str) -> str:
@@ -299,6 +310,69 @@ class LinksService:
         link.updated_at = datetime.now(UTC)
         await self.db.commit()
         return link
+
+    async def bulk(self, p: Principal, data: LinkBulk) -> int:
+        """Backlog 210: meerdere links tegelijk. Alles of niets: is één id niet (meer) van jou, dan
+        verandert er niets. Geeft hoeveel links echt veranderden; één regel in de auditlog."""
+        ids = list(dict.fromkeys(data.ids))
+        links = await self.links.owned_many(p.user.id, ids)
+        if len(links) != len(ids):
+            missing = len(ids) - len(links)
+            raise NotFoundError(f"{missing} van de {len(ids)} links niet gevonden; er is niets veranderd")
+        now = datetime.now(UTC)
+        details: dict[str, Any] = {"actie": data.action, "aantal": len(links)}
+        changed = 0
+        if data.action == "move":
+            details["collectie"] = None
+            if data.collection_id is not None:
+                details["collectie"] = (await self._collection(p, data.collection_id)).name
+            for link in links:
+                if link.collection_id != data.collection_id:
+                    link.collection_id = data.collection_id
+                    link.updated_at = now
+                    changed += 1
+        elif data.action == "tag":
+            details["tags"] = data.tags
+            tags, _ = await self.resolve_tags(p.user.id, data.tags)
+            for link in links:
+                have = {t.name for t in link.tags}
+                new = [t for t in tags if t.name not in have]
+                if not new:
+                    continue
+                if len(link.tags) + len(new) > MAX_TAGS:
+                    raise InvalidOperationError(
+                        f"Een link mag hoogstens {MAX_TAGS} tags hebben ({link.name or link.url}); "
+                        "er is niets veranderd"
+                    )
+                link.tags = [*link.tags, *new]
+                link.updated_at = now
+                changed += 1
+        elif data.action == "untag":
+            details["tags"] = data.tags
+            drop = set(data.tags)
+            for link in links:
+                keep = [t for t in link.tags if t.name not in drop]
+                if len(keep) != len(link.tags):
+                    link.tags = keep
+                    link.updated_at = now
+                    changed += 1
+        elif data.action in ("pin", "unpin"):
+            want = data.action == "pin"
+            for link in links:
+                if link.pinned != want:
+                    link.pinned = want
+                    link.updated_at = now
+                    changed += 1
+        else:  # delete
+            hosts = sorted({_host(link.url) for link in links})
+            details["hosts"] = hosts[:BULK_AUDIT_HOSTS]
+            if len(hosts) > BULK_AUDIT_HOSTS:
+                details["hosts_meer"] = len(hosts) - BULK_AUDIT_HOSTS
+            changed = await self.links.delete_many(p.user.id, ids)
+        details["gewijzigd"] = changed
+        await self._audit(p.actor, "links.bulk", "link", None, **details)
+        await self.db.commit()
+        return changed
 
     async def delete(self, p: Principal, link_id: UUID) -> None:
         link = await self._link(p, link_id)

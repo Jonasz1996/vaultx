@@ -34,6 +34,16 @@ function sum(base: string, ...parts: Part[]): string {
   return rest.length ? `${base}: ${rest.join(", ")}` : base;
 }
 
+/** Backlog 210: Links > Selecteren. */
+const LINKS_BULK: Record<string, string> = {
+  move: "Links verplaatsen",
+  tag: "Tags toevoegen aan links",
+  untag: "Tags weghalen bij links",
+  pin: "Links vastpinnen",
+  unpin: "Links losmaken",
+  delete: "Links verwijderen",
+};
+
 const ARCHIVE_AUTO: Record<string, string> = {
   uit: "nee",
   zelf: "links die ik zelf toevoeg",
@@ -287,6 +297,15 @@ const ACTIONS: Record<string, Phrase> = {
   // Links
   "links.link.create": (d) => sum("Link toevoegen", str(d.url)),
   "links.link.delete": (d) => sum("Link verwijderen", str(d.url)),
+  "links.bulk": (d) =>
+    sum(
+      LINKS_BULK[str(d.actie) ?? ""] ?? "Meerdere links tegelijk wijzigen",
+      amount(d.aantal, "link", "links"),
+      d.actie === "move" && (str(d.collectie) ? `naar ${str(d.collectie)}` : "naar zonder collectie"),
+      strings(d.tags).length > 0 && strings(d.tags).map((t) => `#${t}`).join(" "),
+      num(d.gewijzigd) !== null && num(d.gewijzigd) !== num(d.aantal) && `${num(d.gewijzigd)} gewijzigd`,
+      strings(d.hosts).length > 0 && strings(d.hosts).join(", ") + (num(d.hosts_meer) ? ` en ${num(d.hosts_meer)} meer` : ""),
+    ),
   "links.collection.create": (d) => sum("Linkcollectie aanmaken", str(d.name)),
   "links.collection.delete": (d) => sum("Linkcollectie verwijderen", str(d.name)),
   "links.tag.rename": (d) => sum("Tag hernoemen", str(d.old) && str(d.new) && `${str(d.old)} → ${str(d.new)}`),

@@ -20,7 +20,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
      met een `setTimeout`, maar de snelkiezer geeft bij het sluiten de focus terug aan het zoekveld. Wint dat
      laatste, dan typt `u` een letter in het zoekveld in plaats van de gebruikersnaam te kopiëren (in CI één keer
      gezien bij #332). De focus deterministisch na het sluiten zetten, met een test die het zonder geluk afdwingt.
-210. [ ] **Links: meerdere links tegelijk** (plugin `links`), zoals Linkwarden: links aanvinken (ook met Shift) en in
+210. [x] (#338) **Links: meerdere links tegelijk** (plugin `links`), zoals Linkwarden: links aanvinken (ook met Shift) en in
      één keer naar een collectie verplaatsen, tags toevoegen of weghalen, of verwijderen. Eén API-oproep met een
      controle per link, één regel in de auditlog.
 211. [ ] **Invuller: pagina bewaren in Links**: in het contextmenu en de popup van VaultX Invuller *Bewaren in Links*

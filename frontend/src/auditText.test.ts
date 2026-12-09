@@ -142,6 +142,19 @@ describe("describeAudit", () => {
     ).toBe("Links importeren uit Linkwarden: 12 nieuwe links, 2 nieuwe collecties, 1 overgeslagen");
     expect(describeAudit(entry("links.import", { source: "iets", links_created: 1 }))).toBe("Links importeren: 1 nieuwe link");
     expect(describeAudit(entry("links.tag.rename", { old: "homelab", new: "lab" }))).toBe("Tag hernoemen: homelab → lab");
+    // Backlog 210: één regel voor een hele selectie.
+    expect(describeAudit(entry("links.bulk", { actie: "move", aantal: 3, collectie: "Homelab", gewijzigd: 2 }))).toBe(
+      "Links verplaatsen: 3 links, naar Homelab, 2 gewijzigd",
+    );
+    expect(describeAudit(entry("links.bulk", { actie: "move", aantal: 1, collectie: null, gewijzigd: 1 }))).toBe(
+      "Links verplaatsen: 1 link, naar zonder collectie",
+    );
+    expect(describeAudit(entry("links.bulk", { actie: "tag", aantal: 2, tags: ["lab", "docs"], gewijzigd: 2 }))).toBe(
+      "Tags toevoegen aan links: 2 links, #lab #docs",
+    );
+    expect(
+      describeAudit(entry("links.bulk", { actie: "delete", aantal: 60, hosts: ["a.example", "b.example"], hosts_meer: 58, gewijzigd: 60 })),
+    ).toBe("Links verwijderen: 60 links, a.example, b.example en 58 meer");
     // AuditService.deny() schrijft geen details; "geweigerd" staat in de kolom ernaast.
     expect(describeAudit(entry("sso_plugin.rollout", {}, "denied"))).toBe("SSO-plugin uitrollen of verwijderen");
     expect(describeAudit(entry("npm_manage.network_preview", {}, "denied"))).toBe(

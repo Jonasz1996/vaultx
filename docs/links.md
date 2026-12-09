@@ -33,6 +33,14 @@ Dit is het eerste deel. Wat er nog komt staat onderaan.
   nieuwste. De browser bewaart enkel de id's van de laatste 30, nooit titels of adressen. Enkel
   gewone adressen (http, https, ftp, mailto) gaan open. Met meer dan 5000 links kiest de snelkiezer
   uit de nieuwste 5000; de zoekbalk zoekt in alles.
+- **Selecteren**, zoals de bulkacties van Linkwarden: **Selecteren** bovenaan zet een vinkje voor
+  elke link (Shift-klik vinkt een hele reeks aan) en een balk met **Verplaatsen** naar een collectie
+  (of *Zonder collectie*), **Tag toevoegen** en **Tag weghalen** (meerdere tags met komma's),
+  **Vastpinnen**, **Losmaken** en **Verwijderen** (tweede klik bevestigt). *Alles selecteren* neemt
+  de links die geladen zijn; *Meer laden* onderaan voegt er toe. Het is alles of niets: is één link
+  intussen weg, dan verandert er niets. De balk zegt hoeveel links echt veranderden (een link die al
+  in die collectie stond of die tag al had, telt niet). Elke actie is één regel in de auditlog
+  (`links.bulk`), bij verwijderen met de hosts van de links, niet de volledige adressen.
 - **Archieven** uit Linkwarden: screenshot (in een venster), leesbare versie (gesaneerd,
   zonder scripts of afbeeldingen van buitenaf), pdf en volledige pagina (in een nieuw
   tabblad). De volledige pagina komt met `Content-Security-Policy: sandbox` en laadt
@@ -192,7 +200,7 @@ Zie `vaultx/fase-10/linkwarden-vergelijking.md` in het project:
    stukje tekst rond de treffer is er ook. Nog niet: voorbeeldafbeeldingen, bestanden opladen als
    link.
 3. Delen: collecties met andere VaultX-gebruikers en teams, publieke alleen-lezen pagina.
-4. Markeringen in de leesbare versie, bulk bewerken, een bladwijzer "Opslaan in VaultX".
+4. Markeringen in de leesbare versie, een bladwijzer "Opslaan in VaultX".
 
 VaultX bouwt geen eigen browserextensie. Bekeken wordt nog of de officiële
 Linkwarden-extensie met VaultX kan praten, zoals de Bitwarden-apps nu met de kluis.
@@ -206,7 +214,8 @@ Alles onder `/api/v1/links` (sessie of Authentik-token, zoals de rest van de API
 stukken `{text, hit}`, gewone tekst), `POST /`, `GET/PATCH/DELETE /{id}`,
 `GET /{id}/archives/{screenshot|pdf|readable|page|preview}`, `POST /import`,
 `GET /export`, `GET /quick` (al je links compact voor de snelkiezer: titel, adres, tags,
-collectie, vastgepind), met de plugin `links-rss`: `GET/POST /feeds`, `PATCH/DELETE /feeds/{id}`
+collectie, vastgepind), `POST /bulk` (`ids` tot 1000, `action` = `move`, `tag`, `untag`, `pin`,
+`unpin` of `delete`, met `collection_id` of `tags`; geeft `changed`), met de plugin `links-rss`: `GET/POST /feeds`, `PATCH/DELETE /feeds/{id}`
 en `POST /feeds/{id}/refresh`, en met de plugin `links-archief`: `POST /archief/{id}` (leesbare kopie
 bewaren of vernieuwen), `DELETE /archief/{id}`, `GET/PUT /archief/instellingen` (`auto`: `uit`,
 `zelf` of `alles`) en `POST /archief/opnieuw`. Een link heeft dan ook `archive_status` (`wachtrij` of
