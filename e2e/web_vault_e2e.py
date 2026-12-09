@@ -16,12 +16,14 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import json
 import os
 import re
 import subprocess
 import sys
 import tempfile
 import time
+import zipfile
 from pathlib import Path
 
 import httpx
@@ -70,6 +72,12 @@ def fake_hibp(route) -> None:
         if digest.startswith(prefix):
             lines.append(f"{digest[5:]}:{n}")
     route.fulfill(status=200, content_type="text/plain", body="\r\n".join(lines))
+
+
+def decrypt_blob(blob: bytes, key: bytes) -> bytes:
+    """Een bijlage zoals de server ze bewaart (EncArrayBuffer: 2 | iv | mac | ct) ontsleutelen."""
+    iv, mac, ct = (base64.b64encode(x).decode() for x in (blob[1:17], blob[17:49], blob[49:]))
+    return decrypt(f"2.{iv}|{ct}|{mac}", key[:32], key[32:])
 
 
 class PyClient:
@@ -760,6 +768,94 @@ def main() -> None:
             code_field.fill(totp.code_at(secret, time.time() + 30))
             page.get_by_role("button", name="Ontgrendelen").click()
             expect(page.locator(".wv-items button", has_text="Grafana")).to_be_visible(timeout=30_000)
+
+            step("Kluis exporteren als .zip met bijlagen, zonder en met wachtwoord (plugin kluis-export)")
+
+            def mine() -> list[dict]:
+                ciphers = client.sync()["ciphers"]
+                return [c for c in ciphers if not c.get("organizationId") and not c.get("deletedDate")]
+
+            before = mine()
+            nas_before = client.by_name("NAS")[0]
+            page.get_by_role("button", name="Exporteren…").click()
+            dialog = page.locator("dialog[open]")
+            expect(dialog.get_by_role("heading", name="Kluis exporteren")).to_be_visible()
+            expect(dialog).to_contain_text("1 bijlage")
+            a11y_check(page, "webkluis: exporteren")
+            dialog.get_by_label("Met een wachtwoord versleutelen (aangeraden)").uncheck()
+            expect(dialog.get_by_role("note")).to_contain_text("leesbaar")
+            dialog.get_by_label("Master password (ter bevestiging)").fill(PASSWORD)
+            with page.expect_download() as dl:
+                dialog.get_by_role("button", name="Exporteren").click()
+            name = dl.value.suggested_filename
+            assert re.fullmatch(r"vaultx-export-\d{4}-\d\d-\d\d\.zip", name), name
+            with zipfile.ZipFile(dl.value.path()) as z:
+                # De indeling van Bitwarden: de bijlage leesbaar in een map met de naam van het item.
+                assert z.read("attachments/NAS/router-backup.txt") == ATTACHMENT, z.namelist()
+                data = json.loads(z.read("data.json"))
+            assert data["encrypted"] is False, data.keys()
+            assert len(data["items"]) == len(before), (len(data["items"]), len(before))
+            nas = next(i for i in data["items"] if i["name"] == "NAS")
+            assert nas["vaultxAttachments"] == [
+                {"path": "attachments/NAS/router-backup.txt", "fileName": "router-backup.txt"}
+            ], nas
+            expect(dialog).to_contain_text("niet versleuteld")
+            dialog.locator(".form-actions").get_by_role("button", name="Sluiten").click()
+
+            page.get_by_role("button", name="Exporteren…").click()
+            dialog.get_by_label("Wachtwoord voor de export").fill("export-e2e-ww")
+            dialog.get_by_label("Nog eens").fill("export-e2e-ww")
+            dialog.get_by_label("Master password (ter bevestiging)").fill(PASSWORD)
+            with page.expect_download() as dl:
+                dialog.get_by_role("button", name="Exporteren").click()
+            expect(dialog).to_contain_text("versleuteld met je exportwachtwoord")
+            dialog.locator(".form-actions").get_by_role("button", name="Sluiten").click()
+            with tempfile.TemporaryDirectory() as tmp:
+                sealed = Path(tmp) / dl.value.suggested_filename
+                dl.value.save_as(sealed)
+                raw = sealed.read_bytes()
+                with zipfile.ZipFile(sealed) as z:
+                    assert z.namelist() == ["data.json", "LEESMIJ.txt", "attachments/1/1.bin"], z.namelist()
+                    head = json.loads(z.read("data.json"))
+                assert head["encrypted"] is True and head["passwordProtected"] is True, head.keys()
+                # Geen namen van items of bijlagen, geen inhoud: alles zit in de versleutelde data.json.
+                for secret in (b"router-backup", ATTACHMENT[:20], b"Grafana", b"nas-geheim"):
+                    assert secret not in raw, secret
+
+                step("Die export weer importeren: items, map en bijlage komen terug")
+                page.get_by_role("button", name="Importeren…").click()
+                expect(dialog.get_by_role("heading", name="Importeren in je kluis")).to_be_visible()
+                dialog.get_by_label("Bestand (.json of .zip)").set_input_files(str(sealed))
+                dialog.get_by_label("Wachtwoord van de export").fill("fout-wachtwoord")
+                dialog.get_by_role("button", name="Openen").click()
+                expect(dialog.get_by_role("alert")).to_contain_text("Verkeerd wachtwoord", timeout=30_000)
+                dialog.get_by_label("Wachtwoord van de export").fill("export-e2e-ww")
+                dialog.get_by_role("button", name="Openen").click()
+                summary = dialog.get_by_role("status")
+                expect(summary).to_contain_text(f"{len(before)} items", timeout=30_000)
+                expect(summary).to_contain_text("1 bijlage")
+                a11y_check(page, "webkluis: importeren")
+                shot(page, "07-importeren")
+                dialog.get_by_role("button", name="Importeren").click()
+                expect(dialog).to_contain_text("Klaar:", timeout=60_000)
+                expect(dialog).to_contain_text("1 bijlage geïmporteerd")
+                dialog.locator(".form-actions").get_by_role("button", name="Sluiten").click()
+            after = mine()
+            assert len(after) == 2 * len(before), (len(after), len(before))
+            copies = [c for c in after if c["id"] != nas_before["id"]]
+            copies = [c for c in copies if client.dec(c["name"], client.key_for(c)) == "NAS"]
+            assert len(copies) == 1, copies
+            copy, key = copies[0], client.key_for(copies[0])
+            # Dezelfde kluis: de map met hetzelfde id wordt hergebruikt, geen tweede "Thuis".
+            assert copy["folderId"] == nas_before["folderId"], copy["folderId"]
+            assert client.dec(copy["login"]["password"], key) == client.dec(
+                nas_before["login"]["password"], client.key_for(nas_before)
+            )
+            att = copy["attachments"][0]
+            assert client.dec(att["fileName"], key) == "router-backup.txt"
+            att_key = decrypt(att["key"], key[:32], key[32:])
+            assert decrypt_blob(httpx.get(att["url"]).content, att_key) == ATTACHMENT
+            expect(page.locator(".wv-items button", has_text="NAS")).to_have_count(2, timeout=30_000)
 
             assert not errors, errors
             browser.close()

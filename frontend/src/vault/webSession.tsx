@@ -66,6 +66,8 @@ interface WebVaultState {
   request: <T>(method: string, path: string, body?: unknown) => Promise<T>;
   /** Ruwe request met het access token (bijlagen). */
   fetchRaw: (path: string, init?: RequestInit) => Promise<Response>;
+  /** Telt als activiteit: een lange export of import vergrendelt de kluis niet halverwege. */
+  touch: () => void;
 }
 
 const WebVaultContext = createContext<WebVaultState | null>(null);
@@ -165,6 +167,9 @@ export function WebVaultProvider({ children }: { children: ReactNode }) {
   const [lockReason, setLockReason] = useState<string | null>(null);
   const sessionRef = useRef<Session | null>(null);
   const lastActivity = useRef(Date.now());
+  const touch = useCallback(() => {
+    lastActivity.current = Date.now();
+  }, []);
   sessionRef.current = session;
 
   const lock = useCallback((reason?: string) => {
@@ -323,7 +328,6 @@ export function WebVaultProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!session) return;
-    const touch = () => (lastActivity.current = Date.now());
     const events = ["keydown", "pointerdown", "wheel"] as const;
     events.forEach((e) => window.addEventListener(e, touch, { passive: true }));
     const check = () => {
@@ -338,7 +342,7 @@ export function WebVaultProvider({ children }: { children: ReactNode }) {
       document.removeEventListener("visibilitychange", onVisible);
       window.clearInterval(timer);
     };
-  }, [session, lock]);
+  }, [session, lock, touch]);
 
   return (
     <WebVaultContext.Provider
@@ -353,6 +357,7 @@ export function WebVaultProvider({ children }: { children: ReactNode }) {
         wrapUserKey,
         request,
         fetchRaw,
+        touch,
       }}
     >
       {children}

@@ -49,7 +49,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
      automatisch voor nieuwe links. Hoogstens 2 MB per pagina.
 206. [x] (#333) **Links: zoeken in bewaarde pagina's**: het zoekveld van Links vindt ook woorden uit de leesbare kopie
      (PostgreSQL full-text), met het stukje tekst rond de treffer.
-207. [ ] **Webkluis: export met bijlagen** (`.zip`, zoals Bitwarden): de JSON-export plus de bijlagen, ontsleuteld
+207. [x] (#334) **Webkluis: export met bijlagen** (`.zip`, zoals Bitwarden): de JSON-export plus de bijlagen, ontsleuteld
      in de browser; met een wachtwoord blijft de JSON versleuteld. Importeren in VaultX leest zo'n zip ook.
 208. [ ] **Sync met 5000 items: tijdsgrens in de tests**: `/api/sync` en `/api/ciphers` met 5000 items en 200 mappen
      binnen een vaste tijd en grootte (backend-test), zodat de Bitwarden-apps met een grote kluis vlot blijven.

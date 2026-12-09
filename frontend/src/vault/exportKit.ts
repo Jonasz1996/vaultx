@@ -24,6 +24,8 @@ export function toExportItem(i: ItemView): Record<string, unknown> {
     deletedDate: null,
     collectionIds: null,
   };
+  // Gearchiveerd blijft gearchiveerd na terugzetten (Bitwarden exporteert archivedDate ook).
+  if (i.archivedDate) out.archivedDate = i.archivedDate;
   if (i.type === 1)
     out.login = {
       uris: i.login.uris.filter((u) => u.uri.trim()).map((u) => ({ match: u.match, uri: u.uri.trim() })),
@@ -171,8 +173,8 @@ export async function makeKit(
   };
 }
 
-export function download(name: string, text: string, type = "application/json"): void {
-  const url = URL.createObjectURL(new Blob([text], { type }));
+export function download(name: string, data: string | Uint8Array<ArrayBuffer>, type = "application/json"): void {
+  const url = URL.createObjectURL(new Blob([data], { type }));
   const a = document.createElement("a");
   a.href = url;
   a.download = name;

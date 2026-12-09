@@ -252,6 +252,42 @@ Vaultwarden. De e2e-test importeert zo'n bestand met de echte Bitwarden-CLI. Vau
 de export niet: alles gebeurt in de browser. Wel komt er een regel `vault.export` in de auditlog
 met enkel het aantal items en notities (zie [Auditlog](audit.md#exports-en-imports-van-je-gegevens)).
 
+## Exporteren en importeren met bijlagen
+
+Plugin `kluis-export` (standaard aan). Onderaan links in de webkluis:
+
+- **Exporteren…** maakt na je master password een export van je persoonlijke items (zonder
+  prullenbak en gedeelde kluizen, met passkeys) in het formaat van Bitwarden:
+  - `.zip` met bijlagen, zoals de zip-export van Bitwarden: `data.json` en
+    `attachments/<naam van het item>/<bestand>`, plus `LEESMIJ.txt`. Bij elk item staat in
+    `data.json` welke bestanden erbij horen (`vaultxAttachments`; Bitwarden negeert dat veld),
+    zodat een import niets hoeft te raden.
+  - `.json`: enkel de items, zoals de noodkit.
+
+  **Met een wachtwoord** (standaard) is `data.json` de export *JSON, met wachtwoord beveiligd*
+  (PBKDF2-SHA256, 600.000 iteraties) en is elke bijlage versleuteld met een eigen sleutel die enkel
+  in die versleutelde `data.json` staat, onder een neutrale naam (`attachments/1/1.bin`): wie de
+  zip zonder wachtwoord opent, ziet geen namen van items of bestanden. Bitwarden en Vaultwarden
+  importeren `data.json` met hetzelfde wachtwoord; de bijlagen opent enkel VaultX. **Zonder
+  wachtwoord** staat alles leesbaar in het bestand, en de webkluis waarschuwt daarvoor. Een bijlage
+  die niet lukt, houdt de export niet tegen: ze staat in het overzicht na afloop.
+- **Importeren…** leest een export van VaultX of Bitwarden: `.json` (met of zonder wachtwoord, ook
+  met Argon2id) of `.zip` met bijlagen. De items komen erbij in je persoonlijke kluis; bestaande
+  items blijven staan (dezelfde export twee keer importeren geeft alles twee keer). Een map die er
+  al is, wordt hergebruikt (dezelfde map uit dezelfde kluis, anders dezelfde naam). Items zonder
+  bijlagen gaan in grote stukken naar de server, zoals bij `bw import`; items met bijlagen één voor
+  één, met elke bijlage opnieuw versleuteld met een eigen sleutel. Bij een zip van Bitwarden zoekt
+  VaultX de bijlagen op de naam van het item, want Bitwarden zet daar niets over in `data.json`;
+  hebben twee items dezelfde naam, dan zegt de webkluis welke je moet nakijken. Bijlagen die bij
+  geen item horen, komen samen in de notitie *Bijlagen zonder item (import `<datum>`)*. Een export
+  die enkel met het eigen account opengaat (*account beperkt* in Bitwarden) importeer je met een
+  Bitwarden-app.
+
+Alles gebeurt in de browser; de server ziet niets onversleuteld. In de auditlog staat
+`vault.export` met het formaat, de aantallen en of het versleuteld was; een import zet er
+`vault.import` en `vault.item.create` in. Een export geeft ook de ntfy-melding *Kluis geëxporteerd*,
+met *ONVERSLEUTELD* erbij als er geen wachtwoord op stond (zie [ntfy.md](ntfy.md)).
+
 ## Wachtwoorden roteren (NPM, Proxmox, OPNsense)
 
 Bij een login-item staat *Roteren…* (enkel voor beheerders). VaultX:

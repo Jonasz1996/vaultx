@@ -2,7 +2,7 @@
 // Alles wordt in de browser ont- en versleuteld; VaultX ziet enkel versleutelde items.
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { VaultStatus } from "../api/types";
 import { Badge, Card, Empty, ErrorBox, Loading, Modal } from "../components/ui";
 import { formatDate } from "../format";
@@ -28,15 +28,12 @@ import {
   IDENTITY_FIELDS,
   attachmentsForOrg,
   cloneItem,
-  decryptAttachment,
   decryptCipher,
   decryptFolder,
   emptyItem,
-  encryptAttachment,
   encryptCipher,
   iconDomain,
   launchUrl,
-  localPath,
   passkeyLabel,
   setOrgKeys,
   subtitle,
@@ -50,6 +47,7 @@ import {
   type SyncResponse,
 } from "../vault/items";
 import { download, type KitNote, kitSheet, makeKit } from "../vault/exportKit";
+import { fetchAttachment, uploadAttachment } from "../vault/attachmentFiles";
 import {
   LEAKS_KEY,
   analyze,
@@ -83,6 +81,9 @@ import { GeneratorHistoryDialog } from "../vault/generatorHistoryDialog";
 import { addToHistory } from "../vault/generatorHistory";
 import { prettyCode, useLiveCodes, type LiveCode } from "../vault/liveCodes";
 import { VirtualList, type VirtualListHandle } from "../vault/virtualList";
+
+// Exporteren met bijlagen en importeren (backlog 207): apart geladen, enkel als je het opent.
+const TransferDialog = lazy(() => import("../vault/transferDialog"));
 
 export function WebVault({ status }: { status: VaultStatus }) {
   const { key } = useWebVault();
@@ -310,6 +311,7 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
   const sharedOn = usePluginOn("gedeelde-kluizen");
   const expiryOn = usePluginOn("verloopoverzicht");
   const codesOn = usePluginOn("verificatiecodes");
+  const transferOn = usePluginOn("kluis-export");
   const { request, lock } = useWebVault();
   const qc = useQueryClient();
   const sync = useQuery({
@@ -334,6 +336,7 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
   const me = useMe();
   const hasOrgs = sharedOn && (me.data?.memberships.length ?? 0) > 0;
   const [kitOpen, setKitOpen] = useState(false);
+  const [transfer, setTransfer] = useState<"export" | "import" | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [emergencyOpen, setEmergencyOpen] = useState(false);
   const [sendsOpen, setSendsOpen] = useState(false);
@@ -466,6 +469,7 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
   const liveCodes = useLiveCodes(codeSources, filter.kind === "totp");
   const dialogOpen =
     kitOpen ||
+    transfer !== null ||
     historyOpen ||
     sendsOpen ||
     emergencyOpen ||
@@ -704,6 +708,16 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
           <button className="btn btn-ghost" onClick={() => setKitOpen(true)}>
             Noodkit…
           </button>
+          {transferOn && (
+            <>
+              <button className="btn btn-ghost" onClick={() => setTransfer("export")}>
+                Exporteren…
+              </button>
+              <button className="btn btn-ghost" onClick={() => setTransfer("import")}>
+                Importeren…
+              </button>
+            </>
+          )}
           <button className="btn btn-ghost" onClick={() => setHistoryOpen(true)}>
             Generatorgeschiedenis…
           </button>
@@ -949,6 +963,18 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
       </section>
 
       {historyOpen && <GeneratorHistoryDialog onClose={() => setHistoryOpen(false)} />}
+      {transfer && (
+        <Suspense fallback={null}>
+          <TransferDialog
+            mode={transfer}
+            items={items}
+            folders={folders}
+            userKey={userKey}
+            onClose={() => setTransfer(null)}
+            onImported={() => void qc.invalidateQueries({ queryKey: SYNC_KEY })}
+          />
+        </Suspense>
+      )}
       {kitOpen && (
         <KitDialog
           items={items.filter((i) => !i.organizationId)}
@@ -1954,14 +1980,13 @@ function PasswordHistory({ item, copy, copied }: { item: ItemView; copy: (l: str
 }
 
 function Attachments({ item, userKey }: { item: ItemView; userKey: UserKey }) {
-  const { fetchRaw, request } = useWebVault();
+  const vault = useWebVault();
+  const { request } = vault;
   const qc = useQueryClient();
   const input = useRef<HTMLInputElement>(null);
   const download = useMutation({
     mutationFn: async (att: AttachmentView) => {
-      const res = await fetchRaw(localPath(att.url));
-      if (!res.ok) throw new Error("Bijlage downloaden mislukt");
-      const plain = await decryptAttachment(item, att, userKey, new Uint8Array(await res.arrayBuffer()));
+      const plain = await fetchAttachment(vault, item, att, userKey);
       const url = URL.createObjectURL(new Blob([plain]));
       const a = document.createElement("a");
       a.href = url;
@@ -1971,21 +1996,7 @@ function Attachments({ item, userKey }: { item: ItemView; userKey: UserKey }) {
     },
   });
   const upload = useMutation({
-    mutationFn: async (file: File) => {
-      const enc = await encryptAttachment(item, userKey, file.name, new Uint8Array(await file.arrayBuffer()));
-      const res = await request<{ url: string }>("POST", `/api/ciphers/${item.id}/attachment/v2`, {
-        fileName: enc.fileName,
-        key: enc.key,
-        fileSize: enc.data.length,
-      });
-      const form = new FormData();
-      form.append("data", new Blob([enc.data]), enc.fileName);
-      const up = await fetchRaw(localPath(res.url), { method: "POST", body: form });
-      if (!up.ok) {
-        const data = await up.json().catch(() => ({}));
-        throw new Error((data as { message?: string }).message ?? "Uploaden mislukt");
-      }
-    },
+    mutationFn: async (file: File) => uploadAttachment(vault, item, userKey, file.name, new Uint8Array(await file.arrayBuffer())),
     onSettled: () => qc.invalidateQueries({ queryKey: SYNC_KEY }),
   });
   const remove = useMutation({

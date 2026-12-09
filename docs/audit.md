@@ -26,7 +26,7 @@ auditlog, met **enkel aantallen**, nooit titels, paden of inhoud:
 
 | Actie | Wanneer | Details |
 |---|---|---|
-| `vault.export` | *Noodkit…* in de webkluis | `format` (`noodkit`), `items`, `notes` |
+| `vault.export` | *Noodkit…* of *Exporteren…* in de webkluis | `format` (`noodkit`, `json` of `zip`), `items`, `notes`, `attachments`, `versleuteld` |
 | `vault.note.export` | *Notities* > ⋯ > *Exporteren* (onversleutelde zip) | `notes`, `attachments` |
 | `vault.note.import.done` | na een import van notities | `notes`, `attachments`, `skipped` |
 | `vault.config.export` | *Configs-kluis* > *Exporteren (zip)* | `count`, `scope` (`alles` of `map`) |
@@ -34,8 +34,10 @@ auditlog, met **enkel aantallen**, nooit titels, paden of inhoud:
 
 De browser meldt ze na afloop (zoals Bitwarden een kluis-export meldt). Lukt dat melden niet, dan
 gaat de export of import toch door. Een volledige export (hele Configs-kluis, alle notities,
-noodkit) geeft ook een ntfy-melding met prioriteit 3, zonder naam (zie [ntfy.md](ntfy.md)). Daarnaast zet de server zelf `vault.note.import` en
-`vault.config.import` per pakje dat hij aanmaakt.
+noodkit, kluis-export) geeft ook een ntfy-melding met prioriteit 3, zonder naam (zie [ntfy.md](ntfy.md)). Daarnaast zet de server zelf `vault.note.import` en
+`vault.config.import` per pakje dat hij aanmaakt, en bij *Importeren…* in de webkluis (of een
+import met een Bitwarden-app) `vault.import` met het aantal items en nieuwe mappen, plus
+`vault.item.create` voor elk item met bijlagen.
 
 ## Exporteren (CSV)
 

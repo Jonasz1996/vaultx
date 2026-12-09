@@ -527,6 +527,7 @@ EXPORTS: dict[str, tuple[str, str, str]] = {
     "configs": ("Hele Configs-kluis geëxporteerd", "de hele Configs-kluis", "vault.config.export"),
     "notities": ("Alle notities geëxporteerd", "alle notities", "vault.note.export"),
     "noodkit": ("Noodkit gemaakt", "een noodkit (de hele kluis, versleuteld)", "vault.export"),
+    "kluis": ("Kluis geëxporteerd", "de hele kluis", "vault.export"),
 }
 
 

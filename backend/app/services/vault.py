@@ -315,8 +315,10 @@ class VaultService:
             account.locked_until = None
         return account
 
-    async def record_export(self, p: Principal, fmt: str, *, items: int, notes: int) -> None:
-        """Een export van de kluis zoals de browser die meldt (backlog 136): enkel aantallen."""
+    async def record_export(
+        self, p: Principal, fmt: str, *, items: int, notes: int, attachments: int = 0, encrypted: bool = True
+    ) -> None:
+        """Een export van de kluis zoals de browser die meldt (backlog 136, 207): enkel aantallen."""
         account = await self.accounts.get(p.user.id)
         if account is None:
             raise NotFoundError("Activeer eerst je kluis op de pagina Mijn kluis")
@@ -325,7 +327,13 @@ class VaultService:
             p.actor,
             target_type="vault",
             target_id=p.user.id,
-            details={"format": fmt, "items": items, "notes": notes},
+            details={
+                "format": fmt,
+                "items": items,
+                "notes": notes,
+                "attachments": attachments,
+                "versleuteld": encrypted,
+            },
         )
         await self.db.commit()
 
