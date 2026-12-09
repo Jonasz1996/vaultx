@@ -63,6 +63,7 @@ Nieuw? Begin met [aan-de-slag.md](aan-de-slag.md). Wat elke versie bracht: [../C
 | [backup.md](backup.md) | Back-up, terugzetten en `verify-backup` |
 | [config-export.md](config-export.md) | Nachtelijke export van de NPM- en Authentik-config |
 | [audit.md](audit.md) | Auditlog: zoeken, exporteren, bewaartermijn, CSP-overtredingen |
+| [wat-ziet-de-server.md](wat-ziet-de-server.md) | Wat end-to-end versleuteld is, wat VaultX wel leest, en wat in ntfy-meldingen, logs, back-ups en bij andere diensten terechtkomt |
 | [afhankelijkheden.md](afhankelijkheden.md) | De wekelijkse audit van Python- en npm-pakketten op bekende kwetsbaarheden |
 | [vaultwarden-meldingen-2026.md](vaultwarden-meldingen-2026.md) | De beveiligingsmeldingen van Vaultwarden in 2026, per melding nagekeken tegen VaultX |
 | [bitwarden-meldingen-2026.md](bitwarden-meldingen-2026.md) | De beveiligingsmeldingen van Bitwarden zelf (server, clients, CLI) in 2025 en 2026, plus clickjacking en een kwaadaardige server |

@@ -40,6 +40,10 @@ def get_engine() -> AsyncEngine:
             pool_size=settings.database_pool_size,
             pool_pre_ping=True,
             echo=settings.database_echo,
+            # Een databasefout komt met traceback in het journaal van de node. Zonder dit staan
+            # daar ook de waarden van de query bij (e-mailadressen, adressen en tekst van links,
+            # IP-adressen). Enkel met database_echo (debuggen) blijven ze zichtbaar.
+            hide_parameters=not settings.database_echo,
         )
         _sessionmaker = async_sessionmaker(_engine, expire_on_commit=False)
     return _engine

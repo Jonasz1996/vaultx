@@ -45,7 +45,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
      opnieuw aanmelden ontsleutelt ze alle items, mappen en bijlagen met de nieuwe sleutel.
 218. [x] **Tests: 5000 notities en 5000 links** (#347): zoals 208, een tijds- en groottegrens voor de lijst en sync van Notities
      en voor de lijst en het zoeken (ook full-text) in Links.
-219. [ ] **Docs: wat ziet de server?** (`docs/wat-ziet-de-server.md`): per onderdeel wat end-to-end versleuteld is
+219. [x] **Docs: wat ziet de server?** (#348, `docs/wat-ziet-de-server.md`): per onderdeel wat end-to-end versleuteld is
      (kluis, notities, Configs-kluis, Sends), wat VaultX wel leest (Links en bewaarde pagina's, auditlog, apps,
      instellingen) en wat in ntfy-meldingen, logs en back-ups terechtkomt.
 
