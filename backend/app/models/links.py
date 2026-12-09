@@ -20,6 +20,7 @@ from sqlalchemy import (
     Table,
     Text,
     UniqueConstraint,
+    func,
     text,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
@@ -175,6 +176,27 @@ class LinkArchiveJob(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class LinkCheck(Base):
+    """Backlog 215 (plugin links-controle): antwoordt de link nog? ``due_at`` = wanneer ze opnieuw aan de
+    beurt is (ook de lease terwijl een node ze nakijkt). ``status``: nieuw, ok, onbereikbaar (nog geen
+    drie keer na elkaar), kapot of overgeslagen (een adres dat VaultX niet ophaalt)."""
+
+    __tablename__ = "link_checks"
+
+    link_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("links.id", ondelete="CASCADE"), primary_key=True
+    )
+    status: Mapped[str] = mapped_column(String(16), default="nieuw", server_default="nieuw", index=True)
+    http_status: Mapped[int | None] = mapped_column(Integer)
+    reason: Mapped[str | None] = mapped_column(Text)
+    failures: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    broken_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    due_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, server_default=func.now(), index=True
+    )
+
+
 class LinkArchiveSettings(Base):
     """Per gebruiker: nieuwe links automatisch bewaren (uit, zelf = links die je zelf toevoegt, alles =
     ook links uit RSS-feeds)."""
@@ -193,6 +215,7 @@ __all__ = [
     "LinkArchive",
     "LinkArchiveJob",
     "LinkArchiveSettings",
+    "LinkCheck",
     "LinkCollection",
     "LinkFeed",
     "LinkTag",

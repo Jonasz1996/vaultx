@@ -417,6 +417,20 @@ PLUGINS: tuple[Plugin, ...] = (
         default_enabled=False,
     ),
     Plugin(
+        "links-controle",
+        "Kapotte links vinden",
+        "Eens per week kijkt VaultX na of elke link nog antwoordt, met dezelfde beveiligde fetch als de "
+        "leesbare kopie, en toont in Links het filter Kapot: HTTP 404 of 410, een host die niet bestaat, of "
+        "drie keer na elkaar onbereikbaar (na een mislukte poging de volgende dag opnieuw). Niets wordt "
+        "vanzelf verwijderd; Opnieuw nakijken kan per link. Enkel publieke adressen of je eigen apps uit "
+        "NPM; een link van een beheerder mag ook naar het LAN. Standaard uit: aan = VaultX bezoekt elke "
+        "link zelf, en die sites zien het IP-adres van VaultX.",
+        "kennis",
+        requires=("links",),
+        background=("links nakijken (elke minuut hoogstens 20, elke link eens per week)",),
+        default_enabled=False,
+    ),
+    Plugin(
         "config-backup",
         "Config-back-up",
         "Nachtelijke export van de configuratie van NPM en Authentik.",

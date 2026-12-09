@@ -26,7 +26,7 @@ from app.repositories.links import (
     tsquery_any,
 )
 from app.schemas.links import MAX_TAGS, CollectionIn, CollectionUpdate, LinkBulk, LinkIn, LinkUpdate
-from app.services import link_archive
+from app.services import link_archive, link_check
 from app.services.audit import AuditService
 from app.services.principal import Actor, Principal
 
@@ -338,8 +338,9 @@ class LinksService:
             if data.collection_id is not None:
                 await self._collection(p, data.collection_id)
             link.collection_id = data.collection_id
-        if data.url is not None:
+        if data.url is not None and data.url != link.url:
             link.url = data.url
+            await link_check.reset(self.db, link.id)  # plugin links-controle: opnieuw nakijken
         if data.name is not None:
             link.name = data.name.strip()
         if data.description is not None:

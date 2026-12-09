@@ -1,0 +1,71 @@
+// Links > kapotte links (backlog 215, plugin links-controle): VaultX kijkt elke link eens per week na.
+// Een kapotte link krijgt een chip met de reden, en Opnieuw nakijken doet dat meteen (bv. na een fout
+// bij de site zelf). Niets wordt vanzelf verwijderd.
+
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { ApiError, api } from "../api/client";
+import type { LinkCheckSummary, LinkItem } from "../api/types";
+
+const day = new Intl.DateTimeFormat("nl-BE", { dateStyle: "medium" });
+
+export const CHECK_BASE = "/api/v1/links/controle";
+
+/** "Kapot: HTTP 404, sinds 9 dec 2026" (of zonder datum); leeg voor een link die niet kapot is. */
+export function brokenNote(link: Pick<LinkItem, "check_status" | "check_reason" | "check_since">): string {
+  if (link.check_status !== "kapot") return "";
+  const since = link.check_since ? `, sinds ${day.format(new Date(link.check_since))}` : "";
+  return `Kapot: ${link.check_reason || "antwoordt niet"}${since}`;
+}
+
+/** De stand van mijn links (zijbalk en kop van Kapot); niets als de plugin uit staat. */
+export function useCheckSummary(on: boolean): LinkCheckSummary | undefined {
+  const q = useQuery({
+    queryKey: ["links", "check-summary"],
+    queryFn: () => api.get<LinkCheckSummary>(CHECK_BASE),
+    enabled: on,
+    staleTime: 60_000,
+  });
+  return on ? q.data : undefined;
+}
+
+/** De kop van de lijst Kapot: hoeveel er nagekeken is en wat nog niet meetelt. */
+export function summaryText(s: LinkCheckSummary | undefined): string {
+  const rest = "VaultX kijkt elke link eens per week na; er wordt niets vanzelf verwijderd.";
+  if (!s) return rest;
+  const parts = [`${s.nagekeken} van ${s.links} links nagekeken`];
+  if (s.onbereikbaar) {
+    const verb = s.onbereikbaar === 1 ? "antwoordde" : "antwoordden";
+    parts.push(`${s.onbereikbaar} ${verb} de laatste keer niet (pas na drie keer kapot)`);
+  }
+  if (s.overgeslagen) parts.push(`${s.overgeslagen} niet nagekeken (op het LAN of geen webadres)`);
+  return `${parts.join(", ")}. ${rest}`;
+}
+
+function message(err: unknown): string {
+  if (err instanceof ApiError || err instanceof Error) return err.message;
+  return "Nakijken lukte niet";
+}
+
+/** In een rij van Links: de reden waarom de link kapot is, en Opnieuw nakijken. */
+export function BrokenChip({ link, onChecked }: { link: LinkItem; onChecked: (link: LinkItem) => void }) {
+  const check = useMutation({
+    mutationFn: () => api.post<LinkItem>(`${CHECK_BASE}/${link.id}`, {}),
+    onSuccess: onChecked,
+  });
+  return (
+    <>
+      <span className="chip chip-warn" title="VaultX kijkt elke link eens per week na; er wordt niets verwijderd">
+        {brokenNote(link)}
+      </span>
+      <button className="btn-link small" disabled={check.isPending} onClick={() => check.mutate()}>
+        {check.isPending ? "Bezig…" : "Opnieuw nakijken"}
+        <span className="sr-only">: {link.name || link.url}</span>
+      </button>
+      {check.error ? (
+        <span className="small error-text" role="alert">
+          {message(check.error)}
+        </span>
+      ) : null}
+    </>
+  );
+}

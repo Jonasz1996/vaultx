@@ -829,6 +829,19 @@ export interface LinkItem {
   archive_error?: string | null;
   /** Backlog 206: bij een zoekterm het stukje tekst van de pagina rond de treffers. */
   snippet?: LinkSnippetPart[] | null;
+  /** Plugin links-controle (backlog 215): de link is kapot, met de reden en sinds wanneer. */
+  check_status?: "kapot" | null;
+  check_reason?: string | null;
+  check_since?: string | null;
+}
+
+/** Backlog 215: hoeveel van mijn links kapot zijn (plugin links-controle). */
+export interface LinkCheckSummary {
+  kapot: number;
+  onbereikbaar: number;
+  overgeslagen: number;
+  nagekeken: number;
+  links: number;
 }
 
 /** Een stuk van de tekst rond een treffer; `hit` = het gezochte woord (backlog 206). */

@@ -5,7 +5,7 @@ from sqlalchemy import ColumnElement, Select, Text, cast, delete, func, literal,
 from sqlalchemy.dialects.postgresql import TSQUERY
 from sqlalchemy.orm import undefer
 
-from app.models import Link, LinkArchive, LinkCollection, LinkTag, link_tag_map
+from app.models import Link, LinkArchive, LinkCheck, LinkCollection, LinkTag, link_tag_map
 from app.repositories.base import Repository
 
 # Backlog 206: zoeken in de tekst van een pagina met PostgreSQL full-text (migratie 0068: GIN-index
@@ -217,6 +217,7 @@ class LinkRepository(Repository[Link]):
         unsorted: bool = False,
         tag: str | None = None,
         pinned: bool | None = None,
+        broken: bool = False,
         sort: str = "newest",
         text_queries: dict[str, str] | None = None,
     ) -> Select:
@@ -230,6 +231,8 @@ class LinkRepository(Repository[Link]):
             stmt = stmt.where(Link.collection_id.is_(None))
         if pinned is not None:
             stmt = stmt.where(Link.pinned.is_(pinned))
+        if broken:  # backlog 215: plugin links-controle
+            stmt = stmt.where(Link.id.in_(select(LinkCheck.link_id).where(LinkCheck.status == "kapot")))
         if tag:
             stmt = stmt.where(
                 Link.id.in_(
