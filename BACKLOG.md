@@ -14,6 +14,41 @@ de standaardknop; lokaal inloggen kan altijd via "Inloggen zonder Authentik". Ge
 zonder bevestiging voor een onbekende Authentik-identiteit. En standalone: elke integratie is in
 VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 
+## Ronde 21 (9/12, zelf opgesteld na ronde 20: bugfix, Linkwarden, Authentik, ClusterForge, tests en docs)
+
+209. [x] (#337) **Webkluis: na Ctrl+O werken `u` en `p` soms niet** (bugfix): de webkluis zet de focus op het gekozen item
+     met een `setTimeout`, maar de snelkiezer geeft bij het sluiten de focus terug aan het zoekveld. Wint dat
+     laatste, dan typt `u` een letter in het zoekveld in plaats van de gebruikersnaam te kopiëren (in CI één keer
+     gezien bij #332). De focus deterministisch na het sluiten zetten, met een test die het zonder geluk afdwingt.
+210. [ ] **Links: meerdere links tegelijk** (plugin `links`), zoals Linkwarden: links aanvinken (ook met Shift) en in
+     één keer naar een collectie verplaatsen, tags toevoegen of weghalen, of verwijderen. Eén API-oproep met een
+     controle per link, één regel in de auditlog.
+211. [ ] **Invuller: pagina bewaren in Links**: in het contextmenu en de popup van VaultX Invuller *Bewaren in Links*
+     met collectie en tags, en *staat al in Links* als het adres er al is. Vervangt de browserextensie van
+     Linkwarden. Enkel met de plugin `links` aan; gebruikt de VaultX-sessie van de browser.
+212. [ ] **Authentik: actieve sessies bekijken en afmelden** (op *Toegang*, instantiebeheerders): per gebruiker de
+     sessies in Authentik (laatst gebruikt, IP-adres, browser, vervalt), met *Afmelden* per sessie of alles van
+     die gebruiker. In de auditlog; mist het token het recht, dan zegt VaultX welk.
+213. [ ] **Authentik: tokens die nooit verlopen** (op *Toegang*, alleen lezen): API-tokens en app-wachtwoorden zonder
+     vervaldatum of met een vervaldatum ver weg, met de eigenaar en een link naar Authentik. Tokens die Authentik
+     zelf beheert (outposts) staan er niet in.
+214. [ ] **Systeemstatus: Authentik-outposts gezond en bijgewerkt**: een controle `outposts` die per outpost (proxy en
+     LDAP) nakijkt of elke instantie de laatste minuten nog contact had en dezelfde versie draait als Authentik.
+     Nooit een FOUT, hoogstens *let op*.
+215. [ ] **Links: kapotte links vinden** (nieuwe plugin `links-controle`, standaard uit): eens per week kijkt VaultX met
+     de beveiligde fetch na of elke link nog antwoordt, en toont een filter *Kapot* (404, 410, onbekende host,
+     drie keer na elkaar onbereikbaar). Niets wordt vanzelf verwijderd; in de auditlog enkel de host.
+216. [ ] **Preflight: lange migraties vooraf aankondigen**: een migratie kan zeggen welke tabellen ze helemaal
+     doorloopt; de preflight telt de rijen en zegt bv. *0068 bouwt een index over 12.345 links: reken op enkele
+     seconden*. Zo weet je in ClusterForge hoe lang de eerste node na een update bezig is.
+217. [ ] **Tests: Bitwarden-CLI na een sleutelrotatie** (CI): na een rotatie in de webkluis is de CLI afgemeld, en na
+     opnieuw aanmelden ontsleutelt ze alle items, mappen en bijlagen met de nieuwe sleutel.
+218. [ ] **Tests: 5000 notities en 5000 links**: zoals 208, een tijds- en groottegrens voor de lijst en sync van Notities
+     en voor de lijst en het zoeken (ook full-text) in Links.
+219. [ ] **Docs: wat ziet de server?** (`docs/wat-ziet-de-server.md`): per onderdeel wat end-to-end versleuteld is
+     (kluis, notities, Configs-kluis, Sends), wat VaultX wel leest (Links en bewaarde pagina's, auditlog, apps,
+     instellingen) en wat in ntfy-meldingen, logs en back-ups terechtkomt.
+
 ## Ronde 20 (8/12 laat, zelf opgesteld na ronde 19: Authentik en NPM, sleutelrotatie, Linkwarden, integriteit)
 
 198. [x] (#323) **Auditketen elke dag nakijken**: een achtergrondtaak controleert elke dag elke keten van de auditlog

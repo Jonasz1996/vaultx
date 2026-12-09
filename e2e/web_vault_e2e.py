@@ -608,12 +608,15 @@ def main() -> None:
             expect(options.first).to_contain_text("NAS")
             expect(options.first).to_contain_text("root · nas.lan")
             page.keyboard.press("Enter")
+            # Meteen u, zonder eerst te wachten: de focus staat dan al op het item, niet meer in het
+            # zoekveld waar de snelkiezer vandaan kwam (backlog 209: met een setTimeout kwam de toets er
+            # soms vóór en belandde de u in het zoekveld).
+            page.keyboard.press("u")
+            expect(page.locator(".wv-keys")).to_contain_text("Gebruikersnaam gekopieerd")
             expect(box).to_be_hidden()
             expect(search_box).to_have_value("")
             expect(page.locator(".wv-items button.active")).to_contain_text("NAS")
             expect(page.locator(".wv-detail").get_by_role("heading", name="NAS")).to_be_visible()
-            page.keyboard.press("u")  # de focus staat op het item, niet meer in het zoekveld
-            expect(page.locator(".wv-keys")).to_contain_text("Gebruikersnaam gekopieerd")
             assert page.evaluate("navigator.clipboard.readText()") == "root"
             # NAS heeft geen TOTP: geen ⏱ en t doet niets.
             nas_row = page.locator(".wv-row", has_text="NAS")

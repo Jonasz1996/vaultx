@@ -75,12 +75,19 @@ export function Modal({
   title,
   open,
   onClose,
+  onClosed,
   children,
   wide = false,
 }: {
   title: string;
   open: boolean;
   onClose: () => void;
+  /**
+   * Meteen nadat VaultX de dialoog sloot (open werd false). De browser gaf de focus dan al terug aan
+   * waar ze vóór het openen stond; wil je ze ergens anders, zet ze hier (niet met een setTimeout:
+   * een toets vlak na Enter kan vóór die timer komen, backlog 209).
+   */
+  onClosed?: () => void;
   children: ReactNode;
   wide?: boolean;
 }) {
@@ -89,7 +96,11 @@ export function Modal({
     const d = ref.current;
     if (!d) return;
     if (open && !d.open) d.showModal();
-    if (!open && d.open) d.close();
+    if (!open && d.open) {
+      d.close();
+      onClosed?.();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- enkel bij openen en sluiten; onClosed van die render
   }, [open]);
   return (
     <dialog

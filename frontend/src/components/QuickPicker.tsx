@@ -24,6 +24,7 @@ export function QuickPicker({
   footer,
   onPick,
   onClose,
+  onClosed,
 }: {
   title: string;
   open: boolean;
@@ -37,6 +38,8 @@ export function QuickPicker({
   footer?: ReactNode;
   onPick: (option: PickerOption, query: string) => void;
   onClose: () => void;
+  /** Meteen na het sluiten, als de browser de focus al teruggaf (zie Modal). */
+  onClosed?: () => void;
 }) {
   const [q, setQ] = useState("");
   const [active, setActive] = useState(0);
@@ -61,7 +64,7 @@ export function QuickPicker({
     onClose();
   };
   return (
-    <Modal title={title} open={open} onClose={onClose}>
+    <Modal title={title} open={open} onClose={onClose} onClosed={onClosed}>
       <div className="picker">
         <input
           ref={input}
