@@ -145,4 +145,45 @@ class LinkFeed(TimestampMixin, Base):
     seen: Mapped[list[str]] = mapped_column(JSONB, default=list)
 
 
-__all__ = ["Link", "LinkArchive", "LinkCollection", "LinkFeed", "LinkTag", "link_tag_map"]
+class LinkArchiveJob(Base):
+    """Een link die VaultX nog als leesbare kopie moet bewaren (backlog 205, plugin links-archief):
+    nieuwe links, als je dat aanzet. ``due_at`` leeg = opgegeven na 3 pogingen (of een mislukte poging
+    met de hand); de fout staat dan bij de link tot je opnieuw probeert."""
+
+    __tablename__ = "link_archive_jobs"
+
+    link_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("links.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    last_error: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class LinkArchiveSettings(Base):
+    """Per gebruiker: nieuwe links automatisch bewaren (uit, zelf = links die je zelf toevoegt, alles =
+    ook links uit RSS-feeds)."""
+
+    __tablename__ = "link_archive_settings"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    auto: Mapped[str] = mapped_column(String(16), default="uit")
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+__all__ = [
+    "Link",
+    "LinkArchive",
+    "LinkArchiveJob",
+    "LinkArchiveSettings",
+    "LinkCollection",
+    "LinkFeed",
+    "LinkTag",
+    "link_tag_map",
+]

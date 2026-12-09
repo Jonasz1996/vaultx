@@ -393,6 +393,21 @@ PLUGINS: tuple[Plugin, ...] = (
         default_enabled=False,
     ),
     Plugin(
+        "links-archief",
+        "Leesbare kopie in Links",
+        "Per link een leesbare kopie bewaren, zoals Linkwarden: Bewaren haalt de pagina op en houdt enkel "
+        "de tekst van het artikel over (koppen, alinea's, lijsten, citaten, code, tabellen en links; geen "
+        "scripts, stijlen, formulieren of afbeeldingen van buitenaf). Zo kan je ze lezen als de site weg "
+        "is, en het zoekveld van Links vindt ook woorden uit die tekst. Hoogstens 2 MB per pagina. Nieuwe "
+        "links automatisch bewaren kies je zelf (ook voor links uit RSS-feeds). Enkel publieke adressen of "
+        "je eigen apps uit NPM; een beheerder mag ook een pagina op het LAN bewaren. Standaard uit: aan = "
+        "VaultX haalt die pagina's zelf op.",
+        "kennis",
+        requires=("links",),
+        background=("nieuwe links bewaren als je dat koos (elke minuut, hoogstens 20)",),
+        default_enabled=False,
+    ),
+    Plugin(
         "config-backup",
         "Config-back-up",
         "Nachtelijke export van de configuratie van NPM en Authentik.",

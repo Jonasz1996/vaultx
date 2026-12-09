@@ -50,7 +50,7 @@ from app.core.errors import (
 )
 from app.models import Application, DiscoveredHost, Link, LinkCollection, LinkFeed, User
 from app.schemas.links import MAX_URL, FeedIn, FeedUpdate
-from app.services import icons
+from app.services import icons, link_archive
 from app.services.audit import AuditService
 from app.services.links import LinksService
 from app.services.principal import Principal
@@ -601,23 +601,26 @@ class LinkFeeds:
             tags, _ = await LinksService(self.db).resolve_tags(feed.user_id, [RSS_TAG])
             # Oudste eerst, een microseconde uit elkaar: bij "Nieuwste eerst" staat het nieuwste
             # item bovenaan.
+            created: list[Link] = []
             for n, item in enumerate(reversed(add)):
                 at = now + timedelta(microseconds=n)
-                self.db.add(
-                    Link(
-                        user_id=feed.user_id,
-                        collection_id=feed.collection_id,
-                        url=item.url,
-                        name=item.title,
-                        description=item.summary,
-                        text_content=item.text or None,
-                        source="rss",
-                        created_at=at,
-                        updated_at=at,
-                        tags=list(tags),
-                        archives=[],
-                    )
+                link = Link(
+                    user_id=feed.user_id,
+                    collection_id=feed.collection_id,
+                    url=item.url,
+                    name=item.title,
+                    description=item.summary,
+                    text_content=item.text or None,
+                    source="rss",
+                    created_at=at,
+                    updated_at=at,
+                    tags=list(tags),
+                    archives=[],
                 )
+                self.db.add(link)
+                created.append(link)
+            # Plugin links-archief: ook van links uit feeds een leesbare kopie, als de gebruiker dat wil.
+            await link_archive.queue_new(self.db, feed.user_id, created, "rss")
         feed.seen = list(dict.fromkeys(current + seen))[:SEEN_MAX]
         feed.last_added = len(add)
         feed.added_total = (feed.added_total or 0) + len(add)

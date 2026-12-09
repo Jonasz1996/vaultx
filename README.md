@@ -89,6 +89,7 @@ Alle handleidingen: [docs/README.md](docs/README.md). Nieuw? Begin met
 - "Links" in het menu: bladwijzers met titel, beschrijving en tags, in geneste collecties met een kleur, vastpinnen, zoeken (ook in de tekst van gearchiveerde pagina's) en filteren op collectie of tag, snelkiezer Ctrl+O, tags hernoemen en samenvoegen, export als JSON
 - Importeren uit de Linkwarden-export (JSON) en uit de bladwijzers van Edge, Chrome of Firefox (HTML), of rechtstreeks uit een Linkwarden-database met `python -m app.cli import-linkwarden`, inclusief de screenshots, pdf's, leesbare versies en volledige pagina's die Linkwarden al had gemaakt. Opnieuw importeren vult aan zonder dubbels
 - RSS- en Atom-feeds volgen per collectie (plugin `links-rss`, standaard uit): nieuwe items worden links met tag `#rss`, met de tekst uit de feed om in te zoeken
+- Leesbare kopie bewaren (plugin `links-archief`, standaard uit): VaultX haalt de pagina op en houdt enkel de tekst van het artikel over (zonder scripts, reclame of afbeeldingen van buitenaf), om te lezen als de site weg is en om in te zoeken; met de hand of automatisch voor nieuwe links
 - Getest in Chromium (ook in CI). Zie [docs/links.md](docs/links.md)
 
 **Webkluis**

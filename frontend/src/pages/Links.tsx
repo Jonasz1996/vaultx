@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import DOMPurify from "dompurify";
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useSearchParams } from "react-router";
 import { api } from "../api/client";
 import { usePluginOn } from "../api/hooks";
@@ -16,6 +16,7 @@ import type {
 } from "../api/types";
 import { Badge, Empty, ErrorBox, Loading, Modal } from "../components/ui";
 import { formatDate } from "../format";
+import { ArchiveSettings, CopyActions, SaveCopyChip } from "../links/archive";
 import { FeedManager } from "../links/feeds";
 import { LinkSwitcher } from "../links/linkSwitcher";
 import { openableUrl, recentLinks } from "../links/quickOpen";
@@ -83,7 +84,14 @@ function hostOf(url: string): string {
 }
 
 function archiveUrl(link: LinkItem, kind: LinkArchiveKind, download = false): string {
-  return `/api/v1/links/${link.id}/archives/${kind}${download ? "?download=true" : ""}`;
+  // De server laat de browser een archief een uur bewaren; een nieuwe kopie (backlog 205) krijgt zo
+  // een nieuw adres.
+  const saved = link.archives.find((a) => a.kind === kind)?.created_at;
+  const params = new URLSearchParams();
+  if (saved) params.set("v", String(Date.parse(saved) || saved));
+  if (download) params.set("download", "true");
+  const query = params.toString();
+  return `/api/v1/links/${link.id}/archives/${kind}${query ? `?${query}` : ""}`;
 }
 
 export function LinksPage() {
@@ -99,6 +107,8 @@ export function LinksPage() {
   const [managingTags, setManagingTags] = useState(false);
   const [managingFeeds, setManagingFeeds] = useState(false);
   const feedsOn = usePluginOn("links-rss");
+  const archiveOn = usePluginOn("links-archief");
+  const [managingArchive, setManagingArchive] = useState(false);
   const [reading, setReading] = useState<LinkItem | null>(null);
   const [shot, setShot] = useState<LinkItem | null>(null);
   // Snelkiezer (Ctrl+O, backlog 170): de compacte lijst pas ophalen als hij opengaat.
@@ -123,6 +133,7 @@ export function LinksPage() {
     importing ||
     managingTags ||
     managingFeeds ||
+    managingArchive ||
     reading !== null ||
     shot !== null;
   const onKey = useRef<(e: KeyboardEvent) => void>(() => {});
@@ -296,6 +307,11 @@ export function LinksPage() {
               RSS-feeds
             </button>
           )}
+          {archiveOn && (
+            <button className="btn btn-ghost" onClick={() => setManagingArchive(true)}>
+              Leesbare kopieën
+            </button>
+          )}
         </div>
       </aside>
 
@@ -414,6 +430,7 @@ export function LinksPage() {
                             </a>
                           ),
                         )}
+                        {archiveOn && !kinds.includes("readable") && <SaveCopyChip link={l} onSaved={refresh} />}
                       </div>
                     </div>
                     <div className="link-actions">
@@ -509,8 +526,30 @@ export function LinksPage() {
       <Modal title="Tags beheren" open={managingTags} onClose={() => setManagingTags(false)}>
         <TagManager tags={tags.data ?? []} onChanged={refresh} />
       </Modal>
+      <Modal title="Leesbare kopieën" open={managingArchive} onClose={() => setManagingArchive(false)}>
+        {managingArchive && <ArchiveSettings feedsOn={feedsOn} onChanged={refresh} />}
+      </Modal>
       <Modal title={reading?.name || "Leesbare versie"} open={reading !== null} onClose={() => setReading(null)} wide>
-        {reading && <Readable link={reading} />}
+        {reading && (
+          <Readable
+            link={reading}
+            actions={
+              archiveOn
+                ? (doc) => (
+                    <CopyActions
+                      link={reading}
+                      savedAt={doc?.savedAt}
+                      truncated={doc?.truncated}
+                      onChanged={(l) => {
+                        setReading(l);
+                        refresh();
+                      }}
+                    />
+                  )
+                : undefined
+            }
+          />
+        )}
       </Modal>
       <Modal title={shot?.name || "Screenshot"} open={shot !== null} onClose={() => setShot(null)} wide>
         {shot && (
@@ -891,28 +930,41 @@ function cleanArticle(content: string): string {
   return box.innerHTML;
 }
 
-function Readable({ link }: { link: LinkItem }) {
+/** De JSON van een leesbare versie: van Readability (Linkwarden) of van VaultX zelf (backlog 205). */
+interface ReadableDoc {
+  title?: string;
+  content?: string;
+  byline?: string;
+  savedAt?: string;
+  truncated?: boolean;
+}
+
+function Readable({ link, actions }: { link: LinkItem; actions?: (doc: ReadableDoc | undefined) => ReactNode }) {
+  const url = archiveUrl(link, "readable");
   const doc = useQuery({
-    queryKey: ["links", "readable", link.id],
+    queryKey: ["links", "readable", link.id, url],
     queryFn: async () => {
-      const res = await fetch(archiveUrl(link, "readable"), { credentials: "same-origin" });
+      const res = await fetch(url, { credentials: "same-origin" });
       if (!res.ok) throw new Error("De leesbare versie kon niet geladen worden");
-      return (await res.json()) as { title?: string; content?: string; byline?: string };
+      return (await res.json()) as ReadableDoc;
     },
   });
   const html = useMemo(() => (doc.data?.content ? cleanArticle(doc.data.content) : ""), [doc.data]);
   if (doc.isLoading) return <Loading />;
   if (doc.error) return <ErrorBox error={doc.error} />;
   return (
-    <article className="md link-readable">
-      <p className="muted small">
-        <a href={link.url} target="_blank" rel="noreferrer noopener">
-          {link.url}
-        </a>
-        {doc.data?.byline ? ` · ${doc.data.byline}` : ""}
-      </p>
-      {/* Gesaneerd in cleanArticle. */}
-      <div dangerouslySetInnerHTML={{ __html: html }} />
-    </article>
+    <div className="stack">
+      <article className="md link-readable">
+        <p className="muted small">
+          <a href={link.url} target="_blank" rel="noreferrer noopener">
+            {link.url}
+          </a>
+          {doc.data?.byline ? ` · ${doc.data.byline}` : ""}
+        </p>
+        {/* Gesaneerd in cleanArticle. */}
+        <div dangerouslySetInnerHTML={{ __html: html }} />
+      </article>
+      {actions?.(doc.data)}
+    </div>
   );
 }
