@@ -173,14 +173,15 @@ zekerheid nog eens uit. Meldingen blijven 72 uur in de cache van ntfy. Zie
   `-u vaultx`). Per verzoek een regel met IP-adres, methode, pad met query en status. De inhoud van
   een verzoek staat er niet in: geen wachtwoorden, kluisinhoud of e-mailadres bij het aanmelden. Wel:
   wat je typt in een zoekveld dat de server doorzoekt (Links, gebruikers, catalogus), de domeinen van
-  pictogrammen en ids. Het `access_token` dat de Bitwarden-apps in de URL van de notificatiehub zetten,
-  wordt `***`.
+  pictogrammen en ids. Codes en tokens in een adres worden `***` (`access_token`, `code`, `token` en
+  `state`, zoals bij inloggen met apparaat of terug van Authentik; vanaf #349).
 - Fouten en waarschuwingen staan erbij met de request-ID (`X-Request-ID`). VaultX logt daarin ids,
   aantallen en hosts, geen e-mailadressen, wachtwoorden of tokens. Bij een databasefout laat het de
   waarden van de query weg (vanaf #348); de foutmelding van PostgreSQL zelf kan bij een conflict nog
   één waarde noemen, zoals een e-mailadres dat al bestaat.
-- De nginx op de nodes en NPM loggen elk verzoek ook (IP-adres, pad met query, browser). Hoe lang
-  dat blijft staan, regel je daar.
+- De nginx op de nodes en NPM loggen elk verzoek ook (IP-adres, pad met query, browser), zonder iets
+  te maskeren. Die codes zijn eenmalig en kort geldig, maar hoe lang zo'n log blijft staan, regel je
+  daar.
 
 ## Back-ups
 

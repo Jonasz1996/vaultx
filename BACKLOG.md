@@ -14,6 +14,43 @@ de standaardknop; lokaal inloggen kan altijd via "Inloggen zonder Authentik". Ge
 zonder bevestiging voor een onbekende Authentik-identiteit. En standalone: elke integratie is in
 VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 
+## Ronde 22 (9/12, zelf opgesteld na ronde 21: wat de server ziet, notities, Authentik, Linkwarden, Bitwarden)
+
+220. [~] **Toegangslog: codes en tokens uit het adres maskeren** (beveiliging): de toegangslog van uvicorn schrijft het
+     pad met de query. Behalve `access_token` (al gemaskeerd) staan daar ook de code van inloggen met apparaat
+     (`/api/auth-requests/<id>/response?code=`), de OIDC-code van Authentik (`/auth/callback?code=&state=`) en de
+     code van Bitwarden-SSO. `code`, `token` en `state` krijgen ook `***`, met een test per soort.
+221. [ ] **Nieuwe `VAULTX_SECRET_KEY`: wat werkt nog?** (docs-bugfix + test): `docs/backup.md` zegt dat alle
+     Bitwarden-apps opnieuw moeten inloggen, maar refresh tokens en sessies staan als hash in de database en
+     overleven een nieuwe sleutel. Een test die de sleutel vervangt en nagaat wat blijft werken (apps via hun
+     refresh token, sessies, ontgrendelen met Authentik) en wat opnieuw moet (Integraties, NPM, automatische login,
+     LDAP-bind, tweede stap, CLI-sleutel), en de docs (`backup.md`, `wat-ziet-de-server.md`) daarop afstemmen.
+222. [ ] **`verify-backup`: alle end-to-end-onderdelen nakijken**: de controle *versleuteling* kijkt nu enkel kluisitems
+     en sleutels na. Ook notities (met versies en bijlagen), de Configs-kluis, Sends, het VaultX-profiel,
+     noodtoegang, organisatiesleutels, collectienamen en ontgrendelen met Authentik: alles moet een EncString zijn.
+223. [ ] **Notities: enkel wat veranderde ophalen** (API): `ETag` en `304` op de lijst van notities en bijlagen, en
+     `?since=` met enkel de gewijzigde notities en de id's van wat definitief weg is. VaultX Sync vraagt de hele
+     lijst nu elke 5 minuten (5000 notities: megabytes, ook als er niets veranderde).
+224. [ ] **VaultX Sync (Obsidian) gebruikt de incrementele sync** (223), met terugval op de hele lijst bij een oudere
+     VaultX.
+225. [ ] **Webkluis: waar kan tweestapsverificatie aan?** (nieuwe plugin, standaard uit), zoals het rapport *Inactive
+     two-step login* van Bitwarden: VaultX haalt wekelijks de publieke lijst van 2fa.directory op; de webkluis
+     vergelijkt die in je browser met je logins zonder TOTP-sleutel. De server ziet niet welke sites in je kluis
+     staan.
+226. [ ] **Links: een collectie delen via een geheime link** (nieuwe plugin, standaard uit), zoals de publieke collecties
+     van Linkwarden: een pagina zonder login met titels, adressen, beschrijvingen en tags, met vervaldatum,
+     intrekken en een regel in de auditlog. Niet geïndexeerd door zoekmachines.
+227. [ ] **Authentik: herstellink voor een gebruiker** (op *Toegang*, instantiebeheerders): een eenmalige link van
+     Authentik om wachtwoord of tweede factor opnieuw in te stellen, één keer getoond om te kopiëren, nooit
+     bewaard of gelogd. Zonder herstelflow in Authentik zegt de kaart wat er ontbreekt.
+228. [ ] **Authentik: apps zonder tweede factor**: per applicatie in Authentik of de aanmeldflow een tweede factor vraagt;
+     apps waar een wachtwoord volstaat, staan bovenaan. Alleen lezen; ontbrekende leesrechten worden genoemd.
+229. [ ] **Notities: dagnotitie** (nieuwe plugin), zoals *Daily notes* in Obsidian: een knop *Vandaag* maakt of opent
+     de notitie van vandaag in een map naar keuze, met een sjabloon; dezelfde instellingen als de plugin van
+     Obsidian, zodat VaultX Sync en Obsidian dezelfde notitie gebruiken.
+230. [ ] **Toegankelijkheid en toetsenbord over ronde 21 en 22**: axe en toetsenbordnavigatie in de e2e-tests voor de
+     selectiebalk en *Kapot* in Links, de kaarten op *Toegang*, de gedeelde collectie en de dagnotitie.
+
 ## Ronde 21 (9/12, zelf opgesteld na ronde 20: bugfix, Linkwarden, Authentik, ClusterForge, tests en docs)
 
 209. [x] (#337) **Webkluis: na Ctrl+O werken `u` en `p` soms niet** (bugfix): de webkluis zet de focus op het gekozen item
