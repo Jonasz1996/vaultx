@@ -4,8 +4,10 @@ Start zelf een fake OIDC-provider (Authentik-gedrag, uit backend/tests) en de
 VaultX-backend met uvicorn, activeert een kluis met exact de browsercode van de
 webinterface (frontend/src/vault/crypto.ts via Node) en doet daarna met `bw`:
 login, sync, items en mappen aanmaken, wijzigen, prullenbak, terugzetten,
-definitief verwijderen, lock/unlock. Tot slot wordt de gebruiker in VaultX
-gedeactiveerd en moet `bw sync` en een nieuwe login falen.
+definitief verwijderen, lock/unlock. Daarna vervangt de code van de webkluis de
+sleutel van de kluis (backlog 217): `bw` is afgemeld en leest na een nieuwe login
+alles (items, mappen, bijlagen, de gedeelde kluis) met de nieuwe sleutel. Tot slot
+wordt de gebruiker in VaultX gedeactiveerd en moet `bw sync` en een nieuwe login falen.
 
     npm install -g --ignore-scripts @bitwarden/cli   # of: BW=/pad/naar/bw
     cd backend && python ../e2e/bitwarden_e2e.py
@@ -433,6 +435,112 @@ def shared_vault(
     )
     assert denied.returncode != 0 and not Path(bob_export).exists(), "een lid exporteerde de gedeelde kluis"
     bob_bw.run("logout", check=False)
+
+
+def vault_params(user: httpx.Client) -> dict:
+    st = user.get("/api/v1/me/vault").json()
+    return {
+        "salt": st["kdf_salt"],
+        "kdf": st["kdf"],
+        "iterations": st["kdf_iterations"],
+        "memory": st["kdf_memory"],
+        "parallelism": st["kdf_parallelism"],
+    }
+
+
+def bw_login_totp(bw: Bw, email: str, password: str, secret: str) -> str:
+    """Aanmelden met een code die nog niet gebruikt is: VaultX aanvaardt een tijdstap maar één keer."""
+    from app.services import totp
+
+    for _ in range(3):
+        code = totp.code_at(secret, time.time() + 30)
+        r = bw.run("login", email, password, "--method", "0", "--code", code, "--raw", check=False)
+        if r.returncode == 0:
+            return r.stdout.strip()
+        time.sleep(31 - time.time() % 30)  # die code was al gebruikt: wachten op de volgende
+    raise SystemExit(f"bw login met tweestapsverificatie faalde:\n{r.stdout}\n{r.stderr}")
+
+
+def key_rotation(base: str, cert: str, user: httpx.Client, bw: Bw, appdata: str, email: str, secret: str) -> None:
+    """Backlog 217: de sleutel vervangen met de code van de webkluis; daarna leest bw alles opnieuw."""
+    step("Sleutel van de kluis vervangen met de code van de webkluis: bw is afgemeld (backlog 217)")
+    password = PASSWORD_NOW[0]
+    src = Path(appdata) / "switch-backup.cfg"
+    src.write_bytes(b"hostname switch\nvlan 10\n" + os.urandom(2048))
+    proxmox_id = bw.json("list", "items", "--search", "Proxmox")[0]["id"]
+    bw.json("create", "attachment", "--file", str(src), "--itemid", proxmox_id)
+    bw.run("sync", "--force")
+
+    def seen() -> tuple[dict, list[str]]:
+        items = {
+            i["id"]: (
+                i["name"],
+                i.get("notes"),
+                (i.get("login") or {}).get("username"),
+                (i.get("login") or {}).get("password"),
+                i.get("folderId"),
+                i.get("organizationId"),
+                sorted(a["fileName"] for a in i.get("attachments") or []),
+            )
+            for i in bw.json("list", "items")
+        }
+        return items, sorted(f["name"] for f in bw.json("list", "folders"))
+
+    items_before, folders_before = seen()
+    assert any(org for *_, org, _ in items_before.values()), "geen item van de gedeelde kluis"
+    assert len(folders_before) > 1, folders_before  # "No Folder" en minstens één eigen map
+    phrase = bw.run("get", "fingerprint", "me").stdout.strip()
+
+    # Zoals de webkluis: ontsleutelen met de oude sleutel, alles klaarzetten, in één keer vervangen.
+    cookie = "; ".join(f"{name}={value}" for name, value in user.cookies.items())
+    data = {
+        "base": base,
+        "cookie": cookie,
+        "params": vault_params(user),
+        "password": password,
+        "next": {"kdf": 1, "iterations": 3, "memory": 64, "parallelism": 4},
+    }
+    out = subprocess.run(
+        [
+            "node",
+            "--experimental-transform-types",
+            "--import",
+            (ROOT / "e2e" / "ts_resolve.mjs").as_uri(),
+            str(ROOT / "e2e" / "vault_rotate.mts"),
+        ],
+        input=json.dumps(data),
+        capture_output=True,
+        text=True,
+        timeout=300,
+        env={**os.environ, "NODE_EXTRA_CA_CERTS": cert},
+    )
+    if out.returncode != 0:
+        raise SystemExit(f"sleutelrotatie faalde ({out.returncode}):\n{out.stdout}\n{out.stderr}")
+    result = json.loads(out.stdout)
+    assert result["rotation"]["status"] == "done" and not result["unreadable"], result
+    counts = result["rotation"]["counts"]
+    assert counts.get("cipher", 0) >= 1 and counts.get("folder", 0) >= 1 and counts.get("attachment", 0) >= 1, counts
+
+    assert bw.run("sync", "--force", check=False).returncode != 0, "bw werkt nog na de sleutelrotatie"
+    bw.run("logout", check=False)
+    bw.session = None
+
+    step("Na de sleutelrotatie: bw meldt opnieuw aan en ontsleutelt items, mappen en bijlagen")
+    bw.session = bw_login_totp(bw, email, password, secret)
+    bw.run("sync", "--force")
+    items_after, folders_after = seen()
+    assert items_after == items_before, "items of mappen lezen anders na de sleutelrotatie"
+    assert folders_after == folders_before, (folders_before, folders_after)
+    out_file = Path(appdata) / "switch-terug.cfg"
+    bw.run("get", "attachment", "switch-backup.cfg", "--itemid", proxmox_id, "--output", str(out_file))
+    assert out_file.read_bytes() == src.read_bytes(), "bijlage na de sleutelrotatie niet ongeschonden"
+    # Zelfde sleutelpaar (de gedeelde kluis blijft werken), dus dezelfde vingerafdrukzin.
+    assert bw.run("get", "fingerprint", "me").stdout.strip() == phrase
+    bw.run("lock")
+    bw.session = bw.run("unlock", password, "--raw").stdout.strip()
+    assert bw.run("get", "password", "Proxmox").stdout.strip() == items_before[proxmox_id][3]
+    status = user.get("/api/v1/me/vault/key-rotation").json()
+    assert status["last"]["status"] == "done", status
 
 
 def main() -> None:
@@ -891,6 +999,7 @@ def main() -> None:
         admin = httpx.Client(base_url=base, verify=cert)
         login(admin, fake, "admin-e2e", "admin-e2e@example.com", ["vaultx-admins"])
         shared_vault(base, cert, fake, user, admin, bw, appdata)
+        key_rotation(base, cert, user, bw, appdata, email, secret)
 
         step("Gebruiker deactiveren in VaultX: de kluis gaat dicht op alle apparaten")
         me = user.get("/api/v1/me").json()
