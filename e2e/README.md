@@ -96,8 +96,12 @@ een zelfondertekend TLS-certificaat (de clients weigeren `http://`). Het
 activeert een kluis met exact de browsercode van de webinterface
 (`frontend/src/vault/crypto.ts`, via Node) en doet daarna met `bw`: login, sync,
 map en items aanmaken, wijzigen, lock/unlock, prullenbak, terugzetten en
-definitief verwijderen. Tot slot wordt de gebruiker gedeactiveerd en moeten
-sync en login falen. CI draait dit met CLI 2026.11.1.
+definitief verwijderen. Daarna vervangt de code van de webkluis de sleutel van de
+kluis (`frontend/src/vault/keyRotation.ts` via `e2e/vault_rotate.mts`, met
+`e2e/ts_resolve.mjs` voor de imports zonder extensie): `bw` is afgemeld en leest na
+een nieuwe login dezelfde items, mappen en bijlagen, met dezelfde vingerafdrukzin
+(backlog 217). Tot slot wordt de gebruiker gedeactiveerd en moeten sync en login
+falen. CI draait dit met CLI 2026.11.1.
 
 ```bash
 npm install -g --ignore-scripts @bitwarden/cli@2026.11.1   # of BW=/pad/naar/bw
