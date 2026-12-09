@@ -798,6 +798,13 @@ async def preflight(target: str, as_json: bool) -> int:
     except pf.PreflightError as exc:
         print(f"Fout: {exc}", file=sys.stderr)
         return 1
+    targets = pf.scan_targets(report)
+    if db_heads is not None and targets:  # backlog 216: hoe lang duren de nieuwe migraties?
+        try:
+            async with get_sessionmaker()() as db:
+                pf.apply_counts(report, await pf.count_rows(db, targets))
+        except Exception:  # noqa: BLE001 - dan zonder schatting
+            print("Let op: de rijen voor de duur van de migraties zijn niet geteld.", file=sys.stderr)
     print(json.dumps(report, ensure_ascii=False, indent=2) if as_json else pf.render(report))
     return 0
 

@@ -38,7 +38,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 215. [x] **Links: kapotte links vinden** (#344, nieuwe plugin `links-controle`, standaard uit): eens per week kijkt VaultX met
      de beveiligde fetch na of elke link nog antwoordt, en toont een filter *Kapot* (404, 410, onbekende host,
      drie keer na elkaar onbereikbaar). Niets wordt vanzelf verwijderd; in de auditlog enkel de host.
-216. [ ] **Preflight: lange migraties vooraf aankondigen**: een migratie kan zeggen welke tabellen ze helemaal
+216. [x] **Preflight: lange migraties vooraf aankondigen** (#345): een migratie kan zeggen welke tabellen ze helemaal
      doorloopt; de preflight telt de rijen en zegt bv. *0068 bouwt een index over 12.345 links: reken op enkele
      seconden*. Zo weet je in ClusterForge hoe lang de eerste node na een update bezig is.
 217. [ ] **Tests: Bitwarden-CLI na een sleutelrotatie** (CI): na een rotatie in de webkluis is de CLI afgemeld, en na

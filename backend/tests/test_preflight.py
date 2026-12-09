@@ -34,8 +34,38 @@ def _changelog_with_new_rows() -> str:
     return text.replace(sep, sep + NEW_ROWS, 1)
 
 
+# Backlog 216: een migratie die tabellen helemaal doorloopt; enkel geldige namen tellen.
+SCAN_MIGRATION = """\"\"\"Testmigratie die tabellen doorloopt\"\"\"
+
+revision = "9999"
+down_revision = "{head}"
+branch_labels = None
+depends_on = None
+
+preflight_scans = [
+    {{"table": "links", "column": "text_content", "per_second": 0.1, "what": "leest {{n}} links"}},
+    {{"table": "nog_niet", "per_second": 1000}},
+    {{"table": "links; DROP TABLE links", "per_second": 1}},
+    {{"table": "links", "column": "x OR 1=1", "per_second": 1}},
+]
+
+
+def upgrade():
+    pass
+
+
+def downgrade():
+    pass
+"""
+
+
 def _checkout(
-    tmp: Path, *, migration: bool = False, extra_req: str | None = None, changelog: str | None = None
+    tmp: Path,
+    *,
+    migration: bool = False,
+    extra_req: str | None = None,
+    changelog: str | None = None,
+    scans: bool = False,
 ) -> Path:
     root = tmp / "nieuw"
     backend = root / "backend"
@@ -50,6 +80,11 @@ def _checkout(
     (backend / "requirements.txt").write_text(req)
     if changelog is not None:
         (root / "CHANGELOG.md").write_text(changelog, encoding="utf-8")
+    if scans:
+        heads, _ = pf.migrations(REPO)
+        (backend / "alembic" / "versions" / "20990101_9999_test.py").write_text(
+            SCAN_MIGRATION.format(head=heads[0])
+        )
     if migration:
         heads, _ = pf.migrations(REPO)
         (backend / "alembic" / "versions" / "20990101_9999_test.py").write_text(
@@ -289,3 +324,91 @@ def test_runbook_explains_every_decision():
         top = field.split(".")[0]
         assert top in schema["properties"], field
         assert field in fields, f"{field} ontbreekt in de tabel van stap 1 in docs/clusterforge.md"
+
+
+# --- backlog 216: hoe lang duren de nieuwe migraties? --------------------------------------------------
+
+
+def test_scans_are_names_not_sql():
+    ok = {"table": "links", "column": "text_content", "per_second": 250, "what": " leest\n  {n} links"}
+    assert pf.scans([ok]) == [
+        {"table": "links", "per_second": 250.0, "column": "text_content", "what": "leest {n} links"}
+    ]
+    bad = [
+        {"table": "links; DROP TABLE links", "per_second": 1},
+        {"table": "links", "column": "x OR 1=1", "per_second": 1},
+        {"table": "Links", "per_second": 1},
+        {"table": "links", "per_second": True},
+        {"table": "links", "per_second": 0},
+        {"table": "links"},
+        "links",
+        None,
+    ]
+    assert pf.scans(bad) == [] and pf.scans("links") == [] and pf.scans(None) == []
+    assert len(pf.scans([{"table": "t", "per_second": 1}] * 20)) == pf.MAX_SCANS
+    # 0068 (de index over de tekst van links) zegt het zelf, voor ClusterForge en de API hetzelfde.
+    [mig] = [m for m in pf.migrations(REPO)[1] if m["id"] == "0068"]
+    assert mig["scans"][0]["table"] == "links" and mig["scans"][0]["column"] == "text_content"
+
+
+def test_duration_words():
+    assert [pf.duration(s) for s in (0.2, 4, 26, 54, 90, 600, 7200)] == [
+        "minder dan een seconde",
+        "enkele seconden",
+        "ongeveer 30 seconden",
+        "ongeveer 50 seconden",
+        "ongeveer 2 minuten",
+        "ongeveer 10 minuten",
+        "ongeveer 2,0 uur",
+    ]
+
+
+async def test_long_migration_is_announced(tmp_path, admin, make_client, monkeypatch, capsys):
+    from sqlalchemy import text
+
+    from app.core.db import get_sessionmaker
+
+    for i in range(3):
+        r = await admin.post_json("/api/v1/links", {"url": f"https://example.com/{i}"})
+        assert r.status_code == 201, r.text
+    async with get_sessionmaker()() as db:
+        await db.execute(text("UPDATE links SET text_content = 'tekst' WHERE url <> 'https://example.com/0'"))
+        await db.commit()
+
+    target = _checkout(tmp_path, scans=True)
+    r = pf.compare(target)
+    [mig] = r["migrations"]["added"]
+    assert [s["table"] for s in mig["scans"]] == ["links", "nog_niet"]  # de rest is geen naam
+    assert "      leest alle links (niet geteld: geen database)" in pf.render(r)
+
+    async with get_sessionmaker()() as db:
+        counts = await pf.count_rows(db, pf.scan_targets(r))
+    assert counts == {("links", "text_content"): (2, True), ("nog_niet", None): (0, True)}
+    pf.apply_counts(r, counts)
+    _valid(PREFLIGHT, r)
+    assert [(s["rows"], s["seconds"]) for s in mig["scans"]] == [(2, 20.0), (0, 0.0)]
+    assert r["migration_seconds"] == 20.0
+    out = pf.render(r)
+    assert "      leest 2 links: reken op ongeveer 20 seconden" in out
+    assert "      doorloopt 0 rijen van nog_niet: reken op minder dan een seconde" in out
+    assert any("reken op ongeveer 20 seconden voor de eerste node" in n for n in r["notes"])
+
+    # Een grote tabel: de schatting van PostgreSQL, zonder ze te lezen.
+    monkeypatch.setattr(pf, "EXACT_LIMIT", 0)
+    async with get_sessionmaker()() as db:
+        await db.execute(text("ANALYZE links"))
+        assert (await pf.count_rows(db, [("links", "text_content")]))[("links", "text_content")] == (3, False)
+
+    # Zo ook in de CLI en via de API (een bundel, niet uitgevoerd).
+    monkeypatch.setattr(pf, "EXACT_LIMIT", 1_000_000)
+    assert await cli.preflight(str(target), True) == 0
+    cli_out = json.loads(capsys.readouterr().out)
+    _valid(PREFLIGHT, cli_out)
+    assert cli_out["migrations"]["added"][0]["scans"][0]["rows"] == 2 and cli_out["migration_seconds"] == 20.0
+    token = (await admin.post_json("/api/v1/me/api-keys", {"name": "ClusterForge"})).json()["token"]
+    bot = await make_client()
+    auth = {"Authorization": f"Bearer {token}", "Content-Type": "application/gzip"}
+    api = await bot.post("/api/v1/health/preflight", content=_tarball(target), headers=auth)
+    assert api.status_code == 200, api.text
+    _valid(PREFLIGHT, api.json())
+    assert api.json()["migrations"]["added"][0]["scans"][0]["rows"] == 2
