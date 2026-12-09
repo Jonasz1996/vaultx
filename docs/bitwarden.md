@@ -236,6 +236,28 @@ een melding en de webkluis controleert niet meer vanzelf). De server moet
 `api.pwnedpasswords.com` over https kunnen bereiken. De e2e-tests zetten het uit (`e2e/run.sh`)
 of praten met een nep-HIBP in de browser.
 
+### Waar kan tweestapsverificatie aan? (plugin `tweestap-mogelijk`)
+
+Zoals het rapport *Inactive two-step login* van Bitwarden. Standaard uit: zet het aan bij
+*Instellingen > Plugins*. Dan staat onder **Gezondheid** ook **Tweestap mogelijk**: logins zonder
+TOTP-sleutel waarvan een adres bij een site hoort die tweestapsverificatie met een authenticator-app
+aanbiedt (ook een subdomein: `login.example.com` hoort bij `example.com`). Het item toont dan
+*Tweestapsverificatie* met een link naar de handleiding van die site. Zet het aan op de site en bewaar
+de sleutel in het item (*Bewerken > TOTP-sleutel*): dan vult VaultX ook de code in.
+
+- De lijst komt van [2FA Directory](https://2fa.directory) (MIT-licentie), enkel de sites met TOTP
+  (`https://api.2fa.directory/v4/totp.json`). VaultX haalt ze **hoogstens eens per week** op, en enkel als
+  iemand *Tweestap mogelijk* opent; een beheerder kan ook *Lijst nu ophalen*. De lijst staat in de
+  database (`twofa_directory`): alle nodes tonen dezelfde, en lukt het ophalen niet, dan blijft de vorige
+  staan en zegt de webkluis waarom. Een mislukte poging wordt een uur onthouden.
+- **Je browser vergelijkt**: de webkluis haalt de hele lijst bij VaultX
+  (`GET /api/v1/tweestap/sites`, met ETag) en vergelijkt ze met de adressen in je ontgrendelde kluis.
+  VaultX ziet dus niet welke sites in je kluis staan; 2FA Directory ziet enkel het IP-adres van VaultX.
+- Adressen op je thuisnetwerk (IP-adressen, namen zonder punt) staan nooit in de lijst. Enkel
+  handleidingen met `https://` worden een link.
+- Lijst nu ophalen (beheerders): `POST /api/v1/tweestap/vernieuwen`, met een regel in de auditlog.
+  De server moet `api.2fa.directory` over https kunnen bereiken.
+
 ## Noodkit
 
 *Noodkit…* onderaan links in de webkluis maakt na je master password twee bestanden:

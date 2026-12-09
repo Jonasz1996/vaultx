@@ -213,6 +213,7 @@ zekerheid nog eens uit. Meldingen blijven 72 uur in de cache van ntfy. Zie
 | Websites in je kluis | het IP-adres van VaultX dat hun pictogram ophaalt, niet jouw browser | als een app of de webkluis een pictogram toont; `VAULTX_VAULT_ICONS=false` zet het ophalen uit (de apps vragen het pictogram dan nog wel aan VaultX, zet het ook in de app uit) |
 | Websites in Links | het IP-adres van VaultX, zonder cookies | plugins `links-archief`, `links-controle` en `links-rss` (standaard uit) |
 | Have I Been Pwned | de eerste 5 tekens van de SHA-1 van een wachtwoord, vanaf het IP-adres van VaultX | plugin `wachtwoordgezondheid`; uit met *Integraties* > HIBP of `VAULTX_HIBP_ENABLED=false` |
+| 2FA Directory | enkel het IP-adres van VaultX dat hoogstens eens per week de lijst met sites ophaalt; niet welke sites in je kluis staan (je browser vergelijkt) | plugin `tweestap-mogelijk` (standaard uit) |
 | Pushrelay van Bitwarden | willekeurige id's, het pushtoken van de app, het soort wijziging en het id van het item | plugin `push` (standaard uit), [bitwarden-gsm.md](bitwarden-gsm.md) |
 | media | de versleutelde snapshot en de kop | plugin `media-sync` |
 | ntfy | de tekst van de meldingen | plugin `ntfy` |

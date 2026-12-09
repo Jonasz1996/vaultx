@@ -73,6 +73,7 @@ async def test_export_npm_and_authentik_without_secrets(admin, fake_npm, fake_au
         "links-controle",
         "links-rss",
         "push",
+        "tweestap-mogelijk",
         "updates",
     ]
     assert data["vaultx"]["plugins"]["states"]["push"] == {

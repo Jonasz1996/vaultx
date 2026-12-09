@@ -44,6 +44,7 @@ from app.api.v1 import (
     sso_plugins,
     stats,
     system,
+    twofa_directory,
     users,
     vault,
     vault_admin,
@@ -121,4 +122,7 @@ api_router.include_router(
     password_health.router, dependencies=[Depends(_plugins.require("wachtwoordgezondheid"))]
 )
 api_router.include_router(rotation.router, dependencies=[Depends(_plugins.require("rotatie"))])
+api_router.include_router(
+    twofa_directory.router, dependencies=[Depends(_plugins.require("tweestap-mogelijk"))]
+)
 api_router.include_router(csp_report.router)

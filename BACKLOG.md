@@ -33,7 +33,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
      lijst nu elke 5 minuten (5000 notities: megabytes, ook als er niets veranderde).
 224. [x] (#353) **VaultX Sync (Obsidian) gebruikt de incrementele sync** (223), met terugval op de hele lijst bij een oudere
      VaultX.
-225. [ ] **Webkluis: waar kan tweestapsverificatie aan?** (nieuwe plugin, standaard uit), zoals het rapport *Inactive
+225. [x] (#354) **Webkluis: waar kan tweestapsverificatie aan?** (nieuwe plugin, standaard uit), zoals het rapport *Inactive
      two-step login* van Bitwarden: VaultX haalt wekelijks de publieke lijst van 2fa.directory op; de webkluis
      vergelijkt die in je browser met je logins zonder TOTP-sleutel. De server ziet niet welke sites in je kluis
      staan.

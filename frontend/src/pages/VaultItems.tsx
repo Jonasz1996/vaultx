@@ -63,6 +63,7 @@ import { AppsDialog } from "../vault/appsDialog";
 import { useSavedLeaks } from "../vault/healthBadges";
 import { ROTATE_KINDS, guessKind, rotateBody, withNewPassword, type RotateKind, type RotateOut } from "../vault/rotate";
 import { api } from "../api/client";
+import { TWOFA_KEY, type TwofaDirectory, type TwofaMatch, twofaCandidates } from "../vault/twofa";
 import { useExpiryMarksSync } from "../vault/expiry";
 import { TwoFactorRequired, useWebVault, type TwoFactorAnswer } from "../vault/webSession";
 import { getAssertion, webAuthnSupported } from "../webauthn";
@@ -225,7 +226,7 @@ type Filter =
   | { kind: "totp" }
   | { kind: "type"; type: CipherType }
   | { kind: "folder"; id: string | null }
-  | { kind: "health"; which: "weak" | "reused" | "pwned" }
+  | { kind: "health"; which: "weak" | "reused" | "pwned" | "twofa" }
   | { kind: "org"; id: string; collection: string | null };
 
 /** Collecties waar je in mag schrijven (beheerders: alle). */
@@ -304,6 +305,7 @@ function sameFilter(a: Filter, b: Filter): boolean {
 
 function VaultBrowser({ userKey }: { userKey: UserKey }) {
   const healthOn = usePluginOn("wachtwoordgezondheid");
+  const twofaOn = usePluginOn("tweestap-mogelijk");
   const inventoryOn = usePluginOn("app-inventaris");
   const sendsOn = usePluginOn("sends");
   const emergencyOn = usePluginOn("noodtoegang");
@@ -364,6 +366,21 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
   // Backlog 117: de server onthoudt welke items bij de laatste controle gelekt waren (enkel ids).
   const leaks = useSavedLeaks(healthOn);
   const pwned = useMemo(() => knownLeaks(fresh, leaks.data, items), [fresh, leaks.data, items]);
+  // Backlog 225: de lijst van 2FA Directory komt van VaultX; deze browser vergelijkt ze met de kluis.
+  const directory = useQuery({
+    queryKey: TWOFA_KEY,
+    enabled: twofaOn,
+    queryFn: () => api.get<TwofaDirectory>("/api/v1/tweestap/sites"),
+    staleTime: 3_600_000,
+  });
+  const twofa = useMemo(
+    () => (directory.data?.fetched_at ? twofaCandidates(items, directory.data.sites) : null),
+    [items, directory.data],
+  );
+  const refreshDirectory = useMutation({
+    mutationFn: () => api.post<TwofaDirectory>("/api/v1/tweestap/vernieuwen"),
+    onSuccess: (data) => qc.setQueryData(TWOFA_KEY, data),
+  });
   const runPwned = () => {
     setPwnedError(null);
     setPwnedBusy("0");
@@ -414,13 +431,14 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
         if (filter.which === "weak" && !health.weak.has(i.id)) return false;
         if (filter.which === "reused" && !health.reused.has(i.id)) return false;
         if (filter.which === "pwned" && !pwned?.has(i.id)) return false;
+        if (filter.which === "twofa" && !twofa?.has(i.id)) return false;
       }
       if (!q) return true;
       return [i.name, i.login.username, subtitle(i), ...i.login.uris.map((u) => u.uri)].some((s) =>
         s.toLowerCase().includes(q),
       );
     });
-  }, [items, filter, search, health, pwned, totpIds]);
+  }, [items, filter, search, health, pwned, twofa, totpIds]);
   const selected = items.find((i) => i.id === selectedId) ?? null;
   const counts = useMemo(() => {
     const live = items.filter((i) => !i.deletedDate && !i.archivedDate);
@@ -692,12 +710,17 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
             ))}
           </div>
         )}
-        {healthOn && (
+        {(healthOn || twofaOn) && (
         <div className="wv-nav">
           <div className="wv-nav-head">Gezondheid</div>
-          {nav({ kind: "health", which: "weak" }, "Zwakke wachtwoorden", health.weak.size)}
-          {nav({ kind: "health", which: "reused" }, "Dubbele wachtwoorden", health.reused.size)}
-          {nav({ kind: "health", which: "pwned" }, "Gelekte wachtwoorden", pwned?.size)}
+          {healthOn && (
+            <>
+              {nav({ kind: "health", which: "weak" }, "Zwakke wachtwoorden", health.weak.size)}
+              {nav({ kind: "health", which: "reused" }, "Dubbele wachtwoorden", health.reused.size)}
+              {nav({ kind: "health", which: "pwned" }, "Gelekte wachtwoorden", pwned?.size)}
+            </>
+          )}
+          {twofaOn && nav({ kind: "health", which: "twofa" }, "Tweestap mogelijk", twofa?.size)}
         </div>
         )}
         <div className="wv-nav">
@@ -809,6 +832,43 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
                 <ErrorBox error={pwnedError} />
               </>
             )}
+            {filter.which === "twofa" && (
+              <>
+                <p className="muted">
+                  Deze sites bieden tweestapsverificatie met een authenticator-app aan, en het item heeft nog geen
+                  TOTP-sleutel. Zet het aan op de site en bewaar de sleutel in het item (Bewerken &gt; TOTP-sleutel):
+                  dan vult VaultX ook de code in. Je browser vergelijkt de lijst met je kluis; VaultX ziet niet welke
+                  sites erin staan.
+                  {directory.data?.fetched_at && (
+                    <>
+                      {" "}
+                      Lijst van {formatDate(directory.data.fetched_at)} ({directory.data.count.toLocaleString("nl")}{" "}
+                      sites).
+                    </>
+                  )}
+                </p>
+                {directory.data?.error && (
+                  <p className="muted">
+                    De laatste poging om de lijst op te halen mislukte: {directory.data.error}.
+                    {directory.data.fetched_at ? " De vorige lijst blijft gebruikt." : ""}
+                  </p>
+                )}
+                {me.data?.is_admin && (
+                  <button
+                    className="btn"
+                    disabled={refreshDirectory.isPending}
+                    onClick={() => refreshDirectory.mutate()}
+                  >
+                    {refreshDirectory.isPending ? "Bezig…" : "Lijst nu ophalen"}
+                  </button>
+                )}
+                <ErrorBox error={directory.error ?? refreshDirectory.error} />
+                <p className="muted small">
+                  Gegevens: <a href="https://2fa.directory" target="_blank" rel="noopener noreferrer">2FA Directory</a>{" "}
+                  door 2factorauth.
+                </p>
+              </>
+            )}
           </div>
         )}
         {!visible.length ? (
@@ -822,7 +882,11 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
                 : filter.kind === "health"
                 ? filter.which === "pwned" && !pwned
                   ? "Nog niet gecontroleerd."
-                  : "Niets gevonden: goed zo."
+                  : filter.which === "twofa" && !twofa
+                    ? directory.isLoading
+                      ? "De lijst van 2FA Directory laden…"
+                      : "VaultX heeft de lijst van 2FA Directory nog niet."
+                    : "Niets gevonden: goed zo."
                 : search
                   ? "Niets gevonden."
                   : "Nog geen items."}
@@ -873,6 +937,7 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
                       {subtitle(i)}
                       {filter.kind === "health" && health.reused.has(i.id) && ` · ${health.reused.get(i.id)}× gebruikt`}
                       {filter.kind === "health" && pwned?.has(i.id) && ` · ${leakLabel(pwned.get(i.id))}`}
+                      {filter.kind === "health" && filter.which === "twofa" && twofa?.has(i.id) && ` · ${twofa.get(i.id)!.domain}`}
                     </span>
                   </span>
                 </button>
@@ -956,6 +1021,7 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
           <ItemDetail
             key={selected.id}
             item={selected}
+            twofa={twofa?.get(selected.id) ?? null}
             folders={folders}
             orgs={orgs}
             items={items}
@@ -1661,6 +1727,7 @@ function ItemDetail({
   onClone,
   onGone,
   onOpen,
+  twofa = null,
 }: {
   item: ItemView;
   folders: FolderView[];
@@ -1673,6 +1740,8 @@ function ItemDetail({
   onClone?: () => void;
   onGone: () => void;
   onOpen: (id: string) => void;
+  /** Backlog 225: de site biedt tweestapsverificatie aan en het item heeft nog geen TOTP-sleutel. */
+  twofa?: TwofaMatch | null;
 }) {
   const rotateOn = usePluginOn("rotatie");
   const sshOn = usePluginOn("ssh-kluis");
@@ -1847,6 +1916,21 @@ function ItemDetail({
                 ? row("Wachtwoord", item.login.password, { secret: true })
                 : row("Wachtwoord", "(verborgen door de beheerder)")}
               {item.login.totp && <Totp secret={item.login.totp} copy={copy} copied={copied} />}
+              {!item.login.totp && twofa && (
+                <div className="wv-field">
+                  <div className="wv-field-label muted small">Tweestapsverificatie</div>
+                  {/* Een <p>: de link staat in lopende tekst en is dan onderlijnd (axe link-in-text-block). */}
+                  <p className="small wv-twofa-hint">
+                    {twofa.domain} biedt het aan met een authenticator-app. Zet het daar aan en bewaar de sleutel
+                    hier (Bewerken &gt; TOTP-sleutel).{" "}
+                    {twofa.docs && (
+                      <a href={twofa.docs} target="_blank" rel="noopener noreferrer">
+                        Hoe zet je het aan?
+                      </a>
+                    )}
+                  </p>
+                </div>
+              )}
             </div>
           )}
           {passkeysOn && item.type === 1 && item.login.passkeys.length > 0 && (

@@ -307,6 +307,18 @@ PLUGINS: tuple[Plugin, ...] = (
         env=("hibp_enabled",),
     ),
     Plugin(
+        "tweestap-mogelijk",
+        "Waar kan tweestapsverificatie aan?",
+        "In de webkluis onder Gezondheid: logins zonder TOTP-sleutel bij een site die "
+        "tweestapsverificatie met een authenticator-app aanbiedt, met een link naar de handleiding van die "
+        "site (zoals Inactive two-step login van Bitwarden). De lijst komt van 2FA Directory: VaultX haalt "
+        "ze hoogstens eens per week op, enkel als iemand kijkt. Je browser vergelijkt ze met je kluis; "
+        "VaultX ziet niet welke sites erin staan. Standaard uit: aan = VaultX vraagt de lijst zelf aan "
+        "2FA Directory.",
+        "kluis",
+        default_enabled=False,
+    ),
+    Plugin(
         "rotatie",
         "Wachtwoorden roteren",
         "Wachtwoorden vervangen via de API van de app (Proxmox, NPM, OPNsense).",

@@ -198,6 +198,9 @@ const ACTIONS: Record<string, Phrase> = {
     sum("Sleutelrotatie ongedaan maken", some(d.devices_signed_out, "toestel afgemeld", "toestellen afgemeld")),
   "vault.key_rotation.cancel": "Sleutelrotatie afbreken",
   "vault.key_rotation.backup_delete": "Back-up van een sleutelrotatie wissen",
+  // Backlog 225 (plugin tweestap-mogelijk): de lijst van 2FA Directory nu ophalen.
+  "tweestap.vernieuwen": (d) =>
+    sum("Lijst van 2FA Directory ophalen", amount(d.sites, "site", "sites"), str(d.fout)),
   "vault.export": (d) =>
     sum(
       str(d.format) === "noodkit" || !d.format ? "Noodkit maken" : `Kluis exporteren (${str(d.format)})`,

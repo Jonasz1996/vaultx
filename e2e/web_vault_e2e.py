@@ -162,6 +162,25 @@ class PyClient:
         return r.json()["id"]
 
 
+def fake_twofa(route) -> None:
+    """Wat VaultX de browser van 2FA Directory zou geven (backlog 225), zonder internet."""
+    route.fulfill(
+        status=200,
+        content_type="application/json",
+        body=json.dumps(
+            {
+                "source": "https://api.2fa.directory/v4/totp.json",
+                "fetched_at": "2026-12-09T06:00:00+00:00",
+                "attempted_at": "2026-12-09T06:00:00+00:00",
+                "error": None,
+                "count": 2,
+                "sites": {"example.org": "https://example.org/help/2fa", "voorbeeld.example": ""},
+                "attribution": "Data sourced from 2FA Directory by 2factorauth",
+            }
+        ),
+    )
+
+
 def main() -> None:
     shots = Path(sys.argv[1]) if len(sys.argv) > 1 else None
     if shots:
@@ -747,6 +766,34 @@ def main() -> None:
                 expect(row).not_to_contain_text("×")
             expect(page.locator(".wv-items .wv-row")).to_have_count(2)
             assert len(leak_puts) == 2, leak_puts
+
+            step("Waar kan tweestapsverificatie aan (plugin tweestap-mogelijk): de browser vergelijkt")
+            client.create_plain_login("Forum", "https://forum.example.org/login")
+            # In het echt haalt VaultX de lijst bij 2FA Directory; hier antwoordt de test (geen internet).
+            ctx.route("**/api/v1/tweestap/sites", fake_twofa)
+            r = page.request.put(
+                f"{ui}/api/v1/plugins", headers={"X-VaultX-CSRF": "1"}, data={"changes": {"tweestap-mogelijk": True}}
+            )
+            assert r.ok, r.text()
+            page.reload()
+            page.get_by_label(re.compile("Master password voor")).fill(PASSWORD)
+            page.get_by_role("button", name="Ontgrendelen").click()
+            twofa = page.locator(".wv-nav button", has_text="Tweestap mogelijk")
+            # Grafana (example.com) heeft al een TOTP-sleutel, NAS en Router staan op het thuisnetwerk.
+            expect(twofa.locator(".muted")).to_have_text("1", timeout=30_000)
+            twofa.click()
+            expect(page.locator(".wv-items .wv-row")).to_have_count(1)
+            forum = page.locator(".wv-items button", has_text="Forum")
+            expect(forum).to_contain_text("example.org")
+            expect(page.get_by_text(re.compile(r"Lijst van .* \(2 sites\)"))).to_be_visible()
+            expect(page.get_by_role("button", name="Lijst nu ophalen")).to_be_visible()  # beheerder
+            expect(page.get_by_role("link", name="2FA Directory")).to_have_attribute("href", "https://2fa.directory")
+            forum.click()
+            how = page.locator(".wv-detail").get_by_role("link", name="Hoe zet je het aan?")
+            expect(how).to_have_attribute("href", "https://example.org/help/2fa")
+            a11y_check(page, "webkluis: tweestap mogelijk")
+            shot(page, "08-tweestap-mogelijk")
+
             page.get_by_role("link", name="Apps, apparaten en beveiliging").click()
 
             step("Tweestapsverificatie aan: de webkluis vraagt de code bij ontgrendelen")

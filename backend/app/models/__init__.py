@@ -46,6 +46,7 @@ from app.models.session import OidcLogoutToken, UserSession
 from app.models.sso_beheer import SsoAppSetting, SsoAutofillAccount
 from app.models.sso_migration import SsoMethod, SsoMigration, SsoStatus
 from app.models.sso_plugin import SsoPluginTarget
+from app.models.twofa_directory import TwofaDirectory
 from app.models.user import User
 from app.models.user_identity import UserIdentity
 from app.models.vault import (
@@ -123,6 +124,7 @@ __all__ = [
     "SsoMethod",
     "SsoMigration",
     "SsoPluginTarget",
+    "TwofaDirectory",
     "SsoAppSetting",
     "SsoAutofillAccount",
     "BrowserProfileVersion",
