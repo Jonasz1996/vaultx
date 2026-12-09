@@ -65,6 +65,54 @@ Zonder die rechten laat Authentik toestellen stil weg uit de lijst, en zou ieder
 factor lijken. VaultX kijkt daarom eerst na welke lijsten het token mag lezen en toont dan geen lijst,
 maar de rechten die ontbreken. API: `GET /api/v1/authentik-mfa` (enkel instantiebeheerders).
 
+## Welke apps vragen geen tweede factor?
+
+De kaart **Tweede factor per app** zegt per applicatie in Authentik of wie zich aanmeldt een tweede
+factor moet geven. Apps waar een wachtwoord volstaat, staan bovenaan. Alleen lezen; er verandert niets.
+
+| Uitkomst | Betekenis |
+|---|---|
+| geen | De flow heeft geen MFA-stap: een wachtwoord volstaat. |
+| optioneel | De MFA-stap slaat over wie geen toestel heeft (*Not configured action* = *Continue*): enkel wie in Authentik een toestel heeft, moet het gebruiken. Wie er geen heeft, staat op de kaart *Tweede factor in Authentik*. |
+| een beleid beslist | Verplicht, maar er hangt een beleid, groep of gebruiker aan de MFA-stap: die loopt enkel als dat beleid slaagt. |
+| verplicht | Zonder tweede factor geen toegang (*Deny* of *Force the user to configure an authenticator*). |
+| verplicht, bij elke toegang | De autorisatieflow van de app heeft een verplichte MFA-stap: die loopt bij elke toegang, ook met een sessie. |
+| onbekend | De flow van de provider bestaat niet (meer) of is niet te lezen. |
+
+Zo kiest Authentik de flow, en zo rekent VaultX:
+
+- **Web-apps** (OIDC, SAML, proxy/forward-auth, extern bureaublad): wie nog niet aangemeld is, doorloopt de
+  aanmeldflow van de provider of, als die er geen heeft, die van de brand (meestal
+  `default-authentication-flow`; de kaart toont die bovenaan). **Een Authentik-sessie geldt voor alle
+  apps**: wie al aangemeld is, slaat de aanmeldflow van de app over. Een strengere aanmeldflow op één app
+  helpt dus niet zolang een andere aanmeldflow in gebruik minder vraagt; de kaart rekent dan met de zwakste
+  en zegt dat. Heeft een app een eigen aanmeldflow die minder vraagt dan die van de brand, dan staat er
+  bovenaan een waarschuwing.
+- **Per app strenger** gaat wel met een MFA-stap in de autorisatieflow van die app: die loopt bij elke
+  toegang (*verplicht, bij elke toegang*).
+- **LDAP en RADIUS** binden elke keer via hun bindflow, los van sessies. De kaart zegt ook als de MFA-stap
+  daar niet kan werken: enkel een code achter het wachtwoord (TOTP, herstelcode) of een Duo-push kan over
+  LDAP, en codes werken enkel met *MFA-ondersteuning* aan op de provider (zie [ldap-outpost.md](ldap-outpost.md)).
+- Apps zonder provider (enkel een link) en providers die enkel synchroniseren (SCIM) tellen niet mee.
+- Wat de kaart niet ziet: bronnen (bv. aanmelden met Google) en herstel- of inschrijfflows met een
+  aanmeldstap maken ook een sessie; beleid op een app zelf (wie mag erin) verandert niets aan de tweede factor.
+
+Rechten van het VaultX-serviceaccount (een token van een beheerder mag alles):
+
+```
+authentik_core.view_provider
+authentik_flows.view_flow
+authentik_flows.view_flowstagebinding
+authentik_stages_authenticator_validate.view_authenticatorvalidatestage
+authentik_policies.view_policybinding
+authentik_providers_ldap.view_ldapprovider      (enkel met LDAP-providers)
+authentik_providers_radius.view_radiusprovider  (enkel met RADIUS-providers)
+```
+
+Zonder een van de eerste vijf toont de kaart geen lijst, maar de rechten die ontbreken: zonder
+MFA-stappen of beleid zou een app sterker of zwakker lijken dan ze is. Zonder de laatste twee blijft de
+lijst, met een opmerking bij die apps. API: `GET /api/v1/authentik-mfa/apps` (enkel instantiebeheerders).
+
 ## Herstellink voor een gebruiker
 
 Is iemand zijn wachtwoord of zijn tweede factor kwijt (gsm verloren, nieuw toestel)? Instantiebeheerders

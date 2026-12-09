@@ -43,7 +43,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 227. [x] (#356) **Authentik: herstellink voor een gebruiker** (op *Toegang*, instantiebeheerders): een eenmalige link van
      Authentik om wachtwoord of tweede factor opnieuw in te stellen, één keer getoond om te kopiëren, nooit
      bewaard of gelogd. Zonder herstelflow in Authentik zegt de kaart wat er ontbreekt.
-228. [ ] **Authentik: apps zonder tweede factor**: per applicatie in Authentik of de aanmeldflow een tweede factor vraagt;
+228. [x] (#357) **Authentik: apps zonder tweede factor**: per applicatie in Authentik of de aanmeldflow een tweede factor vraagt;
      apps waar een wachtwoord volstaat, staan bovenaan. Alleen lezen; ontbrekende leesrechten worden genoemd.
 229. [ ] **Notities: dagnotitie** (nieuwe plugin), zoals *Daily notes* in Obsidian: een knop *Vandaag* maakt of opent
      de notitie van vandaag in een map naar keuze, met een sjabloon; dezelfde instellingen als de plugin van

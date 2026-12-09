@@ -7,6 +7,7 @@ import { api } from "../api/client";
 import { canManageOrg, useMe } from "../api/hooks";
 import type { AccessDoor, AccessOverview, AppAccess, Organization, Page } from "../api/types";
 import { AccessRequestsCard } from "../components/accessRequests";
+import { AuthentikAppMfaCard } from "../components/authentikAppMfa";
 import { AuthentikMfaCard } from "../components/authentikMfa";
 import { AuthentikRecoveryCard } from "../components/authentikRecovery";
 import { AuthentikSessionsCard } from "../components/authentikSessions";
@@ -105,6 +106,7 @@ export function AccessPage() {
         }
       />
       {me?.is_admin && <AuthentikMfaCard />}
+      {me?.is_admin && <AuthentikAppMfaCard />}
       {me?.is_admin && <AuthentikRecoveryCard />}
       {me?.is_admin && <AuthentikSessionsCard />}
       {me?.is_admin && <AuthentikTokensCard />}

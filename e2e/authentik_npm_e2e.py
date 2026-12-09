@@ -106,16 +106,22 @@ class Authentik:
         )
 
     def wait_ready(self, flow: str, timeout: float = 600) -> None:
-        """Wacht tot de worker de standaardblueprints toepaste (flows bestaan)."""
+        """Wacht tot de worker de standaardblueprints toepaste: de flow en de standaard scope mappings bestaan.
+        Die komen uit verschillende blueprints; zonder de mappings weigert VaultX een OIDC-provider te maken
+        (ak_scope_missing, autologin-e2e faalde daar op 9/12)."""
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
             try:
-                if self.one("/flows/instances/", slug=flow):
+                if self.one("/flows/instances/", slug=flow) and self.scopes_ready():
                     return
             except httpx.HTTPError:
                 pass
             time.sleep(5)
-        raise SystemExit(f"Authentik is niet klaar: flow {flow} bestaat niet")
+        raise SystemExit(f"Authentik is niet klaar: flow {flow} of de standaard scope mappings bestaan niet")
+
+    def scopes_ready(self) -> bool:
+        managed = {m.get("managed") for m in self.get("/propertymappings/provider/scope/")}
+        return all(f"goauthentik.io/providers/oauth2/scope-{s}" in managed for s in ("openid", "email", "profile"))
 
     def get(self, path: str, **params) -> list[dict]:
         return self.c.get(path, params={**params, "page_size": 100}).raise_for_status().json()["results"]
@@ -190,6 +196,18 @@ async def mfa_overview(url: str, token: str) -> dict:
 
     async with AuthentikClient(url, token) as client:
         return await collect(client, url)
+
+
+async def app_mfa_overview(url: str, token: str) -> tuple[dict, dict[str, str]]:
+    """Backlog 228 rechtstreeks tegen Authentik met het beheertoken, plus het oordeel per flow (op slug)."""
+    from app.services import authentik_app_mfa as am
+    from app.services.authentik_client import AuthentikClient
+
+    async with AuthentikClient(url, token) as client:
+        overview = await am.collect(client, url)
+        # READS: providers, flows, bindings, stages, policies; analyse() neemt de laatste vier.
+        lists = [await client.list_all(path) for _, path, _ in am.READS[1:]]
+    return overview, {f.slug: f.verdict for f in am.analyse(*lists).values()}
 
 
 def seed(npm: httpx.Client, app_host: str, app_port: int) -> dict[str, int]:
@@ -457,6 +475,65 @@ def main() -> None:
         if args.browser:
             # Bevestigt het filter context_authorized_app (pk als hex) tegen echte Authentik.
             assert "geen_aanmelding" not in listed.get(state["application_slug"], []), cleanup
+
+        step("Tweede factor per app (backlog 228): beperkt token noemt rechten, beheertoken toont de apps")
+        apps_mfa = admin.get("/api/v1/authentik-mfa/apps").raise_for_status().json()
+        for right in (
+            "authentik_core.view_provider",
+            "authentik_flows.view_flowstagebinding",
+            "authentik_stages_authenticator_validate.view_authenticatorvalidatestage",
+            "authentik_policies.view_policybinding",
+        ):
+            assert right in apps_mfa["missing_rights"], apps_mfa
+        assert "authentik_flows.view_flow" not in apps_mfa["missing_rights"], apps_mfa
+        assert apps_mfa["apps"] == [], apps_mfa
+        # Een flow met een verplichte MFA-stap en een groepsbeleid op die stap: "een beleid beslist". Bevestigt
+        # de velden tegen echte Authentik (stage_obj.component, not_configured_action, policybindingmodel_ptr_id
+        # als doel van een beleid op een stap).
+        mfa_flow = ak.c.post(
+            "/flows/instances/",
+            json={
+                "name": "VaultX e2e MFA",
+                "slug": "vaultx-e2e-mfa",
+                "title": "VaultX e2e",
+                "designation": "authentication",
+            },
+        ).raise_for_status().json()
+        mfa_stage = ak.c.post(
+            "/stages/authenticator/validate/",
+            json={"name": "vaultx-e2e-mfa-validate", "device_classes": ["totp"], "not_configured_action": "deny"},
+        ).raise_for_status().json()
+        try:
+            fsb = ak.c.post(
+                "/flows/bindings/", json={"target": mfa_flow["pk"], "stage": mfa_stage["pk"], "order": 10}
+            ).raise_for_status().json()
+            _, verdicts = asyncio.run(app_mfa_overview(args.authentik, args.authentik_token))
+            assert verdicts["vaultx-e2e-mfa"] == "required", verdicts
+            ak.c.post(
+                "/policies/bindings/",
+                json={
+                    "target": fsb["policybindingmodel_ptr_id"],
+                    "group": binding[0]["group"],
+                    "order": 0,
+                    "enabled": True,
+                    "timeout": 30,
+                },
+            ).raise_for_status()
+            overview, verdicts = asyncio.run(app_mfa_overview(args.authentik, args.authentik_token))
+            assert verdicts["vaultx-e2e-mfa"] == "conditional", verdicts
+        finally:
+            ak.c.delete("/flows/instances/vaultx-e2e-mfa/")
+            ak.c.delete(f"/stages/authenticator/validate/{mfa_stage['pk']}/")
+        assert not overview.get("missing_rights"), overview
+        default_flow = overview["default_flow"]
+        assert default_flow and default_flow["slug"] == "default-authentication-flow", overview
+        assert not default_flow["fallback"] and default_flow["classes"], overview
+        assert default_flow["verdict"] in ("optional", "required"), overview
+        assert verdicts["default-authentication-flow"] == default_flow["verdict"], verdicts
+        protected = {a["slug"]: a for a in overview["apps"]}[state["application_slug"]]
+        assert protected["kind"] == "proxy" and protected["flow"] == "default-authentication-flow", protected
+        assert protected["verdict"] == default_flow["verdict"] and not protected["every_visit"], protected
+        print(f"    standaardflow: {default_flow['verdict']} ({', '.join(default_flow['classes'])})")
 
         step("Bescherming weghalen: Authentik-objecten weg, hosts weer open")
         for name in ("app", "open"):
