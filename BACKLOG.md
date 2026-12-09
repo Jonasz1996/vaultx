@@ -51,7 +51,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
      (PostgreSQL full-text), met het stukje tekst rond de treffer.
 207. [x] (#334) **Webkluis: export met bijlagen** (`.zip`, zoals Bitwarden): de JSON-export plus de bijlagen, ontsleuteld
      in de browser; met een wachtwoord blijft de JSON versleuteld. Importeren in VaultX leest zo'n zip ook.
-208. [ ] **Sync met 5000 items: tijdsgrens in de tests**: `/api/sync` en `/api/ciphers` met 5000 items en 200 mappen
+208. [x] (#335) **Sync met 5000 items: tijdsgrens in de tests**: `/api/sync` en `/api/ciphers` met 5000 items en 200 mappen
      binnen een vaste tijd en grootte (backend-test), zodat de Bitwarden-apps met een grote kluis vlot blijven.
 
 ## Ronde 19 (8/12, zelf opgesteld na ronde 18: Bitwarden-pariteit, Obsidian, LDAP, snelheid)
