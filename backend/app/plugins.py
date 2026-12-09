@@ -373,6 +373,16 @@ PLUGINS: tuple[Plugin, ...] = (
         requires=("notities",),
     ),
     Plugin(
+        "dagnotitie",
+        "Dagnotitie",
+        "Zoals Daily notes in Obsidian: Vandaag in Notities opent de notitie van vandaag of maakt ze met een "
+        "sjabloon, in een map en met een naam (formaat) naar keuze. VaultX gebruikt hetzelfde "
+        "instellingenbestand als Obsidian (.obsidian/daily-notes.json, versleuteld), zodat VaultX, "
+        "VaultX Sync en Obsidian dezelfde notitie maken. Uit = geen knop Vandaag.",
+        "kennis",
+        requires=("notities",),
+    ),
+    Plugin(
         "kanban",
         "Obsidian Kanban",
         "Kanban-borden uit Obsidian (een notitie met kanban-plugin in de eigenschappen) tonen in Notities "

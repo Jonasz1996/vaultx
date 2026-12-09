@@ -11,7 +11,9 @@ een Obsidian-kluis met de notities in VaultX, op desktop en mobiel.
 - Alle andere bestanden (afbeeldingen, pdf's, `.excalidraw`, …) worden bijlagen met hun pad
   als naam.
 - Optioneel ook `.obsidian` (thema's, community-plugins en hun instellingen), zodat een nieuw
-  toestel dezelfde plugins krijgt. Nooit: de werkruimte (`workspace.json`) en VaultX Sync zelf.
+  toestel dezelfde plugins krijgt. Nooit: de werkruimte (`workspace.json`) en VaultX Sync zelf. Zo
+  krijgt ook de webinterface de instellingen van *Daily notes* (`.obsidian/daily-notes.json`): **Vandaag**
+  in VaultX maakt dan dezelfde dagnotitie als Obsidian, zie [notes.md](notes.md#dagnotitie).
 - Alles is end-to-end versleuteld met de user key van je kluis, in hetzelfde formaat als de
   webinterface. De server ziet geen titels, tekst of bestandsnamen.
 
