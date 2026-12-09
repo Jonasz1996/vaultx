@@ -7,9 +7,24 @@ ClusterForge (of Jonas met de hand) haalt de nieuwe commit op in een map en vraa
   de database blijft nieuwer en schrijven wordt geweigerd tot de nieuwe code terug staat);
 - welke regels in ``backend/requirements.txt`` bij komen, weg gaan of veranderen (pip install nodig);
 - welke PR's er volgens ``CHANGELOG.md`` bij komen, met hun kolom *Bij de update* (backlog 133);
-- de versie nu en straks, en de stand van de database.
+- de versie nu en straks, en de stand van de database;
+- hoe lang een nieuwe migratie ongeveer duurt (backlog 216), als ze zegt welke tabel ze helemaal doorloopt.
 
-Leest enkel bestanden en (optioneel) ``alembic_version``; verandert niets.
+Een migratie die elke rij van een tabel leest of herschrijft (een index, een UPDATE zonder WHERE),
+zegt dat met ``preflight_scans``, een lijst van letterlijke dicts::
+
+    preflight_scans = [
+        {"table": "links", "column": "text_content", "per_second": 250,
+         "what": "bouwt een index over de tekst van {n} links"},
+    ]
+
+``table`` (en optioneel ``column``: enkel rijen waar die niet leeg is) zijn namen, geen SQL; ``per_second``
+is een voorzichtige schatting (gemeten op een snelle machine, gedeeld door drie); ``what`` is gewone tekst
+waarin ``{n}`` het aantal rijen wordt. De preflight telt die rijen met de database van de node en zegt
+bv. *bouwt een index over de tekst van 12.345 links: reken op ongeveer 50 seconden*. Zo weet je hoe lang
+de eerste node na de update bezig is (de andere wachten op de lock).
+
+Leest enkel bestanden en (optioneel) ``alembic_version`` en het aantal rijen; verandert niets.
 """
 
 from __future__ import annotations
@@ -27,6 +42,8 @@ from typing import Any
 
 from alembic.config import Config
 from alembic.script import ScriptDirectory
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 
 ROOT = Path(__file__).resolve().parents[3]
 _VERSION = re.compile(r'^__version__\s*=\s*"([^"]+)"', re.M)
@@ -72,6 +89,43 @@ def _literal(node: ast.AST | None) -> Any:
         return None
 
 
+_NAME = re.compile(r"^[a-z_][a-z0-9_]{0,62}$")
+MAX_SCANS = 10
+EXACT_LIMIT = 1_000_000  # tot zoveel rijen (volgens de statistiek van PostgreSQL) echt tellen
+
+
+def scans(value: Any) -> list[dict[str, Any]]:
+    """``preflight_scans`` van een migratie, nagekeken: al wat geen geldige tabel en snelheid heeft,
+    valt weg (een bundel komt van buiten; nooit SQL, enkel namen)."""
+    out: list[dict[str, Any]] = []
+    for item in value if isinstance(value, list | tuple) else []:
+        if not isinstance(item, dict) or len(out) >= MAX_SCANS:
+            continue
+        table, column = item.get("table"), item.get("column")
+        rate, what = item.get("per_second"), item.get("what")
+        if not (isinstance(table, str) and _NAME.match(table)):
+            continue
+        if column is not None and not (isinstance(column, str) and _NAME.match(column)):
+            continue
+        if isinstance(rate, bool) or not isinstance(rate, int | float) or not rate > 0:
+            continue
+        scan: dict[str, Any] = {"table": table, "per_second": float(rate)}
+        if column:
+            scan["column"] = column
+        if isinstance(what, str) and what.strip():
+            scan["what"] = " ".join(what.split())[:120]
+        out.append(scan)
+    return out
+
+
+def _revision(rev: str, doc: str, declared: Any) -> dict[str, Any]:
+    out: dict[str, Any] = {"id": rev, "description": doc}
+    found = scans(declared)
+    if found:
+        out["scans"] = found
+    return out
+
+
 def static_migrations(root: Path) -> tuple[list[str], list[dict[str, str]]]:
     """Zoals :func:`migrations`, maar zonder de migratiebestanden uit te voeren: enkel ``revision``,
     ``down_revision`` en de docstring worden gelezen (voor een geüploade bundel, backlog 94)."""
@@ -89,7 +143,7 @@ def static_migrations(root: Path) -> tuple[list[str], list[dict[str, str]]]:
                 target, value = node.target, node.value
             else:
                 continue
-            if isinstance(target, ast.Name) and target.id in ("revision", "down_revision"):
+            if isinstance(target, ast.Name) and target.id in ("revision", "down_revision", "preflight_scans"):
                 found[target.id] = _literal(value)
         rev = found.get("revision")
         if not isinstance(rev, str):
@@ -97,7 +151,7 @@ def static_migrations(root: Path) -> tuple[list[str], list[dict[str, str]]]:
         down = found.get("down_revision")
         downs = [down] if isinstance(down, str) else [d for d in down or () if isinstance(d, str)]
         doc = (ast.get_docstring(tree) or "").split("\n\n", 1)[0].strip()
-        revs[rev] = {"id": rev, "description": doc, "down": downs}
+        revs[rev] = {"id": rev, "description": doc, "down": downs, "scans": found.get("preflight_scans")}
     if not revs:
         raise PreflightError("Geen migraties gevonden in backend/alembic/versions")
     parents = {d for r in revs.values() for d in r["down"]}
@@ -111,7 +165,7 @@ def static_migrations(root: Path) -> tuple[list[str], list[dict[str, str]]]:
         if not ready:
             raise PreflightError("Migraties vormen een kring (down_revision)")
         for r in ready:
-            ordered.append({"id": r, "description": revs[r]["description"]})
+            ordered.append(_revision(r, revs[r]["description"], revs[r]["scans"]))
             done.add(r)
         todo = [r for r in todo if r not in done]
     return heads, ordered
@@ -172,7 +226,10 @@ def migrations(root: Path) -> tuple[list[str], list[dict[str, str]]]:
     cfg = Config()
     cfg.set_main_option("script_location", str(_backend(root) / "alembic"))
     script = ScriptDirectory.from_config(cfg)
-    revs = [{"id": r.revision, "description": (r.doc or "").strip()} for r in script.walk_revisions()]
+    revs = [
+        _revision(r.revision, (r.doc or "").strip(), getattr(r.module, "preflight_scans", None))
+        for r in script.walk_revisions()
+    ]
     return sorted(script.get_heads()), revs[::-1]
 
 
@@ -350,6 +407,111 @@ def compare(
     return out
 
 
+# --- hoe lang duren de nieuwe migraties? (backlog 216) ----------------------------------------------
+
+LONG_SECONDS = 10  # vanaf zo lang een aparte regel bij de notities
+
+
+def scan_targets(report: dict[str, Any]) -> list[tuple[str, str | None]]:
+    """De (tabel, kolom)-paren die de nieuwe migraties helemaal doorlopen, om te tellen."""
+    out: list[tuple[str, str | None]] = []
+    for m in report["migrations"]["added"]:
+        for scan in m.get("scans", []):
+            key = (scan["table"], scan.get("column"))
+            if key not in out:
+                out.append(key)
+    return out
+
+
+async def count_rows(
+    db: AsyncSession, targets: list[tuple[str, str | None]]
+) -> dict[tuple[str, str | None], tuple[int, bool]]:
+    """Per (tabel, kolom): (aantal rijen, exact?). Een tabel die nog niet bestaat (een eerdere nieuwe
+    migratie maakt ze) telt 0; een kolom die nog niet bestaat, telt niet mee (dan alle rijen). Boven
+    EXACT_LIMIT rijen de schatting van PostgreSQL (pg_class.reltuples), zonder de tabel te lezen.
+    Enkel namen die :data:`_NAME` volgen, tussen aanhalingstekens: nooit SQL uit een migratie."""
+    out: dict[tuple[str, str | None], tuple[int, bool]] = {}
+    for table, column in targets:
+        if not _NAME.match(table) or (column is not None and not _NAME.match(column)):
+            continue
+        estimate = await db.scalar(
+            text("SELECT reltuples::bigint FROM pg_class WHERE oid = to_regclass(CAST(:t AS text))"),
+            {"t": table},
+        )
+        if estimate is None:  # bestaat (nog) niet
+            out[(table, column)] = (0, True)
+            continue
+        if estimate > EXACT_LIMIT:
+            out[(table, column)] = (int(estimate), False)
+            continue
+        has_column = column is not None and bool(
+            await db.scalar(
+                text(
+                    "SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass(CAST(:t AS text)) "
+                    "AND attname = :c AND attnum > 0 AND NOT attisdropped"
+                ),
+                {"t": table, "c": column},
+            )
+        )
+        where = f' WHERE "{column}" IS NOT NULL' if has_column else ""
+        rows = await db.scalar(text(f'SELECT count(*) FROM "{table}"{where}'))  # noqa: S608 - enkel _NAME
+        out[(table, column)] = (int(rows or 0), True)
+    return out
+
+
+def duration(seconds: float) -> str:
+    """Een ruwe duur in woorden: een schatting, geen belofte."""
+    if seconds < 1:
+        return "minder dan een seconde"
+    if seconds < LONG_SECONDS:
+        return "enkele seconden"
+    if seconds < 55:
+        return f"ongeveer {max(10, round(seconds / 10) * 10)} seconden"
+    minutes = round(seconds / 60)
+    if minutes < 60:
+        return "ongeveer 1 minuut" if minutes <= 1 else f"ongeveer {minutes} minuten"
+    return f"ongeveer {seconds / 3600:.1f} uur".replace(".", ",")
+
+
+def _thousands(n: int) -> str:
+    return f"{n:,}".replace(",", ".")
+
+
+def apply_counts(report: dict[str, Any], counts: dict[tuple[str, str | None], tuple[int, bool]]) -> None:
+    """Vult bij elke scan ``rows``, ``exact`` en ``seconds`` in, en ``migration_seconds`` met een notitie
+    als het samen minstens LONG_SECONDS duurt."""
+    total = 0.0
+    counted = False
+    for m in report["migrations"]["added"]:
+        for scan in m.get("scans", []):
+            found = counts.get((scan["table"], scan.get("column")))
+            if found is None:
+                continue
+            rows, exact = found
+            scan["rows"], scan["exact"] = rows, exact
+            scan["seconds"] = round(rows / scan["per_second"], 1)
+            total += scan["seconds"]
+            counted = True
+    if not counted:
+        return
+    report["migration_seconds"] = round(total, 1)
+    if total >= LONG_SECONDS:
+        report["notes"].insert(
+            1,
+            f"De nieuwe migraties doorlopen grote tabellen: reken op {duration(total)} voor de eerste node "
+            "die start (de andere nodes wachten tot ze klaar is).",
+        )
+
+
+def scan_text(scan: dict[str, Any]) -> str:
+    """Eén regel onder de migratie: wat ze doorloopt en hoe lang dat ongeveer duurt."""
+    what = scan.get("what") or "doorloopt {n} rijen van " + scan["table"]
+    if scan.get("rows") is None:
+        return what.replace("{n}", "alle") + " (niet geteld: geen database)"
+    n = _thousands(scan["rows"]) if scan.get("exact", True) else "ongeveer " + _thousands(scan["rows"])
+    return f"{what.replace('{n}', n)}: reken op {duration(scan['seconds'])}"
+
+
 def render(r: dict[str, Any]) -> str:
     lines = [
         f"Nu:     VaultX {r['current']['version']}, migratie {', '.join(r['current']['migrations'])}",
@@ -359,6 +521,7 @@ def render(r: dict[str, Any]) -> str:
         lines.append(f"Database: migratie {', '.join(r['database']['migrations']) or '(geen)'}")
     for m in r["migrations"]["added"]:
         lines.append(f"  + migratie {m['id']}: {m['description']}")
+        lines += [f"      {scan_text(scan)}" for scan in m.get("scans", [])]
     for m in r["migrations"]["removed"]:
         lines.append(f"  - migratie {m['id']}: {m['description']}")
     for key, sign in (("added", "+"), ("removed", "-"), ("changed", "~")):

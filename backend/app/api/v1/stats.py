@@ -193,6 +193,7 @@ async def health_preflight(p: StatsPrincipal, db: DbSession, request: Request) -
         body = await asyncio.to_thread(run)
     except pf.PreflightError as exc:
         raise InvalidOperationError(str(exc)) from exc
+    pf.apply_counts(body, await pf.count_rows(db, pf.scan_targets(body)))  # backlog 216
     return JSONResponse(body, headers={"Cache-Control": "no-store"})
 
 

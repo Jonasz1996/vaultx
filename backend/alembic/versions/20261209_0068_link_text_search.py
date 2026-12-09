@@ -28,6 +28,17 @@ down_revision: str | None = "0067"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
+# Backlog 216: de preflight telt vooraf de links met tekst en schat de duur (gemeten: 5000 links met
+# elk 10 kB tekst in 7 s; voor een trage node voorzichtig een derde daarvan).
+preflight_scans = [
+    {
+        "table": "links",
+        "column": "text_content",
+        "per_second": 250,
+        "what": "bouwt een index over de tekst van {n} links",
+    }
+]
+
 # Zelfde uitdrukking in de index en in de functie (en hetzelfde getal als TEXT_SEARCH_CHARS in
 # app/repositories/links.py), anders neemt PostgreSQL de index niet.
 VECTOR = "to_tsvector('simple'::regconfig, left(text_content, 100000))"

@@ -17,7 +17,27 @@
     "migration": {
       "type": "object",
       "required": ["id", "description"],
-      "properties": {"id": {"type": "string", "minLength": 1}, "description": {"type": "string"}}
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "description": {"type": "string"},
+        "scans": {
+          "type": "array",
+          "description": "Backlog 216: tabellen die deze migratie helemaal doorloopt (`preflight_scans` in het migratiebestand). Enkel als de migratie het zegt.",
+          "items": {
+            "type": "object",
+            "required": ["table", "per_second"],
+            "properties": {
+              "table": {"type": "string", "pattern": "^[a-z_][a-z0-9_]*$"},
+              "column": {"type": "string", "pattern": "^[a-z_][a-z0-9_]*$", "description": "Enkel rijen waar deze kolom niet leeg is."},
+              "per_second": {"type": "number", "exclusiveMinimum": 0, "description": "Voorzichtige schatting van de migratie zelf."},
+              "what": {"type": "string", "description": "Gewone tekst; {n} = het aantal rijen."},
+              "rows": {"type": "integer", "minimum": 0, "description": "Enkel als de database bereikbaar was."},
+              "exact": {"type": "boolean", "description": "false = de schatting van PostgreSQL (een heel grote tabel wordt niet geteld)."},
+              "seconds": {"type": "number", "minimum": 0, "description": "rows / per_second."}
+            }
+          }
+        }
+      }
     },
     "change": {
       "type": "object",
@@ -55,6 +75,7 @@
     "pip_install": {"type": "boolean", "description": "true = pip install -r backend/requirements.txt hoort bij de update."},
     "downgrade": {"type": "boolean"},
     "notes": {"type": "array", "items": {"type": "string"}, "minItems": 1},
+    "migration_seconds": {"type": "number", "minimum": 0, "description": "Backlog 216: geschatte duur van alle nieuwe migraties samen (som van scans[].seconds); enkel als er geteld is. Vanaf 10 seconden staat het ook bij notes."},
     "changelog": {
       "type": "object",
       "description": "Enkel als beide checkouts CHANGELOG.md hebben (backlog 133; voor de API: CHANGELOG.md in de bundel). De PR-rijen die er in de nieuwe commit bij komen, nieuwste eerst.",

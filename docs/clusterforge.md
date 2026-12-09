@@ -38,6 +38,7 @@ alias vx='/opt/vaultx/venv/bin/python -m app.cli'
    | `pip_install: true` | andere Python-pakketten (`requirements.added`, `changed`, `removed`) | de update moet `pip install -r backend/requirements.txt` doen in de venv van **elke** node. Doet de template van ClusterForge dat niet bij het herbouwen, dan start `cf-vaultx` op de nieuwe code niet (`ModuleNotFoundError` in `journalctl -u cf-vaultx`): draai dan per node `/opt/vaultx/venv/bin/pip install -r /opt/vaultx/backend/requirements.txt && systemctl restart cf-vaultx`. Stap 3 faalt in dat geval ook: sla hem over |
    | `downgrade: true` | de commit is **ouder** dan wat er draait; zijn code kent de migraties in `migrations.removed` niet | meestal een verkeerde commit: stop en kijk *Versie van VaultX* na. Wil je echt terug, volg dan [Terugdraaien](#terugdraaien): eerst het schema terug (of de dump), pas daarna de oude commit. Anders weigert VaultX alle wijzigingen |
    | `database.matches_current: false` | de database staat niet op de migratie van de code die nu draait | een vorige update liep half, of een node draait nog oude code: eerst `vx doctor` op elke node en dat oplossen. Staat `matches_target` al op `true`, dan is deze update al (deels) gebeurd |
+   | `migration_seconds` (vanaf #345), en per migratie `scans` | hoe lang de nieuwe migraties ongeveer duren: een migratie die elke rij van een tabel doorloopt (bv. 0068, de index over de tekst van links) zegt dat, en de preflight telt die rijen | niets, maar reken erop: zo lang is de eerste node na de update bezig voor hij antwoordt, de andere wachten op de lock. Vanaf 10 seconden staat het ook bij de notities |
    | `changelog.added` met `action: true` | een nieuwe PR zegt iets bij de update (kolom *Bij de update* van [CHANGELOG.md](../CHANGELOG.md), in `on_update`); `kind: doen` = er moet iets gebeuren, `kind: weten` = enkel uitleg (vanaf #270) | stap 2. De tekstversie toont dit onderaan, onder *Bij de update* |
 
 2. **Wat er *Bij de update* moet gebeuren** (bv. een instelling, een nginx-regel of een nieuwe
@@ -99,6 +100,20 @@ migraties (met omschrijving), nieuwe of gewijzigde regels in `backend/requiremen
 `pip install` bij de update, bv. `asyncssh[bcrypt]`), een waarschuwing als het terug naar oudere
 code gaat, en onderaan **Bij de update**: de PR's die er volgens `CHANGELOG.md` bij komen en wat
 je bij elk moet doen (de rest staat op één regel *Niets te doen voor …*). `--json` volgt [`contract/preflight.schema.json`](contract/preflight.schema.json).
+
+**Hoe lang duurt de update?** (vanaf een node met #345) Een migratie die elke rij van een tabel leest
+of herschrijft, zegt dat zelf (`preflight_scans` in het migratiebestand), en de preflight telt die
+rijen in de database van de node. Onder de migratie staat dan bv.:
+
+```text
+  + migratie 0068: Zoeken in bewaarde pagina's in Links (backlog 206)
+      bouwt een index over de tekst van 12.345 links: reken op ongeveer 50 seconden
+* De nieuwe migraties doorlopen grote tabellen: reken op ongeveer 50 seconden voor de eerste node die start (de andere nodes wachten tot ze klaar is).
+```
+
+Het is een voorzichtige schatting (gemeten op een snelle machine, gedeeld door drie). Een heel grote
+tabel (meer dan een miljoen rijen) telt de preflight niet: dan staat er *ongeveer* bij het aantal,
+volgens de statistiek van PostgreSQL. Zonder database staat er *niet geteld*.
 
 **Waarom zie ik *Bij de update* niet?** De preflight is code van de VaultX die **nu** op de node
 staat (`/opt/vaultx`); de nieuwe commit wordt enkel gelezen. Een nieuw onderdeel van de preflight
