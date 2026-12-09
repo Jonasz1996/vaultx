@@ -223,6 +223,40 @@ export interface AuthentikMfa {
   truncated: boolean;
 }
 
+// Backlog 228: vraagt de aanmeldflow per app in Authentik een tweede factor?
+export type MfaVerdict = "none" | "optional" | "conditional" | "required" | "unknown";
+
+export interface AuthentikFlowMfa {
+  slug: string;
+  name: string;
+  verdict: MfaVerdict;
+  classes: string[];
+}
+
+export interface AuthentikAppMfaApp {
+  slug: string;
+  name: string;
+  kind: string;
+  kind_label: string;
+  flow: string | null;
+  own_flow: boolean;
+  verdict: MfaVerdict;
+  every_visit: boolean;
+  classes: string[];
+  notes: string[];
+  link: string | null;
+}
+
+export interface AuthentikAppMfa {
+  authentik: boolean;
+  error: string | null;
+  missing_rights: string[];
+  default_flow: (AuthentikFlowMfa & { fallback: boolean }) | null;
+  weakest_flow: (AuthentikFlowMfa & { apps: string[] }) | null;
+  apps: AuthentikAppMfaApp[];
+  counts: Partial<Record<MfaVerdict, number>>;
+}
+
 // Backlog 212: sessies in Authentik op Toegang (instantiebeheerders).
 export interface AuthentikSession {
   uuid: string;

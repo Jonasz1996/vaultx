@@ -115,7 +115,8 @@ async def test_explains_what_is_missing(admin, fake_authentik):
     r = await _create(admin, an)
     assert r.status_code == 422 and authentik_recovery.RESET_RIGHT in r.json()["detail"], r.text
     ak.forbidden.clear()
-    ak.fail[f"POST /core/users/{an}/recovery/"] = (400, {"non_field_errors": ["Recovery flow not applicable"]})
+    refused = {"non_field_errors": ["Recovery flow not applicable"]}
+    ak.fail[f"POST /core/users/{an}/recovery/"] = (400, refused)
     r = await _create(admin, an)
     assert r.status_code == 422 and "Recovery flow not applicable" in r.json()["detail"], r.text
     ak.fail.clear()

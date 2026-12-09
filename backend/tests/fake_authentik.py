@@ -79,6 +79,13 @@ class FakeAuthentik:
         self.down = False
         # SSO stap 2: LDAP-outposts, gebruikers, tokens en objectrechten.
         self.flows["default-authentication-flow"] = "0f4f8d0a-6c1b-4a4b-9d3c-5d4b1b1f0a01"
+        # Backlog 228: de designation per flow (slug) en de aanmeldflow van de brand.
+        self.flow_designations: dict[str, str] = {
+            "default-provider-authorization-implicit-consent": "authorization",
+            "default-provider-invalidation-flow": "invalidation",
+            "default-authentication-flow": "authentication",
+        }
+        self.authentication_flow: str | None = "default-authentication-flow"
         self.users: dict[int, dict[str, Any]] = {}
         self.tokens: dict[str, str] = {}
         self.object_permissions: list[dict[str, Any]] = []
@@ -120,6 +127,7 @@ class FakeAuthentik:
                 "stage": validate["pk"],
                 "order": 30,
                 "stage_obj": {"pk": validate["pk"], "component": validate["component"]},
+                "policybindingmodel_ptr_id": str(uuid.uuid4()),
             }
         )
         # Backlog 227: de brand (met herstelflow) en herstellinks. Oudere Authentik: GET in plaats van
@@ -270,6 +278,47 @@ class FakeAuthentik:
             self.providers[provider]["assigned_application_slug"] = slug
             self.providers[provider]["assigned_application_name"] = app["name"]
         return app
+
+    def add_flow(
+        self,
+        slug: str,
+        designation: str = "authentication",
+        *,
+        mfa: str | None = None,
+        classes: tuple[str, ...] = ("static", "totp", "webauthn"),
+    ) -> dict[str, Any] | None:
+        """Backlog 228: een flow, met een MFA-stap (``not_configured_action`` = mfa) of zonder. Geeft de
+        flow-binding van de MFA-stap terug (om er een beleid op te zetten)."""
+        pk = str(uuid.uuid4())
+        self.flows[slug] = pk
+        self.flow_designations[slug] = designation
+        if mfa is None:
+            return None
+        stage = {
+            "pk": str(uuid.uuid4()),
+            "kind": "authenticator/validate",
+            "component": STAGE_COMPONENTS["authenticator/validate"],
+            "name": f"{slug}-mfa",
+            "device_classes": list(classes),
+            "not_configured_action": mfa,
+        }
+        self.stages[stage["pk"]] = stage
+        binding = {
+            "pk": str(uuid.uuid4()),
+            "target": pk,
+            "stage": stage["pk"],
+            "order": 30,
+            "stage_obj": {"pk": stage["pk"], "component": stage["component"]},
+            "policybindingmodel_ptr_id": str(uuid.uuid4()),
+        }
+        self.flow_bindings.append(binding)
+        return binding
+
+    def default_mfa(self) -> tuple[dict[str, Any], dict[str, Any]]:
+        """De MFA-stap van default-authentication-flow: (flow-binding, stage)."""
+        target = self.flows["default-authentication-flow"]
+        binding = next(b for b in self.flow_bindings if b["target"] == target)
+        return binding, self.stages[binding["stage"]]
 
     def add_saml_provider(self, name: str, acs_url: str) -> dict:
         pk = self._next_pk
@@ -446,6 +495,8 @@ class FakeAuthentik:
             brand = {"matched_domain": self.brand_domain, "branding_title": "authentik"}
             if self.recovery_flow:
                 brand["flow_recovery"] = self.recovery_flow
+            if self.authentication_flow:
+                brand["flow_authentication"] = self.authentication_flow
             return httpx.Response(200, json=brand)
         if (mr := re.fullmatch(r"/core/users/(\d+)/recovery/", path)) and m in ("GET", "POST"):
             if (m == "GET") != self.old_api:
@@ -555,6 +606,7 @@ class FakeAuthentik:
                 return httpx.Response(400, json={"slug": ["flow with this slug already exists."]})
             pk = str(uuid.uuid4())
             self.flows[body["slug"]] = pk
+            self.flow_designations[body["slug"]] = body.get("designation") or ""
             return httpx.Response(201, json={"pk": pk, **body})
         if mf := re.fullmatch(r"/flows/instances/([^/]+)/", path):
             if m != "DELETE" or self.flows.get(mf.group(1)) is None:
@@ -563,8 +615,10 @@ class FakeAuthentik:
             self.flow_bindings = [b for b in self.flow_bindings if b["target"] != pk]
             return httpx.Response(204)
         if path == "/flows/bindings/" and m == "GET":
+            target = q.get("target")
             found = sorted(
-                (b for b in self.flow_bindings if b["target"] == q.get("target")), key=lambda b: b["order"]
+                (b for b in self.flow_bindings if target is None or b["target"] == target),
+                key=lambda b: b["order"],
             )
             return httpx.Response(200, json=_page(found))
         if path == "/flows/bindings/" and m == "POST":
@@ -576,6 +630,7 @@ class FakeAuthentik:
                 "pk": str(uuid.uuid4()),
                 **body,
                 "stage_obj": {"pk": stage["pk"], "component": stage["component"]},
+                "policybindingmodel_ptr_id": str(uuid.uuid4()),
             }
             self.flow_bindings.append(b)
             return httpx.Response(201, json=b)
@@ -583,6 +638,8 @@ class FakeAuthentik:
             r"/stages/(identification|password|authenticator/validate|user_login)/(?:([^/]+)/)?", path
         ):
             kind, spk = ms.group(1), ms.group(2)
+            if spk is None and m == "GET":
+                return httpx.Response(200, json=_page([x for x in self.stages.values() if x["kind"] == kind]))
             if spk is None and m == "POST":
                 body = self._json(request)
                 if any(x["name"] == body["name"] for x in self.stages.values()):
@@ -610,7 +667,16 @@ class FakeAuthentik:
             return httpx.Response(204)
         if path == "/flows/instances/" and m == "GET":
             slug = q.get("slug")
-            found = [{"pk": pk, "slug": s} for s, pk in self.flows.items() if s == slug]
+            found = [
+                {
+                    "pk": pk,
+                    "slug": s,
+                    "name": s.replace("-", " ").title(),
+                    "designation": self.flow_designations.get(s, ""),
+                }
+                for s, pk in self.flows.items()
+                if slug is None or s == slug
+            ]
             return httpx.Response(200, json=_page(found))
         if path == "/core/groups/" and m == "GET":
             search = q.get("search", "")
@@ -746,6 +812,8 @@ class FakeAuthentik:
                         {
                             "assigned_backchannel_application_slug": None,
                             "verbose_name": verbose.get(p.get("type", ""), "LDAP Provider"),
+                            "meta_model_name": f"authentik_providers_{p.get('type')}.{p.get('type')}provider",
+                            "authentication_flow": None,
                             **p,
                         }
                         for p in found

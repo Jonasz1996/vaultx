@@ -20,6 +20,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
+from app.services import authentik_app_mfa as app_mfa
 from app.services.audit import AuditService
 from app.services.authentik_client import AuthentikClient, AuthentikError
 from app.services.npm_client import parse_npm_time
@@ -178,5 +179,27 @@ class AuthentikMfaService:
         try:
             async with self.authentik_factory() as client:
                 return out | await collect(client, self.settings.authentik_public_base)
+        except AuthentikError as exc:
+            return out | {"error": exc.message}
+
+    async def apps(self, p: Principal) -> dict[str, Any]:
+        """Backlog 228: vraagt de aanmeldflow per app een tweede factor? (zie authentik_app_mfa)"""
+        if not p.is_admin:
+            raise await self.audit.deny("authentik_app_mfa.view", p.actor)
+        await self.db.commit()  # geen open transactie tijdens het netwerkverkeer
+        out: dict[str, Any] = {
+            "authentik": False,
+            "error": None,
+            "missing_rights": [],
+            "default_flow": None,
+            "weakest_flow": None,
+            "apps": [],
+            "counts": {},
+        }
+        if not self.settings.authentik_api_enabled:
+            return out | {"error": NOT_SET}
+        try:
+            async with self.authentik_factory() as client:
+                return out | await app_mfa.collect(client, self.settings.authentik_public_base)
         except AuthentikError as exc:
             return out | {"error": exc.message}

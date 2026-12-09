@@ -823,6 +823,80 @@ def main() -> None:
             a11y += a11y_problems(page, "/toegang (herstellink, geen herstelflow)")
             page.unroute("**/api/v1/authentik-recovery**")
 
+            step("Toegang: tweede factor per app (backlog 228; Authentik nagebootst)")
+            where["url"] = "/toegang (tweede factor per app)"
+
+            def app_row(slug: str, name: str, kind: str, label: str, verdict: str, **extra) -> dict:
+                return {
+                    "slug": slug,
+                    "name": name,
+                    "kind": kind,
+                    "kind_label": label,
+                    "flow": "default-authentication-flow",
+                    "own_flow": False,
+                    "verdict": verdict,
+                    "every_visit": False,
+                    "classes": [] if verdict == "none" else ["static", "totp", "webauthn"],
+                    "notes": [],
+                    "link": f"https://authentik.example.org/if/admin/#/core/applications/{slug}",
+                } | extra
+
+            apps_mfa = {
+                "authentik": True,
+                "error": None,
+                "missing_rights": [],
+                "default_flow": {
+                    "slug": "default-authentication-flow",
+                    "name": "Welcome to authentik!",
+                    "verdict": "optional",
+                    "classes": ["static", "totp", "webauthn"],
+                    "fallback": False,
+                },
+                "weakest_flow": {
+                    "slug": "pw-only",
+                    "name": "Enkel wachtwoord",
+                    "verdict": "none",
+                    "classes": [],
+                    "apps": ["Printer"],
+                },
+                "apps": [
+                    app_row("printer", "Printer", "oauth2", "OIDC", "none", flow="pw-only", own_flow=True),
+                    app_row("nas", "NAS", "ldap", "LDAP", "none", flow="ldap-bind"),
+                    app_row("wiki", "Wiki", "proxy", "Proxy", "none", notes=[
+                        "default-authentication-flow vraagt meer, maar wie al aangemeld is via pw-only, komt "
+                        "binnen zonder die flow: een Authentik-sessie geldt voor alle apps."
+                    ]),
+                    app_row("proxmox", "Proxmox", "oauth2", "OIDC", "required", every_visit=True, notes=[
+                        "Bij elke toegang vraagt de autorisatieflow step-up een tweede factor."
+                    ]),
+                ],
+                "counts": {"none": 3, "required": 1},
+            }
+
+            def fake_apps_mfa(route) -> None:
+                route.fulfill(status=200, content_type="application/json", body=json.dumps(apps_mfa))
+
+            page.route("**/api/v1/authentik-mfa/apps", fake_apps_mfa)
+            page.goto(f"{ui}/toegang")
+            card = page.locator(".card", has=page.get_by_role("heading", name="Tweede factor per app"))
+            expect(card.locator(".warn-box")).to_contain_text("pw-only", timeout=30_000)
+            expect(card).to_contain_text("1 van 4")
+            rows = card.locator("tbody tr")
+            expect(rows).to_have_count(4)
+            expect(rows.first).to_contain_text("Printer")
+            expect(rows.first).to_contain_text("eigen aanmeldflow")
+            expect(card.locator("tr", has_text="NAS")).to_contain_text("bindflow")
+            expect(card.locator("tr", has_text="Proxmox")).to_contain_text("verplicht, bij elke toegang")
+            # De sr-only-span telt als blok: de naam is "Openen in Authentik : Wiki".
+            expect(card.locator("tr", has_text="Wiki").get_by_role("link")).to_have_attribute(
+                "href", "https://authentik.example.org/if/admin/#/core/applications/wiki"
+            )
+            expect(card.get_by_role("button", name="Opnieuw nakijken: tweede factor per app")).to_be_enabled()
+            a11y += a11y_problems(page, "/toegang (tweede factor per app)")
+            if shots:
+                card.screenshot(path=str(shots / "toegang-tweede-factor-per-app.png"))
+            page.unroute("**/api/v1/authentik-mfa/apps")
+
             step("Integraties: Authentik-token in VaultX zelf zetten")
             where["url"] = "/instellingen/integraties"
             page.goto(f"{ui}/instellingen/integraties")
