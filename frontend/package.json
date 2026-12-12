@@ -15,13 +15,13 @@
     "viewer-md:check": "node scripts/build-viewer-md.mjs --check"
   },
   "dependencies": {
-    "@tanstack/react-query": "^5.108.4",
+    "@tanstack/react-query": "^5.108.7",
     "dompurify": "^3.5.1",
-    "fflate": "^0.8.3",
+    "fflate": "^0.8.4",
     "hash-wasm": "^4.13.0",
     "highlight.js": "^11.12.0",
     "katex": "^0.19.1",
-    "marked": "^18.4.0",
+    "marked": "^18.4.1",
     "marked-footnote": "^1.4.0",
     "mermaid": "^12.4.1",
     "qrcode-generator": "^2.0.4",
@@ -36,9 +36,9 @@
     "axe-core": "^4.14.1",
     "happy-dom": "^21.0.4",
     "jsdom": "^31.0.1",
-    "oxlint": "^1.96.0",
+    "oxlint": "^1.97.0",
     "typescript": "^7.0.2",
-    "vite": "^8.4.1",
+    "vite": "^8.4.2",
     "vitest": "^5.1.2"
   },
   "overrides": {
