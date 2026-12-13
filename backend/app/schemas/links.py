@@ -394,6 +394,25 @@ class FeedCreated(BaseModel):
     added: int
 
 
+class OpmlImportIn(BaseModel):
+    """Backlog 272: feeds uit een OPML-bestand van een andere lezer."""
+
+    opml: str = Field(min_length=1, max_length=1_100_000, description="De inhoud van het OPML-bestand")
+    collection_id: UUID = Field(description="Hierin komen de feeds (en de mappen als subcollecties)")
+    folders: bool = Field(True, description="Mappen uit het bestand als subcollecties")
+
+
+class OpmlSkipped(BaseModel):
+    name: str
+    reason: str
+
+
+class OpmlImportOut(BaseModel):
+    added: int = Field(description="Zoveel feeds volgt VaultX nu; ze worden binnen 5 minuten opgehaald")
+    skipped: list[OpmlSkipped]
+    collections_created: int
+
+
 class ArchiveSettingsIn(BaseModel):
     """Leesbare kopie (backlog 205): nieuwe links automatisch bewaren? uit, zelf (links die je zelf
     toevoegt) of alles (ook links uit RSS-feeds)."""

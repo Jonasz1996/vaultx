@@ -418,6 +418,15 @@ const ACTIONS: Record<string, Phrase> = {
     sum("RSS-feed volgen", str(d.host), str(d.collectie), amount(d.toegevoegd, "nieuwe link", "nieuwe links")),
   "links.feed.update": (d) => sum("RSS-feed wijzigen", str(d.host)),
   "links.feed.delete": (d) => sum("RSS-feed niet meer volgen", str(d.host)),
+  "links.feed.import": (d) =>
+    sum(
+      "RSS-feeds uit OPML importeren",
+      str(d.collectie),
+      amount(d.feeds, "feed", "feeds"),
+      some(d.collecties_nieuw, "nieuwe collectie", "nieuwe collecties"),
+      some(d.overgeslagen, "overgeslagen"),
+    ),
+  "links.feed.export": (d) => sum("RSS-feeds als OPML exporteren", amount(d.feeds, "feed", "feeds")),
   "links.archive.save": (d) =>
     sum("Leesbare kopie bewaren", str(d.host), bytes(d.grootte), d.ingekort === true && "ingekort (groter dan 2 MB)"),
   "links.archive.delete": (d) => sum("Leesbare kopie verwijderen", str(d.host)),

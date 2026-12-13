@@ -180,6 +180,13 @@ describe("describeAudit", () => {
       ),
     ).toBe("Links importeren uit Linkwarden: 12 nieuwe links, 2 nieuwe collecties, 1 overgeslagen");
     expect(describeAudit(entry("links.import", { source: "iets", links_created: 1 }))).toBe("Links importeren: 1 nieuwe link");
+    // Backlog 272: OPML, enkel aantallen.
+    expect(
+      describeAudit(
+        entry("links.feed.import", { collectie: "RSS", feeds: 4, overgeslagen: 2, collecties_nieuw: 1 }),
+      ),
+    ).toBe("RSS-feeds uit OPML importeren: RSS, 4 feeds, 1 nieuwe collectie, 2 overgeslagen");
+    expect(describeAudit(entry("links.feed.export", { feeds: 1 }))).toBe("RSS-feeds als OPML exporteren: 1 feed");
     // Backlog 243: markeringen komen mee.
     expect(
       describeAudit(entry("links.import", { source: "vaultx", links_created: 0, links_updated: 1, highlights_added: 3 })),

@@ -34,7 +34,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
      van Authentik en Nginx Proxy Manager draait en of er een nieuwere is.
 271. [x] (#418) **Systeemstatus: controle voor passkeys en beveiligingssleutels** (`doctor`): klopt het domein (rp-id) met het
      adres van VaultX, draait het over https, en wat met de extra adressen; met wat je doet als het niet klopt.
-272. [ ] **Links: RSS-feeds als OPML importeren en exporteren** (plugin `links-rss`): je feeds uit een andere lezer
+272. [x] (#419) **Links: RSS-feeds als OPML importeren en exporteren** (plugin `links-rss`): je feeds uit een andere lezer
      meenemen, en ze terug exporteren.
 273. [ ] **Docs: passkeys in VaultX op één pagina** (docs): de soorten naast elkaar (inloggen bij VaultX, tweede stap van
      de kluis, de kluis ontgrendelen, passkeys in je kluis voor andere sites), met wat elk kan en wat niet.

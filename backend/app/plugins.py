@@ -476,8 +476,9 @@ PLUGINS: tuple[Plugin, ...] = (
         "RSS-feeds in Links",
         "RSS- en Atom-feeds volgen zoals in Linkwarden: per collectie een of meer feeds. VaultX haalt ze elk "
         "uur op en zet nieuwe items als link met tag rss in die collectie, met de tekst uit de feed om in te "
-        "zoeken (bij het volgen meteen de 5 nieuwste). Enkel publieke adressen of je eigen apps uit NPM; een "
-        "beheerder mag ook een feed op het LAN volgen. Standaard uit: aan = VaultX haalt die feeds zelf op.",
+        "zoeken (bij het volgen meteen de 5 nieuwste). Feeds als OPML importeren (mappen als subcollecties) "
+        "en exporteren. Enkel publieke adressen of je eigen apps uit NPM; een beheerder mag ook een feed op "
+        "het LAN volgen. Standaard uit: aan = VaultX haalt die feeds zelf op.",
         "kennis",
         requires=("links",),
         background=("RSS-feeds ophalen (elk uur)",),

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LinkFeed } from "../api/types";
-import { feedStatus } from "./feeds";
+import { feedStatus, opmlNotice } from "./feeds";
 
 const base: LinkFeed = {
   id: "f1",
@@ -37,6 +37,24 @@ describe("feedStatus", () => {
   });
 
   it("nog niet opgehaald", () => {
-    expect(feedStatus(base)).toBe("Nog niet opgehaald.");
+    expect(feedStatus(base)).toBe("Nog niet opgehaald: dat gebeurt binnen 5 minuten.");
+  });
+});
+
+describe("opmlNotice (backlog 272)", () => {
+  it("zegt hoeveel feeds, nieuwe collecties en overgeslagen", () => {
+    expect(
+      opmlNotice({ added: 4, collections_created: 2, skipped: [{ name: "Raar", reason: "geen http(s)-adres" }] }, "RSS"),
+    ).toBe(
+      "4 feeds gevolgd in RSS (2 nieuwe collecties). VaultX haalt ze binnen 5 minuten op, de eerste keer de 5 " +
+        "nieuwste items. 1 overgeslagen (zie hieronder).",
+    );
+    expect(opmlNotice({ added: 1, collections_created: 1, skipped: [] }, "RSS")).toBe(
+      "1 feed gevolgd in RSS (1 nieuwe collectie). VaultX haalt ze binnen 5 minuten op, de eerste keer de 5 " +
+        "nieuwste items.",
+    );
+    expect(opmlNotice({ added: 0, collections_created: 0, skipped: [{ name: "A", reason: "x" }] }, "RSS")).toBe(
+      "Geen nieuwe feeds. 1 overgeslagen (zie hieronder).",
+    );
   });
 });

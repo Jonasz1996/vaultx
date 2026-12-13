@@ -424,6 +424,40 @@ def main() -> None:
             feeds.get_by_role("button", name="Sluiten").click()
             expect(page.locator(".link-row")).to_have_count(3)  # de links blijven
 
+            step("RSS-feeds als OPML (backlog 272): importeren met een map als subcollectie, exporteren")
+            opml_file = Path(tempfile.mkdtemp()) / "feeds.opml"
+            opml_file.write_text(
+                '<?xml version="1.0" encoding="UTF-8"?><opml version="2.0"><head><title>Lezer</title></head>'
+                f'<body><outline text="Tech"><outline type="rss" text="Homelab-nieuws" xmlUrl="{blog_url}feed.xml"/>'
+                '<outline type="rss" text="Raar" xmlUrl="ftp://192.0.2.1/feed"/></outline></body></opml>'
+            )
+            side.get_by_role("button", name="RSS-feeds").click()
+            feeds.get_by_label("OPML-bestand").set_input_files(str(opml_file))
+            feeds.get_by_label("Importeren in").select_option(label="Nieuws")
+            feeds.get_by_role("button", name="Importeren", exact=True).click()
+            imported = feeds.get_by_role("status").filter(has_text="gevolgd in")
+            expect(imported).to_contain_text("1 feed gevolgd in Nieuws (1 nieuwe collectie).")
+            expect(feeds.get_by_role("list", name="Overgeslagen feeds")).to_have_text("Raar: geen http(s)-adres")
+            listed = feeds.get_by_role("list", name="Gevolgde feeds").get_by_role("listitem")
+            expect(listed).to_have_count(1)
+            expect(listed).to_contain_text("Nog niet opgehaald: dat gebeurt binnen 5 minuten.")
+            expect(listed).to_contain_text("Tech")
+            a11y_check(page, "Links > RSS-feeds (OPML)")
+            shot(page, "07b-rss-opml", feeds)
+            expect(feeds.get_by_role("link", name="Mijn feeds exporteren (OPML)")).to_have_attribute(
+                "href", "/api/v1/links/feeds/opml"
+            )
+            r = page.request.get(f"{ui}/api/v1/links/feeds/opml")
+            assert r.ok and r.headers["content-type"].startswith("text/x-opml"), r.headers
+            assert f'xmlUrl="{blog_url}feed.xml"' in r.text() and 'text="Nieuws / Tech"' in r.text(), r.text()
+            feeds.get_by_role("button", name="Niet meer volgen (Homelab-nieuws)").click()
+            expect(feeds.get_by_text("Je volgt nog geen feeds.")).to_be_visible()
+            feeds.get_by_role("button", name="Sluiten").click()
+            cols = page.request.get(f"{ui}/api/v1/links/collections").json()
+            tech = next(c for c in cols if c["name"] == "Tech")
+            r = page.request.delete(f"{ui}/api/v1/links/collections/{tech['id']}", headers=csrf)
+            assert r.ok, r.text()
+
             step("Leesbare kopie (plugin links-archief): bewaren, lezen, zoeken en verwijderen")
             r = page.request.put(f"{ui}/api/v1/plugins", headers=csrf, data={"changes": {"links-archief": True}})
             assert r.ok, r.text()

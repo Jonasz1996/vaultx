@@ -83,6 +83,26 @@ soms een persoonlijke sleutel: de auditlog (`links.feed.*`) en de serverlog tone
 
 Met meerdere nodes haalt telkens één node een feed op (een atomaire claim in de database).
 
+### Feeds meenemen: OPML
+
+Onderaan het venster **RSS-feeds** staat *Uit een andere lezer (OPML)* (backlog 272).
+
+- **Importeren**: exporteer je feeds als OPML in je huidige lezer (Miniflux, FreshRSS, Feedly,
+  NetNewsWire, ...), kies het bestand en de collectie, en klik **Importeren**. Met *Mappen uit het
+  bestand behouden* (standaard aan) wordt elke map een subcollectie van die collectie; een bestaande
+  subcollectie met dezelfde naam wordt hergebruikt. Uit, dan komt alles in de gekozen collectie.
+- VaultX haalt de feeds niet meteen op: ze staan klaar voor de volgende ronde, **binnen 5 minuten**, en
+  de eerste keer komen enkel de **5 nieuwste items**, net als bij *Volgen*. Zo overspoelt een groot
+  bestand je collecties niet.
+- Overgeslagen, met de reden erbij: een feed die je in die collectie al volgt (ook twee keer in
+  hetzelfde bestand), een adres dat geen http(s) is en wat boven de 100 feeds valt. Voor feeds die
+  niet passen, maakt VaultX geen lege collecties.
+- **Mijn feeds exporteren (OPML)** geeft al je feeds in één OPML-bestand (2.0), per collectie een map
+  met haar pad (bv. *Nieuws / Tech*), om in een andere lezer in te lezen. Het bestand bevat de volledige
+  feedadressen, ook een persoonlijke sleutel als die erin zit: hou het voor jezelf.
+- Hoogstens 1 MB en 2000 regels; XML met eigen entiteiten weigert VaultX. In de auditlog staan enkel
+  aantallen (`links.feed.import`, `links.feed.export`), nooit adressen.
+
 ## Leesbare kopie bewaren (plugin `links-archief`)
 
 Zoals in Linkwarden bewaar je van een link een **leesbare kopie**: de tekst van de pagina zonder
@@ -546,7 +566,7 @@ plugin `links-bestanden`: `PUT /bestanden/{upload_id}/{n}` (stuk `n` vanaf 0, ho
 `application/octet-stream`; `upload_id` = een UUID die je zelf kiest; opnieuw sturen vervangt het
 stuk), `POST /bestanden/{upload_id}` (`parts`, `size`, `file_name`, `name`, `description`,
 `collection_id`, `tags`, `pinned`; geeft de nieuwe link met een leeg adres, 413 te groot, 422 niet
-volledig of geen pdf of afbeelding) en `DELETE /bestanden/{upload_id}` (afbreken), met de plugin `links-rss`: `GET/POST /feeds`, `PATCH/DELETE /feeds/{id}`
+volledig of geen pdf of afbeelding) en `DELETE /bestanden/{upload_id}` (afbreken), met de plugin `links-rss`: `GET/POST /feeds`, `GET/POST /feeds/opml` (OPML exporteren en importeren), `PATCH/DELETE /feeds/{id}`
 en `POST /feeds/{id}/refresh`, en met de plugin `links-archief`: `POST /archief/{id}` (leesbare kopie
 bewaren of vernieuwen), `DELETE /archief/{id}`, `GET/PUT /archief/instellingen` (`auto`: `uit`,
 `zelf` of `alles`) en `POST /archief/opnieuw`. Een link heeft dan ook `archive_status` (`wachtrij` of
