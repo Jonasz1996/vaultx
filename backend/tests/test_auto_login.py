@@ -39,6 +39,7 @@ async def test_methods_tell_the_login_page_what_to_do(make_client, monkeypatch):
         "mfa_outside": False,
         "authentik_url": None,
         "redirect_to": None,
+        "default_locale": get_settings().default_locale,
     }
     monkeypatch.setattr(get_settings(), "local_login_enabled", False)
     m = (await c.get("/auth/methods")).json()

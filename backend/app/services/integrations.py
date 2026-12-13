@@ -57,6 +57,8 @@ GROUPS: dict[str, str] = {
     "hibp": "Have I Been Pwned",
     "push": "Pushmeldingen op gsm (Bitwarden-relay)",
     "media": "Sync met media",
+    "over": "Over & updates",
+    "taal": "Taal",
 }
 
 FIELDS: tuple[FieldDef, ...] = (
@@ -195,6 +197,40 @@ FIELDS: tuple[FieldDef, ...] = (
         "Versleutelt de hele snapshot (bovenop de kluisversleuteling). Bewaar ze ook buiten VaultX "
         "(bv. in je noodkit): zonder kan niemand de snapshot openen, ook jij niet.",
     ),
+    FieldDef(
+        "default_locale",
+        "taal",
+        "Standaardtaal",
+        "text",
+        "Taal van de webinterface voor wie zelf niets koos (elke gebruiker kiest zelf onder zijn naam). "
+        "en = English, nl = Nederlands. Leeg = VAULTX_DEFAULT_LOCALE (standaard en).",
+        pattern=r"^[a-z]{2}(-[A-Z]{2})?$",
+        placeholder="en",
+    ),
+    FieldDef(
+        "releases_url",
+        "over",
+        "Releases op GitHub",
+        "url",
+        "De repo waar de releases van VaultX staan, bv. https://github.com/<organisatie>/vaultx. "
+        "Over & updates vraagt er enkel naar als een beheerder op Controleren klikt. Leeg = "
+        "VAULTX_UPDATES_REPO.",
+        placeholder="https://github.com/<organisatie>/vaultx",
+    ),
+    FieldDef(
+        "docs_url",
+        "over",
+        "Documentatie",
+        "url",
+        "Link naar de documentatie (bv. de GitHub Pages-site). Leeg = de map docs/ van de repo hierboven.",
+    ),
+    FieldDef(
+        "coffee_url",
+        "over",
+        "Buy me a coffee",
+        "url",
+        "Een bescheiden link onderaan Over & updates, zonder pop-ups. Leeg = geen link.",
+    ),
 )
 BY_KEY = {f.key: f for f in FIELDS}
 
@@ -281,6 +317,8 @@ def _clean(fd: FieldDef, value: Any) -> Any:
         raise InvalidOperationError(f"{fd.label}: tekst verwacht")
     value = value.strip()
     if fd.kind == "text" and value and fd.pattern and not re.match(fd.pattern, value):
+        if fd.key == "default_locale":
+            raise InvalidOperationError(f"{fd.label}: een taalcode zoals en of nl")
         if fd.key == "push_installation_id":
             raise InvalidOperationError(f"{fd.label}: een id zoals 00000000-0000-0000-0000-000000000000")
         raise InvalidOperationError(f"{fd.label}: enkel letters, cijfers, - en _")

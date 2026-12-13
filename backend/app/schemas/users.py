@@ -23,6 +23,8 @@ class UserOut(ORMModel):
     created_at: datetime
     has_password: bool
     has_authentik: bool
+    # Taal van de webinterface; None = de standaardtaal van de installatie.
+    locale: str | None = None
 
 
 class UserSummary(ORMModel):
@@ -117,6 +119,8 @@ class SessionOut(ORMModel):
 class MeOut(UserOut):
     memberships: list[MembershipBrief]
     auth_method: str
+    # Standaardtaal van de installatie (geldt als locale leeg is).
+    default_locale: str = "en"
 
 
 class LoginKeyStatus(BaseModel):

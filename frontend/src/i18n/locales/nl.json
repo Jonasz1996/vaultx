@@ -1,0 +1,131 @@
+{
+  "_name": "Nederlands",
+  "common": {
+    "busy": "Bezig…",
+    "copy": "Kopiëren",
+    "copied": "Gekopieerd",
+    "cancel": "Annuleren"
+  },
+  "shell": {
+    "mainMenu": "Hoofdmenu",
+    "pages": "Pagina's",
+    "myAccount": "Mijn account",
+    "instanceAdmin": "Instantiebeheerder",
+    "logout": "Uitloggen",
+    "language": "Taal",
+    "languageDefault": "Standaard ({name})"
+  },
+  "nav": {
+    "dashboard": "Dashboard",
+    "myApps": "Mijn apps",
+    "vault": "Mijn kluis",
+    "notes": "Notities",
+    "configs": "Configs-kluis",
+    "links": "Links",
+    "browserExtensions": "Browserextensies",
+    "users": "Gebruikers",
+    "vaults": "Kluizen",
+    "organizations": "Organisaties",
+    "teams": "Teams",
+    "catalog": "Catalogus",
+    "sso": "SSO",
+    "access": "Toegang",
+    "npm": "NPM",
+    "audit": "Audit",
+    "configBackup": "Config-back-up",
+    "expiry": "Verloopoverzicht",
+    "system": "Systeemstatus",
+    "integrations": "Integraties",
+    "plugins": "Plugins",
+    "about": "Over & updates"
+  },
+  "about": {
+    "title": "Over & updates",
+    "subtitle": "Welke VaultX hier draait, nieuwere releases, bijwerken, documentatie.",
+    "version": {
+      "title": "Deze installatie",
+      "version": "Versie",
+      "commit": "Commit",
+      "buildDate": "Builddatum",
+      "node": "Node",
+      "updatedBy": "Bijgewerkt door",
+      "unknown": "onbekend"
+    },
+    "mode": {
+      "clusterforge": "Beheerd door ClusterForge",
+      "extern": "Beheerd door je eigen uitrol",
+      "docker": "Docker",
+      "cluster": "Cluster (meerdere nodes)",
+      "niet-ingericht": "Zelfupdate nog niet ingericht",
+      "zelfupdate": "Zelfupdate"
+    },
+    "how": {
+      "extern": "Deze installatie wordt bijgewerkt door je eigen uitrol (VAULTX_MANAGED_BY). Werk ze daar bij.",
+      "docker": "Bijwerken met een nieuwe image: zet de versie in docker-compose.yml en doe docker compose pull && docker compose up -d. De migraties lopen bij het starten.",
+      "cluster": "Met meer dan één node werkt VaultX zichzelf niet bij: werk node per node bij met je eigen uitrol, of gebruik ClusterForge.",
+      "niet-ingericht": "Draai één keer als root: /opt/vaultx/deploy/debian/update.sh. Dat zet de zelfupdate-helper klaar; daarna is bijwerken één klik op deze pagina.",
+      "zelfupdate": "Eén klik: eerst een back-up (database + config), dan de update, en automatisch terug naar deze versie als VaultX niet gezond opkomt."
+    },
+    "releases": {
+      "title": "Releases",
+      "check": "Op updates controleren",
+      "notChecked": "Nog niet gecontroleerd. VaultX vraagt GitHub pas als je op Op updates controleren klikt, en stuurt niets mee.",
+      "unknown": "Niet gecontroleerd: {message} Met VaultX zelf is niets mis.",
+      "none": "Er staan (nog) geen releases met een versienummer op GitHub.",
+      "upToDate": "actueel",
+      "upToDateText": "De nieuwste release is {tag}; deze installatie is bij.",
+      "newer": "nieuwer",
+      "newerText": "Release {tag} is beschikbaar (hier draait {version}).",
+      "checked": "Gecontroleerd {when} op GitHub ({repo}).",
+      "notes": "Release-notes",
+      "noNotes": "Geen release-notes.",
+      "prerelease": "pre-release",
+      "onGithub": "Bekijken op GitHub"
+    },
+    "cf": {
+      "warning": "Niet via hier updaten: deze installatie wordt beheerd door ClusterForge.",
+      "intro": "Bijwerken via VaultX zelf zou ClusterForge omzeilen (back-up, migraties onder een lock, node per node). Volg deze stappen:",
+      "step1": "Open in ClusterForge het VaultX-cluster en klik op Wijzigen.",
+      "open": "Openen in ClusterForge",
+      "step2": "Zet het veld \"Versie van VaultX\" op deze commit:",
+      "copyCommit": "Commit kopiëren",
+      "fromRelease": "Release {tag} op branch {branch}. Gebruik de commit, niet de branchnaam: ClusterForge bouwt enkel opnieuw als de waarde verandert.",
+      "fromBranch": "Nog geen releases: de nieuwste commit van branch {branch}. Gebruik de commit, niet de branchnaam: ClusterForge bouwt enkel opnieuw als de waarde verandert.",
+      "checkFirst": "klik hierboven op Op updates controleren om de nieuwste commit in te vullen.",
+      "step3": "Klik op Toepassen. ClusterForge maakt een back-up, bouwt elke node opnieuw en draait de migraties onder een lock. Apart herstarten is niet nodig.",
+      "step4": "Wacht tot elke node in ClusterForge de nieuwe versie toont (Systeemstatus hier toont welke node welke commit draait).",
+      "step5": "Controleer daarna op één node als root:",
+      "notHere": "De knop voor de zelfupdate is bewust verborgen bij installaties onder ClusterForge."
+    },
+    "self": {
+      "origin": "Updates komen van {origin}.",
+      "button": "Bijwerken naar {tag}",
+      "nothing": "Niets bij te werken: controleer eerst op updates, of je draait al de nieuwste release.",
+      "pending": "Update naar {tag} gevraagd; de helper pikt ze zo op.",
+      "log": "Logboek",
+      "confirmTitle": "Bijwerken naar {tag}?",
+      "confirm1": "Back-up van de database en de configuratie.",
+      "confirm2": "Nieuwe code, Python-pakketten enkel als het moet, nieuwe webinterface.",
+      "confirm3": "Herstarten met de migraties; VaultX is een minuut of twee onbereikbaar.",
+      "confirm4": "Healthcheck. Komt VaultX niet gezond op, dan gaat alles automatisch terug (migraties, code, webinterface).",
+      "go": "Nu bijwerken",
+      "state": {
+        "bezig": "bezig",
+        "gelukt": "gelukt",
+        "teruggezet": "teruggezet",
+        "mislukt": "mislukt",
+        "onbekend": "onbekend"
+      }
+    },
+    "help": {
+      "title": "Hulp en ondersteuning",
+      "docs": "Documentatie",
+      "releases": "Alle releases",
+      "issues": "Een probleem melden of een vraag stellen"
+    },
+    "coffee": {
+      "text": "Wil je patches, nieuwe functies en nieuwe projecten blijven krijgen? Trakteer me dan op een koffie.",
+      "link": "Buy me a coffee"
+    }
+  }
+}

@@ -1,0 +1,11 @@
+# /etc/systemd/system/vaultx-selfupdate.service — zie docs/over-updates.md
+# Back-up, update naar de gevraagde release-tag, healthcheck en automatisch terug als het misgaat.
+[Unit]
+Description=VaultX zelfupdate (back-up, update, healthcheck, rollback)
+After=network-online.target postgresql.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/vaultx/deploy/debian/selfupdate.sh
+TimeoutStartSec=45min
+UMask=0077

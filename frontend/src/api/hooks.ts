@@ -53,6 +53,7 @@ export const PAGE_PLUGIN: Record<string, string | string[]> = {
   "/browserextensies": "invuller",
   "/verloop": "verloopoverzicht",
   "/systeem": "systeemstatus",
+  "/over": "over-updates",
 };
 
 export function pluginOn(enabled: string[] | undefined, key: string | string[] | undefined): boolean {
