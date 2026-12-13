@@ -41,7 +41,15 @@ echo "zonder certificaat: geen doorsturing"
 
 VAULTX_TLS_NO_RELOAD=1 bash "$src/tls-cert.sh" >/dev/null
 nginx -t
-nginx -s reload
+# Opnieuw starten in plaats van herladen: na een reload beantwoorden de oude workers nog even
+# verzoeken met de oude config (zonder certificaat, dus 200 op http), en dan faalt deze test soms.
+nginx -s quit
+for _ in $(seq 1 100); do
+  pgrep -x nginx >/dev/null || break
+  sleep 0.1
+done
+pgrep -x nginx >/dev/null && fail "nginx stopt niet"
+nginx
 for _ in $(seq 1 50); do
   cert_ok && break
   sleep 0.1
