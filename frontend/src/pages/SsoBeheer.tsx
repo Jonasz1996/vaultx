@@ -23,6 +23,7 @@ import {
   lines,
   worstStatus,
   type CheckResult,
+  type IconPlan,
   type LiveApp,
   type SsoApp,
   type SsoBeheer,
@@ -35,6 +36,11 @@ const STATUS = {
   let_op: { tone: "warn", label: "let op" },
   fout: { tone: "bad", label: "werkt niet" },
 } as const;
+
+/** Enkel pictogrammen van VaultX zelf tonen: de CSP (img-src 'self') laat andere adressen niet toe. */
+function ownIcon(url: string | null | undefined): string | null {
+  return url && url.startsWith(`${window.location.origin}/icons/`) ? url : null;
+}
 
 function base(row: SsoApp) {
   return `/api/v1/organizations/${row.organization_id}/applications/${row.application_id}`;
@@ -69,6 +75,9 @@ function AuthentikCell({ row }: { row: SsoApp }) {
       <>
         {row.authentik_apps.map((l) => (
           <div key={l.slug}>
+            {ownIcon(l.icon_url) && (
+              <img src={ownIcon(l.icon_url)!} alt="" width={16} height={16} className="sso-app-icon" />
+            )}
             {l.admin_url ? (
               <a href={l.admin_url} target="_blank" rel="noreferrer" className="mono">
                 {l.slug}
@@ -160,11 +169,13 @@ function AuthentikEditor({ app }: { app: LiveApp }) {
   const [redirects, setRedirects] = useState(app.redirect_uris.join("\n"));
   const [external, setExternal] = useState(app.external_host ?? "");
   const [groups, setGroups] = useState(app.groups.join(", "));
+  const [icon, setIcon] = useState(false);
   const [preview, setPreview] = useState<string[] | null>(null);
   const body = () => {
     const b: Record<string, unknown> = { launch_url: launch, groups: lines(groups) };
     if (app.method === "oidc") b.redirect_uris = lines(redirects);
     if (app.method === "forward_auth" && external.trim()) b.external_host = external;
+    if (icon) b.icon = true;
     return b;
   };
   const url = `/api/v1/sso-beheer/authentik/${encodeURIComponent(app.slug)}`;
@@ -232,6 +243,19 @@ function AuthentikEditor({ app }: { app: LiveApp }) {
           }}
         />
       </label>
+      {app.has_icon === false && (
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={icon}
+            onChange={(e) => {
+              setIcon(e.target.checked);
+              edit();
+            }}
+          />
+          Pictogram van VaultX zetten (de app heeft er nog geen in Authentik)
+        </label>
+      )}
       {app.client_id && (
         <p className="small muted">
           Client-id <span className="mono">{app.client_id}</span>
@@ -262,6 +286,71 @@ function AuthentikEditor({ app }: { app: LiveApp }) {
       )}
       {apply.isSuccess && <p className="small">Aangepast in Authentik.</p>}
     </section>
+  );
+}
+
+/** Backlog 268: apps in Authentik zonder pictogram het pictogram geven dat VaultX van de app kent. */
+function IconsDialog({ onClose }: { onClose: () => void }) {
+  const qc = useQueryClient();
+  const plan = useQuery({
+    queryKey: ["sso-beheer", "pictogrammen"],
+    queryFn: () => api.post<IconPlan>("/api/v1/sso-beheer/pictogrammen/preview"),
+    gcTime: 0,
+  });
+  const apply = useMutation({
+    mutationFn: () => api.put<IconPlan>("/api/v1/sso-beheer/pictogrammen", {}),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: KEY }),
+  });
+  const apps = plan.data?.apps ?? [];
+  const done = apply.data;
+  return (
+    <Modal title="Pictogrammen uit VaultX" open onClose={onClose}>
+      <p className="small">
+        Apps in Authentik zonder pictogram krijgen het pictogram dat VaultX van de app kent (hetzelfde als naast je
+        kluisitems). Authentik toont het vanaf het adres van VaultX. Een pictogram dat al in Authentik staat, blijft
+        staan.
+      </p>
+      {plan.isLoading && <Loading />}
+      <ErrorBox error={plan.error ?? apply.error} />
+      {done ? (
+        <>
+          <p className="small">
+            {done.apps.length} {done.apps.length === 1 ? "app kreeg" : "apps kregen"} een pictogram in Authentik.
+          </p>
+          {done.errors.length > 0 && (
+            <div className="warn-box small">
+              Niet gelukt: <ul>{done.errors.map((e) => <li key={e}>{e}</li>)}</ul>
+            </div>
+          )}
+        </>
+      ) : (
+        plan.data &&
+        (apps.length === 0 ? (
+          <p className="small muted">
+            {plan.data.without_icon === 0
+              ? "Elke app in Authentik heeft al een pictogram."
+              : "VaultX kent geen pictogram voor de apps zonder pictogram (of VaultX heeft geen https-adres)."}
+          </p>
+        ) : (
+          <>
+            <ul className="plain-list small">
+              {apps.map((a) => (
+                <li key={a.slug}>
+                  {ownIcon(a.icon_url) && (
+                    <img src={a.icon_url} alt="" width={16} height={16} className="sso-app-icon" />
+                  )}{" "}
+                  {a.name} 
+                  <span className="mono muted">{a.slug}</span>
+                </li>
+              ))}
+            </ul>
+            <button className="btn btn-primary" disabled={apply.isPending} onClick={() => apply.mutate()}>
+              {apply.isPending ? "Bezig…" : `Zetten in Authentik (${apps.length})`}
+            </button>
+          </>
+        ))
+      )}
+    </Modal>
   );
 }
 
@@ -554,6 +643,7 @@ export function SsoBeheerPage() {
   });
   const results = check.data ? new Map(check.data.results.map((r) => [r.slug, r])) : null;
   const [showStale, setShowStale] = useState(false);
+  const [iconsOpen, setIconsOpen] = useState(false);
   const [editing, setEditing] = useState<SsoApp | null>(null);
   const [details, setDetails] = useState<SsoApp | null>(null);
   const d = data.data;
@@ -575,19 +665,25 @@ export function SsoBeheerPage() {
         subtitle="Alle apps met de echte stand uit Authentik: methode, groepen en of het werkt, plus het account dat VaultX Invuller invult en de noodlogin. Authentik doet de SSO; lokale login blijft altijd werken."
         actions={
           admin && d?.authentik_live ? (
-            <button
-              className="btn"
-              disabled={check.isFetching}
-              onClick={() => {
-                void data.refetch();
-                void check.refetch();
-              }}
-            >
-              {check.isFetching ? "Controleren…" : "Opnieuw controleren"}
-            </button>
+            <>
+              <button className="btn" onClick={() => setIconsOpen(true)}>
+                Pictogrammen uit VaultX…
+              </button>
+              <button
+                className="btn"
+                disabled={check.isFetching}
+                onClick={() => {
+                  void data.refetch();
+                  void check.refetch();
+                }}
+              >
+                {check.isFetching ? "Controleren…" : "Opnieuw controleren"}
+              </button>
+            </>
           ) : undefined
         }
       />
+      {iconsOpen && <IconsDialog onClose={() => setIconsOpen(false)} />}
       {data.isLoading && <Loading />}
       <ErrorBox error={data.error} />
       {d && !d.authentik_live && (

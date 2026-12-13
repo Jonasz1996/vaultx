@@ -21,6 +21,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from app.services.authentik_client import AuthentikClient, AuthentikError
+from app.services.authentik_icons import IconFor, set_icon_best_effort
 from app.services.npm_protect import Check
 
 ACCESS_RE = re.compile(r"^(all|organization|team:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)$")
@@ -173,10 +174,19 @@ class AkState:
 
 
 class AuthentikProtector:
-    def __init__(self, client: AuthentikClient, *, authorization_flow: str, invalidation_flow: str) -> None:
+    def __init__(
+        self,
+        client: AuthentikClient,
+        *,
+        authorization_flow: str,
+        invalidation_flow: str,
+        icon_for: IconFor | None = None,
+    ) -> None:
         self.client = client
         self.authorization_flow = authorization_flow
         self.invalidation_flow = invalidation_flow
+        # Backlog 268: een nieuwe app in Authentik krijgt het pictogram dat VaultX van de app kent.
+        self.icon_for = icon_for
 
     # ------------------------------------------------------------ plan
 
@@ -399,6 +409,7 @@ class AuthentikProtector:
             for order, group in enumerate(plan.groups):
                 await self.client.create_binding(str(app["pk"]), str(group["pk"]), order)
                 state.groups.append(group["name"])
+            await set_icon_best_effort(self.client, app["slug"], plan.domain, self.icon_for)
         else:
             state.application_slug = provider.get("assigned_application_slug")
             state.application_name = provider.get("assigned_application_name")

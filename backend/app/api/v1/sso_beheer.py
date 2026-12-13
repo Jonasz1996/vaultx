@@ -5,9 +5,10 @@ from __future__ import annotations
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
 
+from app.api.bitwarden.icons import icon_resolver
 from app.api.deps import CurrentPrincipal, DbSession, SettingsDep
 from app.api.v1.sso_migration import SsoDep
 from app.services.sso_beheer import SsoBeheerService
@@ -49,6 +50,8 @@ class LiveChangeIn(BaseModel):
     redirect_uris: list[str] | None = Field(default=None, max_length=50)
     external_host: str | None = Field(default=None, max_length=2048)
     groups: list[str] | None = Field(default=None, max_length=50)
+    # Backlog 268: het pictogram dat VaultX van de app kent, in Authentik zetten.
+    icon: bool = False
 
     def change(self) -> LiveChange:
         return LiveChange(
@@ -56,6 +59,7 @@ class LiveChangeIn(BaseModel):
             redirect_uris=self.redirect_uris,
             external_host=self.external_host,
             groups=self.groups,
+            icon=self.icon,
         )
 
 
@@ -71,16 +75,54 @@ async def check(p: CurrentPrincipal, svc: BeheerDep):
     "/sso-beheer/authentik/{slug}/preview",
     summary="Dry-run: wat VaultX in Authentik zou aanpassen voor deze app (wijzigt niets)",
 )
-async def preview_authentik(slug: str, data: LiveChangeIn, p: CurrentPrincipal, svc: BeheerDep):
-    return await svc.change_authentik(p, slug, data.change(), apply=False)
+async def preview_authentik(
+    slug: str,
+    data: LiveChangeIn,
+    p: CurrentPrincipal,
+    svc: BeheerDep,
+    request: Request,
+    db: DbSession,
+    settings: SettingsDep,
+):
+    icons = icon_resolver(request, db, settings)
+    return await svc.change_authentik(p, slug, data.change(), apply=False, icon_for=icons)
 
 
 @router.put(
     "/sso-beheer/authentik/{slug}",
     summary="In Authentik aanpassen: adres, redirect URI's, external host, groepen (de app zelf niet)",
 )
-async def change_authentik(slug: str, data: LiveChangeIn, p: CurrentPrincipal, svc: BeheerDep):
-    return await svc.change_authentik(p, slug, data.change(), apply=True)
+async def change_authentik(
+    slug: str,
+    data: LiveChangeIn,
+    p: CurrentPrincipal,
+    svc: BeheerDep,
+    request: Request,
+    db: DbSession,
+    settings: SettingsDep,
+):
+    icons = icon_resolver(request, db, settings)
+    return await svc.change_authentik(p, slug, data.change(), apply=True, icon_for=icons)
+
+
+@router.post(
+    "/sso-beheer/pictogrammen/preview",
+    summary="Dry-run: welke apps in Authentik zonder pictogram dat van VaultX krijgen (wijzigt niets)",
+)
+async def preview_icons(
+    p: CurrentPrincipal, svc: BeheerDep, request: Request, db: DbSession, settings: SettingsDep
+):
+    return await svc.icons(p, apply=False, icon_for=icon_resolver(request, db, settings))
+
+
+@router.put(
+    "/sso-beheer/pictogrammen",
+    summary="Apps in Authentik zonder pictogram het pictogram van VaultX geven (een eigen pictogram blijft)",
+)
+async def set_icons(
+    p: CurrentPrincipal, svc: BeheerDep, request: Request, db: DbSession, settings: SettingsDep
+):
+    return await svc.icons(p, apply=True, icon_for=icon_resolver(request, db, settings))
 
 
 @router.put(base, summary="Authentik-app (slug) en notitie bij een app vastleggen")

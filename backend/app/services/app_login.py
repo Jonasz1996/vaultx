@@ -43,6 +43,7 @@ from app.repositories import (
 )
 from app.services.audit import AuditService
 from app.services.authentik_client import AuthentikClient, AuthentikError
+from app.services.authentik_icons import IconFor, set_icon_best_effort
 from app.services.authentik_protect import ACCESS_RE, NAME_ATTEMPTS, access_groups, access_label
 from app.services.npm_protect import Check
 from app.services.principal import Principal
@@ -192,6 +193,7 @@ class AppLoginService:
         db: AsyncSession,
         settings: Settings,
         authentik_factory: AuthentikFactory | None = None,
+        icon_for: IconFor | None = None,
     ) -> None:
         self.db = db
         self.settings = settings
@@ -200,6 +202,8 @@ class AppLoginService:
         self.orgs = OrganizationRepository(db)
         self.audit = AuditService(db)
         self.authentik_factory = authentik_factory or self._default_authentik
+        # Backlog 268: een nieuwe app in Authentik krijgt het pictogram dat VaultX van de app kent.
+        self.icon_for = icon_for
 
     def _default_authentik(self) -> AuthentikClient:
         token = self.settings.authentik_api_token
@@ -458,6 +462,7 @@ class AppLoginService:
                     state.update(slug=created["slug"], app_created=True, app_name=created.get("name"))
                     for order, group in enumerate(plan.groups):
                         await client.create_binding(str(created["pk"]), str(group["pk"]), order)
+                    await set_icon_best_effort(client, created["slug"], domain, self.icon_for)
                 except AuthentikError as exc:
                     errors = await self._undo(client, state)
                     message = f"Authentik: {exc.message}"

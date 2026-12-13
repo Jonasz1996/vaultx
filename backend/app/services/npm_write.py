@@ -56,6 +56,7 @@ from app.repositories import (
     TeamRepository,
 )
 from app.services.authentik_client import AuthentikClient, AuthentikError
+from app.services.authentik_icons import IconFor
 from app.services.authentik_protect import (
     AccessChanger,
     AccessPlan,
@@ -149,7 +150,9 @@ class NpmWriteService:
         client_factory: ClientFactory | None = None,
         prober: Prober | None = None,
         authentik_factory: AuthentikFactory | None = None,
+        icon_for: IconFor | None = None,
     ) -> None:
+        self.icon_for = icon_for
         self.db = db
         self.settings = settings
         self.npm = NpmService(db, settings, client_factory)
@@ -174,6 +177,7 @@ class NpmWriteService:
             client,
             authorization_flow=self.settings.authentik_authorization_flow,
             invalidation_flow=self.settings.authentik_invalidation_flow,
+            icon_for=self.icon_for,
         )
 
     # ------------------------------------------------------------ helpers

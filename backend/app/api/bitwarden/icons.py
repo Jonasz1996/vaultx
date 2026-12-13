@@ -9,9 +9,12 @@ from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Request, Response
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import DbSession, SettingsDep
+from app.core.config import Settings
 from app.models import Application, DiscoveredHost
+from app.services.authentik_icons import IconFor
 from app.services.icons import IconCache, normalize_domain
 
 router = APIRouter(prefix="/icons", tags=["bitwarden-icons"])
@@ -58,7 +61,7 @@ def _fallback() -> Response:
     )
 
 
-async def known_domains(request: Request, db: DbSession) -> dict[str, tuple[str, ...]]:
+async def known_domains(request: Request, db: AsyncSession) -> dict[str, tuple[str, ...]]:
     """Domeinen van je eigen apps (NPM-hosts en catalogus): die mogen een privé-adres hebben. Per
     domein ook de interne adressen om eerst te proberen (forward host uit NPM, catalogus-URL)."""
     state = request.app.state
@@ -120,3 +123,21 @@ async def icon(domain: str, request: Request, db: DbSession, settings: SettingsD
         media_type=found.content_type,
         headers={"Cache-Control": "public, max-age=604800", **ICON_HEADERS},
     )
+
+
+def icon_resolver(request: Request, db: AsyncSession, settings: Settings) -> IconFor:
+    """Voor Authentik (backlog 268): het publieke adres van het pictogram van een domein, enkel als VaultX
+    er echt een vond (niet het neutrale bolletje) en VaultX een https-adres heeft."""
+
+    async def resolve(domain: str) -> str | None:
+        base = settings.public_url.rstrip("/")
+        if not (settings.vault_enabled and settings.vault_icons) or not base.startswith("https://"):
+            return None
+        name = normalize_domain(domain)
+        if name is None:
+            return None
+        known = await known_domains(request, db)
+        found = await _cache(request).get(name, lambda host: host.lower() in known, known.get(name, ()))
+        return f"{base}/icons/{name}/icon.png" if found else None
+
+    return resolve

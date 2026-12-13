@@ -21,6 +21,7 @@ import httpx
 
 from app.core.errors import InvalidOperationError, NotFoundError, UpstreamError
 from app.services.authentik_client import AuthentikClient, AuthentikError
+from app.services.authentik_icons import IconFor, display_url
 from app.services.sso_plugins import registry
 
 # Soort provider in Authentik -> methode zoals de SSO-migratie ze noemt.
@@ -74,6 +75,23 @@ class LiveApp:
     plugins: list[dict[str, Any]] = field(default_factory=list)
     # False = de policy bindings waren niet te lezen: groepen onbekend.
     groups_known: bool = True
+    # Pictogram zoals Authentik het geeft (meta_icon, meta_icon_url; backlog 268).
+    icon: dict[str, Any] = field(default_factory=dict)
+
+    @property
+    def has_icon(self) -> bool:
+        return bool(self.icon.get("meta_icon"))
+
+    @property
+    def icon_known(self) -> bool:
+        """Enkel een app uit de applicatielijst: van een app die VaultX enkel via haar provider kent (rechten
+        van het token), is ook het pictogram onbekend; daar zet VaultX er dus nooit een."""
+        return bool(self.pk)
+
+    def icon_domains(self) -> list[str]:
+        """Waar het pictogram vandaan kan komen: eerst het adres van de app, dan de rest."""
+        first = [h for h in (host_of(self.launch_url), host_of(self.external_host)) if h]
+        return list(dict.fromkeys([*first, *sorted(self.hosts)]))
 
     @property
     def method(self) -> str | None:
@@ -103,6 +121,8 @@ class LiveApp:
             "hosts": sorted(self.hosts),
             "admin_url": f"{public_base}/if/admin/#/core/applications/{self.slug}" if public_base else None,
             "plugins": self.plugins,
+            "has_icon": self.has_icon,
+            "icon_url": display_url(self.icon, public_base),
         }
 
 
@@ -191,6 +211,7 @@ async def read_state_full(client: AuthentikClient) -> LiveState:
             redirect_uris=redirect_urls(prov) if kind == "oauth2" else [],
             external_host=prov.get("external_host") if kind == "proxy" else None,
             acs_url=prov.get("acs_url") if kind == "saml" else None,
+            icon={k: a[k] for k in ("meta_icon", "meta_icon_url") if a.get(k)},
         )
         if kind in ("proxy", "ldap") and in_outpost is not None:
             live.in_outpost = live.provider_pk in in_outpost
@@ -302,6 +323,8 @@ class LiveChange:
     redirect_uris: list[str] | None = None
     external_host: str | None = None
     groups: list[str] | None = None
+    # Backlog 268: het pictogram dat VaultX van de app kent, in Authentik zetten.
+    icon: bool = False
 
 
 def _url(value: str, what: str) -> str:
@@ -312,8 +335,22 @@ def _url(value: str, what: str) -> str:
     return v
 
 
+async def vaultx_icon(app: LiveApp, icon_for: IconFor | None) -> str | None:
+    """Het pictogram dat VaultX voor deze app kent (backlog 268), of None."""
+    if icon_for is None:
+        return None
+    for domain in app.icon_domains():
+        if url := await icon_for(domain):
+            return url
+    return None
+
+
 async def plan_change(
-    client: AuthentikClient, apps: list[LiveApp], slug: str, change: LiveChange
+    client: AuthentikClient,
+    apps: list[LiveApp],
+    slug: str,
+    change: LiveChange,
+    icon_for: IconFor | None = None,
 ) -> tuple[LiveApp, list[str], list[tuple[str, Any]]]:
     """Wat er in Authentik zou veranderen: (app, leesbare stappen, acties)."""
     app = next((a for a in apps if a.slug == slug), None)
@@ -321,6 +358,22 @@ async def plan_change(
         raise NotFoundError("Die applicatie bestaat niet (meer) in Authentik")
     steps: list[str] = []
     actions: list[tuple[str, Any]] = []
+    if change.icon:
+        if not app.icon_known:
+            raise InvalidOperationError(
+                "Het token van VaultX ziet deze app niet in de applicatielijst van Authentik, en dus ook "
+                "haar pictogram niet"
+            )
+        if app.has_icon:
+            raise InvalidOperationError("Deze app heeft al een pictogram in Authentik; dat laat VaultX staan")
+        url = await vaultx_icon(app, icon_for)
+        if url is None:
+            raise InvalidOperationError(
+                "VaultX kent geen pictogram voor deze app (of VaultX heeft geen https-adres, "
+                "VAULTX_PUBLIC_URL)"
+            )
+        steps.append(f"Pictogram: {url}")
+        actions.append(("icon", url))
     if change.launch_url is not None:
         new = _url(change.launch_url, "Adres") if change.launch_url.strip() else ""
         if new != (app.launch_url or ""):
@@ -381,6 +434,8 @@ async def apply_change(client: AuthentikClient, app: LiveApp, actions: list[tupl
         for kind, value in actions:
             if kind == "launch_url":
                 await client.update_application(app.slug, {"meta_launch_url": value})
+            elif kind == "icon":
+                await client.set_application_icon(app.slug, value)
             elif kind == "redirect_uris":
                 # Bestaande regels (ook regex) houden hun matching_mode; nieuwe zijn strict.
                 current = await _provider(client, "oauth2", app.provider_pk)

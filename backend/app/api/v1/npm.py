@@ -3,6 +3,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request, Response, status
 
+from app.api.bitwarden.icons import icon_resolver
 from app.api.deps import CurrentPrincipal, DbSession, SettingsDep
 from app.api.v1.catalog import host_out
 from app.schemas.catalog import (
@@ -50,6 +51,7 @@ def npm_write_service(request: Request, db: DbSession, settings: SettingsDep) ->
         getattr(state, "npm_client_factory", None),
         getattr(state, "npm_prober", None),
         getattr(state, "authentik_client_factory", None),
+        icon_for=icon_resolver(request, db, settings),
     )
 
 

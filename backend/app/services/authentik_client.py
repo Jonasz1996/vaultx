@@ -382,6 +382,15 @@ class AuthentikClient:
     async def update_application(self, slug: str, body: dict[str, Any]) -> dict[str, Any]:
         return await self._request("PATCH", f"/core/applications/{slug}/", json=body)
 
+    async def set_application_icon(self, slug: str, url: str) -> None:
+        """Het pictogram van een applicatie als adres (backlog 268). Authentik 2025.12 en nieuwer bewaart
+        ``meta_icon`` als tekst (een adres mag); oudere versies negeren dat veld bij PATCH en kennen
+        ``set_icon_url`` (in 2025.12 weggehaald)."""
+        app = await self._request("PATCH", f"/core/applications/{slug}/", json={"meta_icon": url}) or {}
+        if url in (app.get("meta_icon"), app.get("meta_icon_url")):
+            return
+        await self._request("POST", f"/core/applications/{slug}/set_icon_url/", json={"url": url})
+
     async def providers_of(self, kind: str) -> list[dict[str, Any]]:
         """Providers van één soort (oauth2, saml, proxy, ldap). Kent deze Authentik de soort niet
         (404), dan een lege lijst."""
