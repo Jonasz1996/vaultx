@@ -61,9 +61,67 @@ class _RedactTokenFilter(logging.Filter):
         return True
 
 
-def configure_logging(level: str) -> None:
+# PostgreSQL zet bij sommige fouten een waarde in zijn melding, ook al verbergt SQLAlchemy de parameters
+# van de query (backlog 219): een conflict ("Key (email)=(…) already exists"), een verwijzing die niet
+# bestaat ("… is not present in table"), een rij die een regel breekt ("Failing row contains (…)") en
+# invoer van het verkeerde type ('invalid input syntax for type uuid: "…"'). De waarde wordt *** (backlog
+# 232); tabel, kolom, regel en type blijven, zodat je de fout nog begrijpt.
+_DB_VALUE_RES = (
+    (
+        # De kolommen mogen zelf haakjes hebben: een unieke index op lower(email) geeft
+        # "Key (lower(email::text))=(…)".
+        re.compile(
+            r"(\bkey \(.*?\)=\().*?"
+            r"(?=\)(?: already exists| is not present in table| conflicts with existing key|\.?$))",
+            re.IGNORECASE | re.MULTILINE,
+        ),
+        r"\1***",
+    ),
+    (re.compile(r"(Failing row contains \().*(\))"), r"\1***\2"),
+    (re.compile(r'(invalid input (?:syntax|value) for (?:type|enum) [^:\n]+: )"[^"\n]*"'), r'\1"***"'),
+)
+_DB_HINTS = ("key (", "Key (", "Failing row contains", "invalid input ")
+_EXCEPTIONS = logging.Formatter()
+
+
+def scrub_db_values(text: str) -> str:
+    """Haalt de waarden uit een foutmelding van PostgreSQL (zie _DB_VALUE_RES)."""
+    if not any(hint in text for hint in _DB_HINTS):
+        return text
+    for pattern, replacement in _DB_VALUE_RES:
+        text = pattern.sub(replacement, text)
+    return text
+
+
+class _RedactDbValuesFilter(logging.Filter):
+    """Een databasefout komt met traceback in het journaal (uvicorn: "Exception in ASGI application",
+    of logger.exception in een taak). De traceback wordt hier al opgemaakt en zonder waarden in
+    ``exc_text`` gezet: de formatter gebruikt die dan. Een bericht met zo'n melding ook."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if record.exc_info and not record.exc_text:
+            record.exc_text = scrub_db_values(_EXCEPTIONS.formatException(record.exc_info))
+        elif record.exc_text:
+            record.exc_text = scrub_db_values(record.exc_text)
+        try:
+            message = record.getMessage()
+        except Exception:  # noqa: BLE001 - een kapot bericht laat logging zelf zien, niet deze filter
+            return True
+        clean = scrub_db_values(message)
+        if clean != message:
+            record.msg, record.args = clean, None
+        return True
+
+
+def _stdout_handler() -> logging.Handler:
     handler = logging.StreamHandler(sys.stdout)
     handler.addFilter(_RequestIdFilter())
+    handler.addFilter(_RedactDbValuesFilter())
+    return handler
+
+
+def configure_logging(level: str) -> None:
+    handler = _stdout_handler()
     logging.basicConfig(
         level=level.upper(),
         handlers=[handler],
@@ -71,3 +129,5 @@ def configure_logging(level: str) -> None:
     )
     for name in ("uvicorn.error", "uvicorn.access"):
         logging.getLogger(name).addFilter(_RedactTokenFilter())
+    # uvicorn logt een onverwachte fout met eigen handler, buiten de handler hierboven om.
+    logging.getLogger("uvicorn.error").addFilter(_RedactDbValuesFilter())
