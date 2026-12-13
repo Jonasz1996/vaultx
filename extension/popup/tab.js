@@ -4,7 +4,7 @@
 (function () {
   "use strict";
   const VXP = window.VXP;
-  const { h, call, icon, iconButton, copy, loadItem, askMasterPassword, errorBox, showError } = VXP;
+  const { h, call, icon, iconButton, copyField, canCopyAll, copyAll, askMasterPassword, errorBox, showError } = VXP;
   const { t } = VXI18n;
 
   /** Invullen op het tabblad (met master password als het item dat vraagt), dan sluiten. */
@@ -15,16 +15,6 @@
       if (!r) return;
     }
     if (!document.documentElement.classList.contains("popout")) window.close();
-  }
-
-  async function copyField(id, which) {
-    const item = await loadItem(id);
-    if (!item) return;
-    if (which === "username") return copy(item.login.username, t("Gebruikersnaam"));
-    if (which === "password") return copy(item.login.password, t("Wachtwoord"));
-    const code = await VXTotp.totpCode(item.login.totp);
-    if (code) return copy(code.code, t("Verificatiecode"));
-    return undefined;
   }
 
   function hostOf(url) {
@@ -151,6 +141,7 @@
           i.username ? iconButton("user", t("Gebruikersnaam kopiëren"), () => copyField(i.id, "username")) : null,
           iconButton("key", t("Wachtwoord kopiëren"), () => copyField(i.id, "password")),
           i.hasTotp ? iconButton("clock", t("Verificatiecode kopiëren"), () => copyField(i.id, "totp")) : null,
+          canCopyAll(i) ? iconButton("copyall", t("Alles kopiëren"), () => copyAll(i.id)) : null,
           h("button", { type: "button", class: "small-btn", onclick: () => fillItem(tab, i.id), title: i.reprompt ? t("Dit item vraagt het master password opnieuw") : null }, t("Invullen"))),
       ),
     );

@@ -4,7 +4,7 @@
 (function () {
   "use strict";
   const VXP = window.VXP;
-  const { h, icon, iconButton, copy, loadItem, select, modal } = VXP;
+  const { h, icon, iconButton, copyField, canCopyAll, copyAll, select, modal } = VXP;
   const { t, tn, nl } = VXI18n;
 
   const PAGE = 150;
@@ -47,13 +47,6 @@
 
   const byName = (a, b) => a.name.localeCompare(b.name, VXI18n.locale(), { sensitivity: "base" }) || a.id.localeCompare(b.id);
 
-  async function quickCopy(id, which) {
-    const item = await loadItem(id);
-    if (!item) return;
-    if (which === "username") copy(item.login.username, t("Gebruikersnaam"));
-    else copy(item.login.password, t("Wachtwoord"));
-  }
-
   function row(i, vault) {
     const org = i.organizationId ? vault.orgs.find((o) => o.id === i.organizationId) : null;
     return h(
@@ -76,8 +69,10 @@
       ),
       i.type === 1 && !i.deleted
         ? h("span", { class: "row-actions" },
-            i.username ? iconButton("user", t("Gebruikersnaam kopiëren"), () => quickCopy(i.id, "username")) : null,
-            i.hasPassword ? iconButton("key", t("Wachtwoord kopiëren"), () => quickCopy(i.id, "password")) : null)
+            i.username ? iconButton("user", t("Gebruikersnaam kopiëren"), () => copyField(i.id, "username")) : null,
+            i.hasPassword ? iconButton("key", t("Wachtwoord kopiëren"), () => copyField(i.id, "password")) : null,
+            i.hasTotp ? iconButton("clock", t("Verificatiecode kopiëren"), () => copyField(i.id, "totp")) : null,
+            canCopyAll(i) ? iconButton("copyall", t("Alles kopiëren"), () => copyAll(i.id)) : null)
         : null,
     );
   }
