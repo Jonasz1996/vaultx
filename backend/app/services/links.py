@@ -272,7 +272,9 @@ class LinksService:
         words = (q or "").split()
         lexemes = await self.links.text_terms(words)
         text_queries = {word: tsquery_all(found) for word, found in zip(words, lexemes, strict=True) if found}
-        stmt = self.links.search(p.user.id, q=q, text_queries=text_queries, **filters)
+        stmt = self.links.search(
+            p.user.id, q=q, text_queries=text_queries, highlights=link_highlights.active(), **filters
+        )
         items, total = await self.links.page(stmt, limit=limit, offset=offset)
         every = sorted({lexeme for found in lexemes for lexeme in found})
         snippets: dict[UUID, list[tuple[str, bool]]] = {}

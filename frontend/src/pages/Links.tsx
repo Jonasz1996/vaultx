@@ -22,6 +22,7 @@ import { ArchiveSettings, CopyActions, SaveCopyChip } from "../links/archive";
 import { BrokenChip, summaryText, useCheckSummary } from "../links/check";
 import { LinkBulkBar } from "../links/bulk";
 import { FeedManager } from "../links/feeds";
+import { HighlightMatch } from "../links/highlightMatch";
 import { HighlightPanel } from "../links/highlightPanel";
 import { HL_COLORS, HL_LABELS, MARK_ATTR, MARK_CLASS, countLabel } from "../links/highlights";
 import { HighlightSearch } from "../links/highlightSearch";
@@ -558,6 +559,19 @@ export function LinksPage() {
                       </div>
                       {l.description && <div className="link-desc">{l.description}</div>}
                       {l.snippet && <LinkSnippet parts={l.snippet} />}
+                      {marksOn && l.highlight_match && (
+                        <HighlightMatch
+                          match={l.highlight_match}
+                          onOpen={
+                            kinds.includes("readable")
+                              ? () => {
+                                  setFocusMark(l.highlight_match?.id ?? null);
+                                  setReading(l);
+                                }
+                              : undefined
+                          }
+                        />
+                      )}
                       <div className="row wrap">
                         {l.tags.map((t) => (
                           <button key={t} className="chip" onClick={() => go(view, t)}>

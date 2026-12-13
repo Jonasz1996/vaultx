@@ -559,12 +559,28 @@ def main() -> None:
             page.get_by_label("Kleur", exact=True).select_option("")
             side.get_by_text("Alle links").click()
 
+            # Backlog 244: de zoekbalk van Links vindt de link ook via (de notitie van) een markering, en
+            # een klik op de markering opent de kopie daar.
+            side.get_by_placeholder("Zoeken in links").fill("ruimte")
+            hit = page.locator(".link-row .link-hl-match")
+            expect(hit).to_have_text("Notitie bij een markering: Scheelt veel ruimte")
+            expect(hit.locator("mark.vx-hl-roze")).to_have_text("ruimte")
+            a11y_check(page, "Links > zoeken vindt een markering")
+            shot(page, "10d-zoeken-markering")
+            hit.get_by_role("button", name="Scheelt veel ruimte").click()
+            expect(reader.locator("mark.vx-hl-roze").first).to_be_focused()
+            reader.get_by_role("button", name="Sluiten").click()
+            side.get_by_placeholder("Zoeken in links").fill("")
+
             row.get_by_role("button", name="Leesbaar").click()
             reader.get_by_role("button", name="Kopie verwijderen").click()  # bevestigen gebeurt vanzelf
             expect(reader).to_be_hidden()
             expect(row.get_by_role("button", name="Kopie bewaren")).to_be_visible()
+            # De tekst van de pagina is weg, de markering vindt de link nog; zonder kopie niets om te openen.
             side.get_by_placeholder("Zoeken in links").fill("deduplicatie")
-            expect(page.get_by_text("Geen links gevonden.")).to_be_visible()
+            expect(page.locator(".link-row")).to_have_count(1)
+            expect(hit).to_have_text("Markering: deduplicatie")
+            expect(hit.get_by_role("button")).to_have_count(0)
             side.get_by_placeholder("Zoeken in links").fill("")
             # De markeringen blijven, ook zonder kopie: in de lijst, met de link zelf.
             side.get_by_role("button", name="Markeringen").click()
