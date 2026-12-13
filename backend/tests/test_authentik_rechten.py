@@ -29,6 +29,7 @@ SHORT = re.compile(r"`((?:view|add|change|delete|reset|remove)_[a-z0-9_]+)`")
 # Geeft VaultX zelf aan het bind-account van de LDAP-outpost (op één provider), niet aan zijn token.
 NOT_FOR_THE_TOKEN = {"authentik_providers_ldap.search_full_directory"}
 BASE, RECOVERY, LDAP = "VaultX", "VaultX herstellink", "VaultX LDAP-outpost"
+INVITE = "VaultX uitnodigen"
 # Rechten waarmee het token iemand kan overnemen of zichzelf meer rechten kan geven: nooit in de
 # basisrol, die de groep van het serviceaccount meteen krijgt.
 POWERFUL = {
@@ -116,7 +117,7 @@ def test_blueprint_roles_group_and_serviceaccount() -> None:
     assert bp["version"] == 1
     assert bp["metadata"]["labels"]["blueprints.goauthentik.io/instantiate"] == "false"
     found = roles()
-    assert set(found) == {BASE, RECOVERY, LDAP}
+    assert set(found) == {BASE, RECOVERY, LDAP, INVITE}
     for name, perms in found.items():
         assert perms, name
         assert len(perms) == len(set(perms)), f"dubbel in {name}"
@@ -126,6 +127,16 @@ def test_blueprint_roles_group_and_serviceaccount() -> None:
     assert not POWERFUL & set(found[BASE]), POWERFUL & set(found[BASE])
     assert set(found[RECOVERY]) == {"authentik_core.view_user", "authentik_core.reset_user_password"}
     assert "authentik_core.reset_user_password" not in found[LDAP]
+    # Backlog 261: enkel uitnodigingen; de flow (met een expressiebeleid = code in Authentik) importeert
+    # een beheerder zelf (deploy/authentik/vaultx-uitnodiging.yaml).
+    assert set(found[INVITE]) == {
+        "authentik_flows.view_flow",
+        "authentik_core.view_group",
+        "authentik_stages_invitation.view_invitation",
+        "authentik_stages_invitation.add_invitation",
+        "authentik_stages_invitation.delete_invitation",
+    }
+    assert not {p for p in found[BASE] if p.startswith("authentik_stages_invitation.")}
 
     entries = {e["model"]: e for e in bp["entries"] if e["model"] != "authentik_rbac.role"}
     ids = {e.get("id"): e["identifiers"].get("name") for e in bp["entries"] if e.get("id")}

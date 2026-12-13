@@ -947,6 +947,14 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("ntfy-test", help="Testmelding naar ntfy vanaf deze node (plugin ntfy, docs/ntfy.md)")
     pd = sub.add_parser("plugins-docs", help="Tabel met plugins voor docs/plugins.md (uit app/plugins.py)")
     pd.add_argument("--write", action="store_true", help="docs/plugins.md meteen bijwerken")
+    aib = sub.add_parser(
+        "authentik-invite-blueprint",
+        help="Blueprint met de inschrijvingsflow voor uitnodigingen (plugin uitnodigen)",
+    )
+    aib.add_argument("--lang", choices=("en", "nl"), default="en", help="Taal van het formulier")
+    aib.add_argument(
+        "--write", action="store_true", help="deploy/authentik/vaultx-uitnodiging.yaml bijwerken (Engels)"
+    )
     spp = sub.add_parser(
         "sso-plugin-pins",
         help="SSO-plugins: kloppen de bestanden met de SHA-256 in plugin.json? Toont de hash van elke bundel",
@@ -972,6 +980,19 @@ def main(argv: list[str] | None = None) -> int:
             state = "; ".join(problems) if problems else "in orde"
             print(f"{plugin.key} {plugin.version}: {state}, bundel sha256 {ssop.bundle_sha256(plugin)}")
         return 1 if bad else 0
+
+    if args.command == "authentik-invite-blueprint":
+        from pathlib import Path
+
+        from app.services.authentik_invites import blueprint
+
+        if not args.write:
+            print(blueprint(args.lang), end="")
+            return 0
+        target = Path(__file__).resolve().parents[2] / "deploy" / "authentik" / "vaultx-uitnodiging.yaml"
+        target.write_text(blueprint("en"))
+        print(f"Bijgewerkt: {target}")
+        return 0
 
     if args.command == "plugins-docs":
         from pathlib import Path

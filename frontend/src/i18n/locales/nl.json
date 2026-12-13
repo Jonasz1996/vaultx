@@ -606,5 +606,36 @@
         "archive": "Archief"
       }
     }
+  },
+  "invites": {
+    "title": "Iemand uitnodigen",
+    "intro": "Stuur iemand een eenmalige link van Authentik: die persoon maakt zelf een Authentik-account en zit meteen in de groep {group}, en is hier dus lid na de eerste aanmelding. VaultX toont de link één keer en bewaart of logt hem nooit.",
+    "groupExists": "groep bestaat",
+    "groupMissing": "groep ontbreekt",
+    "noGroup": "De groep {group} bestaat nog niet in Authentik. Maak ze eerst met de kaart voor de Authentik-groep op deze pagina: wie zich inschrijft, komt in die groep.",
+    "blueprint": "Blueprint downloaden",
+    "recheck": "Opnieuw nakijken",
+    "email": "E-mailadres (optioneel)",
+    "name": "Naam (optioneel)",
+    "days": "Geldig",
+    "dayCount": {
+      "one": "{count} dag",
+      "other": "{count} dagen"
+    },
+    "create": "Uitnodiging maken",
+    "made": "Uitnodiging voor {group}",
+    "linkLabel": "Uitnodigingslink",
+    "hide": "Verbergen",
+    "copySelf": "Kopiëren lukte niet vanzelf: de link is geselecteerd, kopieer hem met Ctrl+C (⌘C).",
+    "once": "Werkt één keer, tot {date}. Wie de link heeft, kan een account maken in {group}: geef hem enkel aan die persoon, via een veilig kanaal.",
+    "open": "Open uitnodigingen",
+    "none": "Geen open uitnodigingen.",
+    "who": "Voor",
+    "anyone": "Iedereen met de link",
+    "until": "Geldig tot",
+    "by": "Gemaakt door",
+    "expired": "verlopen",
+    "revoke": "Intrekken",
+    "revokeLabel": "Uitnodiging {name} intrekken"
   }
 }

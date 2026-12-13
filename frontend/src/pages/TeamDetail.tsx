@@ -2,16 +2,18 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { api } from "../api/client";
-import { canManageOrg, canManageTeam, useMe } from "../api/hooks";
+import { canManageOrg, canManageTeam, useMe, usePluginOn } from "../api/hooks";
 import type { Organization, Team } from "../api/types";
 import { EntityForm, type EntityValues } from "../components/EntityForm";
 import { Members } from "../components/Members";
 import { ErrorBox, Loading, Modal, PageHeader } from "../components/ui";
 import { AuthentikGroupCard } from "../components/authentikGroup";
+import { InviteCard } from "../components/authentikInvites";
 
 export function TeamDetailPage() {
   const { orgId = "", teamId = "" } = useParams();
   const { data: me } = useMe();
+  const invitesOn = usePluginOn("uitnodigen");
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [editing, setEditing] = useState(false);
@@ -73,6 +75,7 @@ export function TeamDetailPage() {
       <ErrorBox error={remove.error} />
       <Members basePath={base} roles={["maintainer", "member"]} canManage={manageTeam} title="Teamleden" />
       {canManageOrg(me, orgId) && <AuthentikGroupCard orgId={orgId} teamId={teamId} />}
+      {canManageOrg(me, orgId) && invitesOn && <InviteCard orgId={orgId} teamId={teamId} />}
       <Modal title="Team bewerken" open={editing} onClose={() => setEditing(false)}>
         <EntityForm
           editing

@@ -222,6 +222,11 @@ jobs:
       - name: Rechten van VaultX in Authentik (blueprint deploy/authentik/vaultx-rechten.yaml)
         working-directory: backend
         run: python ../e2e/authentik_rechten_e2e.py --authentik http://localhost:9000 --authentik-token $AK_TOKEN
+      - name: Iemand uitnodigen via Authentik (blueprint deploy/authentik/vaultx-uitnodiging.yaml), inschrijven in de browser
+        working-directory: backend
+        env:
+          VAULTX_DATABASE_URL: postgresql+psycopg://vaultx:vaultx@localhost:5432/vaultx_e2e
+        run: python ../e2e/authentik_invite_e2e.py --authentik http://localhost:9000 --authentik-token $AK_TOKEN
       - name: Logs bij een fout
         if: failure()
         run: |

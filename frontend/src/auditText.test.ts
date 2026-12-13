@@ -246,3 +246,24 @@ describe("describeAudit Links", () => {
     );
   });
 });
+
+describe("describeAudit Authentik-uitnodigingen", () => {
+  it("toont de groep, hoe lang en voor wie, nooit de link", () => {
+    expect(
+      describeAudit(
+        entry("authentik_invite.create", {
+          uitnodiging: "vaultx-acme-ops-a1b2c3",
+          groep: "vaultx:acme/ops",
+          dagen: 7,
+          email: "kim@example.com",
+        }),
+      ),
+    ).toBe("Uitnodiging via Authentik maken: vaultx:acme/ops, 7 dagen geldig, kim@example.com");
+    expect(describeAudit(entry("authentik_invite.create", { groep: "vaultx:acme", dagen: 1 }))).toBe(
+      "Uitnodiging via Authentik maken: vaultx:acme, 1 dag geldig",
+    );
+    expect(describeAudit(entry("authentik_invite.revoke", { uitnodiging: "x", groep: "vaultx:acme/ops" }))).toBe(
+      "Uitnodiging via Authentik intrekken: vaultx:acme/ops",
+    );
+  });
+});

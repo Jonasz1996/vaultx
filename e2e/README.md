@@ -108,6 +108,22 @@ cd backend
 python ../e2e/authentik_rechten_e2e.py --authentik http://localhost:9000 --authentik-token <beheertoken>
 ```
 
+# End-to-end test: iemand uitnodigen via Authentik
+
+`authentik_invite_e2e.py` importeert de blueprint `deploy/authentik/vaultx-uitnodiging.yaml` (de
+inschrijvingsflow) zoals in docs/teams-authentik.md en start VaultX met een serviceaccount dat enkel de
+rechten van de rol "VaultX uitnodigen" heeft. Zonder groep van het team maakt VaultX geen uitnodiging;
+met de groep erbij wel, en het token van de link staat in geen lijst of auditregel. Chromium opent de
+link: e-mail en naam staan al ingevuld, na het inschrijven zit de nieuwe gebruiker in de groep van het
+team en is de uitnodiging weg; dezelfde link een tweede keer weigert Authentik. Daarna een uitnodiging
+intrekken en de blueprint met Nederlandse teksten uit VaultX importeren. Nodig: een database
+(`VAULTX_DATABASE_URL`) en Playwright met Chromium, geen NPM.
+
+```bash
+cd backend
+python ../e2e/authentik_invite_e2e.py --authentik http://localhost:9000 --authentik-token <beheertoken>
+```
+
 # End-to-end test met de officiële Bitwarden CLI
 
 `bitwarden_e2e.py` start zelf een nep-Authentik (OIDC) en de VaultX-backend met

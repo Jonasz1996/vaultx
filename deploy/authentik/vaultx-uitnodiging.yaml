@@ -1,0 +1,198 @@
+# VaultX: inschrijven met een uitnodiging (backlog 261, plugin uitnodigen). Uitleg:
+# docs/teams-authentik.md, "Iemand uitnodigen". Gemaakt met: python -m app.cli authentik-invite-blueprint
+#
+# Importeren als beheerder in Authentik: open /if/admin/#/blueprints/instances > Import > File upload
+# > dit bestand (VaultX biedt het ook aan op de kaart Uitnodigen, met de teksten in jouw taal).
+#
+# Wat dit maakt: de flow "vaultx-uitnodiging" (inschrijven, enkel zonder aangemeld te zijn) met
+# 1. de uitnodigingsstap (zonder geldige uitnodiging stopt de flow),
+# 2. een formulier: gebruikersnaam, naam, e-mail en twee keer het wachtwoord (geen regels voor de
+#    sterkte van het wachtwoord),
+# 3. het account aanmaken, met een expressiebeleid dat de nieuwe gebruiker in de groepen van de
+#    uitnodiging zet ("vaultx_groups" in de vaste gegevens, enkel groepen die al bestaan),
+# 4. aanmelden.
+# De uitnodigingen zelf maakt VaultX (rol "VaultX uitnodigen" in vaultx-rechten.yaml): die rol kan geen
+# flow, stap of beleid maken. Dit bestand maakt ze één keer, met jouw beheerdersaccount.
+#
+# Opnieuw importeren zet de flow en de stappen terug zoals hier beschreven. Getest met Authentik 2026.8.
+version: 1
+metadata:
+  name: VaultX - uitnodigen
+  labels:
+    blueprints.goauthentik.io/instantiate: "false"
+entries:
+  - model: authentik_flows.flow
+    id: flow
+    identifiers:
+      slug: vaultx-uitnodiging
+    attrs:
+      name: VaultX invitation
+      title: Create your account
+      designation: enrollment
+      authentication: require_unauthenticated
+
+  - model: authentik_stages_prompt.prompt
+    id: prompt-username
+    identifiers:
+      name: vaultx-uitnodiging-username
+    attrs:
+      field_key: username
+      label: Username
+      type: username
+      required: true
+      placeholder: Username
+      placeholder_expression: false
+      order: 0
+
+  - model: authentik_stages_prompt.prompt
+    id: prompt-name
+    identifiers:
+      name: vaultx-uitnodiging-name
+    attrs:
+      field_key: name
+      label: Name
+      type: text
+      required: true
+      placeholder: Name
+      placeholder_expression: false
+      order: 1
+
+  - model: authentik_stages_prompt.prompt
+    id: prompt-email
+    identifiers:
+      name: vaultx-uitnodiging-email
+    attrs:
+      field_key: email
+      label: Email
+      type: email
+      required: true
+      placeholder: Email
+      placeholder_expression: false
+      order: 2
+
+  - model: authentik_stages_prompt.prompt
+    id: prompt-password
+    identifiers:
+      name: vaultx-uitnodiging-password
+    attrs:
+      field_key: password
+      label: Password
+      type: password
+      required: true
+      placeholder: Password
+      placeholder_expression: false
+      order: 3
+
+  - model: authentik_stages_prompt.prompt
+    id: prompt-password-repeat
+    identifiers:
+      name: vaultx-uitnodiging-password-repeat
+    attrs:
+      field_key: password_repeat
+      label: Password (repeat)
+      type: password
+      required: true
+      placeholder: Password (repeat)
+      placeholder_expression: false
+      order: 4
+
+  - model: authentik_stages_invitation.invitationstage
+    id: invitation
+    identifiers:
+      name: vaultx-uitnodiging-controle
+    attrs:
+      continue_flow_without_invitation: false
+
+  - model: authentik_stages_prompt.promptstage
+    id: prompt
+    identifiers:
+      name: vaultx-uitnodiging-gegevens
+    attrs:
+      fields:
+        - !KeyOf prompt-username
+        - !KeyOf prompt-name
+        - !KeyOf prompt-email
+        - !KeyOf prompt-password
+        - !KeyOf prompt-password-repeat
+      validation_policies: []
+
+  - model: authentik_stages_user_write.userwritestage
+    id: write
+    identifiers:
+      name: vaultx-uitnodiging-account
+    attrs:
+      user_creation_mode: always_create
+      create_users_as_inactive: false
+      user_type: internal
+      user_path_template: users
+
+  - model: authentik_stages_user_login.userloginstage
+    id: login
+    identifiers:
+      name: vaultx-uitnodiging-aanmelden
+
+  - model: authentik_policies_expression.expressionpolicy
+    id: groups
+    identifiers:
+      name: vaultx-uitnodiging-groepen
+    attrs:
+      expression: |
+        # VaultX (backlog 261): de nieuwe gebruiker in de groepen van de uitnodiging zetten. De
+        # uitnodigingsstap zette de uitnodiging in de context; de stap die het account aanmaakt, voegt de
+        # groepen in "groups" toe. Enkel groepen die al bestaan.
+        from authentik.core.models import Group
+
+        invitation = request.context.get("invitation")
+        names = invitation.fixed_data.get("vaultx_groups", []) if invitation else []
+        if names:
+            groups = list(Group.objects.filter(name__in=[str(n) for n in names]))
+            request.context["flow_plan"].context["groups"] = groups
+        return True
+
+  - model: authentik_flows.flowstagebinding
+    identifiers:
+      target: !KeyOf flow
+      stage: !KeyOf invitation
+      order: 10
+    attrs:
+      evaluate_on_plan: true
+      re_evaluate_policies: false
+
+  - model: authentik_flows.flowstagebinding
+    identifiers:
+      target: !KeyOf flow
+      stage: !KeyOf prompt
+      order: 20
+    attrs:
+      evaluate_on_plan: true
+      re_evaluate_policies: false
+
+  # Het beleid hoort op deze binding en draait pas als de stap aan de beurt is: dan staat de
+  # uitnodiging al in de context.
+  - model: authentik_flows.flowstagebinding
+    id: write-binding
+    identifiers:
+      target: !KeyOf flow
+      stage: !KeyOf write
+      order: 30
+    attrs:
+      evaluate_on_plan: false
+      re_evaluate_policies: true
+
+  - model: authentik_flows.flowstagebinding
+    identifiers:
+      target: !KeyOf flow
+      stage: !KeyOf login
+      order: 100
+    attrs:
+      evaluate_on_plan: true
+      re_evaluate_policies: false
+
+  - model: authentik_policies.policybinding
+    identifiers:
+      policy: !KeyOf groups
+      target: !KeyOf write-binding
+      order: 0
+    attrs:
+      enabled: true
+      timeout: 30

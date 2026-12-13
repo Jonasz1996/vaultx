@@ -606,5 +606,36 @@
         "archive": "Archive"
       }
     }
+  },
+  "invites": {
+    "title": "Invite someone",
+    "intro": "Send someone a one-time link from Authentik: they create their own Authentik account and land straight in the group {group}, so they are a member here after their first sign-in. VaultX shows the link once and never stores or logs it.",
+    "groupExists": "group exists",
+    "groupMissing": "group missing",
+    "noGroup": "The group {group} does not exist in Authentik yet. Create it first with the Authentik group card on this page: whoever signs up lands in that group.",
+    "blueprint": "Download blueprint",
+    "recheck": "Check again",
+    "email": "Email (optional)",
+    "name": "Name (optional)",
+    "days": "Valid for",
+    "dayCount": {
+      "one": "{count} day",
+      "other": "{count} days"
+    },
+    "create": "Create invitation",
+    "made": "Invitation for {group}",
+    "linkLabel": "Invitation link",
+    "hide": "Hide",
+    "copySelf": "Copying did not work automatically: the link is selected, copy it with Ctrl+C (⌘C).",
+    "once": "Works once, until {date}. Whoever has the link can create an account in {group}: give it only to that person, through a safe channel.",
+    "open": "Open invitations",
+    "none": "No open invitations.",
+    "who": "For",
+    "anyone": "Anyone with the link",
+    "until": "Valid until",
+    "by": "Created by",
+    "expired": "expired",
+    "revoke": "Revoke",
+    "revokeLabel": "Revoke invitation {name}"
   }
 }
