@@ -49,10 +49,17 @@ CSRF = {"X-VaultX-CSRF": "1"}
 
 def extension_worker(ctx):
     """De service worker van de extensie. wait_for_event mist hem als hij net vóór het wachten
-    start (race in Playwright), dus kijken we in een lus en openen we desnoods een tab om hem te wekken."""
+    start (race in Playwright), dus kijken we in een lus en openen we desnoods een tab om hem te wekken.
+    Een worker die er al is, heeft zijn script soms nog niet uitgevoerd (13/12: "setSettings is not
+    defined" in CI): we wachten tot de functies van background.js bestaan."""
     for i in range(60):
         if ctx.service_workers:
-            return ctx.service_workers[0]
+            worker = ctx.service_workers[0]
+            for _ in range(40):
+                if worker.evaluate("typeof setSettings === 'function'"):
+                    return worker
+                time.sleep(0.25)
+            raise TimeoutError("background.js van de extensie laadde niet binnen 10 s")
         if i == 10:
             ctx.new_page().goto("about:blank")
         time.sleep(0.5)

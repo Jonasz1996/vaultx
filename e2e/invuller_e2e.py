@@ -20,6 +20,8 @@ machine). Gecontroleerd:
 - de kluis in het popupvenster (zoals de Bitwarden-extensie): zoeken, item bekijken, master
   password opnieuw vragen, login toevoegen voor de open site (en die daarna invullen), bewerken
   met wachtwoordgeschiedenis, bijlage, map, prullenbak, generator, vergrendelen en Engels;
+- "Alles kopiëren" (0.9.6): gebruikersnaam, wachtwoord en verificatiecode na elkaar plakken in een
+  gewone pagina (elke plak zet het volgende klaar), daarna een leeg klembord;
 - en verder zoals de Bitwarden-extensie: een zelf getypte login opslaan (badge "+", kaart op Tab,
   en na de login de vraag "Opslaan in VaultX?" in de pagina: Opslaan, Niet nu, Nooit voor deze
   site; geen vraag na een mislukte login; ook in een app zonder nieuwe pagina) en daarna invullen,
@@ -205,6 +207,13 @@ class Sites:
                     return self.page("Afrekenen", CHECKOUT.format(frame=sites.url("payframe")))
                 if site == "payframe" and path == "/":
                     return self.page("Betalen", PAYFRAME)
+                if site == "plakken" and path == "/":
+                    # Gewone velden, geen login: hier vult de extensie niets in ("Alles kopiëren").
+                    return self.page(
+                        "Plakken",
+                        "<label>Veld 1<input id=v1></label><label>Veld 2<input id=v2></label>"
+                        "<label>Veld 3<textarea id=v3></textarea></label>",
+                    )
                 if site in PASSKEY_SITES and path == "/":
                     return self.page(f"Passkey op {site}", PASSKEY_PAGE)
                 if site in PASSKEY_SITES and path == "/options":
@@ -549,7 +558,35 @@ def vault_steps(ctx, sites: Sites, api: str, account, headers: dict, open_popup,
     search.fill("mfa")
     popup.get_by_role("button", name="Met MFA").click()
     expect(popup.locator(".mono.big")).to_have_text(re.compile(r"^\d{3} \d{3}$"), timeout=5000)
+    expect(popup.get_by_role("button", name="Alles kopiëren")).to_be_visible()
     popup.get_by_role("button", name="Terug").click()
+
+    step("Alles kopiëren (0.9.6): gebruikersnaam, wachtwoord en code na elkaar plakken, daarna is het klembord leeg")
+    ctx.grant_permissions(["clipboard-read", "clipboard-write"], origin=sites.url("plakken").rstrip("/"))
+    row = popup.locator(".item-row", has=popup.get_by_role("button", name="Met MFA"))
+    expect(row.get_by_role("button", name="Verificatiecode kopiëren")).to_be_visible()
+    row.get_by_role("button", name="Alles kopiëren").click()
+    expect(popup.locator("#toast")).to_have_text(
+        "Plak 3× na elkaar in de pagina: gebruikersnaam, wachtwoord, verificatiecode"
+    )
+    page = visit(sites.url("plakken"))
+    page.wait_for_load_state("networkidle")  # het content script komt pas rond onload (document_idle)
+    toast = page.locator("vaultx-invuller[role=status]")
+    for n in (1, 2, 3):
+        page.get_by_label(f"Veld {n}").click()
+        page.keyboard.press("Control+V")
+        if n < 3:
+            what = ("wachtwoord", "verificatiecode")[n - 1]
+            expect(toast).to_have_attribute("aria-label", f"VaultX: {what} klaar om te plakken ({n + 1}/3)")
+            page.wait_for_timeout(400)  # een tweede plak binnen 300 ms telt niet (toets ingedrukt)
+    expect(toast).to_have_attribute("aria-label", "VaultX: alles geplakt, klembord leeggemaakt")
+    assert page.get_by_label("Veld 1").input_value() == "mfa-user"
+    assert page.get_by_label("Veld 2").input_value() == GOOD["mfa"]
+    code = page.get_by_label("Veld 3").input_value()
+    assert re.fullmatch(r"\d{6}", code) and totp.verify(TOTP_SECRET, code, None) is not None, code
+    assert page.evaluate("navigator.clipboard.readText()") == ""
+    shot(page, "09b-alles-kopieren")
+    page.close()
 
     step("Item met 'master password opnieuw vragen': eerst het master password (fout, dan juist)")
     search.fill("opnieuw")

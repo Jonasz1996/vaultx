@@ -263,6 +263,67 @@ Bitwarden-apps synchroniseren daarna gewoon (items die je na de dump maakte, zij
 5. **Start de nodes één voor één** en kijk na met `vx doctor` en `/health/ready`. Een dump van een
    oudere versie migreert vanzelf verder bij de start.
 
+## Rechtstreeks op de VIP: https, HSTS en headers (security-bundel 13/12)
+
+NPM praat met de VIP over `http://<VIP>:80` en zet zelf TLS, HSTS en de headers voor de
+publieke naam. Wie de VIP **rechtstreeks** opent (het LAN-IP, bv. voor noodtoegang op
+`https://<VIP>/login?lokaal=1`), krijgt die van de nginx-template van ClusterForge. Sinds de
+security-bundel van 13/12 hoort daar hetzelfde in als in `deploy/debian/nginx-vaultx.conf`:
+
+```nginx
+# Op http-niveau, naast de map $vaultx_proto:
+map $scheme $vaultx_hsts {
+    https   "max-age=31536000";
+    default "";
+}
+map "$scheme $http_x_forwarded_proto$http_x_forwarded_for $request_method $request_uri" $vaultx_http_page {
+    default 0;
+    "~^http  (?:GET|HEAD) /(?!(?:api|identity|health|icons|notifications)(?:[/?]|$))" 1;
+}
+
+# In het server-blok van poort 80 (en 443, als dat hetzelfde blok is):
+if ($vaultx_http_page) {
+    return 301 https://$host$request_uri;
+}
+add_header Strict-Transport-Security $vaultx_hsts always;
+
+# In location / en in location /assets/, naast de add_header-regels die er al staan (een location
+# met een eigen add_header erft die van de server niet):
+add_header Strict-Transport-Security $vaultx_hsts always;
+# Enkel in location /:
+charset utf-8;
+add_header Permissions-Policy "accelerometer=(), camera=(), display-capture=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), usb=()" always;
+```
+
+- **Doorsturen naar https** gebeurt enkel voor een pagina van de webapp die rechtstreeks over
+  http opent (geen `X-Forwarded-Proto` of `-For`; NPM stuurt die altijd), met GET of HEAD. De API,
+  `/identity`, `/health`, `/icons` en `/notifications` sturen nooit door. Gebruikt de
+  healthcheck van keepalived of ClusterForge `/` in plaats van `/health/ready`, dan krijgt hij
+  nu een 301: zet hem op `/health/ready`.
+- **HSTS** komt enkel over https op de node zelf. Via NPM zet NPM ze (tab SSL, *HSTS Enabled*),
+  anders krijgt de browser er twee. Een browser negeert HSTS op een IP-adres en over een
+  zelfondertekend certificaat, dus noodtoegang via het IP blijft werken.
+- **security.txt** (`/.well-known/security.txt`) zit in de build (`frontend/dist`), dus `location /`
+  levert het al. Blokkeer `/.well-known/` niet (bv. met een `location ~ /\.` die alles met een punt
+  weigert).
+- **Het zelfondertekende certificaat** op 443 is voor noodtoegang. NPM gebruikt poort 80. Beperk
+  je de poorten op de VIP, laat dan 80 toe voor NPM en de healthchecks, en 443 voor NPM en je
+  beheer-LAN; anders werkt `https://<VIP>/login?lokaal=1` niet meer als NPM of Authentik plat ligt.
+  Kijk eerst in de access-log van nginx op de nodes wie de VIP nog rechtstreeks gebruikt (bv. een
+  dashboard op `/api/v1/stats` of Uptime Kuma).
+- **PostgreSQL-config** (`/etc/postgresql/*/main/*.conf`) op `640`: VaultX leest die bestanden
+  niet (de app verbindt via `VAULTX_DATABASE_URL`, de back-up draait `pg_dump` als `postgres`).
+  `/etc/vaultx/vaultx.env` hoort `640 root:vaultx` te zijn (zie [debian-ct.md](debian-ct.md)).
+
+Controleren, vanaf een pc op het LAN:
+
+```bash
+curl -sI 'http://<VIP>/login?lokaal=1' | grep -i '^location'          # https://<VIP>/login?lokaal=1
+curl -skI https://<VIP>/ | grep -i 'strict-transport\|permissions-policy'
+curl -sk https://<VIP>/.well-known/security.txt                          # Contact: https://github.com/...
+curl -s -o /dev/null -w '%{http_code}\n' http://<VIP>/health/ready      # 200, geen 301
+```
+
 ## Wanneer wat
 
 | Je ziet | Betekent | Doe |

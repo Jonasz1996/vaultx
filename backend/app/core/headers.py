@@ -4,16 +4,27 @@
   in de cache van de browser of van een proxy. Een route die zelf een ``Cache-Control`` zet
   (websitepictogrammen, bestanden van notities die nooit wijzigen), houdt die.
 - ``X-Content-Type-Options: nosniff``: de browser raadt geen ander type dan het opgegeven.
+- ``Permissions-Policy`` (security-bundel 13/12): camera, microfoon, locatie, betalen, USB en de
+  andere krachtige functies die VaultX nooit gebruikt, staan uit, ook voor wat VaultX zelf als
+  pagina toont (bv. een pdf of de viewer van media-sync).
 
 De statische frontend komt van nginx (``deploy/debian/nginx-vaultx.conf``) en heeft daar zijn
-eigen headers.
+eigen headers, met dezelfde ``PERMISSIONS_POLICY`` (tests/test_security_headers.py houdt ze gelijk).
 """
 
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+# Enkel functies die elke Chromium-browser kent: een onbekende naam geeft een fout in de console.
+# WebAuthn (passkeys), het klembord en volledig scherm blijven op hun standaard ('self').
+PERMISSIONS_POLICY = (
+    "accelerometer=(), camera=(), display-capture=(), geolocation=(), gyroscope=(), magnetometer=(), "
+    "microphone=(), midi=(), payment=(), usb=()"
+)
+
 DEFAULTS: tuple[tuple[bytes, bytes], ...] = (
     (b"cache-control", b"no-store"),
     (b"x-content-type-options", b"nosniff"),
+    (b"permissions-policy", PERMISSIONS_POLICY.encode()),
 )
 
 

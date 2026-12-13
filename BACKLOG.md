@@ -16,6 +16,10 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 
 ## Ronde 25 (13/12, zelf opgesteld na ronde 24: cluster, Links, kluis-import, Authentik en NPM, Notities)
 
+Tussendoor (bugfix, vraag van Jonas 13/12): [x] (#401) **Security-bundel 13/12** uit een lichte pentest op de VIP en
+het hardeningrapport van ClusterForge: rechtstreeks over http naar https, HSTS over https op de node, `Permissions-Policy`
+en `/.well-known/security.txt`. De nginx-template van ClusterForge krijgt dezelfde regels (docs/clusterforge.md).
+
 254. [x] (#398) **Systeemstatus: de klok van elke node** (cluster): elke node meet bij zijn melding om de 5 minuten hoeveel
      zijn klok afwijkt van die van de database. Vanaf 5 seconden zeggen `doctor` (*klok*), *Systeemstatus* en het
      dashboard welke node en wat dat breekt (codes van tweestapsverificatie, aanmeldingen van de Bitwarden-apps), met
@@ -25,9 +29,14 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 256. [x] (#400) **Kluis: importeren uit je browser en andere wachtwoordmanagers** (Bitwarden): de CSV van Edge, Chrome, Firefox
      en Safari, en de CSV van Bitwarden, KeePassXC, 1Password en LastPass. Alles in de browser, met een voorbeeld vooraf;
      wat al in je kluis staat (zelfde site, gebruikersnaam en wachtwoord) slaat VaultX over.
-257. [ ] **Notities: ongebruikte bijlagen opruimen** (Obsidian): onder *Bijlagen* een filter *Niet gebruikt* met de bijlagen
-     waar geen enkele notitie naar verwijst (ook niet vanuit Canvas, Excalidraw of de frontmatter), met de grootte en
-     *Verwijderen*. Alles in de browser; de server ziet geen namen.
+
+Tussendoor (vraag van Jonas 13/12): [x] (#402) **VaultX Invuller 0.9.6: verificatiecode kopiëren en *Alles kopiëren***:
+een derde knop voor de verificatiecode in de lijst, en een vierde die gebruikersnaam, wachtwoord en code na elkaar op
+het klembord zet (elke plak in een pagina zet het volgende klaar; daarna, of na een minuut, leeg).
+
+257. [x] (#403) **Notities: ongebruikte bijlagen opruimen** (Obsidian): onder *Bijlagen* **Opruimen…** met de bijlagen
+     waar geen enkele notitie naar verwijst (ook niet vanuit Canvas, Excalidraw of de frontmatter), met de grootte,
+     aanvinken en *Verwijderen*. Alles in de browser; de server ziet geen namen.
 258. [x] (#404) **Links: leeslijst** (zoals Pocket en Wallabag): een link op *Later lezen* zetten, een weergave *Leeslijst*
      met wat je nog niet las, en *Gelezen* (ook vanzelf als je de leesbare kopie tot het einde leest). Nieuwe plugin.
 259. [ ] **NPM: onderhoudspagina voor een host**: *Onderhoud* zet een host tijdelijk op een eenvoudige pagina (503 met
