@@ -4,7 +4,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { ErrorBox } from "../components/ui";
 import { fingerprintPhrase, ownPublicKey, type UserKey } from "./crypto";
-import { EFF_WORDS } from "./effWords";
+import { loadEffWords } from "./wordList";
 
 export interface KeyHolder {
   user_id: string;
@@ -22,7 +22,8 @@ export function usePhrases(people: KeyHolder[]) {
     queryKey: ["webvault", "fingerprint", "others", people.map(phraseKey)],
     queryFn: async () => {
       const out: Record<string, string> = {};
-      for (const p of people) out[phraseKey(p)] = await fingerprintPhrase(p.user_id, p.public_key, EFF_WORDS);
+      const words = await loadEffWords();
+      for (const p of people) out[phraseKey(p)] = await fingerprintPhrase(p.user_id, p.public_key, words);
       return out;
     },
     staleTime: Infinity,
@@ -35,7 +36,8 @@ export function useOwnPhrase(userId: string | null | undefined, privateKey: stri
   return useQuery({
     queryKey: ["webvault", "fingerprint", "own", userId, privateKey],
     enabled: !!userId && !!privateKey,
-    queryFn: async () => fingerprintPhrase(userId!, await ownPublicKey(privateKey!, userKey), EFF_WORDS),
+    queryFn: async () =>
+      fingerprintPhrase(userId!, await ownPublicKey(privateKey!, userKey), await loadEffWords()),
     staleTime: Infinity,
   });
 }

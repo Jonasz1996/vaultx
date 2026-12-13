@@ -61,7 +61,6 @@ import {
   type Unsecured,
 } from "../vault/health";
 import { itemForApp } from "../vault/appCoverage";
-import { AppsDialog } from "../vault/appsDialog";
 import { useSavedLeaks } from "../vault/healthBadges";
 import { ROTATE_KINDS, guessKind, rotateBody, withNewPassword, type RotateKind, type RotateOut } from "../vault/rotate";
 import { api } from "../api/client";
@@ -71,8 +70,6 @@ import { TwoFactorRequired, useWebVault, type TwoFactorAnswer } from "../vault/w
 import { getAssertion, webAuthnSupported } from "../webauthn";
 import { EmergencyBanner, EmergencyDialog } from "../vault/emergency";
 import { LoginRequestsBanner } from "../vault/loginRequests";
-import { SendsDialog } from "../vault/sendsDialog";
-import { ShareItemDialog } from "../vault/shareItemDialog";
 import { SshKeyEditor, SshLinks, isSshLinkField } from "../vault/sshItem";
 import { SHORTCUT_HELP, isTyping, shortcutFor, step } from "../vault/shortcuts";
 import { ItemSwitcher } from "../vault/itemSwitcher";
@@ -80,13 +77,19 @@ import { RECENT_AFTER_MS, recentItems } from "../vault/quickOpen";
 import { PendingMembersBanner, SharedVaultsDialog } from "../vault/sharedVaults";
 import { useMe, usePluginOn } from "../api/hooks";
 import { useCopy } from "../vault/clipboard";
-import { GeneratorHistoryDialog } from "../vault/generatorHistoryDialog";
 import { addToHistory } from "../vault/generatorHistory";
 import { prettyCode, useLiveCodes, type LiveCode } from "../vault/liveCodes";
 import { VirtualList, type VirtualListHandle } from "../vault/virtualList";
 
 // Exporteren met bijlagen en importeren (backlog 207): apart geladen, enkel als je het opent.
 const TransferDialog = lazy(() => import("../vault/transferDialog"));
+// Vensters die je zelden opent, laden pas dan (backlog 267): Mijn kluis blijft klein.
+const SendsDialog = lazy(() => import("../vault/sendsDialog").then((m) => ({ default: m.SendsDialog })));
+const ShareItemDialog = lazy(() => import("../vault/shareItemDialog").then((m) => ({ default: m.ShareItemDialog })));
+const AppsDialog = lazy(() => import("../vault/appsDialog").then((m) => ({ default: m.AppsDialog })));
+const GeneratorHistoryDialog = lazy(() =>
+  import("../vault/generatorHistoryDialog").then((m) => ({ default: m.GeneratorHistoryDialog })),
+);
 
 export function WebVault({ status }: { status: VaultStatus }) {
   const { key } = useWebVault();
@@ -1085,7 +1088,11 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
         )}
       </section>
 
-      {historyOpen && <GeneratorHistoryDialog onClose={() => setHistoryOpen(false)} />}
+      {historyOpen && (
+        <Suspense fallback={null}>
+          <GeneratorHistoryDialog onClose={() => setHistoryOpen(false)} />
+        </Suspense>
+      )}
       {transfer && (
         <Suspense fallback={null}>
           <TransferDialog
@@ -1116,24 +1123,30 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
         onClose={() => setSwitcherOpen(false)}
         onClosed={focusOpened}
       />
-      {sendsOpen && <SendsDialog userKey={userKey} onClose={() => setSendsOpen(false)} />}
+      {sendsOpen && (
+        <Suspense fallback={null}>
+          <SendsDialog userKey={userKey} onClose={() => setSendsOpen(false)} />
+        </Suspense>
+      )}
       {appsOpen && (
-        <AppsDialog
-          items={items}
-          health={healthOn ? health : undefined}
-          leaks={healthOn ? pwned : null}
-          onClose={() => setAppsOpen(false)}
-          onCreate={(app) => {
-            setAppsOpen(false);
-            setEditing(itemForApp(app));
-          }}
-          onOpen={(item) => {
-            setAppsOpen(false);
-            setFilter({ kind: "all" });
-            setSearch("");
-            setSelectedId(item.id);
-          }}
-        />
+        <Suspense fallback={null}>
+          <AppsDialog
+            items={items}
+            health={healthOn ? health : undefined}
+            leaks={healthOn ? pwned : null}
+            onClose={() => setAppsOpen(false)}
+            onCreate={(app) => {
+              setAppsOpen(false);
+              setEditing(itemForApp(app));
+            }}
+            onOpen={(item) => {
+              setAppsOpen(false);
+              setFilter({ kind: "all" });
+              setSearch("");
+              setSelectedId(item.id);
+            }}
+          />
+        </Suspense>
       )}
       {emergencyOpen && (
         <EmergencyDialog userKey={userKey} privateKey={sync.data.privateKey} onClose={() => setEmergencyOpen(false)} />
@@ -1955,7 +1968,11 @@ function ItemDetail({
       <ErrorBox error={act.error} />
       {rotating && <RotateDialog item={item} userKey={userKey} onClose={() => setRotating(false)} />}
       {sharing && <ShareDialog items={[item]} orgs={shareTargets} userKey={userKey} onClose={() => setSharing(false)} />}
-      {linking && <ShareItemDialog item={item} userKey={userKey} onClose={() => setLinking(false)} />}
+      {linking && (
+        <Suspense fallback={null}>
+          <ShareItemDialog item={item} userKey={userKey} onClose={() => setLinking(false)} />
+        </Suspense>
+      )}
 
       {!unlocked ? (
         <Reprompt verify={verifyMasterPassword} onOk={() => setUnlocked(true)} />
@@ -2576,8 +2593,19 @@ function PasswordInput({ value, onChange }: { value: string; onChange: (v: strin
   };
   // Annuleren of opslaan binnen die seconde: het laatste wachtwoord telt toch.
   useEffect(() => settle, []); // eslint-disable-line react-hooks/exhaustive-deps -- enkel bij het sluiten; settle leest alleen refs
-  const generate = (c = choice, viaSettings = false) => {
-    const secret = generateSecret(c);
+  const [genError, setGenError] = useState<Error | null>(null);
+  const generate = async (c = choice, viaSettings = false) => {
+    let secret: string;
+    try {
+      // Een wachtwoord komt meteen, in dezelfde klik; een wachtzin wacht de eerste keer op de woordenlijst
+      // (die laadt pas dan, backlog 267).
+      const out = generateSecret(c);
+      secret = typeof out === "string" ? out : await out;
+    } catch {
+      setGenError(new Error("De woordenlijst voor een wachtzin laadde niet. Probeer het opnieuw."));
+      return;
+    }
+    setGenError(null);
     onChange(secret);
     setShown(true);
     if (pending.current) window.clearTimeout(pending.current.timer);
@@ -2588,7 +2616,7 @@ function PasswordInput({ value, onChange }: { value: string; onChange: (v: strin
   const update = (next: GeneratorChoice) => {
     setChoice(next);
     saveChoice(next);
-    generate(next, true);
+    void generate(next, true);
   };
   const setPw = (patch: Partial<GeneratorOptions>) => update({ ...choice, password: { ...choice.password, ...patch } });
   const setPp = (patch: Partial<PassphraseOptions>) =>
@@ -2610,7 +2638,7 @@ function PasswordInput({ value, onChange }: { value: string; onChange: (v: strin
         <button type="button" className="btn btn-ghost" onClick={() => setShown(!shown)}>
           {shown ? "Verbergen" : "Tonen"}
         </button>
-        <button type="button" className="btn" onClick={() => generate()}>
+        <button type="button" className="btn" onClick={() => void generate()}>
           Genereren
         </button>
         <button
@@ -2702,15 +2730,18 @@ function PasswordInput({ value, onChange }: { value: string; onChange: (v: strin
           </button>
         </div>
       )}
+      <ErrorBox error={genError} />
       {historyOpen && (
-        <GeneratorHistoryDialog
-          onClose={() => setHistoryOpen(false)}
-          onUse={(secret) => {
-            onChange(secret);
-            setShown(true);
-            setHistoryOpen(false);
-          }}
-        />
+        <Suspense fallback={null}>
+          <GeneratorHistoryDialog
+            onClose={() => setHistoryOpen(false)}
+            onUse={(secret) => {
+              onChange(secret);
+              setShown(true);
+              setHistoryOpen(false);
+            }}
+          />
+        </Suspense>
       )}
     </div>
   );

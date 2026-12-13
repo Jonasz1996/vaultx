@@ -20,7 +20,9 @@ const MAP = join(ROOT, "node_modules/.cache/vaultx/chunks.json");
 export const BUDGET = { initial: 145, locale: 30 };
 export const PAGES = [
   ["src/pages/Notes.tsx", "Notities", 95],
-  ["src/pages/Vault.tsx", "Mijn kluis", 100],
+  // Mijn kluis: 95.7 KiB tot backlog 267 de EFF-woordenlijst, de QR-code en zelden gebruikte vensters apart
+  // liet laden (56.9 KiB).
+  ["src/pages/Vault.tsx", "Mijn kluis", 75],
   ["src/pages/Configs.tsx", "Configs-kluis", 40],
   // Links: 34 KiB tot backlog 255 de vensters en de leesbare kopie (met DOMPurify) apart liet laden.
   ["src/pages/Links.tsx", "Links", 25],

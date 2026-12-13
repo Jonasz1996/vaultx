@@ -9,10 +9,15 @@ import {
   passphraseBits,
   saveChoice,
 } from "./generate";
+import { EFF_WORD_COUNT, loadEffWords } from "./wordList";
 
 describe("wachtzin", () => {
-  it("de volledige EFF-lijst, zonder dubbels", () => {
+  it("de volledige EFF-lijst, zonder dubbels", async () => {
     expect(EFF_WORDS).toHaveLength(7776);
+    expect(EFF_WORD_COUNT).toBe(EFF_WORDS.length);
+    // Laadt pas als ze nodig is (backlog 267), en daarna is het dezelfde lijst.
+    expect(await loadEffWords()).toBe(EFF_WORDS);
+    expect(loadEffWords()).toBe(loadEffWords());
     expect(new Set(EFF_WORDS).size).toBe(7776);
     expect(EFF_WORDS[0]).toBe("abacus");
     expect(EFF_WORDS[7775]).toBe("zoom");
@@ -20,7 +25,7 @@ describe("wachtzin", () => {
 
   it("woorden uit de lijst met scheidingsteken, hoofdletter en één cijfer", () => {
     // Niet "-": de EFF-lijst heeft vier woorden met een koppelteken (felt-tip, t-shirt, yo-yo, drop-down).
-    const p = generatePassphrase({ words: 5, separator: "_", capitalize: true, number: true });
+    const p = generatePassphrase({ words: 5, separator: "_", capitalize: true, number: true }, EFF_WORDS);
     const parts = p.split("_");
     expect(parts).toHaveLength(5);
     expect(parts.every((w) => /^[A-Z]/.test(w))).toBe(true);
@@ -29,7 +34,7 @@ describe("wachtzin", () => {
   });
 
   it("zonder opties: enkel kleine letters, minimum 3 woorden", () => {
-    const p = generatePassphrase({ words: 1, separator: " ", capitalize: false, number: false });
+    const p = generatePassphrase({ words: 1, separator: " ", capitalize: false, number: false }, EFF_WORDS);
     expect(p.split(" ")).toHaveLength(3);
     expect(p).toMatch(/^[a-z -]+$/);
   });
@@ -43,9 +48,12 @@ describe("wachtzin", () => {
 describe("keuze onthouden", () => {
   beforeEach(() => localStorage.clear());
 
-  it("standaard een wachtwoord", () => {
+  it("standaard een wachtwoord, meteen; een wachtzin na de woordenlijst", async () => {
     expect(loadChoice()).toEqual(CHOICE_DEFAULTS);
     expect(generateSecret(CHOICE_DEFAULTS)).toHaveLength(20);
+    const phrase = generateSecret({ ...CHOICE_DEFAULTS, kind: "passphrase" });
+    expect(phrase).toBeInstanceOf(Promise);
+    expect((await phrase).split("-").length).toBeGreaterThanOrEqual(5);
   });
 
   it("de laatste keuze blijft, rommel in de opslag niet", () => {

@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import qrcode from "qrcode-generator";
 import { Suspense, lazy, useEffect, useState, type FormEvent } from "react";
 import { NavLink } from "react-router";
 import { api } from "../api/client";
@@ -11,6 +10,7 @@ import { usePluginOn } from "../api/hooks";
 import { FillInsightCard } from "../components/fillInsights";
 import { LogoutEverywhereCard } from "../components/logoutEverywhere";
 import { VaultNotices } from "../components/vaultNotices";
+import { QrCode } from "../components/QrCode";
 import { GettingStarted } from "../components/gettingStarted";
 import { SshAgentCard } from "../vault/sshAgentCard";
 import { LockTimeoutCard } from "../vault/lockTimeoutCard";
@@ -483,13 +483,6 @@ function unlockParams(s: VaultStatus) {
   };
 }
 
-function qrDataUrl(text: string): string {
-  const qr = qrcode(0, "M");
-  qr.addData(text);
-  qr.make();
-  return qr.createDataURL(5, 2);
-}
-
 /** Bewijs dat je je tweede stap hebt, voor je er iets aan weghaalt: een gekoppelde sleutel,
  * een code uit de app of de herstelcode. */
 type Proof = { code?: string; security_key?: Record<string, unknown> };
@@ -825,7 +818,7 @@ function Authenticator({
             Scan deze code met je authenticator-app (Aegis, 2FAS, Google Authenticator, Bitwarden Authenticator, ...)
             en vul de code in die de app toont.
           </p>
-          <img className="qr" src={qrDataUrl(setup.otpauth_uri)} alt="QR-code voor je authenticator-app" />
+          <QrCode className="qr" text={setup.otpauth_uri} alt="QR-code voor je authenticator-app" />
           <p className="small">
             Kan je niet scannen? Sleutel: <code className="mono">{setup.secret}</code>
           </p>

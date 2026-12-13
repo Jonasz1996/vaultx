@@ -320,8 +320,11 @@ def main() -> None:
             # Wachtzin uit de EFF-lijst, daarna terug naar een wachtwoord (de keuze blijft bewaard).
             page.get_by_role("button", name="Instellingen van de generator").click()
             page.get_by_label("Soort").select_option("passphrase")
+            # De woordenlijst laadt pas bij de eerste wachtzin (backlog 267): wachten op de nieuwe waarde.
+            expect(page.get_by_label("Wachtwoord", exact=True)).to_have_value(
+                re.compile(r"^([A-Z][a-z-]+\d?-){4}[A-Z][a-z-]+\d?$")
+            )
             phrase = page.get_by_label("Wachtwoord", exact=True).input_value()
-            assert re.fullmatch(r"([A-Z][a-z-]+\d?-){4}[A-Z][a-z-]+\d?", phrase), phrase
             page.get_by_label("Soort").select_option("password")
             new_pw = page.get_by_label("Wachtwoord", exact=True).input_value()
             assert len(new_pw) == 20, new_pw
