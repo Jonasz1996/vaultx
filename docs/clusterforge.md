@@ -207,7 +207,9 @@ manieren, kies er één:
 
   De migratie van de vorige versie vind je in [CHANGELOG.md](../CHANGELOG.md) (bv. `0034`). Zet
   daarna in ClusterForge de vorige commit en pas toe. Downgrades verwijderen de tabellen en
-  kolommen van de nieuwe functies (bv. noodtoegang), met hun inhoud.
+  kolommen van de nieuwe functies (bv. noodtoegang), met hun inhoud. CI draait de laatste tien
+  migraties terug en weer op met een rij in elke tabel (`tests/test_migration_rollback.py`): de rest
+  van je data blijft, en opnieuw bijwerken na zo'n downgrade lukt.
 - **Dump van vlak voor de update terugzetten** (alles na die dump is weg): zie hieronder, met de
   dump uit stap 4 van *Updaten*, en zet de vorige commit in ClusterForge.
 
