@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { api } from "../api/client";
 import { canManageOrg, useMe } from "../api/hooks";
@@ -14,9 +14,12 @@ import type {
 import { AuthLabel, ConnectionForm, type ConnectionValues, HostLink, Warnings } from "../components/catalog";
 import { NetworkChangeCard } from "../components/networkChange";
 import { AccessDialog } from "../components/npmAccess";
+import { BulkProtectionDialog } from "../components/npmBulkProtection";
+import { canProtect } from "../components/npmBulkModel";
 import { ChangeJournal, ProtectionDialog } from "../components/npmProtection";
 import { PublishDialog, UnpublishDialog } from "../components/publish";
 import { Badge, Card, Empty, ErrorBox, Loading, Modal, PageHeader } from "../components/ui";
+import { moveFocus } from "../focus";
 import { formatDate, relative } from "../format";
 import { useT } from "../i18n";
 import { SyncStatus, syncSummary } from "./NpmConnections";
@@ -31,6 +34,19 @@ export function NpmConnectionDetailPage() {
   const [summary, setSummary] = useState<string | null>(null);
   const [protecting, setProtecting] = useState<{ host: DiscoveredHost; action: ProtectionAction } | null>(null);
   const [changingAccess, setChangingAccess] = useState<DiscoveredHost | null>(null);
+  // Meerdere hosts tegelijk beschermen (backlog 251): de aangevinkte hosts, en de momentopname voor het venster.
+  const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set());
+  const [bulk, setBulk] = useState<DiscoveredHost[] | null>(null);
+  const pickAll = useRef<HTMLInputElement | null>(null);
+  const bulkOpen = useRef(false);
+  // Na het venster: de focus terug bij de vinkjes (het venster verdwijnt, de browser liet ze op <body>).
+  useEffect(() => {
+    if (bulk) bulkOpen.current = true;
+    else if (bulkOpen.current) {
+      bulkOpen.current = false;
+      moveFocus(pickAll.current);
+    }
+  }, [bulk]);
   const t = useT();
   const [publishing, setPublishing] = useState(false);
   const [unpublishing, setUnpublishing] = useState<DiscoveredHost | null>(null);
@@ -86,6 +102,18 @@ export function NpmConnectionDetailPage() {
   const all = hosts.data ?? [];
   const removedCount = all.filter((h) => h.removed_at).length;
   const shown = showRemoved ? all : all.filter((h) => !h.removed_at);
+  const selectable = manage && c.write_enabled ? shown.filter(canProtect) : [];
+  const pickedHosts = selectable.filter((h) => picked.has(h.id));
+  const allPicked = selectable.length > 0 && pickedHosts.length === selectable.length;
+  const pick = (ids: string[], on: boolean) =>
+    setPicked((now) => {
+      const next = new Set(now);
+      for (const id of ids) {
+        if (on) next.add(id);
+        else next.delete(id);
+      }
+      return next;
+    });
   return (
     <>
       <PageHeader
@@ -199,133 +227,187 @@ export function NpmConnectionDetailPage() {
         ) : !shown.length ? (
           <Empty>{c.last_sync_status ? "Geen proxy hosts gevonden." : "Nog niet gesynchroniseerd."}</Empty>
         ) : (
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Host</th>
-                  <th>Doel</th>
-                  <th>Gedetecteerd</th>
-                  <th>Waarschuwingen</th>
-                  <th>Catalogus</th>
-                </tr>
-              </thead>
-              <tbody>
-                {shown.map((h) => (
-                  <tr key={h.id} className={h.removed_at || h.ignored ? "dim" : undefined}>
-                    <td>
-                      <div className="stack">
-                        {h.domain_names.map((d) => (
-                          <HostLink key={d} domain={d} ssl={h.ssl} />
-                        ))}
-                      </div>
-                      <div className="row wrap small">
-                        <span className="muted">#{h.npm_id}</span>
-                        {h.removed_at && <Badge>verdwenen {relative(h.removed_at)}</Badge>}
-                        {!h.enabled && <Badge tone="bad">uitgeschakeld</Badge>}
-                        {!h.nginx_online && <Badge tone="bad">nginx-fout</Badge>}
-                        {h.ssl ? <Badge tone="good">TLS</Badge> : <Badge tone="warn">geen TLS</Badge>}
-                      </div>
-                    </td>
-                    <td className="mono small">
-                      {h.forward_scheme}://{h.forward_host}:{h.forward_port}
-                    </td>
-                    <td>
-                      <AuthLabel method={h.detected_auth} />
-                      {h.vaultx_managed && (
-                        <Badge tone="info" title="Authentik-config gezet door VaultX">
-                          door VaultX
-                        </Badge>
+          <>
+            {selectable.length > 0 && (
+              <div className="wv-bulk npm-bulk" role="region" aria-label={t("npm.bulk.region")}>
+                <span role="status">
+                  {pickedHosts.length ? t("npm.bulk.picked", { count: pickedHosts.length }) : t("npm.bulk.none")}
+                </span>
+                <button
+                  className="btn btn-primary"
+                  disabled={pickedHosts.length === 0}
+                  onClick={() => setBulk(pickedHosts)}
+                >
+                  {t("npm.bulk.protect")}
+                </button>
+                {pickedHosts.length > 0 && (
+                  <button
+                    className="btn btn-ghost"
+                    onClick={() => {
+                      // Deze knop verdwijnt: de focus naar "alles aanvinken" (backlog 230).
+                      pickAll.current?.focus();
+                      setPicked(new Set());
+                    }}
+                  >
+                    {t("npm.bulk.clear")}
+                  </button>
+                )}
+              </div>
+            )}
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    {selectable.length > 0 && (
+                      <th className="pick">
+                        <input
+                          type="checkbox"
+                          checked={allPicked}
+                          ref={(el) => {
+                            pickAll.current = el;
+                            if (el) el.indeterminate = pickedHosts.length > 0 && !allPicked;
+                          }}
+                          onChange={(e) => pick(selectable.map((h) => h.id), e.target.checked)}
+                          aria-label={t("npm.bulk.pickAll")}
+                        />
+                      </th>
+                    )}
+                    <th>Host</th>
+                    <th>Doel</th>
+                    <th>Gedetecteerd</th>
+                    <th>Waarschuwingen</th>
+                    <th>Catalogus</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {shown.map((h) => (
+                    <tr key={h.id} className={h.removed_at || h.ignored ? "dim" : undefined}>
+                      {selectable.length > 0 && (
+                        <td className="pick">
+                          {canProtect(h) && (
+                            <input
+                              type="checkbox"
+                              checked={picked.has(h.id)}
+                              onChange={(e) => pick([h.id], e.target.checked)}
+                              aria-label={t("npm.bulk.pick", { domain: h.domain_names[0] ?? `#${h.npm_id}` })}
+                            />
+                          )}
+                        </td>
                       )}
-                      {h.vaultx_published && (
-                        <Badge tone="info" title="Deze host werd aangemaakt via 'App publiceren'">
-                          gepubliceerd door VaultX
-                        </Badge>
-                      )}
-                      {h.access_list && <div className="muted small">access list: {h.access_list}</div>}
-                      {h.detected_app_type && <div className="mono small muted">{h.detected_app_type}</div>}
-                      {Object.keys(h.labels).length > 0 && (
-                        <div className="row wrap">
-                          {Object.entries(h.labels).map(([k, v]) => (
-                            <Badge key={k} tone="info" title="Label uit Advanced">
-                              {k}={v}
-                            </Badge>
+                      <td>
+                        <div className="stack">
+                          {h.domain_names.map((d) => (
+                            <HostLink key={d} domain={d} ssl={h.ssl} />
                           ))}
                         </div>
-                      )}
-                      {manage && c.write_enabled && !h.removed_at && (
-                        <div>
-                          {h.vaultx_managed ? (
-                            <>
-                              {c.authentik_outpost_pk && (
-                                <button className="btn btn-ghost small" onClick={() => setChangingAccess(h)}>
-                                  {t("npm.access.button")}
+                        <div className="row wrap small">
+                          <span className="muted">#{h.npm_id}</span>
+                          {h.removed_at && <Badge>verdwenen {relative(h.removed_at)}</Badge>}
+                          {!h.enabled && <Badge tone="bad">uitgeschakeld</Badge>}
+                          {!h.nginx_online && <Badge tone="bad">nginx-fout</Badge>}
+                          {h.ssl ? <Badge tone="good">TLS</Badge> : <Badge tone="warn">geen TLS</Badge>}
+                        </div>
+                      </td>
+                      <td className="mono small">
+                        {h.forward_scheme}://{h.forward_host}:{h.forward_port}
+                      </td>
+                      <td>
+                        <AuthLabel method={h.detected_auth} />
+                        {h.vaultx_managed && (
+                          <Badge tone="info" title="Authentik-config gezet door VaultX">
+                            door VaultX
+                          </Badge>
+                        )}
+                        {h.vaultx_published && (
+                          <Badge tone="info" title="Deze host werd aangemaakt via 'App publiceren'">
+                            gepubliceerd door VaultX
+                          </Badge>
+                        )}
+                        {h.access_list && <div className="muted small">access list: {h.access_list}</div>}
+                        {h.detected_app_type && <div className="mono small muted">{h.detected_app_type}</div>}
+                        {Object.keys(h.labels).length > 0 && (
+                          <div className="row wrap">
+                            {Object.entries(h.labels).map(([k, v]) => (
+                              <Badge key={k} tone="info" title="Label uit Advanced">
+                                {k}={v}
+                              </Badge>
+                            ))}
+                          </div>
+                        )}
+                        {manage && c.write_enabled && !h.removed_at && (
+                          <div>
+                            {h.vaultx_managed ? (
+                              <>
+                                {c.authentik_outpost_pk && (
+                                  <button className="btn btn-ghost small" onClick={() => setChangingAccess(h)}>
+                                    {t("npm.access.button")}
+                                  </button>
+                                )}
+                                <button
+                                  className="btn btn-ghost small btn-danger-text"
+                                  onClick={() => setProtecting({ host: h, action: "unprotect" })}
+                                >
+                                  Bescherming weghalen
                                 </button>
-                              )}
+                              </>
+                            ) : (
+                              h.detected_auth !== "forward_auth" && (
+                                <button
+                                  className="btn btn-ghost small"
+                                  onClick={() => setProtecting({ host: h, action: "protect" })}
+                                >
+                                  Beschermen met Authentik
+                                </button>
+                              )
+                            )}
+                            {h.vaultx_published && (
                               <button
                                 className="btn btn-ghost small btn-danger-text"
-                                onClick={() => setProtecting({ host: h, action: "unprotect" })}
+                                onClick={() => setUnpublishing(h)}
                               >
-                                Bescherming weghalen
+                                Depubliceren
                               </button>
-                            </>
-                          ) : (
-                            h.detected_auth !== "forward_auth" && (
-                              <button
-                                className="btn btn-ghost small"
-                                onClick={() => setProtecting({ host: h, action: "protect" })}
-                              >
-                                Beschermen met Authentik
-                              </button>
-                            )
-                          )}
-                          {h.vaultx_published && (
+                            )}
+                          </div>
+                        )}
+                      </td>
+                      <td className="small">
+                        <Warnings items={h.warnings} />
+                      </td>
+                      <td>
+                        {h.application ? (
+                          <Link to={`/catalog/${orgId}/${h.application.id}`}>{h.application.name}</Link>
+                        ) : h.ignored ? (
+                          <Badge>genegeerd</Badge>
+                        ) : h.labels.ignore ? (
+                          <Badge title="Label vaultx.ignore">genegeerd (label)</Badge>
+                        ) : (
+                          <span className="muted">—</span>
+                        )}
+                        {manage && !h.removed_at && !h.labels.ignore && (
+                          <div>
                             <button
-                              className="btn btn-ghost small btn-danger-text"
-                              onClick={() => setUnpublishing(h)}
+                              className="btn btn-ghost small"
+                              disabled={ignore.isPending}
+                              onClick={() => {
+                                if (
+                                  h.ignored ||
+                                  confirm(`${h.domain_names[0]} negeren? Een automatisch aangemaakt catalogusitem verdwijnt.`)
+                                )
+                                  ignore.mutate(h);
+                              }}
                             >
-                              Depubliceren
+                              {h.ignored ? "Weer opnemen" : "Negeren"}
                             </button>
-                          )}
-                        </div>
-                      )}
-                    </td>
-                    <td className="small">
-                      <Warnings items={h.warnings} />
-                    </td>
-                    <td>
-                      {h.application ? (
-                        <Link to={`/catalog/${orgId}/${h.application.id}`}>{h.application.name}</Link>
-                      ) : h.ignored ? (
-                        <Badge>genegeerd</Badge>
-                      ) : h.labels.ignore ? (
-                        <Badge title="Label vaultx.ignore">genegeerd (label)</Badge>
-                      ) : (
-                        <span className="muted">—</span>
-                      )}
-                      {manage && !h.removed_at && !h.labels.ignore && (
-                        <div>
-                          <button
-                            className="btn btn-ghost small"
-                            disabled={ignore.isPending}
-                            onClick={() => {
-                              if (
-                                h.ignored ||
-                                confirm(`${h.domain_names[0]} negeren? Een automatisch aangemaakt catalogusitem verdwijnt.`)
-                              )
-                                ignore.mutate(h);
-                            }}
-                          >
-                            {h.ignored ? "Weer opnemen" : "Negeren"}
-                          </button>
-                        </div>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </Card>
       {manage && c.write_enabled && (
@@ -356,6 +438,16 @@ export function NpmConnectionDetailPage() {
           orgId={orgId}
           host={changingAccess}
           onClose={() => setChangingAccess(null)}
+          onDone={invalidate}
+        />
+      )}
+      {bulk && (
+        <BulkProtectionDialog
+          base={base}
+          orgId={orgId}
+          authentik={!!c.authentik_outpost_pk}
+          hosts={bulk}
+          onClose={() => setBulk(null)}
           onDone={invalidate}
         />
       )}

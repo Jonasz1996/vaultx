@@ -152,7 +152,7 @@ Op de pagina van een koppeling staat bij elke host zonder Authentik de knop
 **Beschermen met Authentik**, en bij hosts die VaultX beschermde **Bescherming
 weghalen**. VaultX zet dan het [officiële Authentik-patroon voor
 NPM](https://docs.goauthentik.io/add-secure-apps/providers/proxy/server_nginx/)
-in de host.
+in de host. Meerdere hosts in één keer: zie [Meerdere hosts tegelijk](#meerdere-hosts-tegelijk).
 
 ### Vooraf
 
@@ -245,6 +245,27 @@ Grenzen:
 - Kan VaultX de host niet aanspreken (enkel wildcard-domeinen, of NPM
   onbereikbaar op het controleadres), dan kan je uitvoeren zonder controle.
   VaultX zet dan enkel terug als nginx de config weigert.
+
+### Meerdere hosts tegelijk
+
+Vink in de lijst de hosts aan (of alle met het vakje bovenaan; enkel hosts die VaultX kan
+beschermen, hebben een vinkje) en kies **Aangevinkte hosts beschermen**. Het venster:
+
+- vraagt één keer wie er in mag (als er een outpost op de koppeling staat, zie sectie 6);
+  die toegang geldt voor elke host;
+- toont per host het voorbeeld: *klaar om te beschermen*, met de waarschuwingen, of *kan niet*
+  met de reden (dezelfde controles als bij één host). Een host die niet kan, slaat VaultX over;
+- beschermt daarna de hosts **een voor een**, elk met dezelfde stappen, controle en
+  terugzetten als bij één host. Mislukt de controle bij een host, dan zet VaultX enkel die
+  host terug en gaat het verder met de volgende; de andere hosts raakt het niet aan;
+- toont per host de uitkomst en onderaan het totaal (beschermd, teruggezet, handwerk nodig,
+  overgeslagen).
+
+**Stoppen na deze host** maakt de host waarmee VaultX bezig is af en slaat de rest over; het
+venster sluiten doet hetzelfde. Hosts die niet lukten, blijven aangevinkt voor een nieuwe
+poging. Elke host krijgt zijn eigen regel in het journaal en in de auditlog
+(`npm_host.protect`), zoals bij één host. Er is geen apart API-pad: het venster gebruikt per
+host dezelfde GET en POST op `.../hosts/{host}/protection`.
 
 ## 6. Authentik-kant automatisch aanmaken
 
@@ -391,9 +412,7 @@ App publiceren en depubliceren: zie de API-tabel in
 
 Volledige schema's op `/api/docs`.
 
-## Nog niet
-
-- Meerdere hosts tegelijk beschermen.
+## Zie ook
 
 Access lists maak je in [npm-beheer.md](npm-beheer.md); een OIDC-provider in plaats van forward
 auth via [autologin.md](autologin.md) of de [SSO-migratie](sso-migratie.md).

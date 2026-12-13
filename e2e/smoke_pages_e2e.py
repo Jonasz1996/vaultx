@@ -22,6 +22,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from urllib.parse import parse_qsl, urlsplit
 
 import psycopg
 from playwright.sync_api import expect, sync_playwright
@@ -506,6 +507,257 @@ def main() -> None:
             assert all(s["expected_modified_on"] == stamp and s["verify"] for s in applied), applied
             a11y += a11y_problems(page, "/npm beheren (beveiliging, toegepast)")
             page.unroute(f"**{npm_base}**")
+
+            step("NPM: meerdere hosts tegelijk beschermen met Authentik (backlog 251; NPM nagebootst)")
+            where["url"] = "/npm/koppeling (meerdere hosts)"
+            bulk_conn = {
+                **npm_connection,
+                "authentik_outpost_url": "http://authentik.example.com:9000",
+                "authentik_outpost_pk": "op-1",
+            }
+
+            def bulk_host(n: int, domain: str, auth: str = "none", managed: bool = False) -> dict:
+                return {
+                    "id": f"00000000-0000-4000-8000-0000000002{n:02d}",
+                    "connection_id": npm_conn,
+                    "npm_id": n,
+                    "domain_names": [domain],
+                    "forward_scheme": "http",
+                    "forward_host": "192.0.2.10",
+                    "forward_port": 3000 + n,
+                    "enabled": True,
+                    "nginx_online": True,
+                    "ssl": True,
+                    "ssl_forced": True,
+                    "access_list": None,
+                    "forward_auth": auth == "forward_auth",
+                    "detected_app_type": None,
+                    "detected_auth": auth,
+                    "labels": {},
+                    "warnings": [],
+                    "ignored": False,
+                    "vaultx_managed": managed,
+                    "vaultx_published": False,
+                    "first_seen_at": stamp,
+                    "last_seen_at": stamp,
+                    "removed_at": None,
+                    "application": None,
+                }
+
+            bulk_hosts = [
+                bulk_host(1, "grafana.example.com"),
+                bulk_host(2, "nas.example.com"),
+                bulk_host(3, "wiki.example.com"),
+                bulk_host(4, "docs.example.com"),
+                bulk_host(5, "intern.example.com", auth="forward_auth"),
+                bulk_host(6, "oud.example.com", managed=True),
+            ]
+            by_id = {h["id"]: h for h in bulk_hosts}
+            by_id_wiki = bulk_hosts[2]["id"]
+            outcome = {"grafana.example.com": "applied", "wiki.example.com": "rolled_back", "docs.example.com": "applied"}
+            bulk_sent: dict[str, list] = {"preview": [], "apply": []}
+            hold = {"on": False}
+            held: list = []  # POSTs die de test zelf beantwoordt (om te stoppen terwijl er een loopt)
+
+            def bulk_plan(h: dict, access: str) -> dict:
+                domain = h["domain_names"][0]
+                blocked = domain == "nas.example.com"
+                if blocked:
+                    checks = [
+                        {
+                            "code": "satisfy_any",
+                            "level": "block",
+                            "message": 'Access list op "Satisfy Any": een toegelaten IP-adres zou Authentik overslaan.',
+                        }
+                    ]
+                elif domain == "wiki.example.com":
+                    checks = [{"code": "tls_not_forced", "level": "warn", "message": "TLS wordt niet afgedwongen."}]
+                else:
+                    checks = []
+                return {
+                    "action": "protect",
+                    "npm_id": h["npm_id"],
+                    "domain": domain,
+                    "modified_on": f"2026-12-13T10:00:0{h['npm_id']}Z",
+                    "can_apply": not blocked,
+                    "checks": checks,
+                    "steps": [] if blocked else [f"Authentik: provider en applicatie voor {domain}", "NPM: forward auth"],
+                    "before": {"advanced_config": "", "locations": []},
+                    "after": {"advanced_config": "# >>> vaultx:authentik", "locations": []},
+                    # wiki heeft enkel een wildcard-domein in dit voorbeeld: VaultX kan ze niet controleren.
+                    "probe_url": None if domain == "wiki.example.com" else f"https://{domain}/",
+                    "authentik": {
+                        "external_host": f"https://{domain}",
+                        "outpost": "Ingebouwde outpost",
+                        "groups": ["vaultx:acme/ops" if access == "team:ops" else "vaultx:acme"],
+                        "access_label": access,
+                    },
+                }
+
+            def bulk_change(h: dict, status: str) -> dict:
+                return {
+                    "id": f"00000000-0000-4000-8000-0000000003{h['npm_id']:02d}",
+                    "connection_id": npm_conn,
+                    "host_id": h["id"],
+                    "npm_id": h["npm_id"],
+                    "domain": h["domain_names"][0],
+                    "action": "protect",
+                    "status": status,
+                    "verified": True,
+                    "actor_label": "Jonas",
+                    "message": "Authentik-bescherming staat aan."
+                    if status == "applied"
+                    else "Na de wijziging stuurt de host niet naar Authentik. De vorige config is teruggezet.",
+                    "nginx_error": None,
+                    "before": {"advanced_config": "", "locations": []},
+                    "after": None,
+                    "probe_before": None,
+                    "probe_after": None,
+                    "authentik": None,
+                    "created_at": stamp,
+                    "finished_at": stamp,
+                }
+
+            def fake_bulk(route) -> None:
+                req = route.request
+                url = req.url.split("?")[0]
+                host_id = url.split("/hosts/")[1].split("/")[0] if "/hosts/" in url else None
+                if url.endswith(npm_base):
+                    body = bulk_conn
+                elif url.endswith(f"{npm_base}/hosts"):
+                    body = bulk_hosts
+                elif url.endswith(f"{npm_base}/changes"):
+                    body = []
+                elif url.endswith("/protection") and req.method == "GET" and host_id:
+                    access = dict(parse_qsl(urlsplit(req.url).query)).get("access", "organization")
+                    bulk_sent["preview"].append((by_id[host_id]["domain_names"][0], access))
+                    body = bulk_plan(by_id[host_id], access)
+                elif url.endswith("/protection") and req.method == "POST" and host_id:
+                    h = by_id[host_id]
+                    domain = h["domain_names"][0]
+                    bulk_sent["apply"].append((domain, req.post_data_json))
+                    if outcome[domain] == "applied":
+                        h["vaultx_managed"] = True
+                        h["detected_auth"] = "forward_auth"
+                    if hold["on"]:
+                        held.append((route, bulk_change(h, outcome[domain])))
+                        return
+                    body = bulk_change(h, outcome[domain])
+                else:
+                    route.continue_()
+                    return
+                route.fulfill(status=200, content_type="application/json", body=json.dumps(body))
+
+            outposts = {
+                "configured": True,
+                "api_url": "https://authentik.example.com",
+                "outposts": [
+                    {
+                        "pk": "op-1",
+                        "name": "Ingebouwde outpost",
+                        "managed": "goauthentik.io/outposts/embedded",
+                        "authentik_host": None,
+                        "provider_count": 3,
+                    }
+                ],
+                "error": None,
+            }
+            outposts_url = f"**/api/v1/organizations/{org}/authentik/outposts"
+            page.route(f"**{npm_base}**", fake_bulk)
+            page.route(
+                outposts_url,
+                lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps(outposts)),
+            )
+            page.goto(f"{ui}/npm/{org}/{npm_conn}")
+            bar = page.get_by_role("region", name="Meerdere hosts beschermen")
+            expect(bar).to_contain_text("Vink hosts aan", timeout=30_000)
+            protect_picked = bar.get_by_role("button", name="Aangevinkte hosts beschermen")
+            expect(protect_picked).to_be_disabled()
+            # Enkel hosts die VaultX kan beschermen krijgen een vinkje, zoals de knop per host.
+            for d in ("intern.example.com", "oud.example.com"):
+                expect(page.get_by_role("checkbox", name=f"{d} aanvinken")).to_have_count(0)
+            for d in ("grafana.example.com", "nas.example.com", "wiki.example.com"):
+                page.get_by_role("checkbox", name=f"{d} aanvinken").check()
+            expect(bar.get_by_role("status")).to_have_text("3 hosts aangevinkt")
+            pick_all = page.get_by_role("checkbox", name="Alle hosts aanvinken die VaultX kan beschermen")
+            expect(pick_all).to_have_js_property("indeterminate", True)
+            protect_picked.click()
+            dialog = page.get_by_role("dialog", name="Beschermen met Authentik: 3 hosts")
+            status = dialog.get_by_role("status")
+            expect(status).to_have_text("2 van 3 hosts klaar om te beschermen.", timeout=30_000)
+            # Eén toegang voor alle hosts: een andere keuze maakt elk voorbeeld opnieuw (wiki is de laatste).
+            with page.expect_response(lambda r: "access=team%3Aops" in r.url and "/hosts/" + by_id_wiki in r.url):
+                dialog.get_by_label("Wie mag de applicaties openen").select_option("team:ops")
+            expect(status).to_have_text("2 van 3 hosts klaar om te beschermen.")
+            assert [a for _, a in bulk_sent["preview"][-3:]] == ["team:ops"] * 3, bulk_sent["preview"]
+            nas_row = dialog.locator("tr", has_text="nas.example.com")
+            expect(nas_row).to_contain_text("kan niet")
+            expect(nas_row).to_contain_text("Satisfy Any")
+            wiki_row = dialog.locator("tr", has_text="wiki.example.com")
+            expect(wiki_row).to_contain_text("klaar om te beschermen")
+            expect(wiki_row).to_contain_text("zonder controle: enkel wildcard-domeinen")
+            expect(wiki_row).to_contain_text("TLS wordt niet afgedwongen.")
+            a11y += a11y_problems(page, "/npm koppeling (meerdere hosts, voorbeeld)")
+            if shots:
+                page.screenshot(path=str(shots / "npm-meerdere-hosts.png"))
+            dialog.get_by_role("button", name="2 hosts beschermen").click()
+            expect(status).to_have_text("1 host beschermd, 1 teruggezet (de controle faalde).", timeout=30_000)
+            close = dialog.locator(".form-actions").get_by_role("button", name="Sluiten")
+            expect(close).to_be_focused()
+            applied = bulk_sent["apply"]
+            assert [d for d, _ in applied] == ["grafana.example.com", "wiki.example.com"], applied
+            assert applied[0][1] == {
+                "action": "protect",
+                "expected_modified_on": "2026-12-13T10:00:01Z",
+                "verify": True,
+                "access": "team:ops",
+            }, applied
+            # Zonder controleadres (enkel wildcard) gaat die host zonder controle, zoals bij één host.
+            assert applied[1][1]["verify"] is False and applied[1][1]["expected_modified_on"] == "2026-12-13T10:00:03Z"
+            expect(dialog.locator("tr", has_text="grafana.example.com")).to_contain_text("Authentik-bescherming staat aan.")
+            expect(wiki_row).to_contain_text("Teruggezet")
+            expect(nas_row).to_contain_text("kan niet")
+            a11y += a11y_problems(page, "/npm koppeling (meerdere hosts, klaar)")
+            if shots:
+                page.screenshot(path=str(shots / "npm-meerdere-hosts-klaar.png"))
+            close.click()
+            expect(dialog).to_have_count(0)
+            # grafana staat nu achter Authentik (geen vinkje meer); nas en wiki blijven aangevinkt voor een nieuwe poging.
+            expect(page.get_by_role("checkbox", name="grafana.example.com aanvinken")).to_have_count(0)
+            expect(bar.get_by_role("status")).to_have_text("2 hosts aangevinkt")
+            expect(pick_all).to_be_focused()
+
+            # Stoppen terwijl er een host loopt: die maakt VaultX af, de rest slaat het over.
+            page.get_by_role("checkbox", name="docs.example.com aanvinken").check()
+            hold["on"] = True
+            protect_picked.click()
+            expect(status).to_have_text("2 van 3 hosts klaar om te beschermen.", timeout=30_000)
+            dialog.get_by_role("button", name="2 hosts beschermen").click()
+            stop = dialog.get_by_role("button", name="Stoppen na deze host")
+            expect(stop).to_be_focused()
+            expect(status).to_have_text("Bezig met wiki.example.com (1 van 2)…")
+            stop.click()
+            expect(dialog.get_by_role("button", name="Stopt na deze host…")).to_be_disabled()
+            for _ in range(100):
+                if held:
+                    break
+                page.wait_for_timeout(100)
+            assert len(held) == 1, held
+            held_route, held_body = held.pop()
+            hold["on"] = False
+            held_route.fulfill(status=200, content_type="application/json", body=json.dumps(held_body))
+            expect(status).to_have_text("1 teruggezet (de controle faalde), 1 overgeslagen.", timeout=30_000)
+            expect(dialog.locator("tr", has_text="docs.example.com")).to_contain_text("overgeslagen")
+            assert [d for d, _ in bulk_sent["apply"]] == [
+                "grafana.example.com",
+                "wiki.example.com",
+                "wiki.example.com",
+            ], bulk_sent["apply"]
+            expect(dialog.locator(".form-actions").get_by_role("button", name="Sluiten")).to_be_focused()
+            a11y += a11y_problems(page, "/npm koppeling (meerdere hosts, gestopt)")
+            dialog.locator(".form-actions").get_by_role("button", name="Sluiten").click()
+            page.unroute(f"**{npm_base}**")
+            page.unroute(outposts_url)
 
             step("Toegang: wie heeft geen tweede factor in Authentik (backlog 200; Authentik nagebootst)")
             where["url"] = "/toegang (tweede factor)"

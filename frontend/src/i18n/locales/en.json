@@ -322,6 +322,70 @@
         "rollback_failed": "Manual work needed in Authentik: {message}",
         "refused": "Refused: {message}"
       }
+    },
+    "bulk": {
+      "region": "Protect several hosts",
+      "picked": {
+        "one": "{count} host selected",
+        "other": "{count} hosts selected"
+      },
+      "none": "Select hosts to protect them with Authentik together",
+      "protect": "Protect selected hosts",
+      "clear": "Clear selection",
+      "pickAll": "Select all hosts VaultX can protect",
+      "pick": "Select {domain}",
+      "title": {
+        "one": "Protect with Authentik: {count} host",
+        "other": "Protect with Authentik: {count} hosts"
+      },
+      "access": "Who may open the applications after signing in with Authentik? (for all hosts)",
+      "manual": "VaultX creates nothing in Authentik: set up a forward-auth proxy provider on your outpost for each host yourself, or pick an outpost on the connection to let VaultX do it.",
+      "intro": "VaultX protects the hosts one by one, with the same preview, check and rollback as for a single host. If one fails, VaultX rolls back only that host and carries on with the next.",
+      "host": "Host",
+      "preview": "Preview",
+      "result": "Outcome",
+      "verify": "Check and roll back on failure (per host)",
+      "noVerify": "Without the check, VaultX only rolls a host back when nginx rejects the config. Check yourself that each host now redirects to Authentik.",
+      "closeNote": "If you close this window, VaultX finishes the host it is working on and skips the rest.",
+      "previewing": {
+        "one": "Preview: {done} of {count} host checked…",
+        "other": "Preview: {done} of {count} hosts checked…"
+      },
+      "previewed": {
+        "one": "{ready} of {count} host ready to protect.",
+        "other": "{ready} of {count} hosts ready to protect."
+      },
+      "running": "Working on {domain} ({done} of {count})…",
+      "sum": {
+        "applied": {
+          "one": "{count} host protected",
+          "other": "{count} hosts protected"
+        },
+        "rolledBack": "{count} rolled back (the check failed)",
+        "manual": "{count} need manual work (see the outcome)",
+        "refused": "{count} refused (nothing changed)",
+        "failed": "{count} with an error (check the journal)",
+        "skipped": "{count} skipped",
+        "none": "Nothing done."
+      },
+      "apply": {
+        "=0": "Nothing to protect",
+        "one": "Protect {count} host",
+        "other": "Protect {count} hosts"
+      },
+      "stop": "Stop after this host",
+      "stopping": "Stopping after this host…",
+      "waiting": "waiting…",
+      "skipped": "skipped",
+      "details": "Details",
+      "applying": "working…",
+      "planning": "making preview…",
+      "failed": "error",
+      "noPreview": "no preview",
+      "ready": "ready to protect",
+      "blocked": "cannot",
+      "noProbe": "no check: wildcard domains only",
+      "steps": "Steps and config"
     }
   },
   "notes": {
