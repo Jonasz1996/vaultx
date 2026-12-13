@@ -45,8 +45,8 @@ Dit is het eerste deel. Wat er nog komt staat onderaan.
   zonder scripts of afbeeldingen van buitenaf), pdf en volledige pagina (in een nieuw
   tabblad). De volledige pagina komt met `Content-Security-Policy: sandbox` en laadt
   niets van buitenaf: scripts en formulieren erin doen niets.
-- **Export** van alle collecties en links als JSON (zonder archieven). Die export kan je
-  ook weer importeren, bv. bij een andere gebruiker.
+- **Export** van alle collecties en links als JSON (zonder archieven, met je markeringen). Die
+  export kan je ook weer importeren, bv. bij een andere gebruiker.
 
 Links zijn niet end-to-end versleuteld zoals de kluis en de notities: archiveren, zoeken
 in de tekst, RSS en geheime deellinks werken alleen als de server de URL en de tekst kan
@@ -151,8 +151,13 @@ die overlappen, toont de kopie na elkaar: de latere begint waar de eerste ophoud
 markeringen per link.
 
 Met het toetsenbord: zet *caret browsing* aan in de browser (F7) om tekst te selecteren; de balk volgt
-na de kopie (Tab). Een schermlezer hoort *Gemarkeerd in het groen.* na het bewaren. *Exporteren* neemt
-de markeringen nog niet mee (ze staan wel in de nachtelijke back-up van de database).
+na de kopie (Tab). Een schermlezer hoort *Gemarkeerd in het groen.* na het bewaren.
+
+*Exporteren* neemt de markeringen mee bij hun link (`highlights`: tekst, kleur, notitie en de
+context om ze terug te vinden). Importeren zet ze terug, ook bij een ander account; dezelfde
+markering (zelfde tekst op dezelfde plek) komt er geen tweede keer bij. Staat de plugin uit, dan
+zitten ze niet in de export en slaat importeren ze over, met een melding hoeveel. De import uit de
+Linkwarden-database neemt je Linkwarden-markeringen mee (zie Importeren).
 
 ## Kapotte links vinden (plugin `links-controle`)
 
@@ -233,9 +238,10 @@ eerst de JSON-export importeren en later nog eens de database met de bestanden.
 
 In Linkwarden: Instellingen > Data > Export Data. In VaultX: Links > Importeren >
 Linkwarden-export. Collecties met hun nesting, links, tags, vastgepinde links en de
-originele datums komen mee. Gearchiveerde bestanden zitten niet in die export; daarvoor
-is de database-import hieronder. Opgeladen bestanden zonder URL (pdf/afbeelding als
-link) worden overgeslagen en gemeld.
+originele datums komen mee. Gearchiveerde bestanden en markeringen zitten niet in die
+export; daarvoor is de database-import hieronder. Opgeladen bestanden zonder URL
+(pdf/afbeelding als link) worden overgeslagen en gemeld. Een VaultX-export importeer je
+op dezelfde plek, met de markeringen erbij.
 
 ### Bladwijzers van je browser
 
@@ -249,6 +255,11 @@ beschrijvingen komen mee.
 Als Linkwarden niet meer draait maar de PostgreSQL-database er nog is. VaultX leest
 enkel (read-only verbinding) en neemt collecties met nesting, links, tags, vastgepinde
 links, datums en de opgeslagen paginatekst mee. Met `--files` ook de archieven.
+
+Ook je **markeringen** (highlights) komen mee, met hun notitie: enkel die van de gekozen
+Linkwarden-gebruiker, en alleen als de plugin *Markeringen in Links* aan staat (anders meldt
+de import hoeveel er overgeslagen zijn). De kleur wordt de dichtste van VaultX: geel, groen,
+blauw, en rood wordt roze. Een Linkwarden zonder markeringen geeft er gewoon geen.
 
 Op de VaultX-server, als root:
 
@@ -303,8 +314,8 @@ Zie `vaultx/fase-10/linkwarden-vergelijking.md` in het project:
    link.
 3. Delen met andere VaultX-gebruikers en teams. Een publieke alleen-lezen pagina via een geheime
    link is er (plugin `links-delen`).
-4. Markeringen in de leesbare versie zijn er (plugin `links-markeringen`). Nog niet: de markeringen
-   in *Exporteren* en importeren.
+4. Markeringen in de leesbare versie zijn er (plugin `links-markeringen`), ook in *Exporteren*,
+   importeren en de import uit de Linkwarden-database.
 
 ## Bewaren vanuit de browser
 

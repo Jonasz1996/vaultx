@@ -3,13 +3,18 @@
 from __future__ import annotations
 
 import json
+from unittest.mock import ANY
 
+import psycopg
 from sqlalchemy import func, select
 
+from app.cli import import_linkwarden
 from app.core.db import get_sessionmaker
 from app.models import LinkArchive, LinkHighlight
 from app.services import link_highlights
+from tests.conftest import TEST_DB
 from tests.test_link_archive import _plugins
+from tests.test_links import _args, linkwarden_db  # noqa: F401 - fixture
 
 BASE = "/api/v1/links/markeringen"
 
@@ -220,3 +225,155 @@ async def test_plugin_off_keeps_what_you_marked(make_client, admin):
     await _plugins(admin, links_markeringen=True)
     assert [h["text"] for h in (await c.get(f"{BASE}/link/{link['id']}")).json()] == ["bewaard"]
     assert await _count_in_list(c, link["id"]) == 1
+
+
+# Backlog 243: markeringen gaan mee in Exporteren en komen terug bij importeren, ook uit Linkwarden.
+
+
+async def _import(c, data: dict) -> dict:
+    r = await c.post_json("/api/v1/links/import", {"format": "linkwarden", "data": json.dumps(data)})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+async def _marks_of(c, url: str) -> list[dict]:
+    link = next(i for i in (await c.get("/api/v1/links")).json()["items"] if i["url"] == url)
+    r = await c.get(f"{BASE}/link/{link['id']}")
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+async def test_export_and_import_keep_highlights(make_client):
+    c = await make_client()
+    await c.login("jonas")
+    link = await _link(c, "https://blog.example.org/proxmox", name="Proxmox")
+    plain = await _link(c, "https://blog.example.org/zonder")
+    await _mark(
+        c,
+        link["id"],
+        "drie nodes",
+        prefix="minstens ",
+        suffix=" nodig",
+        start=40,
+        color="blauw",
+        note="quorum",
+    )
+    await _mark(c, link["id"], "Ceph", start=10)
+    export = (await c.get("/api/v1/links/export")).json()
+    by_url = {item["url"]: item for item in export["links"]}
+    # In de volgorde van de tekst, met alles om ze terug te vinden.
+    assert by_url[link["url"]]["highlights"] == [
+        {
+            "text": "Ceph",
+            "prefix": "",
+            "suffix": "",
+            "start": 10,
+            "color": "geel",
+            "note": "",
+            "created_at": ANY,
+        },
+        {
+            "text": "drie nodes",
+            "prefix": "minstens ",
+            "suffix": " nodig",
+            "start": 40,
+            "color": "blauw",
+            "note": "quorum",
+            "created_at": ANY,
+        },
+    ]
+    assert "highlights" not in by_url[plain["url"]]
+
+    # Een ander account importeert de export: de markeringen staan er weer.
+    eva = await make_client()
+    await eva.login("eva")
+    res = await _import(eva, export)
+    assert res["links_created"] == 2 and res["highlights_added"] == 2
+    marks = await _marks_of(eva, link["url"])
+    assert [(h["text"], h["color"], h["note"], h["prefix"]) for h in marks] == [
+        ("Ceph", "geel", "", ""),
+        ("drie nodes", "blauw", "quorum", "minstens "),
+    ]
+    # Nog eens importeren verdubbelt niets.
+    res = await _import(eva, export)
+    assert (res["links_created"], res["links_updated"], res["highlights_added"]) == (0, 0, 0)
+    assert len(await _marks_of(eva, link["url"])) == 2
+    # Een markering erbij in het bestand: enkel die komt erbij, en de link telt als aangevuld.
+    by_url[link["url"]]["highlights"].append({"text": "nieuw stuk", "start": 99})
+    res = await _import(eva, export)
+    assert (res["links_updated"], res["highlights_added"]) == (1, 1)
+
+
+async def test_import_checks_highlights_and_respects_the_plugin(make_client, admin):
+    c = await make_client()
+    await c.login("jonas")
+    url = "https://a.example.org/artikel"
+    data = {
+        "format": "vaultx-links",
+        "version": 1,
+        "collections": [],
+        "links": [
+            {
+                "url": url,
+                "highlights": [
+                    {"text": "goed", "color": "groen", "note": "  notitie  ", "start": 5},
+                    {"text": "   "},  # geen tekst: weg
+                    "geen object",
+                    {"text": "rest", "color": "paars", "start": "veel", "prefix": "p" * 100, "suffix": 3},
+                ],
+            }
+        ],
+    }
+    await _plugins(admin, links_markeringen=False)
+    res = await _import(c, data)
+    assert res["links_created"] == 1 and res["highlights_added"] == 0
+    assert any("2 markeringen niet geïmporteerd" in w for w in res["warnings"])
+    assert await _rows() == 0
+    # Uit = ook niet in de export.
+    assert "highlights" not in (await c.get("/api/v1/links/export")).json()["links"][0]
+
+    await _plugins(admin, links_markeringen=True)
+    res = await _import(c, data)
+    assert res["highlights_added"] == 2 and not res["warnings"]
+    marks = {h["text"]: h for h in await _marks_of(c, url)}
+    assert marks["goed"]["color"] == "groen" and marks["goed"]["note"] == "notitie"
+    # Onbekende kleur wordt geel, een rare plek 0, te lange context ingekort.
+    assert (marks["rest"]["color"], marks["rest"]["start"], len(marks["rest"]["prefix"])) == ("geel", 0, 64)
+    assert marks["rest"]["suffix"] == ""
+
+
+HIGHLIGHT_TABLE = """
+SET search_path = lw_test;
+CREATE TABLE "Highlight" (
+    id serial PRIMARY KEY, color text NOT NULL, comment text, "linkId" int NOT NULL, "userId" int NOT NULL,
+    "startOffset" int NOT NULL, "endOffset" int NOT NULL, text text NOT NULL,
+    "createdAt" timestamp(3) NOT NULL DEFAULT now(), "updatedAt" timestamp(3) NOT NULL DEFAULT now()
+);
+INSERT INTO "Highlight" (color, comment, "linkId", "userId", "startOffset", "endOffset", text) VALUES
+    ('yellow', 'Belangrijk', 1, 1, 0, 8, 'Container beheer'),
+    ('blue', NULL, 1, 1, 20, 27, 'browser'),
+    ('green', 'van een ander', 1, 2, 0, 9, 'Container'),
+    ('#ff0000', NULL, 2, 1, 0, 4, 'weg?');
+"""
+
+
+async def test_import_highlights_from_linkwarden_database(make_client, linkwarden_db, capsys):  # noqa: F811
+    c = await make_client()
+    await c.login("jonas")
+    with psycopg.connect(TEST_DB.replace("postgresql+psycopg://", "postgresql://"), autocommit=True) as conn:
+        conn.execute(HIGHLIGHT_TABLE)
+    assert await import_linkwarden(_args(dsn=linkwarden_db, source_user="jonas", to="jonas")) == 0
+    out = capsys.readouterr().out
+    assert "2 links aangemaakt" in out and "3 markeringen" in out
+    # Enkel die van jonas zelf, in de volgorde van de tekst, met de kleur van Linkwarden.
+    marks = await _marks_of(c, "https://www.portainer.io/")
+    assert [(h["text"], h["color"], h["note"], h["start"]) for h in marks] == [
+        ("Container beheer", "geel", "Belangrijk", 0),
+        ("browser", "blauw", "", 20),
+    ]
+    gone = await _marks_of(c, "https://gone.example/")
+    assert [(h["text"], h["color"]) for h in gone] == [("weg?", "geel")]  # een kleurcode kent VaultX niet
+    # Opnieuw: niets dubbel.
+    assert await import_linkwarden(_args(dsn=linkwarden_db, source_user="jonas", to="jonas")) == 0
+    assert "markeringen" not in capsys.readouterr().out
+    assert await _rows() == 3

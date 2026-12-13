@@ -396,6 +396,7 @@ async def import_linkwarden(args: argparse.Namespace) -> int:
     """Links importeren uit een Linkwarden-database, een Linkwarden-export of browserbladwijzers."""
     from pathlib import Path
 
+    from app import plugins
     from app.services.link_import import LinkImporter, parse_bookmarks_html, parse_linkwarden_json
     from app.services.linkwarden_db import LinkwardenDatabase
 
@@ -430,6 +431,7 @@ async def import_linkwarden(args: argparse.Namespace) -> int:
         )
     try:
         async with get_sessionmaker()() as db:
+            await plugins.load(db)  # markeringen enkel als de plugin aan staat
             user = await _find_user(db, args.to)
             res = await LinkImporter(db).apply(user.id, Actor.system("cli", RequestMeta()), data)
     finally:
@@ -439,7 +441,9 @@ async def import_linkwarden(args: argparse.Namespace) -> int:
         f"OK voor {user.username or user.email}: {res.collections_created} collecties en "
         f"{res.links_created} links "
         f"aangemaakt, {res.links_updated} bestaande links aangevuld, {res.tags_created} nieuwe tags, "
-        f"{res.archives_added} archieven, {res.skipped} overgeslagen."
+        f"{res.archives_added} archieven, "
+        + (f"{res.highlights_added} markeringen, " if res.highlights_added else "")
+        + f"{res.skipped} overgeslagen."
     )
     if missing:
         print(f"  let op: {missing} archiefbestanden staan in de database maar niet in {args.files}")

@@ -1,8 +1,9 @@
 """Rechtstreeks lezen uit een Linkwarden-database (PostgreSQL, Prisma-schema van Linkwarden 2.x).
 
 Handig als Linkwarden zelf niet meer draait: neemt collecties met hun nesting, links, tags,
-vastgepinde links en datums mee, en met de map met Linkwarden-bestanden (STORAGE_FOLDER,
-standaard `data`) ook de screenshots, pdf's, leesbare versies en volledige pagina's.
+vastgepinde links, markeringen (tabel "Highlight", als die er is) en datums mee, en met de map met
+Linkwarden-bestanden (STORAGE_FOLDER, standaard `data`) ook de screenshots, pdf's, leesbare versies en
+volledige pagina's.
 Er wordt enkel gelezen; de Linkwarden-database blijft ongewijzigd.
 """
 
@@ -15,7 +16,15 @@ from typing import Any
 import psycopg
 
 from app.core.errors import VaultXError
-from app.services.link_import import ImportArchive, ImportCollection, ImportData, ImportLink, parse_datetime
+from app.services.link_import import (
+    ImportArchive,
+    ImportCollection,
+    ImportData,
+    ImportHighlight,
+    ImportLink,
+    make_highlight,
+    parse_datetime,
+)
 
 # Linkwarden-kolom -> soort archief in VaultX
 ARCHIVE_FIELDS = {
@@ -34,6 +43,26 @@ MEDIA_TYPES = {
     ".json": "application/json",
     ".html": "text/html",
 }
+
+
+# Kleuren van de markeerstift in Linkwarden (vrije tekst) -> VaultX; onbekend wordt geel.
+HIGHLIGHT_COLORS = {
+    "yellow": "geel",
+    "green": "groen",
+    "blue": "blauw",
+    "red": "roze",
+    "pink": "roze",
+    "purple": "roze",
+    "orange": "roze",
+}
+
+
+def highlight_color(value: object) -> str:
+    name = str(value or "").strip().lower()
+    for key, color in HIGHLIGHT_COLORS.items():
+        if key in name:
+            return color
+    return "geel"
 
 
 @dataclass
@@ -175,6 +204,24 @@ class LinkwardenDatabase:
                 }
                 break
 
+        marks: dict[int, list[ImportHighlight]] = {}
+        if self._has_table("Highlight") and link_ids:
+            # Enkel de eigen markeringen: in een gedeelde collectie kan een ander er ook hebben.
+            for r in self._rows(
+                'SELECT "linkId" AS link, color, comment, "startOffset" AS start, text, "createdAt" '
+                'FROM "Highlight" WHERE "linkId" = ANY(%s) AND "userId" = %s ORDER BY id',
+                (link_ids, user.id),
+            ):
+                mark = make_highlight(
+                    r["text"],
+                    start=r["start"],
+                    color=highlight_color(r["color"]),
+                    note=r["comment"] or "",
+                    created_at=r["createdAt"],
+                )
+                if mark is not None:
+                    marks.setdefault(r["link"], []).append(mark)
+
         root = files.resolve() if files else None
         with_archives = 0
 
@@ -220,6 +267,7 @@ class LinkwardenDatabase:
                     created_at=parse_datetime(link.get("importDate") or link.get("createdAt")),
                     text_content=link.get("textContent") or None,
                     archives=archives,
+                    highlights=marks.get(link["id"], []),
                 )
             )
         if with_archives and root is None:

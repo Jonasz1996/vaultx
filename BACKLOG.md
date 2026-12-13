@@ -14,6 +14,43 @@ de standaardknop; lokaal inloggen kan altijd via "Inloggen zonder Authentik". Ge
 zonder bevestiging voor een onbekende Authentik-identiteit. En standalone: elke integratie is in
 VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 
+## Ronde 24 (13/12, zelf opgesteld na ronde 23: markeringen, Authentik en NPM, Obsidian, Linkwarden, beheer)
+
+Nieuwe onderdelen van de webinterface krijgen hun tekst via `useT()` (en.json + nl.json, zie docs/i18n.md). Een kleine
+wijziging in een pagina die nog niet vertaald is, volgt de stijl van die pagina tot ze aan de beurt is.
+
+243. [x] (#382) **Links: markeringen in Exporteren en importeren, ook uit Linkwarden**: de export zet de markeringen bij
+     hun link, importeren zet ze terug zonder dubbels (ook bij een ander account), en de import uit de
+     Linkwarden-database neemt je Linkwarden-highlights mee (kleur, notitie). Plugin uit = niet mee, met een melding.
+244. [ ] **Links: zoeken vindt ook je markeringen**: de zoekbalk vindt een link ook via de tekst of de notitie van een
+     markering, met het gevonden stuk bij de link (zoals nu het stukje tekst van een bewaarde pagina).
+245. [ ] **Systeemstatus: hoe groot is de database** (beheer): een controle `databasegrootte` in `doctor` met het totaal
+     en de grootste tabellen (archieven van Links, bijlagen, versies), zodat je ziet waar de ruimte en de nachtelijke
+     dump naartoe gaan. Nooit *FOUT*.
+246. [ ] **Migraties terugdraaien met data erin** (test): een test zet een rij in elke tabel, draait de laatste migraties
+     terug en weer op, en controleert dat er niets blokkeert. Elk updatecommando noemt een `alembic downgrade`; zo is
+     zeker dat dat ook met data werkt.
+247. [ ] **Beschermen: de toegang van een beschermde host wijzigen** (docs/npm.md *Nog niet*): van alle
+     Authentik-gebruikers naar een team of organisatie en terug, zonder de bescherming weg te halen. VaultX vervangt
+     enkel zijn eigen groepsbindingen op de Authentik-applicatie, controleert daarna en draait terug als het mislukt.
+248. [ ] **Links: dubbele links vinden** (opruimen na imports): een weergave *Dubbels* met links die op hetzelfde adres
+     uitkomen (zonder `utm_`-parameters, `www.` of `/` op het einde), per groep met collectie en datum, en
+     *Samenvoegen*: tags, markeringen en archieven gaan naar de link die je houdt.
+249. [ ] **Installeren als app, en delen naar Links vanaf je telefoon** (PWA): een manifest zodat de browser VaultX als
+     app installeert, en *Delen > VaultX* op Android opent *Link toevoegen* met adres en titel al ingevuld.
+250. [ ] **Notities: eigenschappen bewerken zoals in Obsidian** (Properties): boven de notitie een veld per eigenschap
+     volgens het type (tekst, lijst, getal, vinkje, datum, datum en tijd), met de types uit `.obsidian/types.json` zoals
+     Obsidian; toevoegen en weghalen. Enkel de regels van de frontmatter veranderen.
+251. [ ] **Beschermen: meerdere hosts tegelijk** (docs/npm.md *Nog niet*): hosts aanvinken en ze in één keer met
+     Authentik beschermen (zelfde outpost en toegang), met per host de uitkomst; een host die mislukt, wordt
+     teruggedraaid zonder de andere te raken.
+252. [ ] **Links: kaartweergave met voorbeeldafbeelding** (Linkwarden, docs/links.md *Nog niet*): *Lijst* of *Kaarten*;
+     een kaart toont de voorbeeldafbeelding uit de Linkwarden-import, en bij een nieuwe leesbare kopie bewaart VaultX
+     ook de afbeelding van de pagina (`og:image`, klein, met dezelfde veilige ophaling als de pictogrammen).
+253. [ ] **Links: een bestand bewaren als link** (Linkwarden, docs/links.md *Nog niet*): een pdf of afbeelding opladen
+     zonder adres; VaultX bewaart het als archief en toont het in de viewer. De Linkwarden-import slaat zulke links
+     dan niet meer over.
+
 ## Ronde 23 (13/12, zelf opgesteld na ronde 22: wat in de logs komt, afhankelijkheden, ClusterForge, Authentik, Obsidian, Linkwarden, Bitwarden)
 
 231. [x] (#368) **Toegangslog: zoektermen en domeinen uit het adres** (privacy): de toegangslog schrijft ook `q` van *Links*
