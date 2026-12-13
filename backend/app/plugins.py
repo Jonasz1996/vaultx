@@ -553,6 +553,20 @@ PLUGINS: tuple[Plugin, ...] = (
         requires=("links",),
     ),
     Plugin(
+        "links-linkwarden",
+        "Linkwarden-extensie",
+        "Bewaren in Links met de officiële browserextensie van Linkwarden (Chrome, Edge, Firefox, Safari): "
+        "kies in de extensie de methode API Key, met als adres je VaultX gevolgd door /api/linkwarden en "
+        "een sleutel die je maakt in Links > Linkwarden-extensie. VaultX spreekt het deel van de "
+        "Linkwarden-API dat de extensie gebruikt: collecties en tags kiezen, een pagina bewaren (ook alle "
+        "tabbladen of via het rechtermuismenu), zien of een pagina al bewaard is en een screenshot opladen. "
+        "Een sleutel werkt enkel daarvoor, verloopt en is in te trekken. Standaard uit: aan = een nieuwe "
+        "manier om met een sleutel in Links te schrijven.",
+        "kennis",
+        requires=("links",),
+        default_enabled=False,
+    ),
+    Plugin(
         "links-delen",
         "Collecties delen in Links",
         "Een collectie delen via een geheime link, zoals de publieke collecties van Linkwarden: wie de link "

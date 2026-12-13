@@ -22,8 +22,9 @@ async def test_all_plugins_on_by_default_and_overview_for_admin(admin):
     # updates: GitHub vragen, 184; links-rss: feeds ophalen, 193; links-archief: pagina's ophalen, 205;
     # links-controle: elke link bezoeken, 215; tweestap-mogelijk: de lijst van 2FA Directory, 225), een
     # nieuwe manier van aanmelden opent (bitwarden-sso: de Bitwarden-apps via Authentik, 177;
-    # inloggen-met-apparaat, 194; uitnodigen: iemand schrijft zich zelf in via Authentik, 261) of iets
-    # zonder login toont (links-delen: een collectie via een geheime link, 226).
+    # inloggen-met-apparaat, 194; uitnodigen: iemand schrijft zich zelf in via Authentik, 261;
+    # links-linkwarden: met een sleutel in Links schrijven, 262) of iets zonder login toont (links-delen:
+    # een collectie via een geheime link, 226).
     off = {
         "push",
         "bitwarden-sso",
@@ -32,6 +33,7 @@ async def test_all_plugins_on_by_default_and_overview_for_admin(admin):
         "links-archief",
         "links-controle",
         "links-delen",
+        "links-linkwarden",
         "tweestap-mogelijk",
         "inloggen-met-apparaat",
         "uitnodigen",

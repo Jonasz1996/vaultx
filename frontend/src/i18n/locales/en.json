@@ -421,6 +421,35 @@
       "tags": "Tags (comma separated)",
       "save": "Save",
       "addSubmit": "Add"
+    },
+    "linkwarden": {
+      "button": "Linkwarden extension",
+      "title": "Linkwarden extension",
+      "intro": "Save to Links with the official Linkwarden browser extension: the save button, right-click menu, \"Save all tabs\" and the badge that shows a page is already saved all work against VaultX. Signing in with a username and password does not: the extension uses a key that only works for this.",
+      "step1": "Install the Linkwarden extension:",
+      "step2": "In its settings, choose the method API Key and enter this address:",
+      "address": "Address for the extension",
+      "step3": "Create a key below and paste it in the extension's API Key field.",
+      "step4": "Default collection: Unorganized saves without a collection; another name saves in your collection with that name (VaultX creates it if it does not exist yet).",
+      "name": "Name",
+      "defaultName": "Linkwarden extension",
+      "valid": "Valid for",
+      "days": {
+        "one": "{count} day",
+        "other": "{count} days"
+      },
+      "create": "Create key",
+      "made": "Key {name}",
+      "key": "Key for the extension",
+      "once": "You only see this key now: VaultX stores a hash of it. It only works for the Linkwarden extension, never for your vault or notes.",
+      "copySelf": "Copying did not work automatically: the key is selected, copy it with Ctrl+C (⌘C).",
+      "keys": "Keys",
+      "none": "No keys yet.",
+      "expires": "Expires",
+      "lastUsed": "Last used",
+      "never": "never",
+      "revoke": "Revoke",
+      "revokeLabel": "Revoke key {name}"
     }
   },
   "npm": {

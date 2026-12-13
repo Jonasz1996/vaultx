@@ -34,6 +34,12 @@ function sum(base: string, ...parts: Part[]): string {
   return rest.length ? `${base}: ${rest.join(", ")}` : base;
 }
 
+/** Langs waar een link binnenkwam (backlog 211: VaultX Invuller, 262: de Linkwarden-extensie). */
+const LINK_VIA: Record<string, string> = {
+  invuller: "via VaultX Invuller",
+  linkwarden: "via de Linkwarden-extensie",
+};
+
 /** Backlog 247: wie een beschermde host mag openen ("organization", "team:ops", "all"). */
 function accessText(v: unknown): string | null {
   const s = str(v);
@@ -331,7 +337,10 @@ const ACTIONS: Record<string, Phrase> = {
     ),
 
   // Links
-  "links.link.create": (d) => sum("Link toevoegen", str(d.url)),
+  "links.link.create": (d) =>
+    sum("Link toevoegen", str(d.url), str(d.via) && (LINK_VIA[str(d.via) ?? ""] ?? `via ${str(d.via)}`)),
+  "links.link.upload": (d) =>
+    sum(str(d.soort) === "pdf" ? "Pdf bij een link opladen" : "Screenshot bij een link opladen", bytes(d.grootte)),
   "links.link.delete": (d) => sum("Link verwijderen", str(d.url)),
   "links.bulk": (d) =>
     sum(

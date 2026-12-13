@@ -54,10 +54,21 @@ class UpstreamError(VaultXError):
     code = "upstream_error"
 
 
+# Backlog 262: de Linkwarden-API van VaultX antwoordt bij een fout zoals Linkwarden ({"response": tekst});
+# de Linkwarden-extensie toont die tekst.
+LINKWARDEN_PATH = "/api/linkwarden/"
+
+
 def install_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(VaultXError)
     async def _handle(request: Request, exc: VaultXError) -> JSONResponse:
         headers = {"WWW-Authenticate": "Bearer"} if exc.status_code == 401 else {}
+        if request.url.path.startswith(LINKWARDEN_PATH):
+            return JSONResponse(
+                status_code=exc.status_code,
+                content={"response": exc.message, "error": exc.code},
+                headers=headers or None,
+            )
         content: dict[str, object] = {"error": exc.code, "detail": exc.message}
         extra = getattr(exc, "extra", None)
         if isinstance(extra, dict):

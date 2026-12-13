@@ -267,3 +267,20 @@ describe("describeAudit Authentik-uitnodigingen", () => {
     );
   });
 });
+
+describe("describeAudit Linkwarden-extensie", () => {
+  it("zegt langs waar een link binnenkwam en wat er bij opgeladen werd", () => {
+    expect(describeAudit(entry("links.link.create", { url: "https://example.com", via: "linkwarden" }))).toBe(
+      "Link toevoegen: https://example.com, via de Linkwarden-extensie",
+    );
+    expect(describeAudit(entry("links.link.create", { url: "https://example.com", via: "invuller" }))).toBe(
+      "Link toevoegen: https://example.com, via VaultX Invuller",
+    );
+    expect(describeAudit(entry("links.link.create", { url: "https://example.com" }))).toBe(
+      "Link toevoegen: https://example.com",
+    );
+    expect(describeAudit(entry("links.link.upload", { soort: "screenshot", grootte: 2048 }))).toBe(
+      "Screenshot bij een link opladen: 2 kB",
+    );
+  });
+});
