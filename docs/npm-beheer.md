@@ -31,7 +31,7 @@ VaultX staat nooit in het aanvraagpad: het schrijft enkel via de NPM-API.
 
 ## Je Advanced-config blijft heel
 
-- Blokken tussen `# >>> vaultx:<naam>` en `# <<< vaultx:<naam>` (Authentik-bescherming, app publiceren) moeten byte voor byte blijven staan; wie ze wijzigt, krijgt een weigering. Uitzonderingen: `vaultx:header-login` en `vaultx:websockets` (het herstel van de live sync op *Systeemstatus*) mag je hier aanpassen of weghalen.
+- Blokken tussen `# >>> vaultx:<naam>` en `# <<< vaultx:<naam>` (Authentik-bescherming, app publiceren) moeten byte voor byte blijven staan; wie ze wijzigt, krijgt een weigering. Uitzonderingen: `vaultx:header-login`, `vaultx:websockets` (het herstel van de live sync op *Systeemstatus*) en `vaultx:onderhoud` (de onderhoudspagina) mag je hier aanpassen of weghalen; hun `add_header`-regels tellen niet als beschermde regels.
 - Verdwijnen er regels met `auth_request`, de Authentik-outpost, `sub_filter` (CSS-thema) of `add_header` (security headers), dan weigert VaultX tenzij je **Beschermde regels mogen weg** aanvinkt.
 - Bewerk je iets anders aan een host, dan stuurt VaultX enkel de gewijzigde velden: de Advanced-config raakt het niet aan.
 - Een eigen `location /` in Advanced vervangt de location van NPM. VaultX waarschuwt dan dat een access list op die host niet geldt voor `/`.
@@ -69,6 +69,38 @@ staan:
 
   Ze komt dan niet meer in de lijst, enkel in de regel *Bewust zo* eronder. Uitgeschakelde hosts tellen niet
   mee.
+
+## Onderhoudspagina
+
+**Onderhoud…** bij een proxy host (ook op de pagina van de applicatie) zet de host tijdelijk op een
+eenvoudige pagina met je eigen titel en tekst, in plaats van de app. Handig tijdens een update of een
+verhuis van de app.
+
+- Elke bezoeker krijgt status **503** met **Retry-After** (15 minuten, 1 uur, 4 uur of 1 dag) en
+  `Cache-Control: no-store`. Zoekmachines komen zo later terug en vergeten de pagina niet; browsers en apps
+  bewaren de onderhoudspagina niet.
+- VaultX zet een beheerd blok `vaultx:onderhoud` achteraan in *Advanced* van de host, met voorbeeld,
+  controle en terugzetten zoals elke andere wijziging. Na het toepassen kijkt VaultX na dat een bezoeker de
+  onderhoudspagina krijgt (503 met die Retry-After); anders zet het de vorige config terug. *Onderhoud
+  beëindigen* haalt het blok weer weg, de rest van *Advanced* blijft zoals het was.
+- De pagina staat vóór Authentik en vóór een access list: wie ze ziet, hoeft niet aan te melden. Zet er dus
+  niets geheims in.
+- Let's Encrypt kan het certificaat blijven vernieuwen: `/.well-known/acme-challenge/` gaat gewoon door.
+- Titel en tekst komen letterlijk op de pagina: HTML, `$variabelen` van nginx en aanhalingstekens worden
+  tekst, nooit config. Een nieuwe regel in de tekst wordt een nieuwe regel op de pagina.
+- **Mijn eigen LAN mag wel door**: bezoekers uit de netwerken van `VAULTX_LAN_NETWORKS` komen dan gewoon bij
+  de app, zodat je kan testen terwijl de rest de onderhoudspagina ziet. nginx kent op dit niveau geen
+  netwerken, dus VaultX schrijft ze als reguliere expressie op het adres van de bezoeker. IPv6-netwerken
+  langer dan /16 (zoals `fd12:3456:789a::/48`) kan VaultX zo niet schrijven: die slaat het over, met een
+  waarschuwing. VaultX staat zelf op je LAN en ziet de app dan misschien zelf: kijk de pagina na met je gsm
+  zonder wifi.
+- De app-bewaking ziet een 503 met Retry-After als onderhoud, niet als storing: geen melding op het
+  dashboard. Dat geldt ook als de app zelf zo'n onderhoudspagina geeft.
+- VaultX weigert een onderhoudspagina voor zijn eigen host: dan zou je ze hier ook niet meer kunnen weghalen.
+- API: `GET`, `POST /preview` en `POST /apply` op
+  `/api/v1/organizations/{org}/npm-connections/{conn}/hosts/{npm_id}/maintenance` met
+  `{"enabled", "title", "text", "retry_after", "lan"}`. In de auditlog staat `npm_host.maintenance`, zonder
+  titel of tekst (die staan in het journaal).
 
 ## Wachtwoorden en sleutels
 

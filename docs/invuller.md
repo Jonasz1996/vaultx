@@ -142,8 +142,8 @@ Het popupvenster heeft onderaan vier tabbladen, zoals de Bitwarden-extensie:
 
 | Tabblad | Wat |
 |---|---|
-| **Tab** | De logins voor de pagina die open staat: **Invullen**, gebruikersnaam, wachtwoord of verificatiecode kopiëren, *Login toevoegen voor deze site* (naam en adres staan al klaar). Ook je kaarten en identiteiten (uit te zetten in Instellingen). |
-| **Kluis** | Alle items met **zoeken** (naam, gebruikersnaam, website), filters op type, map, gedeelde kluis en collectie, favorieten, het **archief** (0.9.1: wat je in een Bitwarden-app of de webkluis archiveerde; dat vult de Invuller nooit in) en de **prullenbak**. Een item openen toont alles: wachtwoord tonen of kopiëren, de live verificatiecode, websites openen, kaart, identiteit, SSH-sleutel, notities, eigen velden, bijlagen downloaden en de wachtwoordgeschiedenis. **+** maakt een nieuw item (login, kaart, identiteit, notitie, SSH-sleutel). |
+| **Tab** | De logins voor de pagina die open staat: **Invullen**, gebruikersnaam, wachtwoord of verificatiecode kopiëren, **Alles kopiëren** (0.9.6, [na elkaar plakken](#alles-kopiëren-na-elkaar-plakken-096)), *Login toevoegen voor deze site* (naam en adres staan al klaar). Ook je kaarten en identiteiten (uit te zetten in Instellingen). |
+| **Kluis** | Alle items met **zoeken** (naam, gebruikersnaam, website); in de lijst kopieer je de gebruikersnaam, het wachtwoord en (0.9.6) de verificatiecode van een login, of **Alles kopiëren**. Verder filters op type, map, gedeelde kluis en collectie, favorieten, het **archief** (0.9.1: wat je in een Bitwarden-app of de webkluis archiveerde; dat vult de Invuller nooit in) en de **prullenbak**. Een item openen toont alles: wachtwoord tonen of kopiëren, de live verificatiecode, websites openen, kaart, identiteit, SSH-sleutel, notities, eigen velden, bijlagen downloaden en de wachtwoordgeschiedenis. **+** maakt een nieuw item (login, kaart, identiteit, notitie, SSH-sleutel). |
 | **Generator** | Wachtwoord (lengte, tekensoorten, minima, zonder tekens die op elkaar lijken), wachtzin (EFF-woordenlijst) of gebruikersnaam (woord, plus-adres, catch-all), met een geschiedenis die versleuteld in de browser blijft. |
 | **Instellingen** | Account (synchroniseren, vergrendelen, afmelden), beveiliging, invullen, weergave, mappen, VaultX-profiel. |
 
@@ -406,6 +406,41 @@ kent de plugins na elke synchronisatie).
 ### Toestemmingen (0.9.5)
 
 Geen nieuwe (`contextMenus` en `tabs` waren er al).
+
+## Alles kopiëren: na elkaar plakken (0.9.6)
+
+Voor een site of app waar de Invuller niet invult (een formulier dat hij niet herkent, een veld in
+een iframe van een ander domein, een venster van een app): **Alles kopiëren** (knop met lijntjes in
+de lijst van *Kluis* en *Tab*, en onder de login als je een item opent) zet de gebruikersnaam, het
+wachtwoord en de verificatiecode na elkaar klaar. Je plakt gewoon drie keer:
+
+1. de **gebruikersnaam** staat meteen op het klembord;
+2. plak in het eerste veld: de Invuller zet het **wachtwoord** klaar (rechtsonder in de pagina:
+   *wachtwoord klaar om te plakken (2/3)*);
+3. plak in het tweede veld: de **verificatiecode**, pas nu gemaakt (en opnieuw als ze verloopt
+   terwijl ze klaarstaat);
+4. plak in het derde veld: het klembord is weer leeg (*alles geplakt, klembord leeggemaakt*).
+
+- Enkel wat het item heeft, in die volgorde, en minstens twee ervan. Ook los: de knop
+  **Verificatiecode kopiëren** staat nu ook in de lijst van *Kluis* (in *Tab* stond ze er al).
+- Na **een minuut** zonder plakken stopt de rij en maakt de Invuller het klembord leeg. De gewone tijd
+  van *Instellingen > Klembord leegmaken* geldt hier niet.
+- Een plak telt enkel in een veld van een webpagina en als ze precies zo lang is als wat klaarstond:
+  plak je intussen iets anders, dan schuift de rij niet door. Kopieer of knip je iets anders in een
+  pagina, of gebruik je een andere kopieerknop van de Invuller, dan stopt de rij en blijft wat je
+  kopieerde staan. Vergrendelen of afmelden stopt de rij en maakt het klembord leeg.
+- **Wat een extensie niet kan**: een plak buiten een webpagina zien (in een andere app, de
+  adresbalk, een pagina van de browser zelf zoals `chrome://` of `about:`). Daar schuift de rij niet
+  door; plak daar met de knoppen per veld.
+- De Invuller leest nooit wat je plakt, enkel hoeveel tekens. De rij staat enkel in het geheugen van
+  de browser (`storage.session`, zoals de sleutel van de kluis), nooit op schijf, en de melding in de
+  pagina noemt enkel wat er klaarstaat (*wachtwoord*), nooit iets van het item.
+- Een item uit een gedeelde kluis waarvan je het wachtwoord niet mag zien: *Alles kopiëren* kan
+  niet (het venster zegt het).
+
+### Toestemmingen (0.9.6)
+
+Geen nieuwe (`clipboardWrite` en `offscreen` waren er al).
 
 ## LDAP-apps: één login voor allemaal (ESSO)
 

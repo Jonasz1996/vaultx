@@ -26,7 +26,7 @@ from app.models import Link, LinkArchive, LinkCollection, LinkHighlight, LinkTag
 from app.repositories import LinkCollectionRepository, LinkRepository
 from app.schemas.link_highlights import CONTEXT, MAX_NOTE, MAX_TEXT
 from app.schemas.links import ImportResult, _check_url, _clean_tags
-from app.services import link_files, link_highlights
+from app.services import link_files, link_highlights, link_reading
 from app.services.audit import AuditService
 from app.services.links import LinksService
 from app.services.principal import Actor
@@ -109,6 +109,9 @@ class ImportLink:
     text_content: str | None = None
     archives: list[ImportArchive] = field(default_factory=list)
     highlights: list[ImportHighlight] = field(default_factory=list)
+    # Plugin links-leeslijst (backlog 258): uit een export van VaultX.
+    read_later_at: datetime | None = None
+    read_at: datetime | None = None
 
 
 @dataclass
@@ -259,6 +262,8 @@ def parse_vaultx_json(data: dict[str, Any]) -> ImportData:
                 pinned=bool(link.get("pinned")),
                 created_at=parse_datetime(link.get("created_at")),
                 highlights=[m for m in marks if m is not None],
+                read_later_at=parse_datetime(link.get("read_later_at")),
+                read_at=parse_datetime(link.get("read_at")),
             )
         )
     return out
@@ -385,6 +390,7 @@ class LinkImporter:
         )
         now = datetime.now(UTC)
         marks_on = link_highlights.active()
+        reading_on = link_reading.active()
         marks_off = 0  # markeringen die niet mee konden: de plugin staat uit
         files_on = link_files.active()
         files_off = 0  # opgeladen bestanden die niet mee konden: de plugin links-bestanden staat uit
@@ -470,6 +476,8 @@ class LinkImporter:
                     imported_at=now,
                     created_at=created_at,
                     updated_at=now,
+                    read_later_at=item.read_later_at if reading_on else None,
+                    read_at=item.read_at if reading_on else None,
                     tags=tags,
                     archives=[],
                 )
@@ -486,6 +494,10 @@ class LinkImporter:
                         changed = True
                 if item.pinned and not link.pinned:
                     link.pinned = changed = True
+                # Leeslijst (258): enkel als de link hier nog geen leesstand heeft.
+                fresh = link.read_later_at is None and link.read_at is None
+                if reading_on and fresh and (item.read_later_at or item.read_at):
+                    link.read_later_at, link.read_at, changed = item.read_later_at, item.read_at, True
                 if not link.description and item.description:
                     link.description, changed = item.description[:20_000], True
                 if not link.name and item.name:

@@ -60,7 +60,7 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         "npm",
         "Nginx Proxy Manager",
-        "NPM-koppelingen, proxy hosts uitlezen en beheren, catalogus, header-login en de "
+        "NPM-koppelingen, proxy hosts uitlezen en beheren, catalogus, header-login, onderhoudspagina en de "
         "netwerkwissel-assistent.",
         "integratie",
         pages=("/npm", "/catalog"),
@@ -92,6 +92,18 @@ PLUGINS: tuple[Plugin, ...] = (
             "authentik_invalidation_flow",
             "authentik_signing_key",
         ),
+    ),
+    Plugin(
+        "uitnodigen",
+        "Uitnodigen via Authentik",
+        "Iemand uitnodigen in een team of een organisatie: VaultX maakt in Authentik een uitnodiging "
+        "(één keer te gebruiken, met een vervaldatum). Wie de link opent, maakt zelf een Authentik-account "
+        "en zit meteen in de groep van het team. Nodig: de inschrijvingsflow van VaultX in Authentik (een "
+        "blueprint die je één keer importeert) en de rol VaultX uitnodigen voor het token. VaultX toont de "
+        "link één keer en bewaart, logt of meldt hem nooit.",
+        "integratie",
+        requires=("authentik",),
+        default_enabled=False,
     ),
     Plugin(
         "ldap",
@@ -514,6 +526,29 @@ PLUGINS: tuple[Plugin, ...] = (
         "dus de standaardlimiet van nginx volstaat. De import uit de Linkwarden-database neemt opgeladen "
         "bestanden dan ook mee. Alles blijft in VaultX. Uit = geen nieuwe bestanden; bewaarde bestanden "
         "blijven staan.",
+        "kennis",
+        requires=("links",),
+    ),
+    Plugin(
+        "links-leeslijst",
+        "Leeslijst in Links",
+        "Links op Later lezen zetten, zoals Pocket en Wallabag: Leeslijst in de zijbalk van Links toont wat "
+        "je nog niet las (wat je het laatst erop zette eerst), en Gelezen wat je al las. Een link is ook "
+        "vanzelf gelezen als je zijn leesbare kopie tot het einde leest. Ook in Selecteren, bij Link "
+        "toevoegen en in Exporteren. Alles blijft in VaultX. Uit = geen leeslijst (wat erop staat, blijft "
+        "bewaard).",
+        "kennis",
+        requires=("links",),
+    ),
+    Plugin(
+        "links-samenwerken",
+        "Collecties delen met mensen in Links",
+        "Een collectie delen met een gebruiker of een team van je organisatie, met Bekijken of Bewerken, "
+        "zoals de leden van een collectie in Linkwarden. Het geldt ook voor de subcollecties. Wie een "
+        "collectie gedeeld kreeg, ziet ze onder Gedeeld met mij in de zijbalk van Links; met Bewerken kan "
+        "die er links toevoegen, wijzigen en verwijderen. Enkel de eigenaar wijzigt of verwijdert de "
+        "collectie en deelt verder. Je leeslijst, vastgezette links en markeringen blijven van jou. Uit = "
+        "wat gedeeld werd, ziet niemand nog (de leden blijven bewaard).",
         "kennis",
         requires=("links",),
     ),

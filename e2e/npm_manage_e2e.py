@@ -289,6 +289,42 @@ def main() -> None:
         ch = do("proxy_host", "enable", app_id)
         assert ch["status"] == "applied" and ch["probe_after"]["status"] == 200, ch
 
+        step("Onderhoudspagina (backlog 259): 503 met Retry-After en je tekst, je LAN erdoor, weer de app")
+        maint = f"{cbase}/hosts/{app_id}/maintenance"
+        page = {
+            "title": 'Even geduld <b>"$host"</b>',
+            "text": "We werken aan de app.\nTot straks.",
+            "retry_after": 900,
+        }
+        plan = admin.post(f"{maint}/preview", json=page).raise_for_status().json()
+        assert plan["can_apply"] and "503 met Retry-After 900" in plan["expect"], plan
+        ch = admin.post(f"{maint}/apply", json=page).raise_for_status().json()
+        assert ch["status"] == "applied" and ch["probe_after"]["retry_after"] == "900", ch
+        r = visit(args.proxy, args.http_port, app_domain, want=503)
+        assert r.headers.get("retry-after") == "900" and r.headers.get("cache-control") == "no-store", r.headers
+        assert r.headers.get("content-type", "").startswith("text/html"), r.headers
+        # Letterlijk, niet als HTML en zonder dat nginx $host invult.
+        assert "Even geduld &lt;b&gt;&quot;&#36;host&quot;" in r.text and "Tot straks." in r.text, r.text[:500]
+        assert "css.example.com" not in r.text and "<title>app" not in r.text
+        with httpx.Client(trust_env=False, timeout=10) as c:
+            acme = c.get(
+                f"http://{args.proxy}:{args.http_port}/.well-known/acme-challenge/vaultx-e2e",
+                headers={"Host": app_domain},
+            )
+        assert acme.status_code != 503, "Let's Encrypt kan het certificaat niet meer vernieuwen"
+        state = admin.get(maint).raise_for_status().json()
+        assert state["active"] and state["title"] == page["title"] and state["retry_after"] == 900, state
+        # Met je LAN erdoor: VaultX en deze test komen van het Docker-netwerk (172.16.0.0/12) en zien de app.
+        ch = admin.post(f"{maint}/apply", json={**page, "lan": True}).raise_for_status().json()
+        assert ch["status"] == "applied", ch
+        assert visit(args.proxy, args.http_port, app_domain, want=200, contains="<title>app").status_code == 200
+        ch = admin.post(f"{maint}/apply", json={"enabled": False}).raise_for_status().json()
+        assert ch["status"] == "applied", ch
+        r = visit(args.proxy, args.http_port, app_domain, want=200, contains="css.example.com")
+        assert r.status_code == 200 and "css.example.com" in r.text, r.text[:300]
+        cfg = npm.get(f"/nginx/proxy-hosts/{app_id}").raise_for_status().json()["advanced_config"]
+        assert "vaultx:onderhoud" not in cfg and cfg.strip() == THEME.strip(), cfg
+
         step("Eigen certificaat opladen en gebruiken op een HTTPS-host")
         secure = f"secure{SUFFIX}"
         pem, key = self_signed(secure)
@@ -554,6 +590,31 @@ def ui_check(ui: str, fake: FakeOIDCProvider, path: str, app_id: int, shots: Pat
         page.locator(".manage-tabs").get_by_text("Journaal").click()
         expect(page.get_by_text("Teruggezet").first).to_be_visible()
         shot(page, "11-journaal")
+
+        step("Onderhoudspagina in de browser: aanzetten, badge, beëindigen")
+        page.locator(".manage-tabs").get_by_text("Proxy hosts").click()
+        row = page.locator("tr", has_text=f"app{SUFFIX}")
+        row.get_by_role("button", name="Onderhoud…").click()
+        dialog = page.get_by_role("dialog", name=f"Onderhoudspagina: app{SUFFIX}")
+        expect(dialog.get_by_label("Titel")).to_have_value("Onderhoud bezig", timeout=20000)
+        dialog.get_by_label("Tekst").fill("Er komt een nieuwe versie.")
+        dialog.get_by_role("button", name="Voorbeeld", exact=True).click()
+        expect(dialog.get_by_text("503 met Retry-After 3600")).to_be_visible(timeout=20000)
+        shot(page, "12-onderhoud-voorbeeld")
+        dialog.get_by_role("button", name="Toepassen").click()
+        expect(dialog.get_by_text("is bijgewerkt")).to_be_visible(timeout=60000)
+        expect(dialog.get_by_text("onderhoudspagina (Retry-After 3600)")).to_be_visible()
+        shot(page, "13-onderhoud-aan")
+        dialog.get_by_role("button", name="Sluiten", exact=True).locator("visible=true").last.click()
+        expect(row.get_by_text("onderhoud", exact=True)).to_be_visible(timeout=20000)
+        row.get_by_role("button", name="Onderhoud…").click()
+        dialog = page.get_by_role("dialog", name=f"Onderhoudspagina: app{SUFFIX}")
+        expect(dialog.get_by_label("Tekst")).to_have_value("Er komt een nieuwe versie.", timeout=20000)
+        dialog.get_by_role("button", name="Onderhoud beëindigen…").click()
+        dialog.get_by_role("button", name="Onderhoud beëindigen", exact=True).click()
+        expect(dialog.get_by_text("is bijgewerkt")).to_be_visible(timeout=60000)
+        dialog.get_by_role("button", name="Sluiten", exact=True).locator("visible=true").last.click()
+        expect(row.get_by_text("onderhoud", exact=True)).to_have_count(0, timeout=20000)
         assert not errors, errors
         browser.close()
     _ = app_id

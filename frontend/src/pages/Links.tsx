@@ -36,7 +36,16 @@ import { HL_COLORS, HL_LABELS, countLabel } from "../links/highlights";
 import { sharedLink, type SharedLink } from "../links/shareTarget";
 import { LinkSwitcher } from "../links/linkSwitcher";
 import { openableUrl, recentLinks } from "../links/quickOpen";
+import {
+  ReadingButtons,
+  ReadingStatus,
+  putReading,
+  readingViewOf,
+  useReadingSummary,
+  type ReadingChange,
+} from "../links/reading";
 import { toggleSelection } from "../links/selection";
+import { SHARED_PREFIX, SharedSide, sharedIdOf, useCollabCollections, useSharing } from "../links/sharedSide";
 import { LinkSnippet } from "../links/snippet";
 
 const LIMIT = 50;
@@ -50,6 +59,8 @@ const FeedManager = lazy(() => import("../links/feeds").then((m) => ({ default: 
 const HighlightSearch = lazy(() => import("../links/highlightSearch").then((m) => ({ default: m.HighlightSearch })));
 const LinkBulkBar = lazy(() => import("../links/bulk").then((m) => ({ default: m.LinkBulkBar })));
 const ShareManager = lazy(() => import("../links/shareManager").then((m) => ({ default: m.ShareManager })));
+const MembersDialog = lazy(() => import("../links/members").then((m) => ({ default: m.MembersDialog })));
+const SharedView = lazy(() => import("../links/members").then((m) => ({ default: m.SharedView })));
 const LinkwardenKeys = lazy(() => import("../links/linkwarden").then((m) => ({ default: m.LinkwardenKeys })));
 const COLORS = ["#0ea5e9", "#22c55e", "#eab308", "#f97316", "#ef4444", "#a855f7", "#64748b"];
 
@@ -72,7 +83,7 @@ interface TreeNode {
 /** Vaste lege lijst zolang de collecties laden: `[]` in de render zou elke keer een nieuwe zijn. */
 const NO_COLLECTIONS: LinkCollection[] = [];
 /** Zijbalkfilters die geen collectie zijn (?c=...). */
-const SPECIAL_VIEWS = new Set(["unsorted", "pinned", "broken", "markeringen"]);
+const SPECIAL_VIEWS = new Set(["unsorted", "pinned", "broken", "markeringen", "leeslijst", "gelezen"]);
 
 function flatten(cols: LinkCollection[]): TreeNode[] {
   const ids = new Set(cols.map((c) => c.id));
@@ -134,7 +145,8 @@ export function LinksPage() {
     if (location.state) void navigate({ search: location.search }, { replace: true, state: null });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- enkel bij het openen
   }, []);
-  // "" = alles, "unsorted", "pinned", "broken", "markeringen", "dubbels" of een collectie-id
+  // "" = alles, "unsorted", "pinned", "broken", "markeringen", "dubbels", "leeslijst", "gelezen" of een
+  // collectie-id
   const view = params.get("c") ?? "";
   const tag = params.get("tag") ?? "";
   const [q, setQ] = useState("");
@@ -161,6 +173,18 @@ export function LinksPage() {
   const filesOn = usePluginOn("links-bestanden");
   const [fileMode, setFileMode] = useState(false);
   const [dropped, setDropped] = useState<File | null>(null);
+  // Backlog 258: de leeslijst (plugin links-leeslijst), ?c=leeslijst en ?c=gelezen.
+  const readingOn = usePluginOn("links-leeslijst");
+  const readView = readingOn ? readingViewOf(view) : undefined;
+  const readCounts = useReadingSummary(readingOn);
+  // De link die in het leesvenster vanzelf gelezen werd (je las tot het einde).
+  const [autoRead, setAutoRead] = useState<string | null>(null);
+  // Backlog 260: collecties delen met gebruikers en teams (plugin links-samenwerken), ?c=gedeeld:<id>.
+  const collabOn = usePluginOn("links-samenwerken");
+  const sharedId = collabOn ? sharedIdOf(view) : null;
+  const collab = useCollabCollections(collabOn);
+  const people = useSharing(collabOn);
+  const [membersOpen, setMembersOpen] = useState(false);
   const t = useT();
   const [markColor, setMarkColor] = useState<LinkHighlightColor | "">("");
   // De markering die getoond moet worden als de kopie opengaat (vanuit Links > Markeringen).
@@ -203,6 +227,7 @@ export function LinksPage() {
     managingFeeds ||
     managingArchive ||
     sharing ||
+    membersOpen ||
     linkwardenOpen ||
     reading !== null ||
     shot !== null;
@@ -229,17 +254,18 @@ export function LinksPage() {
     q,
     sort,
     tag,
-    collection_id: view && !SPECIAL_VIEWS.has(view) ? view : undefined,
+    collection_id: view && !SPECIAL_VIEWS.has(view) && !view.startsWith(SHARED_PREFIX) ? view : undefined,
     unsorted: view === "unsorted" ? true : undefined,
     pinned: view === "pinned" ? true : undefined,
     broken: view === "broken" ? true : undefined,
+    reading: readView,
   };
   const feed = useInfiniteQuery({
     queryKey: ["links", "list", filters],
     initialPageParam: 0,
     queryFn: ({ pageParam }) => api.get<LinkPage>("/api/v1/links", { ...filters, limit: LIMIT, offset: pageParam }),
     getNextPageParam: (last) => (last.offset + last.items.length < last.total ? last.offset + LIMIT : undefined),
-    enabled: !marking,
+    enabled: !marking && !sharedId,
   });
   const refresh = () => void qc.invalidateQueries({ queryKey: ["links"] });
 
@@ -252,6 +278,17 @@ export function LinksPage() {
     mutationFn: (id: string) => api.delete(`/api/v1/links/${id}`),
     onSuccess: refresh,
   });
+  // Leeslijst: enkel de lijsten en het getal opnieuw (niet de leesbare kopie die open staat).
+  const changeReading = useMutation({
+    mutationFn: ({ id, change }: { id: string; change: ReadingChange; auto?: boolean }) => putReading(id, change),
+    onSuccess: (link, vars) => {
+      setReading((open) => (open && open.id === link.id ? link : open));
+      setAutoRead(vars.auto ? link.id : null);
+      void qc.invalidateQueries({ queryKey: ["links", "list"] });
+      void qc.invalidateQueries({ queryKey: ["links", "reading"] });
+    },
+  });
+  const readingBusy = (id: string) => changeReading.isPending && changeReading.variables?.id === id;
   // Links > Markeringen: de kopie van die link openen, op de markering.
   const openMark = useMutation({
     mutationFn: (h: LinkHighlightFound) => api.get<LinkItem>(`/api/v1/links/${h.link_id}`),
@@ -284,7 +321,9 @@ export function LinksPage() {
         ? "Vastgepind"
         : view === "broken"
           ? "Kapot"
-          : marking
+          : readView
+            ? t(readView === "later" ? "links.reading.title" : "links.reading.readTitle")
+            : marking
             ? "Markeringen"
             : doubles
               ? t("links.duplicates.title")
@@ -352,6 +391,18 @@ export function LinksPage() {
               <span>★ Vastgepind</span>
             </button>
           </li>
+          {readingOn && (
+            <li>
+              <button
+                className={`tree-item${readView ? " active" : ""}`}
+                onClick={() => go("leeslijst")}
+                title={t("links.reading.sideHint")}
+              >
+                <span>{t("links.reading.side")}</span>
+                <span className="count">{readCounts?.later || ""}</span>
+              </button>
+            </li>
+          )}
           <li>
             <button className={`tree-item${view === "unsorted" ? " active" : ""}`} onClick={() => go("unsorted")}>
               <span>Zonder collectie</span>
@@ -418,6 +469,9 @@ export function LinksPage() {
             ))}
           </ul>
         )}
+        {collabOn && (
+          <SharedSide items={collab.data ?? []} active={sharedId} onPick={(id) => go(SHARED_PREFIX + id)} />
+        )}
         <div className="side-label row">
           <span>Tags</span>
           {!!tags.data?.length && (
@@ -468,6 +522,20 @@ export function LinksPage() {
         </div>
       </aside>
 
+      {sharedId ? (
+        <section className="links-main" data-focus-box>
+          <Suspense fallback={<Loading />}>
+            <SharedView
+              id={sharedId}
+              all={collab.data ?? []}
+              loading={collab.isLoading}
+              q={q}
+              onPick={(id) => go(SHARED_PREFIX + id)}
+              onLeft={() => go("")}
+            />
+          </Suspense>
+        </section>
+      ) : (
       <section className="links-main" data-focus-box>
         <header className="page-header">
           <div>
@@ -482,6 +550,8 @@ export function LinksPage() {
                 `${total} links in ${cols.length} collecties.`
               ) : view === "broken" && !q && !tag ? (
                 summaryText(checks)
+              ) : readView ? (
+                t(readView === "later" ? "links.reading.intro" : "links.reading.readIntro")
               ) : marking ? (
                 "Wat je markeerde in de leesbare kopieën, de nieuwste eerst. Zoeken kijkt in de tekst, de notitie en de link."
               ) : doubles ? (
@@ -513,6 +583,24 @@ export function LinksPage() {
                 ))}
               </select>
             )}
+            {readView && (
+              <span className="row link-layout" role="group" aria-label={t("links.reading.tabs")}>
+                <button
+                  className={readView === "later" ? "btn btn-primary" : "btn"}
+                  aria-pressed={readView === "later"}
+                  onClick={() => go("leeslijst", tag)}
+                >
+                  {t("links.reading.tabLater")}
+                </button>
+                <button
+                  className={readView === "read" ? "btn btn-primary" : "btn"}
+                  aria-pressed={readView === "read"}
+                  onClick={() => go("gelezen", tag)}
+                >
+                  {t("links.reading.tabRead")}
+                </button>
+              </span>
+            )}
             {current && (
               <button className="btn" onClick={() => setEditingCol(current)}>
                 Collectie bewerken
@@ -521,6 +609,13 @@ export function LinksPage() {
             {current && shareOn && (
               <button className="btn" onClick={() => setSharing(true)}>
                 Delen
+              </button>
+            )}
+            {current && collabOn && (
+              <button className="btn" onClick={() => setMembersOpen(true)}>
+                {people?.members[current.id]
+                  ? t("links.members.buttonCount", { count: people.members[current.id] })
+                  : t("links.members.button")}
               </button>
             )}
             {!marking && !doubles && (
@@ -594,6 +689,7 @@ export function LinksPage() {
               total={total}
               tree={tree}
               tags={tags.data ?? []}
+              readingOn={readingOn}
               onPickAll={(all) => setPicked(new Set(all ? items.map((l) => l.id) : []))}
               onDone={() => {
                 setPicked(new Set());
@@ -603,12 +699,14 @@ export function LinksPage() {
             />
           </Suspense>
         )}
-        <ErrorBox error={feed.error ?? update.error ?? remove.error} />
+        <ErrorBox error={feed.error ?? update.error ?? remove.error ?? changeReading.error} />
         {feed.isLoading ? (
           <Loading />
         ) : items.length === 0 ? (
           <Empty>
-            {view === "broken" && !q && !tag
+            {readView && !q && !tag
+              ? t(readView === "later" ? "links.reading.emptyLater" : "links.reading.emptyRead")
+              : view === "broken" && !q && !tag
               ? "Geen kapotte links gevonden."
               : q || tag || view
               ? "Geen links gevonden."
@@ -742,6 +840,13 @@ export function LinksPage() {
                       >
                         {l.pinned ? "★" : "☆"}
                       </button>
+                      {readingOn && (
+                        <ReadingButtons
+                          link={l}
+                          busy={readingBusy(l.id)}
+                          onChange={(change) => changeReading.mutate({ id: l.id, change })}
+                        />
+                      )}
                       <button className="btn btn-ghost" onClick={() => setEditing(l)}>
                         Bewerken
                       </button>
@@ -770,6 +875,7 @@ export function LinksPage() {
           </>
         )}
       </section>
+      )}
 
       <Modal title={editing === "new" ? "Link toevoegen" : "Link bewerken"} open={editing !== null} onClose={closeEditing}>
         {editing === "new" && filesOn && (
@@ -810,6 +916,7 @@ export function LinksPage() {
             <LinkForm
               link={editing === "new" ? null : editing}
               initial={editing === "new" ? shared : null}
+              readingOn={readingOn}
               tree={tree}
               defaultCollection={current?.id ?? null}
               onDone={() => {
@@ -870,6 +977,18 @@ export function LinksPage() {
           </Suspense>
         )}
       </Modal>
+      <Modal
+        title={t("links.members.title", { name: current?.name ?? "" })}
+        open={membersOpen && !!current}
+        onClose={() => setMembersOpen(false)}
+        wide
+      >
+        {membersOpen && current && (
+          <Suspense fallback={<Loading />}>
+            <MembersDialog collection={current} />
+          </Suspense>
+        )}
+      </Modal>
       <Modal title={t("links.linkwarden.title")} open={linkwardenOpen} onClose={() => setLinkwardenOpen(false)} wide>
         {linkwardenOpen && (
           <Suspense fallback={<Loading />}>
@@ -893,6 +1012,7 @@ export function LinksPage() {
         onClose={() => {
           setReading(null);
           setFocusMark(null);
+          setAutoRead(null);
         }}
         wide
       >
@@ -902,18 +1022,36 @@ export function LinksPage() {
               link={reading}
               marksOn={marksOn}
               focusMark={focusMark}
+              // Backlog 258: tot het einde gelezen = gelezen (niet als je kwam voor een markering).
+              onReadToEnd={
+                readingOn && !reading.read_at && !focusMark
+                  ? () => changeReading.mutate({ id: reading.id, change: { read: true }, auto: true })
+                  : undefined
+              }
               actions={
-                archiveOn
+                archiveOn || readingOn
                   ? (doc) => (
-                      <CopyActions
-                        link={reading}
-                        savedAt={doc?.savedAt}
-                        truncated={doc?.truncated}
-                        onChanged={(l) => {
-                          setReading(l);
-                          refresh();
-                        }}
-                      />
+                      <>
+                        {readingOn && (
+                          <ReadingStatus
+                            link={reading}
+                            auto={autoRead === reading.id}
+                            busy={readingBusy(reading.id)}
+                            onChange={(change) => changeReading.mutate({ id: reading.id, change })}
+                          />
+                        )}
+                        {archiveOn && (
+                          <CopyActions
+                            link={reading}
+                            savedAt={doc?.savedAt}
+                            truncated={doc?.truncated}
+                            onChanged={(l) => {
+                              setReading(l);
+                              refresh();
+                            }}
+                          />
+                        )}
+                      </>
                     )
                   : undefined
               }
@@ -965,6 +1103,7 @@ function CollectionSelect({
 function LinkForm({
   link,
   initial,
+  readingOn = false,
   tree,
   defaultCollection,
   onDone,
@@ -972,6 +1111,8 @@ function LinkForm({
   link: LinkItem | null;
   /** Ingevuld met wat er gedeeld werd (Delen > VaultX). */
   initial?: SharedLink | null;
+  /** Plugin links-leeslijst (backlog 258): een nieuwe link meteen op de leeslijst. */
+  readingOn?: boolean;
   tree: TreeNode[];
   defaultCollection: string | null;
   onDone: () => void;
@@ -985,6 +1126,7 @@ function LinkForm({
   const [collection, setCollection] = useState(link ? (link.collection_id ?? "") : (defaultCollection ?? ""));
   const [tagText, setTagText] = useState(link?.tags.join(", ") ?? "");
   const [pinned, setPinned] = useState(link?.pinned ?? false);
+  const [readLater, setReadLater] = useState(false);
   const save = useMutation({
     mutationFn: (target: string) => {
       const body = {
@@ -998,7 +1140,8 @@ function LinkForm({
           .filter(Boolean),
         pinned,
       };
-      return link ? api.patch<LinkItem>(`/api/v1/links/${link.id}`, body) : api.post<LinkItem>("/api/v1/links", body);
+      if (link) return api.patch<LinkItem>(`/api/v1/links/${link.id}`, body);
+      return api.post<LinkItem>("/api/v1/links", readingOn && readLater ? { ...body, read_later: true } : body);
     },
     onSuccess: onDone,
   });
@@ -1046,6 +1189,12 @@ function LinkForm({
       <label className="check">
         <input type="checkbox" checked={pinned} onChange={(e) => setPinned(e.target.checked)} /> Vastpinnen
       </label>
+      {readingOn && !link && (
+        <label className="check">
+          <input type="checkbox" checked={readLater} onChange={(e) => setReadLater(e.target.checked)} />{" "}
+          {t("links.reading.later")}
+        </label>
+      )}
       <ErrorBox error={save.error} />
       <div className="form-actions">
         <button className="btn btn-primary" disabled={save.isPending}>

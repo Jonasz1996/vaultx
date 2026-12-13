@@ -142,8 +142,9 @@ PROTECTED_DIRECTIVES: tuple[tuple[str, str, re.Pattern[str]], ...] = (
     ("add_header", "security headers (add_header)", re.compile(r"^\s*(add_header|more_set_headers)\s", re.M)),
 )
 # VaultX-blokken die je ook via NPM beheren mag aanpassen of weghalen (geen bescherming). Het blok
-# websockets (Systeemstatus, backlog 174) zet enkel de upgrade-headers voor de hub van VaultX.
-EDITABLE_BLOCKS = {"header-login", "websockets"}
+# websockets (Systeemstatus, backlog 174) zet enkel de upgrade-headers voor de hub van VaultX; onderhoud
+# (backlog 259) de onderhoudspagina. Wat in zo'n blok staat, telt niet mee bij de beschermde regels.
+EDITABLE_BLOCKS = {"header-login", "websockets", "onderhoud"}
 MANAGED_BLOCK_RE = re.compile(
     r"^[ \t]*# >>> vaultx:([\w.-]+)[^\n]*\n.*?^[ \t]*# <<< vaultx:\1[ \t]*$", re.M | re.S
 )
@@ -256,6 +257,15 @@ def redact(kind: str, data: dict[str, Any]) -> dict[str, Any]:
 # ---------------------------------------------------------------- het plan
 
 
+@dataclass(frozen=True, slots=True)
+class MaintenanceExpect:
+    """De onderhoudspagina die na de wijziging een bezoeker hoort te krijgen: 503 met deze Retry-After."""
+
+    retry_after: int
+    # False: je LAN gaat erdoor. VaultX staat zelf op je LAN en ziet dan misschien gewoon de app.
+    strict: bool = True
+
+
 @dataclass(slots=True)
 class ManagePlan:
     kind: str
@@ -271,6 +281,8 @@ class ManagePlan:
     changes: list[dict[str, Any]] = field(default_factory=list)
     # Wat de controle van buitenaf hoort te zien; None = niet van buitenaf te controleren.
     expect: str | None = None
+    # Na de wijziging hoort de onderhoudspagina te staan (backlog 259); zie expect_maintenance.
+    maintenance: MaintenanceExpect | None = None
 
     @property
     def blocked(self) -> bool:
@@ -545,6 +557,16 @@ def _plan_toggle(plan: ManagePlan, inv: Inventory, current: dict[str, Any]) -> N
         plan.info(
             "protected_disabled", "Uitgezet blijft de Authentik-config staan; aanzetten herstelt alles."
         )
+
+
+def expect_maintenance(plan: ManagePlan, maintenance: MaintenanceExpect) -> None:
+    """De controle na de wijziging verwacht de onderhoudspagina in plaats van "geen 5xx"."""
+    if plan.kind != "proxy_host" or plan.blocked:
+        return
+    plan.maintenance = maintenance
+    plan.expect = f"de onderhoudspagina (503 met Retry-After {maintenance.retry_after})"
+    if not maintenance.strict:
+        plan.expect += ", of de app zelf als VaultX op je LAN staat"
 
 
 def _set_expect(plan: ManagePlan, after: dict[str, Any]) -> None:
@@ -855,6 +877,15 @@ def _active(cfg: str) -> str:
     return "\n".join(line.split("#", 1)[0] for line in (cfg or "").splitlines())
 
 
+def _without_editable(cfg: str) -> str:
+    """De config zonder de VaultX-blokken die je mag aanpassen (hun regels tellen niet als bescherming)."""
+
+    def keep(m: re.Match[str]) -> str:
+        return "" if m.group(1) in EDITABLE_BLOCKS else m.group(0)
+
+    return MANAGED_BLOCK_RE.sub(keep, cfg or "")
+
+
 def guard_config(plan: ManagePlan, before: str, after: str, where: str, confirm: bool) -> None:
     """Weigert wat de bestaande Advanced-config zou breken (zie de uitleg bovenaan)."""
     if before == after:
@@ -872,7 +903,7 @@ def guard_config(plan: ManagePlan, before: str, after: str, where: str, confirm:
         )
     if not balanced(after):
         plan.block("unbalanced", f"De accolades in {where} zijn niet in evenwicht.")
-    active_before, active_after = _active(before), _active(after)
+    active_before, active_after = _active(_without_editable(before)), _active(_without_editable(after))
     for code, label, pattern in PROTECTED_DIRECTIVES:
         n_before = len(pattern.findall(active_before))
         n_after = len(pattern.findall(active_after))

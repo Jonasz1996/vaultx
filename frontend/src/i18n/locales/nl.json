@@ -333,6 +333,95 @@
       "download": "Downloaden",
       "urlOptional": "Adres (optioneel; leeg = enkel het bestand)"
     },
+    "reading": {
+      "side": "Leeslijst",
+      "sideHint": "Wat je op Later lezen zette en nog niet las",
+      "title": "Leeslijst",
+      "readTitle": "Gelezen",
+      "intro": "Wat je op Later lezen zette en nog niet las, wat je het laatst erop zette eerst. Lees je de leesbare kopie tot het einde, dan is de link vanzelf gelezen.",
+      "readIntro": "Wat je al las, het laatst gelezen eerst. Ongelezen zet een link terug op de leeslijst als hij erop stond.",
+      "tabs": "Te lezen of gelezen",
+      "tabLater": "Te lezen",
+      "tabRead": "Gelezen",
+      "later": "Later lezen",
+      "laterOn": "Van de leeslijst halen",
+      "laterOff": "Op de leeslijst zetten",
+      "read": "Gelezen",
+      "readOn": "Markeren als ongelezen",
+      "readOff": "Markeren als gelezen",
+      "isLater": "Op je leeslijst.",
+      "isRead": "Gelezen.",
+      "autoRead": "Gelezen: je las tot het einde.",
+      "emptyLater": "Niets meer te lezen. Zet een link op je leeslijst met de bladwijzer naast de link.",
+      "emptyRead": "Nog niets gelezen.",
+      "bulkDone": {
+        "later": {
+          "one": "{count} link op de leeslijst gezet.",
+          "other": "{count} links op de leeslijst gezet."
+        },
+        "read": {
+          "one": "{count} link gelezen.",
+          "other": "{count} links gelezen."
+        }
+      }
+    },
+    "members": {
+      "side": "Gedeeld met mij",
+      "sideHint": "Collecties die anderen met je deelden",
+      "from": "Van {owner}",
+      "button": "Delen met mensen",
+      "buttonCount": "Delen met mensen ({count})",
+      "title": "{name} delen met mensen",
+      "intro": "Wie je toevoegt, ziet deze collectie en haar subcollecties onder Gedeeld met mij: de links, hun tags en de bewaarde kopieën. Met Bewerken voegen ze ook links toe en wijzigen of verwijderen ze links; alles blijft van jou. Wat je vastpinde, je leeslijst en je markeringen zien ze niet. Je deelt met gebruikers en teams van je organisaties.",
+      "current": "Gedeeld met",
+      "none": "Nog met niemand gedeeld.",
+      "add": "Iemand toevoegen",
+      "search": "Zoek een gebruiker of team",
+      "role": "Rol",
+      "roleOf": "Rol van {name}",
+      "view": "Bekijken",
+      "edit": "Bewerken",
+      "user": "gebruiker",
+      "team": "team",
+      "share": "Delen",
+      "shareWith": "Delen met {name}",
+      "addedView": "Gedeeld met {name}: bekijken.",
+      "addedEdit": "Gedeeld met {name}: bewerken.",
+      "remove": "Niet meer delen",
+      "removed": "Niet meer gedeeld met {name}.",
+      "noCandidates": "Niemand gevonden. Je deelt met gebruikers en teams van je organisaties die de collectie nog niet zien.",
+      "sharedByView": "Gedeeld door {owner} · je kan bekijken",
+      "sharedByEdit": "Gedeeld door {owner} · je kan bewerken",
+      "gone": "Deze collectie is niet (meer) met je gedeeld.",
+      "subcollections": "Subcollecties:",
+      "empty": "Nog geen links in deze collectie.",
+      "noMatches": "Geen links gevonden.",
+      "count": {
+        "one": "{count} link",
+        "other": "{count} links"
+      },
+      "more": "Meer laden",
+      "readable": "Leesbaar",
+      "screenshot": "Screenshot",
+      "page": "Pagina",
+      "download": "Downloaden",
+      "addLink": "Link toevoegen",
+      "editLink": "Link bewerken",
+      "delete": "Verwijderen",
+      "deleteConfirm": "Ja, verwijderen",
+      "cancel": "Annuleren",
+      "leave": "Collectie verlaten",
+      "leaveConfirm": "Ja, verlaten",
+      "leaveHint": "Je ziet deze collectie dan niet meer; de eigenaar kan ze opnieuw met je delen.",
+      "ownerNote": "De link is van {owner}, net als de collectie.",
+      "name": "Titel",
+      "namePlaceholder": "Leeg = de URL",
+      "description": "Beschrijving",
+      "collection": "Collectie",
+      "tags": "Tags (komma's ertussen)",
+      "save": "Bewaren",
+      "addSubmit": "Toevoegen"
+    },
     "linkwarden": {
       "button": "Linkwarden-extensie",
       "title": "Linkwarden-extensie",
@@ -443,6 +532,37 @@
       "blocked": "kan niet",
       "noProbe": "zonder controle: enkel wildcard-domeinen",
       "steps": "Stappen en config"
+    },
+    "maintenance": {
+      "dialogTitle": "Onderhoudspagina: {host}",
+      "action": "Onderhoud…",
+      "badge": "onderhoud",
+      "badgeHint": "Bezoekers zien de onderhoudspagina (503 met Retry-After) in plaats van de app",
+      "intro": "Bezoekers krijgen een eenvoudige pagina met je titel en tekst in plaats van de app: status 503 met Retry-After, zodat zoekmachines en apps het later opnieuw proberen en niets vergeten. De pagina staat vóór Authentik. Let's Encrypt kan het certificaat blijven vernieuwen.",
+      "activeNow": "Deze host toont nu de onderhoudspagina. Pas de tekst aan of beëindig het onderhoud.",
+      "title": "Titel",
+      "text": "Tekst",
+      "defaultTitle": "Onderhoud bezig",
+      "defaultText": "We werken aan deze applicatie. Probeer het later opnieuw.",
+      "duration": {
+        "label": "Verwachte duur (Retry-After)",
+        "hint": "Browsers, apps en zoekmachines proberen het na deze tijd opnieuw. De pagina blijft staan tot je het onderhoud beëindigt.",
+        "m15": "15 minuten",
+        "h1": "1 uur",
+        "h4": "4 uur",
+        "d1": "1 dag"
+      },
+      "lan": "Mijn eigen LAN mag wel door naar de applicatie",
+      "lanHint": "Netwerken uit VAULTX_LAN_NETWORKS: {networks}. VaultX staat zelf op je LAN en kan de pagina dus niet van buitenaf controleren: kijk ze na met je gsm zonder wifi.",
+      "lanImpossible": "Geen enkel netwerk uit VAULTX_LAN_NETWORKS kan nginx hier herkennen.",
+      "preview": "Voorbeeld",
+      "previewUpdate": "Voorbeeld van de wijziging",
+      "end": "Onderhoud beëindigen…",
+      "expect": "Na de wijziging controleert VaultX dat een bezoeker {expect} krijgt; anders zet het terug.",
+      "apply": "Toepassen",
+      "applyEnd": "Onderhoud beëindigen",
+      "checked": "Controle achteraf: {result}",
+      "self": "Dit is VaultX zelf. Met een onderhoudspagina ervoor werken de Bitwarden-extensie, de apps en de webkluis niet meer, en kan je ze hier ook niet meer weghalen. Onderhoud aan VaultX doe je via ClusterForge of op de nodes."
     }
   },
   "notes": {
@@ -469,6 +589,82 @@
         "tags": "Tags",
         "aliases": "Aliassen"
       }
+    },
+    "attachments": {
+      "usage": "{used} van {quota} gebruikt. Plak of sleep een bestand in een notitie om het toe te voegen.",
+      "none": "Nog geen bijlagen.",
+      "usedIn": "Gebruikt in zoveel notities",
+      "insert": "Invoegen",
+      "download": "Downloaden",
+      "delete": "Verwijderen",
+      "cleanup": "Opruimen…",
+      "cleanupHint": "Bijlagen die geen enkele notitie gebruikt, aanvinken en verwijderen"
+    },
+    "cleanup": {
+      "title": "Niet gebruikte bijlagen",
+      "intro": "Deze bijlagen noemt geen enkele notitie: niet als link of insluiting, niet in de eigenschappen, een Canvas of een tekening, ook niet in de prullenbak. Afbeeldingen, geluid en video staan aangevinkt; een pdf, document of archief bewaar je soms los, die vink je zelf aan. Andere bestanden en wat in een verborgen map staat, komen hier nooit.",
+      "none": "Elke bijlage wordt gebruikt: er is niets op te ruimen.",
+      "unreadable": {
+        "one": "{count} notitie kon niet ontsleuteld worden, dus is niet zeker welke bijlagen niet gebruikt worden. Opruimen kan pas als elke notitie leesbaar is.",
+        "other": "{count} notities konden niet ontsleuteld worden, dus is niet zeker welke bijlagen niet gebruikt worden. Opruimen kan pas als elke notitie leesbaar is."
+      },
+      "all": "Alles aanvinken",
+      "nothing": "Niets aanvinken",
+      "selected": "{count} aangevinkt ({size})",
+      "delete": "Verwijderen…",
+      "confirm": {
+        "one": "{count} bijlage ({size}) definitief verwijderen? Met VaultX Sync gaat ze in Obsidian naar de prullenbak.",
+        "other": "{count} bijlagen ({size}) definitief verwijderen? Met VaultX Sync gaan ze in Obsidian naar de prullenbak."
+      },
+      "confirmYes": {
+        "one": "Ja, {count} bijlage verwijderen",
+        "other": "Ja, {count} bijlagen verwijderen"
+      },
+      "progress": "Verwijderen… {done} van {total}",
+      "done": {
+        "one": "{count} bijlage verwijderd, {size} vrijgemaakt.",
+        "other": "{count} bijlagen verwijderd, {size} vrijgemaakt."
+      },
+      "error": "Gestopt na {done} van {total}: {error}",
+      "kinds": {
+        "image": "Afbeelding",
+        "audio": "Geluid",
+        "video": "Video",
+        "pdf": "PDF",
+        "office": "Document",
+        "archive": "Archief"
+      }
     }
+  },
+  "invites": {
+    "title": "Iemand uitnodigen",
+    "intro": "Stuur iemand een eenmalige link van Authentik: die persoon maakt zelf een Authentik-account en zit meteen in de groep {group}, en is hier dus lid na de eerste aanmelding. VaultX toont de link één keer en bewaart of logt hem nooit.",
+    "groupExists": "groep bestaat",
+    "groupMissing": "groep ontbreekt",
+    "noGroup": "De groep {group} bestaat nog niet in Authentik. Maak ze eerst met de kaart voor de Authentik-groep op deze pagina: wie zich inschrijft, komt in die groep.",
+    "blueprint": "Blueprint downloaden",
+    "recheck": "Opnieuw nakijken",
+    "email": "E-mailadres (optioneel)",
+    "name": "Naam (optioneel)",
+    "days": "Geldig",
+    "dayCount": {
+      "one": "{count} dag",
+      "other": "{count} dagen"
+    },
+    "create": "Uitnodiging maken",
+    "made": "Uitnodiging voor {group}",
+    "linkLabel": "Uitnodigingslink",
+    "hide": "Verbergen",
+    "copySelf": "Kopiëren lukte niet vanzelf: de link is geselecteerd, kopieer hem met Ctrl+C (⌘C).",
+    "once": "Werkt één keer, tot {date}. Wie de link heeft, kan een account maken in {group}: geef hem enkel aan die persoon, via een veilig kanaal.",
+    "open": "Open uitnodigingen",
+    "none": "Geen open uitnodigingen.",
+    "who": "Voor",
+    "anyone": "Iedereen met de link",
+    "until": "Geldig tot",
+    "by": "Gemaakt door",
+    "expired": "verlopen",
+    "revoke": "Intrekken",
+    "revokeLabel": "Uitnodiging {name} intrekken"
   }
 }

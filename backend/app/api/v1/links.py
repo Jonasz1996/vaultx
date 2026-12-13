@@ -7,7 +7,8 @@ from fastapi import APIRouter, Query, Response, status
 from starlette.concurrency import run_in_threadpool
 
 from app.api.deps import CurrentPrincipal, DbSession
-from app.models import Link
+from app.models import Link, LinkArchive
+from app.repositories.links import ReadingView
 from app.schemas.links import (
     CollectionIn,
     CollectionOut,
@@ -28,7 +29,7 @@ from app.schemas.links import (
     TagOut,
     TagRename,
 )
-from app.services import link_archive, link_check, link_files, link_highlights
+from app.services import link_archive, link_check, link_files, link_highlights, link_reading
 from app.services.link_import import LinkImporter, parse_upload
 from app.services.links import LinksService
 
@@ -68,10 +69,13 @@ async def _links_out(
     states = await link_archive.states(db, ids)
     broken = await link_check.states(db, ids)
     marked = await link_highlights.counts(db, ids)
+    reading = link_reading.active()
     out = []
     for link in links:
         item = LinkOut.model_validate(link)
         update: dict[str, object] = {}
+        if not reading and (link.read_later_at or link.read_at):  # plugin links-leeslijst uit (258)
+            update["read_later_at"] = update["read_at"] = None
         if link.id in states:
             update["archive_status"], update["archive_error"] = states[link.id]
         if link.id in broken:
@@ -209,11 +213,21 @@ async def list_links(
     tag: str | None = Query(None, max_length=100),
     pinned: bool | None = None,
     broken: bool = Query(False, description="Enkel kapotte links (plugin links-controle)"),
+    reading: ReadingView | None = Query(
+        None,
+        description=(
+            "Plugin links-leeslijst: `later` = de leeslijst (op Later lezen gezet en nog niet gelezen), "
+            "`read` = gelezen. Nieuwste en Oudste eerst gaan dan op wanneer de link erop kwam of gelezen "
+            "werd"
+        ),
+    ),
     sort: LinkSort = "newest",
     limit: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0),
 ) -> LinkPage:
     if broken and not link_check.active():  # met de plugin uit is er geen enkele link "kapot"
+        return LinkPage(items=[], total=0, limit=limit, offset=offset)
+    if reading and not link_reading.active():  # en geen leeslijst (backlog 258)
         return LinkPage(items=[], total=0, limit=limit, offset=offset)
     items, total, snippets = await LinksService(db).search(
         p,
@@ -223,6 +237,7 @@ async def list_links(
         tag=tag,
         pinned=pinned,
         broken=broken,
+        reading=reading,
         sort=sort,
         limit=limit,
         offset=offset,
@@ -262,6 +277,13 @@ async def get_archive(
     link_id: UUID, kind: ArchiveKind, p: CurrentPrincipal, db: DbSession, download: bool = False
 ) -> Response:
     link, a = await LinksService(db).archive(p, link_id, kind)
+    return archive_response(link, a, kind, download)
+
+
+def archive_response(link: Link, a: LinkArchive, kind: str, download: bool = False) -> Response:
+    """Een bewaarde kopie of een bewaard bestand naar de browser (ook voor gedeelde collecties, backlog
+    260): het juiste type, nooit iets uitvoerbaars, en een bestandsnaam."""
+    link_id = link.id
     headers = {
         "Cache-Control": "private, max-age=3600",
         "X-Content-Type-Options": "nosniff",
