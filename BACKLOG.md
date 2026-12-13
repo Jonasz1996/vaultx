@@ -19,7 +19,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 275. [x] (#422) **Sessies: één sessie afmelden, of alle andere** (beveiliging): bij je sessies (en als beheerder bij die van
      iemand anders) per sessie een knop *Afmelden*, en *Alle andere afmelden* die je huidige sessie laat staan. Nu kan
      enkel alles tegelijk.
-276. [ ] **Kluis: waarschuwing bij een zwakke sleutelafleiding** (beveiliging, Bitwarden): staat je kluis onder de
+276. [x] (#423) **Kluis: waarschuwing bij een zwakke sleutelafleiding** (beveiliging, Bitwarden): staat je kluis onder de
      standaard van Bitwarden (PBKDF2 onder 600.000 iteraties, Argon2id onder 64 MiB), dan zegt *Mijn kluis* dat, met
      een knop die meteen naar Argon2id overschakelt (je master password blijft hetzelfde).
 277. [ ] **Kluis: gebruikersnaam genereren** (plugin `gebruikersnamen`, Bitwarden): naast een wachtwoord ook een
