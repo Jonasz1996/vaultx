@@ -30,5 +30,7 @@ ze (`--strict`). Publiceren: Settings > Pages > Source *GitHub Actions*, daarna 
 
 - Licentie kiezen en `LICENSE` toevoegen (voorstel in de thread: AGPL-3.0 of MIT).
 - Repository-variabele `INTERNAL_HOST_PATTERNS` zetten (de CI-controle op interne hostnamen).
+- De standaard van `updates_repo` in `backend/app/core/config.py` (nu de eigen repo) op de publieke
+  repo zetten.
 - `OWNER` in `README.md` en `website/install*.md` vervangen door de publieke organisatie.
 - Private vulnerability reporting en eventueel Discussions aanzetten (Settings > General / Security).
