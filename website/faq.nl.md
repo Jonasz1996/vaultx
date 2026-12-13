@@ -25,3 +25,7 @@ Eén bestand `frontend/src/i18n/locales/<code>.json` toevoegen (kopie van `en.js
 
 **Is dit Bitwarden?**
 Nee, een onafhankelijke, compatibele server. Bitwarden is een merk van Bitwarden Inc.
+
+**Welke licentie?**
+De GNU Affero General Public License v3.0 (AGPL-3.0-only). Je mag VaultX vrij zelf hosten,
+aanpassen en delen; bied je een aangepaste versie aan als netwerkdienst, deel dan ook de broncode.

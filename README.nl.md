@@ -288,4 +288,5 @@ zie [e2e/README.md](e2e/README.md).
 
 ## Licentie
 
-Nog te bepalen door de eigenaar vóór de eerste publieke release (voorstel: AGPL-3.0).
+[GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only). Je mag VaultX zelf hosten,
+aanpassen en delen; bied je een aangepaste versie aan als netwerkdienst, dan deel je ook de broncode.

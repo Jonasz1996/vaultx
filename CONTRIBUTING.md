@@ -36,3 +36,8 @@ cd frontend && npm ci && npm run typecheck && npm run lint && npm test
 
 One topic per pull request, with tests. Fill in the template: what, tests, and what an admin must do
 on update.
+
+## License
+
+VaultX is licensed under the [GNU AGPL v3.0](LICENSE) (AGPL-3.0-only). By contributing you agree
+that your contribution is released under the same license.

@@ -24,3 +24,7 @@ Add one file `frontend/src/i18n/locales/<code>.json` (copy `en.json`). See `CONT
 
 **Is this Bitwarden?**
 No, an independent, compatible server. Bitwarden is a trademark of Bitwarden Inc.
+
+**Which license?**
+The GNU Affero General Public License v3.0 (AGPL-3.0-only). Self-host, change and share it freely;
+if you offer a modified version as a network service, share its source too.

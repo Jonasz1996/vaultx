@@ -50,21 +50,15 @@ te updaten. Taggen gebeurt pas na de stappen hieronder.
 
 ## Vóór de eerste publieke release (op teken van de eigenaar)
 
-- Licentie bevestigen en `LICENSE` toevoegen (voorstel: AGPL-3.0, zie hieronder).
 - Repository-variabele `INTERNAL_HOST_PATTERNS` zetten (de CI-controle op interne hostnamen).
 - De standaard van `updates_repo` in `backend/app/core/config.py` (nu de eigen repo) op de publieke
   repo zetten.
 - `OWNER` in `README.md` en `website/install*.md` vervangen door de publieke organisatie.
 - Private vulnerability reporting en eventueel Discussions aanzetten (Settings > General / Security).
 
-## Licentievoorstel
+## Licentie
 
-**AGPL-3.0** (aanbevolen): VaultX is een webdienst. Met AGPL moet wie een aangepaste versie als
-dienst aanbiedt, die wijzigingen ook delen; zelf hosten, aanpassen en gebruiken blijft vrij. Dat
-past bij een wachtwoordkluis waar vertrouwen in de broncode telt, en Vaultwarden en de open delen
-van de Bitwarden-server gebruiken dezelfde licentie. **MIT** is eenvoudiger en laat
-alles toe, ook een gesloten betaalde dienst bovenop VaultX zonder iets terug te geven.
-
-Na de keuze: het officiële tekstbestand als `LICENSE` in de root, `license = "AGPL-3.0-only"` in
-`backend/pyproject.toml` en `"license"` in `frontend/package.json`, en de regel *License* in beide
-README's aanpassen.
+**AGPL-3.0-only**, gekozen door de eigenaar op 13/12/2026. `LICENSE` is de officiële tekst van
+gnu.org; `backend/pyproject.toml`, `frontend/package.json` en `obsidian-plugin/package.json`
+noemen dezelfde SPDX-code. Met AGPL moet wie een aangepaste versie als netwerkdienst aanbiedt, die
+wijzigingen ook delen; zelf hosten, aanpassen en gebruiken blijft vrij.
