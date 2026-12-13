@@ -1043,6 +1043,7 @@ export interface LinkImportResult {
   links_updated: number;
   tags_created: number;
   archives_added: number;
+  highlights_added?: number;
   skipped: number;
   warnings: string[];
 }

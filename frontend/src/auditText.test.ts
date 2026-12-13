@@ -141,6 +141,10 @@ describe("describeAudit", () => {
       ),
     ).toBe("Links importeren uit Linkwarden: 12 nieuwe links, 2 nieuwe collecties, 1 overgeslagen");
     expect(describeAudit(entry("links.import", { source: "iets", links_created: 1 }))).toBe("Links importeren: 1 nieuwe link");
+    // Backlog 243: markeringen komen mee.
+    expect(
+      describeAudit(entry("links.import", { source: "vaultx", links_created: 0, links_updated: 1, highlights_added: 3 })),
+    ).toBe("Links importeren uit een VaultX-export: 0 nieuwe links, 1 bijgewerkt, 3 markeringen");
     expect(describeAudit(entry("links.tag.rename", { old: "homelab", new: "lab" }))).toBe("Tag hernoemen: homelab → lab");
     // Backlog 210: één regel voor een hele selectie.
     expect(describeAudit(entry("links.bulk", { actie: "move", aantal: 3, collectie: "Homelab", gewijzigd: 2 }))).toBe(

@@ -13,10 +13,11 @@ from typing import Any
 from urllib.parse import urlsplit, urlunsplit
 from uuid import UUID
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import InvalidOperationError, NotFoundError
-from app.models import Link, LinkArchive, LinkCollection, LinkTag
+from app.models import Link, LinkArchive, LinkCollection, LinkHighlight, LinkTag
 from app.repositories import LinkCollectionRepository, LinkRepository, LinkTagRepository
 from app.repositories.links import (
     FRAGMENT_DELIMITER,
@@ -26,7 +27,7 @@ from app.repositories.links import (
     tsquery_any,
 )
 from app.schemas.links import MAX_TAGS, CollectionIn, CollectionUpdate, LinkBulk, LinkIn, LinkUpdate
-from app.services import link_archive, link_check
+from app.services import link_archive, link_check, link_highlights
 from app.services.audit import AuditService
 from app.services.principal import Actor, Principal
 
@@ -432,6 +433,7 @@ class LinksService:
     async def export(self, p: Principal) -> dict[str, Any]:
         cols = await self.collections_repo.for_user(p.user.id)
         links = await self.links.export_rows(p.user.id)
+        marks = await self._export_highlights(p.user.id)
         return {
             "format": "vaultx-links",
             "version": 1,
@@ -456,7 +458,32 @@ class LinksService:
                     "tags": link["tags"],
                     "pinned": link["pinned"],
                     "created_at": link["created_at"].isoformat(),
+                    **({"highlights": marks[link["id"]]} if link["id"] in marks else {}),
                 }
                 for link in links
             ],
         }
+
+    async def _export_highlights(self, user_id: UUID) -> dict[UUID, list[dict[str, Any]]]:
+        """Markeringen per link voor de export (plugin links-markeringen, backlog 243): één query, niets
+        als de plugin uit staat."""
+        if not link_highlights.active():
+            return {}
+        out: dict[UUID, list[dict[str, Any]]] = {}
+        for h in await self.db.scalars(
+            select(LinkHighlight)
+            .where(LinkHighlight.user_id == user_id)
+            .order_by(LinkHighlight.link_id, LinkHighlight.start, LinkHighlight.created_at)
+        ):
+            out.setdefault(h.link_id, []).append(
+                {
+                    "text": h.text,
+                    "prefix": h.prefix,
+                    "suffix": h.suffix,
+                    "start": h.start,
+                    "color": h.color,
+                    "note": h.note,
+                    "created_at": h.created_at.isoformat(),
+                }
+            )
+        return out

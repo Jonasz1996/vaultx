@@ -986,7 +986,7 @@ function ImportForm({ onImported }: { onImported: () => void }) {
         </div>
         <p className="muted small">
           {format === "linkwarden"
-            ? "In Linkwarden: Instellingen > Data > Export Data. Collecties (met nesting), links, tags en vastgepinde links komen mee; gearchiveerde bestanden zitten niet in die export. Ook een VaultX-export werkt hier."
+            ? "In Linkwarden: Instellingen > Data > Export Data. Collecties (met nesting), links, tags en vastgepinde links komen mee; gearchiveerde bestanden zitten niet in die export. Ook een VaultX-export werkt hier, met de markeringen erbij."
             : "In Edge: Favorieten > ... > Favorieten exporteren. Chrome en Firefox hebben dezelfde export. Mappen worden subcollecties van \"Geïmporteerde bladwijzers\"."}
         </p>
         <input
@@ -1005,7 +1005,8 @@ function ImportForm({ onImported }: { onImported: () => void }) {
         <div className="good-box">
           {res.collections_created} collecties en {res.links_created} links aangemaakt
           {res.links_updated ? `, ${res.links_updated} bestaande links aangevuld` : ""}, {res.tags_created} nieuwe
-          tags{res.skipped ? `, ${res.skipped} overgeslagen` : ""}. Opnieuw importeren maakt geen dubbels.
+          tags{res.highlights_added ? `, ${res.highlights_added} markeringen` : ""}
+          {res.skipped ? `, ${res.skipped} overgeslagen` : ""}. Opnieuw importeren maakt geen dubbels.
           {res.warnings.length > 0 && (
             <ul className="small">
               {res.warnings.map((w, i) => (
@@ -1018,9 +1019,9 @@ function ImportForm({ onImported }: { onImported: () => void }) {
       <details>
         <summary>Draait Linkwarden niet meer? Importeer rechtstreeks uit de database</summary>
         <p className="small">
-          Op de VaultX-server, als root. Dit neemt ook de screenshots, pdf's en leesbare versies mee als je de map met
-          Linkwarden-bestanden (STORAGE_FOLDER, standaard <code>data</code>) meegeeft. De Linkwarden-database wordt enkel
-          gelezen.
+          Op de VaultX-server, als root. Dit neemt ook je markeringen mee, en de screenshots, pdf's en leesbare versies
+          als je de map met Linkwarden-bestanden (STORAGE_FOLDER, standaard <code>data</code>) meegeeft. De
+          Linkwarden-database wordt enkel gelezen.
         </p>
         <pre className="wide-pre">{`set -a; . /etc/vaultx/vaultx.env; set +a; cd /opt/vaultx/backend
 export PGPASSWORD='wachtwoord-van-linkwarden-db'

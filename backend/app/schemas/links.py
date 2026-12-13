@@ -267,6 +267,8 @@ class ImportResult(BaseModel):
     archives_added: int
     skipped: int
     warnings: list[str] = []
+    # Plugin links-markeringen (backlog 243): markeringen uit een VaultX-export of Linkwarden-database.
+    highlights_added: int = 0
 
 
 def _check_feed_url(v: str) -> str:
