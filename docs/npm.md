@@ -307,7 +307,10 @@ Authentik-gebruikers*. Wie geen lid is, krijgt na de aanmelding van Authentik
    | `authentik_flows.view_flow` | De standaardflows vinden |
 
    Precies deze lijst is getest (de e2e-test maakt zo'n account). Gebruik geen
-   superuser-token: daarmee kan VaultX alles in Authentik.
+   superuser-token: daarmee kan VaultX alles in Authentik. Sneller: de blueprint
+   `deploy/authentik/vaultx-rechten.yaml` maakt de rol, de groep en het
+   serviceaccount met deze rechten en die van de andere functies
+   ([toegang.md](toegang.md#rechten-van-vaultx-in-authentik)).
 2. **In VaultX**: *Integraties* (menu links) > *Authentik-API*: URL en token
    invullen, *Verbinding testen*, *Opslaan* ([integraties.md](integraties.md)).
    Of op de server: `VAULTX_AUTHENTIK_API_TOKEN=<token>` en, als Authentik niet

@@ -30,6 +30,8 @@ naar de pk, de uuid of de gebruikersnaam. Op e-mail koppelt VaultX nooit: een e-
 Authentik niet uniek.
 
 Het Authentik-token van VaultX heeft hiervoor `authentik_core.view_user`, `view_group`,
-`add_group` en `change_group` nodig (of de rol die je al gaf voor *Beschermen met Authentik*).
+`add_group`, `add_user_to_group` en `remove_user_from_group` nodig (het recht om een groep te
+wijzigen volstaat niet om iemand erin te zetten). Ze zitten in de rol *VaultX* van de blueprint
+([toegang.md](toegang.md#rechten-van-vaultx-in-authentik)).
 
 Alles staat in de auditlog (`authentik_group.create`, `authentik_group.sync`).
