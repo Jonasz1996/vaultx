@@ -493,3 +493,268 @@ class AuthentikProtector:
                 else:
                     state.provider_created = False
         return errors
+
+
+# ---------------------------------------------------------------- toegang wijzigen (backlog 247)
+
+
+ACCESS_RIGHTS = (
+    "Het API-token van VaultX mag de groepsbindingen van de applicatie niet lezen of weghalen. Geef de rol "
+    "van VaultX in Authentik ook 'authentik_policies.view_policybinding' en "
+    "'authentik_policies.delete_policybinding' (de blueprint deploy/authentik/vaultx-rechten.yaml heeft ze)."
+)
+
+
+@dataclass(slots=True)
+class AccessPlan:
+    """De toegang van een beschermde host wijzigen: welke groepsbindingen VaultX toevoegt en weghaalt."""
+
+    access: str
+    previous: str
+    app_name: str = ""
+    app_pk: str = ""
+    checks: list[Check] = field(default_factory=list)
+    steps: list[str] = field(default_factory=list)
+    # Groepen voor de nieuwe toegang (pk, name); wat VaultX moet binden en welke eigen bindingen weg moeten.
+    groups: list[dict[str, Any]] = field(default_factory=list)
+    add: list[dict[str, Any]] = field(default_factory=list)
+    remove: list[dict[str, Any]] = field(default_factory=list)
+    # Groepen die al een binding hebben die VaultX niet maakte (blijven van wie ze zijn).
+    foreign: list[str] = field(default_factory=list)
+    next_order: int = 0
+
+    @property
+    def blocked(self) -> bool:
+        return any(c.level == "block" for c in self.checks)
+
+    @property
+    def changes(self) -> bool:
+        return bool(self.add or self.remove)
+
+    def block(self, code: str, message: str) -> None:
+        self.checks.append(Check(code, "block", message))
+
+    def warn(self, code: str, message: str) -> None:
+        self.checks.append(Check(code, "warn", message))
+
+    def info(self, code: str, message: str) -> None:
+        self.checks.append(Check(code, "info", message))
+
+
+@dataclass(slots=True)
+class AccessResult:
+    status: str  # applied | unchanged | rolled_back | rollback_failed
+    message: str
+    groups: list[str] = field(default_factory=list)
+
+
+def _binding_label(b: dict[str, Any], names: dict[str, str]) -> str:
+    if b.get("group"):
+        return f"groep '{names.get(str(b['group']), b['group'])}'"
+    if b.get("user") is not None:
+        user = b.get("user_obj") or {}
+        return f"gebruiker '{user.get('username') or b['user']}'"
+    policy = b.get("policy_obj") or {}
+    return f"policy '{policy.get('name') or b.get('policy') or '?'}'"
+
+
+class AccessChanger:
+    """Backlog 247: de toegang van een host die VaultX met Authentik beschermde, wijzigen zonder de
+    bescherming weg te halen. VaultX raakt enkel de groepsbindingen aan die het zelf op zijn eigen
+    applicatie zette (``AkState.groups``). Eerst de nieuwe bindingen, dan pas de oude weg: zo staat de
+    applicatie nooit even zonder binding (dan mag iedereen met een Authentik-account erin). Daarna leest
+    VaultX de bindingen na; klopt het niet of faalt een stap, dan gaat alles terug zoals het was."""
+
+    def __init__(self, client: AuthentikClient) -> None:
+        self.client = client
+
+    async def plan(
+        self,
+        state: AkState,
+        access: str,
+        *,
+        org_slug: str,
+        team_slugs: set[str],
+        group_prefix: str,
+    ) -> AccessPlan:
+        plan = AccessPlan(access=access, previous=state.access)
+        if not ACCESS_RE.fullmatch(access):
+            plan.block("ak_access_invalid", "Ongeldige keuze voor de toegang.")
+            return plan
+        if not state.application_created or not state.application_slug:
+            name = state.application_name or state.application_slug
+            where = f"applicatie '{name}'" if name else "de applicatie van de provider"
+            plan.block(
+                "ak_access_not_owned",
+                f"VaultX maakte {where} niet zelf aan (het hergebruikte wat er in Authentik al stond). De "
+                "toegang daarvan wijzig je in Authentik: Applicaties > de applicatie > Policy / Group / User "
+                "Bindings.",
+            )
+            return plan
+        try:
+            app = await self.client.application(state.application_slug)
+        except AuthentikError as exc:
+            if exc.status == 404:
+                plan.block(
+                    "ak_app_missing",
+                    f"De Authentik-applicatie '{state.application_slug}' bestaat niet meer. Haal de "
+                    "bescherming weg en zet ze opnieuw.",
+                )
+                return plan
+            raise
+        plan.app_pk = str(app["pk"])
+        plan.app_name = str(app.get("name") or state.application_slug)
+
+        if access != "all":
+            if access.startswith("team:") and access.split(":", 1)[1] not in team_slugs:
+                plan.block("ak_team_unknown", "Dat team bestaat niet in deze organisatie.")
+                return plan
+            found = await self.client.groups(f"{group_prefix}{org_slug}")
+            plan.groups = access_groups(found, group_prefix, org_slug, access)
+            if not plan.groups:
+                expected = (
+                    f"{group_prefix}{org_slug}"
+                    if access == "organization"
+                    else f"{group_prefix}{org_slug}/{access.split(':', 1)[1]}"
+                )
+                plan.block(
+                    "ak_no_group",
+                    f"Geen Authentik-groep gevonden voor {access_label(access, org_slug)} (verwacht: "
+                    f"'{expected}'). Maak die groep aan met 'Groep aanmaken' op de pagina van het team of de "
+                    "organisatie (of in Authentik), of kies 'alle Authentik-gebruikers'.",
+                )
+                return plan
+
+        try:
+            bindings = await self.client.bindings_for(plan.app_pk)
+        except AuthentikError as exc:
+            if exc.status == 403:
+                plan.block("ak_access_rights", ACCESS_RIGHTS)
+                return plan
+            raise
+        names = {str(g["pk"]): str(g["name"]) for g in await self.client.all_groups() if g.get("pk")}
+        own_names = set(state.groups)
+        wanted = {str(g["pk"]) for g in plan.groups}
+        bound: set[str] = set()
+        others: list[str] = []
+        for b in bindings:
+            group = str(b.get("group") or "")
+            if group and names.get(group) in own_names:
+                bound.add(group)
+                if group not in wanted:
+                    plan.remove.append(
+                        {"pk": str(b["pk"]), "group": group, "name": names[group], "order": b.get("order", 0)}
+                    )
+            else:
+                if group in wanted:
+                    bound.add(group)
+                    plan.foreign.append(names.get(group, group))
+                others.append(_binding_label(b, names))
+        plan.add = [g for g in plan.groups if str(g["pk"]) not in bound]
+        plan.next_order = max((int(b.get("order") or 0) for b in bindings), default=-1) + 1
+
+        label = access_label(access, org_slug)
+        if others:
+            plan.info(
+                "ak_other_bindings",
+                f"Op de applicatie staan ook bindingen die VaultX niet maakte ({', '.join(others)}); die "
+                "blijven.",
+            )
+        if access == "all":
+            if others:
+                plan.warn(
+                    "ak_access_all_restricted",
+                    "Er blijven andere bindingen staan: dan mag niet iedereen erin, enkel wie aan een van "
+                    "die bindingen voldoet.",
+                )
+            else:
+                plan.warn(
+                    "ak_access_all",
+                    "Iedereen met een Authentik-account komt na de aanmelding binnen. Kies een organisatie "
+                    "of team om de toegang te beperken.",
+                )
+        if not plan.changes:
+            if access == state.access:
+                plan.info("ak_access_same", f"De toegang staat al op {label}.")
+            else:
+                plan.info("ak_access_nothing", f"De bindingen in Authentik passen al bij {label}.")
+            return plan
+        if access == state.access:
+            plan.info(
+                "ak_access_repair",
+                f"De bindingen in Authentik kloppen niet meer met {label}; VaultX zet ze terug.",
+            )
+        for g in plan.add:
+            plan.steps.append(f"Authentik: groep '{g['name']}' toegang geven tot '{plan.app_name}'.")
+        for b in plan.remove:
+            plan.steps.append(f"Authentik: de binding van groep '{b['name']}' weghalen.")
+        plan.steps.append(f"Toegang: van {access_label(state.access, org_slug)} naar {label}.")
+        return plan
+
+    async def apply(self, plan: AccessPlan) -> AccessResult:
+        """Nieuwe bindingen eerst, oude daarna, dan nalezen. Bij een fout: alles terug."""
+        created: list[tuple[str, str]] = []  # (pk van de binding, naam van de groep)
+        removed: list[dict[str, Any]] = []
+        try:
+            for i, g in enumerate(plan.add):
+                b = await self.client.create_binding(plan.app_pk, str(g["pk"]), plan.next_order + i)
+                created.append((str(b["pk"]), str(g["name"])))
+            for b in plan.remove:
+                try:
+                    await self.client.delete_binding(b["pk"])
+                except AuthentikError as exc:
+                    if exc.status != 404:  # al weg = goed
+                        raise
+                removed.append(b)
+            problem = await self._verify(plan)
+            if problem is None:
+                kept = [g["name"] for g in plan.groups if g["name"] not in plan.foreign]
+                return AccessResult("applied", "Toegang gewijzigd.", kept)
+            reason = problem
+        except AuthentikError as exc:
+            reason = ACCESS_RIGHTS if exc.status == 403 else f"Authentik: {exc.message}"
+        errors, left = await self._undo(plan, created, removed)
+        if errors:
+            # `groups` = de nieuwe bindingen die bleven staan: VaultX blijft ze als de zijne zien, zodat
+            # nalezen (dezelfde toegang nog eens kiezen) ze later weghaalt.
+            return AccessResult(
+                "rollback_failed",
+                f"{reason} Terugzetten lukte niet helemaal ({'; '.join(errors)}): kijk de bindingen van "
+                f"'{plan.app_name}' in Authentik na.",
+                left,
+            )
+        return AccessResult("rolled_back", f"{reason} Alles staat terug zoals het was.")
+
+    async def _verify(self, plan: AccessPlan) -> str | None:
+        bindings = await self.client.bindings_for(plan.app_pk)
+        groups = {str(b.get("group")) for b in bindings if b.get("group")}
+        missing = [g["name"] for g in plan.groups if str(g["pk"]) not in groups]
+        left = [b["name"] for b in plan.remove if b["group"] in groups]
+        if missing or left:
+            parts = []
+            if missing:
+                parts.append(f"geen binding voor {', '.join(missing)}")
+            if left:
+                parts.append(f"nog een binding voor {', '.join(left)}")
+            return f"Na de wijziging klopt het niet in Authentik: {' en '.join(parts)}."
+        return None
+
+    async def _undo(
+        self, plan: AccessPlan, created: list[tuple[str, str]], removed: list[dict[str, Any]]
+    ) -> tuple[list[str], list[str]]:
+        """De fouten, en de groepen waarvan de nieuwe binding niet weg kon."""
+        errors: list[str] = []
+        left: list[str] = []
+        for b in removed:  # eerst de oude terug, dan pas de nieuwe weg: nooit even zonder binding
+            try:
+                await self.client.create_binding(plan.app_pk, b["group"], int(b.get("order") or 0))
+            except AuthentikError as exc:
+                errors.append(f"binding voor '{b['name']}' terugzetten: {exc.message}")
+        for pk, name in created:
+            try:
+                await self.client.delete_binding(pk)
+            except AuthentikError as exc:
+                if exc.status != 404:
+                    errors.append(f"nieuwe binding voor '{name}' weghalen: {exc.message}")
+                    left.append(name)
+        return errors, left

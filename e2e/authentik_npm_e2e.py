@@ -18,6 +18,9 @@ Wat het doet:
    - met --browser: alice meldt zich aan en ziet de app met haar naam in de
      X-authentik-username-header, eve wordt door Authentik geweigerd;
    - "open" beschermen met toegang voor iedereen (geen groepsbinding);
+   - de toegang van "app" wijzigen (backlog 247): met het beperkte token zegt
+     VaultX welk recht ontbreekt; met een token dat ook groepsbindingen mag lezen
+     en weghalen (via Integraties) naar een team en terug, nagelezen in Authentik;
    - bescherming weghalen: de Authentik-objecten zijn weg, de host is weer open;
    - een outpost-URL die niet antwoordt: VaultX zet NPM terug en verwijdert
      wat het in Authentik aanmaakte.
@@ -71,6 +74,8 @@ PERMISSIONS = [
     "authentik_outposts.change_outpost",
     "authentik_flows.view_flow",
 ]
+# Backlog 247: de toegang van een beschermde host wijzigen leest en haalt groepsbindingen weg.
+ACCESS_PERMISSIONS = ["authentik_policies.view_policybinding", "authentik_policies.delete_policybinding"]
 PASSWORD = "ak-e2e-Wachtwoord-123"
 
 
@@ -144,13 +149,14 @@ class Authentik:
         g = next((g for g in self.get("/core/groups/", search=name) if g["name"] == name), None)
         return g or self.c.post("/core/groups/", json={"name": name, **extra}).raise_for_status().json()
 
-    def service_account_token(self, slug: str) -> str:
-        """Serviceaccount met enkel PERMISSIONS (via rol en groep) en een API-token."""
+    def service_account_token(self, slug: str, permissions: list[str] | None = None) -> str:
+        """Serviceaccount met enkel PERMISSIONS (of `permissions`, via rol en groep) en een API-token."""
         role = self.one("/rbac/roles/", name=f"{slug}-role") or (
             self.c.post("/rbac/roles/", json={"name": f"{slug}-role"}).raise_for_status().json()
         )
         self.c.post(
-            f"/rbac/permissions/assigned_by_roles/{role['pk']}/assign/", json={"permissions": PERMISSIONS}
+            f"/rbac/permissions/assigned_by_roles/{role['pk']}/assign/",
+            json={"permissions": permissions or PERMISSIONS},
         ).raise_for_status()
         group = self.ensure_group(f"{slug}-group", roles=[role["pk"]])
         user = self.one("/core/users/", username=slug)
@@ -550,6 +556,45 @@ def main() -> None:
         assert protected["kind"] == "proxy" and protected["flow"] == "default-authentication-flow", protected
         assert protected["verdict"] == default_flow["verdict"] and not protected["every_visit"], protected
         print(f"    standaardflow: {default_flow['verdict']} ({', '.join(default_flow['classes'])})")
+
+        step("Toegang wijzigen (backlog 247): zonder recht op bindingen uitleg; dan naar een team en terug")
+        access_url = f"{cbase}/hosts/{hid['app']}/protection/access"
+
+        def codes(view: dict) -> list[str]:
+            return [c["code"] for c in view["checks"]]
+
+        def bound() -> list[str]:
+            return sorted(b["group_obj"]["name"] for b in ak.get("/policies/bindings/", target=app["pk"]))
+
+        r = admin.post(f"/api/v1/organizations/{org_id}/teams", json={"slug": "ops", "name": "Ops"})
+        assert r.status_code == 201, r.text
+        ak.ensure_group(f"vaultx:{slug}/ops")
+        view = admin.get(access_url, params={"access": "team:ops"}).raise_for_status().json()
+        assert "ak_access_rights" in codes(view) and not view["can_apply"], view
+        # Een tweede serviceaccount met ook de rechten op bindingen (zoals de rol VaultX in de blueprint). VaultX
+        # krijgt dat token via Integraties, dat wint van de omgeving; daarna weer het beperkte token.
+        access_token = ak.service_account_token("vaultx-ak-e2e-toegang", PERMISSIONS + ACCESS_PERMISSIONS)
+        admin.put("/api/v1/integrations", json={"values": {"authentik_api_token": access_token}}).raise_for_status()
+        try:
+            # Zonder keuze: de huidige toegang nalezen. De organisatie omvat nu ook de groep van het team.
+            view = admin.get(access_url).raise_for_status().json()
+            assert view["access"] == "organization" and "ak_access_repair" in codes(view), view
+            view = admin.get(access_url, params={"access": "team:ops"}).raise_for_status().json()
+            assert view["can_apply"], view["checks"]
+            for s in view["steps"]:
+                print(f"      - {s}")
+            done = admin.post(access_url, json={"access": "team:ops"}).raise_for_status().json()
+            assert done["status"] == "applied", done
+            assert bound() == [f"vaultx:{slug}/ops"], bound()
+            done = admin.post(access_url, json={"access": "organization"}).raise_for_status().json()
+            assert done["status"] == "applied", done
+            assert bound() == sorted([f"vaultx:{slug}", f"vaultx:{slug}/ops"]), bound()
+            again = admin.get(access_url).raise_for_status().json()
+            assert "ak_access_same" in codes(again) and not again["can_apply"], again
+            r = visit(args.proxy, args.http_port, f"app{SUFFIX}")
+            assert r.status_code == 302 and "/outpost.goauthentik.io/start" in r.headers["location"], r.status_code
+        finally:
+            admin.put("/api/v1/integrations", json={"clear": ["authentik_api_token"]}).raise_for_status()
 
         step("Bescherming weghalen: Authentik-objecten weg, hosts weer open")
         for name in ("app", "open"):

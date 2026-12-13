@@ -34,6 +34,15 @@ function sum(base: string, ...parts: Part[]): string {
   return rest.length ? `${base}: ${rest.join(", ")}` : base;
 }
 
+/** Backlog 247: wie een beschermde host mag openen ("organization", "team:ops", "all"). */
+function accessText(v: unknown): string | null {
+  const s = str(v);
+  if (!s) return null;
+  if (s === "organization") return "organisatie";
+  if (s === "all") return "alle Authentik-gebruikers";
+  return s.startsWith("team:") ? `team ${s.slice(5)}` : s;
+}
+
 /** Backlog 210: Links > Selecteren. */
 const LINKS_BULK: Record<string, string> = {
   move: "Links verplaatsen",
@@ -490,6 +499,15 @@ const ACTIONS: Record<string, Phrase> = {
   "npm_host.protect": (d) => sum("NPM-host beschermen met Authentik", str(d.domain)),
   "npm_host.unprotect": (d) => sum("Authentik-bescherming van een NPM-host weghalen", str(d.domain)),
   "npm_host.header_login": "Aanmelden via headers instellen op een NPM-host",
+  // Backlog 247: de toegang wijzigen zonder de bescherming weg te halen.
+  "npm_host.access": (d) =>
+    sum(
+      "Toegang van een beschermde NPM-host wijzigen",
+      str(d.domain),
+      accessText(d.van) && accessText(d.naar) ? `van ${accessText(d.van)} naar ${accessText(d.naar)}` : null,
+      d.status === "rolled_back" ? "mislukt, alles teruggezet" : null,
+      d.status === "rollback_failed" ? "mislukt, handwerk nodig in Authentik" : null,
+    ),
   // Backlog 174: de knop op Systeemstatus.
   "npm_host.websockets": (d) =>
     sum(

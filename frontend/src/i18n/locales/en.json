@@ -245,5 +245,23 @@
       "inNote": "Note on a highlight:",
       "open": "Open the readable copy at this highlight"
     }
+  },
+  "npm": {
+    "access": {
+      "button": "Change access",
+      "title": "Change access: {domain}",
+      "now": "Now: {label}.",
+      "pick": "Who may open the application after signing in with Authentik?",
+      "steps": "What VaultX changes in Authentik",
+      "apply": "Change access",
+      "close": "Close",
+      "status": {
+        "applied": "Access changed: {label}.",
+        "unchanged": "Nothing to change.",
+        "rolled_back": "Not changed: {message}",
+        "rollback_failed": "Manual work needed in Authentik: {message}",
+        "refused": "Refused: {message}"
+      }
+    }
   }
 }

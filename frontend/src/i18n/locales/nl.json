@@ -245,5 +245,23 @@
       "inNote": "Notitie bij een markering:",
       "open": "Open de leesbare kopie op deze markering"
     }
+  },
+  "npm": {
+    "access": {
+      "button": "Toegang wijzigen",
+      "title": "Toegang wijzigen: {domain}",
+      "now": "Nu: {label}.",
+      "pick": "Wie mag de applicatie openen na de Authentik-aanmelding?",
+      "steps": "Wat VaultX in Authentik wijzigt",
+      "apply": "Toegang wijzigen",
+      "close": "Sluiten",
+      "status": {
+        "applied": "Toegang gewijzigd: {label}.",
+        "unchanged": "Niets te wijzigen.",
+        "rolled_back": "Niet gewijzigd: {message}",
+        "rollback_failed": "Handwerk nodig in Authentik: {message}",
+        "refused": "Geweigerd: {message}"
+      }
+    }
   }
 }

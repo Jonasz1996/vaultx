@@ -389,6 +389,14 @@ class AuthentikClient:
     async def delete_binding(self, pk: str) -> None:
         await self._request("DELETE", f"/policies/bindings/{pk}/")
 
+    async def bindings_for(self, target: str) -> list[dict[str, Any]]:
+        """De bindingen op één object (applicatie): Authentik filtert op ``target``, VaultX nog eens."""
+        found = await self._list("/policies/bindings/", {"target": target, "ordering": "order"})
+        return [b for b in found if str(b.get("target")) == str(target)]
+
+    async def application(self, slug: str) -> dict[str, Any]:
+        return await self._request("GET", f"/core/applications/{slug}/")
+
     async def all_groups(self) -> list[dict[str, Any]]:
         return await self._list("/core/groups/", {"include_users": "false"})
 
