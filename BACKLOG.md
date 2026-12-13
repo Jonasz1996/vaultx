@@ -40,7 +40,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
      probeert te raden. Zonder leesrecht zegt de kaart welk recht ontbreekt.
 238. [x] (#374) **Webkluis: onveilige websites** (rapport onder *Gezondheid*), zoals *Unsecured websites* van Bitwarden:
      logins met een adres op `http://`, met de vraag of `https://` kan. Alles in je browser.
-239. [ ] **Notities: kalender bij de dagnotitie** (plugin `dagnotitie`), zoals de plugin *Calendar* van Obsidian: een
+239. [x] (#375) **Notities: kalender bij de dagnotitie** (plugin `dagnotitie`), zoals de plugin *Calendar* van Obsidian: een
      maand met een stip op elke dag met een dagnotitie; een klik opent of maakt die dag, met dezelfde instellingen.
 240. [ ] **Links: markeringen in de leesbare kopie** (nieuwe plugin, standaard uit), zoals *highlights* in Linkwarden:
      tekst selecteren en markeren, met een kleur en een notitie; een lijst per link en zoeken in de markeringen.

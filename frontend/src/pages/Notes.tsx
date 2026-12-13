@@ -17,6 +17,7 @@ import { download, exportZip, planImport, type ImportPlan } from "../notes/impor
 import { renderNote, type AppRef, type RenderContext } from "../notes/markdown";
 import { applyDailyTemplate, dailyTarget, parseSettings, serializeSettings, SETTINGS_FILE, VAULTX_DEFAULTS, type DailySettings } from "../notes/daily";
 import { DailyDialog, type DailySource } from "../notes/DailyDialog";
+import { DailyCalendar } from "../notes/DailyCalendar";
 import {
   TEMPLATE_FOLDER,
   applyTemplate,
@@ -73,6 +74,8 @@ type View = "note" | "graph" | "trash" | "tasks";
 const INBOX = "Taken";
 
 const MODE_KEY = "vaultx.notes.mode";
+// Kalender bij de dagnotitie open of dicht (backlog 239), per browser zoals de weergave.
+const CALENDAR_KEY = "vaultx.notes.calendar";
 
 type BasesEngine = (source: string, index: NoteIndex, opts: BaseOptions) => BaseResult;
 
@@ -99,6 +102,14 @@ const basesUnavailable: BasesEngine = () => ({
   summaries: null,
   notices: [],
 });
+
+function storedCalendar(): boolean {
+  try {
+    return localStorage.getItem(CALENDAR_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
 
 function storedMode(): Mode {
   try {
@@ -213,6 +224,7 @@ function Workspace({ userKey }: { userKey: UserKey }) {
   const excalidrawOn = usePluginOn("excalidraw");
   const dailyOn = usePluginOn("dagnotitie");
   const [dailyDialog, setDailyDialog] = useState(false);
+  const [calendar, setCalendarState] = useState(storedCalendar);
   const moreButton = useRef<HTMLButtonElement>(null);
   // Ook de tekenmodule laadt pas als een notitie een Excalidraw-tekening toont.
   const [drawEngine, setDrawEngine] = useState<DrawEngine | null>(null);
@@ -224,6 +236,15 @@ function Workspace({ userKey }: { userKey: UserKey }) {
   const [error, setError] = useState<unknown>(null);
   const [importPlan, setImportPlan] = useState<ImportPlan | null>(null);
   const [importing, setImporting] = useState<number | null>(null);
+
+  const setCalendar = (open: boolean) => {
+    setCalendarState(open);
+    try {
+      localStorage.setItem(CALENDAR_KEY, open ? "1" : "0");
+    } catch {
+      /* geen opslag beschikbaar */
+    }
+  };
 
   const setMode = (m: Mode) => {
     setModeState(m);
@@ -472,30 +493,37 @@ function Workspace({ userKey }: { userKey: UserKey }) {
     return [...templates, ...index.notes.filter((n) => !first.has(n.id) && !n.kind)].slice(0, 500).map(notePath);
   };
 
-  /** De dagnotitie van vandaag openen, of maken met het sjabloon (zoals Daily notes in Obsidian). */
-  const openToday = () => {
+  /**
+   * De dagnotitie van een dag openen, of maken met het sjabloon (zoals Daily notes in Obsidian). "Vandaag" en
+   * de kalender (backlog 239) delen dit: {{date}} is die dag, {{time}} het uur van nu (zoals Calendar).
+   */
+  const openDay = (day: Date) => {
     const cfg = dailyCfg.data;
     if (!cfg || !store.notes) return;
     run(async () => {
       const now = new Date();
       const s = cfg.settings;
-      const target = dailyTarget(s, now);
+      const target = dailyTarget(s, day);
       const wanted = target.path.toLowerCase();
       const existing = index.notes.find((n) => notePath(n).toLowerCase() === wanted);
       if (existing) return openNote(existing.id);
       let body = "";
       if (s.template) {
         const tpl = index.resolve(s.template);
-        if (tpl) body = applyDailyTemplate(tpl.body, s, now, now);
+        if (tpl) body = applyDailyTemplate(tpl.body, s, day, now);
         else flash(`Sjabloon "${s.template}" niet gevonden: de dagnotitie is leeg.`);
       } else if (cfg.source !== "file") {
         // Zonder instellingen van Obsidian, zoals altijd: Sjablonen/Dagnotitie als die bestaat.
         const tpl = templates.find((t) => t.title.toLowerCase() === "dagnotitie");
-        body = applyDailyTemplate(tpl ? tpl.body : DAILY_DEFAULT, s, now, now);
+        body = applyDailyTemplate(tpl ? tpl.body : DAILY_DEFAULT, s, day, now);
       }
       await createNote(target.title, target.folder, body);
     });
   };
+  const openToday = () => openDay(new Date());
+
+  // De kalender zet een stip bij elke dag waarvan de notitie (map/titel) bestaat.
+  const notePaths = useMemo(() => new Set(index.notes.map((n) => notePath(n).toLowerCase())), [index.notes]);
 
   const saveDaily = async (s: DailySettings) => {
     // Een bijlage verandert niet: het oude bestand weg, het nieuwe onder dezelfde naam (zoals VaultX Sync).
@@ -862,6 +890,16 @@ function Workspace({ userKey }: { userKey: UserKey }) {
               Vandaag
             </button>
           )}
+          {dailyOn && (
+            <button
+              className={`btn${calendar ? " selected" : ""}`}
+              aria-expanded={calendar}
+              aria-controls={calendar ? "notes-calendar" : undefined}
+              onClick={() => setCalendar(!calendar)}
+            >
+              Kalender
+            </button>
+          )}
           <button className={`btn${view === "graph" ? " selected" : ""}`} onClick={() => setView(view === "graph" ? "note" : "graph")}>
             Grafiek
           </button>
@@ -932,6 +970,15 @@ function Workspace({ userKey }: { userKey: UserKey }) {
             )}
           </div>
         </div>
+        {dailyOn && calendar && dailyCfg.data && (
+          <DailyCalendar
+            id="notes-calendar"
+            settings={dailyCfg.data.settings}
+            paths={notePaths}
+            activePath={current ? notePath(current).toLowerCase() : null}
+            onOpen={openDay}
+          />
+        )}
         <input
           className="notes-search"
           type="search"
