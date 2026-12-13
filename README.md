@@ -66,7 +66,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md): plugins, no hard-coded texts, translatio
 
 ## License
 
-To be decided by the maintainer before the first public release (proposal: AGPL-3.0).
+[GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only). You may self-host, change and
+share VaultX; if you offer a modified version as a network service, you must share its source.
 
 ---
 
