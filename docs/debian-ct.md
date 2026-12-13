@@ -113,11 +113,30 @@ zelfondertekend certificaat:
 - De browser waarschuwt de eerste keer ("verbinding is niet privé"): kies
   *Geavanceerd* en *Doorgaan naar ...*. Wil je de waarschuwing kwijt, importeer
   `/etc/vaultx/tls/vaultx.crt` dan als vertrouwd certificaat op je eigen pc.
-- Poort 80 blijft zoals hij was, zonder redirect: NPM blijft daarop doorsturen en er
-  verandert niets in NPM of in `vaultx.env`. Inloggen met een wachtwoord werkt op
-  `https://<IP>` meteen; inloggen via Authentik enkel als dat adres in
-  `VAULTX_EXTRA_ORIGINS` en als redirect-URI in Authentik staat (zie
-  [authentik.md](authentik.md)).
+- Poort 80 blijft voor NPM: een verzoek via een proxy (met `X-Forwarded-Proto` of
+  `X-Forwarded-For`, NPM stuurt die altijd) gaat gewoon door, en er verandert niets in NPM
+  of in `vaultx.env`. Open je een pagina van de webapp **rechtstreeks** op `http://<IP>`,
+  dan stuurt nginx je naar `https://<IP>` op hetzelfde adres (security-bundel 13/12), zodat
+  je wachtwoord nooit onversleuteld over het netwerk gaat. De API, `/identity`, `/health`,
+  `/icons` en `/notifications` sturen nooit door (apps en healthchecks volgen geen
+  doorsturing naar een zelfondertekend certificaat), een POST ook niet, en zonder
+  certificaat stuurt niets door. Inloggen met een wachtwoord werkt op `https://<IP>`
+  meteen; inloggen via Authentik enkel als dat adres in `VAULTX_EXTRA_ORIGINS` en als
+  redirect-URI in Authentik staat (zie [authentik.md](authentik.md)).
+- Over https op de container krijgt de webapp HSTS (een jaar). Een browser negeert HSTS
+  op een IP-adres en zolang hij het certificaat niet vertrouwt: noodtoegang op
+  `https://<IP>/login?lokaal=1` blijft dus altijd werken. Via NPM zet NPM de HSTS-header
+  (tab SSL, zie hieronder), niet de container, zodat de browser er maar één krijgt.
+
+### Headers en security.txt
+
+De webapp krijgt van de nginx op de container een Content-Security-Policy, een
+`Permissions-Policy` (camera, microfoon, locatie, betalen, USB en andere functies die
+VaultX nooit gebruikt staan uit; passkeys en het klembord blijven werken),
+`X-Frame-Options` en `Referrer-Policy`. Op `/.well-known/security.txt` (RFC 9116) staat
+waar je een kwetsbaarheid meldt: privé via GitHub, zoals in `SECURITY.md`. De build
+maakt het bestand bij elke update opnieuw, met `Expires` net geen jaar later. Een eigen
+security.txt voor jouw installatie: zet die in NPM op dat pad.
 
 De service draait de migraties bij elke start (`ExecStartPre`), luistert enkel
 op 127.0.0.1 en is met systemd-hardening afgeschermd.
