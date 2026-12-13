@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { ApiError } from "../api/client";
 
@@ -64,7 +65,7 @@ export function ErrorBox({ error }: { error: unknown }) {
 }
 
 export function Loading() {
-  return <div className="loading">Laden…</div>;
+  return <div className="loading">{t("common.loading")}</div>;
 }
 
 export function Empty({ children }: { children: ReactNode }) {
@@ -118,7 +119,7 @@ export function Modal({
     >
       <div className="modal-head">
         <h2 id={titleId}>{title}</h2>
-        <button className="btn-icon" onClick={onClose} aria-label="Sluiten">
+        <button className="btn-icon" onClick={onClose} aria-label={t("common.close")}>
           ×
         </button>
       </div>
@@ -129,10 +130,10 @@ export function Modal({
 
 export function SourceBadge({ source }: { source: "manual" | "idp" }) {
   return source === "idp" ? (
-    <Badge tone="info" title="Beheerd via een Authentik-groep">
+    <Badge tone="info" title={t("common.managedByGroup")}>
       Authentik
     </Badge>
   ) : (
-    <Badge>Manueel</Badge>
+    <Badge>{t("common.manual")}</Badge>
   );
 }

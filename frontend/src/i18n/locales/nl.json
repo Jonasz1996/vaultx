@@ -4,7 +4,11 @@
     "busy": "Bezig…",
     "copy": "Kopiëren",
     "copied": "Gekopieerd",
-    "cancel": "Annuleren"
+    "cancel": "Annuleren",
+    "loading": "Laden…",
+    "close": "Sluiten",
+    "managedByGroup": "Beheerd via een Authentik-groep",
+    "manual": "Manueel"
   },
   "shell": {
     "mainMenu": "Hoofdmenu",
@@ -127,5 +131,112 @@
       "text": "Wil je patches, nieuwe functies en nieuwe projecten blijven krijgen? Trakteer me dan op een koffie.",
       "link": "Buy me a coffee"
     }
+  },
+  "login": {
+    "error": {
+      "invalid_state": "De login is verlopen of ongeldig. Probeer opnieuw.",
+      "idp_error": "Authentik heeft de login geweigerd.",
+      "idp_unreachable": "Authentik is momenteel niet bereikbaar.",
+      "token_invalid": "Het antwoord van Authentik kon niet geverifieerd worden.",
+      "account_disabled": "Je account is gedeactiveerd in VaultX. Contacteer een beheerder.",
+      "authentik_not_here": "Inloggen met Authentik kan niet op dit adres. Log in met je VaultX-wachtwoord.",
+      "link_no_session": "Koppelen lukt enkel als je eerst met je VaultX-account aangemeld bent.",
+      "bitwarden_sso_off": "Inloggen in de Bitwarden-apps via Authentik staat uit. Een beheerder zet het aan bij Instellingen > Plugins (Bitwarden-apps via Authentik). Inloggen met e-mail en master password werkt altijd.",
+      "bitwarden_sso_request": "Deze aanmeldvraag van een Bitwarden-app klopt niet (onbekende app of terugkeeradres). Start de aanmelding opnieuw vanuit de app.",
+      "identity_in_use": "Dat Authentik-account hoort al bij een ander VaultX-account met inhoud. Een beheerder kan het daar loskoppelen.",
+      "authentik_not_configured": "Inloggen met Authentik is niet ingesteld. Log in met je VaultX-wachtwoord.",
+      "other": "Login mislukt ({error})."
+    },
+    "help": {
+      "intro": "Wachtwoord vergeten, of je beveiligingssleutel kwijt?",
+      "login": "Je gebruikersnaam of e-mailadres",
+      "request": "Herstelcode aanvragen",
+      "back": "Terug naar inloggen",
+      "noted": "Je aanvraag is genoteerd. Als er een account bij deze gegevens hoort, kan je systeembeheerder het met onderstaande code herstellen.",
+      "giveCode": "Geef deze herstelcode aan je systeembeheerder:",
+      "copyCode": "Code kopiëren",
+      "command": "De beheerder voert hiermee op de VaultX-server (als root) dit commando uit. De code werkt één keer en is geldig tot {until}.",
+      "copyCommand": "Commando kopiëren",
+      "temporary": "Je krijgt dan een tijdelijk wachtwoord waarmee je de toegang tot je account kan herstellen. Het werkt één uur. Bij de eerste aanmelding kies je meteen een nieuw wachtwoord; daarna stel je je tweestapsverificatie (beveiligingssleutel, authenticator-app) opnieuw in.",
+      "vault": "Je kluis blijft versleuteld met je master password; dat kan niemand voor je resetten. Log je in via Authentik? Dan regelt Authentik je wachtwoord en MFA."
+    },
+    "redirecting": "Aanmelden via Authentik…",
+    "loading": "Laden…",
+    "loginMyself": "Toch zelf inloggen",
+    "intro": {
+      "both": "Log in met je VaultX-account of met Authentik.",
+      "password": "Log in met je VaultX-account.",
+      "ldap": "Log in met je Authentik-account.",
+      "authentik": "Beheeromgeving. Je logt in met je Authentik-account."
+    },
+    "loggedOut": "Je bent uitgelogd.",
+    "emergency": "Noodtoegang: VaultX stuurt je hier niet automatisch naar Authentik.",
+    "lanOnly": "Van buitenaf log je in via Authentik. Met je VaultX-wachtwoord inloggen kan enkel op je thuisnetwerk.",
+    "notHere": "Op dit adres kan je niet inloggen. Gebruik het gewone adres van VaultX, of thuis het LAN-adres.",
+    "change": {
+      "intro": "Je logt in met een tijdelijk wachtwoord. Kies nu je eigen, nieuwe wachtwoord.",
+      "new": "Nieuw wachtwoord",
+      "again": "Nogmaals",
+      "submit": "Wachtwoord instellen en inloggen",
+      "mismatch": "De wachtwoorden zijn niet gelijk"
+    },
+    "otp": "Code uit je authenticator-app",
+    "key": {
+      "touch": "Steek je beveiligingssleutel in en raak hem aan, of gebruik je passkey. Je browser vraagt erom.",
+      "notHere": "Je beveiligingssleutel werkt enkel op de domeinnaam van VaultX, niet op dit adres. Log daar in, of gebruik je herstelcode (die zet de tweede stap voor je login uit). Koppel ook een authenticator-app op je accountpagina: die werkt op elk adres.",
+      "use": "Beveiligingssleutel gebruiken",
+      "mine": "Met mijn sleutel"
+    },
+    "recovery": "Herstelcode",
+    "submit": "Inloggen",
+    "recoverySubmit": "Inloggen met herstelcode",
+    "otpFromApp": "Code uit de app",
+    "recoveryUse": "Herstelcode gebruiken",
+    "back": "Terug",
+    "withAuthentik": "Inloggen met Authentik",
+    "withoutAuthentik": "Inloggen zonder Authentik",
+    "orWithout": "of zonder Authentik",
+    "mfaOutside": "Van buitenaf vraagt VaultX na je wachtwoord altijd een tweede stap (authenticator-app of beveiligingssleutel).",
+    "how": "Waarmee inloggen",
+    "vaultxAccount": "VaultX-account",
+    "usernameAuthentik": "Gebruikersnaam in Authentik",
+    "username": "Gebruikersnaam of e-mail",
+    "password": "Wachtwoord",
+    "otpOptional": "enkel als je MFA gebruikt in Authentik",
+    "forgot": "Wachtwoord vergeten of kan je niet inloggen?",
+    "or": "of",
+    "viaAuthentikAt": "Inloggen via Authentik (op {host})",
+    "authentikElsewhere": "Authentik kan niet op dit adres. De knop opent de loginpagina op de publieke naam van VaultX."
+  },
+  "dashboard": {
+    "welcome": "Welkom, {name}",
+    "users": "Gebruikers",
+    "active": {
+      "one": "{count} actief",
+      "other": "{count} actief"
+    },
+    "admins": "Beheerders",
+    "organizations": "Organisaties",
+    "teams": "Teams",
+    "sessions": "Actieve sessies",
+    "logins24": "Logins (24u)",
+    "denied24": "Geweigerd (24u)",
+    "apps": "Applicaties",
+    "viaAuthentik": {
+      "one": "{count} via Authentik",
+      "other": "{count} via Authentik"
+    },
+    "myOrganizations": "Mijn organisaties",
+    "myTeams": "Mijn teams",
+    "since": "(sinds {date})",
+    "view": "Bekijken",
+    "attention": "Catalogus: aandacht nodig ({count})",
+    "openCatalog": "Catalogus openen",
+    "allGood": "Alle applicaties zijn bepaald en zonder waarschuwingen.",
+    "memberships": "Mijn lidmaatschappen",
+    "noMemberships": "Je bent nog geen lid van een organisatie.",
+    "recent": "Recente gebeurtenissen",
+    "viewAll": "Alles bekijken",
+    "noEvents": "Nog geen gebeurtenissen."
   }
 }

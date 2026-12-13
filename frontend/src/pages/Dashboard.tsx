@@ -8,9 +8,11 @@ import { AuthentikEventsCard } from "../components/authentikEvents";
 import { StatusBadge } from "../components/catalog";
 import { Card, Empty, ErrorBox, Loading, PageHeader, Stat } from "../components/ui";
 import { formatDate, roleLabels, userLabel } from "../format";
+import { useT } from "../i18n";
 import { ReleaseNotice } from "./systemReleases";
 
 export function DashboardPage() {
+  const t = useT();
   const { data: me } = useMe();
   const { data, error, isLoading } = useQuery({
     queryKey: ["dashboard"],
@@ -35,23 +37,23 @@ export function DashboardPage() {
     .sort((x, y) => severity.indexOf(x.status) - severity.indexOf(y.status) || y.warning_count - x.warning_count);
   return (
     <>
-      <PageHeader title="Dashboard" subtitle={me ? `Welkom, ${userLabel(me)}` : undefined} />
+      <PageHeader title={t("nav.dashboard")} subtitle={me ? t("dashboard.welcome", { name: userLabel(me) }) : undefined} />
       {me?.is_admin ? (
         <div className="stats">
-          <Stat label="Gebruikers" value={data.users_total} hint={`${data.users_active} actief`} />
-          <Stat label="Beheerders" value={data.admins} />
-          <Stat label="Organisaties" value={data.organizations} />
-          <Stat label="Teams" value={data.teams} />
-          <Stat label="Actieve sessies" value={data.active_sessions} />
-          <Stat label="Logins (24u)" value={data.logins_24h} />
-          <Stat label="Geweigerd (24u)" value={data.denied_24h} />
-          <Stat label="Applicaties" value={apps.length} hint={`${protectedCount} via Authentik`} />
+          <Stat label={t("dashboard.users")} value={data.users_total} hint={t("dashboard.active", { count: data.users_active })} />
+          <Stat label={t("dashboard.admins")} value={data.admins} />
+          <Stat label={t("dashboard.organizations")} value={data.organizations} />
+          <Stat label={t("dashboard.teams")} value={data.teams} />
+          <Stat label={t("dashboard.sessions")} value={data.active_sessions} />
+          <Stat label={t("dashboard.logins24")} value={data.logins_24h} />
+          <Stat label={t("dashboard.denied24")} value={data.denied_24h} />
+          <Stat label={t("dashboard.apps")} value={apps.length} hint={t("dashboard.viaAuthentik", { count: protectedCount })} />
         </div>
       ) : (
         <div className="stats">
-          <Stat label="Mijn organisaties" value={data.organizations} />
-          <Stat label="Mijn teams" value={data.teams} />
-          <Stat label="Applicaties" value={apps.length} hint={`${protectedCount} via Authentik`} />
+          <Stat label={t("dashboard.myOrganizations")} value={data.organizations} />
+          <Stat label={t("dashboard.myTeams")} value={data.teams} />
+          <Stat label={t("dashboard.apps")} value={apps.length} hint={t("dashboard.viaAuthentik", { count: protectedCount })} />
         </div>
       )}
       {me?.is_admin && systemOn && <ReleaseNotice />}
@@ -60,11 +62,11 @@ export function DashboardPage() {
           {data.warnings.map((w) => (
             <div key={`${w.kind}-${w.organization_id}-${w.message}`}>
               <strong>{w.message}</strong>
-              {w.since && <> (sinds {formatDate(w.since)})</>}
+              {w.since && <> {t("dashboard.since", { date: formatDate(w.since) })}</>}
               {w.link && (
                 <>
                   {" "}
-                  <Link to={w.link}>Bekijken</Link>
+                  <Link to={w.link}>{t("dashboard.view")}</Link>
                 </>
               )}
             </div>
@@ -74,11 +76,11 @@ export function DashboardPage() {
       {me?.is_admin && authentikOn && <AuthentikEventsCard />}
       {apps.length > 0 && (
         <Card
-          title={`Catalogus: aandacht nodig (${attention.length})`}
-          actions={<Link to="/catalog">Catalogus openen</Link>}
+          title={t("dashboard.attention", { count: attention.length })}
+          actions={<Link to="/catalog">{t("dashboard.openCatalog")}</Link>}
         >
           {attention.length === 0 ? (
-            <Empty>Alle applicaties zijn bepaald en zonder waarschuwingen.</Empty>
+            <Empty>{t("dashboard.allGood")}</Empty>
           ) : (
             <ul className="plain-list">
               {attention.slice(0, 8).map((a) => (
@@ -97,9 +99,9 @@ export function DashboardPage() {
         </Card>
       )}
       <div className="grid-2">
-        <Card title="Mijn lidmaatschappen">
+        <Card title={t("dashboard.memberships")}>
           {orgs.length === 0 ? (
-            <Empty>Je bent nog geen lid van een organisatie.</Empty>
+            <Empty>{t("dashboard.noMemberships")}</Empty>
           ) : (
             <ul className="plain-list">
               {orgs.map((m) => (
@@ -111,9 +113,9 @@ export function DashboardPage() {
             </ul>
           )}
         </Card>
-        <Card title="Recente gebeurtenissen" actions={<Link to="/audit">Alles bekijken</Link>}>
+        <Card title={t("dashboard.recent")} actions={<Link to="/audit">{t("dashboard.viewAll")}</Link>}>
           {data.recent_events.length === 0 ? (
-            <Empty>Nog geen gebeurtenissen.</Empty>
+            <Empty>{t("dashboard.noEvents")}</Empty>
           ) : (
             <AuditTable items={data.recent_events} compact />
           )}

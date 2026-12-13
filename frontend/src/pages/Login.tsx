@@ -3,24 +3,21 @@ import { useSearchParams } from "react-router";
 import { api, isLocal } from "../api/client";
 import { ErrorBox } from "../components/ui";
 import { getAssertion, webAuthnSupported } from "../webauthn";
-import { setDefaultLocale } from "../i18n";
+import { locale, setDefaultLocale, useT } from "../i18n";
 
-const errors: Record<string, string> = {
-  invalid_state: "De login is verlopen of ongeldig. Probeer opnieuw.",
-  idp_error: "Authentik heeft de login geweigerd.",
-  idp_unreachable: "Authentik is momenteel niet bereikbaar.",
-  token_invalid: "Het antwoord van Authentik kon niet geverifieerd worden.",
-  account_disabled: "Je account is gedeactiveerd in VaultX. Contacteer een beheerder.",
-  authentik_not_here: "Inloggen met Authentik kan niet op dit adres. Log in met je VaultX-wachtwoord.",
-  authentik_not_configured: "Inloggen met Authentik is niet ingesteld. Log in met je VaultX-wachtwoord.",
-  link_no_session: "Koppelen lukt enkel als je eerst met je VaultX-account aangemeld bent.",
-  bitwarden_sso_off:
-    "Inloggen in de Bitwarden-apps via Authentik staat uit. Een beheerder zet het aan bij Instellingen > Plugins (Bitwarden-apps via Authentik). Inloggen met e-mail en master password werkt altijd.",
-  bitwarden_sso_request:
-    "Deze aanmeldvraag van een Bitwarden-app klopt niet (onbekende app of terugkeeradres). Start de aanmelding opnieuw vanuit de app.",
-  identity_in_use:
-    "Dat Authentik-account hoort al bij een ander VaultX-account met inhoud. Een beheerder kan het daar loskoppelen.",
-};
+const ERRORS = new Set([
+  "invalid_state",
+  "idp_error",
+  "idp_unreachable",
+  "token_invalid",
+  "account_disabled",
+  "authentik_not_here",
+  "link_no_session",
+  "bitwarden_sso_off",
+  "bitwarden_sso_request",
+  "identity_in_use",
+  "authentik_not_configured",
+]);
 
 interface Methods {
   authentik: boolean;
@@ -96,6 +93,7 @@ interface ResetCode {
 }
 
 function CopyButton({ text, label }: { text: string; label: string }) {
+  const t = useT();
   const [copied, setCopied] = useState(false);
   return (
     <button
@@ -103,7 +101,7 @@ function CopyButton({ text, label }: { text: string; label: string }) {
       className="btn btn-wide"
       onClick={() => void navigator.clipboard?.writeText(text).then(() => setCopied(true))}
     >
-      {copied ? "Gekopieerd" : label}
+      {copied ? t("common.copied") : label}
     </button>
   );
 }
@@ -113,6 +111,7 @@ function CopyButton({ text, label }: { text: string; label: string }) {
  * het account daarbij niet op, dus het antwoord is voor elke invoer hetzelfde.
  */
 function CannotLogIn({ initial, onBack }: { initial: string; onBack: () => void }) {
+  const t = useT();
   const [login, setLogin] = useState(initial);
   const [result, setResult] = useState<ResetCode | null>(null);
   const [pending, setPending] = useState(false);
@@ -132,9 +131,9 @@ function CannotLogIn({ initial, onBack }: { initial: string; onBack: () => void 
   if (!result) {
     return (
       <form className="form login-form" onSubmit={submit}>
-        <p className="muted">Wachtwoord vergeten, of je beveiligingssleutel kwijt?</p>
+        <p className="muted">{t("login.help.intro")}</p>
         <label className="field">
-          <span>Je gebruikersnaam of e-mailadres</span>
+          <span>{t("login.help.login")}</span>
           <input
             required
             autoComplete="username"
@@ -146,10 +145,10 @@ function CannotLogIn({ initial, onBack }: { initial: string; onBack: () => void 
         </label>
         <ErrorBox error={error} />
         <button className="btn btn-primary btn-wide" disabled={pending}>
-          {pending ? "Bezig…" : "Herstelcode aanvragen"}
+          {pending ? t("common.busy") : t("login.help.request")}
         </button>
         <button type="button" className="btn btn-ghost btn-wide" onClick={onBack}>
-          Terug naar inloggen
+          {t("login.help.back")}
         </button>
       </form>
     );
@@ -158,44 +157,37 @@ function CannotLogIn({ initial, onBack }: { initial: string; onBack: () => void 
   return (
     <div className="login-form recovery">
       <div className="info-box small">
-        Je aanvraag is genoteerd. Als er een account bij deze gegevens hoort, kan je systeembeheerder het met
-        onderstaande code herstellen.
+        {t("login.help.noted")}
       </div>
-      <p>Geef deze herstelcode aan je systeembeheerder:</p>
+      <p>{t("login.help.giveCode")}</p>
       <pre className="recovery-command recovery-code" data-testid="reset-code">
         {result.code}
       </pre>
-      <CopyButton text={result.code} label="Code kopiëren" />
+      <CopyButton text={result.code} label={t("login.help.copyCode")} />
       <p className="small">
-        De beheerder voert hiermee op de VaultX-server (als root) dit commando uit. De code werkt één keer en is geldig
-        tot{" "}
-        {new Date(result.expires_at).toLocaleString("nl-BE", {
-          dateStyle: "short",
-          timeStyle: "short",
+        {t("login.help.command", {
+          until: new Date(result.expires_at).toLocaleString(locale(), { dateStyle: "short", timeStyle: "short" }),
         })}
-        .
       </p>
       <pre className="recovery-command" data-testid="reset-command">
         {command}
       </pre>
-      <CopyButton text={command} label="Commando kopiëren" />
+      <CopyButton text={command} label={t("login.help.copyCommand")} />
       <p>
-        Je krijgt dan een <strong>tijdelijk wachtwoord</strong> waarmee je de toegang tot je account kan herstellen. Het
-        werkt één uur. Bij de eerste aanmelding kies je meteen een nieuw wachtwoord; daarna stel je je
-        tweestapsverificatie (beveiligingssleutel, authenticator-app) opnieuw in.
+        {t("login.help.temporary")}
       </p>
       <p className="muted small">
-        Je kluis blijft versleuteld met je master password; dat kan niemand voor je resetten. Log je in via Authentik?
-        Dan regelt Authentik je wachtwoord en MFA.
+        {t("login.help.vault")}
       </p>
       <button type="button" className="btn btn-primary btn-wide" onClick={onBack}>
-        Terug naar inloggen
+        {t("login.help.back")}
       </button>
     </div>
   );
 }
 
 export function LoginPage() {
+  const t = useT();
   const [params] = useSearchParams();
   const error = params.get("error");
   const next = params.get("next") ?? "/";
@@ -246,11 +238,11 @@ export function LoginPage() {
           <img src="/favicon.svg" alt="" width={48} height={48} />
           <h1>VaultX</h1>
           <p className="muted" role="status">
-            {redirecting ? "Aanmelden via Authentik…" : "Laden…"}
+            {redirecting ? t("login.redirecting") : t("login.loading")}
           </p>
           {redirecting && (
             <a className="btn btn-ghost btn-wide" href={`/login?lokaal=1&next=${encodeURIComponent(next)}`}>
-              Toch zelf inloggen
+              {t("login.loginMyself")}
             </a>
           )}
         </div>
@@ -337,7 +329,7 @@ export function LoginPage() {
     e.preventDefault();
     if (!change) return;
     if (newPassword !== newPassword2) {
-      setLoginError(new Error("De wachtwoorden zijn niet gelijk"));
+      setLoginError(new Error(t("login.change.mismatch")));
       return;
     }
     setPending(true);
@@ -375,36 +367,40 @@ export function LoginPage() {
         <h1>VaultX</h1>
         <p className="muted">
           {methods.password && methods.authentik
-            ? "Log in met je VaultX-account of met Authentik."
+            ? t("login.intro.both")
             : methods.password
-              ? "Log in met je VaultX-account."
+              ? t("login.intro.password")
               : methods.ldap
-                ? "Log in met je Authentik-account."
-                : "Beheeromgeving. Je logt in met je Authentik-account."}
+                ? t("login.intro.ldap")
+                : t("login.intro.authentik")}
         </p>
-        {params.get("logged_out") && <div className="info-box">Je bent uitgelogd.</div>}
+        {params.get("logged_out") && <div className="info-box">{t("login.loggedOut")}</div>}
         {local && methods.authentik && (methods.silent || methods.auto_redirect) && (
-          <div className="info-box small">Noodtoegang: VaultX stuurt je hier niet automatisch naar Authentik.</div>
+          <div className="info-box small">{t("login.emergency")}</div>
         )}
         {methods.lan_only && !methods.password && (
           <div className="info-box small">
-            Van buitenaf log je in via Authentik. Met je VaultX-wachtwoord inloggen kan enkel op je thuisnetwerk.
+            {t("login.lanOnly")}
           </div>
         )}
         {!showForm && !methods.authentik && (
           <div className="warn-box small">
-            Op dit adres kan je niet inloggen. Gebruik het gewone adres van VaultX, of thuis het LAN-adres.
+            {t("login.notHere")}
           </div>
         )}
-        {error && <div className="error-box">{errors[error] ?? `Login mislukt (${error}).`}</div>}
+        {error && (
+          <div className="error-box">
+            {ERRORS.has(error) ? t(`login.error.${error}`) : t("login.error.other", { error })}
+          </div>
+        )}
         {help && <CannotLogIn initial={login} onBack={() => setHelp(false)} />}
         {change && !help && (
           <form className="form login-form" onSubmit={submitChange}>
             <div className="info-box small">
-              Je logt in met een tijdelijk wachtwoord. Kies nu je eigen, nieuwe wachtwoord.
+              {t("login.change.intro")}
             </div>
             <label className="field">
-              <span>Nieuw wachtwoord</span>
+              <span>{t("login.change.new")}</span>
               <input
                 required
                 autoFocus
@@ -415,7 +411,7 @@ export function LoginPage() {
               />
             </label>
             <label className="field">
-              <span>Nogmaals</span>
+              <span>{t("login.change.again")}</span>
               <input
                 required
                 type="password"
@@ -426,7 +422,7 @@ export function LoginPage() {
             </label>
             <ErrorBox error={loginError} />
             <button className="btn btn-primary btn-wide" disabled={pending}>
-              {pending ? "Bezig…" : "Wachtwoord instellen en inloggen"}
+              {pending ? t("common.busy") : t("login.change.submit")}
             </button>
           </form>
         )}
@@ -442,7 +438,7 @@ export function LoginPage() {
           >
             {otp !== null ? (
               <label className="field">
-                <span>Code uit je authenticator-app</span>
+                <span>{t("login.otp")}</span>
                 <input
                   required
                   autoFocus
@@ -454,19 +450,17 @@ export function LoginPage() {
               </label>
             ) : recovery === null ? (
               <div className="info-box">
-                Steek je beveiligingssleutel in en raak hem aan, of gebruik je passkey. Je browser vraagt erom.
+                {t("login.key.touch")}
               </div>
             ) : (
               <>
                 {!step.security_key_options && !step.totp && (
                   <div className="info-box small">
-                    Je beveiligingssleutel werkt enkel op de domeinnaam van VaultX, niet op dit adres. Log daar in, of
-                    gebruik je herstelcode (die zet de tweede stap voor je login uit). Koppel ook een authenticator-app
-                    op je accountpagina: die werkt op elk adres.
+                    {t("login.key.notHere")}
                   </div>
                 )}
                 <label className="field">
-                  <span>Herstelcode</span>
+                  <span>{t("login.recovery")}</span>
                   <input
                     required
                     autoFocus
@@ -480,12 +474,12 @@ export function LoginPage() {
             <ErrorBox error={loginError} />
             <button className="btn btn-primary btn-wide" disabled={pending || recovery === "" || otp === ""}>
               {pending
-                ? "Bezig…"
+                ? t("common.busy")
                 : otp !== null
-                  ? "Inloggen"
+                  ? t("login.submit")
                   : recovery === null
-                    ? "Beveiligingssleutel gebruiken"
-                    : "Inloggen met herstelcode"}
+                    ? t("login.key.use")
+                    : t("login.recoverySubmit")}
             </button>
             <div className="form-actions">
               {step.security_key_options && webAuthnSupported() && (otp !== null || recovery !== null) && (
@@ -494,7 +488,7 @@ export function LoginPage() {
                   className="btn btn-ghost"
                   onClick={() => (setOtp(null), setRecovery(null), setLoginError(null))}
                 >
-                  Met mijn sleutel
+                  {t("login.key.mine")}
                 </button>
               )}
               {step.totp && otp === null && (
@@ -503,7 +497,7 @@ export function LoginPage() {
                   className="btn btn-ghost"
                   onClick={() => (setOtp(""), setRecovery(null), setLoginError(null))}
                 >
-                  Code uit de app
+                  {t("login.otpFromApp")}
                 </button>
               )}
               {recovery === null && (
@@ -512,41 +506,40 @@ export function LoginPage() {
                   className="btn btn-ghost"
                   onClick={() => (setRecovery(""), setOtp(null), setLoginError(null))}
                 >
-                  Herstelcode gebruiken
+                  {t("login.recoveryUse")}
                 </button>
               )}
               <button type="button" className="btn btn-ghost" onClick={() => (setStep(null), setLoginError(null))}>
-                Terug
+                {t("login.back")}
               </button>
             </div>
           </form>
         )}
         {methods.authentik && !step && !change && !help && (
           <a className="btn btn-primary btn-wide" href={`/auth/login?next=${encodeURIComponent(next)}`}>
-            Inloggen met Authentik
+            {t("login.withAuthentik")}
           </a>
         )}
         {showForm && !openForm && !step && !change && !help && (
           <button type="button" className="btn btn-ghost btn-wide" onClick={() => setFormOpen(true)}>
-            Inloggen zonder Authentik
+            {t("login.withoutAuthentik")}
           </button>
         )}
         {openForm && authentikButton && !step && !change && !help && (
           <div className="login-divider">
-            <span>of zonder Authentik</span>
+            <span>{t("login.orWithout")}</span>
           </div>
         )}
         {openForm && !step && !change && !help && (
           <>
             {methods.mfa_outside && !ldapMode && (
               <div className="info-box small">
-                Van buitenaf vraagt VaultX na je wachtwoord altijd een tweede stap (authenticator-app of
-                beveiligingssleutel).
+                {t("login.mfaOutside")}
               </div>
             )}
             <form className="form login-form" onSubmit={submit}>
               {methods.password && methods.ldap && (
-                <div className="segmented" role="tablist" aria-label="Waarmee inloggen">
+                <div className="segmented" role="tablist" aria-label={t("login.how")}>
                   <button
                     type="button"
                     role="tab"
@@ -554,7 +547,7 @@ export function LoginPage() {
                     className={ldapMode ? "btn btn-ghost small" : "btn small"}
                     onClick={() => (setViaLdap(false), setLoginError(null))}
                   >
-                    VaultX-account
+                    {t("login.vaultxAccount")}
                   </button>
                   <button
                     type="button"
@@ -568,7 +561,7 @@ export function LoginPage() {
                 </div>
               )}
               <label className="field">
-                <span>{ldapMode ? "Gebruikersnaam in Authentik" : "Gebruikersnaam of e-mail"}</span>
+                <span>{ldapMode ? t("login.usernameAuthentik") : t("login.username")}</span>
                 <input
                   required
                   autoComplete="username"
@@ -578,7 +571,7 @@ export function LoginPage() {
                 />
               </label>
               <label className="field">
-                <span>Wachtwoord</span>
+                <span>{t("login.password")}</span>
                 <input
                   required
                   type="password"
@@ -589,11 +582,11 @@ export function LoginPage() {
               </label>
               {ldapMode && (
                 <label className="field">
-                  <span>Code uit je authenticator-app</span>
+                  <span>{t("login.otp")}</span>
                   <input
                     inputMode="numeric"
                     autoComplete="one-time-code"
-                    placeholder="enkel als je MFA gebruikt in Authentik"
+                    placeholder={t("login.otpOptional")}
                     value={code}
                     onChange={(e) => setCode(e.target.value)}
                   />
@@ -601,7 +594,7 @@ export function LoginPage() {
               )}
               <ErrorBox error={loginError} />
               <button className="btn btn-primary btn-wide" disabled={pending}>
-                {pending ? "Bezig…" : "Inloggen"}
+                {pending ? t("common.busy") : t("login.submit")}
               </button>
               {!ldapMode && (
                 <a
@@ -613,7 +606,7 @@ export function LoginPage() {
                     setLoginError(null);
                   }}
                 >
-                  Wachtwoord vergeten of kan je niet inloggen?
+                  {t("login.forgot")}
                 </a>
               )}
             </form>
@@ -623,14 +616,14 @@ export function LoginPage() {
           <>
             {openForm && (
               <div className="login-divider">
-                <span>of</span>
+                <span>{t("login.or")}</span>
               </div>
             )}
             <a className="btn btn-wide" href={methods.authentik_url}>
-              Inloggen via Authentik (op {new URL(methods.authentik_url).host})
+              {t("login.viaAuthentikAt", { host: new URL(methods.authentik_url).host })}
             </a>
             <p className="muted small">
-              Authentik kan niet op dit adres. De knop opent de loginpagina op de publieke naam van VaultX.
+              {t("login.authentikElsewhere")}
             </p>
           </>
         )}
