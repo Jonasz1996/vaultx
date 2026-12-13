@@ -117,7 +117,7 @@ Links*).
   veranderde) of de **Kopie verwijderen** (de tekst om in te zoeken gaat dan ook weg). Een kopie uit
   een Linkwarden-import vervang je zo ook.
 - Onderaan de zijbalk, **Leesbare kopieën**: nieuwe links automatisch bewaren? *Nee* (standaard),
-  *Links die ik zelf toevoeg* (in Links of via de API) of *Ook links uit RSS-feeds*. Een import (Linkwarden, bladwijzers) bewaart niets vanzelf. Die links bewaart VaultX op
+  *Links die ik zelf toevoeg* (in Links of via de API) of *Ook links uit RSS-feeds*. Een import (Linkwarden, bladwijzers, Raindrop.io, Pocket) bewaart niets vanzelf. Die links bewaart VaultX op
   de achtergrond, hoogstens 20 per minuut; tot dan staat er *Wordt bewaard…* bij. Lukt het niet, dan
   nog eens na 10 minuten en na een uur; daarna staat de reden bij de link (*Opnieuw bewaren*) en kan
   je onder Leesbare kopieën alle mislukte **opnieuw proberen**.
@@ -421,6 +421,31 @@ Edge: Favorieten > ... > Favorieten exporteren (Chrome en Firefox hebben dezelfd
 HTML-export). Links > Importeren > Browserbladwijzers. Alles komt onder de collectie
 "Geïmporteerde bladwijzers", met je mappen als subcollecties. Tags (Firefox) en
 beschrijvingen komen mee.
+
+### Raindrop.io
+
+In Raindrop.io: Instellingen > Backups > Export > CSV. In VaultX: Links > Importeren >
+Raindrop.io (.csv). Alles komt onder de collectie "Raindrop.io", met je collecties als
+subcollecties (een `/` in de map wordt een submap, zoals Raindrop.io zelf importeert). Wat in
+*Unsorted* zit, komt in "Raindrop.io" zelf; wat in de prullenbak zit, slaat VaultX over, met een
+melding hoeveel. Tags, de notitie (of anders het uittreksel) als beschrijving en de datum komen
+mee, en een favoriet wordt vastgepind. Markeringen hebben in die export geen plaats in de tekst:
+VaultX zet ze onder *Markeringen uit Raindrop.io* in de beschrijving. De afbeelding (`cover`)
+haalt VaultX niet op: bewaar je een leesbare kopie, dan komt de voorbeeldafbeelding van de pagina
+mee (zie *Kaarten* hierboven).
+
+### Pocket
+
+Pocket mailde een zip met `part_000000.csv` (en meer delen bij een lange lijst). Pak hem uit en
+kies in Links > Importeren > Pocket (.csv) alle CSV-bestanden tegelijk: VaultX importeert ze na
+elkaar en telt alles op. Alles komt in de collectie "Pocket", met de tags en de datum waarop je
+het bewaarde. Met de plugin *Leeslijst in Links* aan komt wat ongelezen was op de leeslijst en
+wat gearchiveerd was bij *Gelezen*. Pocket bewaarde niet wanneer je iets las: VaultX neemt het
+tijdstip van bewaren. Staat de leeslijst uit, dan komen de links mee zonder leesstand en zegt de
+import hoeveel; zet de plugin aan en importeer opnieuw, dan komt de leesstand er alsnog bij.
+
+Koos je de verkeerde van de twee? Dan leest VaultX het bestand toch juist (Pocket heeft een kolom
+`time_added`) en zegt het dat bij de meldingen. Hoogstens 100.000 links per bestand.
 
 ### Rechtstreeks uit de Linkwarden-database
 

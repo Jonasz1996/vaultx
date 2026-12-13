@@ -450,6 +450,62 @@
       "never": "nooit",
       "revoke": "Intrekken",
       "revokeLabel": "Sleutel {name} intrekken"
+    },
+    "import": {
+      "title": "Links importeren",
+      "formats": {
+        "linkwarden": "Linkwarden- of VaultX-export (.json)",
+        "bookmarks": "Browserbladwijzers (.html)",
+        "raindrop": "Raindrop.io (.csv)",
+        "pocket": "Pocket (.csv)"
+      },
+      "help": {
+        "linkwarden": "In Linkwarden: Instellingen > Data > Export Data. Collecties (met nesting), links, tags en vastgepinde links komen mee; gearchiveerde bestanden zitten niet in die export. Ook een VaultX-export werkt hier, met de markeringen erbij.",
+        "bookmarks": "In Edge: Favorieten > ... > Favorieten exporteren. Chrome en Firefox hebben dezelfde export. Mappen worden subcollecties van \"Geïmporteerde bladwijzers\".",
+        "raindrop": "In Raindrop.io: Instellingen > Backups > Export > CSV. Alles komt onder de collectie \"Raindrop.io\", met je collecties als subcollecties. Tags, notities en datums komen mee, favorieten worden vastgepind en markeringen staan in de beschrijving. Wat in de prullenbak zit, slaat VaultX over.",
+        "pocket": "Pocket mailde een zip met part_000000.csv (en meer delen bij een lange lijst): pak hem uit en kies alle CSV-bestanden tegelijk. Alles komt in de collectie \"Pocket\", met de tags en de datum van bewaren. Ongelezen komt op de leeslijst, gearchiveerd bij Gelezen."
+      },
+      "file": "Bestand",
+      "files": "Bestanden (je mag er meer kiezen)",
+      "submit": "Importeren",
+      "busy": "Bezig met importeren…",
+      "busyFile": "Bezig met {name} ({n} van {total})…",
+      "created": "{collections} en {links} aangemaakt",
+      "collections": {
+        "one": "{count} collectie",
+        "other": "{count} collecties"
+      },
+      "links": {
+        "one": "{count} link",
+        "other": "{count} links"
+      },
+      "updated": {
+        "one": "{count} bestaande link aangevuld",
+        "other": "{count} bestaande links aangevuld"
+      },
+      "tags": {
+        "one": "{count} nieuwe tag",
+        "other": "{count} nieuwe tags"
+      },
+      "highlights": {
+        "one": "{count} markering",
+        "other": "{count} markeringen"
+      },
+      "skipped": {
+        "one": "{count} overgeslagen",
+        "other": "{count} overgeslagen"
+      },
+      "again": "Opnieuw importeren maakt geen dubbels.",
+      "db": {
+        "summary": "Draait Linkwarden niet meer? Importeer rechtstreeks uit de database",
+        "intro": "Op de VaultX-server, als root. Dit neemt ook je markeringen mee, en de screenshots, pdf's en leesbare versies als je de map met de Linkwarden-bestanden meegeeft (STORAGE_FOLDER, standaard data). De Linkwarden-database wordt enkel gelezen.",
+        "password": "wachtwoord-van-linkwarden-db",
+        "login": "jouw-vaultx-login",
+        "folder": "/pad/naar/linkwarden/data",
+        "listUsers": "toont de Linkwarden-gebruikers,",
+        "dryRun": "enkel wat er gelezen wordt.",
+        "again": "Opnieuw uitvoeren vult aan zonder dubbels. Zie docs/links.md."
+      }
     }
   },
   "npm": {

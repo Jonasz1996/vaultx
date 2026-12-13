@@ -1,5 +1,6 @@
-"""Links importeren (fase 10): Linkwarden-export, browserbladwijzers, VaultX-export en
-rechtstreeks uit een Linkwarden-database (zie app.cli import-linkwarden). Markeringen in de leesbare
+"""Links importeren (fase 10): Linkwarden-export, browserbladwijzers, VaultX-export, de CSV-export van
+Raindrop.io en Pocket (backlog 280) en rechtstreeks uit een Linkwarden-database (zie app.cli
+import-linkwarden). Markeringen in de leesbare
 kopie (plugin links-markeringen, backlog 243) komen mee uit een VaultX-export en een Linkwarden-database.
 
 Elke bron wordt eerst omgezet naar een neutrale structuur (ImportData) en daarna op één
@@ -10,6 +11,8 @@ aangevuld (tags, vastgepind, ontbrekende archieven) in plaats van verdubbeld.
 
 from __future__ import annotations
 
+import csv
+import io
 import json
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -357,6 +360,150 @@ def parse_bookmarks_html(raw: str) -> ImportData:
     return out
 
 
+# Raindrop.io en Pocket (CSV, backlog 280)
+
+RAINDROP_ROOT = "Raindrop.io"
+POCKET_ROOT = "Pocket"
+MAX_CSV_ROWS = 100_000
+CSV_SOURCES = {"raindrop": "Raindrop.io", "pocket": "Pocket"}
+_YES = {"true", "1", "yes", "y", "ja"}
+
+
+def _csv_rows(raw: str) -> tuple[list[str], list[tuple[int, dict[str, str]]]]:
+    """De kolomnamen (in kleine letters) en de rijen met hun regelnummer; lege regels vallen weg."""
+    reader = csv.reader(io.StringIO(raw.lstrip("\ufeff"), newline=""))
+    rows: list[tuple[int, dict[str, str]]] = []
+    try:
+        header = next(reader, None)
+        if not header:
+            raise InvalidOperationError("Het bestand is leeg")
+        names = [h.strip().lower() for h in header]
+        for values in reader:
+            if not any(v.strip() for v in values):
+                continue
+            if len(rows) == MAX_CSV_ROWS:
+                raise InvalidOperationError(f"Te veel regels: hoogstens {MAX_CSV_ROWS} links per bestand")
+            rows.append((reader.line_num, dict(zip(names, values, strict=False))))
+    except csv.Error as exc:
+        raise InvalidOperationError(f"Geen geldige CSV (regel {reader.line_num}): {exc}") from exc
+    return names, rows
+
+
+def _split(value: str, separators: str) -> list[str]:
+    parts = [value]
+    for sep in separators:
+        parts = [piece for part in parts for piece in part.split(sep)]
+    return [p.strip() for p in parts if p.strip()]
+
+
+def _field(row: dict[str, str], name: str) -> str:
+    return (row.get(name) or "").strip()
+
+
+def _name(row: dict[str, str], url: str) -> str:
+    """De titel; Pocket en Raindrop.io zetten het adres als titel als er geen is."""
+    title = _field(row, "title")
+    return "" if title == url else title
+
+
+def _parse_raindrop(rows: list[tuple[int, dict[str, str]]]) -> ImportData:
+    """Raindrop.io > Instellingen > Backups/Export > CSV: id, title, note, excerpt, url, folder, tags (met
+    komma's), created (ISO 8601), cover, highlights, favorite (true/false). Ook het CSV-formaat dat
+    Raindrop.io zelf importeert (folder met / voor submappen, created als Unix-tijd) werkt."""
+    out = ImportData(source="raindrop")
+    out.collections.append(ImportCollection(key="root", name=RAINDROP_ROOT))
+    known = {"root"}
+    trash = 0
+    for line, row in rows:
+        url = _field(row, "url")
+        if not url:
+            out.skipped += 1
+            out.warnings.append(f"Overgeslagen: regel {line} heeft geen adres")
+            continue
+        folders = [part[:255] for part in _split(_field(row, "folder"), "/")]
+        if folders and folders[0].lower() == "trash":
+            trash += 1
+            continue
+        if folders and folders[0].lower() == "unsorted":
+            folders = folders[1:]
+        parent = "root"
+        for depth, folder in enumerate(folders, start=1):
+            key = "root/" + "/".join(folders[:depth])
+            if key not in known:
+                known.add(key)
+                out.collections.append(ImportCollection(key=key, name=folder, parent=parent))
+            parent = key
+        description = _field(row, "note") or _field(row, "excerpt")
+        marks = _field(row, "highlights")
+        if marks:
+            description = f"{description}\n\nMarkeringen uit Raindrop.io:\n{marks}".strip()
+        out.links.append(
+            ImportLink(
+                url=url,
+                name=_name(row, url),
+                description=description,
+                collection=parent,
+                tags=_split(_field(row, "tags"), ","),
+                pinned=_field(row, "favorite").lower() in _YES,
+                created_at=parse_datetime(_field(row, "created")),
+            )
+        )
+    if trash:
+        out.skipped += trash
+        out.warnings.append(f"{trash} links uit de prullenbak van Raindrop.io overgeslagen")
+    return out
+
+
+def _parse_pocket(rows: list[tuple[int, dict[str, str]]]) -> ImportData:
+    """Pocket (export als zip met part_000000.csv, ...): title, url, time_added (Unix-tijd), tags (met |),
+    status (unread of archive). Ongelezen komt op de leeslijst, gearchiveerd bij Gelezen (plugin
+    links-leeslijst); Pocket bewaart niet wanneer je iets las, dus geldt het tijdstip van bewaren."""
+    out = ImportData(source="pocket")
+    out.collections.append(ImportCollection(key="root", name=POCKET_ROOT))
+    now = datetime.now(UTC)
+    for line, row in rows:
+        url = _field(row, "url")
+        if not url:
+            out.skipped += 1
+            out.warnings.append(f"Overgeslagen: regel {line} heeft geen adres")
+            continue
+        added = parse_datetime(_field(row, "time_added"))
+        link = ImportLink(
+            url=url,
+            name=_name(row, url),
+            collection="root",
+            tags=_split(_field(row, "tags"), "|,"),
+            pinned=_field(row, "favorite").lower() in _YES,
+            created_at=added,
+        )
+        status = _field(row, "status").lower()
+        if status in {"unread", "archive", "archived"}:
+            link.read_later_at = added or now
+        if status in {"archive", "archived"}:
+            link.read_at = added or now
+        out.links.append(link)
+    return out
+
+
+def parse_links_csv(raw: str, chosen: str) -> ImportData:
+    """Een CSV-export van Raindrop.io of Pocket. Welke van de twee het is, zeggen de kolommen (Pocket heeft
+    ``time_added``); koos je de andere, dan staat dat bij de meldingen."""
+    names, rows = _csv_rows(raw)
+    if "url" not in names:
+        raise InvalidOperationError(
+            "Geen kolom 'url' gevonden; verwacht een CSV-export van Raindrop.io of Pocket"
+        )
+    kind = "pocket" if "time_added" in names else "raindrop"
+    out = _parse_pocket(rows) if kind == "pocket" else _parse_raindrop(rows)
+    if not out.links:
+        raise InvalidOperationError("Geen links gevonden in dit bestand")
+    if kind != chosen and chosen in CSV_SOURCES:
+        out.warnings.insert(
+            0, f"Dit is een export van {CSV_SOURCES[kind]}, niet van {CSV_SOURCES[chosen]}; zo is het gelezen"
+        )
+    return out
+
+
 # In VaultX zetten
 
 
@@ -394,6 +541,7 @@ class LinkImporter:
         marks_off = 0  # markeringen die niet mee konden: de plugin staat uit
         files_on = link_files.active()
         files_off = 0  # opgeladen bestanden die niet mee konden: de plugin links-bestanden staat uit
+        reading_off = 0  # links met een leesstand die niet mee kon: de plugin links-leeslijst staat uit
 
         existing = await self.collections.for_user(user_id)
         by_place: dict[tuple[UUID | None, str], LinkCollection] = {(c.parent_id, c.name): c for c in existing}
@@ -458,6 +606,8 @@ class LinkImporter:
                     res.warnings.append(f"Overgeslagen: ongeldig adres {item.url[:100]!r}")
                     continue
             collection_id = resolved.get(item.collection) if item.collection else None
+            if not reading_on and (item.read_later_at or item.read_at):
+                reading_off += 1
             tags, created = await self.svc.resolve_tags(user_id, _clean_tags(item.tags)[:50], tag_cache)
             res.tags_created += created
             created_at = item.created_at or now
@@ -534,6 +684,11 @@ class LinkImporter:
             res.warnings.append(
                 f"{files_off} opgeladen bestanden niet geïmporteerd: de plugin Bestanden bewaren in Links "
                 "staat uit (Instellingen > Plugins). Zet ze aan en importeer opnieuw."
+            )
+        if reading_off:
+            res.warnings.append(
+                f"{reading_off} links zonder hun leesstand (leeslijst of gelezen) geïmporteerd: de plugin "
+                "Leeslijst in Links staat uit (Instellingen > Plugins). Zet ze aan en importeer opnieuw."
             )
         if marks_off:
             res.warnings.append(
@@ -664,6 +819,8 @@ def parse_upload(fmt: str, raw: str) -> ImportData:
     try:
         if fmt == "bookmarks":
             return parse_bookmarks_html(raw)
+        if fmt in CSV_SOURCES:
+            return parse_links_csv(raw, fmt)
         return parse_linkwarden_json(raw)
     except (KeyError, TypeError, AttributeError, ValueError) as exc:
         # Een bestand met een onverwachte vorm is een fout in de invoer, geen serverfout.
