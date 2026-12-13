@@ -11,6 +11,12 @@ Manager built in.**
   notifications via ntfy. Every feature is a plugin you can switch off.
 - English and Dutch, per user.
 
+![A short tour with demo data](assets/screenshots/demo.gif)
+
+![The vault](assets/screenshots/en/vault.png)
+![Notes](assets/screenshots/en/notes.png)
+![About & updates](assets/screenshots/en/about.png)
+
 [Install in one line](install.md){ .md-button .md-button--primary }
 [Configuration](configuration.md){ .md-button }
 

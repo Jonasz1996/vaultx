@@ -7,6 +7,16 @@ en Nginx Proxy Manager-integratie: een kluis voor de officiële Bitwarden®-apps
 (met gedeelde kluizen, Sends en noodtoegang), versleutelde notities, configs en links,
 en het beheer van NPM en Authentik voor je homelab vanuit één plek.
 
+![Een korte rondleiding: aanmelden met Authentik, de kluis, notities, links en Over & updates](website/assets/screenshots/demo.gif)
+
+| | |
+|---|---|
+| ![De kluis in de browser](website/assets/screenshots/nl/vault.png) | ![Dashboard](website/assets/screenshots/nl/dashboard.png) |
+| ![Versleutelde notities, compatibel met Obsidian](website/assets/screenshots/nl/notes.png) | ![Links](website/assets/screenshots/nl/links.png) |
+| ![Over & updates](website/assets/screenshots/nl/about.png) | ![Instellingen > Plugins](website/assets/screenshots/nl/plugins.png) |
+
+*Schermafbeeldingen en rondleiding met verzonnen demodata (`e2e/demo_media.py`).*
+
 Alle handleidingen: [docs/README.md](docs/README.md). Nieuw? Begin met
 [docs/aan-de-slag.md](docs/aan-de-slag.md).
 
@@ -278,4 +288,4 @@ zie [e2e/README.md](e2e/README.md).
 
 ## Licentie
 
-Nog te bepalen (voorstel in het ontwerpdossier: AGPL-3.0 voor server en apps).
+Nog te bepalen door de eigenaar vóór de eerste publieke release (voorstel: AGPL-3.0).
