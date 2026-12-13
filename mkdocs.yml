@@ -1,0 +1,55 @@
+# Documentatiesite (GitHub Pages), Engels en Nederlands: website/<pagina>.md en <pagina>.nl.md.
+# Lokaal: pip install -r website/requirements.txt && mkdocs serve
+# Publiceren: .github/workflows/docs-site.yml (enkel met de hand, workflow_dispatch).
+site_name: VaultX
+site_description: Self-hosted, Bitwarden-compatible password vault with Authentik and Nginx Proxy Manager integration
+docs_dir: website
+site_dir: site
+strict: true
+exclude_docs: |
+  requirements.txt
+theme:
+  name: material
+  features:
+    - navigation.sections
+    - content.code.copy
+    - search.suggest
+  palette:
+    - scheme: default
+      toggle: { icon: material/weather-night, name: Dark mode }
+    - scheme: slate
+      toggle: { icon: material/weather-sunny, name: Light mode }
+plugins:
+  - search
+  - i18n:
+      docs_structure: suffix
+      languages:
+        - locale: en
+          default: true
+          name: English
+          build: true
+        - locale: nl
+          name: Nederlands
+          build: true
+          nav_translations:
+            Home: Start
+            Installation: Installatie
+            Configuration: Configuratie
+            Backup: Back-up
+            Updating: Bijwerken
+            Privacy: Privacy
+            Security: Beveiliging
+markdown_extensions:
+  - admonition
+  - toc: { permalink: true }
+  - pymdownx.superfences
+  - pymdownx.details
+nav:
+  - Home: index.md
+  - Installation: install.md
+  - Configuration: configuration.md
+  - Backup: backup.md
+  - Updating: updating.md
+  - FAQ: faq.md
+  - Privacy: privacy.md
+  - Security: security.md

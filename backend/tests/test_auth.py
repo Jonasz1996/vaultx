@@ -318,3 +318,17 @@ def test_extra_origins_are_validated():
     assert s.allowed_origins == {"https://vault.example.be", "https://a.lan", "http://10.0.0.5:8080"}
     with pytest.raises(ValueError):
         Settings(**base, extra_origins="vaultx.lan")
+
+
+async def test_without_authentik_only_local_login(make_client, monkeypatch):
+    """Snelle start zonder Authentik (docker compose): geen knop, /auth/login legt het uit."""
+    s = get_settings()
+    monkeypatch.setattr(s, "oidc_issuer", "")
+    monkeypatch.setattr(s, "oidc_client_id", "")
+    assert s.oidc_configured is False
+    c = await make_client()
+    methods = (await c.get("/auth/methods")).json()
+    assert methods["authentik"] is False and methods["authentik_url"] is None
+    r = await c.get("/auth/login", follow_redirects=False)
+    assert r.status_code in (302, 303, 307)
+    assert "authentik_not_configured" in r.headers["location"]

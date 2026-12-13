@@ -12,6 +12,7 @@ const errors: Record<string, string> = {
   token_invalid: "Het antwoord van Authentik kon niet geverifieerd worden.",
   account_disabled: "Je account is gedeactiveerd in VaultX. Contacteer een beheerder.",
   authentik_not_here: "Inloggen met Authentik kan niet op dit adres. Log in met je VaultX-wachtwoord.",
+  authentik_not_configured: "Inloggen met Authentik is niet ingesteld. Log in met je VaultX-wachtwoord.",
   link_no_session: "Koppelen lukt enkel als je eerst met je VaultX-account aangemeld bent.",
   bitwarden_sso_off:
     "Inloggen in de Bitwarden-apps via Authentik staat uit. Een beheerder zet het aan bij Instellingen > Plugins (Bitwarden-apps via Authentik). Inloggen met e-mail en master password werkt altijd.",

@@ -1,0 +1,51 @@
+# Documentatiesite (website/ + mkdocs.yml, Engels en Nederlands).
+# Bij een PR die de site raakt: enkel bouwen (--strict). Publiceren op GitHub Pages gebeurt enkel met
+# de hand (Actions > Docs site > Run workflow), op het teken van de eigenaar; zet eerst
+# Settings > Pages > Source op "GitHub Actions".
+name: Docs site
+
+on:
+  pull_request:
+    paths: ["website/**", "mkdocs.yml", ".github/workflows/docs-site.yml"]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publiceren op GitHub Pages"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install -r website/requirements.txt
+      - run: mkdocs build --strict
+        env:
+          NO_MKDOCS_2_WARNING: "1"
+      - if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish }}
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  deploy:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish }}
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@v6
+      - id: deployment
+        uses: actions/deploy-pages@v5

@@ -17,6 +17,13 @@ RUN pip install -r requirements.txt
 COPY backend/alembic.ini ./
 COPY backend/alembic ./alembic
 COPY backend/app ./app
+COPY CHANGELOG.md /CHANGELOG.md
+
+# Over & updates toont versie, commit en builddatum (de release-workflow geeft ze mee).
+ARG VAULTX_COMMIT=""
+ARG VAULTX_BUILD_DATE=""
+ENV VAULTX_COMMIT=${VAULTX_COMMIT} \
+    VAULTX_BUILD_DATE=${VAULTX_BUILD_DATE}
 
 USER vaultx
 EXPOSE 8000

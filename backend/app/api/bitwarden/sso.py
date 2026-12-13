@@ -80,6 +80,8 @@ async def authorize(
     if pending is None:
         log.info("Bitwarden-SSO: ongeldige vraag van client %r naar %r", client_id[:16], redirect_uri[:80])
         return _to_login("bitwarden_sso_request")
+    if not settings.oidc_configured:
+        return _to_login("authentik_not_configured")
     origin = _authentik_origin(request, settings)
     if origin is None:
         return _to_login("authentik_not_here")

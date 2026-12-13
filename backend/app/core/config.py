@@ -66,9 +66,10 @@ class Settings(BaseSettings):
     # OIDC / Authentik
     # Issuer exact zoals Authentik hem publiceert (inclusief slash op het einde),
     # bv. https://auth.example.com/application/o/vaultx/
-    oidc_issuer: str
-    oidc_client_id: str
-    oidc_client_secret: SecretStr
+    # Leeg = zonder Authentik (enkel lokaal inloggen; bv. de snelle start met docker compose).
+    oidc_issuer: str = ""
+    oidc_client_id: str = ""
+    oidc_client_secret: SecretStr = SecretStr("")
     oidc_scopes: str = "openid email profile"
     # Verwachte audience van bearer tokens voor API-clients. Leeg = client_id.
     oidc_api_audience: str | None = None
@@ -375,6 +376,11 @@ class Settings(BaseSettings):
     @classmethod
     def _strip_ak_url(cls, value: str | None) -> str | None:
         return value.strip().rstrip("/") or None if value else None
+
+    @property
+    def oidc_configured(self) -> bool:
+        """Inloggen via Authentik is ingesteld (issuer en client-id). Zonder: enkel lokaal inloggen."""
+        return bool(self.oidc_issuer.strip() and self.oidc_client_id.strip())
 
     @property
     def authentik_base_url(self) -> str:
