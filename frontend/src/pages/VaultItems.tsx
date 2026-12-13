@@ -97,7 +97,9 @@ export function WebVault({ status }: { status: VaultStatus }) {
 // --------------------------------------------------------------------------- ontgrendelen
 
 function WebUnlock({ status }: { status: VaultStatus }) {
-  const { unlock, lockReason } = useWebVault();
+  const { unlock, unlockWithPasskey, lockReason } = useWebVault();
+  // Backlog 264 (plugin kluis-passkey): de lijst is leeg als de plugin uit staat.
+  const passkeys = webAuthnSupported() ? (status.unlock_passkeys ?? []) : [];
   const [password, setPassword] = useState("");
   const [challenge, setChallenge] = useState<TwoFactorRequired | null>(null);
   const [useCode, setUseCode] = useState(false);
@@ -145,6 +147,20 @@ function WebUnlock({ status }: { status: VaultStatus }) {
     if (!challenge) await attempt();
     else if (askCode) await attempt({ code, remember });
     else await withKey();
+  };
+
+  const withPasskey = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await unlockWithPasskey(status);
+      setPassword("");
+      setChallenge(null);
+    } catch (err) {
+      setError(err);
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -210,6 +226,17 @@ function WebUnlock({ status }: { status: VaultStatus }) {
           {keyPossible && (
             <button type="button" className="btn btn-ghost" onClick={() => setUseCode(!useCode)}>
               {useCode ? "Toch met mijn sleutel" : "Code of herstelcode gebruiken"}
+            </button>
+          )}
+          {passkeys.length > 0 && !challenge && (
+            <button
+              type="button"
+              className="btn"
+              disabled={busy}
+              onClick={() => void withPasskey()}
+              title={`Gekoppeld: ${passkeys.map((k) => k.name).join(", ")}`}
+            >
+              Ontgrendelen met een passkey
             </button>
           )}
         </div>

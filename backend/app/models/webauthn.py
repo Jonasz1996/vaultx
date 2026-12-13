@@ -1,17 +1,19 @@
 """Beveiligingssleutels en passkeys (WebAuthn/FIDO2) als tweede stap.
 
-Eén tabel voor twee doelen (`scope`):
+Eén tabel voor drie doelen (`scope`):
 - "vault": tweede stap voor de kluis (Bitwarden-apps, extensies en de webkluis);
-- "login": tweede stap na het VaultX-wachtwoord (loginpagina).
+- "login": tweede stap na het VaultX-wachtwoord (loginpagina);
+- "unlock": een passkey met PRF die de kluis ontgrendelt (backlog 264).
 
-Een YubiKey kan voor beide geregistreerd zijn; dat zijn dan twee rijen. VaultX bewaart
-enkel de publieke sleutel en de teller van de sleutel, nooit iets geheims.
+Een YubiKey kan voor elk doel geregistreerd zijn; dat zijn dan aparte rijen. VaultX bewaart
+de publieke sleutel en de teller van de sleutel, nooit iets geheims. Bij "unlock" ook de user key
+van de kluis, versleuteld met een sleutel die enkel de passkey kan maken (VaultX kan hem niet openen).
 """
 
 import uuid
 from datetime import datetime
 
-from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, LargeBinary, String, UniqueConstraint
+from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, LargeBinary, String, Text, UniqueConstraint
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -43,3 +45,5 @@ class WebAuthnCredential(Base):
     last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Tijdstip (ms) van de laatst gebruikte challenge: een oudere wordt geweigerd (replay).
     last_challenge_ms: Mapped[int | None] = mapped_column(BigInteger)
+    # Enkel bij scope "unlock": de user key, versleuteld (EncString type 2) met HKDF van de PRF-uitvoer.
+    wrapped_user_key: Mapped[str | None] = mapped_column(Text)

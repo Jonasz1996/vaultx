@@ -215,11 +215,17 @@ const ACTIONS: Record<string, Phrase> = {
       ? "Aanmelden bij de kluis met API-sleutel"
       : str(d.via) === "ander toestel"
         ? "Aanmelden bij de kluis met een ander toestel"
-        : "Aanmelden bij de kluis",
+        : str(d.via) === "passkey"
+          ? sum("Kluis ontgrendelen met een passkey", str(d.passkey))
+          : "Aanmelden bij de kluis",
   "vault.auth_request.create": (d) => sum("Inloggen met apparaat aanvragen", str(d.client)),
   "vault.auth_request.approve": (d) => sum("Aanmelding van een ander toestel goedkeuren", str(d.device)),
   "vault.auth_request.deny": (d) => sum("Aanmelding van een ander toestel weigeren", str(d.device)),
-  "vault.unlock": "Kluis ontgrendelen",
+  "vault.unlock": (d) =>
+    str(d.via) === "passkey" ? sum("Kluis ontgrendelen met een passkey", str(d.passkey)) : "Kluis ontgrendelen",
+  // Backlog 264 (plugin kluis-passkey).
+  "vault.passkey_unlock.add": (d) => sum("Passkey koppelen om de kluis te ontgrendelen", str(d.name)),
+  "vault.passkey_unlock.remove": (d) => sum("Passkey om de kluis te ontgrendelen weghalen", str(d.name)),
   "vault.password.change": (d) =>
     sum("Masterwachtwoord wijzigen", some(d.devices_signed_out, "toestel afgemeld", "toestellen afgemeld")),
   "vault.key_rotation.start": "Sleutel van de kluis vervangen: starten",

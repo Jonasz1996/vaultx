@@ -237,6 +237,8 @@ class TokenGrant:
     account: VaultAccount
     # "Onthoud dit apparaat" na tweestapsverificatie; de client stuurt het later terug.
     two_factor_token: str | None = None
+    # Ontgrendelen met een passkey (backlog 264): de user key, ingepakt met de sleutel uit die passkey.
+    passkey_key: str | None = None
 
 
 @dataclass(slots=True)
@@ -1052,6 +1054,117 @@ class VaultAuthService:
             extra=extra,
             login_via=LOGIN_VIA,
         )
+
+    async def passkey_grant(
+        self,
+        *,
+        username: str,
+        device_response: str,
+        client_id: str,
+        device_identifier: str,
+        device_name: str,
+        device_type: int,
+        meta: RequestMeta,
+    ) -> TokenGrant:
+        """De webkluis ontgrendelen met een passkey (plugin kluis-passkey, backlog 264):
+        ``grant_type=webauthn`` met het antwoord van de passkey op een challenge die enkel een VaultX-sessie
+        krijgt (``/api/v1/me/vault/unlock-passkeys/challenge``). Gebruikersverificatie is verplicht; dat
+        is samen met de sessie al meer dan twee factoren, dus de tweede stap van de kluis komt er niet bij
+        (zoals bij Bitwarden). De token-JSON krijgt de ingepakte user key van die passkey mee."""
+        from app import plugins
+        from app.services.passkey_unlock import PLUGIN, usable
+        from app.services.webauthn import SCOPE_UNLOCK
+
+        if not plugins.is_enabled(PLUGIN, self.settings):
+            raise IdentityError(
+                "invalid_grant", "Ontgrendelen met een passkey staat uit op deze server.", "passkey_off"
+            )
+        refused = IdentityError("invalid_grant", "Deze passkey werd niet aanvaard.", "invalid_passkey")
+        account = await self.accounts.by_email(normalize_email(username))
+        if account is None:
+            await self.audit.record(
+                "vault.login",
+                Actor.anonymous(meta),
+                outcome="failure",
+                target_type="vault",
+                details={
+                    "reason": "onbekend e-mailadres",
+                    "via": "passkey",
+                    "client": device_type_name(device_type),
+                },
+            )
+            await self.db.commit()
+            raise refused
+        account = await self.accounts.lock(account.user_id)
+        assert account is not None
+        user = await self.users.get(account.user_id)
+        assert user is not None
+        actor = Actor.for_user(user, meta)
+        now = datetime.now(UTC)
+        details: dict[str, Any] = {"via": "passkey", "client": device_type_name(device_type)}
+        if account.locked_until is not None and account.locked_until > now:
+            await self.audit.record(
+                "vault.login",
+                actor,
+                outcome="denied",
+                target_type="vault",
+                target_id=account.user_id,
+                details={**details, "reason": "tijdelijk vergrendeld"},
+            )
+            await self.db.commit()
+            raise IdentityError(
+                "invalid_grant",
+                "Te veel mislukte pogingen. Probeer het over enkele minuten opnieuw.",
+                "account_locked",
+            )
+        webauthn = WebAuthnService(self.db, self.settings)
+        creds = usable(await webauthn.credentials(account.user_id, SCOPE_UNLOCK))
+        try:
+            cred = await webauthn.verify(
+                account.user_id, SCOPE_UNLOCK, device_response, creds, require_uv=True
+            )
+        except WebAuthnError as exc:
+            failed = {**details, "reason": "passkey niet aanvaard"}
+            if await self._count_failure(account, now):
+                failed["locked_until"] = account.locked_until.isoformat()
+            await self.audit.record(
+                "vault.login",
+                actor,
+                outcome="failure",
+                target_type="vault",
+                target_id=account.user_id,
+                details=failed,
+            )
+            await self.db.commit()
+            raise IdentityError("invalid_grant", str(exc), "invalid_passkey") from exc
+        if not user.is_active:
+            await self.audit.record(
+                "vault.login",
+                actor,
+                outcome="denied",
+                target_type="vault",
+                target_id=account.user_id,
+                details={**details, "reason": "gebruiker gedeactiveerd"},
+            )
+            await self.db.commit()
+            raise IdentityError("invalid_grant", "Je VaultX-account is gedeactiveerd.", "user_disabled")
+        wrapped = cred.wrapped_user_key
+        device = await self.devices.by_identifier(account.user_id, device_identifier)
+        grant = await self._issue(
+            account,
+            user,
+            actor,
+            device,
+            client_id=client_id,
+            device_identifier=device_identifier,
+            device_name=device_name,
+            device_type=device_type,
+            now=now,
+            extra={"via": "passkey", "passkey": cred.name},
+            login_via="passkey",
+        )
+        grant.passkey_key = wrapped
+        return grant
 
     async def refresh_grant(self, refresh_token: str, client_id: str) -> TokenGrant:
         invalid = IdentityError("invalid_grant", "Je sessie is verlopen. Log opnieuw in.", "invalid_grant")

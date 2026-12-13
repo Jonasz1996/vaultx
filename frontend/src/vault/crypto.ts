@@ -339,6 +339,46 @@ export async function importSymmetricKey(raw: Uint8Array<ArrayBuffer>): Promise<
   }
 }
 
+/**
+ * Kluis ontgrendelen met een passkey (backlog 264). De PRF-uitvoer van de passkey (32 bytes) wordt
+ * uitgerekt zoals een master key (HKDF-Expand "enc" en "mac", zoals Bitwarden met zijn PRF-sleutel) en
+ * pakt de ruwe user key in (EncString type 2). VaultX bewaart enkel dat resultaat; zonder de passkey
+ * opent niemand het.
+ */
+export async function wrapUserKeyWithPrf(
+  masterKey: Uint8Array<ArrayBuffer>,
+  encUserKey: string,
+  prf: Uint8Array<ArrayBuffer>,
+): Promise<string> {
+  if (prf.length < 32) throw new Error("Onverwachte uitvoer van de passkey");
+  const stretched = await stretchKey(prf);
+  let raw: Uint8Array<ArrayBuffer> | null = null;
+  let check: Uint8Array<ArrayBuffer> | null = null;
+  try {
+    raw = await decryptType2(encUserKey, await stretchKey(masterKey));
+    if (raw.length !== 64) throw new Error("Onverwachte user key");
+    const wrapped = await encryptType2(raw, stretched);
+    // Meteen controleren: een fout hier mag nooit een passkey opleveren die niets opent.
+    check = await decryptType2(wrapped, stretched);
+    if (!sameBytes(check, raw)) throw new Error("De ingepakte sleutel klopt niet");
+    return wrapped;
+  } finally {
+    raw?.fill(0);
+    check?.fill(0);
+    stretched.fill(0);
+  }
+}
+
+/** De user key uitpakken met de PRF-uitvoer van de passkey (backlog 264). */
+export async function openUserKeyWithPrf(wrapped: string, prf: Uint8Array<ArrayBuffer>): Promise<UserKey> {
+  const stretched = await stretchKey(prf);
+  try {
+    return await importSymmetricKey(await decryptType2(wrapped, stretched));
+  } finally {
+    stretched.fill(0);
+  }
+}
+
 /** SHA-256 in base64, zoals de uriChecksum van Bitwarden. */
 export async function sha256B64(text: string): Promise<string> {
   return toB64(await subtle().digest("SHA-256", enc.encode(text)));

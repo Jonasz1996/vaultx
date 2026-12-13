@@ -8,7 +8,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import type { VaultStatus } from "../api/types";
 import { AUTO_LOCK_MINUTES } from "../notes/session";
-import { deriveLogin, openUserKey, wrapUserKeyFor, type UnlockParams, type UserKey } from "./crypto";
+import { deriveLogin, openUserKey, openUserKeyWithPrf, wrapUserKeyFor, type UnlockParams, type UserKey } from "./crypto";
 import { forgetOrgKeys } from "./items";
 
 export class VaultApiError extends Error {
@@ -56,6 +56,8 @@ interface WebVaultState {
   /** deviceIdentifier van deze webkluis bij de server (null als vergrendeld). */
   deviceId: string | null;
   unlock: (status: VaultStatus, masterPassword: string, twoFactor?: TwoFactorAnswer) => Promise<void>;
+  /** Ontgrendelen met een passkey (plugin kluis-passkey, backlog 264): geen master password, geen tweede stap. */
+  unlockWithPasskey: (status: VaultStatus) => Promise<void>;
   lock: (reason?: string) => void;
   /** Waarom de kluis vanzelf vergrendeld werd (verlopen sessie, apparaat afgemeld …). */
   lockReason: string | null;
@@ -125,6 +127,19 @@ function setRememberedToken(email: string, token: string | null) {
   }
 }
 
+function paramsOf(status: VaultStatus): UnlockParams & { email: string } {
+  if (!status.email || !status.kdf_salt || status.kdf === null || !status.kdf_iterations)
+    throw new Error("Je kluis is nog niet actief");
+  return {
+    email: status.email,
+    salt: status.kdf_salt,
+    kdf: status.kdf,
+    iterations: status.kdf_iterations,
+    memory: status.kdf_memory,
+    parallelism: status.kdf_parallelism,
+  };
+}
+
 function errorMessage(data: Record<string, unknown>, fallback: string): string {
   const model = (data.ErrorModel ?? data.errorModel) as { Message?: string } | undefined;
   if (typeof model?.Message === "string") return model.Message;
@@ -182,16 +197,7 @@ export function WebVaultProvider({ children }: { children: ReactNode }) {
   }, [qc]);
 
   const unlock = useCallback(async (status: VaultStatus, masterPassword: string, twoFactor?: TwoFactorAnswer) => {
-    if (!status.email || !status.kdf_salt || status.kdf === null || !status.kdf_iterations)
-      throw new Error("Je kluis is nog niet actief");
-    const email = status.email;
-    const params: UnlockParams = {
-      salt: status.kdf_salt,
-      kdf: status.kdf,
-      iterations: status.kdf_iterations,
-      memory: status.kdf_memory,
-      parallelism: status.kdf_parallelism,
-    };
+    const { email, ...params } = paramsOf(status);
     const { masterKey, loginHash } = await deriveLogin(params, masterPassword);
     try {
       const device = browserDevice();
@@ -247,6 +253,42 @@ export function WebVaultProvider({ children }: { children: ReactNode }) {
       });
     } finally {
       masterKey.fill(0);
+    }
+  }, []);
+
+  const unlockWithPasskey = useCallback(async (status: VaultStatus) => {
+    const { email, ...params } = paramsOf(status);
+    // Pas laden als iemand het gebruikt: houdt de eerste download klein.
+    const { askUnlockPasskey } = await import("./passkeyUnlock");
+    const { assertion, prf } = await askUnlockPasskey();
+    try {
+      const device = browserDevice();
+      const deviceId = deviceIdentifier();
+      const data = await tokenRequest({
+        grant_type: "webauthn",
+        username: email,
+        deviceResponse: JSON.stringify(assertion),
+        scope: "api offline_access",
+        client_id: "web",
+        deviceType: String(device.type),
+        deviceIdentifier: deviceId,
+        deviceName: `VaultX-webkluis (${device.name})`,
+      });
+      const key = await openUserKeyWithPrf(String(data.VaultxPasskeyKey ?? ""), prf);
+      lastActivity.current = Date.now();
+      setLockReason(null);
+      setSession({
+        key,
+        email,
+        deviceId,
+        params,
+        // De gewone user key (met de master key) voor "master password opnieuw vragen" en noodtoegang.
+        encUserKey: String(data.Key ?? data.key ?? ""),
+        access: String(data.access_token),
+        refresh: typeof data.refresh_token === "string" ? data.refresh_token : null,
+      });
+    } finally {
+      prf.fill(0);
     }
   }, []);
 
@@ -351,6 +393,7 @@ export function WebVaultProvider({ children }: { children: ReactNode }) {
         email: session?.email ?? null,
         deviceId: session?.deviceId ?? null,
         unlock,
+        unlockWithPasskey,
         lock,
         lockReason,
         verifyMasterPassword,

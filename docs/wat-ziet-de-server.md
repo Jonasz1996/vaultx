@@ -100,6 +100,9 @@ domeinen waarvan de apps een **pictogram** vragen (`/icons/<domein>/icon.png`, z
   van het toestel dat hem schreef.
 - **Ontgrendelen met Authentik** (Invuller): de user key, versleuteld met een willekeurige sleutel die
   enkel in de extensie staat. Zonder die sleutel is de rij in de database waardeloos.
+- **Ontgrendelen met een passkey** (plugin `kluis-passkey`, standaard uit): de user key, versleuteld met
+  een sleutel die enkel de passkey kan maken (PRF). VaultX ziet die sleutel nooit, ook niet bij het
+  ontgrendelen. Zie [bitwarden.md](bitwarden.md#ontgrendelen-met-een-passkey-plugin-kluis-passkey).
 - **Sleutelrotatie**: 7 dagen lang de oude versleutelde waarden, om ongedaan te maken
   ([sleutelrotatie.md](sleutelrotatie.md)). Ook die zijn end-to-end versleuteld.
 
@@ -136,8 +139,9 @@ op ([audit.md](audit.md#bewaartermijn)).
   tokens enkel als SHA-256.
 - **Inloggen met apparaat** (plugin): het IP-adres van de aanvraag, om het te tonen aan het toestel
   dat goedkeurt. De user key gaat versleuteld voor het nieuwe toestel.
-- **Beveiligingssleutels en passkeys**: enkel de publieke sleutel. **API-sleutels**: enkel een hash,
-  met het IP-adres van het laatste gebruik.
+- **Beveiligingssleutels en passkeys**: de publieke sleutel, de naam en wanneer ze laatst gebruikt
+  werden (bij een passkey om te ontgrendelen ook de ingepakte user key hierboven). **API-sleutels**:
+  enkel een hash, met het IP-adres van het laatste gebruik.
 
 ### Homelab
 

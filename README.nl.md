@@ -122,6 +122,7 @@ Alle handleidingen: [docs/README.md](docs/README.md). Nieuw? Begin met
 - De Bitwarden-app op je gsm: inloggen, tweede stap, passkeys, synchroniseren, pushmeldingen via de relay van Bitwarden (plugin, standaard uit) ([docs/bitwarden-gsm.md](docs/bitwarden-gsm.md))
 - Aanmelden in de Bitwarden-apps via Authentik (*Eenmalige aanmelding*, plugin `bitwarden-sso`, standaard uit): enkel met een gekoppeld account, de tweede stap van je kluis blijft gelden en je ontgrendelt met je master password ([docs/bitwarden.md](docs/bitwarden.md#inloggen-via-authentik-plugin-bitwarden-sso))
 - Inloggen met apparaat zoals Bitwarden (plugin `inloggen-met-apparaat`, standaard uit): op een toestel dat al eens aanmeldde zonder master password, na goedkeuring op een ander toestel met de vingerafdrukzin; 15 minuten, eenmalig, de tweede stap blijft gelden ([docs/bitwarden.md](docs/bitwarden.md#inloggen-met-apparaat-plugin-inloggen-met-apparaat))
+- Kluis ontgrendelen met een passkey zoals *Log in with passkey* van Bitwarden (plugin `kluis-passkey`, standaard uit): een passkey met PRF opent de webkluis, Notities en de Configs-kluis zonder master password; VaultX ziet de sleutel nooit ([docs/bitwarden.md](docs/bitwarden.md#ontgrendelen-met-een-passkey-plugin-kluis-passkey))
 - Alles getest met de echte Bitwarden CLI 2026.11.1 in CI. Zie [docs/bitwarden.md](docs/bitwarden.md)
 
 **Gewone accounts naast Authentik**

@@ -23,8 +23,9 @@ async def test_all_plugins_on_by_default_and_overview_for_admin(admin):
     # links-controle: elke link bezoeken, 215; tweestap-mogelijk: de lijst van 2FA Directory, 225), een
     # nieuwe manier van aanmelden opent (bitwarden-sso: de Bitwarden-apps via Authentik, 177;
     # inloggen-met-apparaat, 194; uitnodigen: iemand schrijft zich zelf in via Authentik, 261;
-    # links-linkwarden: met een sleutel in Links schrijven, 262) of iets zonder login toont (links-delen:
-    # een collectie via een geheime link, 226; notities-publiceren: een notitie via een geheime link, 263).
+    # links-linkwarden: met een sleutel in Links schrijven, 262; kluis-passkey: de kluis openen zonder
+    # master password, 264) of iets zonder login toont (links-delen: een collectie via een geheime link,
+    # 226; notities-publiceren: een notitie via een geheime link, 263).
     off = {
         "push",
         "bitwarden-sso",
@@ -38,6 +39,7 @@ async def test_all_plugins_on_by_default_and_overview_for_admin(admin):
         "tweestap-mogelijk",
         "inloggen-met-apparaat",
         "uitnodigen",
+        "kluis-passkey",
     }
     assert {p.key for p in plugins.PLUGINS if not p.default_enabled} == off
     assert set(body["enabled"]) == set(plugins.BY_KEY) - off

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
 from fastapi import APIRouter, Depends, Request
@@ -190,6 +191,29 @@ async def _token(
         )
         return token_json(grant)
 
+    if grant_type == "webauthn":
+        # De webkluis van VaultX ontgrendelen met een passkey (plugin kluis-passkey, backlog 264). De
+        # challenge kreeg enkel een VaultX-sessie; de PRF-uitvoer blijft in de browser.
+        if client_id != "web":
+            raise IdentityError("invalid_client", "Onbekende client")
+        username = _form_value(form, "username")
+        response = _form_value(form, "deviceResponse", "device_response")
+        identifier = _form_value(form, "deviceIdentifier", "device_identifier")
+        if not username or not response or not identifier:
+            raise IdentityError(
+                "invalid_request", "username, deviceResponse en deviceIdentifier zijn verplicht"
+            )
+        grant = await svc.passkey_grant(
+            username=username,
+            device_response=_without_prf(response[:16384]),
+            client_id=client_id,
+            device_identifier=identifier[:255],
+            device_name=_device_name(form),
+            device_type=_device_type(form),
+            meta=meta,
+        )
+        return token_json(grant)
+
     if grant_type != "password":
         raise IdentityError(
             "unsupported_grant_type",
@@ -230,6 +254,20 @@ async def _token(
         two_factor=_two_factor(form),
     )
     return token_json(grant)
+
+
+def _without_prf(response: str) -> str:
+    """Het antwoord van de passkey zonder wat de browser over uitbreidingen meldt (PRF-uitvoer mag de
+    server nooit zien). Onleesbare JSON laat de controle zelf weigeren."""
+    try:
+        data = json.loads(response)
+    except ValueError:
+        return response
+    if not isinstance(data, dict):
+        return response
+    from app.services.passkey_unlock import without_prf
+
+    return json.dumps(without_prf(data))
 
 
 def _two_factor(form: Any) -> TwoFactorInput | None:

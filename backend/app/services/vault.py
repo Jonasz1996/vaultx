@@ -68,7 +68,7 @@ from app.services.vault_auth import (
 )
 from app.services.vault_orgs import access_for, org_archives, visible_org_ciphers_by_id
 from app.services.vault_push import PushType, publish
-from app.services.webauthn import SCOPE_VAULT, WebAuthnError, WebAuthnService
+from app.services.webauthn import SCOPE_UNLOCK, SCOPE_VAULT, WebAuthnError, WebAuthnService
 
 # Zoals Bitwarden: 30 tekens, letters en cijfers (≈178 bits).
 API_KEY_ALPHABET = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
@@ -322,6 +322,26 @@ class VaultService:
             account.locked_until = None
         return account
 
+    async def prove_login(
+        self,
+        p: Principal,
+        master_password_hash: str,
+        code: str | None,
+        security_key: str | None,
+        settings: Settings,
+        action: str,
+    ) -> VaultAccount:
+        """Wat een app nodig heeft om in te loggen: het master password en, als tweestapsverificatie aan
+        staat, de tweede stap. Voor iets dat zelf een weg naar binnen wordt (een passkey om te
+        ontgrendelen, backlog 264). Fouten tellen mee voor de vergrendeling; commit bij een fout."""
+        account = await self._verify_master(p, master_password_hash, settings, action, second_step=True)
+        if account.two_factor_enabled:
+            await self._verify_second_factor(p, account, settings, action, code, security_key)
+        else:
+            account.failed_logins = 0
+            account.locked_until = None
+        return account
+
     async def record_export(
         self, p: Principal, fmt: str, *, items: int, notes: int, attachments: int = 0, encrypted: bool = True
     ) -> None:
@@ -401,8 +421,9 @@ class VaultService:
     async def sign_out_everywhere(
         self, account: VaultAccount, now: datetime, *, reason: str
     ) -> tuple[int, int]:
-        """Nieuwe security stamp en revisie, alle apparaten afmelden en ontgrendelen met Authentik
-        intrekken. Geeft (afgemelde apparaten, ingetrokken ontgrendelingen) terug."""
+        """Nieuwe security stamp en revisie, alle apparaten afmelden, ontgrendelen met Authentik intrekken
+        en de passkeys om te ontgrendelen weghalen. Geeft (afgemelde apparaten, ingetrokken
+        ontgrendelingen: Authentik-apparaten en passkeys samen) terug."""
         account.security_stamp = new_security_stamp()
         account.revision_date = max(now, account.revision_date + timedelta(microseconds=1))
         account.updated_at = now
@@ -416,6 +437,8 @@ class VaultService:
         # Ontgrendelen met Authentik: de user key blijft dezelfde, dus de blobs zouden nog werken.
         # Toch intrekken, zodat een gelekte apparaatsleutel na een wachtwoordwissel niets meer opent.
         unlocks = await revoke_all(self.db, account.user_id, reason)
+        # Passkeys om te ontgrendelen (backlog 264): ook die blijven anders werken.
+        unlocks += await WebAuthnCredentialRepository(self.db).delete_all(account.user_id, SCOPE_UNLOCK)
         return revoked, unlocks
 
     # --- Tweestapsverificatie voor de Bitwarden-apps (fase 9) -------------------------
@@ -751,6 +774,7 @@ class VaultService:
         # weten welke gsm's de afmelding krijgen.
         await publish(self.db, p.user.id, PushType.LOG_OUT)
         await WebAuthnCredentialRepository(self.db).delete_all(account.user_id, SCOPE_VAULT)
+        await WebAuthnCredentialRepository(self.db).delete_all(account.user_id, SCOPE_UNLOCK)
         await self.accounts.delete(account)
         await self.audit.record(
             "vault.reset",

@@ -739,5 +739,39 @@
     "error": "The page could not be loaded. Try again later.",
     "updated": "Last updated {date}",
     "footer": "Published with VaultX. Search engines do not index this page."
+  },
+  "vault": {
+    "passkeyUnlock": {
+      "title": "Unlock with a passkey",
+      "count": {
+        "one": "{count} passkey",
+        "other": "{count} passkeys"
+      },
+      "intro": "Like \"Log in with passkey\" in Bitwarden: a passkey with the PRF extension opens the web vault, Notes and the Configs vault without your master password. Your browser wraps the vault key with a secret only the passkey knows; VaultX cannot open it. Unlocking needs your VaultX session and the passkey with its PIN or biometrics. Your master password keeps working.",
+      "onlyDomain": "Works only on {domain}, not when you open VaultX through an IP address.",
+      "noDomain": "VaultX has no domain name (VAULTX_PUBLIC_URL is an IP address), so passkeys cannot be used here.",
+      "removedWhen": "Changing your master password, replacing the vault key or emptying the vault removes these passkeys.",
+      "empty": "No passkey yet.",
+      "colName": "Name",
+      "colAdded": "Added",
+      "colUsed": "Last used",
+      "colActions": "Actions",
+      "synced": "synced",
+      "syncedHint": "This passkey syncs between your devices (for example through iCloud or Google).",
+      "notYet": "not yet",
+      "remove": "Remove",
+      "add": "Add a passkey",
+      "name": "Name (to recognise the passkey later)",
+      "defaultName": "Passkey",
+      "masterPassword": "Master password",
+      "code": "Code from your authenticator app or recovery code",
+      "codeOrKey": "Two-step login is on. Leave this empty to confirm with a linked security key instead.",
+      "codeNeeded": "Two-step login is on: without it, a new passkey would skip that step.",
+      "touches": "After \"Add\", your browser asks for the passkey. Some passkeys ask twice: once to create it and once to read its key.",
+      "submit": "Add",
+      "waiting": "Waiting for your passkey…",
+      "unsupported": "This browser does not support passkeys.",
+      "noPrf": "This passkey cannot unlock your vault: it or your browser does not support the PRF extension. A YubiKey 5, Google Password Manager (Android), iCloud Keychain and Windows Hello (Windows 11) usually can. Your browser or password manager may still keep a VaultX passkey from this attempt; you can delete it there."
+    }
   }
 }

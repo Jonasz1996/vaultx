@@ -17,9 +17,10 @@ class WebAuthnCredentialRepository(Repository[WebAuthnCredential]):
         )
         return list((await self.db.scalars(stmt)).all())
 
-    async def delete_all(self, user_id: UUID, scope: str) -> None:
-        await self.db.execute(
-            delete(WebAuthnCredential).where(
-                WebAuthnCredential.user_id == user_id, WebAuthnCredential.scope == scope
-            )
+    async def delete_all(self, user_id: UUID, scope: str) -> int:
+        result = await self.db.execute(
+            delete(WebAuthnCredential)
+            .where(WebAuthnCredential.user_id == user_id, WebAuthnCredential.scope == scope)
+            .returning(WebAuthnCredential.id)
         )
+        return len(result.all())

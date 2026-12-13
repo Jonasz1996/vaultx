@@ -248,6 +248,10 @@ def token_json(grant: TokenGrant) -> dict[str, Any]:
         out["refresh_token"] = grant.refresh_token
     if grant.two_factor_token:
         out["TwoFactorToken"] = grant.two_factor_token
+    if grant.passkey_key:
+        # Enkel voor de webkluis van VaultX (grant_type=webauthn, backlog 264); de Bitwarden-apps kennen
+        # dit veld niet en negeren het.
+        out["VaultxPasskeyKey"] = grant.passkey_key
     return out
 
 

@@ -52,6 +52,8 @@ from app.repositories import WebAuthnCredentialRepository
 
 SCOPE_VAULT = "vault"
 SCOPE_LOGIN = "login"
+# Passkey met PRF die de kluis ontgrendelt (backlog 264, services/passkey_unlock.py).
+SCOPE_UNLOCK = "unlock"
 CHALLENGE_SECONDS = 300
 TIMEOUT_MS = 120_000
 MAX_KEYS = 20
@@ -198,7 +200,14 @@ class WebAuthnService:
     # --- Registreren ------------------------------------------------------------------
 
     async def registration_options(
-        self, user_id: UUID, scope: str, user_name: str, display_name: str
+        self,
+        user_id: UUID,
+        scope: str,
+        user_name: str,
+        display_name: str,
+        *,
+        user_verification: UserVerificationRequirement = UserVerificationRequirement.DISCOURAGED,
+        resident_key: ResidentKeyRequirement = ResidentKeyRequirement.DISCOURAGED,
     ) -> dict[str, Any]:
         rp = self._rp()
         existing = await self.repo.for_user(user_id, scope)
@@ -212,16 +221,18 @@ class WebAuthnService:
             user_display_name=display_name,
             challenge=new_challenge(self.settings, user_id, f"register:{scope}"),
             timeout=TIMEOUT_MS,
-            # Geen passkey die zelf de gebruiker kent: dit is enkel een tweede stap.
+            # Standaard geen passkey die zelf de gebruiker kent: dan is het enkel een tweede stap.
             authenticator_selection=AuthenticatorSelectionCriteria(
-                resident_key=ResidentKeyRequirement.DISCOURAGED,
-                user_verification=UserVerificationRequirement.DISCOURAGED,
+                resident_key=resident_key,
+                user_verification=user_verification,
             ),
             exclude_credentials=[_descriptor(c) for c in existing],
         )
         return options_to_json_dict(options)
 
-    async def register(self, user_id: UUID, scope: str, name: str, raw: str | dict) -> WebAuthnCredential:
+    async def register(
+        self, user_id: UUID, scope: str, name: str, raw: str | dict, *, require_uv: bool = False
+    ) -> WebAuthnCredential:
         rp = self._rp()
         data = parse_credential(raw)
         challenge = _client_challenge(data)
@@ -232,7 +243,7 @@ class WebAuthnService:
                 expected_challenge=challenge,
                 expected_rp_id=rp,
                 expected_origin=expected_origins(self.settings, rp),
-                require_user_verification=False,
+                require_user_verification=require_uv,
             )
         except WebAuthnException as exc:
             raise WebAuthnError(f"De sleutel kon niet gekoppeld worden: {exc}") from exc
@@ -264,7 +275,12 @@ class WebAuthnService:
     # --- Gebruiken (tweede stap) ------------------------------------------------------
 
     def assertion_options(
-        self, user_id: UUID, scope: str, creds: list[WebAuthnCredential]
+        self,
+        user_id: UUID,
+        scope: str,
+        creds: list[WebAuthnCredential],
+        *,
+        user_verification: UserVerificationRequirement = UserVerificationRequirement.DISCOURAGED,
     ) -> dict[str, Any] | None:
         """Opties voor navigator.credentials.get, in het formaat van de Bitwarden-server
         (base64url, allowCredentials altijd aanwezig). None zonder sleutels of domeinnaam."""
@@ -276,14 +292,20 @@ class WebAuthnService:
             challenge=new_challenge(self.settings, user_id, f"assert:{scope}"),
             timeout=TIMEOUT_MS,
             allow_credentials=[_descriptor(c) for c in creds],
-            user_verification=UserVerificationRequirement.DISCOURAGED,
+            user_verification=user_verification,
         )
         out = options_to_json_dict(options)
         out.setdefault("allowCredentials", [])
         return out
 
     async def verify(
-        self, user_id: UUID, scope: str, raw: str | dict, creds: list[WebAuthnCredential] | None = None
+        self,
+        user_id: UUID,
+        scope: str,
+        raw: str | dict,
+        creds: list[WebAuthnCredential] | None = None,
+        *,
+        require_uv: bool = False,
     ) -> WebAuthnCredential:
         """Controleert een antwoord van een gekoppelde sleutel en werkt de teller bij."""
         rp = self._rp()
@@ -309,7 +331,7 @@ class WebAuthnService:
                 expected_origin=expected_origins(self.settings, rp),
                 credential_public_key=cred.public_key,
                 credential_current_sign_count=cred.sign_count,
-                require_user_verification=False,
+                require_user_verification=require_uv,
             )
         except WebAuthnException as exc:
             raise WebAuthnError(f"De sleutel werd niet aanvaard: {exc}") from exc

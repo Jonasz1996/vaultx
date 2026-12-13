@@ -11,13 +11,49 @@ import {
   openOrgKey,
   openPrivateKey,
   openUserKey,
+  openUserKeyWithPrf,
   wrapForPublicKey,
+  wrapUserKeyWithPrf,
 } from "./crypto";
 
 // Vectoren gemaakt met de onafhankelijke Python-implementatie in backend/tests/bw_crypto.py.
 const KEY = Uint8Array.from({ length: 64 }, (_, i) => i);
 const ENC =
   "2.vyTTa01R2EzPs6dQM+SZ4w==|ST92zdSZ8U/fW6QDT57254uc93pC6ydrCGgXOjMkV9k=|OR6+MBDNkDFsVoonLNcLY4C1d5BsdE1p7nBzlqYhwHE=";
+
+// Backlog 264: de user key KEY, ingepakt met de PRF-uitvoer PRF (HKDF-Expand "enc"/"mac"), en met de
+// master key MKEY, ook uit backend/tests/bw_crypto.py.
+const PRF = Uint8Array.from({ length: 32 }, (_, i) => 100 + i);
+const MKEY = Uint8Array.from({ length: 32 }, (_, i) => 200 + i);
+const PRF_WRAPPED =
+  "2.0HFDM6792xSJ2Kvo8Ft+IQ==|2kAkdm2pnloFYyDHzxf5PfwFEPs9Hfsks1MGVeLxYtXVU/DprMkiM+P/rdNDhM6z4EhozgKxTSKmc6iHUi44HgB/ztAXjpryhrnbQSirbag=|L7wFWXtYZDQ2u438SD26LPB9QLGSjC675xa5ShFsfn0=";
+const ENC_USER_KEY =
+  "2.O4hdGZHFRd2cN/4LSmOzxA==|phYYRSf62BGzMxUVrmm/mlvGeb5tixg4F2MyI47ZK0odDJNvqEXZMSlf0s5PA6Ck9EfcvK9095ia7kvFwUNSQhZT6nXLMCYEc4ULN5ScKmQ=|1QULPqy8AaV4cuNn+NnDpMHWtSLypKQQ2UWq6SsiASU=";
+
+describe("kluis ontgrendelen met een passkey (backlog 264)", () => {
+  it("opent een user key die de Python-implementatie met de PRF-uitvoer inpakte", async () => {
+    const key = await openUserKeyWithPrf(PRF_WRAPPED, PRF.slice());
+    expect(await decryptText(ENC, key)).toBe("VaultX testvector");
+  });
+
+  it("pakt de user key in met de PRF-uitvoer; een andere passkey opent hem niet", async () => {
+    const wrapped = await wrapUserKeyWithPrf(MKEY.slice(), ENC_USER_KEY, PRF.slice());
+    expect(wrapped).toMatch(/^2\./);
+    expect(wrapped).not.toBe(PRF_WRAPPED); // nieuwe iv
+    const key = await openUserKeyWithPrf(wrapped, PRF.slice());
+    expect(await decryptText(ENC, key)).toBe("VaultX testvector");
+    const other = PRF.slice();
+    other[0] ^= 1;
+    await expect(openUserKeyWithPrf(wrapped, other)).rejects.toThrow();
+  });
+
+  it("weigert een fout master password en een te korte PRF-uitvoer", async () => {
+    const wrong = MKEY.slice();
+    wrong[0] ^= 1;
+    await expect(wrapUserKeyWithPrf(wrong, ENC_USER_KEY, PRF.slice())).rejects.toThrow();
+    await expect(wrapUserKeyWithPrf(MKEY.slice(), ENC_USER_KEY, new Uint8Array(16))).rejects.toThrow();
+  });
+});
 
 describe("crypto", () => {
   it("ontsleutelt een EncString van de Python-implementatie", async () => {
