@@ -34,6 +34,9 @@ LockPersonality=yes
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
 CapabilityBoundingSet=
 ReadOnlyPaths=/opt/vaultx
+# /var/lib/vaultx (eigendom van vaultx): enkel het verzoek voor de zelfupdate (docs/over-updates.md).
+StateDirectory=vaultx
+StateDirectoryMode=0750
 
 [Install]
 WantedBy=multi-user.target

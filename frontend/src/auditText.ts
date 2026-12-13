@@ -448,6 +448,7 @@ const ACTIONS: Record<string, Phrase> = {
       strings(d.cleared).length > 0 && `gewist: ${strings(d.cleared).join(", ")}`,
     ),
   "config_export.create": "Configuratieback-up maken",
+  "system.selfupdate": (d) => (str(d.tag) ? `Zelfupdate naar ${str(d.tag)} starten` : "Zelfupdate starten"),
   "config_export.download": "Configuratieback-up downloaden",
   "config_export.list": "Configuratieback-ups bekijken",
   "browser_extension.upload": "Browserextensie uploaden",

@@ -1023,3 +1023,14 @@ textarea.mono { width: 100%; box-sizing: border-box; }
 .media-verify-findings li {
   margin: 0.15rem 0;
 }
+
+/* Over & updates (plugin over-updates) */
+.notice { border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; margin: 12px 0; }
+.notice-warn { border-color: var(--warn-fg); background: var(--warn-bg); }
+.notice ol { margin: 6px 0; padding-left: 20px; }
+.notice li { margin: 4px 0; }
+.release-notes { font-size: 13.5px; }
+.release-notes h1, .release-notes h2, .release-notes h3 { font-size: 14px; margin: 8px 0 4px; }
+pre.log { max-height: 260px; overflow: auto; font-size: 12px; white-space: pre-wrap; }
+.coffee { margin-top: 14px; }
+.locale-select { margin: 6px 0; max-width: 100%; }

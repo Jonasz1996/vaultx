@@ -42,6 +42,8 @@ class User(TimestampMixin, Base):
     # Effectieve instantiebeheerder: via een Authentik-beheerdersgroep of door een beheerder in
     # VaultX toegekend (admin_granted). Zie IdentityService.effective_admin.
     is_admin: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Taal van de webinterface (bv. "en", "nl"); leeg = de standaardtaal van de installatie.
+    locale: Mapped[str | None] = mapped_column(String(16))
     admin_granted: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     # Laatst ontvangen groepen uit de IdP, ter info en voor de admin UI.

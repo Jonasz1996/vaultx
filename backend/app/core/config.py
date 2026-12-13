@@ -38,6 +38,9 @@ class Settings(BaseSettings):
 
     # Algemeen
     environment: str = "production"
+    # Standaardtaal van de webinterface voor wie zelf niets koos (ook via Instellingen > Integraties).
+    # Een taal toevoegen = een vertaalbestand in frontend/src/i18n/locales/.
+    default_locale: str = Field("en", pattern=r"^[a-z]{2}(-[A-Z]{2})?$")
     log_level: str = "INFO"
     # Publieke basis-URL zoals de browser VaultX ziet (achter NPM/nginx), zonder slash op het einde.
     public_url: str = "http://localhost:8080"
@@ -157,6 +160,26 @@ class Settings(BaseSettings):
     # branch op GitHub om mee te vergelijken. Enkel als een beheerder Systeemstatus opent.
     updates_repo: str = Field("Jonasz1996/vaultx", pattern=r"^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$")
     updates_branch: str = Field("main", pattern=r"^[A-Za-z0-9._/-]{1,100}$")
+    # Over & updates (plugin over-updates, docs/over-updates.md). Ook via Instellingen > Integraties.
+    # Waar de releases staan (GitHub-repo, bv. https://github.com/<organisatie>/vaultx). Leeg = de
+    # repo van VAULTX_UPDATES_REPO.
+    releases_url: str | None = None
+    # Link naar de documentatie. Leeg = de map docs/ van de releases-repo op GitHub.
+    docs_url: str | None = None
+    # Een bescheiden "Buy me a coffee"-link. Leeg = geen link.
+    coffee_url: str | None = None
+    # Wie deze installatie bijwerkt: "clusterforge" (ClusterForge zet dit in vaultx.env) of een andere
+    # naam (bv. "docker", "ansible"). Dan toont Over & updates geen zelfupdate-knop. Leeg = zelf
+    # bepalen (cf-vaultx.service, Docker, meerdere nodes, de zelfupdate-helper van update.sh).
+    managed_by: str | None = Field(None, max_length=64)
+    # Optioneel: link naar de pagina van het cluster in ClusterForge (of je eigen uitrol).
+    managed_url: str | None = None
+    # Zelfupdate (enkel een installatie met één node zonder ClusterForge, deploy/debian/selfupdate.sh):
+    # VaultX schrijft enkel een verzoek in request_dir; de helper (root, systemd-path-unit) leest het,
+    # werkt bij en schrijft zijn stand in state_dir. VaultX zelf kan nooit code, pakketten of de
+    # database als root aanpassen.
+    selfupdate_request_dir: str = "/var/lib/vaultx/selfupdate"
+    selfupdate_state_dir: str = "/var/lib/vaultx-selfupdate"
     # Sync met media (docs/media-sync.md): URL, token en wachtzin ook via Integraties.
     media_sync_url: str | None = None
     media_sync_token: SecretStr | None = None

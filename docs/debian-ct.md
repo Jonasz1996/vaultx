@@ -137,6 +137,10 @@ naar `/auth/backchannel-logout` blokkeren.
 
 ## Updaten
 
+Na één keer `update.sh` kan het ook met één klik: Beheer > **Over & updates** > *Bijwerken naar
+vX.Y.Z* (back-up, update, healthcheck en automatisch terug als het misgaat; zie
+[over-updates.md](over-updates.md)).
+
 ```bash
 /opt/vaultx/deploy/debian/update.sh                          # huidige branch bijwerken
 /opt/vaultx/deploy/debian/update.sh main                     # of: van een fase-branch naar main overstappen

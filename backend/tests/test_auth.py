@@ -3,7 +3,7 @@ from urllib.parse import parse_qs, urlsplit
 import httpx
 import pytest
 
-from app.core.config import Settings
+from app.core.config import Settings, get_settings
 from tests.conftest import EXTRA_ORIGIN, PUBLIC_URL
 
 
@@ -242,6 +242,7 @@ async def test_authentik_login_on_unknown_origin_does_not_jump_to_public_url(mak
         "mfa_outside": False,
         "authentik_url": None,  # publieke URL is hier http: geen knop
         "redirect_to": None,
+        "default_locale": get_settings().default_locale,
     }
     r = await c.get("/auth/login", params={"next": "/vault"})
     assert r.status_code == 303
