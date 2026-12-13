@@ -34,6 +34,7 @@ from app.api.deps import SettingsDep
 from app.core.config import get_settings
 from app.core.context import RequestMeta
 from app.core.db import get_sessionmaker
+from app.core.network import client_ip
 from app.models import VaultAuthRequest
 from app.schemas.bitwarden import api_error_json
 from app.services import vault_auth_requests
@@ -86,9 +87,7 @@ async def hub(ws: WebSocket) -> None:
     if hub is None:
         await _deny(ws, 503, "De notificatie-hub draait niet")
         return
-    meta = RequestMeta(
-        ip_address=ws.client.host if ws.client else None, user_agent=ws.headers.get("user-agent")
-    )
+    meta = RequestMeta(ip_address=client_ip(ws), user_agent=ws.headers.get("user-agent"))
     try:
         async with get_sessionmaker()() as db:
             caller = await VaultAuthService(db, settings).authenticate(token, meta)
@@ -190,7 +189,7 @@ async def anonymous_hub(ws: WebSocket) -> None:
     if row is None or row.authentication_date is not None or vault_auth_requests.is_expired(row, now):
         await _deny(ws, 401, "Geen geldige aanmeldaanvraag")
         return
-    ip = ws.client.host if ws.client else None
+    ip = client_ip(ws)
     if not hub.reserve_anonymous(ip):
         await _deny(ws, 429, "Te veel open verbindingen vanaf dit adres")
         return
