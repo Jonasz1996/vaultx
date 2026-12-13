@@ -613,6 +613,7 @@ const ACTIONS: Record<string, Phrase> = {
   "app_login.remove": "Automatisch aanmelden weghalen",
   "authentik_events.view": "Authentik-gebeurtenissen bekijken",
   "authentik_mfa.view": "Overzicht tweede factor in Authentik bekijken",
+  "authentik_inactive.view": "Lang niet aangemelde Authentik-gebruikers bekijken",
   "authentik_app_mfa.view": "Tweede factor per app in Authentik bekijken",
   "authentik_sessions.view": "Sessies in Authentik bekijken",
   "authentik_tokens.view": "Tokens in Authentik die nooit verlopen bekijken",

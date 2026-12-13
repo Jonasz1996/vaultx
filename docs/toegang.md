@@ -10,6 +10,7 @@ te bewaren of door te sturen. De pagina springt naar die kaart, ook als ze pas n
 |---|---|
 | `/toegang#tweede-factor` | [Wie heeft geen tweede factor?](#wie-heeft-geen-tweede-factor) |
 | `/toegang#tweede-factor-per-app` | [Welke apps vragen geen tweede factor?](#welke-apps-vragen-geen-tweede-factor) |
+| `/toegang#lang-niet-aangemeld` | [Wie meldt zich al lang niet meer aan?](#wie-meldt-zich-al-lang-niet-meer-aan) |
 | `/toegang#herstellink` | [Herstellink voor een gebruiker](#herstellink-voor-een-gebruiker) |
 | `/toegang#sessies` | [Wie is aangemeld in Authentik?](#wie-is-aangemeld-in-authentik) |
 | `/toegang#tokens` | [Tokens die nooit verlopen](#tokens-die-nooit-verlopen) |
@@ -18,7 +19,7 @@ te bewaren of door te sturen. De pagina springt naar die kaart, ook als ze pas n
 | `/toegang#gebruikers-en-apps` | de matrix van gebruikers en apps |
 | `/toegang#per-app` | per app de deuren en wie erdoor mag |
 
-De eerste zes zie je enkel als instantiebeheerder.
+De eerste zeven zie je enkel als instantiebeheerder.
 
 ## Deuren
 
@@ -129,6 +130,27 @@ authentik_providers_radius.view_radiusprovider  (enkel met RADIUS-providers)
 Zonder een van de eerste vijf toont de kaart geen lijst, maar de rechten die ontbreken: zonder
 MFA-stappen of beleid zou een app sterker of zwakker lijken dan ze is. Zonder de laatste twee blijft de
 lijst, met een opmerking bij die apps. API: `GET /api/v1/authentik-mfa/apps` (enkel instantiebeheerders).
+
+## Wie meldt zich al lang niet meer aan?
+
+De kaart **Lang niet aangemeld bij Authentik** toont de actieve Authentik-gebruikers die zich 90 dagen of
+langer niet aanmeldden, of nog nooit: de beheerders (superusers) eerst, dan wie nog nooit aanmeldde, dan
+de oudste aanmelding. Alleen lezen; er verandert niets. Zo vind je accounts van mensen die vertrokken zijn,
+of een beheerdersaccount dat niemand nog gebruikt.
+
+- *Laatst aangemeld* is het veld *Last login* van de gebruiker in Authentik.
+- *VaultX-account*: het account in VaultX dat bij deze Authentik-gebruiker hoort, via de eigen identiteit
+  of een gekoppelde (*Authentik-accounts* in het gebruikersmenu), zoals bij afmelden in Authentik. Nooit op
+  e-mailadres: dat is niet uniek. Een gedeactiveerd VaultX-account staat er met *gedeactiveerd* bij.
+- Serviceaccounts (ook die van een outpost) en uitgeschakelde gebruikers staan er niet in.
+- De *authentik Default Admin* (`akadmin`) staat er met een opmerking: dat is de ingebouwde beheerder,
+  vaak bewust ongebruikt als noodtoegang. Verwijder hem niet.
+- Iemand uitschakelen of verwijderen doe je in Authentik (*Openen in Authentik*). In VaultX deactiveer je
+  een account bij *Gebruikers*, met meteen afmelden in Authentik als je wil (zie
+  [Bij deactiveren ook afmelden in Authentik](#bij-deactiveren-ook-afmelden-in-authentik)).
+
+Recht van het VaultX-serviceaccount: `authentik_core.view_user` (zit al in de rol **VaultX**). API:
+`GET /api/v1/authentik-inactive` (enkel instantiebeheerders).
 
 ## Herstellink voor een gebruiker
 
@@ -370,6 +392,7 @@ superuser, dus zet geen rol met meer rechten op een groep die niemand nodig heef
 | Toegang: matrix en deuren (bovenaan) | VaultX | `authentik_core.view_application`, `authentik_core.view_group`, `authentik_core.view_user`, `authentik_policies.view_policybinding`, `authentik_providers_proxy.view_proxyprovider` |
 | Toegang: tweede factor in Authentik | VaultX | `authentik_core.view_user`, `authentik_stages_authenticator_totp.view_totpdevice`, `authentik_stages_authenticator_webauthn.view_webauthndevice`, `authentik_stages_authenticator_duo.view_duodevice`, `authentik_stages_authenticator_sms.view_smsdevice`, `authentik_stages_authenticator_email.view_emaildevice`, `authentik_stages_authenticator_static.view_staticdevice` |
 | Toegang: tweede factor per app | VaultX | `authentik_core.view_provider`, `authentik_flows.view_flow`, `authentik_flows.view_flowstagebinding`, `authentik_stages_authenticator_validate.view_authenticatorvalidatestage`, `authentik_policies.view_policybinding`, `authentik_providers_ldap.view_ldapprovider`, `authentik_providers_radius.view_radiusprovider` |
+| Toegang: lang niet aangemeld bij Authentik | VaultX | `authentik_core.view_user` |
 | Toegang: wie is aangemeld, en afmelden | VaultX | `authentik_core.view_authenticatedsession`, `authentik_core.delete_authenticatedsession`, `authentik_core.view_user` |
 | Toegang: tokens die nooit verlopen | VaultX | `authentik_core.view_token` |
 | Toegang: mislukte aanmeldingen per IP en gebruikersnaam, en score wissen | VaultX | `authentik_policies_reputation.view_reputation`, `authentik_policies_reputation.delete_reputation` |

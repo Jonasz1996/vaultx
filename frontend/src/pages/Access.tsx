@@ -8,6 +8,7 @@ import { canManageOrg, useMe } from "../api/hooks";
 import type { AccessDoor, AccessOverview, AppAccess, Organization, Page } from "../api/types";
 import { AccessRequestsCard } from "../components/accessRequests";
 import { AuthentikAppMfaCard } from "../components/authentikAppMfa";
+import { AuthentikInactiveCard } from "../components/authentikInactive";
 import { AuthentikMfaCard } from "../components/authentikMfa";
 import { AuthentikRecoveryCard } from "../components/authentikRecovery";
 import { AuthentikReputationCard } from "../components/authentikReputation";
@@ -91,6 +92,7 @@ export function AccessPage() {
       ? [
           { id: "tweede-factor", label: "Tweede factor in Authentik" },
           { id: "tweede-factor-per-app", label: "Tweede factor per app" },
+          { id: "lang-niet-aangemeld", label: "Lang niet aangemeld" },
           { id: "herstellink", label: "Herstellink" },
           { id: "sessies", label: "Sessies in Authentik" },
           { id: "tokens", label: "Tokens die nooit verlopen" },
@@ -128,6 +130,7 @@ export function AccessPage() {
       <PageToc items={toc} />
       {me?.is_admin && <AuthentikMfaCard />}
       {me?.is_admin && <AuthentikAppMfaCard />}
+      {me?.is_admin && <AuthentikInactiveCard />}
       {me?.is_admin && <AuthentikRecoveryCard />}
       {me?.is_admin && <AuthentikSessionsCard />}
       {me?.is_admin && <AuthentikTokensCard />}

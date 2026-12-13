@@ -827,5 +827,41 @@
         "words": "The word list didn't load. Try again."
       }
     }
+  },
+  "access": {
+    "inactive": {
+      "title": "Not signed in to Authentik for a long time",
+      "refresh": "Check again",
+      "rights": "Give the VaultX service account in Authentik this permission (through its role), or use an admin token:",
+      "unreachable": "Authentik can't be reached.",
+      "summary": {
+        "one": "{count} of the {checked} active users hasn't signed in for {days} days or more.",
+        "other": "{count} of the {checked} active users haven't signed in for {days} days or more."
+      },
+      "never": {
+        "one": "{count} of them never did.",
+        "other": "{count} of them never did."
+      },
+      "service": "Service accounts and deactivated users don't count.",
+      "empty": "Everyone signed in during the last {days} days.",
+      "user": "User",
+      "lastLogin": "Last sign-in",
+      "account": "VaultX account",
+      "note": "Note",
+      "inAuthentik": "In Authentik",
+      "admin": "admin",
+      "daysAgo": {
+        "one": "{count} day ago",
+        "other": "{count} days ago"
+      },
+      "neverShort": "never",
+      "deactivated": "deactivated",
+      "noAccount": "none",
+      "defaultAdmin": "The built-in admin (break-glass access): often unused on purpose. Don't delete it.",
+      "adminRights": "Has admin rights: check whether that's still needed.",
+      "open": "Open in Authentik",
+      "truncated": "Only the first 500 are listed.",
+      "readOnly": "Read-only; nothing changes. Last sign-in is the user's Last login field in Authentik. Deactivating someone is done in Authentik."
+    }
   }
 }

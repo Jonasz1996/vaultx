@@ -827,5 +827,41 @@
         "words": "De woordenlijst laadde niet. Probeer het opnieuw."
       }
     }
+  },
+  "access": {
+    "inactive": {
+      "title": "Lang niet aangemeld bij Authentik",
+      "refresh": "Opnieuw nakijken",
+      "rights": "Geef het VaultX-serviceaccount in Authentik dit recht (via zijn rol), of gebruik een token van een beheerder:",
+      "unreachable": "Authentik is niet bereikbaar.",
+      "summary": {
+        "one": "{count} van de {checked} actieve gebruikers meldde zich {days} dagen of langer niet aan.",
+        "other": "{count} van de {checked} actieve gebruikers meldden zich {days} dagen of langer niet aan."
+      },
+      "never": {
+        "one": "{count} daarvan nog nooit.",
+        "other": "{count} daarvan nog nooit."
+      },
+      "service": "Serviceaccounts en uitgeschakelde gebruikers tellen niet mee.",
+      "empty": "Iedereen meldde zich de laatste {days} dagen aan.",
+      "user": "Gebruiker",
+      "lastLogin": "Laatst aangemeld",
+      "account": "VaultX-account",
+      "note": "Opmerking",
+      "inAuthentik": "In Authentik",
+      "admin": "beheerder",
+      "daysAgo": {
+        "one": "{count} dag geleden",
+        "other": "{count} dagen geleden"
+      },
+      "neverShort": "nooit",
+      "deactivated": "gedeactiveerd",
+      "noAccount": "geen",
+      "defaultAdmin": "De ingebouwde beheerder (noodtoegang): vaak bewust ongebruikt. Niet verwijderen.",
+      "adminRights": "Heeft beheerdersrechten: kijk na of dat nog nodig is.",
+      "open": "Openen in Authentik",
+      "truncated": "Enkel de eerste 500 staan in de lijst.",
+      "readOnly": "Alleen lezen; er verandert niets. Laatst aangemeld is het veld Last login van de gebruiker in Authentik. Iemand uitschakelen doe je in Authentik."
+    }
   }
 }
