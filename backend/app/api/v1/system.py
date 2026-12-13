@@ -71,7 +71,8 @@ async def system_checks(
 async def system_nodes(p: CurrentPrincipal, db: DbSession) -> dict[str, Any]:
     """Elke service meldt zich om de 5 minuten (app.services.nodes). ``active`` = gemeld in het
     laatste kwartier; een node die zweeg, blijft tot 7 dagen in de lijst. ``here`` is de node die dit
-    antwoord gaf, met de commit van de code op zijn schijf."""
+    antwoord gaf, met de commit van de code op zijn schijf. ``clock_offset_ms``: hoeveel de klok van de
+    node bij zijn laatste melding afweek van die van de database (backlog 254)."""
     if not p.is_admin:
         raise PermissionDeniedError("Enkel instantiebeheerders zien de nodes.")
     now = datetime.now(UTC)
@@ -90,6 +91,7 @@ async def system_nodes(p: CurrentPrincipal, db: DbSession) -> dict[str, Any]:
         },
         "heartbeat_seconds": nodes.HEARTBEAT,
         "active_minutes": int(nodes.ACTIVE.total_seconds() // 60),
+        "clock_warn_ms": nodes.CLOCK_WARN_MS,
         "mixed": st.mixed,
         "nodes": [
             {
@@ -101,6 +103,8 @@ async def system_nodes(p: CurrentPrincipal, db: DbSession) -> dict[str, Any]:
                 "last_seen_at": r.last_seen_at,
                 "active": r.name in active,
                 "odd_commit": r.name in active and st.mixed and r.commit_sha != main,
+                # Backlog 254: klok tegenover de database bij de laatste melding (+ = voor), in ms.
+                "clock_offset_ms": r.clock_offset_ms,
             }
             for r in rows
         ],

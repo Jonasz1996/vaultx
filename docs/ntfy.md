@@ -122,6 +122,7 @@ Dit stuurt VaultX **niet** (enkel met `VAULTX_NTFY_INFRA`, voor een VaultX zonde
 | Infra | Waarom ClusterForge | In VaultX zichtbaar |
 |-------|---------------------|---------------------|
 | VaultX zelf plat / een node weg / database of replica | ClusterForge bewaakt de dienst en de nodes | `doctor`, `/api/v1/health` |
+| Klok van een node wijkt af (tijdsynchronisatie) | de klok komt van de host | Dashboard, *Systeemstatus* (`doctor` controle `klok`) |
 | Back-up (nachtelijke `pg_dump`, `verify-backup`) | de back-upjob draait in ClusterForge | `python -m app.cli verify-backup` |
 | Nachtelijke config-export mislukt | back-upjob | Dashboard, *Config-exports* |
 | Certificaten van hosts (NPM) en van Authentik | certificaten zijn infra | *Verloopoverzicht* (met "meldt ClusterForge") en Dashboard |

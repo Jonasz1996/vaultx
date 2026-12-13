@@ -29,14 +29,29 @@ export interface NodeRow {
   active: boolean;
   /** Draait een andere commit dan de meeste actieve nodes. */
   odd_commit: boolean;
+  /** Klok tegenover de database bij de laatste melding, in ms (+ = voor); null = nog niet gemeten (backlog 254). */
+  clock_offset_ms: number | null;
 }
 
 export interface NodesOverview {
   here: { name: string; commit: string | null; commit_short: string; version: string };
   heartbeat_seconds: number;
   active_minutes: number;
+  clock_warn_ms: number;
   mixed: boolean;
   nodes: NodeRow[];
+}
+
+/** `+0,2 s` of `-7,0 s`, zoals doctor (backlog 254); null = nog niet gemeten. */
+export function clockOffset(ms: number | null): string {
+  if (ms === null) return "-";
+  const sign = ms >= 0 ? "+" : "-";
+  return `${sign}${(Math.abs(ms) / 1000).toFixed(1).replace(".", ",")} s`;
+}
+
+/** Wijkt de klok van deze node zoveel af dat doctor *Let op* zegt? */
+export function clockOff(node: NodeRow, warnMs: number): boolean {
+  return node.active && node.clock_offset_ms !== null && Math.abs(node.clock_offset_ms) >= warnMs;
 }
 
 export const LEVELS: Record<Level, { label: string; tone: "good" | "warn" | "bad" | "info" }> = {

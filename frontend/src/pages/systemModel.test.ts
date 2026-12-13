@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  clockOff,
+  clockOffset,
   headline,
   hubHostsFor,
   isHubFinding,
@@ -8,6 +10,7 @@ import {
   type Finding,
   type HealthReport,
   type HubHost,
+  type NodeRow,
 } from "./systemModel";
 
 describe("systeemstatus", () => {
@@ -60,5 +63,34 @@ describe("systeemstatus", () => {
     expect(isHubFinding({ ...ws, check: "npm hoofd forward-auth" })).toBe(false);
     expect(hubHostsFor({ ...ws, check: "live-sync" }, hosts)).toEqual([]);
     expect(hubHostsFor(ws, undefined)).toEqual([]);
+  });
+});
+
+describe("klok van de nodes (backlog 254)", () => {
+  const node: NodeRow = {
+    name: "vaultx-2",
+    commit: null,
+    commit_short: "onbekend",
+    version: "0.9.0",
+    started_at: "2026-12-13T10:00:00Z",
+    last_seen_at: "2026-12-13T10:05:00Z",
+    active: true,
+    odd_commit: false,
+    clock_offset_ms: 7240,
+  };
+
+  it("schrijft het verschil zoals doctor, met een komma en een teken", () => {
+    expect(clockOffset(7240)).toBe("+7,2 s");
+    expect(clockOffset(-360)).toBe("-0,4 s");
+    expect(clockOffset(0)).toBe("+0,0 s");
+    expect(clockOffset(null)).toBe("-");
+  });
+
+  it("markeert enkel actieve nodes vanaf de grens van doctor", () => {
+    expect(clockOff(node, 5000)).toBe(true);
+    expect(clockOff({ ...node, clock_offset_ms: -5000 }, 5000)).toBe(true);
+    expect(clockOff({ ...node, clock_offset_ms: 4999 }, 5000)).toBe(false);
+    expect(clockOff({ ...node, clock_offset_ms: null }, 5000)).toBe(false);
+    expect(clockOff({ ...node, active: false }, 5000)).toBe(false);
   });
 });
