@@ -190,6 +190,7 @@ def main() -> None:
                 "/mijn-apps",
                 "/instellingen/integraties",
                 "/instellingen/plugins",
+                "/over",
             ]
             report = os.environ.get("E2E_AXE_REPORT") == "1"
             for route in routes:
