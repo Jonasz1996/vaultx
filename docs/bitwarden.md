@@ -945,6 +945,17 @@ opnieuw in met het nieuwe wachtwoord.
 Argon2id draait in de browser als WebAssembly; daarom staat `'wasm-unsafe-eval'`
 in de Content-Security-Policy (dat laat geen JavaScript-`eval` toe).
 
+### Zwakke sleutelafleiding
+
+Zit je kluis onder de standaard van Bitwarden, dan staat bovenaan *Mijn kluis* > *Apps, apparaten en
+beveiliging* de kaart **Je kluis is zwakker beveiligd dan nodig**: PBKDF2 met minder dan 600.000
+iteraties (bv. een kluis die uit Vaultwarden of een oude Bitwarden-account meekwam) of Argon2id met
+minder dan 64 MiB geheugen (dat kan een Bitwarden-app instellen). Met je huidige master password en
+**Overschakelen naar Argon2id** gaat je kluis naar Argon2id met 3 iteraties, 64 MiB en 4 threads. Je
+master password blijft hetzelfde en je items blijven leesbaar; zoals bij elke wijziging van het master
+password worden je apparaten afgemeld en gaan passkeys om te ontgrendelen weg. Dezelfde grens geeft
+**zwak** in het [kluisoverzicht voor beheerders](#kluisoverzicht-voor-beheerders).
+
 ## Live synchronisatie
 
 Wijzig je een item in de ene app, dan staat het meteen in de andere. De

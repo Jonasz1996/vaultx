@@ -14,6 +14,7 @@ import { QrCode } from "../components/QrCode";
 import { GettingStarted } from "../components/gettingStarted";
 import { SshAgentCard } from "../vault/sshAgentCard";
 import { LockTimeoutCard } from "../vault/lockTimeoutCard";
+import { WeakKdfCard } from "../vault/weakKdfCard";
 import { formatDate, relative } from "../format";
 import { WebVault } from "./VaultItems";
 import {
@@ -180,6 +181,7 @@ function Enrolled({ s, onChange }: { s: VaultStatus; onChange: () => void }) {
         <Stat label="Apparaten" value={s.devices.filter((d) => !d.revoked_at).length} />
         <Stat label="Laatste wijziging" value={relative(s.revision_date)} />
       </div>
+      <WeakKdfCard s={s} params={() => unlockParams(s)} onDone={onChange} />
       <Card title="Verbinden met een Bitwarden-app">
         {s.server_url.startsWith("http://") && (
           <div className="error-box small">

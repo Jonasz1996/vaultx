@@ -788,6 +788,18 @@
       "default": "{time} (default)",
       "saved": "Saved for this browser.",
       "note": "Reloading or closing the tab always locks the vault: the key only lives in this tab's memory."
+    },
+    "weakKdf": {
+      "title": "Your vault is protected less than it could be",
+      "pbkdf2": "Your vault uses PBKDF2 with {iterations} iterations. Bitwarden recommends at least 600,000: with fewer, someone with a copy of your vault can guess your master password much faster.",
+      "argon2": "Your vault uses Argon2id with {memory} MiB of memory. Bitwarden recommends 64 MiB: with less, someone with a copy of your vault can guess your master password faster.",
+      "switch": "Switch to Argon2id (3 iterations, 64 MiB, 4 threads), the Bitwarden default. Your master password stays the same and your items stay readable.",
+      "after": "Afterwards all your devices are signed out: log in to the Bitwarden apps again. Passkeys that unlock the vault need to be linked again.",
+      "password": "Current master password",
+      "button": "Switch to Argon2id",
+      "busy": "Switching…",
+      "doneTitle": "Key derivation",
+      "done": "Your vault now uses Argon2id. Log in again on your devices."
     }
   }
 }

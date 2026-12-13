@@ -788,6 +788,18 @@
       "default": "{time} (standaard)",
       "saved": "Bewaard voor deze browser.",
       "note": "Herladen of de tab sluiten vergrendelt altijd: de sleutel leeft enkel in het geheugen van deze tab."
+    },
+    "weakKdf": {
+      "title": "Je kluis is zwakker beveiligd dan nodig",
+      "pbkdf2": "Je kluis gebruikt PBKDF2 met {iterations} iteraties. Bitwarden raadt minstens 600.000 aan: met minder raadt iemand met een kopie van je kluis je master password veel sneller.",
+      "argon2": "Je kluis gebruikt Argon2id met {memory} MiB geheugen. Bitwarden raadt 64 MiB aan: met minder raadt iemand met een kopie van je kluis je master password sneller.",
+      "switch": "Schakel over naar Argon2id (3 iteraties, 64 MiB, 4 threads), de standaard van Bitwarden. Je master password blijft hetzelfde en je items blijven leesbaar.",
+      "after": "Daarna worden al je apparaten afgemeld: log in de Bitwarden-apps opnieuw in. Passkeys om te ontgrendelen koppel je opnieuw.",
+      "password": "Huidig master password",
+      "button": "Overschakelen naar Argon2id",
+      "busy": "Bezig…",
+      "doneTitle": "Sleutelafleiding",
+      "done": "Je kluis gebruikt nu Argon2id. Log opnieuw in op je apparaten."
     }
   }
 }

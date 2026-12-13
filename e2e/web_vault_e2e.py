@@ -37,6 +37,7 @@ from notes_e2e import BACKEND, DB, FRONTEND, free_port, step, wait_http  # noqa:
 
 from app.services import totp  # noqa: E402
 from tests.bw_crypto import decrypt, encrypt, master_key, master_password_hash, unwrap_user_key  # noqa: E402
+from tests.bw_crypto import argon2_master_key, new_enrollment, stretch  # noqa: E402
 
 EMAIL = "jonas@example.com"
 PASSWORD = "webkluis-master-password"
@@ -970,6 +971,69 @@ def main() -> None:
             assert folders[modem["folderId"]] == "Uit Edge of Chrome", folders
             assert app["folderId"] == modem["folderId"]
             expect(page.locator(".wv-items button", has_text="NAS")).to_have_count(2)
+
+            step("Zwakke sleutelafleiding (backlog 276): waarschuwing en met één knop naar Argon2id")
+            weak_ctx = browser.new_context(viewport={"width": 1400, "height": 900}, locale="nl-BE")
+            weak = weak_ctx.new_page()
+            weak.on("pageerror", lambda e: errors.append(str(e)))
+            fake.next_claims = {
+                "sub": "zwak",
+                "email": "zwak@example.com",
+                "email_verified": True,
+                "preferred_username": "zwak",
+                "name": "Zwak",
+                "groups": [],
+            }
+            weak.goto(f"{ui}/auth/login?next=/")
+            expect(weak.locator("main h1").first).to_be_visible(timeout=30_000)
+            # Een kluis zoals een Bitwarden-client hem kan aanmaken: Argon2id met 16 MiB (toegelaten, maar zwak).
+            weak_pw = "zwak-master-password"
+            _, payload = new_enrollment("zwak@example.com", weak_pw)
+            weak_user_key = os.urandom(64)
+            old_mkey = argon2_master_key(weak_pw, "zwak@example.com", 2, 16, 1)
+            payload.update(
+                kdf=1,
+                kdf_iterations=2,
+                kdf_memory=16,
+                kdf_parallelism=1,
+                master_password_hash=master_password_hash(old_mkey, weak_pw),
+                user_key=encrypt(weak_user_key, *stretch(old_mkey)),
+            )
+            r = weak.request.post(f"{ui}/api/v1/me/vault", data=payload, headers={"X-VaultX-CSRF": "1"})
+            assert r.status == 201, r.text()
+            weak.goto(f"{ui}/vault/settings")
+            card = weak.locator(".card", has=weak.get_by_role("heading", name="Je kluis is zwakker beveiligd"))
+            expect(card).to_contain_text("Argon2id met 16 MiB geheugen", timeout=30_000)
+            a11y_check(weak, "/vault/settings (zwakke sleutelafleiding)")
+            shot(weak, "kluis-zwakke-sleutelafleiding", card)
+            card.get_by_label("Huidig master password").fill("fout-wachtwoord")
+            card.get_by_role("button", name="Overschakelen naar Argon2id").click()
+            expect(card.locator(".error-box")).to_be_visible(timeout=30_000)
+            card.get_by_label("Huidig master password").fill(weak_pw)
+            card.get_by_role("button", name="Overschakelen naar Argon2id").click()
+            expect(weak.get_by_role("status").filter(has_text="Je kluis gebruikt nu Argon2id")).to_be_visible(
+                timeout=60_000
+            )
+            status = weak.request.get(f"{ui}/api/v1/me/vault").json()
+            assert (status["kdf"], status["kdf_iterations"], status["kdf_memory"], status["kdf_parallelism"]) == (
+                1,
+                3,
+                64,
+                4,
+            ), status
+            # Hetzelfde master password, nieuwe master key: de user key is dezelfde gebleven.
+            new_mkey = argon2_master_key(weak_pw, "zwak@example.com", 3, 64, 4)
+            r = weak.request.post(
+                f"{ui}/api/v1/me/vault/unlock",
+                data={"master_password_hash": master_password_hash(new_mkey, weak_pw)},
+                headers={"X-VaultX-CSRF": "1"},
+            )
+            assert r.status == 200, r.text()
+            assert unwrap_user_key(new_mkey, r.json()["user_key"]) == weak_user_key
+            weak.reload()
+            expect(weak.get_by_role("heading", name="Vergrendelen na inactiviteit")).to_be_visible(timeout=30_000)
+            expect(weak.get_by_role("heading", name="Je kluis is zwakker beveiligd")).to_have_count(0)
+            weak_ctx.close()
 
             assert not errors, errors
             browser.close()
