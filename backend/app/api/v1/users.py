@@ -122,11 +122,21 @@ async def authentik_logout(
     return VaultxUserLoggedOut(**await svc.end_for_vaultx_user(p, user_id))
 
 
-@router.post("/{user_id}/sessions/revoke", summary="Alle sessies van een gebruiker intrekken")
+@router.post(
+    "/{user_id}/sessions/revoke",
+    summary="Alle sessies van een gebruiker intrekken (keep_current: je eigen huidige sessie blijft)",
+)
 async def revoke_user_sessions(
-    user_id: UUID, p: CurrentPrincipal, db: DbSession, settings: SettingsDep
+    user_id: UUID, p: CurrentPrincipal, db: DbSession, settings: SettingsDep, keep_current: bool = False
 ) -> dict:
-    return {"revoked": await UserService(db, settings).revoke_sessions(p, user_id)}
+    return {"revoked": await UserService(db, settings).revoke_sessions(p, user_id, keep_current=keep_current)}
+
+
+@router.delete("/{user_id}/sessions/{session_id}", summary="Eén sessie afmelden")
+async def revoke_user_session(
+    user_id: UUID, session_id: UUID, p: CurrentPrincipal, db: DbSession, settings: SettingsDep
+) -> dict:
+    return {"revoked": await UserService(db, settings).revoke_session(p, user_id, session_id)}
 
 
 @router.delete(

@@ -91,6 +91,24 @@ wel *Inloggen via Authentik (op vaultx.example.com)*: die knop gaat expliciet na
 Wachtwoordlogin helemaal uitzetten: `VAULTX_LOCAL_LOGIN_ENABLED=false`. De loginpagina toont dan
 enkel Authentik en bestaande wachtwoorden werken niet meer (ze blijven wel bewaard).
 
+## Je sessies: waar je aangemeld bent
+
+Op je eigen gebruikerspagina (klik op je naam linksonder) staat **Actieve sessies**: elke browser waar je
+in de webinterface aangemeld bent, met wanneer je begon, via wachtwoord of Authentik, laatst actief, IP
+en browser. *Deze sessie* is de browser waarin je kijkt. Dit geldt voor alle accounts, ook die enkel via
+Authentik inloggen.
+
+- **Afmelden** bij een sessie meldt enkel die browser af, bv. een pc die je vergat of een gsm die je
+  kwijt bent. Daar moet je daarna opnieuw inloggen.
+- **Alle andere afmelden** meldt elke andere browser af; deze sessie blijft.
+- Een beheerder ziet dezelfde lijst op de pagina van een gebruiker, met *Afmelden* per sessie en
+  *Alle sessies intrekken*.
+- Je sessie bij Authentik zelf blijft bestaan: wie via Authentik inlogde, komt met één klik terug
+  binnen. Daar ook afmelden: *Toegang* > *Sessies in Authentik* (zie
+  [toegang.md](toegang.md#wie-is-aangemeld-in-authentik)). De Bitwarden-apps en -extensie meld je af bij
+  *Mijn kluis* > *Apps, apparaten en beveiliging* > *Apparaten*.
+- Elke afmelding staat in de auditlog (*Een sessie afmelden*, *Alle andere sessies beëindigen*).
+
 ## Accountherstel: kan niet meer inloggen
 
 Wachtwoord vergeten, of je beveiligingssleutel én herstelcode kwijt? Dan reset een beheerder je

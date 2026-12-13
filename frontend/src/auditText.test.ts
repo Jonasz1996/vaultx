@@ -219,6 +219,19 @@ describe("describeAudit", () => {
       "Link opnieuw nakijken: b.example, bereikbaar",
     );
     // Backlog 212: afmelden in Authentik, zonder IP-adressen.
+    // Backlog 275: één sessie, of alle andere.
+    expect(describeAudit(entry("session.revoked", { via: "password", current: false }))).toBe(
+      "Een sessie afmelden: via wachtwoord",
+    );
+    expect(describeAudit(entry("session.revoked", { via: "oidc", current: true }))).toBe(
+      "Een sessie afmelden: via Authentik, de huidige",
+    );
+    expect(describeAudit(entry("session.revoked_all", { count: 2, others_only: true }))).toBe(
+      "Alle andere sessies beëindigen: 2 sessies",
+    );
+    expect(describeAudit(entry("session.revoked_all", { count: 1 }))).toBe(
+      "Alle sessies van een gebruiker beëindigen: 1 sessie",
+    );
     expect(describeAudit(entry("authentik.session.logout", { gebruiker: "bob", sessies: 1 }))).toBe(
       "Sessie in Authentik afmelden: bob",
     );

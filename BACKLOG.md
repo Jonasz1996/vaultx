@@ -14,6 +14,36 @@ de standaardknop; lokaal inloggen kan altijd via "Inloggen zonder Authentik". Ge
 zonder bevestiging voor een onbekende Authentik-identiteit. En standalone: elke integratie is in
 VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 
+## Ronde 27 (13/12, zelf opgesteld na ronde 26: beveiliging, kluis, Authentik, cluster, Links, snelheid, vertalen)
+
+275. [x] (#422) **Sessies: één sessie afmelden, of alle andere** (beveiliging): bij je sessies (en als beheerder bij die van
+     iemand anders) per sessie een knop *Afmelden*, en *Alle andere afmelden* die je huidige sessie laat staan. Nu kan
+     enkel alles tegelijk.
+276. [ ] **Kluis: waarschuwing bij een zwakke sleutelafleiding** (beveiliging, Bitwarden): staat je kluis onder de
+     standaard van Bitwarden (PBKDF2 onder 600.000 iteraties, Argon2id onder 64 MiB), dan zegt *Mijn kluis* dat, met
+     een knop die meteen naar Argon2id overschakelt (je master password blijft hetzelfde).
+277. [ ] **Kluis: gebruikersnaam genereren** (plugin `gebruikersnamen`, Bitwarden): naast een wachtwoord ook een
+     gebruikersnaam: een willekeurig woord (met cijfers), een plus-adres (`jij+abc@domein`) of een catch-all-adres
+     (`abc@jouwdomein`). Alles in de browser; in de generator en naast het veld *Gebruikersnaam*.
+278. [ ] **Toegang: wie meldt zich al lang niet meer aan bij Authentik** (Authentik): actieve Authentik-gebruikers zonder
+     aanmelding in 90 dagen (of nooit), beheerders eerst, met of ze een VaultX-account hebben en een link naar
+     Authentik. Er verandert niets; serviceaccounts niet, de *authentik Default Admin* met een opmerking.
+279. [ ] **Systeemstatus: achtergrondtaken per node** (cluster): per taak (NPM-sync, feeds, link-controle, ntfy, ...)
+     wanneer ze laatst liep, op welke node, hoe lang en of het lukte; `doctor` waarschuwt als een taak van een plugin
+     die aan staat al lang niet meer liep.
+280. [ ] **Links: importeren uit Raindrop.io en Pocket** (Links): de CSV-export van Raindrop.io (mappen, tags, notities,
+     favorieten) en van Pocket (tags, gelezen) inlezen, zoals de bladwijzers en Linkwarden nu.
+281. [ ] **Snelheid: kleinere eerste download** (snelheid): de eerste download zit op 141 van 145 KiB. Wat niet op elke
+     pagina nodig is, laadt pas als het nodig is, zodat er weer ruimte is; het budget gaat omlaag.
+282. [ ] **Vertalen: Gebruikers en Kluizen** (i18n): de beheerpagina's *Gebruikers*, de pagina van een gebruiker en
+     *Kluizen* in het Engels en Nederlands, zonder vaste teksten in de code.
+283. [ ] **Vertalen: Systeemstatus** (i18n): *Systeemstatus* met *Nieuwere versie*, de releases en het herstel van de
+     websockets in het Engels en Nederlands.
+284. [ ] **Documentatiesite: aan de slag voor gebruikers** (docs): een pagina in het Engels en Nederlands voor wie een
+     account krijgt: kluis activeren, een Bitwarden-app koppelen, tweestapsverificatie, noodtoegang en de Invuller.
+285. [ ] **NPM: certificaten die niemand gebruikt** (NPM beheren): een filter voor certificaten zonder host, met de
+     verlopen eerst, en ze in één keer weghalen met een voorbeeld vooraf (zoals elke wijziging in NPM beheren).
+
 ## Ronde 26 (13/12, zelf opgesteld na ronde 25: kluis, snelheid, Authentik en NPM, Systeemstatus, Links, docs)
 
 265. [x] (#412) **Kluis: melding bij een nieuwe passkey om te ontgrendelen** (beveiliging): een passkey die de kluis opent
