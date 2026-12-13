@@ -339,3 +339,57 @@ async def test_doctor_names_old_bitwarden_apps(make_client, monkeypatch):
     # Met de kluis uit zegt de controle niets.
     monkeypatch.setattr(get_settings(), "vault_enabled", False)
     assert await found() == []
+
+
+async def test_doctor_database_size_names_the_biggest_tables(make_client, fake_npm, fake_authentik):
+    """Backlog 245: hoe groot de database is, de grootste tabellen in gewone woorden, en bij de archieven
+    van Links wat er per soort in zit. Altijd info: nooit een reden om een node te weigeren."""
+    import os
+
+    from app.models import Link, LinkArchive, User
+    from app.services.doctor import INFO, _size
+
+    assert [_size(n) for n in (0, 512, 1536, 5 * 1024**2, 3 * 1024**3, 2 * 1024**4)] == [
+        "0 B",
+        "512 B",
+        "1,5 kB",
+        "5,0 MB",
+        "3,0 GB",
+        "2,0 TB",
+    ]
+    c = await make_client()
+    await c.login("jonas")
+    async with get_sessionmaker()() as db:
+        user = (await db.execute(text("SELECT id FROM users WHERE username = 'jonas'"))).scalar_one()
+        assert await db.get(User, user)
+        link = Link(user_id=user, url="https://a.example.org/groot", name="Groot")
+        db.add(link)
+        await db.flush()
+        for kind, size in (("pdf", 3_000_000), ("page", 1_000_000)):
+            data = os.urandom(size)  # niet te comprimeren, zoals een echte pdf
+            db.add(
+                LinkArchive(
+                    link_id=link.id, kind=kind, media_type="application/pdf", data=data, size=len(data)
+                )
+            )
+        await db.commit()
+
+    by, found = await _checks(fake_npm, fake_authentik, only={"databasegrootte"})
+    assert set(by) == {"databasegrootte"} and exit_code(found) == 0
+    size = by["databasegrootte"]
+    assert size.level == INFO
+    assert " in totaal. Grootste tabellen: link_archives (kopieën en archieven van Links) " in size.message
+    assert "waarvan pdf 2,9 MB, volledige pagina 976,6 kB" in size.message
+    assert size.message.count(";") <= 4  # de vijf grootste
+
+    # Zonder rechten op de catalogus van PostgreSQL: info, en de rest van doctor draait verder.
+    from app.services import doctor
+
+    class Broken:
+        async def scalar(self, *_a, **_k):
+            raise RuntimeError("geen rechten")
+
+        async def rollback(self):
+            pass
+
+    assert [(f.check, f.level) for f in await doctor._database_size(Broken())] == [("databasegrootte", INFO)]
