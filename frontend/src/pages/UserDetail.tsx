@@ -72,8 +72,13 @@ export function UserDetailPage() {
       setPwDone("Je wachtwoord is gewijzigd. Andere sessies die met je wachtwoord inlogden, zijn afgemeld.");
     },
   });
+  // Backlog 275: op je eigen pagina blijft je huidige sessie staan (alle andere afmelden).
   const revoke = useMutation({
-    mutationFn: () => api.post(`/api/v1/users/${userId}/sessions/revoke`),
+    mutationFn: () => api.post(`/api/v1/users/${userId}/sessions/revoke${isSelf ? "?keep_current=true" : ""}`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["user", userId, "sessions"] }),
+  });
+  const revokeOne = useMutation({
+    mutationFn: (sessionId: string) => api.delete(`/api/v1/users/${userId}/sessions/${sessionId}`),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["user", userId, "sessions"] }),
   });
 
@@ -109,7 +114,7 @@ export function UserDetailPage() {
           )
         }
       />
-      <ErrorBox error={toggle.error ?? revoke.error ?? setAdmin.error ?? removePassword.error} />
+      <ErrorBox error={toggle.error ?? revoke.error ?? revokeOne.error ?? setAdmin.error ?? removePassword.error} />
       {outcome && (
         <div className={outcome.tone === "warn" ? "warn-box" : "info-box"} role="status">
           {outcome.text}
@@ -301,10 +306,18 @@ export function UserDetailPage() {
       <Card
         title="Actieve sessies"
         actions={
-          (sessions.data?.length ?? 0) > 0 && (
-            <button className="btn" onClick={() => revoke.mutate()} disabled={revoke.isPending}>
-              Alle sessies intrekken
-            </button>
+          isSelf ? (
+            (sessions.data ?? []).some((s) => !s.current) && (
+              <button className="btn" onClick={() => revoke.mutate()} disabled={revoke.isPending}>
+                Alle andere afmelden
+              </button>
+            )
+          ) : (
+            (sessions.data?.length ?? 0) > 0 && (
+              <button className="btn" onClick={() => revoke.mutate()} disabled={revoke.isPending}>
+                Alle sessies intrekken
+              </button>
+            )
           )
         }
       >
@@ -319,6 +332,9 @@ export function UserDetailPage() {
                   <th>Verloopt</th>
                   <th>IP</th>
                   <th>Browser</th>
+                  <th>
+                    <span className="sr-only">Afmelden</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -332,6 +348,18 @@ export function UserDetailPage() {
                     <td>{formatDate(s.expires_at)}</td>
                     <td className="mono small">{s.ip_address}</td>
                     <td className="small truncate">{s.user_agent}</td>
+                    <td>
+                      {!s.current && (
+                        <button
+                          className="btn small"
+                          onClick={() => revokeOne.mutate(s.id)}
+                          disabled={revokeOne.isPending}
+                          aria-label={`Sessie van ${formatDate(s.created_at)} afmelden`}
+                        >
+                          Afmelden
+                        </button>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>

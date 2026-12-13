@@ -93,10 +93,12 @@ class SessionService:
             session.revoked_at = datetime.now(UTC)
             session.revoked_reason = reason
 
-    async def revoke_for_user(self, user_id: UUID, reason: str) -> int:
-        return len(
-            await self.repo.revoke_where(UserSession.user_id == user_id, now=datetime.now(UTC), reason=reason)
-        )
+    async def revoke_for_user(self, user_id: UUID, reason: str, *, keep: UUID | None = None) -> int:
+        """Alle sessies van een gebruiker intrekken; met ``keep`` blijft die ene sessie (de huidige)."""
+        where = [UserSession.user_id == user_id]
+        if keep is not None:
+            where.append(UserSession.id != keep)
+        return len(await self.repo.revoke_where(*where, now=datetime.now(UTC), reason=reason))
 
     async def revoke_password_sessions(self, user_id: UUID, reason: str, *, keep: UUID | None = None) -> int:
         """Trekt de sessies in die met een wachtwoord begonnen (Authentik-sessies blijven)."""

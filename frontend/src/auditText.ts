@@ -205,8 +205,16 @@ const ACTIONS: Record<string, Phrase> = {
   "auth.backchannel_logout": "Afmelden vanuit Authentik",
   "auth.2fa.enable": secondStepAdded("Tweede stap toevoegen"),
   "auth.2fa.disable": secondStepRemoved("Tweede stap verwijderen"),
-  "session.revoked_all": (d) => sum("Alle sessies van een gebruiker beëindigen", amount(d.count, "sessie", "sessies")),
+  "session.revoked_all": (d) =>
+    sum(
+      d.others_only ? "Alle andere sessies beëindigen" : "Alle sessies van een gebruiker beëindigen",
+      amount(d.count, "sessie", "sessies"),
+    ),
   "session.revoke_all": "Alle sessies van een gebruiker beëindigen",
+  // Backlog 275: één sessie afmelden.
+  "session.revoked": (d) =>
+    sum("Een sessie afmelden", d.via === "password" ? "via wachtwoord" : d.via ? "via Authentik" : null, d.current === true && "de huidige"),
+  "session.revoke": "Een sessie afmelden",
 
   // Kluis
   "vault.enroll": "Kluis aanmaken",

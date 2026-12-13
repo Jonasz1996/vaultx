@@ -263,15 +263,43 @@ class UserService:
         await self.get(p, user_id)
         return await self.sessions.active_for_user(user_id)
 
-    async def revoke_sessions(self, p: Principal, user_id: UUID) -> int:
+    async def revoke_sessions(self, p: Principal, user_id: UUID, *, keep_current: bool = False) -> int:
+        """Alle sessies intrekken. ``keep_current`` (backlog 275): je eigen huidige sessie blijft, zodat
+        *Alle andere afmelden* je niet zelf afmeldt. Voor iemand anders gaan ze altijd allemaal."""
         if not p.is_admin and p.user.id != user_id:
             raise await self.audit.deny("session.revoke_all", p.actor, target_type="user", target_id=user_id)
         await self.get(p, user_id)
+        keep = p.session_id if keep_current and p.user.id == user_id else None
         n = await self.sessions.revoke_for_user(
-            user_id, "revoked_by_user" if p.user.id == user_id else "revoked_by_admin"
+            user_id, "revoked_by_user" if p.user.id == user_id else "revoked_by_admin", keep=keep
         )
+        details: dict[str, object] = {"count": n}
+        if keep is not None:
+            details["others_only"] = True
         await self.audit.record(
-            "session.revoked_all", p.actor, target_type="user", target_id=user_id, details={"count": n}
+            "session.revoked_all", p.actor, target_type="user", target_id=user_id, details=details
         )
         await self.db.commit()
         return n
+
+    async def revoke_session(self, p: Principal, user_id: UUID, session_id: UUID) -> int:
+        """Eén sessie afmelden (backlog 275): een van je eigen, of als beheerder die van iemand anders.
+        Een sessie in Authentik zelf blijft bestaan (daarvoor: Toegang > Sessies in Authentik)."""
+        if not p.is_admin and p.user.id != user_id:
+            raise await self.audit.deny("session.revoke", p.actor, target_type="user", target_id=user_id)
+        await self.get(p, user_id)
+        session = await self.db.get(UserSession, session_id)
+        if session is None or session.user_id != user_id:
+            raise NotFoundError("Deze sessie bestaat niet (meer)")
+        if session.revoked_at is not None:
+            return 0
+        await self.sessions.revoke(session, "revoked_by_user" if p.user.id == user_id else "revoked_by_admin")
+        await self.audit.record(
+            "session.revoked",
+            p.actor,
+            target_type="user",
+            target_id=user_id,
+            details={"via": session.auth_method, "current": session.id == p.session_id},
+        )
+        await self.db.commit()
+        return 1

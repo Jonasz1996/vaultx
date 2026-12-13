@@ -1431,6 +1431,47 @@ def main() -> None:
             a11y += a11y_problems(page, "/users/<id> (gedeactiveerd)")
             page.unroute(f"**/api/v1/users/{bob_id}/authentik-logout")
 
+            step("Gebruikers: één sessie afmelden en alle andere (backlog 275)")
+            jonas_claims = {
+                "sub": "jonas",
+                "email": "jonas@example.com",
+                "email_verified": True,
+                "preferred_username": "jonas",
+                "name": "Jonas",
+                "groups": ["vaultx-admins"],
+            }
+            others = []
+            for _ in range(2):
+                other_ctx = browser.new_context()
+                fake.next_claims = dict(jonas_claims)
+                other_page = other_ctx.new_page()
+                other_page.goto(f"{ui}/auth/login?next=/")
+                expect(other_page.locator("main h1").first).to_be_visible(timeout=30_000)
+                others.append(other_ctx)
+            page.goto(f"{ui}/users/{me}")
+            sessions_card = page.locator(".card", has=page.get_by_role("heading", name="Actieve sessies"))
+            rows = sessions_card.locator("tbody tr")
+            expect(rows).to_have_count(3, timeout=30_000)
+            # De huidige sessie heeft geen knop; een andere wel.
+            current = sessions_card.locator("tbody tr", has_text="deze sessie")
+            expect(current.get_by_role("button")).to_have_count(0)
+            sessions_card.locator("tbody tr", has_not_text="deze sessie").first.get_by_role(
+                "button", name="afmelden"
+            ).click()
+            expect(rows).to_have_count(2)
+            statuses = sorted(o.request.get(f"{ui}/api/v1/me").status for o in others)
+            assert statuses == [200, 401], statuses
+            a11y += a11y_problems(page, "/users/<eigen> (sessies)")
+            if shots:
+                sessions_card.screenshot(path=str(shots / "gebruiker-sessies.png"))
+            sessions_card.get_by_role("button", name="Alle andere afmelden").click()
+            expect(rows).to_have_count(1)
+            expect(sessions_card.get_by_role("button", name="Alle andere afmelden")).to_have_count(0)
+            assert [o.request.get(f"{ui}/api/v1/me").status for o in others] == [401, 401]
+            assert page.request.get(f"{ui}/api/v1/me").status == 200
+            for o in others:
+                o.close()
+
             step("Kluizen: passkeys om te ontgrendelen per kluis (backlog 274; overzicht nagebootst)")
             vault_row = {
                 "user_id": bob_id,
