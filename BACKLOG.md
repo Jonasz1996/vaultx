@@ -14,6 +14,22 @@ de standaardknop; lokaal inloggen kan altijd via "Inloggen zonder Authentik". Ge
 zonder bevestiging voor een onbekende Authentik-identiteit. En standalone: elke integratie is in
 VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 
+## Webcheck 13/12 (Jonas, vóór online): enkel bugfixes
+
+Ronde 27 staat stil tot deze punten opgelost zijn (281 klaar maar niet gemerged). Daarna één updatecommando.
+
+286. [x] (#428) **Echte bezoekers-IP achter Cloudflare** (bug 5): de auditlog, de sessies, de rate limits en de meldingen
+     tonen het adres van Cloudflare in plaats van dat van de bezoeker. Achter Cloudflare geldt `CF-Connecting-IP`, enkel als
+     het verzoek echt van een adres van Cloudflare komt.
+287. [ ] **SSO-overzicht: de controle geeft 500 bij 95 apps** (bug 1): *Werkt* blijft op "controleren…" staan. In kleinere
+     stukken controleren en een fout tonen in plaats van eeuwig te wachten.
+288. [ ] **Configs-kluis: lekcheck geeft 502** (bug 2): kan de node api.pwnedpasswords.com niet bereiken, dan netjes melden
+     dat de lekcheck niet bereikbaar is.
+289. [ ] **Mijn apps herkent het gekoppelde Authentik-account niet** (bug 4): wie via een gekoppeld Authentik-account
+     aanmeldt, ziet enkel de apps voor iedereen.
+290. [ ] **Engels: de pagina-inhoud blijft Nederlands** (bug 3): het menu is vertaald, de pagina's (bv. *SSO-overzicht*,
+     *Gebruikers*, *Kluizen*) nog niet.
+
 ## Ronde 27 (13/12, zelf opgesteld na ronde 26: beveiliging, kluis, Authentik, cluster, Links, snelheid, vertalen)
 
 275. [x] (#422) **Sessies: één sessie afmelden, of alle andere** (beveiliging): bij je sessies (en als beheerder bij die van

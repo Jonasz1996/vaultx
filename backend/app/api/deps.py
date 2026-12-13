@@ -11,7 +11,7 @@ from app.core.config import Settings, get_settings
 from app.core.context import RequestMeta
 from app.core.db import get_db
 from app.core.errors import AuthenticationError, PermissionDeniedError
-from app.core.network import from_outside, is_external
+from app.core.network import client_ip, from_outside, is_external
 from app.repositories import MembershipRepository, UserRepository
 from app.services.oidc import OIDCError, OIDCProvider
 from app.services.principal import Principal
@@ -27,7 +27,7 @@ SettingsDep = Annotated[Settings, Depends(get_settings)]
 def request_meta(request: Request) -> RequestMeta:
     return RequestMeta(
         request_id=getattr(request.state, "request_id", None),
-        ip_address=request.client.host if request.client else None,
+        ip_address=client_ip(request),
         user_agent=request.headers.get("user-agent"),
     )
 

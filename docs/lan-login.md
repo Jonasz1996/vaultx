@@ -72,6 +72,16 @@ verplichte tweede stap, geen ntfy-melding), zet dan
 `/etc/vaultx/nginx-realip.conf` dan best tot het IP van NPM. Zonder die instelling telt een login
 op de domeinnaam altijd als "van buitenaf".
 
+### Cloudflare vóór NPM
+
+Staat Cloudflare (proxy, oranje wolk) vóór NPM, dan komt elk verzoek bij NPM binnen van een adres van
+Cloudflare. VaultX neemt dan het adres dat Cloudflare zelf in `CF-Connecting-IP` zet, voor de auditlog,
+de sessies, de rate limits op logins en de meldingen (webcheck 13/12). Enkel als het verzoek echt van
+een adres van Cloudflare komt (de lijst van https://www.cloudflare.com/ips/ zit in VaultX): wie
+rechtstreeks verbindt, kan die header niet gebruiken om een ander adres op te geven. Je hoeft daarvoor
+niets in te stellen. Wil je dat ook NPM zelf het echte adres ziet (logs, access lists), zet dan in NPM
+`set_real_ip_from` voor de adressen van Cloudflare met `real_ip_header CF-Connecting-IP`.
+
 `X-Forwarded-Proto` (http of https) gelooft de nginx van VaultX enkel als het verzoek via een
 adres uit `set_real_ip_from` kwam. Wie rechtstreeks op de node verbindt en zelf
 `X-Forwarded-Proto: https` meestuurt, krijgt het echte schema. Een test in CI (job *docker*)

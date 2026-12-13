@@ -13,6 +13,12 @@ Een request geldt als thuisnetwerk als:
 
 Zonder VAULTX_TRUSTED_PROXIES is een domeinnaam altijd "van buitenaf": achter NPM ziet VaultX
 anders het IP van NPM, en dat ligt zelf op het LAN.
+
+Het IP voor de auditlog, de rate limits en de meldingen (:func:`client_ip`): de nginx op de node en
+uvicorn (``--proxy-headers``) halen het echte adres al uit X-Forwarded-For van NPM. Staat Cloudflare vóór
+NPM, dan is dat een adres van Cloudflare; dan geldt ``CF-Connecting-IP`` (webcheck 13/12). Die header
+zet Cloudflare zelf, en VaultX gelooft hem enkel als het verzoek echt van een Cloudflare-adres komt:
+rechtstreeks kan iedereen hem meesturen.
 """
 
 from __future__ import annotations
@@ -21,6 +27,7 @@ import ipaddress
 from functools import lru_cache
 
 from fastapi import Request
+from starlette.requests import HTTPConnection
 
 from app.core.config import Settings
 
@@ -54,6 +61,53 @@ def lan_host(host: str | None) -> bool:
     return "." not in host or host.endswith(LAN_SUFFIXES)
 
 
+# https://www.cloudflare.com/ips/ (laatst gewijzigd 28/9/2023).
+CLOUDFLARE = (
+    "173.245.48.0/20",
+    "103.21.244.0/22",
+    "103.22.200.0/22",
+    "103.31.4.0/22",
+    "141.101.64.0/18",
+    "108.162.192.0/18",
+    "190.93.240.0/20",
+    "188.114.96.0/20",
+    "197.234.240.0/22",
+    "198.41.128.0/17",
+    "162.158.0.0/15",
+    "104.16.0.0/13",
+    "104.24.0.0/14",
+    "172.64.0.0/13",
+    "131.0.72.0/22",
+    "2400:cb00::/32",
+    "2606:4700::/32",
+    "2803:f800::/32",
+    "2405:b500::/32",
+    "2405:8100::/32",
+    "2a06:98c0::/29",
+    "2c0f:f248::/32",
+)
+
+
+def cloudflare(ip: IPAddress) -> bool:
+    return any(ip in net for net in _networks(CLOUDFLARE))
+
+
+def _behind_cloudflare(conn: HTTPConnection, ip: IPAddress) -> IPAddress:
+    """Komt het verzoek van een adres van Cloudflare, dan het adres dat Cloudflare in CF-Connecting-IP zet."""
+    if cloudflare(ip):
+        visitor = _ip(conn.headers.get("cf-connecting-ip"))
+        if visitor is not None:
+            return visitor
+    return ip
+
+
+def client_ip(conn: HTTPConnection) -> str | None:
+    """Het IP van de bezoeker, voor de auditlog, de sessies, de rate limits en de meldingen."""
+    peer = conn.client.host if conn.client else None
+    ip = _ip(peer)
+    return str(_behind_cloudflare(conn, ip)) if ip is not None else peer
+
+
 def real_client_ip(request: Request, settings: Settings) -> IPAddress | None:
     """Het IP van de client achter de vertrouwde proxies, of None als dat niet vast te stellen is."""
     if not settings.trusted_proxies:
@@ -68,7 +122,7 @@ def real_client_ip(request: Request, settings: Settings) -> IPAddress | None:
             return None
         if ip.is_loopback or _in(ip, settings.trusted_proxies):
             continue
-        return ip
+        return _behind_cloudflare(request, ip)
     return None
 
 
