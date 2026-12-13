@@ -613,6 +613,7 @@ const ACTIONS: Record<string, Phrase> = {
       d.alles === true ? "Alle sessies in Authentik afmelden" : "Sessie in Authentik afmelden",
       str(d.gebruiker),
       d.alles === true && amount(d.sessies, "sessie", "sessies"),
+      typeof d.vaultx_gebruiker === "string" && `VaultX-gebruiker ${d.vaultx_gebruiker}`,
       d.onvolledig === true && "niet afgemaakt",
     ),
   "authentik_group.view": "Authentik-groep van een team bekijken",

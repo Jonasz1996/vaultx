@@ -7,6 +7,7 @@ import type { AuditPage, Session, UserDetail } from "../api/types";
 import { PasswordForm } from "../components/accounts";
 import { AuditTable } from "../components/AuditTable";
 import { ApiKeys } from "../components/apiKeys";
+import { type DeactivateOutcome, DeactivateDialog, logoutInAuthentik } from "../components/deactivateUser";
 import { AuthentikIdentities } from "../components/identities";
 import { LoginSecurityKeys } from "../components/loginKeys";
 import { LoginAuthenticatorApp } from "../components/loginTotp";
@@ -34,6 +35,9 @@ export function UserDetailPage() {
     mutationFn: (is_active: boolean) => api.patch(`/api/v1/users/${userId}`, { is_active }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["user", userId] }),
   });
+  const [deactivateOpen, setDeactivateOpen] = useState(false);
+  const [outcome, setOutcome] = useState<DeactivateOutcome | null>(null);
+  const [retrying, setRetrying] = useState(false);
   const [pwOpen, setPwOpen] = useState<null | "admin" | "own">(null);
   const [pwDone, setPwDone] = useState<string | null>(null);
   const refresh = () => {
@@ -93,15 +97,41 @@ export function UserDetailPage() {
           !isSelf && (
             <button
               className={u.is_active ? "btn btn-danger" : "btn"}
-              onClick={() => toggle.mutate(!u.is_active)}
+              onClick={() => {
+                setOutcome(null);
+                if (u.is_active) setDeactivateOpen(true);
+                else toggle.mutate(true);
+              }}
               disabled={toggle.isPending}
             >
-              {u.is_active ? "Deactiveren" : "Activeren"}
+              {u.is_active ? "Deactiveren…" : "Activeren"}
             </button>
           )
         }
       />
       <ErrorBox error={toggle.error ?? revoke.error ?? setAdmin.error ?? removePassword.error} />
+      {outcome && (
+        <div className={outcome.tone === "warn" ? "warn-box" : "info-box"} role="status">
+          {outcome.text}
+          {outcome.retry && (
+            <div className="actions-inline">
+              <button
+                className="btn"
+                disabled={retrying}
+                onClick={() => {
+                  setRetrying(true);
+                  void logoutInAuthentik(userId, userLabel(u)).then((o) => {
+                    setOutcome(o);
+                    setRetrying(false);
+                  });
+                }}
+              >
+                Opnieuw afmelden in Authentik
+              </button>
+            </div>
+          )}
+        </div>
+      )}
       {pwDone && <div className="info-box">{pwDone}</div>}
       {restored && (
         <div className="info-box">
@@ -232,6 +262,19 @@ export function UserDetailPage() {
       {isSelf && u.has_password && <LoginSecurityKeys />}
       {isSelf && <AuthentikIdentities justLinked={params.get("gekoppeld")} />}
       {isSelf && <ApiKeys isAdmin={!!u.is_admin} />}
+      {me?.is_admin && !isSelf && (
+        <DeactivateDialog
+          user={u}
+          open={deactivateOpen}
+          onClose={() => setDeactivateOpen(false)}
+          onDone={(o) => {
+            setDeactivateOpen(false);
+            setOutcome(o);
+            void qc.invalidateQueries({ queryKey: ["user", userId] });
+            void qc.invalidateQueries({ queryKey: ["audit", "actor", userId] });
+          }}
+        />
+      )}
       <Modal
         title={pwOpen === "own" ? "Mijn wachtwoord wijzigen" : u.has_password ? "Wachtwoord resetten" : "Wachtwoord instellen"}
         open={pwOpen !== null}

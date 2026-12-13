@@ -14,19 +14,28 @@ heeft er geen. Zie VaultX enkel sessies van het token zelf (of geen), dan zegt d
 (``hint``), want dan kan het ook zijn dat niemand anders aangemeld is. Een 403 (oudere versies, of
 zonder ``authentik_core.view_user``) geeft het recht dat ontbreekt. Afmelden vraagt
 ``authentik_core.delete_authenticatedsession``. Een token van een superuser mag alles.
+
+Backlog 269: wie je in VaultX deactiveert, kan je meteen ook overal afmelden in Authentik (enkel als je het
+aanvinkt). VaultX zoekt de Authentik-gebruikers bij zijn eigen identiteit en de gekoppelde (via de
+OIDC-subject, nooit via e-mail) en beëindigt hun sessies. De *authentik Default Admin* (``akadmin``) slaat
+VaultX altijd over: dat is het vangnet van Authentik, ook als iemand hem aan zijn account koppelde. Het
+Authentik-account zelf blijft actief; nieuwe aanmeldingen tegenhouden doe je in Authentik.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable
 from typing import Any
+from uuid import UUID
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.errors import InvalidOperationError, NotFoundError, UpstreamError
+from app.models import User, UserIdentity
 from app.services.audit import AuditService
-from app.services.authentik_client import PAGE_SIZE, AuthentikClient, AuthentikError
+from app.services.authentik_client import PAGE_SIZE, AuthentikClient, AuthentikError, user_for_subject
 from app.services.npm_client import parse_npm_time
 from app.services.principal import Principal
 
@@ -50,6 +59,20 @@ NO_VIEW = (
     "Het Authentik-token mag de sessies niet lezen. Geef het VaultX-serviceaccount in Authentik het recht "
     f"{SESSION_RIGHT} (via zijn rol), of gebruik een token van een beheerder."
 )
+
+
+# De ingebouwde beheerder van Authentik (zo heet hij na de installatie).
+DEFAULT_ADMIN_USERNAME = "akadmin"
+DEFAULT_ADMIN_NAME = "authentik default admin"
+NOT_VIA_AUTHENTIK = "Deze gebruiker logt niet in via Authentik: er is niets om af te melden."
+
+
+def is_default_admin(user: dict[str, Any]) -> bool:
+    """De *authentik Default Admin*: op zijn gebruikersnaam of zijn naam (een van beide kan hernoemd zijn)."""
+    return (
+        str(user.get("username") or "").strip().lower() == DEFAULT_ADMIN_USERNAME
+        or str(user.get("name") or "").strip().lower() == DEFAULT_ADMIN_NAME
+    )
 
 
 def _version(d: Any) -> str | None:
@@ -261,6 +284,98 @@ class AuthentikSessionsService:
                 await self._record(p, user_pk, username, len(done), everything=True, complete=ok)
         return len(done)
 
+    async def _subjects(self, user: User) -> list[str]:
+        """De OIDC-subjects van een VaultX-gebruiker bij de Authentik van VaultX: zijn eigen identiteit en
+        de gekoppelde (bv. een tweede Authentik-account)."""
+        issuer = self.settings.oidc_issuer.rstrip("/")
+        pairs = [(user.oidc_issuer, user.oidc_subject)]
+        pairs += [
+            (i.issuer, i.subject)
+            for i in await self.db.scalars(select(UserIdentity).where(UserIdentity.user_id == user.id))
+        ]
+        out: list[str] = []
+        for iss, sub in pairs:
+            if iss and sub and iss.rstrip("/") == issuer and sub not in out:
+                out.append(sub)
+        return out
+
+    async def end_for_vaultx_user(self, p: Principal, user_id: UUID) -> dict[str, Any]:
+        """Backlog 269: alle Authentik-sessies van een VaultX-gebruiker beëindigen (zijn eigen identiteit en
+        de gekoppelde), bv. meteen na het deactiveren. Nooit die van de *authentik Default Admin*.
+
+        Elke Authentik-gebruiker komt apart in de auditlog (zoals "Alles afmelden" bij Toegang), met de
+        VaultX-gebruiker erbij. Loopt het halverwege mis, dan staat wat al beëindigd is er toch in.
+        """
+        action = "authentik.session.logout"
+        if not p.is_admin:
+            raise await self.audit.deny(action, p.actor, target_type="user", target_id=user_id)
+        user = await self.db.get(User, user_id)
+        if user is None:
+            raise NotFoundError("Gebruiker niet gevonden")
+        if user.id == p.user.id:
+            raise InvalidOperationError(
+                "Dit kan niet voor je eigen account. Je eigen sessies in Authentik beëindig je bij Toegang."
+            )
+        subjects = await self._subjects(user)
+        label = user.username or user.email or str(user.id)
+        await self.db.commit()  # geen open transactie tijdens het netwerkverkeer
+        if not subjects:
+            raise InvalidOperationError(NOT_VIA_AUTHENTIK)
+        if not self.settings.authentik_api_enabled:
+            raise InvalidOperationError(NOT_SET)
+        out: dict[str, Any] = {"ended": 0, "accounts": [], "skipped": [], "not_found": 0}
+        try:
+            async with self.authentik_factory() as client:
+                try:
+                    people = await client.list_all(
+                        "/core/users/", {"include_groups": "false", "include_roles": "false"}
+                    )
+                except AuthentikError as exc:
+                    if exc.status == 403:
+                        raise InvalidOperationError(
+                            f"Het Authentik-token mag de gebruikers niet lezen ({USER_RIGHT})."
+                        ) from exc
+                    raise
+                targets: dict[int, dict[str, Any]] = {}
+                for subject in subjects:
+                    found = user_for_subject(people, subject)
+                    if found is None or not str(found.get("pk", "")).isdigit():
+                        out["not_found"] += 1
+                        continue
+                    targets[int(found["pk"])] = found
+                for pk, found in sorted(targets.items()):
+                    username = str(found.get("username") or f"#{pk}")
+                    if is_default_admin(found):
+                        out["skipped"].append(username)
+                        continue
+                    out["ended"] += await self._end_all(p, client, pk, username, label)
+                    out["accounts"].append(username)
+        except AuthentikError as exc:
+            raise UpstreamError(f"Authentik: {exc.message}") from exc
+        return out
+
+    async def _end_all(
+        self, p: Principal, client: AuthentikClient, pk: int, username: str, vaultx_user: str
+    ) -> int:
+        done: list[str] = []
+        ok = False
+        try:
+            try:
+                sessions = await client.user_sessions(username)
+            except AuthentikError as exc:
+                if exc.status == 403:
+                    raise InvalidOperationError(NO_VIEW) from exc
+                raise
+            mine = [str(s["uuid"]) for s in sessions if s.get("user") == pk and s.get("uuid")]
+            await self._end(client, mine, done)
+            ok = True
+        finally:
+            if ok or done:
+                await self._record(
+                    p, pk, username, len(done), everything=True, complete=ok, vaultx_user=vaultx_user
+                )
+        return len(done)
+
     @staticmethod
     async def _username(client: AuthentikClient, pk: int | None) -> str:
         if pk is None:
@@ -285,13 +400,23 @@ class AuthentikSessionsService:
             done.append(session_uuid)
 
     async def _record(
-        self, p: Principal, pk: int | None, username: str, ended: int, *, everything: bool, complete: bool
+        self,
+        p: Principal,
+        pk: int | None,
+        username: str,
+        ended: int,
+        *,
+        everything: bool,
+        complete: bool,
+        vaultx_user: str | None = None,
     ) -> None:
         details: dict[str, Any] = {"gebruiker": username, "sessies": ended}
         if everything:
             details["alles"] = True
         if not complete:
             details["onvolledig"] = True
+        if vaultx_user:
+            details["vaultx_gebruiker"] = vaultx_user
         await self.audit.record(
             "authentik.session.logout",
             p.actor,
