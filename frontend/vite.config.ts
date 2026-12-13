@@ -4,6 +4,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { dirname, relative, resolve } from "node:path";
 import { type Plugin, build, defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import { securityTxt } from "./scripts/security-txt.mjs";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 
@@ -147,6 +148,22 @@ function chunkMap(): Plugin {
   };
 }
 
+// /.well-known/security.txt in dist, bij elke build opnieuw (scripts/security-txt.mjs).
+function securityTxtFile(): Plugin {
+  return {
+    name: "vaultx-security-txt",
+    apply: "build",
+    generateBundle() {
+      this.emitFile({ type: "asset", fileName: ".well-known/security.txt", source: securityTxt() });
+    },
+  };
+}
+
+// Dezelfde Permissions-Policy als nginx in productie (PERMISSIONS_POLICY in backend/app/core/headers.py).
+const PERMISSIONS_POLICY =
+  "accelerometer=(), camera=(), display-capture=(), geolocation=(), gyroscope=(), magnetometer=(), " +
+  "microphone=(), midi=(), payment=(), usb=()";
+
 // In ontwikkeling proxyt Vite de backend, zodat cookies first-party blijven
 // (zelfde situatie als in productie achter nginx/NPM).
 const backend = process.env.VAULTX_BACKEND_URL ?? "http://127.0.0.1:8000";
@@ -159,18 +176,20 @@ const proxy = {
 };
 
 export default defineConfig({
-  plugins: [react(), chunkMap(), obsidianPlugin(), invullerPackages()],
+  plugins: [react(), chunkMap(), obsidianPlugin(), invullerPackages(), securityTxtFile()],
   server: {
     port: 5173,
     proxy,
   },
-  // `vite preview` (o.a. de e2e-tests) met dezelfde Content-Security-Policy als nginx in
-  // productie, zodat een bibliotheek die inline stijlen of eval nodig heeft daar al faalt.
+  // `vite preview` (o.a. de e2e-tests) met dezelfde Content-Security-Policy en Permissions-Policy als
+  // nginx in productie, zodat een bibliotheek die inline stijlen, eval of een uitgezette functie
+  // nodig heeft daar al faalt.
   preview: {
     proxy,
     headers: {
       "Content-Security-Policy":
         "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+      "Permissions-Policy": PERMISSIONS_POLICY,
     },
   },
   build: {

@@ -1,14 +1,22 @@
 """Backlog 135: elk antwoord van de backend krijgt no-store en nosniff, tenzij de route zelf een
-Cache-Control zet (zoals Vaultwarden)."""
+Cache-Control zet (zoals Vaultwarden). Security-bundel 13/12: ook een Permissions-Policy, dezelfde
+als in de nginx-configs; HSTS en de doorsturing naar https doet de nginx op de node."""
 
 from __future__ import annotations
+
+import re
+from pathlib import Path
 
 import httpx
 from starlette.applications import Starlette
 from starlette.responses import JSONResponse, PlainTextResponse
 from starlette.routing import Route
 
-from app.core.headers import SecurityHeadersMiddleware
+from app.core.headers import PERMISSIONS_POLICY, SecurityHeadersMiddleware
+
+ROOT = Path(__file__).resolve().parents[2]
+DEBIAN = ROOT / "deploy/debian/nginx-vaultx.conf"
+DOCKER = ROOT / "docker/nginx/default.conf.template"
 
 
 async def test_defaults_are_added_but_never_override_a_route():
@@ -27,6 +35,7 @@ async def test_defaults_are_added_but_never_override_a_route():
         r = await c.get("/plain")
         assert r.headers["cache-control"] == "no-store"
         assert r.headers["x-content-type-options"] == "nosniff"
+        assert r.headers.get_list("permissions-policy") == [PERMISSIONS_POLICY]
         r = await c.get("/cached")
         assert r.headers.get_list("cache-control") == ["public, max-age=60"]
         r = await c.get("/sniff")
@@ -44,3 +53,56 @@ async def test_real_app_api_identity_and_errors_are_not_cached(make_client, admi
     assert r.status_code == 200 and r.headers.get_list("cache-control") == ["no-store"]
     r = await c.post("/identity/connect/token", data={"grant_type": "password"})
     assert r.status_code >= 400 and r.headers.get_list("cache-control") == ["no-store"]
+
+
+def test_permissions_policy_is_the_same_everywhere():
+    """De webapp (nginx op de node, het Docker-image, vite preview voor de e2e) en de API delen één
+    Permissions-Policy: enkel functies die VaultX nooit gebruikt, nooit WebAuthn of het klembord."""
+    for path in (DEBIAN, DOCKER):
+        assert re.findall(r'add_header Permissions-Policy "([^"]+)" always;', path.read_text()) == [
+            PERMISSIONS_POLICY
+        ], path
+    vite = (ROOT / "frontend/vite.config.ts").read_text()
+    assert '"Permissions-Policy": PERMISSIONS_POLICY' in vite
+    assert "".join(re.findall(r'"([^"]*)"', vite.split("const PERMISSIONS_POLICY =")[1].split(";")[0])) == (
+        PERMISSIONS_POLICY
+    )
+    features = dict(part.split("=") for part in PERMISSIONS_POLICY.split(", "))
+    assert set(features.values()) == {"()"}
+    kept = {"publickey-credentials-get", "publickey-credentials-create", "clipboard-write", "fullscreen"}
+    assert not kept & set(features)
+
+
+def test_node_nginx_hsts_and_https_redirect_only_where_safe():
+    """HSTS enkel over https op de node zelf (via NPM zet NPM ze), de doorsturing enkel met TLS
+    (de snippet van tls-cert.sh), zonder proxy ervoor, voor GET/HEAD en nooit voor de API. Het gedrag
+    zelf test CI met een echte nginx (.github/scripts/check-node-nginx.sh)."""
+    text = DEBIAN.read_text()
+    assert 'map $scheme $vaultx_hsts {\n    https   "max-age=31536000";\n    default "";\n}' in text
+    # In elke location met een eigen add_header (die erft de server-header niet) en op serverniveau.
+    assert text.count("add_header Strict-Transport-Security $vaultx_hsts always;") == 3
+    default_tls = 'set $vaultx_tls "";'
+    assert default_tls in text and text.index(default_tls) < text.index("include /etc/vaultx/tls/")
+    assert "return 301 https://$host$request_uri;" in text
+    [pattern] = re.findall(r'"(~\^http  [^"]+)" 1;', text)
+    rx = re.compile(pattern[1:])
+    for line, redirect in (
+        ("http  GET /", True),
+        ("http  GET /login?lokaal=1", True),
+        ("http  HEAD /assets/index.js", True),
+        ("http  GET /apiary", True),
+        ("http  POST /auth/password", False),
+        ("http  GET /api/v1/me", False),
+        ("http  GET /api", False),
+        ("http  GET /identity/connect/token", False),
+        ("http  GET /health?x=1", False),
+        ("http  GET /icons/example.com/icon.png", False),
+        ("http  GET /notifications/hub", False),
+        ("http https203.0.113.7 GET /", False),
+        ("https  GET /", False),
+    ):
+        assert bool(rx.search(line)) is redirect, line
+    snippet = (ROOT / "deploy/debian/tls-cert.sh").read_text()
+    assert "set \\$vaultx_tls 1;" in snippet
+    # Het Docker-image doet geen TLS: daar zorgt de proxy ervoor voor https en HSTS.
+    assert "Strict-Transport-Security" not in DOCKER.read_text()

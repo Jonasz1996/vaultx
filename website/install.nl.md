@@ -18,7 +18,9 @@ Opties (omgevingsvariabelen): `VAULTX_DIR`, `VAULTX_PUBLIC_URL`, `VAULTX_HTTP_PO
 !!! warning "HTTPS"
     De Bitwarden-apps en passkeys hebben HTTPS nodig. Zet VaultX achter een reverse proxy (bv.
     Nginx Proxy Manager) met een certificaat, zet `VAULTX_PUBLIC_URL=https://vault.example.com` en
-    `VAULTX_COOKIE_SECURE=true` in `.env` en doe `docker compose up -d`.
+    `VAULTX_COOKIE_SECURE=true` in `.env` en doe `docker compose up -d`. Zet HSTS aan in de proxy
+    (Nginx Proxy Manager: tab SSL, *HSTS Enabled*). De andere security-headers en
+    `/.well-known/security.txt` levert VaultX zelf.
 
 ## Docker Compose met de hand
 

@@ -7,7 +7,8 @@ VaultX stores passwords and secrets, so security reports get priority.
 **Please do not open a public issue for a vulnerability.**
 
 Use GitHub's private vulnerability reporting: on the repository page, open the **Security** tab and
-click **Report a vulnerability**. Only the maintainers see the report.
+click **Report a vulnerability**. Only the maintainers see the report. Every VaultX installation
+points here from `/.well-known/security.txt` (RFC 9116).
 
 Please include:
 
