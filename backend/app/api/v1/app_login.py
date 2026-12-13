@@ -3,6 +3,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request, Response, status
 
+from app.api.bitwarden.icons import icon_resolver
 from app.api.deps import CurrentPrincipal, DbSession, SettingsDep
 from app.schemas.app_login import (
     AppLoginConfigOut,
@@ -18,7 +19,12 @@ router = APIRouter(prefix="/organizations/{org_id}/applications/{app_id}/login",
 
 def app_login_service(request: Request, db: DbSession, settings: SettingsDep) -> AppLoginService:
     # Tests zetten deze factory om tegen een nep-Authentik te praten.
-    return AppLoginService(db, settings, getattr(request.app.state, "authentik_client_factory", None))
+    return AppLoginService(
+        db,
+        settings,
+        getattr(request.app.state, "authentik_client_factory", None),
+        icon_for=icon_resolver(request, db, settings),
+    )
 
 
 LoginDep = Annotated[AppLoginService, Depends(app_login_service)]

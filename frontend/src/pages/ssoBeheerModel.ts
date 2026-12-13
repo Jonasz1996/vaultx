@@ -19,6 +19,17 @@ export interface LiveApp {
   in_outpost: boolean | null;
   hosts: string[];
   admin_url: string | null;
+  /** Backlog 268: heeft de app een pictogram in Authentik, en waar het te zien is (of null). */
+  has_icon?: boolean;
+  icon_url?: string | null;
+}
+
+/** Backlog 268: apps in Authentik zonder pictogram waarvoor VaultX er een kent. */
+export interface IconPlan {
+  apps: { slug: string; name: string; icon_url: string }[];
+  without_icon: number;
+  applied: boolean;
+  errors: string[];
 }
 
 export interface DetectedPlugin {

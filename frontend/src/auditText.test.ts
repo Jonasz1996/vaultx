@@ -319,4 +319,10 @@ describe("describeAudit notities publiceren", () => {
       "Verlopen publicatie van een notitie verwijderen: 1 keer geopend",
     );
   });
+
+  it("pictogrammen in Authentik (backlog 268)", () => {
+    expect(describeAudit(entry("sso_beheer.authentik_icons", { slugs: ["a", "b"], mislukt: 0 }))).toBe(
+      "Pictogrammen van VaultX in Authentik zetten: 2 apps",
+    );
+  });
 });

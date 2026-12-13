@@ -25,7 +25,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
      nu).
 267. [x] (#414) **Snelheid: Mijn kluis kleiner** (snelheid): zelden gebruikte kaarten en vensters laden pas als je ze opent,
      zodat *Mijn kluis* ruim onder zijn budget zit voor wat nog komt.
-268. [ ] **Authentik: pictogrammen van apps** (Authentik): een app die VaultX in Authentik aanmaakt, krijgt het pictogram
+268. [x] (#415) **Authentik: pictogrammen van apps** (Authentik): een app die VaultX in Authentik aanmaakt, krijgt het pictogram
      uit de catalogus; een knop zet het voor bestaande apps zonder pictogram. Een eigen pictogram in Authentik blijft
      staan.
 269. [ ] **Toegang: bij deactiveren ook afmelden in Authentik** (Authentik): wie je in VaultX deactiveert, kan je meteen

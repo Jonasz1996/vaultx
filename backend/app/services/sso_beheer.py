@@ -15,6 +15,7 @@ geen geheimen over deze routes: van een kluisitem enkel het id.
 
 from __future__ import annotations
 
+import asyncio
 import re
 from typing import Any
 from urllib.parse import urlsplit
@@ -40,6 +41,7 @@ from app.repositories import ApplicationRepository, MembershipRepository, Organi
 from app.services.app_login import AppLoginService
 from app.services.audit import AuditService
 from app.services.authentik_client import AuthentikError
+from app.services.authentik_icons import IconFor
 from app.services.principal import Principal
 from app.services.sso_live import (
     METHOD_LABELS,
@@ -52,6 +54,7 @@ from app.services.sso_live import (
     plan_change,
     read_state,
     read_state_full,
+    vaultx_icon,
 )
 from app.services.sso_migration import SsoMigrationService
 from app.services.sso_recipes import live_hosts
@@ -382,7 +385,7 @@ class SsoBeheerService:
         return {"error": None, "results": await check_all(live, base)}
 
     async def change_authentik(
-        self, p: Principal, slug: str, change: LiveChange, *, apply: bool
+        self, p: Principal, slug: str, change: LiveChange, *, apply: bool, icon_for: IconFor | None = None
     ) -> dict[str, Any]:
         self._admin(p)
         if not self.authentik_on:
@@ -390,7 +393,7 @@ class SsoBeheerService:
         try:
             async with self._authentik() as client:
                 live = await read_state(client)
-                app, steps, actions = await plan_change(client, live, slug, change)
+                app, steps, actions = await plan_change(client, live, slug, change, icon_for)
                 if apply and actions:
                     await apply_change(client, app, actions)
         except AuthentikError as exc:
@@ -404,6 +407,46 @@ class SsoBeheerService:
             )
             await self.db.commit()
         return {"slug": slug, "steps": steps, "applied": apply and bool(actions)}
+
+    async def icons(self, p: Principal, *, apply: bool, icon_for: IconFor) -> dict[str, Any]:
+        """Backlog 268: de apps in Authentik zonder pictogram waarvoor VaultX er een kent; ``apply`` zet ze.
+        Een pictogram dat al in Authentik staat, blijft altijd staan."""
+        self._admin(p)
+        if not self.authentik_on:
+            raise InvalidOperationError("Authentik is niet ingesteld (Integraties) of de plugin staat uit")
+        found: list[dict[str, Any]] = []
+        failed: list[str] = []
+        bare: list[LiveApp] = []
+        try:
+            async with self._authentik() as client:
+                bare = [a for a in await read_state(client) if a.icon_known and not a.has_icon]
+                urls = await asyncio.gather(*(vaultx_icon(a, icon_for) for a in bare))
+                for app, url in zip(bare, urls, strict=True):
+                    if url is None:
+                        continue
+                    if apply:
+                        try:
+                            await client.set_application_icon(app.slug, url)
+                        except AuthentikError as exc:
+                            failed.append(f"{app.name}: {exc.message}")
+                            continue
+                    found.append({"slug": app.slug, "name": app.name, "icon_url": url})
+        except AuthentikError as exc:
+            raise InvalidOperationError(exc.message) from exc
+        if apply and found:
+            await self.audit.record(
+                "sso_beheer.authentik_icons",
+                p.actor,
+                target_type="authentik_application",
+                details={"slugs": [a["slug"] for a in found], "mislukt": len(failed)},
+            )
+            await self.db.commit()
+        return {
+            "apps": found,
+            "without_icon": len(bare),
+            "applied": apply and bool(found),
+            "errors": failed,
+        }
 
     # ------------------------------------------------------------ instellen
 

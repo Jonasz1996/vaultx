@@ -987,6 +987,8 @@ textarea.mono { width: 100%; box-sizing: border-box; }
 /* Beveiligingsmeldingen bovenaan Mijn kluis (backlog 44) */
 .vault-notices .vault-notices-title { font-size: 1rem; margin: 0; }
 .vault-notices .plain-list { margin: 8px 0 0; }
+/* Backlog 268: pictogram van een app in Authentik, naast haar slug op SSO. */
+.sso-app-icon { vertical-align: -3px; margin-right: 4px; border-radius: 3px; }
 .vault-notices li + li { margin-top: 6px; }
 
 /* Bulkacties in de webkluis (backlog 45) */

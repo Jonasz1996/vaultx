@@ -43,6 +43,22 @@ URI's (OIDC), de external host (forward-auth) en de groepen. Eerst *Voorbeeld* (
 laatste redirect URI (dan werkt de login niet meer). Elke wijziging staat in de audit
 (`sso_beheer.authentik`).
 
+**Pictogrammen** (backlog 268): VaultX kent het pictogram van je eigen apps al (hetzelfde als naast je
+kluisitems, `/icons/<domein>/icon.png`, opgehaald bij de app zelf via het adres waar NPM naartoe
+doorstuurt). **Pictogrammen uit VaultX…** bovenaan toont de apps in Authentik zonder pictogram waarvoor
+VaultX er een kent, en zet ze met **Zetten in Authentik**; per app kan het ook bij *Instellen* (*Pictogram
+van VaultX zetten*). Een app die VaultX zelf in Authentik aanmaakt (*Beschermen met Authentik*,
+automatisch inloggen), krijgt het meteen. Regels:
+
+- een pictogram dat al in Authentik staat, blijft altijd staan; een app die het token van VaultX niet in
+  de applicatielijst ziet, raakt VaultX ook niet aan;
+- Authentik toont het pictogram vanaf het adres van VaultX (`VAULTX_PUBLIC_URL`), dus enkel als dat een
+  https-adres is, en enkel als VaultX echt een pictogram vond (anders houdt Authentik zijn letter);
+- Authentik 2025.12 en nieuwer bewaart het adres in `meta_icon`; oudere versies krijgen het via
+  `set_icon_url`. VaultX kiest zelf. Het token heeft het recht nodig om applicaties te wijzigen (dat
+  heeft het al voor *Aanpassen in Authentik*);
+- in de audit: `sso_beheer.authentik_icons` (welke apps) of `sso_beheer.authentik` (per app).
+
 **SSO-plugins herkennen**: een OIDC-provider met de redirect URI van een SSO-plugin (bv.
 `/authentik-sso/callback.php` van de OPNsense-knop) betekent dat die plugin op dat toestel staat. Het
 overzicht en de tab *SSO-plugins* tonen zulke toestellen die nog niet in de lijst staan; *Registreren*

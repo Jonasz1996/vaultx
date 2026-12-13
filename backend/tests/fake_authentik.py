@@ -78,6 +78,9 @@ class FakeAuthentik:
         self.list_hidden: set[str] = set()
         self._next_pk = 1
         self.requests: list[httpx.Request] = []
+        # Backlog 268: Authentik voor 2025.12 negeert meta_icon bij PATCH en kent set_icon_url; 2025.12+
+        # bewaart meta_icon als tekst en heeft set_icon_url niet meer.
+        self.old_icon_api = False
         # "METHODE /pad-prefix" -> (status, body): die request faalt.
         self.fail: dict[str, tuple[int, Any]] = {}
         self.down = False
@@ -391,8 +394,20 @@ class FakeAuthentik:
             app = self.applications.get(mx.group(1))
             if app is None:
                 return httpx.Response(404, json={"detail": "No Application matches the given query."})
-            app.update(self._json(request))
+            body = self._json(request)
+            if self.old_icon_api:
+                body.pop("meta_icon", None)  # alleen-lezen vóór 2025.12
+            elif isinstance(body.get("meta_icon"), str):
+                icon = body["meta_icon"]
+                body["meta_icon_url"] = icon if "://" in icon else f"/files/{icon}"
+            app.update(body)
             return httpx.Response(200, json=app)
+        if (mx := re.fullmatch(r"/core/applications/([^/]+)/set_icon_url/", path)) and m == "POST":
+            app = self.applications.get(mx.group(1))
+            if app is None or not self.old_icon_api:
+                return httpx.Response(404, json={"detail": "Not found."})
+            app["meta_icon"] = self._json(request)["url"]
+            return httpx.Response(200)
         if (mx := re.fullmatch(r"/policies/bindings/([^/]+)/", path)) and m == "DELETE":
             before = len(self.bindings)
             self.bindings = [b for b in self.bindings if b["pk"] != mx.group(1)]

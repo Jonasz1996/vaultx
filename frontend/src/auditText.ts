@@ -655,6 +655,11 @@ const ACTIONS: Record<string, Phrase> = {
   "sso_migration.breakglass": "Break-glass-item maken",
   "sso_migration.breakglass_tested": "Break-glass-login testen",
   "sso_beheer.authentik": "Authentik instellen vanuit SSO-beheer",
+  "sso_beheer.authentik_icons": (d) =>
+    sum(
+      "Pictogrammen van VaultX in Authentik zetten",
+      Array.isArray(d.slugs) ? `${d.slugs.length} ${d.slugs.length === 1 ? "app" : "apps"}` : "",
+    ),
   "sso_beheer.app": "App koppelen in SSO-beheer",
   "sso_beheer.autofill": "Kluisitem koppelen in SSO-beheer",
   "sso_plugin.install": (d) => sum("SSO-plugin uitrollen", str(d.plugin), str(d.version), str(d.host)),
