@@ -66,3 +66,47 @@ async def test_notices_need_a_vault(make_client):
     c = await make_client()
     await c.login("zonderkluis")
     assert (await c.get(NOTICES)).status_code == 404
+
+
+async def test_notice_and_ntfy_for_a_new_unlock_passkey(admin, make_client, ntfy_box):
+    """Backlog 265: een passkey om te ontgrendelen opent de kluis zonder master password. Bovenaan Mijn
+    kluis met naam en adres; via ntfy enkel wat er gebeurde, niet wie of de naam van de passkey."""
+    from tests.soft_webauthn import SoftKey
+    from tests.test_link_archive import _plugins
+    from tests.test_passkey_unlock import BASE, add_passkey
+    from tests.test_vault import enroll
+
+    await _plugins(admin, kluis_passkey=True)
+    c = await make_client()
+    account = await enroll(c, "jonas")
+    # Een fout master password bij het koppelen is geen gekoppelde passkey.
+    r = await c.post_json(
+        f"{BASE}/options", {"master_password_hash": "d3Jvbmd3cm9uZ3dyb25nd3Jvbmd3cm9uZ3dyb25nIQ=="}
+    )
+    assert r.status_code == 422
+    assert await _kinds(c) == []
+
+    added = await add_passkey(c, account, SoftKey(uv=True), name="iPhone van Jonas")
+    [n] = (await c.get(NOTICES)).json()["notices"]
+    assert n["kind"] == "passkey" and n["level"] == "warn"
+    assert n["title"] == "Passkey om te ontgrendelen gekoppeld: iPhone van Jonas"
+    assert "zonder master password" in n["detail"] and "Ontgrendelen met een passkey" in n["detail"]
+
+    await ntfy_box.drain()
+    [msg] = [m for m in ntfy_box.sent if m["title"].startswith("Passkey")]
+    assert msg["title"] == "Passkey om een kluis te ontgrendelen gekoppeld" and msg["priority"] == 3
+    assert msg["click"] == "http://testserver/vault/settings"
+    assert msg["sequence_id"] == "vaultx-passkey-ontgrendelen" and "melding" in msg["tags"]
+    assert "iPhone" not in msg["message"] and "jonas" not in msg["message"].lower()
+
+    # Weer verwijderd: de melding blijft, maar zegt dat het in orde is.
+    assert (await c.delete_(f"{BASE}/{added['id']}")).status_code == 204
+    [n] = (await c.get(NOTICES)).json()["notices"]
+    assert n["level"] == "info" and n["detail"].endswith("Intussen weer verwijderd.")
+
+    assert (await c.post(f"{NOTICES}/dismiss", headers={"x-vaultx-csrf": "1"})).status_code == 204
+    assert await _kinds(c) == []
+    other = await make_client()
+    await enroll(other, "carol")
+    await add_passkey(c, account, SoftKey(uv=True), name="Laptop")
+    assert await _kinds(c) == ["passkey"] and await _kinds(other) == []
