@@ -183,8 +183,9 @@ zekerheid nog eens uit. Meldingen blijven 72 uur in de cache van ntfy. Zie
   gebruikers, catalogus, herstellink) en het domein in `/icons/<domein>/icon.png` (vanaf backlog 231).
 - Fouten en waarschuwingen staan erbij met de request-ID (`X-Request-ID`). VaultX logt daarin ids,
   aantallen en hosts, geen e-mailadressen, wachtwoorden of tokens. Bij een databasefout laat het de
-  waarden van de query weg (vanaf #348); de foutmelding van PostgreSQL zelf kan bij een conflict nog
-  één waarde noemen, zoals een e-mailadres dat al bestaat.
+  waarden van de query weg (vanaf #348), en ook de waarde die PostgreSQL zelf in zijn melding zet: bij
+  een conflict (`Key (email)=(***) already exists`), een verwijzing die niet bestaat, een rij die een
+  regel breekt of invoer van het verkeerde type (vanaf backlog 232). Tabel, kolom en regel blijven.
 - De nginx op de nodes en NPM loggen elk verzoek ook (IP-adres, pad met query, browser), zonder iets
   te maskeren. Die codes zijn eenmalig en kort geldig, maar hoe lang zo'n log blijft staan, regel je
   daar.
