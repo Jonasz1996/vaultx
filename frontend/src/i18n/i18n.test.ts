@@ -46,7 +46,7 @@ describe("i18n", () => {
     expect(translate("nl", "about.coffee.text")).toMatch(/patches, nieuwe functies en nieuwe projecten/);
   });
 
-  it("loads only English up front; another language loads when chosen", async () => {
+  it("loads a language when chosen", async () => {
     expect(Object.keys(LOCALES).length).toBeGreaterThan(1); // na loadAll
     await loadLocale("xx"); // onbekend: niets, geen fout
     expect(LOCALES.xx).toBeUndefined();

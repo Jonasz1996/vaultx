@@ -13,17 +13,18 @@ import { useSyncExternalStore } from "react";
 export type Messages = { [key: string]: string | Messages };
 export type Vars = Record<string, string | number>;
 
-// Engels zit in de eerste download (bron en terugval); elke andere taal is een eigen bestand dat pas
-// laadt als iemand die taal kiest (loadLocale), zodat een extra taal de eerste download niet groter
-// maakt. De naam in de keuzelijst komt van de browser zelf (Intl.DisplayNames), anders _name.
-import en from "./locales/en.json";
+// Geen enkele taal zit in de eerste download: elke taal is een eigen bestand dat laadt als het nodig
+// is (loadLocale). main.tsx wacht vóór de eerste render op de gekozen taal; Engels (de terugval)
+// laadt daarna op de achtergrond. Zo maken nieuwe teksten of talen de eerste download niet groter;
+// `npm run budget` bewaakt de grootte van elk taalbestand apart. De naam in de keuzelijst komt van
+// de browser zelf (Intl.DisplayNames), anders _name.
 
 const loaders = import.meta.glob<Messages>("./locales/*.json", { import: "default" });
 const codeOf = (path: string) => path.replace(/^.*\/(.+)\.json$/, "$1");
 
 export const SOURCE = "en";
-/** De talen die al geladen zijn (Engels altijd). */
-export const LOCALES: Record<string, Messages> = { [SOURCE]: en as Messages };
+/** De talen die al geladen zijn. */
+export const LOCALES: Record<string, Messages> = {};
 const NAMES: Record<string, string> = Object.fromEntries(
   Object.keys(loaders).map((path) => [codeOf(path), nameOf(codeOf(path))]),
 );
@@ -112,8 +113,13 @@ function apply(code: string): void {
 /** Voor de eerste render: laad de taal die deze browser laatst koos (main.tsx wacht hierop). */
 export async function ready(): Promise<void> {
   await loadLocale(current);
-  if (!LOCALES[current]) current = SOURCE;
+  if (!LOCALES[current]) {
+    current = SOURCE;
+    await loadLocale(SOURCE);
+  }
   if (typeof document !== "undefined") document.documentElement.lang = current;
+  // De terugval voor een sleutel die (nog) ontbreekt; hoeft niet op de eerste render te wachten.
+  if (current !== SOURCE) void loadLocale(SOURCE).then(() => listeners.forEach((l) => l()));
 }
 
 /** Kies de taal: de keuze van de gebruiker (onthouden in deze browser), anders de standaard. */
