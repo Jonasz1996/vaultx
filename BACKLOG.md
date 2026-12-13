@@ -51,9 +51,9 @@ het klembord zet (elke plak in een pagina zet het volgende klaar; daarna, of na 
 262. [x] **Links: bewaren met de officiële Linkwarden-extensie** (#408, Linkwarden): VaultX spreekt het deel van de
      Linkwarden-API dat de browserextensie gebruikt (onder `/api/linkwarden`), met een eigen sleutel (`vxl_…`). Plugin
      `links-linkwarden`, standaard uit. De gsm-app van Linkwarden gebruikt veel meer van de API: apart item als het nodig is.
-263. [ ] **Notities: een notitie publiceren** (zoals Obsidian Publish): een notitie als alleen-lezen pagina via een geheime
-     link; je browser zet de leesbare versie op de server (de rest blijft versleuteld), met *Bijwerken* en *Niet meer
-     publiceren*. Nieuwe plugin, standaard uit.
+263. [x] (#409) **Notities: een notitie publiceren** (zoals Obsidian Publish): een notitie als alleen-lezen pagina via een
+     geheime link; je browser zet de leesbare versie op de server (de rest blijft versleuteld), met *Bijwerken*, *Nieuwe
+     link* en *Niet meer publiceren*. Nieuwe plugin `notities-publiceren`, standaard uit.
 264. [ ] **Kluis: ontgrendelen met een passkey** (Bitwarden *Log in with passkey*): een passkey met PRF (beveiligingssleutel,
      Android, iPhone, Windows Hello waar het kan) ontgrendelt de kluis zonder hoofdwachtwoord. Het hoofdwachtwoord blijft
      werken.

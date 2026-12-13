@@ -24,7 +24,7 @@ async def test_all_plugins_on_by_default_and_overview_for_admin(admin):
     # nieuwe manier van aanmelden opent (bitwarden-sso: de Bitwarden-apps via Authentik, 177;
     # inloggen-met-apparaat, 194; uitnodigen: iemand schrijft zich zelf in via Authentik, 261;
     # links-linkwarden: met een sleutel in Links schrijven, 262) of iets zonder login toont (links-delen:
-    # een collectie via een geheime link, 226).
+    # een collectie via een geheime link, 226; notities-publiceren: een notitie via een geheime link, 263).
     off = {
         "push",
         "bitwarden-sso",
@@ -34,6 +34,7 @@ async def test_all_plugins_on_by_default_and_overview_for_admin(admin):
         "links-controle",
         "links-delen",
         "links-linkwarden",
+        "notities-publiceren",
         "tweestap-mogelijk",
         "inloggen-met-apparaat",
         "uitnodigen",

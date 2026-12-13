@@ -69,6 +69,9 @@ import type { UserKey } from "../vault/crypto";
 const KanbanBoard = lazy(() => import("../notes/Kanban"));
 // De velden voor eigenschappen (plugin eigenschappen, backlog 250) met hun YAML-code laden apart.
 const PropertiesEditor = lazy(() => import("../notes/PropertiesEditor"));
+// Publiceren (plugin notities-publiceren, backlog 263) laadt pas als je het opent.
+const PublishDialog = lazy(() => import("../notes/PublishDialog"));
+const PublishedList = lazy(() => import("../notes/PublishDialog").then((m) => ({ default: m.PublishedList })));
 
 type Mode = "edit" | "split" | "read";
 type View = "note" | "graph" | "trash" | "tasks";
@@ -227,6 +230,9 @@ function Workspace({ userKey }: { userKey: UserKey }) {
   const excalidrawOn = usePluginOn("excalidraw");
   const dailyOn = usePluginOn("dagnotitie");
   const propsOn = usePluginOn("eigenschappen");
+  const publishOn = usePluginOn("notities-publiceren");
+  const [publishing, setPublishing] = useState(false);
+  const [publishedList, setPublishedList] = useState(false);
   const [dailyDialog, setDailyDialog] = useState(false);
   const [calendar, setCalendarState] = useState(storedCalendar);
   const moreButton = useRef<HTMLButtonElement>(null);
@@ -831,6 +837,14 @@ function Workspace({ userKey }: { userKey: UserKey }) {
     () => (draft && !isCanvas(draft) && !showBoard ? renderNote(draft.body, selfCtx) : null),
     [draft, selfCtx, showBoard],
   );
+  // Wat Publiceren op de pagina zet: de weergave zoals in Lezen (ook als je het bord van een Kanban-notitie ziet).
+  const publishHtml = useMemo(
+    () =>
+      publishing && draft && !isCanvas(draft)
+        ? (rendered?.html ?? renderNote(draft.body, selfCtx).html)
+        : null,
+    [publishing, draft, rendered, selfCtx],
+  );
 
   /** Van het bord naar de Markdown, met de cursor op een kaart. */
   const showLine = (line: number) => {
@@ -1000,7 +1014,23 @@ function Workspace({ userKey }: { userKey: UserKey }) {
                     Dagnotitie instellen…
                   </button>
                 )}
+                {publishOn && (
+                  <button className="menu-item" onClick={() => (setMenu(false), setPublishedList(true))}>
+                    Gepubliceerde notities…
+                  </button>
+                )}
               </div>
+            )}
+            {publishOn && publishedList && (
+              <Suspense fallback={null}>
+                <PublishedList
+                  onClose={() => setPublishedList(false)}
+                  onOpen={(id) => {
+                    setPublishedList(false);
+                    openNote(id);
+                  }}
+                />
+              </Suspense>
             )}
             <ObsidianDialog open={obsidian} onClose={() => setObsidian(false)} />
             {dailyOn && (
@@ -1167,6 +1197,11 @@ function Workspace({ userKey }: { userKey: UserKey }) {
                   <button className="btn btn-ghost" onClick={() => (void flush(), setHistory(true))}>
                     Geschiedenis
                   </button>
+                  {publishOn && !isCanvas(draft) && (
+                    <button className="btn btn-ghost" onClick={() => (void flush(), setPublishing(true))}>
+                      Publiceren
+                    </button>
+                  )}
                   <button className="btn btn-ghost btn-danger-text" onClick={trashCurrent}>
                     Verwijderen
                   </button>
@@ -1310,6 +1345,17 @@ function Workspace({ userKey }: { userKey: UserKey }) {
               )}
             </div>
             </>)}
+            {publishOn && publishing && (
+              <Suspense fallback={null}>
+                <PublishDialog
+                  key={current.id}
+                  noteId={current.id}
+                  noteTitle={draft.title}
+                  html={publishHtml}
+                  onClose={() => setPublishing(false)}
+                />
+              </Suspense>
+            )}
             <HistoryModal
               open={history}
               note={current}

@@ -23,6 +23,7 @@ overneemt, staat in [runbook-server-overgenomen.md](runbook-server-overgenomen.m
 | Sends | end-to-end; de sleutel staat enkel in het `#`-deel van de link | soort, grootte, datums, hoe vaak geopend, of er een wachtwoord op staat |
 | Noodtoegang | je user key, versleuteld met de publieke sleutel van de vertrouwde persoon | wie wie vertrouwt, de wachttijd, aanvragen |
 | Notities (ook Kanban, Excalidraw, bijlagen en versies) | end-to-end: titel, map, tekst, vastgepind, bestandsnamen | aantal, grootte, datums |
+| **Gepubliceerde notities** (plugin `notities-publiceren`, standaard uit) | **leesbaar**: de pagina die je browser ervan maakte | titel en tekst van die pagina, hoe vaak geopend |
 | Configs-kluis | end-to-end: pad, taal en inhoud samen | aantal, grootte, datums |
 | VaultX-profiel (bladwijzers en instellingen van de Invuller) | end-to-end | welk onderdeel, wanneer, welk toestel |
 | Ontgrendelen met Authentik (Invuller) | je user key, versleuteld met een sleutel die enkel in de extensie staat | welk toestel |
@@ -88,6 +89,10 @@ domeinen waarvan de apps een **pictogram** vragen (`/icons/<domein>/icon.png`, z
   notities (of bijlagen). VaultX Sync voor Obsidian versleutelt op dezelfde manier. Leesbaar:
   revisie, datums en grootte, en 90 dagen lang het id en tijdstip van een definitief verwijderde
   notitie (zodat VaultX Sync die op je andere toestellen ook weghaalt).
+  Een notitie die je publiceert (plugin `notities-publiceren`, standaard uit), staat daarnaast als
+  leesbare pagina op de server: titel, tekst en afbeeldingen zoals je browser ze klaarmaakte, zonder
+  bijlagen, geheimen, eigenschappen of links naar andere notities. Van de link bewaart VaultX enkel een
+  hash. Zie [notes.md](notes.md#publiceren).
 - **Configs-kluis**: pad, taal en inhoud samen in één EncString, met het id van het bestand erin (de
   server kan twee bestanden dus niet ongemerkt omwisselen). Paden komen nooit in de adresbalk. Zie
   [configs-kluis.md](configs-kluis.md#wat-de-server-ziet).

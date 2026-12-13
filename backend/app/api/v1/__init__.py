@@ -42,6 +42,7 @@ from app.api.v1 import (
     me,
     media_sync,
     network_change,
+    note_publish,
     notes,
     npm,
     npm_maintenance,
@@ -79,7 +80,14 @@ api_router.include_router(vault.router)
 api_router.include_router(vault_orgs.router, dependencies=[Depends(_plugins.require("gedeelde-kluizen"))])
 api_router.include_router(device_unlock.router, dependencies=[Depends(_plugins.require("invuller"))])
 api_router.include_router(fill_insights.router, dependencies=[Depends(_plugins.require("invuller"))])
-# Voor notes.router: /me/notes/key-rotation/... mag niet bij /me/notes/{note_id} terechtkomen.
+# Voor notes.router: /me/notes/key-rotation/... en /me/notes/publications/... mogen niet bij
+# /me/notes/{note_id} terechtkomen.
+api_router.include_router(
+    note_publish.router, dependencies=[Depends(_plugins.require("notities-publiceren"))]
+)
+api_router.include_router(
+    note_publish.public_router, dependencies=[Depends(_plugins.require("notities-publiceren"))]
+)
 api_router.include_router(
     key_rotation.upload_router, dependencies=[Depends(_plugins.require("sleutelrotatie"))]
 )

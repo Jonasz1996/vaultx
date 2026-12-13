@@ -863,6 +863,18 @@ details.callout summary { color: inherit; }
 .shared-page .link-dot { width: 12px; height: 12px; }
 .shared-row { grid-template-columns: minmax(0, 1fr); }
 .shared-page .chip { font-size: 12px; line-height: 20px; }
+/* Notities publiceren (backlog 263): de publieke pagina en de dialoog. */
+.published-page article { display: flex; flex-direction: column; gap: 4px; }
+.published-page .preview-title { margin-bottom: 0; overflow-wrap: anywhere; }
+.published-page .md img { max-width: 100%; height: auto; }
+/* Links naar andere notities zijn op de pagina gewone tekst: niet blauw, niet aanklikbaar. */
+.published-page .md span.wikilink, .publish-preview span.wikilink { color: inherit; text-decoration: none; cursor: auto; }
+.published-foot { margin-top: 24px; border-top: 1px solid var(--border); padding-top: 10px; }
+.secret-omitted { background: var(--surface-2); border-radius: 4px; padding: 0 4px; color: var(--muted); font-size: 0.9em; }
+.task-box { margin-right: 4px; }
+.publish-notes { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 2px; }
+.publish-notes .warn { color: var(--warn-fg); }
+.publish-preview { border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; max-height: 50vh; overflow: auto; }
 .shared-sub { font-size: 15px; margin: 8px 0 6px; overflow-wrap: anywhere; }
 .shared-foot { margin-top: 12px; }
 .share-form { display: flex; flex-direction: column; gap: 10px; margin: 6px 0; }

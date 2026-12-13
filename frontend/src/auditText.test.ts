@@ -284,3 +284,21 @@ describe("describeAudit Linkwarden-extensie", () => {
     );
   });
 });
+
+describe("describeAudit notities publiceren", () => {
+  it("zegt hoe lang en hoe groot, nooit de titel", () => {
+    expect(describeAudit(entry("vault.note.publish", { dagen: 7, grootte: 2048 }))).toBe(
+      "Notitie publiceren via een geheime link: 7 dagen geldig, 2 kB",
+    );
+    expect(describeAudit(entry("vault.note.publish.update", { dagen: 1, grootte: 100 }))).toBe(
+      "Gepubliceerde notitie bijwerken: 1 dag geldig, 100 B",
+    );
+    expect(describeAudit(entry("vault.note.publish.link"))).toBe("Nieuwe link voor een gepubliceerde notitie");
+    expect(describeAudit(entry("vault.note.unpublish", { geopend: 3, verlopen: false }))).toBe(
+      "Notitie niet meer publiceren: 3 keer geopend",
+    );
+    expect(describeAudit(entry("vault.note.unpublish", { geopend: 1, verlopen: true }))).toBe(
+      "Verlopen publicatie van een notitie verwijderen: 1 keer geopend",
+    );
+  });
+});

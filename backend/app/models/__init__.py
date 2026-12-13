@@ -41,7 +41,13 @@ from app.models.links import (
 )
 from app.models.membership import Membership, MembershipSource, OrgRole, TeamRole
 from app.models.node import VaultxNode
-from app.models.notes import VaultNote, VaultNoteFile, VaultNoteTombstone, VaultNoteVersion
+from app.models.notes import (
+    VaultNote,
+    VaultNoteFile,
+    VaultNotePublication,
+    VaultNoteTombstone,
+    VaultNoteVersion,
+)
 from app.models.ntfy import NtfyOutbox, NtfyState
 from app.models.organization import Organization, Team
 from app.models.plugin import PluginState
@@ -167,6 +173,7 @@ __all__ = [
     "WebAuthnCredential",
     "VaultNote",
     "VaultNoteFile",
+    "VaultNotePublication",
     "VaultNoteTombstone",
     "VaultNoteVersion",
     "link_tag_map",

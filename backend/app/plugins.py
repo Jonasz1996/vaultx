@@ -405,6 +405,19 @@ PLUGINS: tuple[Plugin, ...] = (
         requires=("notities",),
     ),
     Plugin(
+        "notities-publiceren",
+        "Notities publiceren",
+        "Een notitie als alleen-lezen pagina via een geheime link, zoals Obsidian Publish: je browser zet de "
+        "leesbare versie (titel, tekst en afbeeldingen) op de server, de notitie zelf blijft versleuteld. "
+        "Links naar andere notities, bijlagen, eigenschappen en ||geheime|| stukken komen niet op de pagina. "
+        "Bijwerken houdt dezelfde link; elke link verloopt (na een dag tot een jaar), kan je intrekken en "
+        "komt in de auditlog; VaultX bewaart enkel een hash, dus je ziet de link één keer. Zoekmachines "
+        "indexeren de pagina niet. Standaard uit: aan = iedereen met zo'n link leest die notitie.",
+        "kennis",
+        requires=("notities",),
+        default_enabled=False,
+    ),
+    Plugin(
         "dagnotitie",
         "Dagnotitie",
         "Zoals Daily notes in Obsidian: Vandaag in Notities opent de notitie van vandaag of maakt ze met een "

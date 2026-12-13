@@ -1380,3 +1380,29 @@ export interface BrowserExtensionsOut {
   firefox_id: string;
   firefox_signed: SignedXpi | null;
 }
+
+// Notities publiceren (backlog 263, plugin notities-publiceren): de link zie je enkel in NotePublicationCreated.
+export interface NotePublication {
+  id: string;
+  note_id: string;
+  title: string;
+  size: number;
+  created_at: string;
+  updated_at: string;
+  expires_at: string;
+  expired: boolean;
+  open_count: number;
+  last_opened_at: string | null;
+}
+
+export interface NotePublicationCreated {
+  publication: NotePublication;
+  url: string;
+}
+
+export interface PublishedNotePage {
+  title: string;
+  html: string;
+  updated_at: string;
+  expires_at: string;
+}
