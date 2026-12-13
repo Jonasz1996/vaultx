@@ -7,9 +7,11 @@ import { Link, useParams, useSearchParams } from "react-router";
 import { api } from "../api/client";
 import { canManageOrg, useMe } from "../api/hooks";
 import type { NpmConnection, ProbeResult } from "../api/types";
+import { MAINTENANCE_BLOCK, MaintenanceBadge, MaintenanceDialog } from "../components/npmMaintenance";
 import { ChangeStatusBadge } from "../components/npmProtection";
 import { Badge, Card, Empty, ErrorBox, Loading, Modal, PageHeader } from "../components/ui";
 import { formatDate, relative } from "../format";
+import { useT } from "../i18n";
 import { HardeningCard } from "./npmHardening";
 import { type HardeningInfo, candidates } from "./npmHardeningModel";
 
@@ -148,6 +150,7 @@ export function NpmManagePage() {
   const mbase = `${base}/manage`;
   const manage = canManageOrg(me, orgId);
   const [editor, setEditor] = useState<EditorState | null>(null);
+  const [maintain, setMaintain] = useState<Row | null>(null);
 
   const conn = useQuery({ queryKey: ["npm-conn", connId], queryFn: () => api.get<NpmConnection>(base) });
   const overview = useQuery({
@@ -275,7 +278,7 @@ export function NpmManagePage() {
             )
           }
         >
-          <KindTable kind={tab} ov={ov} write={write} open={open} />
+          <KindTable kind={tab} ov={ov} write={write} open={open} maintain={setMaintain} />
         </Card>
       )}
       {editor && ov && (
@@ -284,6 +287,15 @@ export function NpmManagePage() {
           state={editor}
           ov={ov}
           onClose={() => setEditor(null)}
+          onDone={refresh}
+        />
+      )}
+      {maintain && (
+        <MaintenanceDialog
+          base={base}
+          npmId={maintain.id}
+          label={maintain.label}
+          onClose={() => setMaintain(null)}
           onDone={refresh}
         />
       )}
@@ -324,11 +336,15 @@ function StatusBadges({ r }: { r: Row }) {
       )}
       {r.vaultx_published && <Badge tone="info">gepubliceerd door VaultX</Badge>}
       {r.vaultx_protected && <Badge tone="info">Authentik door VaultX</Badge>}
-      {(r.managed_blocks ?? []).map((b) => (
-        <Badge key={b} tone="info" title="Beheerd blok in Advanced; VaultX laat het ongemoeid">
-          vaultx:{b}
-        </Badge>
-      ))}
+      {(r.managed_blocks ?? []).map((b) =>
+        b === MAINTENANCE_BLOCK ? (
+          <MaintenanceBadge key={b} />
+        ) : (
+          <Badge key={b} tone="info" title="Beheerd blok in Advanced; VaultX laat het ongemoeid">
+            vaultx:{b}
+          </Badge>
+        ),
+      )}
     </>
   );
 }
@@ -353,12 +369,15 @@ function RowActions({
   r,
   write,
   open,
+  maintain,
 }: {
   kind: Kind;
   r: Row;
   write: boolean;
   open: (s: EditorState) => void;
+  maintain?: (r: Row) => void;
 }) {
+  const t = useT();
   if (!write) return null;
   const toggles = kind !== "access_list" && kind !== "certificate";
   return (
@@ -366,6 +385,11 @@ function RowActions({
       {kind !== "certificate" && (
         <button className="btn btn-ghost small" onClick={() => open({ kind, action: "update", row: r, initial: r })}>
           Bewerken
+        </button>
+      )}
+      {kind === "proxy_host" && maintain && (
+        <button className="btn btn-ghost small" onClick={() => maintain(r)}>
+          {t("npm.maintenance.action")}
         </button>
       )}
       {kind === "certificate" && r.provider === "letsencrypt" && (
@@ -413,15 +437,17 @@ function KindTable({
   ov,
   write,
   open,
+  maintain,
 }: {
   kind: Kind;
   ov: Overview;
   write: boolean;
   open: (s: EditorState) => void;
+  maintain?: (r: Row) => void;
 }) {
   const rows = ov[kind];
   if (!rows.length) return <Empty>Nog niets in NPM.</Empty>;
-  const actions = (r: Row) => <RowActions kind={kind} r={r} write={write} open={open} />;
+  const actions = (r: Row) => <RowActions kind={kind} r={r} write={write} open={open} maintain={maintain} />;
   let head: ReactNode;
   let body: (r: Row) => ReactNode;
   if (kind === "proxy_host") {

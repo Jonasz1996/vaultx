@@ -36,7 +36,8 @@ Dit is het eerste deel. Wat er nog komt staat onderaan.
 - **Selecteren**, zoals de bulkacties van Linkwarden: **Selecteren** bovenaan zet een vinkje voor
   elke link (Shift-klik vinkt een hele reeks aan) en een balk met **Verplaatsen** naar een collectie
   (of *Zonder collectie*), **Tag toevoegen** en **Tag weghalen** (meerdere tags met komma's),
-  **Vastpinnen**, **Losmaken** en **Verwijderen** (tweede klik bevestigt). *Alles selecteren* neemt
+  **Vastpinnen**, **Losmaken**, **Verwijderen** (tweede klik bevestigt) en met de plugin `links-leeslijst`
+  ook **Later lezen** en **Gelezen**. *Alles selecteren* neemt
   de links die geladen zijn; *Meer laden* onderaan voegt er toe. Het is alles of niets: is één link
   intussen weg, dan verandert er niets. De balk zegt hoeveel links echt veranderden (een link die al
   in die collectie stond of die tag al had, telt niet). Elke actie is één regel in de auditlog
@@ -45,8 +46,8 @@ Dit is het eerste deel. Wat er nog komt staat onderaan.
   zonder scripts of afbeeldingen van buitenaf), pdf en volledige pagina (in een nieuw
   tabblad). De volledige pagina komt met `Content-Security-Policy: sandbox` en laadt
   niets van buitenaf: scripts en formulieren erin doen niets.
-- **Export** van alle collecties en links als JSON (zonder archieven, met je markeringen). Die
-  export kan je ook weer importeren, bv. bij een andere gebruiker.
+- **Export** van alle collecties en links als JSON (zonder archieven, met je markeringen en je
+  leeslijst). Die export kan je ook weer importeren, bv. bij een andere gebruiker.
 
 Links zijn niet end-to-end versleuteld zoals de kluis en de notities: archiveren, zoeken
 in de tekst, RSS en geheime deellinks werken alleen als de server de URL en de tekst kan
@@ -231,6 +232,36 @@ webinterface). Aanmaken en intrekken staan in de auditlog (`links.share.create`,
 `links.share.revoke`) met de naam van de collectie, nooit de link. Hoogstens 100 deellinks per
 gebruiker (ook verlopen).
 
+## Collecties delen met mensen (plugin `links-samenwerken`)
+
+Zoals de gedeelde collecties van Linkwarden: deel een collectie met **gebruikers en teams van je
+organisaties**, zonder geheime link. Open een collectie en klik **Delen met mensen**. Zoek een gebruiker
+of een team, kies de rol en klik **Delen**:
+
+- **Bekijken**: ze zien de collectie en haar subcollecties (ook die er later bijkomen) in Links onder
+  **Gedeeld met mij**, met de links, hun tags, de beschrijving en de bewaarde kopieën (leesbare kopie,
+  screenshot, pdf, bestanden), met een zoekveld.
+- **Bewerken**: ook links toevoegen, wijzigen, verplaatsen naar een andere collectie van jou die ze mogen
+  bewerken, en verwijderen. Wat ze toevoegen, blijft van jou (de eigenaar), net als nieuwe tags.
+
+Wat van jou alleen is, zien ze niet: wat je vastpinde, je leeslijst, je markeringen en de tekst van de
+pagina's om in te zoeken. De collectie zelf beheer je enkel zelf (naam, subcollecties, verwijderen, met
+wie ze gedeeld is). Krijgt iemand dezelfde collectie via een team en rechtstreeks, dan telt de ruimste
+rol. Een team volgt Authentik: wie uit het team gaat, ziet de collectie vanaf de volgende aanmelding niet
+meer. Een subcollectie die je buiten de gedeelde collectie zet, is niet meer gedeeld.
+
+Wie je rechtstreeks toevoegde, kan de collectie zelf **verlaten** (een team kan enkel de eigenaar
+weghalen). Een collectie verwijderen haalt alle leden mee weg; een gedeactiveerd account deelt niets
+meer. Delen, een rol wijzigen, niet meer delen
+en verlaten staan in de auditlog (`links.collection.member_add`, `member_role`, `member_remove`,
+`member_leave`), met de naam van de collectie en wie; links toevoegen of verwijderen in een gedeelde
+collectie zoals gewoonlijk (`links.link.create`, `links.link.delete`) met `via` = `gedeeld`.
+
+De plugin staat **standaard aan**: er gaat niets naar buiten en wie een collectie ziet, is aangemeld en
+zit in een van je organisaties. Uit zetten kan onder *Instellingen > Plugins* > *Collecties delen met
+mensen in Links*; dan ziet niemand nog wat gedeeld werd, maar de leden blijven bewaard en zijn er terug
+als je de plugin weer aanzet.
+
 ## Kaarten (plugin `links-kaarten`)
 
 Bovenaan Links kies je **Lijst** of **Kaarten**, zoals in Linkwarden; je browser onthoudt de keuze. Een
@@ -314,11 +345,38 @@ adres, de collectie en de datum, en zet erbij wat de andere hebben:
 - hun **markeringen** (dezelfde tekst op dezelfde plaats maar één keer);
 - hun **leesbare kopieën en archieven**, voor elke soort die de link nog niet heeft (van de nieuwste
   dubbel eerst), met de tekst van de pagina voor het zoeken;
-- een titel of beschrijving als die van de link leeg is, en vastgepind als een van hen dat was.
+- een titel of beschrijving als die van de link leeg is, en vastgepind als een van hen dat was;
+- de leesstand (plugin `links-leeslijst`): wat je het laatst deed met een van hen.
 
 Daarna gaan de andere weg. Alles of niets. **Alles samenvoegen** doet dat voor de eerste 200 groepen
 met het voorstel; zijn er meer, dan zegt VaultX hoeveel er nog over zijn. In de auditlog:
 `links.merge` met de aantallen en enkel de host, nooit het adres.
+
+## Leeslijst (plugin `links-leeslijst`)
+
+Zoals Pocket en Wallabag: zet een link op **Later lezen** met de bladwijzer naast de link (of vink
+*Later lezen* aan bij *Link toevoegen*). **Leeslijst** in de zijbalk toont wat je zo bewaarde en nog niet
+las, wat je het laatst erop zette eerst, met het aantal ernaast; *Oudste eerst* draait dat om. Het vinkje
+naast de link zet hem op **Gelezen**: dan gaat hij van de leeslijst en staat hij onder *Gelezen* (de
+knop bovenaan de leeslijst), het laatst gelezen eerst.
+
+- Een link is ook **vanzelf gelezen** als je zijn leesbare kopie tot het einde leest: komt het einde van
+  de tekst in beeld nadat je scrolde, dan zegt het venster *Gelezen: je las tot het einde.* Past de hele
+  kopie meteen op het scherm, dan niet (openen is nog geen lezen): daarvoor is er *Markeren als gelezen*
+  onder de kopie. Opende je de kopie vanuit een markering, dan ook niet.
+- **Ongelezen** (het vinkje nog eens) zet een link terug op de leeslijst als hij erop stond. Een gelezen
+  link opnieuw op *Later lezen* zetten maakt hem weer ongelezen, bovenaan de leeslijst.
+- Ook een link die nooit op de leeslijst stond, kan je op *Gelezen* zetten.
+- **Selecteren** heeft dan ook *Later lezen* en *Gelezen*: zo zet je in één keer een hele reeks op de
+  leeslijst, of lees je ze in één keer "weg".
+- **Exporteren** neemt de leesstand mee (`read_later_at` en `read_at`) en importeren zet hem terug; een
+  link die hier al een leesstand heeft, houdt die. **Dubbels** samenvoegen houdt wat je het laatst deed
+  met een van hen.
+
+De plugin staat **standaard aan** (alles blijft in VaultX); uit zetten kan onder *Instellingen >
+Plugins* > *Leeslijst in Links*. Dan zie je geen leeslijst en geen knoppen meer, maar wat erop stond,
+blijft bewaard. Op of van de leeslijst zetten en lezen komen niet in de auditlog (lezen is geen beheer);
+een bulkactie wel, zoals de andere (`links.bulk`).
 
 ## Importeren
 
@@ -410,8 +468,8 @@ Zie `vaultx/fase-10/linkwarden-vergelijking.md` in het project:
    screenshot, pdf en volledige pagina vragen een headless Chromium. Zoeken in de tekst met het
    stukje tekst rond de treffer is er ook, en kaarten met de afbeelding van de pagina (plugin
    `links-kaarten`), en bestanden bewaren als link (plugin `links-bestanden`).
-3. Delen met andere VaultX-gebruikers en teams. Een publieke alleen-lezen pagina via een geheime
-   link is er (plugin `links-delen`).
+3. Delen met andere VaultX-gebruikers en teams is er (plugin `links-samenwerken`), en een publieke
+   alleen-lezen pagina via een geheime link (plugin `links-delen`).
 4. Markeringen in de leesbare versie zijn er (plugin `links-markeringen`), ook in *Exporteren*,
    importeren en de import uit de Linkwarden-database.
 
@@ -435,12 +493,16 @@ je deelde, zegt het venster dat. De browser opent daarvoor `/links/delen?title=�
 Alles onder `/api/v1/links` (sessie of Authentik-token, zoals de rest van de API):
 `GET/POST /collections`, `PATCH/DELETE /collections/{id}`, `GET /tags`,
 `PATCH/DELETE /tags/{id}`, `GET /` (zoeken: `q`, `collection_id`, `unsorted`, `tag`,
-`pinned`, `sort`, `limit`, `offset`; bij `q` geeft elke link die in de tekst gevonden werd `snippet`:
+`pinned`, `reading`, `sort`, `limit`, `offset`; bij `q` geeft elke link die in de tekst gevonden werd `snippet`:
 stukken `{text, hit}`, gewone tekst), `POST /`, `GET/PATCH/DELETE /{id}`,
 `GET /{id}/archives/{screenshot|pdf|readable|page|preview}` (`download=true`: als bestand), `POST
 /import`, `GET /export`, `GET /quick` (al je links compact voor de snelkiezer: titel, adres, tags,
 collectie, vastgepind, en `file` = `pdf` of `screenshot` voor een bestand), `POST /bulk` (`ids` tot 1000, `action` = `move`, `tag`, `untag`, `pin`,
-`unpin` of `delete`, met `collection_id` of `tags`; geeft `changed`), met de plugin `links-dubbels`:
+`unpin`, `delete`, of met de plugin `links-leeslijst` `later` en `read`, met `collection_id` of `tags`;
+geeft `changed`), met de plugin `links-leeslijst`: `GET /reading` (`later` = op de leeslijst, `read` =
+gelezen), `PUT /{id}/reading` (`later` en/of `read`, `true` of `false`; geeft de link) en `reading` =
+`later` of `read` bij `GET /` (Nieuwste eerst = het laatst erop gezet of gelezen); een link heeft dan
+`read_later_at` en `read_at`, en `POST /` neemt `read_later`. Met de plugin `links-dubbels`:
 `GET /duplicates` (groepen met `key`, `keep` = het voorstel en `links`; hoogstens 200, met
 `total_groups`, `total_links` en `truncated`), `POST /duplicates/merge` (`keep` en `remove`, tot 100
 links; anders dan hetzelfde adres = 422) en `POST /duplicates/merge-all` (geeft `remaining`), met de
@@ -459,7 +521,13 @@ binnen 30 seconden) en `broken=true` bij `GET /`; een kapotte link heeft `check_
 `collection_id`), `POST /shares` (`collection_id`, `label`, `days` = 1, 7, 30, 90 of 365,
 `include_subcollections`; geeft `share` en enkel dan `url`) en `DELETE /shares/{id}`; zonder login
 `POST /api/v1/gedeeld` met `{"token": …}` (404 = onbekend of ingetrokken, 410 = verlopen). Met de
-plugin `links-markeringen`: `GET /markeringen` (zoeken: `q`, `color` = `geel`, `groen`, `blauw` of
+plugin `links-samenwerken`: `GET /sharing` (per eigen collectie het aantal leden, en `shared_with_me`),
+`GET/POST /collections/{id}/members` (`user_id` of `team_id`, `role` = `view` of `edit`; 409 = al lid),
+`GET /collections/{id}/members/candidates` (`q`), `PATCH /collections/{id}/members/{member_id}` (`role`)
+en `DELETE /collections/{id}/members/{member_id}` (de eigenaar, of jezelf); voor wat met jou gedeeld is
+`GET /shared` (de collecties met `role`, `owner` en `member_id`), `GET/POST /shared/{collection_id}/links`
+(`q`, `limit`, `offset`; geeft ook je `role`), `PATCH/DELETE /shared/links/{id}` en
+`GET /shared/links/{id}/archives/{kind}`. Met de plugin `links-markeringen`: `GET /markeringen` (zoeken: `q`, `color` = `geel`, `groen`, `blauw` of
 `roze`, `limit`, `offset`; elke markering met `link_name`, `link_url` en `link_has_copy`),
 `GET/POST /markeringen/link/{id}` (`text`, `prefix`, `suffix`, `start`, `color`, `note`),
 `PATCH /markeringen/{id}` (`color`, `note`) en `DELETE /markeringen/{id}`; een link heeft dan

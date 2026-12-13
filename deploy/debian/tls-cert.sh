@@ -9,7 +9,8 @@
 # Een bestaand certificaat blijft staan: zet je zelf een ander in $TLS_DIR (vaultx.crt en
 # vaultx.key), dan raakt dit script het niet aan. Geldig 9999 dagen, met de hostnaam en alle
 # IP-adressen van de container als SAN. Daarna schrijft het de nginx-snippet die de site op
-# poort 443 laat luisteren; poort 80 (voor NPM) blijft ongewijzigd.
+# poort 443 laat luisteren; poort 80 (voor NPM) blijft werken, enkel een pagina van de webapp die
+# iemand rechtstreeks over http opent, gaat naar https (de snippet zet $vaultx_tls).
 set -euo pipefail
 
 TLS_DIR=${VAULTX_TLS_DIR:-/etc/vaultx/tls}
@@ -67,6 +68,9 @@ ssl_certificate_key $KEY;
 ssl_protocols TLSv1.2 TLSv1.3;
 ssl_session_cache shared:vaultx_tls:1m;
 ssl_session_timeout 1d;
+# Er is https op deze site: een pagina van de webapp die rechtstreeks over http opent, gaat naar
+# https (de maps \$vaultx_http_page en \$vaultx_to_https in nginx-vaultx.conf).
+set \$vaultx_tls 1;
 CONF
 mv -f "$SNIPPET.new" "$SNIPPET"
 

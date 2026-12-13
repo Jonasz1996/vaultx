@@ -4,7 +4,8 @@ Elke VAULTX_APP_CHECK_INTERVAL_MINUTES vraagt VaultX elke actieve proxy host op 
 bezoeker zonder sessie (zie npm_probe.py). Het oordeel:
 
 - `down`: geen antwoord (time-out, verbinding geweigerd);
-- `error`: een 5xx (nginx bereikt de app of de outpost niet);
+- `maintenance`: 503 met Retry-After, een onderhoudspagina (backlog 259): geen alarm;
+- `error`: een andere 5xx (nginx bereikt de app of de outpost niet);
 - `unprotected`: VaultX zette Authentik voor deze host, maar een bezoeker zonder sessie wordt niet
   naar Authentik doorgestuurd (de bescherming werkt niet);
 - `ok`: al de rest.
@@ -40,6 +41,7 @@ from app.services.principal import Actor
 
 log = logging.getLogger(__name__)
 ALERT_AFTER = 2  # mislukte controles op rij voor down/error op het dashboard komt
+OK_KINDS = {"ok", "maintenance"}  # geen alarm: een onderhoudspagina staat er met opzet
 
 
 async def vaultx_protected(db: AsyncSession, hosts: list[DiscoveredHost]) -> set:
@@ -97,6 +99,8 @@ def judge(result: ProbeResult, protected: bool) -> tuple[str, str]:
     """(soort, uitleg) voor één controle."""
     if result.error:
         return "down", f"niet bereikbaar ({result.error})"
+    if result.maintenance_page:
+        return "maintenance", f"onderhoudspagina (503, Retry-After {result.retry_after})"
     if result.server_error:
         return "error", f"geeft {result.status}: nginx bereikt de app of de Authentik-outpost niet"
     if protected and not result.authentik_redirect:
@@ -141,7 +145,7 @@ async def _check_one(host_id, cutoff: datetime, prober: Prober) -> bool:
         host.check_at = now
         host.check_kind = kind
         host.check_message = message[:2000]
-        host.check_ok = kind == "ok"
+        host.check_ok = kind in OK_KINDS
         if host.check_ok:
             host.check_failures = 0
             host.check_failing_since = None

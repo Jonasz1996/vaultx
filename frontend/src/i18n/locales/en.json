@@ -332,6 +332,95 @@
       "proxyTooLarge": "A proxy between your browser and VaultX refuses parts this large (HTTP 413). Allow at least 1 MB per request there.",
       "download": "Download",
       "urlOptional": "Address (optional; empty = just the file)"
+    },
+    "reading": {
+      "side": "Reading list",
+      "sideHint": "What you saved to read later and haven't read yet",
+      "title": "Reading list",
+      "readTitle": "Read",
+      "intro": "What you saved to read later and haven't read yet, most recently added first. Read the readable copy to the end and the link is marked as read.",
+      "readIntro": "What you've read, most recently read first. Mark as unread puts a link back on the reading list if it was on it.",
+      "tabs": "To read or read",
+      "tabLater": "To read",
+      "tabRead": "Read",
+      "later": "Read later",
+      "laterOn": "Remove from reading list",
+      "laterOff": "Add to reading list",
+      "read": "Read",
+      "readOn": "Mark as unread",
+      "readOff": "Mark as read",
+      "isLater": "On your reading list.",
+      "isRead": "Read.",
+      "autoRead": "Marked as read: you read to the end.",
+      "emptyLater": "Nothing left to read. Add a link to your reading list with the bookmark next to it.",
+      "emptyRead": "Nothing read yet.",
+      "bulkDone": {
+        "later": {
+          "one": "{count} link added to the reading list.",
+          "other": "{count} links added to the reading list."
+        },
+        "read": {
+          "one": "{count} link marked as read.",
+          "other": "{count} links marked as read."
+        }
+      }
+    },
+    "members": {
+      "side": "Shared with me",
+      "sideHint": "Collections others shared with you",
+      "from": "From {owner}",
+      "button": "Share with people",
+      "buttonCount": "Share with people ({count})",
+      "title": "Share {name} with people",
+      "intro": "Whoever you add sees this collection and its subcollections under Shared with me: the links, their tags and the saved copies. With Edit they can also add, change and delete links; everything stays yours. They don't see what you pinned, your reading list or your highlights. You share with users and teams of your organizations.",
+      "current": "Shared with",
+      "none": "Not shared with anyone yet.",
+      "add": "Add someone",
+      "search": "Search for a user or team",
+      "role": "Role",
+      "roleOf": "Role of {name}",
+      "view": "View",
+      "edit": "Edit",
+      "user": "user",
+      "team": "team",
+      "share": "Share",
+      "shareWith": "Share with {name}",
+      "addedView": "Shared with {name}: view.",
+      "addedEdit": "Shared with {name}: edit.",
+      "remove": "Stop sharing",
+      "removed": "No longer shared with {name}.",
+      "noCandidates": "No one found. You share with users and teams of your organizations who don't see the collection yet.",
+      "sharedByView": "Shared by {owner} · you can view",
+      "sharedByEdit": "Shared by {owner} · you can edit",
+      "gone": "This collection isn't shared with you (anymore).",
+      "subcollections": "Subcollections:",
+      "empty": "No links in this collection yet.",
+      "noMatches": "No links found.",
+      "count": {
+        "one": "{count} link",
+        "other": "{count} links"
+      },
+      "more": "Load more",
+      "readable": "Readable",
+      "screenshot": "Screenshot",
+      "page": "Page",
+      "download": "Download",
+      "addLink": "Add link",
+      "editLink": "Edit link",
+      "delete": "Delete",
+      "deleteConfirm": "Yes, delete",
+      "cancel": "Cancel",
+      "leave": "Leave collection",
+      "leaveConfirm": "Yes, leave",
+      "leaveHint": "You won't see this collection anymore; the owner can share it with you again.",
+      "ownerNote": "The link belongs to {owner}, like the collection.",
+      "name": "Title",
+      "namePlaceholder": "Empty = the URL",
+      "description": "Description",
+      "collection": "Collection",
+      "tags": "Tags (comma separated)",
+      "save": "Save",
+      "addSubmit": "Add"
     }
   },
   "npm": {
@@ -414,6 +503,37 @@
       "blocked": "cannot",
       "noProbe": "no check: wildcard domains only",
       "steps": "Steps and config"
+    },
+    "maintenance": {
+      "dialogTitle": "Maintenance page: {host}",
+      "action": "Maintenance…",
+      "badge": "maintenance",
+      "badgeHint": "Visitors see the maintenance page (503 with Retry-After) instead of the app",
+      "intro": "Visitors get a simple page with your title and text instead of the app: status 503 with Retry-After, so search engines and apps try again later and forget nothing. The page sits in front of Authentik. Let's Encrypt can keep renewing the certificate.",
+      "activeNow": "This host shows the maintenance page now. Change the text or end the maintenance.",
+      "title": "Title",
+      "text": "Text",
+      "defaultTitle": "Maintenance in progress",
+      "defaultText": "We are working on this application. Please try again later.",
+      "duration": {
+        "label": "Expected duration (Retry-After)",
+        "hint": "Browsers, apps and search engines try again after this time. The page stays until you end the maintenance.",
+        "m15": "15 minutes",
+        "h1": "1 hour",
+        "h4": "4 hours",
+        "d1": "1 day"
+      },
+      "lan": "My own LAN may still reach the application",
+      "lanHint": "Networks from VAULTX_LAN_NETWORKS: {networks}. VaultX itself is on your LAN, so it cannot check the page from outside: look with your phone off Wi-Fi.",
+      "lanImpossible": "None of the networks in VAULTX_LAN_NETWORKS can be recognised by nginx here.",
+      "preview": "Preview",
+      "previewUpdate": "Preview update",
+      "end": "End maintenance…",
+      "expect": "After the change, VaultX checks that a visitor gets {expect}; otherwise it rolls back.",
+      "apply": "Apply",
+      "applyEnd": "End maintenance",
+      "checked": "Check afterwards: {result}",
+      "self": "This is VaultX itself. With a maintenance page in front of it, the Bitwarden extension, the apps and the web vault stop working, and you could no longer remove the page from here. Do maintenance on VaultX through ClusterForge or on the nodes."
     }
   },
   "notes": {
@@ -439,6 +559,51 @@
         "datetime": "Date & time",
         "tags": "Tags",
         "aliases": "Aliases"
+      }
+    },
+    "attachments": {
+      "usage": "{used} of {quota} used. Paste or drop a file into a note to add it.",
+      "none": "No attachments yet.",
+      "usedIn": "Used in this many notes",
+      "insert": "Insert",
+      "download": "Download",
+      "delete": "Delete",
+      "cleanup": "Clean up…",
+      "cleanupHint": "Tick and delete attachments that no note uses"
+    },
+    "cleanup": {
+      "title": "Unused attachments",
+      "intro": "No note mentions these attachments: not as a link or embed, not in properties, a Canvas or a drawing, not even in the trash. Images, audio and video are ticked; a PDF, document or archive is sometimes kept on its own, so tick those yourself. Other files and anything in a hidden folder never show up here.",
+      "none": "Every attachment is in use: nothing to clean up.",
+      "unreadable": {
+        "one": "{count} note could not be decrypted, so it is not certain which attachments are unused. Cleaning up is only possible when every note can be read.",
+        "other": "{count} notes could not be decrypted, so it is not certain which attachments are unused. Cleaning up is only possible when every note can be read."
+      },
+      "all": "Tick all",
+      "nothing": "Untick all",
+      "selected": "{count} ticked ({size})",
+      "delete": "Delete…",
+      "confirm": {
+        "one": "Delete {count} attachment ({size}) for good? With VaultX Sync it goes to the trash in Obsidian.",
+        "other": "Delete {count} attachments ({size}) for good? With VaultX Sync they go to the trash in Obsidian."
+      },
+      "confirmYes": {
+        "one": "Yes, delete {count} attachment",
+        "other": "Yes, delete {count} attachments"
+      },
+      "progress": "Deleting… {done} of {total}",
+      "done": {
+        "one": "{count} attachment deleted, {size} freed.",
+        "other": "{count} attachments deleted, {size} freed."
+      },
+      "error": "Stopped after {done} of {total}: {error}",
+      "kinds": {
+        "image": "Image",
+        "audio": "Audio",
+        "video": "Video",
+        "pdf": "PDF",
+        "office": "Document",
+        "archive": "Archive"
       }
     }
   },

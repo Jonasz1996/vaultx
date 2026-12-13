@@ -192,6 +192,11 @@
         hidden ? null : line(t("Wachtwoord"), l.password, { secret: true, mono: true }),
         hidden || !l.totp ? null : totpLine(l.totp, cleanups),
         l.passkeys ? h("div", { class: "line" }, h("div", { class: "line-text" }, h("div", { class: "label" }, t("Passkey")), h("div", { class: "value" }, tn(l.passkeys, "{n} passkey bewaard", "{n} passkeys bewaard")))) : null));
+      if (!hidden && !deleted && VXP.canCopyAll({ username: l.username, hasPassword: Boolean(l.password), hasTotp: Boolean(l.totp) })) {
+        sections.push(h("div", { class: "row pad-x" },
+          h("button", { type: "button", class: "small-btn", title: t("Na elkaar plakken: elke plak in de pagina zet het volgende klaar"), onclick: () => VXP.copyAll(item.id, item) },
+            icon("copyall", 16), " ", t("Alles kopiëren"))));
+      }
       if (l.uris.length) {
         sections.push(box(tn(l.uris.length, "Website", "Websites"),
           l.uris.map((u) => {

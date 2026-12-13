@@ -84,6 +84,8 @@ class LinkIn(BaseModel):
     collection_id: UUID | None = None
     tags: list[str] = Field(default_factory=list, max_length=MAX_TAGS)
     pinned: bool = False
+    # Plugin links-leeslijst (backlog 258): meteen op de leeslijst; genegeerd als de plugin uit staat.
+    read_later: bool = False
 
     @field_validator("url")
     @classmethod
@@ -137,12 +139,14 @@ class LinkFileIn(BaseModel):
 
 # Backlog 210: zoveel links hoogstens in één bulkactie (de webinterface laadt er 50 per keer).
 MAX_BULK = 1000
-LinkBulkAction = Literal["move", "tag", "untag", "pin", "unpin", "delete"]
+# later en read: plugin links-leeslijst (backlog 258), op de leeslijst zetten en gelezen.
+LinkBulkAction = Literal["move", "tag", "untag", "pin", "unpin", "delete", "later", "read"]
 
 
 class LinkBulk(BaseModel):
     """Meerdere links tegelijk (backlog 210): verplaatsen, tags toevoegen of weghalen, vastpinnen of
-    losmaken, verwijderen. Alles of niets: is één link niet (meer) van jou, dan verandert er niets."""
+    losmaken, verwijderen, en met de plugin links-leeslijst op de leeslijst zetten of gelezen (258). Alles
+    of niets: is één link niet (meer) van jou, dan verandert er niets."""
 
     ids: list[UUID] = Field(min_length=1, max_length=MAX_BULK)
     action: LinkBulkAction
@@ -217,6 +221,10 @@ class LinkOut(ORMModel):
     highlight_count: int = 0
     # Backlog 244: bij een zoekterm die in een markering staat, die markering (anders leeg).
     highlight_match: LinkHighlightMatch | None = None
+    # Plugin links-leeslijst (backlog 258): wanneer op Later lezen gezet (leeg = niet op de leeslijst) en
+    # wanneer gelezen (leeg = nog niet). Met de plugin uit altijd leeg.
+    read_later_at: datetime | None = None
+    read_at: datetime | None = None
 
     @field_validator("tags", mode="before")
     @classmethod
@@ -412,3 +420,24 @@ class LinkCheckSummary(BaseModel):
     overgeslagen: int = Field(description="Adressen die VaultX niet ophaalt (LAN, geen http of https)")
     nagekeken: int
     links: int
+
+
+class LinkReadingIn(BaseModel):
+    """Backlog 258 (plugin links-leeslijst): de leesstand van een link. Eerst ``later``, dan ``read``."""
+
+    later: bool | None = Field(
+        None,
+        description="True = op de leeslijst (een gelezen link wordt weer ongelezen); False = eraf",
+    )
+    read: bool | None = Field(None, description="True = gelezen; False = ongelezen")
+
+    @model_validator(mode="after")
+    def _something(self) -> "LinkReadingIn":
+        if self.later is None and self.read is None:
+            raise ValueError("Geef later of read")
+        return self
+
+
+class LinkReadingSummary(BaseModel):
+    later: int = Field(description="Op de leeslijst: op Later lezen gezet en nog niet gelezen")
+    read: int = Field(description="Gelezen")

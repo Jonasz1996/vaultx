@@ -43,6 +43,13 @@ function accessText(v: unknown): string | null {
   return s.startsWith("team:") ? `team ${s.slice(5)}` : s;
 }
 
+/** Backlog 260: met wie een linkcollectie gedeeld is (plugin links-samenwerken). */
+const MEMBER_ROLE: Record<string, string> = { view: "bekijken", edit: "bewerken" };
+function memberText(d: Details): string | null {
+  const name = str(d.member);
+  return name && `${d.kind === "team" ? "team" : "gebruiker"} ${name}`;
+}
+
 /** Backlog 210: Links > Selecteren. */
 const LINKS_BULK: Record<string, string> = {
   move: "Links verplaatsen",
@@ -106,6 +113,8 @@ const NPM_ACTIONS: Record<string, string> = {
   journal: "journaal bekijken",
   header_login_view: "aanmelden via headers bekijken",
   header_login_preview: "voorbeeld van aanmelden via headers bekijken",
+  maintenance_view: "onderhoudspagina bekijken",
+  maintenance_preview: "voorbeeld van een onderhoudspagina bekijken",
   network_preview: "voorbeeld van een netwerkwijziging bekijken",
   websockets_preview: "voorbeeld van het websocketherstel bekijken",
   websockets_apply: "websockets voor de live sync herstellen",
@@ -349,6 +358,13 @@ const ACTIONS: Record<string, Phrase> = {
   },
   "links.collection.create": (d) => sum("Linkcollectie aanmaken", str(d.name)),
   "links.collection.delete": (d) => sum("Linkcollectie verwijderen", str(d.name)),
+  "links.collection.member_add": (d) =>
+    sum("Linkcollectie delen met mensen", str(d.collection), memberText(d), MEMBER_ROLE[str(d.role) ?? ""]),
+  "links.collection.member_role": (d) =>
+    sum("Rol in een gedeelde linkcollectie wijzigen", str(d.collection), memberText(d), MEMBER_ROLE[str(d.role) ?? ""]),
+  "links.collection.member_remove": (d) =>
+    sum("Linkcollectie niet meer delen", str(d.collection), memberText(d)),
+  "links.collection.member_leave": (d) => sum("Gedeelde linkcollectie verlaten", str(d.collection)),
   "links.share.create": (d) =>
     sum(
       "Collectie delen via een geheime link",
@@ -509,6 +525,15 @@ const ACTIONS: Record<string, Phrase> = {
   "npm_host.protect": (d) => sum("NPM-host beschermen met Authentik", str(d.domain)),
   "npm_host.unprotect": (d) => sum("Authentik-bescherming van een NPM-host weghalen", str(d.domain)),
   "npm_host.header_login": "Aanmelden via headers instellen op een NPM-host",
+  // Backlog 259: de onderhoudspagina (503 met Retry-After) op een proxy host.
+  "npm_host.maintenance": (d) =>
+    sum(
+      d.enabled === false ? "Onderhoudspagina weghalen van een NPM-host" : "Onderhoudspagina zetten op een NPM-host",
+      str(d.domain),
+      d.lan === true ? "je LAN mag erdoor" : null,
+      d.status === "rolled_back" ? "mislukt, alles teruggezet" : null,
+      d.status === "rollback_failed" ? "mislukt, kijk de host na in NPM" : null,
+    ),
   // Backlog 247: de toegang wijzigen zonder de bescherming weg te halen.
   "npm_host.access": (d) =>
     sum(

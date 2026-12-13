@@ -54,6 +54,8 @@ VALUES: dict[str, Any] = {
     "sso_migrations.status": "local",
     "inventory_apps.login": "app",
     "vault_key_rotations.status": "done",
+    "link_collection_members.team_id": SKIP,  # met een gebruiker of met een team
+    "link_collection_members.role": "view",
 }
 
 

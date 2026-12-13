@@ -7,7 +7,8 @@ zonder sessie een doorverwijzing naar ``/outpost.goauthentik.io/start`` te
 krijgen; een 5xx betekent dat nginx de outpost niet bereikt.
 
 Het certificaat wordt niet gecontroleerd: VaultX leest enkel de statuscode en
-de Location-header, en vertrouwt niets van de inhoud.
+de headers Location en Retry-After, en vertrouwt niets van de inhoud. Een 503
+met Retry-After is een onderhoudspagina (backlog 259).
 """
 
 from __future__ import annotations
@@ -43,6 +44,12 @@ class ProbeResult:
     status: int | None = None
     location: str | None = None
     error: str | None = None
+    retry_after: str | None = None
+
+    @property
+    def maintenance_page(self) -> bool:
+        """503 met Retry-After: een onderhoudspagina (van VaultX of van de app zelf), geen storing."""
+        return self.status == 503 and bool(self.retry_after)
 
     @property
     def authentik_redirect(self) -> bool:
@@ -55,6 +62,8 @@ class ProbeResult:
     def summary(self) -> str:
         if self.error:
             return f"niet bereikbaar ({self.error})"
+        if self.maintenance_page:
+            return f"{self.status}, onderhoudspagina (Retry-After {self.retry_after})"
         if self.authentik_redirect:
             return f"{self.status}, doorverwezen naar Authentik"
         if self.status in REDIRECTS:
@@ -90,7 +99,10 @@ def make_prober(timeout: float = 10.0) -> Prober:
             return ProbeResult(url=t.url, error="time-out")
         except httpx.HTTPError as exc:
             return ProbeResult(url=t.url, error=exc.__class__.__name__)
-        return ProbeResult(url=t.url, status=r.status_code, location=r.headers.get("location"))
+        retry_after = (r.headers.get("retry-after") or "").strip()[:40] or None
+        return ProbeResult(
+            url=t.url, status=r.status_code, location=r.headers.get("location"), retry_after=retry_after
+        )
 
     return probe
 

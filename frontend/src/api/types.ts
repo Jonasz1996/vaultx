@@ -909,6 +909,61 @@ export interface LinkArchive {
   created_at: string;
 }
 
+/** Backlog 260 (plugin links-samenwerken): een collectie die met jou gedeeld is. */
+export interface CollabCollection {
+  id: string;
+  /** Leeg als de bovenliggende collectie niet gedeeld is (dan staat deze bovenaan). */
+  parent_id: string | null;
+  name: string;
+  description: string;
+  color: string;
+  role: "view" | "edit";
+  owner: string;
+  /** Verplaatsen kan enkel tussen collecties van dezelfde eigenaar. */
+  owner_id: string;
+  link_count: number;
+  /** Je eigen lidmaatschap (om jezelf weg te halen); leeg via een team of een bovenliggende collectie. */
+  member_id: string | null;
+}
+
+/** Een link in een gedeelde collectie: zonder wat van de eigenaar zelf is (vastgezet, leeslijst, ...). */
+export interface CollabLink {
+  id: string;
+  url: string;
+  name: string;
+  description: string;
+  collection_id: string | null;
+  tags: string[];
+  archives: LinkArchive[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CollabLinkPage {
+  items: CollabLink[];
+  total: number;
+  offset: number;
+  role: "view" | "edit";
+}
+
+export interface LinkMember {
+  id: string;
+  kind: "user" | "team";
+  user_id: string | null;
+  team_id: string | null;
+  label: string;
+  detail: string;
+  role: "view" | "edit";
+  created_at: string;
+}
+
+export interface LinkMemberCandidate {
+  kind: "user" | "team";
+  id: string;
+  label: string;
+  detail: string;
+}
+
 export interface LinkHighlightMatch {
   id: string;
   color: LinkHighlightColor;
@@ -943,6 +998,16 @@ export interface LinkItem {
   highlight_count?: number;
   // Backlog 244: bij een zoekterm die in een markering staat, die markering.
   highlight_match?: LinkHighlightMatch | null;
+  /** Plugin links-leeslijst (backlog 258): wanneer op Later lezen gezet (leeg = niet op de leeslijst). */
+  read_later_at?: string | null;
+  /** Wanneer gelezen (leeg = nog niet). */
+  read_at?: string | null;
+}
+
+/** Backlog 258: hoeveel links op de leeslijst staan en hoeveel je al las. */
+export interface LinkReadingSummary {
+  later: number;
+  read: number;
 }
 
 /** Backlog 240 (plugin links-markeringen): de kleuren van de markeerstift. */

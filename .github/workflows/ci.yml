@@ -690,16 +690,17 @@ jobs:
           docker run --rm --add-host backend:127.0.0.1 vaultx-web:ci nginx -t
           docker run --rm -v "$PWD/deploy/debian/nginx-vaultx.conf:/etc/nginx/conf.d/default.conf:ro" \
             docker.io/library/nginx:1.29-alpine nginx -t
-      - name: Debian-site met zelfondertekend certificaat (tls-cert.sh) op poort 443
+      - name: security.txt in het Docker-image (RFC 9116)
+        run: |
+          docker run --rm vaultx-web:ci cat /usr/share/nginx/html/.well-known/security.txt | grep '^Contact: https://'
+      - name: Debian-site met zelfondertekend certificaat (tls-cert.sh) op poort 443, doorsturing naar https en headers
         run: |
           docker run --rm -v "$PWD/deploy/debian:/src:ro" \
+            -v "$PWD/.github/scripts/check-node-nginx.sh:/check-node-nginx.sh:ro" \
             -v "$PWD/deploy/debian/nginx-vaultx.conf:/etc/nginx/conf.d/default.conf:ro" \
             docker.io/library/nginx:1.29-alpine sh -ec '
-              apk add --no-cache -q openssl bash
-              VAULTX_TLS_NO_RELOAD=1 bash /src/tls-cert.sh
-              nginx -t && nginx
-              echo | openssl s_client -connect 127.0.0.1:443 2>/dev/null | grep -q "BEGIN CERTIFICATE"
-              echo "https op 443 antwoordt"'
+              apk add --no-cache -q openssl bash curl
+              bash /check-node-nginx.sh /src'
       - name: X-Forwarded-Proto enkel van een vertrouwde proxy
         run: |
           {
@@ -724,7 +725,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - run: shellcheck deploy/debian/*.sh deploy/install.sh .github/scripts/check-internal-hosts.sh
+      - run: shellcheck deploy/debian/*.sh deploy/install.sh .github/scripts/check-internal-hosts.sh .github/scripts/check-node-nginx.sh
       - name: Geen interne hostnamen of IP-adressen (publieke release)
         env:
           VAULTX_INTERNAL_PATTERNS: ${{ vars.INTERNAL_HOST_PATTERNS }}
