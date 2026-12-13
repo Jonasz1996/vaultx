@@ -337,6 +337,25 @@ def main() -> None:
             r = page.request.put(f"{ui}/api/v1/plugins", headers=CSRF, data={"changes": {"updates": None}})
             assert r.status == 200, r.text()
 
+            step("Systeemstatus: achtergrondtaken per node (backlog 279)")
+            where["url"] = "/systeem (achtergrondtaken)"
+            r = page.request.get(f"{ui}/api/v1/system/jobs")
+            assert r.status == 200, r.text()
+            jobs_api = r.json()
+            assert jobs_api["table"] is True and len(jobs_api["jobs"]) == 16, jobs_api
+            page.goto(f"{ui}/systeem")
+            jobs = page.locator("#achtergrondtaken")
+            expect(jobs.get_by_role("heading", name="Achtergrondtaken")).to_be_visible(timeout=30_000)
+            expect(jobs.locator("tr", has_text="Controle van de auditketen")).to_contain_text("elk uur")
+            # Standaard leegt VaultX de prullenbak niet vanzelf (VAULTX_VAULT_TRASH_DAYS=0).
+            expect(jobs.locator("tr", has_text="Prullenbak van de kluis legen")).to_contain_text(
+                "uitgezet in de instellingen"
+            )
+            jobs.scroll_into_view_if_needed()
+            a11y += a11y_problems(page, "/systeem (achtergrondtaken)")
+            if shots:
+                jobs.screenshot(path=str(shots / "systeem-achtergrondtaken.png"))
+
             step("Systeemstatus: websockets in NPM herstellen (backlog 174; NPM nagebootst in de browser)")
             where["url"] = "/systeem (websockets herstellen)"
             themed = 'location / {\n    proxy_set_header Accept-Encoding "";\n    include conf.d/include/proxy.conf;\n}\n'

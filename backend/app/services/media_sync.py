@@ -51,6 +51,7 @@ from app import __version__
 from app.core.config import Settings
 from app.core.errors import InvalidOperationError
 from app.models import Base
+from app.services import job_runs
 
 log = logging.getLogger(__name__)
 
@@ -755,7 +756,8 @@ async def run_scheduler(settings: Settings) -> None:
             from app import plugins
 
             if not await plugins.skip_round("media-sync", settings):
-                await scheduled_round(settings)
+                async with job_runs.track("media-sync"):
+                    await scheduled_round(settings)
         except Exception as exc:  # noqa: BLE001
             log.warning("Sync met media mislukt: %s", exc)
         await asyncio.sleep(15 * 60)

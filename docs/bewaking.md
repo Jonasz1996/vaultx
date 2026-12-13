@@ -206,6 +206,17 @@ OK      npm NPM       http://192.168.10.x:81 aangemeld (NPM 2.16.0)
   herstelcode), en per extra adres uit `VAULTX_EXTRA_ORIGINS` waar ze niet werken: een IP-adres zoals
   het LAN-adres van het VIP, een ander domein of geen https. Nooit een fout. Welke soorten er zijn:
   [passkeys.md](passkeys.md).
+- **achtergrondtaken** (backlog 279): lopen de achtergrondtaken? Elke node draait ze zelf (NPM-sync,
+  bewaking van de apps en de LDAP-outpost, tijdelijke toegang, SSO-plugins, ntfy, verloop, config-export,
+  media-sync, RSS-feeds, leesbare kopieën, linkcontrole, auditlog opruimen, controle van de auditketen,
+  prullenbak, sleutelrotaties) en meldt na elke ronde wanneer ze liep, hoe lang en of ze lukte. **OK**: hoeveel
+  taken op tijd liepen, nog niet aan de beurt waren na het starten of uit staan (plugin of instelling, bv.
+  `VAULTX_NPM_SYNC_INTERVAL_MINUTES=0` of ntfy niet ingesteld). **LET OP** per taak die 3 rondes plus 15
+  minuten niet meer liep (of nog nooit, terwijl een node al zo lang draait), die op een actieve node vastzit
+  terwijl een andere node ze wel draait (herstart dan `cf-vaultx.service` op die node), of die 3 keer na
+  elkaar mislukte. Van een fout bewaart VaultX enkel de soort (bv. `TimeoutError`); de uitleg staat in de log
+  van de node (`journalctl -u cf-vaultx.service`). **INFO** zolang migratie 0081 niet gedraaid is. Nooit een
+  fout.
 - **live-sync LET OP**: een WebSocket-handshake via `VAULTX_PUBLIC_URL` naar `/notifications/hub`
   komt niet aan bij VaultX, bv. `een 404 in plaats van de hub`. Dan krijgen de Bitwarden-apps geen
   live sync en staat in de log van VaultX `GET /notifications/hub 404`: een proxy onderweg liet de
@@ -245,7 +256,7 @@ komen nooit in de uitvoer.
 **Eén controle draaien** (voor een timer, een monitor of ClusterForge): `doctor --only media-sync`,
 of meerdere met komma's of een herhaalde `--only` (`--only npm,authentik`). Namen: `database`,
 `migraties`, `databasegrootte`, `instellingen`, `pakketten`, `geheime-sleutel`, `authentik`, `authentik-provider`, `ldap`, `outposts`, `npm` (alle koppelingen), `live-sync`, `proxy`, `api-sleutels`,
-`audit`, `plugins`, `media-sync`, `ntfy`, `push`, `bitwarden`, `bitwarden-sso`, `nodes`, `klok`, `passkeys`; dezelfde als `x-vaultx-checks` in het contract. De exitcode telt dan enkel die
+`audit`, `plugins`, `media-sync`, `ntfy`, `push`, `bitwarden`, `bitwarden-sso`, `nodes`, `klok`, `passkeys`, `achtergrondtaken`; dezelfde als `x-vaultx-checks` in het contract. De exitcode telt dan enkel die
 controles, behalve een onbereikbare database (die staat er altijd bij). Een onbekende naam geeft
 exitcode 2. Via de API: `GET /api/v1/health/details?only=media-sync` (onbekend: 422).
 
@@ -261,6 +272,16 @@ De controles draait de node die het verzoek krijgt (achter het VIP de actieve); 
 op schijf, zoals `migraties`, gelden dus voor die node. De nodes-tabel komt uit de database en toont
 alle nodes. De pagina gebruikt `GET /api/v1/system/checks` (zoals `/api/v1/health/details`, maar
 altijd `200`, ook met een fout, en los van de plugin Dashboard-API) en `GET /api/v1/system/nodes`.
+
+**Achtergrondtaken** (backlog 279). Onder de nodes staat per achtergrondtaak (NPM-sync, RSS-feeds,
+linkcontrole, ntfy, ...) en per node wanneer de laatste ronde liep, hoe lang ze duurde en of ze lukte, met
+de stand van de taak: *op tijd*, *nog niet aan de beurt* (net gestart), *te laat* (3 rondes plus 15 minuten
+niets), *mislukt* (3 keer na elkaar) of *uit* (plugin of instelling). Een node waar een taak vastzit
+terwijl een andere node ze wel draait, krijgt *loopt hier niet meer*. Elke node draait alle taken zelf;
+wat maar één keer mag gebeuren (een feed ophalen, een koppeling synchroniseren), claimt de taak in de
+database, dus *op tijd* op elke node is normaal. Van een fout toont VaultX enkel de soort (bv.
+`TimeoutError`); de uitleg staat in de log van die node. API: `GET /api/v1/system/jobs`. `doctor` zegt
+hetzelfde in de controle `achtergrondtaken`.
 
 **Nieuw in deze versie** (backlog 183). Na een update via ClusterForge staat bovenaan *Systeemstatus*
 welke PR's er bij kwamen sinds de vorige versie die deze VaultX draaide: per PR het nummer (link naar

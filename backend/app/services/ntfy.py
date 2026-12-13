@@ -52,6 +52,7 @@ import httpx
 
 from app.core.background import Background
 from app.core.config import Settings
+from app.services import job_runs
 
 log = logging.getLogger(__name__)
 
@@ -793,10 +794,11 @@ async def run_scheduler(settings: Settings) -> None:
         try:
             await integrations.refresh(settings)
             if not await plugins.skip_round(PLUGIN, settings) and target(settings) is not None:
-                await flush_outbox(settings)
-                if time.monotonic() - last_watch >= WATCH_EVERY:
-                    last_watch = time.monotonic()
-                    await watch_round(settings)
+                async with job_runs.track("ntfy"):
+                    await flush_outbox(settings)
+                    if time.monotonic() - last_watch >= WATCH_EVERY:
+                        last_watch = time.monotonic()
+                        await watch_round(settings)
         except Exception as exc:  # noqa: BLE001
             log.warning("ntfy-ronde mislukt: %s", type(exc).__name__)
         await asyncio.sleep(60)

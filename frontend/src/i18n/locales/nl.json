@@ -863,5 +863,67 @@
       "truncated": "Enkel de eerste 500 staan in de lijst.",
       "readOnly": "Alleen lezen; er verandert niets. Laatst aangemeld is het veld Last login van de gebruiker in Authentik. Iemand uitschakelen doe je in Authentik."
     }
+  },
+  "system": {
+    "jobs": {
+      "title": "Achtergrondtaken",
+      "intro": "Elke node draait deze taken zelf en meldt na elke ronde wanneer ze liep, hoe lang en of ze lukte; wat maar één keer mag gebeuren, claimt de taak in de database. Te laat = {rounds} rondes plus {grace} minuten niets; mislukt = {failures} keer na elkaar. Van een fout staat hier enkel de soort: de uitleg staat in de log van de node.",
+      "noTable": "De tabel voor de achtergrondtaken komt met migratie 0081 (ClusterForge draait de migraties bij een update).",
+      "job": "Taak",
+      "state": "Stand",
+      "node": "Node",
+      "last": "Laatste ronde",
+      "duration": "Duur",
+      "result": "Resultaat",
+      "states": {
+        "ok": "op tijd",
+        "waiting": "nog niet aan de beurt",
+        "late": "te laat",
+        "failing": "mislukt",
+        "off": "uit"
+      },
+      "everySeconds": {
+        "one": "om de {count} seconde",
+        "other": "om de {count} seconden"
+      },
+      "everyMinutes": {
+        "one": "elke minuut",
+        "other": "om de {count} minuten"
+      },
+      "everyHours": {
+        "one": "elk uur",
+        "other": "om de {count} uur"
+      },
+      "pluginOff": "plugin {plugin} staat uit",
+      "settingOff": "uitgezet in de instellingen",
+      "noRuns": "Nog geen ronde gemeld.",
+      "here": "(deze)",
+      "stuck": "loopt hier niet meer",
+      "gone": "meldt zich niet meer",
+      "ok": "gelukt",
+      "failed": "mislukt: {error}",
+      "failures": {
+        "one": "{count} keer na elkaar",
+        "other": "{count} keer na elkaar"
+      },
+      "names": {
+        "npm-sync": "NPM-synchronisatie",
+        "app-bewaking": "Bewaking van de apps",
+        "ldap-bewaking": "Bewaking van de LDAP-outpost",
+        "tijdelijke-toegang": "Tijdelijke toegang laten verlopen",
+        "sso-plugins": "Controle van de uitgerolde SSO-plugins",
+        "ntfy": "Meldingen versturen (ntfy)",
+        "verloop": "Herinneringen over wat verloopt",
+        "config-export": "Config-export",
+        "media-sync": "Snapshot naar media",
+        "links-rss": "RSS-feeds ophalen",
+        "links-archief": "Leesbare kopieën bewaren",
+        "links-controle": "Links nakijken",
+        "audit-opruimen": "Auditlog opruimen",
+        "audit-controle": "Controle van de auditketen",
+        "prullenbak": "Prullenbak van de kluis legen",
+        "sleutelrotatie": "Oude sleutelrotaties opruimen"
+      }
+    }
   }
 }

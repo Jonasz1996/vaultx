@@ -25,6 +25,7 @@ from app.core.config import Settings
 from app.core.db import get_sessionmaker
 from app.models import VaultAccount, VaultCipher, VaultCipherVersion, VaultOrg, VaultOrgKey
 from app.repositories import VaultAccountRepository, VaultCipherVersionRepository
+from app.services import job_runs
 from app.services.audit import AuditService
 from app.services.principal import Actor
 from app.services.vault import CIPHER_VERSIONS_KEPT, next_revision
@@ -223,7 +224,8 @@ async def run_trash(settings: Settings) -> None:
     await asyncio.sleep(180)  # laat de app eerst opstarten
     while True:
         try:
-            await purge_round(settings)
+            async with job_runs.track("prullenbak"):
+                await purge_round(settings)
         except Exception:
             log.exception("Prullenbak legen: ronde mislukt")
         await asyncio.sleep(6 * 3600)

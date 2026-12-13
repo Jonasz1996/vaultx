@@ -27,6 +27,7 @@ from app.core.db import get_sessionmaker
 from app.core.errors import ConflictError, InvalidOperationError, NotFoundError, UpstreamError
 from app.models import AccessRequest, Application
 from app.repositories import MembershipRepository
+from app.services import job_runs
 from app.services.access_overview import MyAppsService, _Directory, authentik_username
 from app.services.audit import AuditService
 from app.services.authentik_client import AuthentikClient, AuthentikError
@@ -346,7 +347,8 @@ async def _run(settings: Settings, client_factory=None) -> None:  # type: ignore
             from app import plugins
 
             if not await plugins.skip_round("authentik", settings):
-                await expire_due(settings, client_factory)
+                async with job_runs.track("tijdelijke-toegang"):
+                    await expire_due(settings, client_factory)
         except Exception:
             log.exception("Tijdelijke toegang: ronde mislukt")
         await asyncio.sleep(CHECK_SECONDS)

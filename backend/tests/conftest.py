@@ -79,7 +79,7 @@ TABLES = (
     "audit_chain_checks, ntfy_states, ntfy_outbox, expiry_reminders, vault_expiry_marks, "
     "vault_leak_marks, vault_leak_checks, "
     "vaultx_nodes, vault_cipher_archives, vaultx_releases, vaultx_release_seen, vault_note_tombstones, "
-    "twofa_directory"
+    "twofa_directory, background_runs"
 )
 
 

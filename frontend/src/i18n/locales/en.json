@@ -863,5 +863,67 @@
       "truncated": "Only the first 500 are listed.",
       "readOnly": "Read-only; nothing changes. Last sign-in is the user's Last login field in Authentik. Deactivating someone is done in Authentik."
     }
+  },
+  "system": {
+    "jobs": {
+      "title": "Background jobs",
+      "intro": "Every node runs these jobs itself and reports after each round when it ran, how long it took and whether it worked; work that may only happen once is claimed in the database. Late = {rounds} rounds plus {grace} minutes without a run; failing = {failures} times in a row. For an error only its kind is shown here: the details are in the node's log.",
+      "noTable": "The table for background jobs comes with migration 0081 (ClusterForge runs the migrations during an update).",
+      "job": "Job",
+      "state": "State",
+      "node": "Node",
+      "last": "Last round",
+      "duration": "Duration",
+      "result": "Result",
+      "states": {
+        "ok": "on time",
+        "waiting": "not due yet",
+        "late": "late",
+        "failing": "failing",
+        "off": "off"
+      },
+      "everySeconds": {
+        "one": "every second",
+        "other": "every {count} seconds"
+      },
+      "everyMinutes": {
+        "one": "every minute",
+        "other": "every {count} minutes"
+      },
+      "everyHours": {
+        "one": "every hour",
+        "other": "every {count} hours"
+      },
+      "pluginOff": "plugin {plugin} is off",
+      "settingOff": "turned off in the settings",
+      "noRuns": "No round reported yet.",
+      "here": "(this one)",
+      "stuck": "no longer runs here",
+      "gone": "no longer reports",
+      "ok": "worked",
+      "failed": "failed: {error}",
+      "failures": {
+        "one": "{count} time in a row",
+        "other": "{count} times in a row"
+      },
+      "names": {
+        "npm-sync": "NPM synchronisation",
+        "app-bewaking": "App monitoring",
+        "ldap-bewaking": "LDAP outpost monitoring",
+        "tijdelijke-toegang": "Expire temporary access",
+        "sso-plugins": "Check deployed SSO plugins",
+        "ntfy": "Send notifications (ntfy)",
+        "verloop": "Expiry reminders",
+        "config-export": "Config export",
+        "media-sync": "Snapshot to media",
+        "links-rss": "Fetch RSS feeds",
+        "links-archief": "Save readable copies",
+        "links-controle": "Check links",
+        "audit-opruimen": "Clean up the audit log",
+        "audit-controle": "Check the audit chain",
+        "prullenbak": "Empty the vault trash",
+        "sleutelrotatie": "Clean up old key rotations"
+      }
+    }
   }
 }
