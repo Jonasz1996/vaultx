@@ -615,6 +615,8 @@ async def methods(request: Request, db: DbSession, settings: SettingsDep) -> dic
         # Vroeger (#69) stuurde plain http op een IP-adres door naar de domeinnaam. Nooit meer:
         # VaultX moet standalone werken op elk adres. Het veld blijft voor oudere webapps.
         "redirect_to": None,
+        # Taal van de loginpagina zolang niemand ingelogd is (Instellingen > Integraties > Taal).
+        "default_locale": settings.default_locale,
     }
 
 

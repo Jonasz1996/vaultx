@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends
 
 from app import plugins as _plugins
 from app.api.v1 import (
+    about,
     access_overview,
     access_requests,
     app_login,
@@ -124,6 +125,7 @@ api_router.include_router(
     system.updates_router,
     dependencies=[Depends(_plugins.require("systeemstatus")), Depends(_plugins.require("updates"))],
 )
+api_router.include_router(about.router, dependencies=[Depends(_plugins.require("over-updates"))])
 api_router.include_router(setup.router)
 api_router.include_router(
     password_health.router, dependencies=[Depends(_plugins.require("wachtwoordgezondheid"))]

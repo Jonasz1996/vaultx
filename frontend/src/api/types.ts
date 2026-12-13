@@ -53,6 +53,9 @@ export interface Me extends User {
   has_authentik: boolean;
   memberships: MembershipBrief[];
   auth_method: string;
+  /** Gekozen taal; null = de standaardtaal van de installatie. */
+  locale: string | null;
+  default_locale: string;
 }
 
 export interface Session {

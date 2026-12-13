@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router";
 import { api, isLocal } from "../api/client";
 import { ErrorBox } from "../components/ui";
 import { getAssertion, webAuthnSupported } from "../webauthn";
+import { setDefaultLocale } from "../i18n";
 
 const errors: Record<string, string> = {
   invalid_state: "De login is verlopen of ongeldig. Probeer opnieuw.",
@@ -35,6 +36,8 @@ interface Methods {
   auto_redirect?: boolean;
   /** Authentik kan niet op dit adres (bv. het LAN-IP): de loginpagina op de publieke naam. */
   authentik_url?: string | null;
+  /** Standaardtaal van de installatie (Integraties > Taal), zolang niemand ingelogd is. */
+  default_locale?: string;
 }
 
 // Hoogstens twee automatische pogingen per minuut, ook als er onderweg iets misloopt (bv. een
@@ -220,6 +223,7 @@ export function LoginPage() {
     api
       .get<Methods>("/auth/methods")
       .then((m) => {
+        setDefaultLocale(m.default_locale);
         const quiet = local || error || params.get("logged_out") || params.get("stil") || params.has("herstel");
         if (!quiet && (m.silent || m.auto_redirect) && autoAllowed()) {
           setRedirecting(true);

@@ -1,0 +1,131 @@
+{
+  "_name": "English",
+  "common": {
+    "busy": "Working…",
+    "copy": "Copy",
+    "copied": "Copied",
+    "cancel": "Cancel"
+  },
+  "shell": {
+    "mainMenu": "Main menu",
+    "pages": "Pages",
+    "myAccount": "My account",
+    "instanceAdmin": "Instance administrator",
+    "logout": "Log out",
+    "language": "Language",
+    "languageDefault": "Default ({name})"
+  },
+  "nav": {
+    "dashboard": "Dashboard",
+    "myApps": "My apps",
+    "vault": "My vault",
+    "notes": "Notes",
+    "configs": "Configs vault",
+    "links": "Links",
+    "browserExtensions": "Browser extensions",
+    "users": "Users",
+    "vaults": "Vaults",
+    "organizations": "Organizations",
+    "teams": "Teams",
+    "catalog": "Catalog",
+    "sso": "SSO",
+    "access": "Access",
+    "npm": "NPM",
+    "audit": "Audit",
+    "configBackup": "Config backup",
+    "expiry": "Expiry overview",
+    "system": "System status",
+    "integrations": "Integrations",
+    "plugins": "Plugins",
+    "about": "About & updates"
+  },
+  "about": {
+    "title": "About & updates",
+    "subtitle": "Which VaultX runs here, newer releases, updating, documentation.",
+    "version": {
+      "title": "This installation",
+      "version": "Version",
+      "commit": "Commit",
+      "buildDate": "Build date",
+      "node": "Node",
+      "updatedBy": "Updated by",
+      "unknown": "unknown"
+    },
+    "mode": {
+      "clusterforge": "Managed by ClusterForge",
+      "extern": "Managed by your own deployment",
+      "docker": "Docker",
+      "cluster": "Cluster (several nodes)",
+      "niet-ingericht": "Self-update not set up yet",
+      "zelfupdate": "Self-update"
+    },
+    "how": {
+      "extern": "This installation is updated by your own deployment (VAULTX_MANAGED_BY). Update it there.",
+      "docker": "Update with a new image: set the version in docker-compose.yml, then run docker compose pull && docker compose up -d. Migrations run at start-up.",
+      "cluster": "With more than one node VaultX does not update itself: update node by node with your own deployment, or use ClusterForge.",
+      "niet-ingericht": "Run once as root: /opt/vaultx/deploy/debian/update.sh. That sets up the self-update helper; after that, updating is one click on this page.",
+      "zelfupdate": "One click: first a backup (database + config), then the update, and automatically back to this version if VaultX does not come up healthy."
+    },
+    "releases": {
+      "title": "Releases",
+      "check": "Check for updates",
+      "notChecked": "Not checked yet. VaultX only contacts GitHub when you click Check for updates, and sends nothing along.",
+      "unknown": "Not checked: {message} Nothing is wrong with VaultX itself.",
+      "none": "There are no releases with a version number on GitHub (yet).",
+      "upToDate": "up to date",
+      "upToDateText": "The newest release is {tag}; this installation is up to date.",
+      "newer": "newer",
+      "newerText": "Release {tag} is available (this is {version}).",
+      "checked": "Checked {when} on GitHub ({repo}).",
+      "notes": "Release notes",
+      "noNotes": "No release notes.",
+      "prerelease": "pre-release",
+      "onGithub": "View on GitHub"
+    },
+    "cf": {
+      "warning": "Do not update from here: this installation is managed by ClusterForge.",
+      "intro": "Updating through VaultX itself would bypass ClusterForge (backup, migrations under a lock, node by node). Use these steps instead:",
+      "step1": "In ClusterForge, open the VaultX cluster and click Edit (Wijzigen).",
+      "open": "Open in ClusterForge",
+      "step2": "Set the field \"VaultX version\" (Versie van VaultX) to this commit:",
+      "copyCommit": "Copy commit",
+      "fromRelease": "Release {tag} on branch {branch}. Use the commit, not the branch name: ClusterForge only rebuilds when the value changes.",
+      "fromBranch": "No releases yet: newest commit of branch {branch}. Use the commit, not the branch name: ClusterForge only rebuilds when the value changes.",
+      "checkFirst": "click Check for updates above to fill in the newest commit.",
+      "step3": "Click Apply (Toepassen). ClusterForge makes a backup, rebuilds each node and runs the migrations under a lock. No separate restart is needed.",
+      "step4": "Wait until every node in ClusterForge shows the new version (System status here shows which node runs which commit).",
+      "step5": "Then check one node as root:",
+      "notHere": "The self-update button is hidden on purpose for ClusterForge installations."
+    },
+    "self": {
+      "origin": "Updates come from {origin}.",
+      "button": "Update to {tag}",
+      "nothing": "Nothing to update: check for updates first, or you already run the newest release.",
+      "pending": "Update to {tag} requested; the helper will pick it up in a moment.",
+      "log": "Log",
+      "confirmTitle": "Update to {tag}?",
+      "confirm1": "Backup of the database and configuration.",
+      "confirm2": "New code, Python packages only if needed, new web interface.",
+      "confirm3": "Restart with migrations; VaultX is unavailable for a minute or two.",
+      "confirm4": "Health check. If VaultX does not come up healthy, everything is rolled back automatically (migrations, code, interface).",
+      "go": "Update now",
+      "state": {
+        "bezig": "in progress",
+        "gelukt": "succeeded",
+        "teruggezet": "rolled back",
+        "mislukt": "failed",
+        "onbekend": "unknown"
+      }
+    },
+    "help": {
+      "title": "Help and support",
+      "docs": "Documentation",
+      "releases": "All releases",
+      "issues": "Report a problem or ask a question"
+    },
+    "coffee": {
+      "text": "If you want to keep receiving patches, new features and new projects, consider buying me a coffee.",
+      "link": "Buy me a coffee"
+    }
+  }
+}

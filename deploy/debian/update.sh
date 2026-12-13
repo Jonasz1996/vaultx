@@ -97,8 +97,18 @@ main() {
   replace deploy/debian/vaultx.service "$UNIT"
   replace deploy/debian/vaultx-backup.service /etc/systemd/system/vaultx-backup.service
   replace deploy/debian/vaultx-backup.timer /etc/systemd/system/vaultx-backup.timer
+  # Zelfupdate (Beheer > Over & updates, docs/over-updates.md): de helper draait als root en
+  # wacht op een verzoek van VaultX. helper.json zegt VaultX dat de knop er mag zijn.
+  replace deploy/debian/vaultx-selfupdate.service /etc/systemd/system/vaultx-selfupdate.service
+  replace deploy/debian/vaultx-selfupdate.path /etc/systemd/system/vaultx-selfupdate.path
+  install -d -m 755 /var/lib/vaultx-selfupdate
+  printf '{"version": 1, "origin": "%s", "installed_at": "%s"}\n' \
+    "$(git remote get-url origin 2>/dev/null | sed 's#://[^/@]*@#://#; s/"//g')" "$(date -Is)" \
+    >/var/lib/vaultx-selfupdate/helper.json
+  chmod 644 /var/lib/vaultx-selfupdate/helper.json
   systemctl daemon-reload
   systemctl enable --quiet --now vaultx-backup.timer
+  systemctl enable --quiet --now vaultx-selfupdate.path
   # Welke proxy het echte client-IP mag doorgeven. Staat in een eigen bestand, zodat jouw
   # aanpassing (enkel het IP van NPM) een update overleeft. Enkel aangemaakt als het ontbreekt.
   if [ ! -e /etc/vaultx/nginx-realip.conf ]; then

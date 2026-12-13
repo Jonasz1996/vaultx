@@ -1,0 +1,12 @@
+# /etc/systemd/system/vaultx-selfupdate.path — zie docs/over-updates.md
+# Start de zelfupdate-helper (root) zodra VaultX een verzoek schrijft (Beheer > Over & updates).
+# VaultX zelf schrijft enkel de release-tag; de helper controleert ze en doet de rest.
+[Unit]
+Description=VaultX zelfupdate: wacht op een verzoek
+
+[Path]
+PathExists=/var/lib/vaultx/selfupdate/request
+Unit=vaultx-selfupdate.service
+
+[Install]
+WantedBy=paths.target

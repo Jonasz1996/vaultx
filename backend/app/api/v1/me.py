@@ -2,6 +2,7 @@ import json
 from uuid import UUID
 
 from fastapi import APIRouter, Response, status
+from pydantic import BaseModel, Field
 
 from app.api.deps import CurrentPrincipal, DbSession, SettingsDep
 from app.schemas.users import (
@@ -32,7 +33,21 @@ async def me(p: CurrentPrincipal, db: DbSession, settings: SettingsDep) -> MeOut
         **UserOut.model_validate(p.user).model_dump(),
         memberships=await svc.memberships_of(p.user.id),
         auth_method=p.auth_method,
+        default_locale=settings.default_locale,
     )
+
+
+class LocaleIn(BaseModel):
+    locale: str | None = Field(
+        default=None, pattern=r"^[a-z]{2}(-[A-Z]{2})?$", description="Taalcode, of null = standaardtaal"
+    )
+
+
+@router.put("/locale", summary="Mijn taal voor de webinterface (null = standaardtaal van de installatie)")
+async def set_locale(data: LocaleIn, p: CurrentPrincipal, db: DbSession, settings: SettingsDep) -> dict:
+    p.user.locale = data.locale
+    await db.commit()
+    return {"locale": data.locale, "default_locale": settings.default_locale}
 
 
 @router.get("/sessions", response_model=list[SessionOut], summary="Mijn actieve sessies")

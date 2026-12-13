@@ -534,6 +534,27 @@ PLUGINS: tuple[Plugin, ...] = (
         env=("updates_repo", "updates_branch"),
     ),
     Plugin(
+        "over-updates",
+        "Over & updates",
+        "Menu Over & updates (enkel instantiebeheerders): versie, commit en builddatum, de releases op "
+        "GitHub met hun release-notes (enkel na Controleren), de documentatie en een bescheiden Buy me a "
+        "coffee-link (beide instelbaar). Zonder ClusterForge ook Nu bijwerken: back-up, update, "
+        "healthcheck en automatisch terug als het misgaat (deploy/debian/selfupdate.sh). Met ClusterForge: "
+        "Beheerd door ClusterForge, geen knop.",
+        "beheer",
+        pages=("/over",),
+        integration_groups=("over",),
+        env=(
+            "releases_url",
+            "docs_url",
+            "coffee_url",
+            "managed_by",
+            "managed_url",
+            "selfupdate_request_dir",
+            "selfupdate_state_dir",
+        ),
+    ),
+    Plugin(
         "dashboard-api",
         "Dashboard-API",
         "Leesbare cijfers voor je eigen dashboard (GET /api/v1/stats met een API-sleutel).",

@@ -24,6 +24,8 @@ concurrency:
 # Crasht een e2e-script met een segmentation fault, dan toont Python waar (traceback per thread).
 env:
   PYTHONFAULTHANDLER: "1"
+  # De e2e-tests lezen Nederlandse teksten; nieuwe installaties zijn standaard Engels (i18n).
+  VAULTX_DEFAULT_LOCALE: "nl"
 
 jobs:
   pr-open:
