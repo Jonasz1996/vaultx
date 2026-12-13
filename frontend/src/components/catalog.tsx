@@ -2,17 +2,12 @@ import { useQuery } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { api } from "../api/client";
 import type { Application, AuthentikOutposts, AuthMethod, DetectionWarning, NpmConnection } from "../api/types";
-import { authLabels, statusInfo } from "../format";
-import { Badge, ErrorBox } from "./ui";
+import { authLabels } from "../format";
+import { ErrorBox } from "./ui";
 
-export function StatusBadge({ status }: { status: string }) {
-  const s = statusInfo[status] ?? { label: status, tone: "neutral" as const, hint: "" };
-  return (
-    <Badge tone={s.tone} title={s.hint}>
-      {s.label}
-    </Badge>
-  );
-}
+// Ook op het dashboard: apart in statusBadge.tsx (backlog 281), zodat de rest van dit bestand niet in de
+// eerste download komt.
+export { StatusBadge } from "./statusBadge";
 
 export function AuthLabel({ method }: { method: string }) {
   return <span className={method === "unknown" ? "muted" : undefined}>{authLabels[method] ?? method}</span>;

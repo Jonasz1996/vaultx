@@ -7,9 +7,13 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import type { VaultStatus } from "../api/types";
-import { deriveLogin, openUserKey, openUserKeyWithPrf, wrapUserKeyFor, type UnlockParams, type UserKey } from "./crypto";
-import { forgetOrgKeys } from "./items";
+import type { UnlockParams, UserKey } from "./crypto";
+import { forgetOrgKeys } from "./orgKeys";
 import { lockDurationNl, lockMinutes } from "./lockTimeout";
+
+// De crypto van de kluis laadt pas bij het ontgrendelen (backlog 281), niet in de eerste download; de
+// pagina Mijn kluis heeft ze toch al.
+const vaultCrypto = () => import("./crypto");
 
 export class VaultApiError extends Error {
   constructor(
@@ -198,6 +202,7 @@ export function WebVaultProvider({ children }: { children: ReactNode }) {
 
   const unlock = useCallback(async (status: VaultStatus, masterPassword: string, twoFactor?: TwoFactorAnswer) => {
     const { email, ...params } = paramsOf(status);
+    const { deriveLogin, openUserKey } = await vaultCrypto();
     const { masterKey, loginHash } = await deriveLogin(params, masterPassword);
     try {
       const device = browserDevice();
@@ -260,6 +265,8 @@ export function WebVaultProvider({ children }: { children: ReactNode }) {
     const { email, ...params } = paramsOf(status);
     // Pas laden als iemand het gebruikt: houdt de eerste download klein.
     const { askUnlockPasskey } = await import("./passkeyUnlock");
+    // Eerst laden, dan de passkey vragen: zo wist de finally hieronder de PRF-uitvoer altijd.
+    const { openUserKeyWithPrf } = await vaultCrypto();
     const { assertion, prf } = await askUnlockPasskey();
     try {
       const device = browserDevice();
@@ -295,6 +302,7 @@ export function WebVaultProvider({ children }: { children: ReactNode }) {
   const verifyMasterPassword = useCallback(async (masterPassword: string) => {
     const s = sessionRef.current;
     if (!s) return false;
+    const { deriveLogin, openUserKey } = await vaultCrypto();
     const { masterKey } = await deriveLogin(s.params, masterPassword);
     try {
       await openUserKey(masterKey, s.encUserKey);
@@ -309,6 +317,7 @@ export function WebVaultProvider({ children }: { children: ReactNode }) {
   const wrapUserKey = useCallback(async (masterPassword: string, publicKeyB64: string) => {
     const s = sessionRef.current;
     if (!s) throw new Error("De kluis is vergrendeld");
+    const { wrapUserKeyFor } = await vaultCrypto();
     return wrapUserKeyFor(s.params, masterPassword, s.encUserKey, publicKeyB64);
   }, []);
 

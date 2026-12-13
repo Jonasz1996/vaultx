@@ -5,7 +5,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { api, setKeyGeneration } from "../api/client";
 import type { VaultStatus } from "../api/types";
-import { deriveLogin, openUserKey, openUserKeyWithPrf, type UserKey } from "../vault/crypto";
+import type { UserKey } from "../vault/crypto";
 import { lockMinutes } from "../vault/lockTimeout";
 
 interface VaultKeyState {
@@ -17,6 +17,9 @@ interface VaultKeyState {
 }
 
 const VaultKeyContext = createContext<VaultKeyState | null>(null);
+
+// De crypto van de kluis laadt pas bij het ontgrendelen (backlog 281), niet in de eerste download.
+const vaultCrypto = () => import("../vault/crypto");
 
 export function VaultKeyProvider({ children }: { children: ReactNode }) {
   const [key, setKey] = useState<UserKey | null>(null);
@@ -31,6 +34,7 @@ export function VaultKeyProvider({ children }: { children: ReactNode }) {
 
   const unlock = useCallback(async (status: VaultStatus, masterPassword: string) => {
     if (!status.kdf_salt || status.kdf === null || !status.kdf_iterations) throw new Error("Je kluis is nog niet actief");
+    const { deriveLogin, openUserKey } = await vaultCrypto();
     const { masterKey, loginHash } = await deriveLogin(
       {
         salt: status.kdf_salt,
@@ -57,6 +61,8 @@ export function VaultKeyProvider({ children }: { children: ReactNode }) {
   const unlockWithPasskey = useCallback(async () => {
     // Pas laden als iemand het gebruikt: houdt de eerste download klein.
     const { askUnlockPasskey, PASSKEY_UNLOCK_BASE } = await import("../vault/passkeyUnlock");
+    // Eerst laden, dan de passkey vragen: zo wist de finally hieronder de PRF-uitvoer altijd.
+    const { openUserKeyWithPrf } = await vaultCrypto();
     const { assertion, prf } = await askUnlockPasskey();
     try {
       const res = await api.post<{ wrapped_user_key: string; key_generation?: number }>(

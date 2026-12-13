@@ -1,15 +1,20 @@
 import { useQuery } from "@tanstack/react-query";
+import { Suspense } from "react";
 import { Link } from "react-router";
 import { api } from "../api/client";
 import { useMe, usePluginOn } from "../api/hooks";
 import type { Application, Dashboard } from "../api/types";
-import { AuditTable } from "../components/AuditTable";
-import { AuthentikEventsCard } from "../components/authentikEvents";
-import { StatusBadge } from "../components/catalog";
+import { StatusBadge } from "../components/statusBadge";
 import { Card, Empty, ErrorBox, Loading, PageHeader, Stat } from "../components/ui";
 import { formatDate, roleLabels, userLabel } from "../format";
 import { useT } from "../i18n";
-import { ReleaseNotice } from "./systemReleases";
+import { page } from "../lazyPage";
+
+// Het dashboard zit in de eerste download; deze delen laden apart (backlog 281). De auditlog brengt de
+// teksten voor elke soort gebeurtenis mee, Nieuw in deze versie en de Authentik-kaart zijn voor beheerders.
+const AuditTable = page(() => import("../components/AuditTable"), "AuditTable");
+const AuthentikEventsCard = page(() => import("../components/authentikEvents"), "AuthentikEventsCard");
+const ReleaseNotice = page(() => import("./systemReleases"), "ReleaseNotice");
 
 export function DashboardPage() {
   const t = useT();
@@ -56,7 +61,11 @@ export function DashboardPage() {
           <Stat label={t("dashboard.apps")} value={apps.length} hint={t("dashboard.viaAuthentik", { count: protectedCount })} />
         </div>
       )}
-      {me?.is_admin && systemOn && <ReleaseNotice />}
+      {me?.is_admin && systemOn && (
+        <Suspense fallback={null}>
+          <ReleaseNotice />
+        </Suspense>
+      )}
       {data.warnings.length > 0 && (
         <div className="warn-box">
           {data.warnings.map((w) => (
@@ -73,7 +82,11 @@ export function DashboardPage() {
           ))}
         </div>
       )}
-      {me?.is_admin && authentikOn && <AuthentikEventsCard />}
+      {me?.is_admin && authentikOn && (
+        <Suspense fallback={null}>
+          <AuthentikEventsCard />
+        </Suspense>
+      )}
       {apps.length > 0 && (
         <Card
           title={t("dashboard.attention", { count: attention.length })}
@@ -117,7 +130,9 @@ export function DashboardPage() {
           {data.recent_events.length === 0 ? (
             <Empty>{t("dashboard.noEvents")}</Empty>
           ) : (
-            <AuditTable items={data.recent_events} compact />
+            <Suspense fallback={<Loading />}>
+              <AuditTable items={data.recent_events} compact />
+            </Suspense>
           )}
         </Card>
       </div>

@@ -33,7 +33,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
      die aan staat al lang niet meer liep.
 280. [x] (#427) **Links: importeren uit Raindrop.io en Pocket** (Links): de CSV-export van Raindrop.io (mappen, tags, notities,
      favorieten) en van Pocket (tags, gelezen) inlezen, zoals de bladwijzers en Linkwarden nu.
-281. [ ] **Snelheid: kleinere eerste download** (snelheid): de eerste download zit op 141 van 145 KiB. Wat niet op elke
+281. [x] (#428) **Snelheid: kleinere eerste download** (snelheid): de eerste download zit op 141 van 145 KiB. Wat niet op elke
      pagina nodig is, laadt pas als het nodig is, zodat er weer ruimte is; het budget gaat omlaag.
 282. [ ] **Vertalen: Gebruikers en Kluizen** (i18n): de beheerpagina's *Gebruikers*, de pagina van een gebruiker en
      *Kluizen* in het Engels en Nederlands, zonder vaste teksten in de code.

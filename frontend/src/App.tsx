@@ -1,43 +1,17 @@
-import { type ComponentType, lazy, useEffect } from "react";
+import { useEffect } from "react";
 import { Navigate, Outlet, createBrowserRouter } from "react-router";
 import { ApiError, loginUrl } from "./api/client";
 import { useMe } from "./api/hooks";
 import { Layout } from "./components/Layout";
 import { SsoTabsLayout } from "./components/ssoTabs";
 import { ErrorBox, Loading } from "./components/ui";
+import { page } from "./lazyPage";
 import { DashboardPage } from "./pages/Dashboard";
 import { LoginPage } from "./pages/Login";
 
 // Enkel de loginpagina en het dashboard zitten in de eerste download. De andere pagina's laden
 // pas als je ze opent (Notities met Markdown en grafieken, de kluis met zijn crypto, de
-// beheerpagina's). Na een update kan een open tabblad nog naar oude bestandsnamen vragen: dan één
-// keer de pagina herladen.
-function page<K extends string>(load: () => Promise<Record<K, ComponentType<any>>>, name: K) {
-  return lazy(() =>
-    load().then(
-      (m) => {
-        try {
-          sessionStorage.removeItem(RELOAD_KEY);
-        } catch {
-          /* geen opslag: niets te doen */
-        }
-        return { default: m[name] };
-      },
-      (err: unknown) => {
-        let reloaded = false;
-        try {
-          reloaded = sessionStorage.getItem(RELOAD_KEY) === "1";
-          if (!reloaded) sessionStorage.setItem(RELOAD_KEY, "1");
-        } catch {
-          reloaded = true;
-        }
-        if (!reloaded) window.location.reload();
-        throw err;
-      },
-    ),
-  );
-}
-const RELOAD_KEY = "vx-chunk-reload";
+// beheerpagina's); zie lazyPage.ts voor wat er na een update gebeurt.
 
 const NotesPage = page(() => import("./pages/Notes"), "NotesPage");
 const ConfigsPage = page(() => import("./pages/Configs"), "ConfigsPage");

@@ -15,6 +15,7 @@ import {
   sha256B64,
   type UserKey,
 } from "./crypto";
+import { ORG_KEYS } from "./orgKeys";
 
 export const CIPHER_TYPES = {
   1: "Login",
@@ -238,18 +239,8 @@ export interface ItemView {
 }
 
 // --- Gedeelde kluizen ------------------------------------------------------------------------
-// De organisatiesleutels van dit tabblad (geopend in loadWebVault, weg bij vergrendelen). Items
-// van een organisatie worden met die sleutel ont- en versleuteld in plaats van met de user key.
-const ORG_KEYS = new Map<string, UserKey>();
-
-export function setOrgKeys(keys: Map<string, UserKey>): void {
-  ORG_KEYS.clear();
-  for (const [id, k] of keys) ORG_KEYS.set(id, k);
-}
-
-export function forgetOrgKeys(): void {
-  ORG_KEYS.clear();
-}
+// De organisatiesleutels staan in orgKeys.ts (backlog 281); hier enkel doorgegeven.
+export { forgetOrgKeys, setOrgKeys } from "./orgKeys";
 
 /** De sleutel voor een item: die van zijn organisatie, of de user key. */
 export function baseKey(organizationId: string | null | undefined, userKey: UserKey): UserKey {
