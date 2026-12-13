@@ -510,6 +510,7 @@ const ACTIONS: Record<string, Phrase> = {
   "authentik_app_mfa.view": "Tweede factor per app in Authentik bekijken",
   "authentik_sessions.view": "Sessies in Authentik bekijken",
   "authentik_tokens.view": "Tokens in Authentik die nooit verlopen bekijken",
+  "authentik_reputation.view": "Mislukte aanmeldingen in Authentik bekijken",
   "authentik_recovery.view": "Herstellinks van Authentik bekijken",
   "authentik.recovery_link": (d) =>
     sum(
@@ -517,6 +518,7 @@ const ACTIONS: Record<string, Phrase> = {
       str(d.gebruiker),
       str(d.fout) && (RECOVERY_FAILED[str(d.fout) ?? ""] ?? str(d.fout)),
     ),
+  "authentik.reputation.clear": (d) => sum("Score in Authentik wissen", str(d.gebruikersnaam), str(d.ip)),
   "authentik.session.logout": (d) =>
     sum(
       d.alles === true ? "Alle sessies in Authentik afmelden" : "Sessie in Authentik afmelden",

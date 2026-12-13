@@ -61,7 +61,7 @@ entries:
         - authentik_providers_ldap.view_ldapprovider
         - authentik_policies.view_policybinding
         - authentik_policies.delete_policybinding
-        # Toegang: tweede factor per gebruiker en per app, sessies en tokens (docs/toegang.md)
+        # Toegang: tweede factor per gebruiker en per app, sessies, tokens en mislukte aanmeldingen (docs/toegang.md)
         - authentik_stages_authenticator_totp.view_totpdevice
         - authentik_stages_authenticator_webauthn.view_webauthndevice
         - authentik_stages_authenticator_duo.view_duodevice
@@ -75,6 +75,8 @@ entries:
         - authentik_core.view_authenticatedsession
         - authentik_core.delete_authenticatedsession
         - authentik_core.view_token
+        - authentik_policies_reputation.view_reputation
+        - authentik_policies_reputation.delete_reputation
         # Mislukte logins op het dashboard en de opruimlijst van SSO-migratie (docs/bewaking.md, docs/sso-migratie.md)
         - authentik_events.view_event
         # Verloopoverzicht: welke brand welk certificaat gebruikt (docs/verloopoverzicht.md)

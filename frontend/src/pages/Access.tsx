@@ -10,6 +10,7 @@ import { AccessRequestsCard } from "../components/accessRequests";
 import { AuthentikAppMfaCard } from "../components/authentikAppMfa";
 import { AuthentikMfaCard } from "../components/authentikMfa";
 import { AuthentikRecoveryCard } from "../components/authentikRecovery";
+import { AuthentikReputationCard } from "../components/authentikReputation";
 import { AuthentikSessionsCard } from "../components/authentikSessions";
 import { AuthentikTokensCard } from "../components/authentikTokens";
 import { PageToc, useHashScroll, type TocItem } from "../components/pageToc";
@@ -93,6 +94,7 @@ export function AccessPage() {
           { id: "herstellink", label: "Herstellink" },
           { id: "sessies", label: "Sessies in Authentik" },
           { id: "tokens", label: "Tokens die nooit verlopen" },
+          { id: "reputatie", label: "Mislukte aanmeldingen" },
         ]
       : []),
     ...(orgId ? [{ id: "aanvragen", label: "Toegangsaanvragen" }] : []),
@@ -129,6 +131,7 @@ export function AccessPage() {
       {me?.is_admin && <AuthentikRecoveryCard />}
       {me?.is_admin && <AuthentikSessionsCard />}
       {me?.is_admin && <AuthentikTokensCard />}
+      {me?.is_admin && <AuthentikReputationCard />}
       {!orgId && <Empty>Je beheert geen organisatie.</Empty>}
       {orgId && <AccessRequestsCard orgId={orgId} />}
       {data.isLoading && <Loading />}

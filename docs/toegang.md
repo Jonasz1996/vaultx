@@ -13,11 +13,12 @@ te bewaren of door te sturen. De pagina springt naar die kaart, ook als ze pas n
 | `/toegang#herstellink` | [Herstellink voor een gebruiker](#herstellink-voor-een-gebruiker) |
 | `/toegang#sessies` | [Wie is aangemeld in Authentik?](#wie-is-aangemeld-in-authentik) |
 | `/toegang#tokens` | [Tokens die nooit verlopen](#tokens-die-nooit-verlopen) |
+| `/toegang#reputatie` | [Mislukte aanmeldingen in Authentik](#mislukte-aanmeldingen-in-authentik) |
 | `/toegang#aanvragen` | [Toegangsaanvragen](#toegang-aanvragen-en-tijdelijke-toegang) (de melding op het dashboard en in ntfy linkt hierheen) |
 | `/toegang#gebruikers-en-apps` | de matrix van gebruikers en apps |
 | `/toegang#per-app` | per app de deuren en wie erdoor mag |
 
-De eerste vijf zie je enkel als instantiebeheerder.
+De eerste zes zie je enkel als instantiebeheerder.
 
 ## Deuren
 
@@ -231,6 +232,33 @@ Zonder dat recht geeft Authentik geen fout, maar stil enkel de tokens van het to
 enkel die, dan staat er een opmerking met het recht bij de kaart. API: `GET /api/v1/authentik-tokens`
 (enkel instantiebeheerders).
 
+## Mislukte aanmeldingen in Authentik
+
+Instantiebeheerders zien ook de kaart **Mislukte aanmeldingen in Authentik**: de *reputation scores* van
+Authentik, per combinatie van gebruikersnaam en IP-adres, de laagste eerst. Zo zie je wie op Authentik
+probeert te raden, en van waar.
+
+- Authentik verlaagt de score met 1 bij elke mislukte aanmelding of onbekende gebruikersnaam (de naam die
+  iemand intypte, ook als die niet bestaat) en verhoogt ze met 1 bij een gelukte, binnen de grenzen van de
+  tenant (standaard -5 tot 5). De kaart toont enkel scores onder 0.
+- Bij elk IP-adres staan stad, land en provider als Authentik een GeoIP- en ASN-databank heeft.
+- **Score wissen** (twee keer klikken) haalt die rij weg, zoals in Authentik zelf (*Customization* >
+  *Policies* > *Reputation scores*): die combinatie begint weer bij 0. Handig als je jezelf buitensloot met
+  een *Reputation Policy*. Elke wissing staat in de auditlog, met gebruikersnaam, IP-adres en score.
+- Blokkeren of een captcha vragen doe je in Authentik met een *Reputation Policy* in de aanmeldflow; VaultX
+  leest enkel. Authentik ruimt oude scores zelf op (instelling `reputation.expiry`).
+
+Rechten van het VaultX-serviceaccount (een token van een beheerder mag alles):
+
+```
+authentik_policies_reputation.view_reputation
+authentik_policies_reputation.delete_reputation
+```
+
+Zonder het eerste zegt de kaart welk recht ontbreekt; zonder het tweede zegt *Score wissen* het. API:
+`GET /api/v1/authentik-reputation` en `DELETE /api/v1/authentik-reputation/{pk}` (enkel
+instantiebeheerders).
+
 ## Mijn apps (voor elke gebruiker)
 
 **Mijn apps** in het menu is de startpagina per gebruiker. Ze gebruikt dezelfde
@@ -324,6 +352,7 @@ superuser, dus zet geen rol met meer rechten op een groep die niemand nodig heef
 | Toegang: tweede factor per app | VaultX | `authentik_core.view_provider`, `authentik_flows.view_flow`, `authentik_flows.view_flowstagebinding`, `authentik_stages_authenticator_validate.view_authenticatorvalidatestage`, `authentik_policies.view_policybinding`, `authentik_providers_ldap.view_ldapprovider`, `authentik_providers_radius.view_radiusprovider` |
 | Toegang: wie is aangemeld, en afmelden | VaultX | `authentik_core.view_authenticatedsession`, `authentik_core.delete_authenticatedsession`, `authentik_core.view_user` |
 | Toegang: tokens die nooit verlopen | VaultX | `authentik_core.view_token` |
+| Toegang: mislukte aanmeldingen per IP en gebruikersnaam, en score wissen | VaultX | `authentik_policies_reputation.view_reputation`, `authentik_policies_reputation.delete_reputation` |
 | Mislukte logins op het dashboard ([bewaking.md](bewaking.md)) en *Opruimen in Authentik* ([sso-migratie.md](sso-migratie.md)) | VaultX | `authentik_events.view_event`, `authentik_core.view_provider`, `authentik_core.view_application` |
 | Systeemstatus: `authentik`, `outposts` en `ldap` ([bewaking.md](bewaking.md)) | VaultX | `authentik_outposts.view_outpost`, `authentik_providers_ldap.view_ldapprovider` |
 | Verloopoverzicht: certificaten ([verloopoverzicht.md](verloopoverzicht.md)) | VaultX | `authentik_crypto.view_certificatekeypair`, `authentik_brands.view_brand`, `authentik_providers_oauth2.view_oauth2provider`, `authentik_providers_saml.view_samlprovider`, `authentik_providers_ldap.view_ldapprovider`, `authentik_providers_proxy.view_proxyprovider` |
