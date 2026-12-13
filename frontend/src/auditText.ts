@@ -362,6 +362,7 @@ const ACTIONS: Record<string, Phrase> = {
       some(d.links_updated, "bijgewerkt"),
       some(d.collections_created, "nieuwe collectie", "nieuwe collecties"),
       some(d.archives_added, "archief", "archieven"),
+      some(d.highlights_added, "markering", "markeringen"),
       counts.skipped(d),
     ),
 

@@ -1,5 +1,6 @@
 """Links importeren (fase 10): Linkwarden-export, browserbladwijzers, VaultX-export en
-rechtstreeks uit een Linkwarden-database (zie app.cli import-linkwarden).
+rechtstreeks uit een Linkwarden-database (zie app.cli import-linkwarden). Markeringen in de leesbare
+kopie (plugin links-markeringen, backlog 243) komen mee uit een VaultX-export en een Linkwarden-database.
 
 Elke bron wordt eerst omgezet naar een neutrale structuur (ImportData) en daarna op één
 manier in VaultX gezet. Opnieuw importeren is veilig: een collectie met dezelfde naam op
@@ -17,12 +18,15 @@ from html.parser import HTMLParser
 from typing import Any
 from uuid import UUID
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import InvalidOperationError
-from app.models import Link, LinkArchive, LinkCollection, LinkTag
+from app.models import Link, LinkArchive, LinkCollection, LinkHighlight, LinkTag
 from app.repositories import LinkCollectionRepository, LinkRepository
+from app.schemas.link_highlights import CONTEXT, MAX_NOTE, MAX_TEXT
 from app.schemas.links import ImportResult, _check_url, _clean_tags
+from app.services import link_highlights
 from app.services.audit import AuditService
 from app.services.links import LinksService
 from app.services.principal import Actor
@@ -37,6 +41,50 @@ class ImportArchive:
     kind: str
     media_type: str
     load: Callable[[], bytes | None]
+
+
+@dataclass
+class ImportHighlight:
+    """Een markering in de leesbare kopie (plugin links-markeringen)."""
+
+    text: str
+    prefix: str = ""
+    suffix: str = ""
+    start: int = 0
+    color: str = "geel"
+    note: str = ""
+    created_at: datetime | None = None
+
+
+HIGHLIGHT_COLORS = ("geel", "groen", "blauw", "roze")
+
+
+def make_highlight(
+    text: Any,
+    *,
+    prefix: Any = "",
+    suffix: Any = "",
+    start: Any = 0,
+    color: Any = "geel",
+    note: Any = "",
+    created_at: Any = None,
+) -> ImportHighlight | None:
+    """Een markering uit een bestand of database, of None als ze niet bruikbaar is (geen tekst)."""
+    if not isinstance(text, str) or not text.strip():
+        return None
+    try:
+        begin = max(0, min(int(start or 0), 50_000_000))
+    except (TypeError, ValueError):
+        begin = 0
+    return ImportHighlight(
+        text=text[:MAX_TEXT],
+        prefix=prefix[-CONTEXT:] if isinstance(prefix, str) else "",
+        suffix=suffix[:CONTEXT] if isinstance(suffix, str) else "",
+        start=begin,
+        color=color if color in HIGHLIGHT_COLORS else "geel",
+        note=note.strip()[:MAX_NOTE] if isinstance(note, str) else "",
+        created_at=parse_datetime(created_at),
+    )
 
 
 @dataclass
@@ -60,6 +108,7 @@ class ImportLink:
     created_at: datetime | None = None
     text_content: str | None = None
     archives: list[ImportArchive] = field(default_factory=list)
+    highlights: list[ImportHighlight] = field(default_factory=list)
 
 
 @dataclass
@@ -175,6 +224,19 @@ def parse_vaultx_json(data: dict[str, Any]) -> ImportData:
             )
         )
     for link in data.get("links") or []:
+        marks = [
+            make_highlight(
+                h.get("text"),
+                prefix=h.get("prefix"),
+                suffix=h.get("suffix"),
+                start=h.get("start"),
+                color=h.get("color"),
+                note=h.get("note"),
+                created_at=h.get("created_at"),
+            )
+            for h in link.get("highlights") or []
+            if isinstance(h, dict)
+        ]
         out.links.append(
             ImportLink(
                 url=link.get("url") or "",
@@ -184,6 +246,7 @@ def parse_vaultx_json(data: dict[str, Any]) -> ImportData:
                 tags=list(link.get("tags") or []),
                 pinned=bool(link.get("pinned")),
                 created_at=parse_datetime(link.get("created_at")),
+                highlights=[m for m in marks if m is not None],
             )
         )
     return out
@@ -302,6 +365,8 @@ class LinkImporter:
             warnings=list(data.warnings),
         )
         now = datetime.now(UTC)
+        marks_on = link_highlights.active()
+        marks_off = 0  # markeringen die niet mee konden: de plugin staat uit
 
         existing = await self.collections.for_user(user_id)
         by_place: dict[tuple[UUID | None, str], LinkCollection] = {(c.parent_id, c.name): c for c in existing}
@@ -394,8 +459,13 @@ class LinkImporter:
                     link.text_content, changed = item.text_content, True
                 have = {a.kind for a in link.archives}
                 added_before = res.archives_added
+                marks_before = res.highlights_added
                 pending_bytes += await self._archives(link, item, have, res)
-                if changed or res.archives_added > added_before:
+                if marks_on:
+                    await self._highlights(user_id, link, item, res, now)
+                else:
+                    marks_off += len(item.highlights)
+                if changed or res.archives_added > added_before or res.highlights_added > marks_before:
                     link.updated_at = now
                     res.links_updated += 1
                 await self.db.flush()
@@ -404,11 +474,20 @@ class LinkImporter:
                     pending_bytes = 0
                 continue
             pending_bytes += await self._archives(link, item, have, res)
+            if marks_on:
+                await self._highlights(user_id, link, item, res, now)
+            else:
+                marks_off += len(item.highlights)
             await self.db.flush()
             if pending_bytes > COMMIT_EVERY_BYTES:
                 await self.db.commit()
                 pending_bytes = 0
 
+        if marks_off:
+            res.warnings.append(
+                f"{marks_off} markeringen niet geïmporteerd: de plugin Markeringen in Links staat uit "
+                "(Instellingen > Plugins). Zet ze aan en importeer opnieuw."
+            )
         await AuditService(self.db).record(
             "links.import",
             actor,
@@ -420,6 +499,7 @@ class LinkImporter:
                 "links_created": res.links_created,
                 "links_updated": res.links_updated,
                 "archives_added": res.archives_added,
+                "highlights_added": res.highlights_added,
                 "skipped": res.skipped,
             },
         )
@@ -427,6 +507,49 @@ class LinkImporter:
         if len(res.warnings) > 50:
             res.warnings = [*res.warnings[:50], f"... en nog {len(res.warnings) - 50} meldingen"]
         return res
+
+    async def _highlights(
+        self, user_id: UUID, link: Link, item: ImportLink, res: ImportResult, now: datetime
+    ) -> None:
+        """De markeringen van een link toevoegen. Opnieuw importeren verdubbelt niets: een markering met
+        dezelfde tekst op dezelfde plek staat er al. Hoogstens MAX_PER_LINK per link."""
+        if not item.highlights:
+            return
+        rows = (
+            await self.db.execute(
+                select(LinkHighlight.text, LinkHighlight.start).where(
+                    LinkHighlight.link_id == link.id, LinkHighlight.user_id == user_id
+                )
+            )
+        ).all()
+        seen = {(text, start) for text, start in rows}
+        room = link_highlights.MAX_PER_LINK - len(rows)
+        for h in item.highlights:
+            if (h.text, h.start) in seen:
+                continue
+            if room <= 0:
+                res.warnings.append(
+                    f"Niet alle markeringen van {link.url[:100]} geïmporteerd: hoogstens "
+                    f"{link_highlights.MAX_PER_LINK} per link"
+                )
+                break
+            self.db.add(
+                LinkHighlight(
+                    user_id=user_id,
+                    link_id=link.id,
+                    color=h.color,
+                    text=h.text,
+                    prefix=h.prefix,
+                    suffix=h.suffix,
+                    start=h.start,
+                    note=h.note,
+                    created_at=h.created_at or now,
+                    updated_at=now,
+                )
+            )
+            seen.add((h.text, h.start))
+            room -= 1
+            res.highlights_added += 1
 
     async def _archives(self, link: Link, item: ImportLink, have: set[str], res: ImportResult) -> int:
         added = 0
