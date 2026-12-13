@@ -40,12 +40,14 @@ from __future__ import annotations
 
 import asyncio
 import functools
+import ipaddress
 import socket
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 from uuid import UUID
 
 from alembic.config import Config
@@ -1288,6 +1290,132 @@ def clock_advice(names: list[str], every_node: bool) -> str:
     )
 
 
+_SCOPE_NAMES = {
+    "login": "voor het VaultX-login",
+    "vault": "voor de kluis",
+    "unlock": "om de kluis te ontgrendelen",
+}
+_LOCAL_HOSTS = ("localhost", "127.0.0.1", "::1")
+
+
+def _keys_text(counts: dict[str, int]) -> str:
+    total = sum(counts.values())
+    parts = ", ".join(f"{n} {_SCOPE_NAMES.get(scope, scope)}" for scope, n in sorted(counts.items()) if n)
+    return f"{total} beveiligingssleutel(s) en passkey(s) ({parts})"
+
+
+def _is_ip(host: str) -> bool:
+    try:
+        ipaddress.ip_address(host.strip("[]"))
+    except ValueError:
+        return False
+    return True
+
+
+def _under(host: str, rp: str) -> bool:
+    return host == rp or host.endswith("." + rp)
+
+
+async def _passkeys(db: AsyncSession, settings: Settings) -> list[Finding]:
+    """Backlog 271: werken beveiligingssleutels en passkeys (WebAuthn) op het adres van VaultX? Ze hangen
+    aan een domeinnaam, de rp-id (``VAULTX_WEBAUTHN_RP_ID`` of de host van ``VAULTX_PUBLIC_URL``), werken
+    enkel over https en enkel op adressen onder die naam. Wie de naam verandert, moet ze opnieuw
+    registreren. Nooit een fout: de authenticator-app en de herstelcode werken altijd."""
+    from app.models import WebAuthnCredential
+    from app.services import webauthn
+
+    name = "passkeys"
+    rows = await db.execute(select(WebAuthnCredential.scope, func.count()).group_by(WebAuthnCredential.scope))
+    counts = {str(scope): int(n) for scope, n in rows.all()}
+    total = sum(counts.values())
+    have = f" Er zijn al {_keys_text(counts)}: die werken dan niet." if total else ""
+    public = urlsplit(settings.public_url)
+    host = (public.hostname or "").lower()
+    rp = webauthn.rp_id(settings)
+    if rp is None:
+        why = (
+            f"VAULTX_WEBAUTHN_RP_ID is een IP-adres ({settings.webauthn_rp_id})"
+            if settings.webauthn_rp_id
+            else f"VaultX heeft enkel een IP-adres als adres ({settings.public_origin})"
+        )
+        return [
+            Finding(
+                name,
+                WARN if total else INFO,
+                f"{why}: beveiligingssleutels en passkeys werken enkel op een domeinnaam. De tweede stap "
+                "loopt dan via de authenticator-app of de herstelcode. Wil je ze wel: geef VaultX een "
+                "domeinnaam (bv. via NPM) en zet die in VAULTX_PUBLIC_URL." + have,
+            )
+        ]
+    out: list[Finding] = []
+    if public.scheme != "https" and host not in _LOCAL_HOSTS:
+        out.append(
+            Finding(
+                name,
+                WARN,
+                f"VAULTX_PUBLIC_URL is {settings.public_origin}: browsers geven beveiligingssleutels en "
+                "passkeys enkel over https (of op localhost). Zet https vóór VaultX (bv. NPM met een "
+                f"certificaat) en VAULTX_PUBLIC_URL op https://{host}." + have,
+            )
+        )
+    if host and not _under(host, rp):
+        out.append(
+            Finding(
+                name,
+                WARN,
+                f"De rp-id {rp} (VAULTX_WEBAUTHN_RP_ID) past niet bij het adres van VaultX ({host}): de "
+                f"browser weigert dan elke sleutel. Laat VAULTX_WEBAUTHN_RP_ID leeg (dan geldt {host}) of "
+                f"zet er {host} of een hoger domein van in." + have,
+            )
+        )
+    if "." not in rp and rp != "localhost":
+        out.append(
+            Finding(
+                name,
+                WARN,
+                f"De rp-id {rp} heeft geen punt: browsers weigeren zo'n naam (enkel localhost mag). Gebruik "
+                "een volledige domeinnaam, bv. vaultx.example.com, in VAULTX_PUBLIC_URL of "
+                "VAULTX_WEBAUTHN_RP_ID." + have,
+            )
+        )
+    works = [
+        o
+        for o in webauthn.expected_origins(settings, rp)
+        if urlsplit(o).scheme == "https" or (urlsplit(o).hostname or "") in _LOCAL_HOSTS
+    ]
+    if not out:
+        keys = _keys_text(counts) if total else "nog geen beveiligingssleutels of passkeys"
+        out.append(
+            Finding(
+                name,
+                OK,
+                f"Beveiligingssleutels en passkeys hangen aan {rp} en werken op {', '.join(works)}; {keys}. "
+                "Verander je die domeinnaam, dan moet iedereen ze opnieuw registreren",
+            )
+        )
+    elsewhere = []
+    for origin in sorted(settings.allowed_origins - {settings.public_origin}):
+        u = urlsplit(origin)
+        h = (u.hostname or "").lower()
+        if _is_ip(h):
+            elsewhere.append(f"{origin} (een IP-adres)")
+        elif not _under(h, rp):
+            elsewhere.append(f"{origin} (valt niet onder {rp})")
+        elif u.scheme != "https" and h not in _LOCAL_HOSTS:
+            elsewhere.append(f"{origin} (geen https)")
+    if elsewhere:
+        out.append(
+            Finding(
+                name,
+                INFO,
+                "Op deze extra adressen (VAULTX_EXTRA_ORIGINS) werken beveiligingssleutels en passkeys niet: "
+                f"{'; '.join(elsewhere)}. Daar loopt de tweede stap via de authenticator-app of de "
+                f"herstelcode; gebruik een https-adres onder {rp} als je ze daar ook wil",
+            )
+        )
+    return out
+
+
 async def _clock(db: AsyncSession) -> list[Finding]:
     """Backlog 254: loopt de klok van elke node gelijk met die van de database? Codes van
     tweestapsverificatie (stappen van 30 s), passkeys en tokens van Authentik en de Bitwarden-apps
@@ -1474,6 +1602,7 @@ CHECKS = (
     "bitwarden-sso",
     "nodes",
     "klok",
+    "passkeys",
 )
 """Namen voor ``doctor --only`` en ``/health/details?only=``; ``npm`` dekt alle ``npm <koppeling>``."""
 
@@ -1555,6 +1684,8 @@ async def run_checks(
         findings += await _nodes(db)
     if want("klok"):
         findings += await _clock(db)
+    if want("passkeys"):
+        findings += await _passkeys(db, settings)
     return findings
 
 
