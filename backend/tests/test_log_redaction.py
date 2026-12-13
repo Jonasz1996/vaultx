@@ -1,4 +1,5 @@
-"""Backlog 220: codes en tokens in een adres komen niet in de toegangslog van uvicorn.
+"""Backlog 220 en 231: codes, tokens, zoektermen en de domeinen van pictogrammen in een adres komen niet
+in de toegangslog van uvicorn.
 
 Zie docs/wat-ziet-de-server.md#logs. De toegangsregel zelf (client, methode, pad, versie, status)
 blijft volledig, zodat je een verzoek nog terugvindt; enkel de waarde van de parameter wordt ``***``.
@@ -68,10 +69,50 @@ def test_codes_and_tokens_are_masked(path: str, secret: str, kept: str) -> None:
 
 
 def test_lookalike_parameters_stay() -> None:
-    # Geen geheim: de PKCE-challenge, het soort antwoord en gewone zoektermen.
+    # Geen geheim: de PKCE-challenge, het soort antwoord, de SSO-identificatie en paginering.
     path = (
-        "/identity/connect/authorize?response_type=code&code_challenge=abc&code_challenge_method=S256&q=token"
+        "/identity/connect/authorize?response_type=code&code_challenge=abc&code_challenge_method=S256"
+        "&domain_hint=thuis&limit=50&offset=100&unsorted=true"
     )
+    assert f'"GET {path} HTTP/1.1"' in access_line(path)
+
+
+@pytest.mark.parametrize(
+    ("path", "secret", "kept"),
+    [
+        # Links: wat je zocht en de tag waarop je filterde (backlog 231).
+        (
+            "/api/v1/links?q=hypotheek%20offerte&tag=bank&limit=50",
+            "hypotheek",
+            "/api/v1/links?q=***&tag=***&limit=50",
+        ),
+        # Gebruikers en de kluizen van de instantie: een naam of e-mailadres.
+        ("/api/v1/users?q=an.peeters%40example.org&limit=50", "an.peeters", "/api/v1/users?q=***&limit=50"),
+        # Herstellink: de gebruiker die je zoekt in Authentik.
+        (
+            "/api/v1/authentik-recovery/users?search=an",
+            "search=an",
+            "/api/v1/authentik-recovery/users?search=***",
+        ),
+        # Bitwarden-SSO: het token dat de apps van prevalidate meesturen.
+        (
+            "/identity/connect/authorize?client_id=web&ssoToken=s3cr3t-sso&state=st",
+            "s3cr3t-sso",
+            "/identity/connect/authorize?client_id=web&ssoToken=***&state=***",
+        ),
+        # Pictogrammen: het domein zegt welke sites in je kluis en je links staan.
+        ("/icons/mijnbank.example/icon.png", "mijnbank", "/icons/***/icon.png"),
+    ],
+)
+def test_search_terms_and_icon_domains_are_masked(path: str, secret: str, kept: str) -> None:
+    line = access_line(path)
+    assert secret not in line
+    assert f'"GET {kept} HTTP/1.1" 200' in line
+
+
+def test_other_paths_with_icons_stay() -> None:
+    # Enkel het domein in /icons/<domein>/icon.png; andere paden met "icons" blijven zoals ze zijn.
+    path = "/assets/icons/sprite.svg"
     assert f'"GET {path} HTTP/1.1"' in access_line(path)
 
 

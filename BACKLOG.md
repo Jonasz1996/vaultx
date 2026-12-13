@@ -16,7 +16,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 
 ## Ronde 23 (13/12, zelf opgesteld na ronde 22: wat in de logs komt, afhankelijkheden, ClusterForge, Authentik, Obsidian, Linkwarden, Bitwarden)
 
-231. [ ] **Toegangslog: zoektermen en domeinen uit het adres** (privacy): de toegangslog schrijft ook `q` van *Links*
+231. [x] (#368) **Toegangslog: zoektermen en domeinen uit het adres** (privacy): de toegangslog schrijft ook `q` van *Links*
      (waar je naar zocht) en `/icons/<domein>/icon.png` (welke sites in je kluis en je links staan). Die worden
      `***`; de rest van de regel blijft. `docs/wat-ziet-de-server.md` zegt wat er nog in de log staat.
 232. [ ] **Databasefouten zonder waarden in de log** (privacy): bij een conflict zet PostgreSQL de waarde in `DETAIL`
