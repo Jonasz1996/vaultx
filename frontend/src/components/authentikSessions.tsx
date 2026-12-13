@@ -70,6 +70,7 @@ export function AuthentikSessionsCard() {
   };
   return (
     <Card
+      id="sessies"
       title="Sessies in Authentik"
       actions={
         <button className="btn small" onClick={() => void q.refetch()} disabled={q.isFetching}>

@@ -15,6 +15,7 @@ export function AuthentikTokensCard() {
   });
   return (
     <Card
+      id="tokens"
       title="Tokens die nooit verlopen"
       actions={
         <button className="btn small" onClick={() => void q.refetch()} disabled={q.isFetching}>

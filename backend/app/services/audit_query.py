@@ -166,7 +166,7 @@ class AuditQueryService:
                     kind="access_request",
                     organization_id=org_id,
                     message=f"{n} toegangsaanvra{'gen wachten' if n != 1 else 'ag wacht'} op je beslissing.",
-                    link=f"/toegang?organization_id={org_id}",
+                    link=f"/toegang?organization_id={org_id}#aanvragen",
                     ref=str(org_id),
                 )
             )

@@ -44,7 +44,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
      maand met een stip op elke dag met een dagnotitie; een klik opent of maakt die dag, met dezelfde instellingen.
 240. [ ] **Links: markeringen in de leesbare kopie** (nieuwe plugin, standaard uit), zoals *highlights* in Linkwarden:
      tekst selecteren en markeren, met een kleur en een notitie; een lijst per link en zoeken in de markeringen.
-241. [ ] **Toegang: inhoud bovenaan** (UX): de pagina heeft intussen een tiental kaarten. Een lijst met ankers
+241. [x] (#376) **Toegang: inhoud bovenaan** (UX): de pagina heeft intussen een tiental kaarten. Een lijst met ankers
      bovenaan, en elke kaart een eigen adres (`/toegang#sessies`).
 242. [ ] **Links: snelheid met 10.000 links** (test), zoals 208 voor de kluis: zoeken, filteren en de eerste pagina
      binnen een vaste grens, met een vast aantal queries.

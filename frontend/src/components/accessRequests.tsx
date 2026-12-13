@@ -172,7 +172,7 @@ export function AccessRequestsCard({ orgId }: { orgId: string }) {
   const pending = d?.requests.filter((r) => r.status === "pending") ?? [];
   const active = d?.requests.filter((r) => r.status === "approved") ?? [];
   return (
-    <Card title={`Toegangsaanvragen (${String(pending.length)})`}>
+    <Card id="aanvragen" title={`Toegangsaanvragen (${String(pending.length)})`}>
       <ErrorBox error={q.error ?? revoke.error} />
       {d?.error && <p className="warn-box small">Authentik niet gelezen: {d.error}</p>}
       {pending.length === 0 ? (
