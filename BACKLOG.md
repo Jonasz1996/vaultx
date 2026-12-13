@@ -38,7 +38,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 237. [ ] **Authentik: mislukte aanmeldingen per IP en gebruiker** (op *Toegang*): de reputatiescores van Authentik
      (die dalen bij elke mislukte login), de laagste eerst, met *Score wissen*. Zo zie je wie op Authentik
      probeert te raden. Zonder leesrecht zegt de kaart welk recht ontbreekt.
-238. [ ] **Webkluis: onveilige websites** (rapport onder *Gezondheid*), zoals *Unsecured websites* van Bitwarden:
+238. [x] (#374) **Webkluis: onveilige websites** (rapport onder *Gezondheid*), zoals *Unsecured websites* van Bitwarden:
      logins met een adres op `http://`, met de vraag of `https://` kan. Alles in je browser.
 239. [ ] **Notities: kalender bij de dagnotitie** (plugin `dagnotitie`), zoals de plugin *Calendar* van Obsidian: een
      maand met een stip op elke dag met een dagnotitie; een klik opent of maakt die dag, met dezelfde instellingen.

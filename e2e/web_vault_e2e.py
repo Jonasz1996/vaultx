@@ -767,6 +767,24 @@ def main() -> None:
             expect(page.locator(".wv-items .wv-row")).to_have_count(2)
             assert len(leak_puts) == 2, leak_puts
 
+            step("Onveilige websites (backlog 238): logins op http://, in de browser uitgerekend")
+            unsafe = page.locator(".wv-nav button", has_text="Onveilige websites")
+            unsafe.click()
+            router_row = page.locator(".wv-items button", has_text="Router")
+            expect(router_row).to_contain_text("http://192.168.10.1 (LAN)", timeout=30_000)
+            expect(page.locator(".wv-items button", has_text="Uptime Kuma")).to_contain_text("http://kuma.lan:3001 (LAN)")
+            expect(page.locator(".wv-items button", has_text="Grafana")).to_have_count(0)
+            expect(page.locator(".wv-items .wv-row")).to_have_count(2)  # Router en Uptime Kuma
+            expect(unsafe.locator(".muted")).to_have_text("2")
+            expect(page.locator(".wv-health")).to_contain_text("Alles gebeurt in je browser")
+            router_row.click()
+            hint = page.locator(".wv-detail .wv-unsecured-hint")
+            expect(hint).to_contain_text("http://192.168.10.1")
+            expect(hint.get_by_role("link", name="Probeer https://192.168.10.1")).to_have_attribute(
+                "href", "https://192.168.10.1/"
+            )
+            a11y_check(page, "webkluis: onveilige websites")
+
             step("Waar kan tweestapsverificatie aan (plugin tweestap-mogelijk): de browser vergelijkt")
             client.create_plain_login("Forum", "https://forum.example.org/login")
             # In het echt haalt VaultX de lijst bij 2FA Directory; hier antwoordt de test (geen internet).

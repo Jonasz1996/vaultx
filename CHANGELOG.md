@@ -22,6 +22,7 @@ de nachtelijke `pg_dump` in `/var/backups/vaultx` op 157 is dan van vóór de up
 
 | PR | Wat | Migratie | Bij de update |
 |----|-----|----------|---------------|
+| #374 | **Webkluis: onveilige websites** (backlog 238, plugin `wachtwoordgezondheid`), zoals *Unsecured websites* van Bitwarden: onder *Gezondheid* de logins met een adres op `http://` (met *(LAN)* voor je eigen netwerk), en bij het item een link om het adres met `https://` te proberen. Alles in je browser. | geen | niets |
 | #372 | **CI: NPM-e2e niet meer op poort 80 en 443 van de runner** (backlog 235, enkel test): in authentik-e2e startte de NPM-container af en toe niet omdat poort 443 van de runner bezet was, en dan faalde de job nog vóór de test. NPM draait in CI nu op 8080 en 8443 (`.github/scripts/start-npm.sh`, ook voor npm-e2e); lukt het starten niet, dan toont de stap wie de poort heeft en probeert hij opnieuw. De browser in de e2e-tests blijft gewone `http://` en `https://` URL's gebruiken. | geen | niets |
 | #369 | Frontend: react-router 8.5.4 (dependabot) | geen | niets |
 | #371 | **Systeemstatus: klopt de venv met `requirements.txt`?** (backlog 234): na een update met nieuwe Python-pakketten (preflight `pip_install: true`) moet elke node `pip install` doen. De nieuwe controle `pakketten` (in *Systeemstatus* en `python -m app.cli doctor --only pakketten`) vergelijkt de venv van de node met `backend/requirements.txt` en noemt wat ontbreekt of een andere versie heeft, met het `pip`-commando. Hoogstens *Let op*, nooit *Fout*. | geen | niets (na de update: elke node *OK*) |

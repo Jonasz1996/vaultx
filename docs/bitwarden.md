@@ -208,6 +208,12 @@ In de webkluis staat links onder **Gezondheid**:
   Have I Been Pwned alle hashes met dat begin op (met opvulling) en de browser zoekt zelf of de
   rest erin staat (k-anonimiteit). VaultX en HIBP zien dus nooit het wachtwoord of de volledige
   hash. VaultX onthoudt antwoorden een uur.
+- **Onveilige websites** (backlog 238), zoals *Unsecured websites* van Bitwarden: logins met een
+  adres op `http://`, waar het wachtwoord leesbaar over het netwerk gaat. De lijst toont het adres
+  (met *(LAN)* voor je eigen netwerk: privé-IP's, `localhost`, namen zonder punt of op `.lan`,
+  `.local`, `.home.arpa`, `.internal`); het item zelf een link om het adres met `https://` te proberen.
+  Werkt dat, pas dan het adres aan (*Bewerken > Website*). Op het LAN geeft NPM https met een eigen
+  certificaat. Alles in de browser, de server ziet niets.
 
 ### Vanzelf controleren, onthouden en melden
 
