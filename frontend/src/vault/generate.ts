@@ -100,7 +100,7 @@ const SETS = {
 };
 
 /** Uniform willekeurig getal in [0, n) zonder modulo-bias. */
-function randomBelow(n: number): number {
+export function randomBelow(n: number): number {
   const limit = Math.floor(0x1_0000_0000 / n) * n;
   const buf = new Uint32Array(1);
   for (;;) {

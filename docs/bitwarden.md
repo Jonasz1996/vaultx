@@ -63,6 +63,14 @@ met de sleutel van je kluis en enkel in deze browser: niet op de server en niet 
 weg. In de editor zet ⚙ > *Geschiedenis…* > *Gebruiken* een vorig wachtwoord terug in het veld, handig als je
 het al op de site zette maar het item niet bewaard werd. Na een wijziging van de instellingen van de generator
 telt enkel het wachtwoord dat een seconde bleef staan.
+**Gebruikersnaam genereren** (plugin `gebruikersnamen`, standaard aan): naast *Gebruikersnaam* in de editor maakt
+*Genereren* een gebruikersnaam zoals de gebruikersnaamgenerator van Bitwarden en VaultX Invuller. Met ⚙ kies je de
+soort: een *willekeurig woord* uit de EFF-lijst (met *Cijfers toevoegen* vier cijfers erachter), een *e-mail met
+plus-adres* (`jij+k3x9q2ma@example.com`: de mail komt gewoon in je inbox, als je maildienst plus-adressen kent) of
+een *catch-all e-mail* (`k3x9q2ma@jouwdomein.example`, voor een eigen domein dat alle mail naar jou stuurt). In een
+adres komen 8 willekeurige tekens of de website van het item (`jij+github.com@example.com`), zodat je later ziet
+welke site je adres doorgaf. Een leeg e-mailadres is dat van je kluis. Alles gebeurt in de browser: VaultX stuurt
+niets naar buiten, en enkel je keuze blijft in deze browser bewaard, nooit een gegenereerde naam.
 De apparatenlijst toont per app de versie die ze meldt (`Bitwarden-Client-Version`). Een app die
 ouder is dan de Bitwarden-versie die VaultX bij elke wijziging test (de vaste `@bitwarden/cli` in
 CI, nu 2026.11.1), krijgt de melding **ouder dan getest**: werk ze bij als er iets niet werkt.

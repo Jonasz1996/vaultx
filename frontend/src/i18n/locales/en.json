@@ -800,6 +800,32 @@
       "busy": "Switching…",
       "doneTitle": "Key derivation",
       "done": "Your vault now uses Argon2id. Log in again on your devices."
+    },
+    "username": {
+      "label": "Username",
+      "generate": "Generate username",
+      "generateShort": "Generate",
+      "settings": "Username settings",
+      "kindShort": "Type",
+      "kind": "Username type",
+      "word": "Random word",
+      "plus": "Plus addressed email",
+      "catchall": "Catch-all email",
+      "capitalize": "Capitalize",
+      "number": "Include number",
+      "email": "Email address",
+      "domain": "Domain",
+      "tag": "In the address",
+      "tagRandom": "Random (8 characters)",
+      "tagWebsite": "This item's website",
+      "plusHint": "Becomes you+…@domain; the mail still arrives with you, if your mail service supports plus addressing (Gmail, Outlook.com, Proton, Fastmail, …). Empty = your vault's email address.",
+      "catchallHint": "For a domain that sends all mail to you (catch-all).",
+      "error": {
+        "email": "Fill in your email address first, like you@example.com.",
+        "domain": "Fill in your domain first, like example.com.",
+        "website": "This item has no website yet. Add one, or choose Random.",
+        "words": "The word list didn't load. Try again."
+      }
     }
   }
 }

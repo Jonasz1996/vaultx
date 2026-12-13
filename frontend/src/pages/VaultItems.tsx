@@ -78,6 +78,7 @@ import { PendingMembersBanner, SharedVaultsDialog } from "../vault/sharedVaults"
 import { useMe, usePluginOn } from "../api/hooks";
 import { useCopy } from "../vault/clipboard";
 import { addToHistory } from "../vault/generatorHistory";
+import { UsernameInput } from "../vault/usernameInput";
 import { prettyCode, useLiveCodes, type LiveCode } from "../vault/liveCodes";
 import { VirtualList, type VirtualListHandle } from "../vault/virtualList";
 
@@ -2359,10 +2360,11 @@ function ItemEditor({
 
       {v.type === 1 && (
         <>
-          <label className="field">
-            <span>Gebruikersnaam</span>
-            <input autoComplete="off" value={v.login.username} onChange={(e) => setLogin({ username: e.target.value })} />
-          </label>
+          <UsernameInput
+            value={v.login.username}
+            onChange={(username) => setLogin({ username })}
+            website={v.login.uris.find((u) => u.uri.trim())?.uri ?? null}
+          />
           <PasswordInput value={v.login.password} onChange={(password) => setLogin({ password })} />
           <label className="field">
             <span>TOTP-sleutel (base32 of otpauth://)</span>

@@ -800,6 +800,32 @@
       "busy": "Bezig…",
       "doneTitle": "Sleutelafleiding",
       "done": "Je kluis gebruikt nu Argon2id. Log opnieuw in op je apparaten."
+    },
+    "username": {
+      "label": "Gebruikersnaam",
+      "generate": "Gebruikersnaam genereren",
+      "generateShort": "Genereren",
+      "settings": "Instellingen voor gebruikersnamen",
+      "kindShort": "Soort",
+      "kind": "Soort gebruikersnaam",
+      "word": "Willekeurig woord",
+      "plus": "E-mail met plus-adres",
+      "catchall": "Catch-all e-mail",
+      "capitalize": "Hoofdletter",
+      "number": "Cijfers toevoegen",
+      "email": "E-mailadres",
+      "domain": "Domein",
+      "tag": "In het adres",
+      "tagRandom": "Willekeurig (8 tekens)",
+      "tagWebsite": "Website van dit item",
+      "plusHint": "Wordt jij+…@domein; je mail komt gewoon bij jou aan, als je maildienst plus-adressen kent (Gmail, Outlook.com, Proton, Fastmail, …). Leeg = het e-mailadres van je kluis.",
+      "catchallHint": "Voor een domein dat alle mail naar jou stuurt (catch-all).",
+      "error": {
+        "email": "Vul eerst je e-mailadres in, zoals jij@example.com.",
+        "domain": "Vul eerst je domein in, zoals example.com.",
+        "website": "Dit item heeft nog geen website. Vul er een in, of kies Willekeurig.",
+        "words": "De woordenlijst laadde niet. Probeer het opnieuw."
+      }
     }
   }
 }
