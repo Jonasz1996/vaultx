@@ -31,6 +31,7 @@ if (typeof importScripts === "function") {
     "lib/export.js",
     "lib/passkey.js",
     "lib/links.js",
+    "lib/copyqueue.js",
   );
 }
 
@@ -1168,7 +1169,13 @@ async function tabItems(tabId) {
   if (!all || !tab?.url) return [];
   const { candidates } = await candidatesFor(all, tab.url, "password");
   const preferred = candidates.length > 1 ? await preferredFor(tab.url) : null;
-  return candidates.map((i) => ({ ...publicItem(i), reprompt: i.reprompt, preferred: i.id === preferred, hasTotp: Boolean(i.totp) }));
+  return candidates.map((i) => ({
+    ...publicItem(i),
+    reprompt: i.reprompt,
+    preferred: i.id === preferred,
+    hasPassword: Boolean(i.password),
+    hasTotp: Boolean(i.totp),
+  }));
 }
 
 /**

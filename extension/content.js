@@ -14,6 +14,7 @@
 //     en na een geslaagde login vraagt het hoofdframe "Opslaan in VaultX?" in de pagina zelf
 //   - kaarten en identiteiten invullen in een formulier (lib/formfill.js herkent de velden)
 //   - een gegenereerd wachtwoord in het veld waar de cursor staat (contextmenu, sneltoets)
+//   - "Alles kopiëren" (popupvenster): elke plak in een veld zet de volgende waarde op het klembord
 (function () {
   "use strict";
   if (window.__vaultxInvuller) return;
@@ -390,6 +391,61 @@
     setTimeout(close, 30000);
   }
 
+
+  // ---------------------------------------------------------------- "Alles kopiëren"
+
+  // Het popupvenster zette gebruikersnaam, wachtwoord en verificatiecode klaar om na elkaar te
+  // plakken (bg/kluis.js). De achtergrond hoort enkel dát er in een veld geplakt werd en hoeveel
+  // tekens (om te zien of het was wat klaarstond), nooit wat. Iets anders kopiëren of knippen in
+  // een pagina stopt de rij; dat blijft dan op het klembord staan.
+  function pasteTarget(e) {
+    const el = e.composedPath()[0];
+    if (!el || el.nodeType !== 1) return false;
+    if (el.tagName === "INPUT" || el.tagName === "TEXTAREA") return !el.readOnly && !el.disabled;
+    return el.isContentEditable === true;
+  }
+
+  document.addEventListener("paste", (e) => {
+    if (!e.isTrusted || !pasteTarget(e)) return;
+    let text = "";
+    try {
+      text = e.clipboardData ? e.clipboardData.getData("text/plain") : "";
+    } catch {
+      return;
+    }
+    send({ type: "vx-pasted", length: String(text || "").replace(/\r/g, "").length });
+  }, true);
+  for (const type of ["copy", "cut"]) {
+    document.addEventListener(type, (e) => {
+      if (e.isTrusted) send({ type: "vx-page-copy" });
+    }, true);
+  }
+
+  /** Wat er nu klaarstaat om te plakken (enkel in het hoofdframe, zonder knoppen). */
+  let queueToast = null;
+  function showQueueToast(text) {
+    if (queueToast) {
+      clearTimeout(queueToast.timer);
+      unguard(queueToast.ui);
+      queueToast.ui.el.remove();
+    }
+    const ui = host(`.b{font:13px/1.4 system-ui,sans-serif;background:#1f2933;color:#fff;border-radius:8px;
+      padding:8px 12px;box-shadow:0 6px 24px rgba(0,0,0,.2);max-width:360px}`);
+    ui.el.setAttribute("role", "status");
+    ui.el.setAttribute("aria-label", text);
+    ui.el.style.bottom = "16px";
+    ui.el.style.right = "16px";
+    const div = document.createElement("div");
+    div.className = "b";
+    div.textContent = text;
+    ui.shadow.append(div);
+    const done = () => {
+      unguard(ui);
+      ui.el.remove();
+      if (queueToast && queueToast.ui === ui) queueToast = null;
+    };
+    queueToast = { ui, timer: setTimeout(done, 2500) };
+  }
 
   // ---------------------------------------------------------------- login opslaan of bijwerken
 
@@ -779,6 +835,8 @@
     } else if (msg?.type === "vx-save-prompt" && msg.view && window === window.top) {
       if (msg.lang && i18n) i18n.setLang(msg.lang);
       showSavePrompt(msg.view);
+    } else if (msg?.type === "vx-queue-toast" && typeof msg.text === "string" && window === window.top) {
+      showQueueToast(msg.text);
     } else if (msg?.type === "vx-save-prompt-close" && window === window.top) {
       // Beantwoord in het popupvenster (of verlopen). Niet als je hier net zelf antwoordde.
       if (savePrompt && savePrompt.state === "open") closeSavePrompt();
