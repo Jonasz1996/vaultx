@@ -4,6 +4,7 @@
 import { zipSync, strToU8 } from "fflate";
 import { parseCanvas, serializeCanvas } from "./canvas";
 import { SETTINGS_FILE } from "./daily";
+import { TYPES_FILE } from "./propertyTypes";
 import { cleanFolder, cleanTitle, emptyDoc, isoDate, notePath, type Note, type NoteDoc, type NoteIndex } from "./model";
 
 export interface ImportPlan {
@@ -15,10 +16,14 @@ export interface ImportPlan {
 
 const MAX_NOTE_BYTES = 1_000_000;
 
+/** Bestanden uit .obsidian die VaultX gebruikt en dus meeneemt bij importeren en exporteren: de dagnotitie
+ * (plugin dagnotitie, backlog 229) en de types van de eigenschappen (plugin eigenschappen, backlog 250). */
+const OBSIDIAN_FILES = new Set([SETTINGS_FILE, TYPES_FILE]);
+
 /**
  * Leest .md-bestanden en neemt de andere bestanden mee als bijlagen. Bij een map
  * (webkitdirectory) wordt de mapnaam van de kluis zelf weggelaten en worden .obsidian,
- * .trash en andere verborgen mappen overgeslagen, behalve .obsidian/daily-notes.json (de dagnotitie).
+ * .trash en andere verborgen mappen overgeslagen, behalve de instellingen die VaultX zelf gebruikt.
  */
 export async function planImport(
   files: File[],
@@ -35,8 +40,8 @@ export async function planImport(
     const rel = (f as File & { webkitRelativePath?: string }).webkitRelativePath || f.name;
     const parts = rel.split("/");
     if (parts.length > 1 && (f as File & { webkitRelativePath?: string }).webkitRelativePath) parts.shift();
-    // Verborgen mappen niet, behalve de instellingen van de dagnotitie (plugin dagnotitie, backlog 229).
-    if (parts.some((p) => p.startsWith(".")) && parts.join("/").toLowerCase() !== SETTINGS_FILE) continue;
+    // Verborgen mappen niet, behalve de instellingen die VaultX gebruikt.
+    if (parts.some((p) => p.startsWith(".")) && !OBSIDIAN_FILES.has(parts.join("/").toLowerCase())) continue;
     const name = parts.pop()!;
     if (!/\.(md|markdown|txt|canvas)$/i.test(name)) {
       const path = [...parts, name].join("/");
@@ -85,16 +90,16 @@ export const OBSIDIAN_APP_SETTINGS = {
 /**
  * Zip die de echte Obsidian-app rechtstreeks als kluis opent: één .md-bestand per notitie (met
  * frontmatter, tags en [[links]] zoals ze zijn), in de mappenstructuur van de notities, de bijlagen
- * en `.obsidian/app.json` (plus `.obsidian/daily-notes.json` als VaultX dat heeft).
+ * en `.obsidian/app.json` (plus `.obsidian/daily-notes.json` en `.obsidian/types.json` als VaultX die heeft).
  */
 export function exportZip(notes: Note[], attachments: { name: string; data: Uint8Array }[] = []): Blob {
   const files: Record<string, Uint8Array> = {};
   files[".obsidian/app.json"] = strToU8(JSON.stringify(OBSIDIAN_APP_SETTINGS, null, 2));
   for (const a of attachments) {
     const path = a.name.split("/").map(safeName).join("/");
-    // Een bijlage met de naam van de instellingen of in .obsidian zelf overschrijft ze niet; de instellingen
-    // van de dagnotitie gaan wel mee (zelfde bestand als Obsidian).
-    if (a.name.toLowerCase() === SETTINGS_FILE) files[SETTINGS_FILE] = a.data;
+    // Een bijlage in .obsidian overschrijft app.json niet; de instellingen die VaultX gebruikt, gaan wel mee
+    // (zelfde bestanden als Obsidian).
+    if (OBSIDIAN_FILES.has(a.name.toLowerCase())) files[a.name.toLowerCase()] = a.data;
     else if (!path.startsWith(".obsidian/")) files[path] = a.data;
   }
   for (const n of notes.filter((x) => !x.deleted_at)) {

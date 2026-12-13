@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { api } from "../api/client";
@@ -62,10 +62,13 @@ import { runDataview, type LiveBody } from "../notes/dataview";
 import { allTasks, appendTask, locateTask, parseTaskRef, runQuery, taskLine, toggleTaskAt, type Task } from "../notes/tasks";
 import { TasksView } from "../notes/TasksView";
 import { ObsidianDialog } from "../notes/ObsidianDialog";
+import { parseTypes, typesFileWith, TYPES_FILE, type PropertyType, type PropertyTypes } from "../notes/propertyTypes";
 import type { UserKey } from "../vault/crypto";
 
 // Het Kanban-bord laadt pas als een notitie een bord is (plugin Kanban, backlog 191).
 const KanbanBoard = lazy(() => import("../notes/Kanban"));
+// De velden voor eigenschappen (plugin eigenschappen, backlog 250) met hun YAML-code laden apart.
+const PropertiesEditor = lazy(() => import("../notes/PropertiesEditor"));
 
 type Mode = "edit" | "split" | "read";
 type View = "note" | "graph" | "trash" | "tasks";
@@ -223,6 +226,7 @@ function Workspace({ userKey }: { userKey: UserKey }) {
   const kanbanOn = usePluginOn("kanban");
   const excalidrawOn = usePluginOn("excalidraw");
   const dailyOn = usePluginOn("dagnotitie");
+  const propsOn = usePluginOn("eigenschappen");
   const [dailyDialog, setDailyDialog] = useState(false);
   const [calendar, setCalendarState] = useState(storedCalendar);
   const moreButton = useRef<HTMLButtonElement>(null);
@@ -333,6 +337,29 @@ function Workspace({ userKey }: { userKey: UserKey }) {
       return parsed ? { settings: parsed, source: "file" } : { settings: VAULTX_DEFAULTS, source: "broken" };
     },
   });
+
+  // Eigenschappen (plugin eigenschappen, backlog 250): de types van Obsidian uit .obsidian/types.json,
+  // versleuteld bij de bijlagen zoals de instellingen van de dagnotitie.
+  const typesFile = files.files?.find((f) => f.name.toLowerCase() === TYPES_FILE) ?? null;
+  const typesCfg = useQuery({
+    queryKey: ["notes-property-types", typesFile?.id ?? null],
+    enabled: propsOn && files.files !== null,
+    staleTime: Infinity,
+    gcTime: 0, // niet in het geheugen houden na vergrendelen
+    queryFn: async (): Promise<string | null> => (typesFile ? new TextDecoder().decode(await readFile(typesFile.id)) : null),
+    // Na het bewaren van een nieuw type: de vorige types tonen tot het nieuwe bestand gelezen is (geen
+    // velden die even van soort wisselen).
+    placeholderData: keepPreviousData,
+  });
+  // Types van eigenschappen die je hier net toevoegde: meteen juist, ook voor types.json bewaard is.
+  const [addedTypes, setAddedTypes] = useState<PropertyTypes>(() => new Map());
+  const propTypes = useMemo(() => {
+    const types = parseTypes(typesCfg.data ?? null);
+    for (const [key, type] of addedTypes) if (!types.has(key)) types.set(key, type);
+    return types;
+  }, [typesCfg.data, addedTypes]);
+  const typesWritten = useRef<string | undefined>(undefined);
+  const typesQueue = useRef(Promise.resolve());
 
   const openNote = useCallback(
     (id: string, heading?: string) => {
@@ -524,6 +551,26 @@ function Workspace({ userKey }: { userKey: UserKey }) {
 
   // De kalender zet een stip bij elke dag waarvan de notitie (map/titel) bestaat.
   const notePaths = useMemo(() => new Set(index.notes.map((n) => notePath(n).toLowerCase())), [index.notes]);
+
+  /** Een nieuwe eigenschap waarvan Obsidian het type niet uit de waarde haalt: in types.json, zoals Obsidian.
+   * Na elkaar (een tweede nieuwe eigenschap bouwt verder op wat de eerste schreef). */
+  const recordType = (key: string, type: PropertyType) => {
+    setAddedTypes((prev) => new Map(prev).set(key.toLowerCase(), type));
+    if (!typesCfg.isSuccess) return; // nog niet gelezen: niets overschrijven
+    const loaded = typesCfg.data;
+    typesQueue.current = typesQueue.current.then(async () => {
+      const base = typesWritten.current ?? loaded;
+      const next = typesFileWith(base, key, type, parseTypes(base));
+      if (next === null) return;
+      try {
+        for (const f of files.latest().filter((x) => x.name.toLowerCase() === TYPES_FILE)) await files.remove(f.id);
+        await files.upload(new Blob([next], { type: "application/json" }), TYPES_FILE);
+        typesWritten.current = next;
+      } catch (e) {
+        flash(`Type van ${key} niet bewaard: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    });
+  };
 
   const saveDaily = async (s: DailySettings) => {
     // Een bijlage verandert niet: het oude bestand weg, het nieuwe onder dezelfde naam (zoals VaultX Sync).
@@ -1241,7 +1288,19 @@ function Workspace({ userKey }: { userKey: UserKey }) {
               )}
               {mode !== "edit" && rendered && (
                 <div className="preview" ref={previewRef}>
-                  <PropertiesTable props={rendered.props} />
+                  {propsOn ? (
+                    <Suspense fallback={<PropertiesTable props={rendered.props} />}>
+                      <PropertiesEditor
+                        body={draft.body}
+                        types={propTypes}
+                        bodies={() => index.notes.map((n) => n.body)}
+                        onChange={(body) => edit({ body })}
+                        onNewType={recordType}
+                      />
+                    </Suspense>
+                  ) : (
+                    <PropertiesTable props={rendered.props} />
+                  )}
                   {mode === "read" && <h1 className="preview-title">{draft.title}</h1>}
                   <div className="md" onClick={onPreviewClick} dangerouslySetInnerHTML={{ __html: rendered.html }} />
                 </div>

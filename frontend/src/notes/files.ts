@@ -200,7 +200,10 @@ export function useNoteFiles(key: UserKey) {
     if (f) setUsage((u) => ({ ...u, used: Math.max(0, u.used - f.size) }));
   }, []);
 
-  return { files, usage, loaded, find, dataUrl, broken, request, bytes, upload, remove, uniqueName, reload };
+  /** De nieuwste lijst, ook vlak na een upload (voor wie na een await verder werkt). */
+  const latest = useCallback(() => ref.current, []);
+
+  return { files, usage, loaded, find, dataUrl, broken, request, bytes, upload, remove, uniqueName, reload, latest };
 }
 
 export type NoteFiles = ReturnType<typeof useNoteFiles>;

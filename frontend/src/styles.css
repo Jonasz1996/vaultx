@@ -357,6 +357,29 @@ li.task-cancelled { text-decoration: line-through; opacity: 0.6; }
 .props dt { color: var(--muted); }
 .props dd { margin: 0; display: flex; gap: 4px; flex-wrap: wrap; }
 .chip { background: var(--surface); border: 1px solid var(--border); border-radius: 999px; padding: 0 8px; }
+/* Eigenschappen bewerken (backlog 250, plugin eigenschappen): naam, waarde, weghalen; het type als
+   tekst enkel als er plaats is (container query), anders enkel voor schermlezers en als tooltip. */
+.props-edit { container-type: inline-size; margin: 0 0 12px; padding: 8px 12px; background: var(--surface-2); border-radius: 8px; font-size: 12.5px; }
+.props-grid { display: grid; grid-template-columns: minmax(60px, max-content) minmax(100px, 1fr) auto; gap: 4px 10px; align-items: center; }
+.prop-row { display: contents; }
+.prop-type { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.prop-name { color: var(--muted); font-weight: 600; overflow-wrap: anywhere; }
+.prop-value { min-width: 0; }
+.props-edit input:not([type="checkbox"]), .props-edit select, .props-edit textarea { padding: 3px 8px; font-size: 12.5px; }
+.prop-value > input:not([type="checkbox"]), .prop-value > textarea { width: 100%; }
+.prop-list { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.prop-list .chip { display: inline-flex; align-items: center; gap: 2px; line-height: 20px; }
+.prop-list .chip button { all: unset; cursor: pointer; color: var(--muted); padding: 0 2px; }
+.prop-list .chip button:focus-visible { outline: 2px solid var(--primary); border-radius: 4px; }
+.prop-list input { flex: 1; min-width: 90px; }
+.props-grid .prop-remove { font-size: 16px; }
+.props-grid > .props-add, .props-grid > .prop-add { grid-column: 1 / -1; justify-self: start; }
+.prop-add { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.props-error, .prop-warn { color: var(--warn-fg); }
+@container (min-width: 520px) {
+  .props-grid { grid-template-columns: max-content minmax(60px, max-content) minmax(140px, 1fr) auto; }
+  .prop-type { position: static; width: auto; height: auto; overflow: visible; clip-path: none; color: var(--muted); font-size: 11px; }
+}
 
 /* Grafiek */
 .graph { display: flex; flex-direction: column; gap: 6px; min-height: 0; flex: 1; }
