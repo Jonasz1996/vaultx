@@ -22,6 +22,7 @@ de nachtelijke `pg_dump` in `/var/backups/vaultx` op 157 is dan van vóór de up
 
 | PR | Wat | Migratie | Bij de update |
 |----|-----|----------|---------------|
+| #375 | **Notities: kalender bij de dagnotitie** (backlog 239, plugin `dagnotitie`), zoals de plugin *Calendar* van Obsidian: de knop *Kalender* naast *Vandaag* toont een maand met een stip bij elke dag met een dagnotitie (zelfde map en formaat als Vandaag, dus ook notities uit Obsidian). Een dag met een notitie opent ze; een dag zonder vraagt eerst *Maken?* en gebruikt dan het sjabloon met de datum van die dag. Met het toetsenbord zoals een datumkiezer en met een schermlezer. | geen | niets |
 | #374 | **Webkluis: onveilige websites** (backlog 238, plugin `wachtwoordgezondheid`), zoals *Unsecured websites* van Bitwarden: onder *Gezondheid* de logins met een adres op `http://` (met *(LAN)* voor je eigen netwerk), en bij het item een link om het adres met `https://` te proberen. Alles in je browser. | geen | niets |
 | #372 | **CI: NPM-e2e niet meer op poort 80 en 443 van de runner** (backlog 235, enkel test): in authentik-e2e startte de NPM-container af en toe niet omdat poort 443 van de runner bezet was, en dan faalde de job nog vóór de test. NPM draait in CI nu op 8080 en 8443 (`.github/scripts/start-npm.sh`, ook voor npm-e2e); lukt het starten niet, dan toont de stap wie de poort heeft en probeert hij opnieuw. De browser in de e2e-tests blijft gewone `http://` en `https://` URL's gebruiken. | geen | niets |
 | #369 | Frontend: react-router 8.5.4 (dependabot) | geen | niets |

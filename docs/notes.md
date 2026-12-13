@@ -52,7 +52,7 @@ sleutel van je kluis.
 | Zoeken | Links boven: woorden, `"exacte zin"`, `#tag`, `map:Runbooks`, `-uitsluiten` |
 | Snelkiezer | Ctrl+O of Ctrl+K: notitie openen of aanmaken. Zonder zoekterm staan de recent geopende notities bovenaan (per toestel, nieuwste eerst, de open notitie niet: Ctrl+O en Enter springt terug naar de vorige), daarna de rest. De browser bewaart daarvoor enkel de id's van de laatste 30, nooit titels of inhoud. Pijltjes kiezen, Enter opent; een schermlezer leest de gekozen notitie voor (combobox met lijst). |
 | Grafiek | Alle notities en links, optioneel tags en niet-bestaande notities, of enkel rond de huidige notitie. Rechts ook een lokale grafiek. |
-| Dagnotitie | "Vandaag" opent of maakt de notitie van vandaag, zoals *Daily notes* in Obsidian: map, formaat en sjabloon naar keuze (plugin `dagnotitie`, zie [Dagnotitie](#dagnotitie)) |
+| Dagnotitie | "Vandaag" opent of maakt de notitie van vandaag, zoals *Daily notes* in Obsidian: map, formaat en sjabloon naar keuze. "Kalender" toont een maand met een stip bij elke dag met een dagnotitie, zoals de plugin *Calendar* (plugin `dagnotitie`, zie [Dagnotitie](#dagnotitie)) |
 | Sjablonen | Notities in de map `Sjablonen`; invoegen via de werkbalk. `{{title}}`, `{{date}}`, `{{time}}` worden ingevuld. |
 | Bladwijzers | ☆ bij de titel |
 | Mappen | Pad bovenaan de notitie, of sleep een notitie naar een map in de boom |
@@ -337,7 +337,23 @@ heeft; exporteren zet het in de zip.
 
 Zonder dat bestand doet VaultX wat het altijd deed: `Dagboek/JJJJ-MM-DD`, met sjabloon
 `Sjablonen/Dagnotitie` als dat bestaat. Staat het sjabloon uit de instellingen er niet, dan maakt VaultX
-een lege dagnotitie en zegt het dat. Staat de plugin uit, dan is er geen knop Vandaag.
+een lege dagnotitie en zegt het dat. Staat de plugin uit, dan is er geen knop Vandaag en geen kalender.
+
+### Kalender
+
+**Kalender** (naast Vandaag) toont boven de zoekbalk een maand, zoals de community-plugin *Calendar* van
+Obsidian: een stip bij elke dag met een dagnotitie, vandaag in kleur en de dag die open staat
+gemarkeerd. Welke notitie bij een dag hoort, rekent VaultX uit met dezelfde map en hetzelfde formaat als
+Vandaag, dus ook dagnotities die Obsidian of VaultX Sync maakte krijgen een stip.
+
+- Een dag met een dagnotitie opent ze meteen.
+- Een dag zonder vraagt eerst *Maken?* (zoals Calendar standaard doet) en maakt ze dan met het sjabloon
+  van Vandaag: `{{date}}`, `{{title}}`, `{{yesterday}}` en `{{tomorrow}}` horen bij die dag, `{{time}}`
+  is het uur van nu.
+- Met het toetsenbord zoals een datumkiezer: pijltjes per dag en per week, Home en End naar het begin en
+  einde van de week, Page Up en Page Down een maand terug of verder, Enter opent, Escape annuleert de vraag.
+  Een schermlezer leest bij elke dag de datum voluit en of er een dagnotitie is.
+- De week begint op maandag. Of de kalender open staat, onthoudt je browser (zoals de weergave).
 
 ## Obsidian
 

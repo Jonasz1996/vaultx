@@ -116,6 +116,15 @@ def excalidraw_md() -> str:
     )
 
 
+NL_DAYS = "maandag dinsdag woensdag donderdag vrijdag zaterdag zondag".split()
+NL_MONTHS = "januari februari maart april mei juni juli augustus september oktober november december".split()
+
+
+def nl_day(d: date) -> str:
+    """Een dag voluit zoals de kalender bij de dagnotitie hem noemt (backlog 239)."""
+    return f"{NL_DAYS[d.weekday()]} {d.day} {NL_MONTHS[d.month - 1]} {d.year}"
+
+
 def open_note(page: Page, title: str) -> None:
     page.keyboard.press("Control+o")
     page.get_by_placeholder("Typ een titel").fill(title)
@@ -599,6 +608,67 @@ def main() -> None:
             page.keyboard.press("Escape")
             expect(dialog).to_be_hidden()
 
+            step("Kalender bij de dagnotitie zoals Calendar in Obsidian: stip, vragen, sjabloon, toetsenbord (backlog 239)")
+            toggle = page.get_by_role("button", name="Kalender", exact=True)
+            expect(toggle).to_have_attribute("aria-expanded", "false")
+            toggle.click()
+            expect(toggle).to_have_attribute("aria-expanded", "true")
+            cal = page.get_by_role("region", name="Kalender met dagnotities")
+            expect(cal.get_by_role("grid", name=f"{NL_MONTHS[today.month - 1]} {today.year}")).to_be_visible()
+            # Vandaag heeft een dagnotitie (hierboven gemaakt) en die staat open.
+            today_cell = cal.get_by_role("button", name=f"{nl_day(today)}, dagnotitie, nu open")
+            expect(today_cell).to_have_attribute("aria-current", "date")
+            expect(today_cell.locator(".daily-cal-dot")).to_have_count(1)
+            expect(cal.locator(".daily-cal-dot")).to_have_count(1)
+            a11y_check(page, "notities (kalender)")
+            shot(page, "06d-kalender")
+            # Een andere dag in dezelfde maand (dan blijft de mappenboom van de test gelijk): met de pijltjes.
+            other, arrow = (today - timedelta(days=1), "ArrowLeft") if today.day > 1 else (today + timedelta(days=1), "ArrowRight")
+            today_cell.focus()
+            page.keyboard.press(arrow)
+            other_cell = cal.get_by_role("button", name=f"{nl_day(other)}, nog geen dagnotitie")
+            expect(other_cell).to_be_focused()
+            expect(other_cell).to_have_attribute("tabindex", "0")
+            expect(today_cell).to_have_attribute("tabindex", "-1")
+            # Nog geen notitie: eerst vragen (zoals Calendar), Escape laat alles zoals het was.
+            page.keyboard.press("Enter")
+            ask = cal.get_by_role("group", name=f"Nog geen dagnotitie voor {nl_day(other)}. Maken?")
+            expect(ask.get_by_role("button", name="Maken")).to_be_focused()
+            a11y_check(page, "notities (kalender, dag maken?)")
+            page.keyboard.press("Escape")
+            expect(ask).to_be_hidden()
+            expect(other_cell).to_be_focused()
+            expect(page.locator(".note-title")).to_have_value(f"{today:%Y-%m-%d}")
+            page.keyboard.press("Enter")
+            page.keyboard.press("Enter")  # Maken
+            expect(page.locator(".note-title")).to_have_value(f"{other:%Y-%m-%d}")
+            expect(page.locator(".note-folder")).to_have_value(f"Journaal/{other:%Y/%m}")
+            # Hetzelfde sjabloon als Vandaag, met de datum van de gekozen dag.
+            other_body = (
+                f"# {other:%Y-%m-%d}\n\nGisteren was {other - timedelta(days=1):%Y/%m/%Y-%m-%d}, "
+                f"dag {other.timetuple().tm_yday:03d}."
+            )
+            expect(page.locator("textarea.editor")).to_have_value(other_body)
+            other_open = cal.get_by_role("button", name=f"{nl_day(other)}, dagnotitie, nu open")
+            expect(other_open).to_be_focused()
+            expect(cal.locator(".daily-cal-dot")).to_have_count(2)
+            # Een dag met een notitie opent meteen, ook met de muis.
+            cal.get_by_role("button", name=f"{nl_day(today)}, dagnotitie").click()
+            expect(page.locator(".note-title")).to_have_value(f"{today:%Y-%m-%d}")
+            # PageUp: een maand terug, dan terug naar deze maand.
+            cal.get_by_role("button", name=f"{nl_day(today)}, dagnotitie, nu open").focus()
+            page.keyboard.press("PageUp")
+            back = cal.get_by_role("button", name="Terug naar deze maand")
+            expect(back).to_be_visible()
+            expect(cal.get_by_role("grid", name=f"{NL_MONTHS[today.month - 1]} {today.year}")).to_have_count(0)
+            back.click()
+            expect(back).to_be_hidden()
+            expect(cal.locator(".daily-cal-dot")).to_have_count(2)
+            assert page.evaluate("localStorage.getItem('vaultx.notes.calendar')") == "1"
+            toggle.click()
+            expect(cal).to_be_hidden()
+            expect(toggle).to_have_attribute("aria-expanded", "false")
+
             step("Prullenbak: verwijderen en terugzetten")
             open_note(page, "Boodschappen")
             page.get_by_role("button", name="Verwijderen").click()
@@ -769,8 +839,8 @@ def main() -> None:
 
             step("Server ziet enkel versleutelde tekst")
             notes = page.request.get(f"{ui}/api/v1/me/notes").json()
-            # 10 notities + het sjabloon "Dag" en de dagnotitie van vandaag (backlog 229)
-            assert len(notes) == 12 and all(n["content"].startswith("2.") for n in notes), notes
+            # 10 notities + het sjabloon "Dag", de dagnotitie van vandaag (backlog 229) en die uit de kalender (239)
+            assert len(notes) == 13 and all(n["content"].startswith("2.") for n in notes), notes
             dsn = DB.replace("postgresql+psycopg://", "postgresql://")
             with psycopg.connect(dsn) as conn:
                 rows = conn.execute(
@@ -799,8 +869,8 @@ def main() -> None:
             expect(page.get_by_role("heading", name="Kluis ontgrendelen")).to_be_visible()
             page.locator("input[type=password]").fill(PASSWORD)
             page.get_by_role("button", name="Ontgrendelen").click()
-            # + "Dag", de dagnotitie en haar mappen Journaal, jaar en maand (backlog 229)
-            expect(page.locator(".tree .tree-item")).to_have_count(16, timeout=30_000)
+            # + "Dag", de dagnotitie en haar mappen Journaal, jaar en maand (backlog 229) + de dag uit de kalender (239)
+            expect(page.locator(".tree .tree-item")).to_have_count(17, timeout=30_000)
             open_note(page, "Infra-overzicht")
             expect(page.locator(".canvas-node")).to_have_count(2)
             expect(page.locator(".canvas-edge")).to_have_count(1)

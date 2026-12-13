@@ -378,7 +378,8 @@ PLUGINS: tuple[Plugin, ...] = (
         "Zoals Daily notes in Obsidian: Vandaag in Notities opent de notitie van vandaag of maakt ze met een "
         "sjabloon, in een map en met een naam (formaat) naar keuze. VaultX gebruikt hetzelfde "
         "instellingenbestand als Obsidian (.obsidian/daily-notes.json, versleuteld), zodat VaultX, "
-        "VaultX Sync en Obsidian dezelfde notitie maken. Uit = geen knop Vandaag.",
+        "VaultX Sync en Obsidian dezelfde notitie maken. Kalender toont een maand met een stip bij elke dag "
+        "met een dagnotitie, zoals de plugin Calendar. Uit = geen knop Vandaag en geen kalender.",
         "kennis",
         requires=("notities",),
     ),
