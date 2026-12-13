@@ -322,20 +322,35 @@ class AuditQueryService:
         return out
 
     async def _node_warnings(self) -> list[DashboardWarning]:
-        """Backlog 141: nodes met een andere commit (een update die niet overal toegepast is)."""
+        """Backlog 141: nodes met een andere commit (een update die niet overal toegepast is); backlog 254:
+        nodes waarvan de klok afwijkt."""
         from app.services import nodes
 
         st = await nodes.state(self.db)
-        if not st.mixed:
-            return []
-        return [
-            DashboardWarning(
-                kind="nodes",
-                message=f"Niet alle nodes draaien dezelfde versie van VaultX ({st.describe()}). Pas de "
-                "update in ClusterForge toe op elke node, of herstart de service op de node die achterloopt.",
-                ref="nodes",
+        out: list[DashboardWarning] = []
+        if st.mixed:
+            out.append(
+                DashboardWarning(
+                    kind="nodes",
+                    message=f"Niet alle nodes draaien dezelfde versie van VaultX ({st.describe()}). Pas de "
+                    "update in ClusterForge toe op elke node, of herstart de service op de node die "
+                    "achterloopt.",
+                    ref="nodes",
+                )
             )
-        ]
+        # Backlog 254: een klok die afwijkt, laat codes van tweestapsverificatie op die node mislukken.
+        if off := st.clock_off():
+            listed = ", ".join(f"{r.name} {nodes.format_offset(r.clock_offset_ms or 0)}" for r in off)
+            out.append(
+                DashboardWarning(
+                    kind="clock",
+                    message=f"De klok van {listed} wijkt af van die van de database. Aanmelden met een code "
+                    "van tweestapsverificatie kan daar mislukken.",
+                    link="/systeem",
+                    ref="klok",
+                )
+            )
+        return out
 
     async def _certificate_warnings(self, org_ids: list[UUID] | None) -> list[DashboardWarning]:
         """Certificaten in gebruik die binnen CERT_WARN_DAYS verlopen (of al verlopen zijn), één per cert.

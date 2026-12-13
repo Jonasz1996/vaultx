@@ -9,6 +9,10 @@ verwijderd); na :data:`FORGET` verdwijnt zijn rij.
 nog andere code draait, of een service die na een update niet herstartte (de code op schijf is
 nieuwer dan wat de service meldt). Melden mag nooit iets breken: zonder tabel (migratie 0057 nog
 niet gedraaid) of zonder database probeert de node het de volgende ronde opnieuw.
+
+Bij elke melding meet de node ook zijn klok tegenover die van de database (backlog 254,
+:func:`measure_offset`); ``doctor`` (controle ``klok``) zegt het als een node meer dan
+:data:`CLOCK_WARN_MS` afwijkt.
 """
 
 from __future__ import annotations
@@ -17,10 +21,11 @@ import asyncio
 import contextlib
 import logging
 import socket
+import time
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -36,6 +41,12 @@ ACTIVE = timedelta(minutes=15)
 """Zo lang na de laatste melding telt een node nog mee (drie gemiste rondes)."""
 FORGET = timedelta(days=7)
 """Daarna verdwijnt de rij van een node die zich niet meer meldt."""
+CLOCK_WARN_MS = 5_000
+"""Backlog 254: vanaf zoveel afwijking van de klok van de database zeggen doctor en het dashboard *Let op*."""
+CLOCK_BREAKS_MS = 30_000
+"""Vanaf hier mislukken codes van tweestapsverificatie (een stap van 30 s) en aanmeldingen van de
+Bitwarden-apps op die node."""
+_INT_MAX = 2**31 - 1
 
 
 def node_name() -> str:
@@ -46,6 +57,26 @@ def short(sha: str | None) -> str:
     return sha[:7] if sha else "onbekend"
 
 
+async def measure_offset(db: AsyncSession) -> int:
+    """Hoeveel milliseconden loopt de klok van deze node voor (+) of achter (-) op die van de database?
+
+    ``clock_timestamp()`` is de echte tijd op de databaseserver (``now()`` is het begin van de
+    transactie). Het midden van voor en na de vraag neemt de heen-en-terugtijd weg, op de helft ervan
+    na: op een LAN een paar milliseconden."""
+    before = time.time()
+    db_now = await db.scalar(select(func.clock_timestamp()))
+    after = time.time()
+    if db_now is None:  # pragma: no cover - PostgreSQL geeft altijd een tijd
+        raise RuntimeError("clock_timestamp() gaf niets")
+    offset = round(((before + after) / 2 - db_now.timestamp()) * 1000)
+    return max(-_INT_MAX, min(_INT_MAX, offset))
+
+
+def format_offset(ms: int) -> str:
+    """``+7,2 s`` of ``-0,3 s``, met een komma zoals in het Nederlands."""
+    return f"{ms / 1000:+.1f} s".replace(".", ",")
+
+
 async def beat(
     db: AsyncSession,
     *,
@@ -54,8 +85,10 @@ async def beat(
     sha: str | None = None,
     version: str = __version__,
     now: datetime | None = None,
+    offset_ms: int | None = None,
 ) -> None:
-    """Deze node melden (of bijwerken) en nodes die al :data:`FORGET` zweeg, vergeten."""
+    """Deze node melden (of bijwerken), met de klok tegenover de database (``offset_ms``, anders
+    gemeten), en nodes die al :data:`FORGET` zweeg, vergeten."""
     now = now or datetime.now(UTC)
     values = {
         "name": name or node_name(),
@@ -63,12 +96,16 @@ async def beat(
         "version": version[:32],
         "started_at": started_at,
         "last_seen_at": now,
+        "clock_offset_ms": offset_ms if offset_ms is not None else await measure_offset(db),
     }
     stmt = insert(VaultxNode).values(**values)
     await db.execute(
         stmt.on_conflict_do_update(
             index_elements=[VaultxNode.name],
-            set_={k: stmt.excluded[k] for k in ("commit_sha", "version", "started_at", "last_seen_at")},
+            set_={
+                k: stmt.excluded[k]
+                for k in ("commit_sha", "version", "started_at", "last_seen_at", "clock_offset_ms")
+            },
         )
     )
     await db.execute(delete(VaultxNode).where(VaultxNode.last_seen_at < now - FORGET))
@@ -86,6 +123,14 @@ class NodeState:
     @property
     def mixed(self) -> bool:
         return len(self.commits) > 1
+
+    def clock_off(self) -> list[VaultxNode]:
+        """Actieve nodes waarvan de klok bij hun laatste melding :data:`CLOCK_WARN_MS` of meer afweek."""
+        return [
+            r
+            for r in self.active
+            if r.clock_offset_ms is not None and abs(r.clock_offset_ms) >= CLOCK_WARN_MS
+        ]
 
     def describe(self) -> str:
         """``vaultx-1 en vaultx-2: abc1234; vaultx-3: def5678``, de grootste groep eerst."""

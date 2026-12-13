@@ -14,6 +14,39 @@ de standaardknop; lokaal inloggen kan altijd via "Inloggen zonder Authentik". Ge
 zonder bevestiging voor een onbekende Authentik-identiteit. En standalone: elke integratie is in
 VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 
+## Ronde 25 (13/12, zelf opgesteld na ronde 24: cluster, Links, kluis-import, Authentik en NPM, Notities)
+
+254. [x] (#398) **Systeemstatus: de klok van elke node** (cluster): elke node meet bij zijn melding om de 5 minuten hoeveel
+     zijn klok afwijkt van die van de database. Vanaf 5 seconden zeggen `doctor` (*klok*), *Systeemstatus* en het
+     dashboard welke node en wat dat breekt (codes van tweestapsverificatie, aanmeldingen van de Bitwarden-apps), met
+     wat je doet. Nooit *FOUT*.
+255. [ ] **Links: kleinere eerste download** (snelheid): de weergaven in de zijbalk (Dubbels, Markeringen, RSS, Controle,
+     Delen) en de vensters laden pas als je ze opent, zodat Links ruim onder zijn budget zit voor wat nog komt.
+256. [ ] **Kluis: importeren uit je browser en andere wachtwoordmanagers** (Bitwarden): de CSV van Edge, Chrome, Firefox
+     en Safari, en de CSV van Bitwarden, KeePassXC, 1Password en LastPass. Alles in de browser, met een voorbeeld vooraf;
+     wat al in je kluis staat (zelfde site, gebruikersnaam en wachtwoord) slaat VaultX over.
+257. [ ] **Notities: ongebruikte bijlagen opruimen** (Obsidian): onder *Bijlagen* een filter *Niet gebruikt* met de bijlagen
+     waar geen enkele notitie naar verwijst (ook niet vanuit Canvas, Excalidraw of de frontmatter), met de grootte en
+     *Verwijderen*. Alles in de browser; de server ziet geen namen.
+258. [ ] **Links: leeslijst** (zoals Pocket en Wallabag): een link op *Later lezen* zetten, een weergave *Leeslijst* met wat
+     je nog niet las, en *Gelezen* (ook vanzelf als je de leesbare kopie tot het einde leest). Nieuwe plugin.
+259. [ ] **NPM: onderhoudspagina voor een host**: *Onderhoud* zet een host tijdelijk op een eenvoudige pagina (503 met
+     *Retry-After*) met je eigen tekst, via een beheerd blok met voorbeeld en terugzetten zoals de rest van *NPM beheren*;
+     optioneel mag je eigen LAN er wel door.
+260. [ ] **Links: collecties delen met gebruikers en teams** (Linkwarden): per collectie leden met *Bekijken* of *Bewerken*;
+     *Gedeeld met mij* in de zijbalk. Enkel de eigenaar verwijdert de collectie of deelt verder. Nieuwe plugin.
+261. [ ] **Toegang: iemand uitnodigen via Authentik**: een uitnodigingslink (eenmalig, met vervaldatum) waarmee iemand zelf
+     een Authentik-account maakt en meteen in het gekozen team zit. VaultX zet de inschrijvingsflow één keer klaar; de link
+     wordt nooit bewaard, gelogd of via ntfy gestuurd.
+262. [ ] **Links: bewaren met de officiële Linkwarden-extensie en -app** (Linkwarden): VaultX spreekt het deel van de
+     Linkwarden-API dat de browserextensie en de gsm-app gebruiken, met een eigen API-sleutel. Nieuwe plugin, standaard uit.
+263. [ ] **Notities: een notitie publiceren** (zoals Obsidian Publish): een notitie als alleen-lezen pagina via een geheime
+     link; je browser zet de leesbare versie op de server (de rest blijft versleuteld), met *Bijwerken* en *Niet meer
+     publiceren*. Nieuwe plugin, standaard uit.
+264. [ ] **Kluis: ontgrendelen met een passkey** (Bitwarden *Log in with passkey*): een passkey met PRF (beveiligingssleutel,
+     Android, iPhone, Windows Hello waar het kan) ontgrendelt de kluis zonder hoofdwachtwoord. Het hoofdwachtwoord blijft
+     werken.
+
 ## Ronde 24 (13/12, zelf opgesteld na ronde 23: markeringen, Authentik en NPM, Obsidian, Linkwarden, beheer)
 
 Nieuwe onderdelen van de webinterface krijgen hun tekst via `useT()` (en.json + nl.json, zie docs/i18n.md). Een kleine

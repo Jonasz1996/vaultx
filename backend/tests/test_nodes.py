@@ -89,3 +89,98 @@ async def test_dashboard_warns_admins_when_nodes_differ(admin, make_client):
 
     # Infra: dat meldt ClusterForge, niet VaultX via ntfy (tenzij VAULTX_NTFY_INFRA).
     assert ntfy.is_infra("nodes")
+
+
+# Backlog 254: de klok van elke node tegenover die van de database.
+
+
+async def _clock_beat(name: str, offset_ms: int) -> None:
+    now = datetime.now(UTC)
+    async with get_sessionmaker()() as db:
+        await nodes.beat(db, name=name, sha=A, started_at=now, now=now, offset_ms=offset_ms)
+        await db.commit()
+
+
+async def _klok() -> list[doctor.Finding]:
+    async with get_sessionmaker()() as db:
+        return await doctor.run_checks(db, get_settings(), only={"klok"})
+
+
+async def test_beat_measures_the_clock_against_the_database():
+    await _beat("vaultx-1", A)
+    async with get_sessionmaker()() as db:
+        row = await db.get(VaultxNode, "vaultx-1")
+        assert row is not None and row.clock_offset_ms is not None
+        # Dezelfde machine: hoogstens wat afronding en de heen-en-terugtijd.
+        assert abs(row.clock_offset_ms) < 1000
+        assert abs(await nodes.measure_offset(db)) < 1000
+    await _clock_beat("vaultx-1", -7250)
+    async with get_sessionmaker()() as db:
+        assert (await db.get(VaultxNode, "vaultx-1")).clock_offset_ms == -7250
+    assert nodes.format_offset(-7250) == "-7,2 s" and nodes.format_offset(30_000) == "+30,0 s"
+
+
+async def test_doctor_klok_ok_warn_breaks_and_database_clock(monkeypatch):
+    monkeypatch.setattr(nodes, "node_name", lambda: "vaultx-1")
+    # Zonder meldingen meet deze node zelf.
+    [f] = await _klok()
+    assert f.level == doctor.OK and "De klok van 1 node(s) loopt gelijk met de database" in f.message
+
+    await _clock_beat("vaultx-2", 1200)
+    await _clock_beat("vaultx-3", -800)
+    [f] = await _klok()
+    assert f.level == doctor.OK
+    assert "3 node(s)" in f.message and "grootste verschil +1,2 s op vaultx-2" in f.message
+
+    await _clock_beat("vaultx-2", 7000)
+    [f] = await _klok()
+    assert f.level == doctor.WARN and doctor.exit_code([f]) == 0  # nooit een fout
+    assert "De klok wijkt af van die van de database: vaultx-2 +7,0 s." in f.message
+    assert "Vanaf 30 s mislukken codes van tweestapsverificatie" in f.message
+    assert "Zet tijdsynchronisatie aan voor vaultx-2" in f.message and "Proxmox-host" in f.message
+
+    await _clock_beat("vaultx-3", -45_000)
+    [f] = await _klok()
+    assert "vaultx-2 +7,0 s, vaultx-3 -45,0 s" in f.message
+    assert "mislukken nu op die node(s)" in f.message and "vaultx-2 en vaultx-3" in f.message
+
+    # Wijken alle nodes evenveel af, dan loopt eerder de klok van de databaseserver fout.
+    async def ahead(db):
+        return 8100
+
+    monkeypatch.setattr(nodes, "measure_offset", ahead)
+    await _clock_beat("vaultx-2", 8000)
+    await _clock_beat("vaultx-3", 8300)
+    [f] = await _klok()
+    assert f.level == doctor.WARN and "klok van de databaseserver zelf" in f.message
+
+    # Een node die zweeg, telt niet mee.
+    async def even(db):
+        return 0
+
+    monkeypatch.setattr(nodes, "measure_offset", even)
+    now = datetime.now(UTC) - timedelta(minutes=20)
+    async with get_sessionmaker()() as db:
+        await nodes.beat(db, name="vaultx-2", sha=A, started_at=now, now=now, offset_ms=60_000)
+        await nodes.beat(db, name="vaultx-3", sha=A, started_at=now, now=now, offset_ms=60_000)
+        await db.commit()
+    [f] = await _klok()
+    assert f.level == doctor.OK and "1 node(s)" in f.message
+
+
+async def test_dashboard_and_nodes_page_show_a_clock_that_is_off(admin):
+    await _clock_beat("vaultx-1", 300)
+    await _clock_beat("vaultx-2", 300)
+    data = (await admin.get("/api/v1/dashboard")).json()
+    assert not [w for w in data["warnings"] if w["kind"] == "clock"]
+
+    await _clock_beat("vaultx-2", -31_000)
+    [w] = [w for w in (await admin.get("/api/v1/dashboard")).json()["warnings"] if w["kind"] == "clock"]
+    assert w["message"].startswith("De klok van vaultx-2 -31,0 s wijkt af van die van de database.")
+    assert w["link"] == "/systeem" and w["ref"] == "klok"
+    # Infra: meldt ClusterForge, niet VaultX via ntfy.
+    assert ntfy.is_infra("clock")
+
+    out = (await admin.get("/api/v1/system/nodes")).json()
+    assert out["clock_warn_ms"] == nodes.CLOCK_WARN_MS
+    assert {n["name"]: n["clock_offset_ms"] for n in out["nodes"]} == {"vaultx-1": 300, "vaultx-2": -31_000}

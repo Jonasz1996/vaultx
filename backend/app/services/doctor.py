@@ -1273,6 +1273,72 @@ async def _nodes(db: AsyncSession) -> list[Finding]:
     return out
 
 
+def clock_advice(names: list[str], every_node: bool) -> str:
+    """Wat te doen als de klok van een node afwijkt (doctor en dashboard, backlog 254)."""
+    if every_node:
+        return (
+            "Alle nodes wijken evenveel af: waarschijnlijk loopt de klok van de databaseserver zelf fout. "
+            "Kijk daar of de tijd gesynchroniseerd wordt"
+        )
+    which = " en ".join(names)
+    return (
+        f"Zet tijdsynchronisatie aan voor {which}: in een LXC-container komt de klok van de Proxmox-host "
+        "(chronyc tracking op die host), op een VM of server moet timedatectl status "
+        "'System clock synchronized: yes' tonen (anders timedatectl set-ntp true of chrony)"
+    )
+
+
+async def _clock(db: AsyncSession) -> list[Finding]:
+    """Backlog 254: loopt de klok van elke node gelijk met die van de database? Codes van
+    tweestapsverificatie (stappen van 30 s), passkeys en tokens van Authentik en de Bitwarden-apps
+    hangen ervan af; een node die afwijkt, laat aanmelden mislukken op die node alleen. Elke node meet
+    bij zijn melding (om de 5 minuten); deze node meet hier opnieuw. Nooit een fout."""
+    from app.services import nodes
+
+    st = await nodes.state(db)
+    offsets = {r.name: r.clock_offset_ms for r in st.active if r.clock_offset_ms is not None}
+    try:
+        offsets[nodes.node_name()] = await nodes.measure_offset(db)
+    except Exception:  # noqa: BLE001 - dan enkel wat de nodes meldden
+        await db.rollback()
+    if not offsets:
+        return [
+            Finding(
+                "klok",
+                INFO,
+                "Nog geen meting: elke node meet zijn klok tegenover de database bij zijn melding (om de "
+                "5 minuten)",
+            )
+        ]
+    worst_name, worst = max(sorted(offsets.items()), key=lambda kv: abs(kv[1]))
+    off = {name: ms for name, ms in sorted(offsets.items()) if abs(ms) >= nodes.CLOCK_WARN_MS}
+    if not off:
+        return [
+            Finding(
+                "klok",
+                OK,
+                f"De klok van {len(offsets)} node(s) loopt gelijk met de database (grootste verschil "
+                f"{nodes.format_offset(worst)} op {worst_name})",
+            )
+        ]
+    listed = ", ".join(f"{name} {nodes.format_offset(ms)}" for name, ms in off.items())
+    effect = (
+        "Codes van tweestapsverificatie en aanmeldingen van de Bitwarden-apps mislukken nu op die node(s)"
+        if abs(worst) >= nodes.CLOCK_BREAKS_MS
+        else "Vanaf 30 s mislukken codes van tweestapsverificatie en aanmeldingen van de Bitwarden-apps"
+    )
+    spread = max(off.values()) - min(off.values())
+    every = len(offsets) > 1 and len(off) == len(offsets) and spread < nodes.CLOCK_WARN_MS
+    return [
+        Finding(
+            "klok",
+            WARN,
+            f"De klok wijkt af van die van de database: {listed}. {effect}. "
+            f"{clock_advice(list(off), every)}.",
+        )
+    ]
+
+
 async def _audit(db: AsyncSession, now: datetime | None = None) -> list[Finding]:
     """Backlog 198: wat de dagelijkse controle van de auditketen vond (app.services.audit_check).
     Nooit een FOUT: een gebroken keten is bewijs, geen reden om de node geen verkeer te geven."""
@@ -1407,6 +1473,7 @@ CHECKS = (
     "bitwarden",
     "bitwarden-sso",
     "nodes",
+    "klok",
 )
 """Namen voor ``doctor --only`` en ``/health/details?only=``; ``npm`` dekt alle ``npm <koppeling>``."""
 
@@ -1486,6 +1553,8 @@ async def run_checks(
         findings += await _bitwarden_sso(db, settings)
     if want("nodes"):
         findings += await _nodes(db)
+    if want("klok"):
+        findings += await _clock(db)
     return findings
 
 

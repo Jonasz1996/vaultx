@@ -11,6 +11,8 @@ import { HubFixDialog } from "./systemHubFix";
 import { ReleaseCard, useReleases } from "./systemReleases";
 import { UpdatesCard } from "./systemUpdates";
 import {
+  clockOff,
+  clockOffset,
   headline,
   hubHostsFor,
   isHubFinding,
@@ -185,6 +187,13 @@ function Nodes({ overview }: { overview: NodesOverview }) {
           <code>cf-vaultx.service</code> op de node die achterloopt.
         </p>
       )}
+      {overview.nodes.some((n) => clockOff(n, overview.clock_warn_ms)) && (
+        <p>
+          De klok van een node wijkt {overview.clock_warn_ms / 1000} seconden of meer af van die van de database. Vanaf
+          30 seconden mislukken daar codes van tweestapsverificatie. Zet tijdsynchronisatie aan: in een LXC-container op
+          de Proxmox-host (<code>chronyc tracking</code>), anders met <code>timedatectl set-ntp true</code>.
+        </p>
+      )}
       {overview.nodes.length === 0 ? (
         <Empty>Nog geen enkele node gemeld. Dat gebeurt bij het opstarten van de service.</Empty>
       ) : (
@@ -196,6 +205,7 @@ function Nodes({ overview }: { overview: NodesOverview }) {
               <th>Versie</th>
               <th>Gestart</th>
               <th>Laatst gemeld</th>
+              <th title="Verschil met de klok van de database bij de laatste melding (+ = voor)">Klok</th>
               <th>Status</th>
             </tr>
           </thead>
@@ -218,6 +228,15 @@ function Nodes({ overview }: { overview: NodesOverview }) {
                 <td>{n.version}</td>
                 <td>{formatDate(n.started_at)}</td>
                 <td title={formatDate(n.last_seen_at)}>{relative(n.last_seen_at)}</td>
+                <td>
+                  {clockOffset(n.clock_offset_ms)}
+                  {clockOff(n, overview.clock_warn_ms) && (
+                    <>
+                      {" "}
+                      <Badge tone="warn">klok wijkt af</Badge>
+                    </>
+                  )}
+                </td>
                 <td>{n.active ? <Badge tone="good">actief</Badge> : <Badge>meldt zich niet meer</Badge>}</td>
               </tr>
             ))}
