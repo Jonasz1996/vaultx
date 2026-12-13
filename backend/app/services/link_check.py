@@ -48,7 +48,7 @@ from app.core.config import Settings
 from app.core.db import get_sessionmaker
 from app.core.errors import NotFoundError, TooManyAttemptsError
 from app.models import Link, LinkCheck, User
-from app.services import icons
+from app.services import icons, job_runs
 from app.services.audit import AuditService
 from app.services.principal import Principal
 
@@ -432,7 +432,8 @@ async def run_scheduler(settings: Settings) -> None:
     await asyncio.sleep(120)  # laat de app eerst opstarten
     while True:
         try:
-            await check_round(settings)
+            async with job_runs.track("links-controle"):
+                await check_round(settings)
         except Exception:
             log.exception("Linkcontrole: ronde mislukt")
         await asyncio.sleep(ROUND_SECONDS)

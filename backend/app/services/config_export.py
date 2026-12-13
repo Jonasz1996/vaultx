@@ -31,6 +31,7 @@ from app.core.db import get_sessionmaker
 from app.core.security import open_secret
 from app.models import ConfigExport
 from app.repositories import NpmConnectionRepository
+from app.services import job_runs
 from app.services.authentik_client import AuthentikClient, AuthentikError
 from app.services.npm import ClientFactory, default_client_factory
 from app.services.npm_client import NPMClient, NPMError
@@ -291,7 +292,8 @@ async def run_exporter(settings: Settings) -> None:
             from app import plugins
 
             if not await plugins.skip_round("config-backup", settings):
-                await nightly_round(settings)
+                async with job_runs.track("config-export"):
+                    await nightly_round(settings)
         except Exception:
             log.exception("Config-export: ronde mislukt")
         await asyncio.sleep(15 * 60)

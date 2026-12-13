@@ -25,6 +25,9 @@ Controleert, zonder iets te wijzigen:
   gebruiken. "let op" of "info", nooit een fout;
 - de nodes: draait de service op elke node dezelfde commit, en draait deze node de code die op
   schijf staat (na een update niet herstart)? "let op", nooit een fout;
+- de achtergrondtaken (NPM-sync, RSS-feeds, linkcontrole, ntfy, ...): liep elke taak van een plugin die
+  aan staat de laatste rondes, op elke node, en mislukte ze niet een paar keer na elkaar? "let op",
+  nooit een fout;
 - live sync: geeft de proxy host van VaultX in NPM de WebSocket-upgrade door, en komt een
   WebSocket-handshake via de publieke URL tot bij de hub? "let op", nooit een fout;
 - de proxy vóór VaultX, via de publieke URL: ziet VaultX het schema https (X-Forwarded-Proto), krijgt
@@ -1467,6 +1470,73 @@ async def _clock(db: AsyncSession) -> list[Finding]:
     ]
 
 
+async def _jobs(db: AsyncSession, settings: Settings, now: datetime | None = None) -> list[Finding]:
+    """Backlog 279: lopen de achtergrondtaken (app.services.job_runs)? Elke node meldt na elke ronde wanneer
+    ze liep, hoe lang en of ze lukte. Nooit een fout: een taak die stilvalt, is geen reden om de node geen
+    verkeer te geven."""
+    from app.services import job_runs
+
+    name = "achtergrondtaken"
+    now = now or datetime.now(UTC)
+    data = await job_runs.overview(db, settings, now)
+    if not data["table"]:
+        return [Finding(name, INFO, "Nog geen gegevens: de tabel komt met migratie 0081")]
+    log_hint = "De log van de node zegt waarom (journalctl -u cf-vaultx.service)."
+    out: list[Finding] = []
+    counts = {"ok": 0, "waiting": 0, "off": 0}
+    for job in data["jobs"]:
+        state, label, runs = job["state"], job["label"], job["runs"]
+        every = job_runs.age(timedelta(seconds=job["period_seconds"] or 0))
+        newest = max(runs, key=lambda r: r["finished_at"], default=None)
+        if state == "late" and newest is None:
+            out.append(Finding(name, WARN, f"{label} liep nog nooit (verwacht om de {every}). {log_hint}"))
+        elif state == "late":
+            ago = job_runs.age(now - newest["finished_at"])
+            out.append(
+                Finding(
+                    name,
+                    WARN,
+                    f"{label} liep al {ago} niet meer (verwacht om de {every}; laatst op {newest['node']}). "
+                    f"{log_hint}",
+                )
+            )
+        elif state == "failing":
+            assert newest is not None
+            last_ok = (
+                f"laatst gelukt {job_runs.age(now - newest['last_ok_at'])} geleden"
+                if newest["last_ok_at"]
+                else "nog nooit gelukt"
+            )
+            out.append(
+                Finding(
+                    name,
+                    WARN,
+                    f"{label} mislukte {newest['failures']} keer na elkaar op {newest['node']} "
+                    f"({newest['error'] or 'fout'}; {last_ok}). {log_hint}",
+                )
+            )
+        else:
+            counts[state] = counts.get(state, 0) + 1
+        stuck = sorted(r["node"] for r in runs if r["stuck"])
+        if stuck and state != "late":
+            out.append(
+                Finding(
+                    name,
+                    WARN,
+                    f"{label} loopt niet meer op {' en '.join(stuck)} (wel op een andere node). Blijft dat "
+                    f"zo, herstart dan cf-vaultx.service op die node. {log_hint}",
+                )
+            )
+    if not out:
+        parts = [f"{counts['ok']} taken liepen op tijd"]
+        if counts["waiting"]:
+            parts.append(f"{counts['waiting']} nog niet aan de beurt na het starten")
+        if counts["off"]:
+            parts.append(f"{counts['off']} staan uit (plugin of instelling)")
+        out.append(Finding(name, OK, ", ".join(parts)))
+    return out
+
+
 async def _audit(db: AsyncSession, now: datetime | None = None) -> list[Finding]:
     """Backlog 198: wat de dagelijkse controle van de auditketen vond (app.services.audit_check).
     Nooit een FOUT: een gebroken keten is bewijs, geen reden om de node geen verkeer te geven."""
@@ -1603,6 +1673,7 @@ CHECKS = (
     "nodes",
     "klok",
     "passkeys",
+    "achtergrondtaken",
 )
 """Namen voor ``doctor --only`` en ``/health/details?only=``; ``npm`` dekt alle ``npm <koppeling>``."""
 
@@ -1686,6 +1757,8 @@ async def run_checks(
         findings += await _clock(db)
     if want("passkeys"):
         findings += await _passkeys(db, settings)
+    if want("achtergrondtaken"):
+        findings += await _jobs(db, settings)
     return findings
 
 

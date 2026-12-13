@@ -28,7 +28,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 278. [x] (#425) **Toegang: wie meldt zich al lang niet meer aan bij Authentik** (Authentik): actieve Authentik-gebruikers zonder
      aanmelding in 90 dagen (of nooit), beheerders eerst, met of ze een VaultX-account hebben en een link naar
      Authentik. Er verandert niets; serviceaccounts niet, de *authentik Default Admin* met een opmerking.
-279. [ ] **Systeemstatus: achtergrondtaken per node** (cluster): per taak (NPM-sync, feeds, link-controle, ntfy, ...)
+279. [x] (#426) **Systeemstatus: achtergrondtaken per node** (cluster): per taak (NPM-sync, feeds, link-controle, ntfy, ...)
      wanneer ze laatst liep, op welke node, hoe lang en of het lukte; `doctor` waarschuwt als een taak van een plugin
      die aan staat al lang niet meer liep.
 280. [ ] **Links: importeren uit Raindrop.io en Pocket** (Links): de CSV-export van Raindrop.io (mappen, tags, notities,

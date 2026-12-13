@@ -49,7 +49,7 @@ from app.core.config import Settings
 from app.core.db import get_sessionmaker
 from app.core.errors import ConflictError, NotFoundError, TooManyAttemptsError, VaultXError
 from app.models import Link, LinkArchive, LinkArchiveJob, LinkArchiveSettings, User
-from app.services import icons, readable
+from app.services import icons, job_runs, readable
 from app.services.audit import AuditService
 from app.services.principal import Principal
 
@@ -515,7 +515,8 @@ async def run_scheduler(settings: Settings) -> None:
     await asyncio.sleep(90)  # laat de app eerst opstarten
     while True:
         try:
-            await archive_round(settings)
+            async with job_runs.track("links-archief"):
+                await archive_round(settings)
         except Exception:
             log.exception("Leesbare kopieën: ronde mislukt")
         await asyncio.sleep(ROUND_SECONDS)

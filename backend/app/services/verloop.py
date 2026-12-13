@@ -40,7 +40,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app import plugins
 from app.core.config import Settings
 from app.models import ApiKey, DiscoveredHost, ExpiryReminder, User, VaultCipher, VaultExpiryMark
-from app.services import ntfy
+from app.services import job_runs, ntfy
 from app.services.authentik_client import AuthentikClient, AuthentikError
 
 log = logging.getLogger(__name__)
@@ -677,7 +677,8 @@ async def run_scheduler(settings: Settings, authentik_factory: AuthentikFactory 
         try:
             if not await plugins.skip_round(PLUGIN, settings) and time.monotonic() - last >= ROUND_EVERY:
                 last = time.monotonic()
-                await reminder_round(settings, authentik_factory=authentik_factory)
+                async with job_runs.track("verloop"):
+                    await reminder_round(settings, authentik_factory=authentik_factory)
         except Exception as exc:  # noqa: BLE001
             log.warning("Verloopronde mislukt: %s", type(exc).__name__)
         await asyncio.sleep(300)

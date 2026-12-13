@@ -8,6 +8,7 @@ import { useMe, usePluginOn } from "../api/hooks";
 import { Badge, Card, Empty, ErrorBox, Loading, PageHeader } from "../components/ui";
 import { formatDate, relative } from "../format";
 import { HubFixDialog } from "./systemHubFix";
+import { JobsCard } from "./systemJobs";
 import { ReleaseCard, useReleases } from "./systemReleases";
 import { UpdatesCard } from "./systemUpdates";
 import {
@@ -79,6 +80,7 @@ export function SysteemPage() {
       {admin && updatesOn && <UpdatesCard />}
       {checks.data && <Checks report={checks.data} />}
       {nodes.data && <Nodes overview={nodes.data} />}
+      {admin && <JobsCard />}
       {news.data && !news.data.unseen && <ReleaseCard overview={news.data} />}
     </>
   );

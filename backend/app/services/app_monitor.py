@@ -35,6 +35,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import Settings
 from app.core.db import get_sessionmaker
 from app.models import AuthentikProtection, DiscoveredHost, NpmChange, NpmChangeStatus, NpmConnection
+from app.services import job_runs
 from app.services.audit import AuditService
 from app.services.npm_probe import Prober, ProbeResult, ProbeTarget, make_prober
 from app.services.principal import Actor
@@ -223,7 +224,8 @@ async def run_monitor(settings: Settings, prober: Prober | None = None) -> None:
             from app import plugins
 
             if not await plugins.skip_round("npm", settings):
-                await check_due_hosts(settings, prober)
+                async with job_runs.track("app-bewaking"):
+                    await check_due_hosts(settings, prober)
         except Exception:
             log.exception("App-bewaking: ronde mislukt")
         await asyncio.sleep(period)

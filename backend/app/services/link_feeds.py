@@ -50,7 +50,7 @@ from app.core.errors import (
 )
 from app.models import Application, DiscoveredHost, Link, LinkCollection, LinkFeed, User
 from app.schemas.links import MAX_URL, FeedIn, FeedUpdate
-from app.services import icons, link_archive
+from app.services import icons, job_runs, link_archive
 from app.services.audit import AuditService
 from app.services.links import LinksService
 from app.services.principal import Principal
@@ -688,7 +688,8 @@ async def run_scheduler(settings: Settings) -> None:
     await asyncio.sleep(120)  # laat de app eerst opstarten
     while True:
         try:
-            await poll_round(settings)
+            async with job_runs.track("links-rss"):
+                await poll_round(settings)
         except Exception:
             log.exception("RSS-feeds: ronde mislukt")
         await asyncio.sleep(ROUND_SECONDS)

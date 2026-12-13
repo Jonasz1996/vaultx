@@ -47,6 +47,7 @@ from app.models import VaultAccount, VaultAuthRequest, VaultKeyRotation, VaultKe
 from app.schemas.bitwarden import MAX_CIPHER_PAYLOAD_BYTES
 from app.schemas.key_rotation import KeyRotationCommit
 from app.schemas.vault import ENC_STRING_TYPE2
+from app.services import job_runs
 from app.services.audit import AuditService
 from app.services.principal import Principal
 from app.services.vault import VaultService, next_revision
@@ -783,10 +784,11 @@ async def run_scheduler(settings: Settings) -> None:
     await asyncio.sleep(600)
     while True:
         try:
-            async with get_sessionmaker()() as db:
-                done = await purge(db)
-            if any(done.values()):
-                log.info("Sleutelrotatie opgeruimd: %s", done)
+            async with job_runs.track("sleutelrotatie"):
+                async with get_sessionmaker()() as db:
+                    done = await purge(db)
+                if any(done.values()):
+                    log.info("Sleutelrotatie opgeruimd: %s", done)
         except asyncio.CancelledError:
             raise
         except Exception:

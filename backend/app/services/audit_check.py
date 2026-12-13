@@ -34,7 +34,7 @@ from app.core.config import Settings
 from app.core.db import get_sessionmaker
 from app.models import AuditChainCheck, AuditCheckpoint, AuditLog
 from app.repositories.audit import chain_key
-from app.services import ntfy
+from app.services import job_runs, ntfy
 from app.services.audit import AuditService, VerifyResult, _chain_lock_key
 
 log = logging.getLogger(__name__)
@@ -162,9 +162,10 @@ async def run_scheduler(settings: Settings) -> None:
     await asyncio.sleep(FIRST_DELAY_SECONDS)  # laat de app eerst opstarten
     while True:
         try:
-            results = await run_check()
-            if results is not None:
-                await notify(settings, results)
+            async with job_runs.track("audit-controle"):
+                results = await run_check()
+                if results is not None:
+                    await notify(settings, results)
         except Exception as exc:  # noqa: BLE001 - de volgende ronde probeert het opnieuw
             log.warning("Controle van de auditketen mislukt: %s", exc)
         await asyncio.sleep(TICK_SECONDS)

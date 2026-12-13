@@ -31,6 +31,7 @@ from app.core.config import AUDIT_MIN_RETENTION_DAYS, Settings
 from app.core.db import get_sessionmaker
 from app.models import AuditCheckpoint, AuditLog
 from app.repositories.audit import _same_chain, chain_key
+from app.services import job_runs
 from app.services.audit import AuditService, _chain_lock_key
 from app.services.principal import Actor
 
@@ -137,7 +138,8 @@ async def run_retention(settings: Settings) -> None:
     await asyncio.sleep(120)  # laat de app eerst opstarten
     while True:
         try:
-            await prune_round(settings)
+            async with job_runs.track("audit-opruimen"):
+                await prune_round(settings)
         except Exception:
             log.exception("Audit opruimen: ronde mislukt")
         await asyncio.sleep(6 * 3600)

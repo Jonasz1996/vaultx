@@ -17,6 +17,7 @@ from app.core.config import Settings
 from app.core.db import get_sessionmaker
 from app.core.errors import VaultXError
 from app.repositories import NpmConnectionRepository
+from app.services import job_runs
 from app.services.npm import NpmService
 from app.services.principal import Actor
 
@@ -59,7 +60,8 @@ async def run_scheduler(settings: Settings) -> None:
             from app import plugins
 
             if not await plugins.skip_round("npm", settings):
-                await sync_due_connections(settings)
+                async with job_runs.track("npm-sync"):
+                    await sync_due_connections(settings)
         except Exception:
             log.exception("NPM-scheduler: ronde mislukt")
         await asyncio.sleep(period)

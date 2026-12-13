@@ -5,6 +5,9 @@ maar antwoordt altijd 200 (de pagina toont ook een rapport met fouten) en hangt 
 plugin Dashboard-API. ``GET /system/nodes`` geeft de tabel van ``vaultx_nodes``: welke node welke
 commit draait en wanneer hij zich laatst meldde.
 
+``GET /system/jobs`` (backlog 279): per achtergrondtaak en per node de laatste ronde
+(app/services/job_runs.py).
+
 ``GET /system/releases`` (backlog 183): wat er nieuw is sinds de vorige versie die deze VaultX draaide,
 met *Gezien* per beheerder (``POST /system/releases/seen``), zie app/services/releases.py.
 ``GET /system/updates`` (backlog 184, ook plugin updates): staat er op GitHub een nieuwere VaultX?
@@ -31,7 +34,7 @@ from app.api.v1.npm_manage import ManageDep, plan_out
 from app.core.build import commit
 from app.core.errors import InvalidOperationError, NotFoundError, PermissionDeniedError
 from app.schemas.npm_manage import ManageChangeOut, ManagePlanOut
-from app.services import component_updates, nodes, releases, updates
+from app.services import component_updates, job_runs, nodes, releases, updates
 from app.services.doctor import parse_only, report, run_checks
 from app.services.live_sync_fix import LiveSyncFixService
 
@@ -111,6 +114,19 @@ async def system_nodes(p: CurrentPrincipal, db: DbSession) -> dict[str, Any]:
             for r in rows
         ],
     }
+
+
+@router.get(
+    "/system/jobs",
+    summary="Achtergrondtaken per node: laatste ronde, duur en of ze lukte (instantiebeheerders)",
+)
+async def system_jobs(p: CurrentPrincipal, db: DbSession, settings: SettingsDep) -> dict[str, Any]:
+    """Backlog 279: per taak de stand (``ok``, ``waiting``, ``late``, ``failing`` of ``off``) en per node de
+    laatste ronde. ``stuck``: de taak loopt op deze actieve node niet meer, wel op een andere. Bij een fout
+    enkel de soort fout; de tekst staat in de log van de node."""
+    if not p.is_admin:
+        raise PermissionDeniedError("Enkel instantiebeheerders zien de achtergrondtaken.")
+    return await job_runs.overview(db, settings)
 
 
 @router.get(
