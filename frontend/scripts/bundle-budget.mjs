@@ -16,7 +16,8 @@ const MAP = join(ROOT, "node_modules/.cache/vaultx/chunks.json");
 
 // gzip, in KiB. De eerste download was 133 KiB bij backlog 172; een pagina telt enkel wat ze bovenop
 // de eerste download haalt.
-export const BUDGET = { initial: 145 };
+// Een taalbestand (src/i18n/locales/<taal>.json) laadt apart, vóór de eerste render; elk telt apart.
+export const BUDGET = { initial: 145, locale: 30 };
 export const PAGES = [
   ["src/pages/Notes.tsx", "Notities", 95],
   ["src/pages/Vault.tsx", "Mijn kluis", 100],
@@ -92,6 +93,15 @@ function main() {
     const size = sum(files);
     line(size <= limit, label, size, limit, `bovenop de eerste download, ${files.length} bestand(en)`);
     report(label, files);
+  }
+  const locales = chunks.filter((c) => /^src\/i18n\/locales\/[^/]+\.json$/.test(c.facade ?? ""));
+  if (!locales.length) {
+    failed = true;
+    console.log("FOUT talen: geen apart taalbestand gevonden (zitten de talen weer in de eerste download?)");
+  }
+  for (const c of locales) {
+    const label = `taal ${c.facade.replace(/^.*\/(.+)\.json$/, "$1")}`;
+    line(!initial.has(c.file) && gz(c.file) <= BUDGET.locale, label, gz(c.file), BUDGET.locale, "apart, vóór de eerste render");
   }
   const apart = LAZY.map(([name, re]) => [name, chunks.filter((c) => c.packages.some((p) => re.test(p))).length]);
   console.log(`     apart    ${apart.map(([n, k]) => `${n} ${k}`).join(", ")} stuk(ken), enkel via import()`);
