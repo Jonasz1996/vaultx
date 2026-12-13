@@ -2,7 +2,8 @@
 
 Controleert, zonder iets te wijzigen:
 
-- de database: bereikbaar, en staat het schema op de nieuwste migratie;
+- de database: bereikbaar, en staat het schema op de nieuwste migratie; hoe groot ze is en welke
+  tabellen de meeste ruimte nemen (info, backlog 245);
 - instellingen die enkel bij testen horen (dezelfde als de waarschuwing bij het starten);
 - gaat alles open wat VaultX met VAULTX_SECRET_KEY versleutelde (Integraties, NPM, LDAP-bind, de
   authenticator-apps, API-sleutels)? Zo niet, dan is de sleutel veranderd of verschilt hij tussen de
@@ -145,6 +146,96 @@ async def _database(db: AsyncSession, heads: set[str]) -> list[Finding]:
             )
         )
     return out
+
+
+# Backlog 245: wat er in de grote tabellen zit, in gewone woorden.
+TABLE_LABELS = {
+    "link_archives": "kopieën en archieven van Links",
+    "links": "links, met de tekst van bewaarde pagina's",
+    "link_highlights": "markeringen in Links",
+    "vault_attachments": "bijlagen in de kluis",
+    "vault_ciphers": "kluisitems",
+    "vault_cipher_versions": "versies van kluisitems",
+    "vault_cipher_archives": "gearchiveerde kluisitems",
+    "vault_note_files": "bijlagen van notities",
+    "vault_notes": "notities",
+    "vault_note_versions": "versies van notities",
+    "vault_sends": "Sends",
+    "vault_config_versions": "versies in de configs-kluis",
+    "audit_logs": "auditlog",
+    "browser_extension_packages": "pakketten van de browserextensies",
+}
+ARCHIVE_LABELS = {
+    "readable": "leesbaar",
+    "pdf": "pdf",
+    "screenshot": "screenshot",
+    "page": "volledige pagina",
+    "preview": "voorbeeld",
+}
+TOP_TABLES = 5
+
+
+def _size(n: float) -> str:
+    """Bytes leesbaar, met een komma zoals in het Nederlands: 512 B, 3,4 MB, 1,2 GB."""
+    for unit in ("B", "kB", "MB", "GB"):
+        if n < 1024:
+            return f"{n:.0f} {unit}" if unit == "B" else f"{n:.1f} {unit}".replace(".", ",")
+        n /= 1024
+    return f"{n:.1f} TB".replace(".", ",")
+
+
+async def _database_size(db: AsyncSession) -> list[Finding]:
+    """Backlog 245: hoe groot is de database en welke tabellen (met hun indexen en TOAST) nemen de meeste
+    ruimte? Zo zie je waar de ruimte en de nachtelijke dump naartoe gaan, bv. na een Linkwarden-import met
+    archieven. Enkel lezen; info, nooit een fout."""
+    try:
+        total = int(await db.scalar(text("SELECT pg_database_size(current_database())")) or 0)
+        rows = (
+            await db.execute(
+                text(
+                    "SELECT c.relname, pg_total_relation_size(c.oid) FROM pg_class c "
+                    "JOIN pg_namespace n ON n.oid = c.relnamespace "
+                    "WHERE c.relkind IN ('r', 'p', 'm') AND n.nspname = current_schema() "
+                    "ORDER BY 2 DESC, 1 LIMIT :top"
+                ),
+                {"top": TOP_TABLES},
+            )
+        ).all()
+        kinds: list[Any] = []
+        if any(name == "link_archives" for name, _ in rows):
+            kinds = list(
+                (
+                    await db.execute(
+                        # pg_column_size: wat er echt op schijf staat (PostgreSQL comprimeert tekst), uit de
+                        # TOAST-pointer zonder de bestanden zelf te lezen.
+                        text(
+                            "SELECT kind, sum(pg_column_size(data)) FROM link_archives GROUP BY kind "
+                            "ORDER BY 2 DESC, 1"
+                        )
+                    )
+                ).all()
+            )
+    except Exception as exc:  # noqa: BLE001 - enkel informatie: de rest van doctor gaat gewoon door
+        await db.rollback()
+        return [Finding("databasegrootte", INFO, f"Niet gelezen: {type(exc).__name__}")]
+
+    def table(name: str, size: int) -> str:
+        label = f" ({TABLE_LABELS[name]})" if name in TABLE_LABELS else ""
+        extra = ""
+        if name == "link_archives" and kinds:
+            extra = " waarvan " + ", ".join(
+                f"{ARCHIVE_LABELS.get(kind, kind)} {_size(int(n or 0))}" for kind, n in kinds
+            )
+        return f"{name}{label} {_size(size)}{extra}"
+
+    biggest = "; ".join(table(name, int(size)) for name, size in rows if size)
+    return [
+        Finding(
+            "databasegrootte",
+            INFO,
+            f"{_size(total)} in totaal" + (f". Grootste tabellen: {biggest}" if biggest else ""),
+        )
+    ]
 
 
 def _settings(settings: Settings) -> list[Finding]:
@@ -1295,6 +1386,7 @@ def _packages() -> list[Finding]:
 CHECKS = (
     "database",
     "migraties",
+    "databasegrootte",
     "instellingen",
     "pakketten",
     "geheime-sleutel",
@@ -1350,6 +1442,8 @@ async def run_checks(
     if base[0].level == FAIL:
         return base + (_settings(settings) if want("instellingen") else [])
     findings = [f for f in base if want(f.check)]
+    if want("databasegrootte"):
+        findings += await _database_size(db)
     await _integrations(db, settings)
     if want("instellingen"):
         findings += _settings(settings)

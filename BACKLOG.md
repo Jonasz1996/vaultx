@@ -24,7 +24,7 @@ wijziging in een pagina die nog niet vertaald is, volgt de stijl van die pagina 
      Linkwarden-database neemt je Linkwarden-highlights mee (kleur, notitie). Plugin uit = niet mee, met een melding.
 244. [x] (#384) **Links: zoeken vindt ook je markeringen**: de zoekbalk vindt een link ook via de tekst of de notitie van een
      markering, met het gevonden stuk bij de link (zoals nu het stukje tekst van een bewaarde pagina).
-245. [ ] **Systeemstatus: hoe groot is de database** (beheer): een controle `databasegrootte` in `doctor` met het totaal
+245. [x] (#385) **Systeemstatus: hoe groot is de database** (beheer): een controle `databasegrootte` in `doctor` met het totaal
      en de grootste tabellen (archieven van Links, bijlagen, versies), zodat je ziet waar de ruimte en de nachtelijke
      dump naartoe gaan. Nooit *FOUT*.
 246. [ ] **Migraties terugdraaien met data erin** (test): een test zet een rij in elke tabel, draait de laatste migraties
