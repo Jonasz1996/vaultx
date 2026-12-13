@@ -45,6 +45,8 @@ export interface UserDetail extends User {
   password_changed_at: string | null;
   locked_until: string | null;
   memberships: MembershipBrief[];
+  /** Gekoppelde Authentik-identiteiten naast de eigen (backlog 269). */
+  linked_identities?: number;
 }
 
 export interface Me extends User {

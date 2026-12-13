@@ -2,7 +2,12 @@
 
 from __future__ import annotations
 
-from uuid import uuid4
+from uuid import UUID, uuid4
+
+from app.core.config import get_settings
+from app.core.db import get_sessionmaker
+from app.models import UserIdentity
+from app.services.authentik_sessions import is_default_admin
 
 NO_PERMISSION = "You do not have permission to perform this action."
 
@@ -194,3 +199,128 @@ async def test_half_done_is_still_in_the_audit_log(admin, fake_authentik):
     r = await admin.delete(f"/api/v1/authentik-sessions/{broken}", headers=admin.mutating_headers())
     assert r.status_code == 502
     assert len([x for x in await _audit(admin) if x["outcome"] == "success"]) == 1
+
+
+async def _user_id(c) -> str:
+    r = await c.get("/api/v1/me")
+    assert r.status_code == 200, r.text
+    return r.json()["id"]
+
+
+async def _link(user_id: str, subject: str, issuer: str | None = None) -> None:
+    async with get_sessionmaker()() as s:
+        s.add(
+            UserIdentity(
+                user_id=UUID(user_id),
+                issuer=issuer or get_settings().oidc_issuer,
+                subject=subject,
+                username=subject,
+            )
+        )
+        await s.commit()
+
+
+async def test_deactivate_and_sign_out_everywhere_in_authentik(admin, make_client, fake_authentik):
+    """Backlog 269: de eigen en gekoppelde Authentik-identiteiten, nooit de authentik Default Admin."""
+    ak = fake_authentik
+    bob_pk = ak.add_person("bob")
+    akadmin = ak.add_person("akadmin")
+    ak.users[akadmin]["name"] = "authentik Default Admin"
+    carol_pk = ak.add_person("carol", uid="hash-carol")
+    bob_tab = ak.add_session(bob_pk)
+    ak.add_session(bob_pk, ip="192.0.2.11")
+    keep_admin = ak.add_session(akadmin)
+    keep_carol = ak.add_session(carol_pk)
+
+    bob = await make_client()
+    await bob.login("bob")
+    bob_id = await _user_id(bob)
+    carol = await make_client()
+    await carol.login("hash-carol")  # subject = de uid (standaard bij Authentik)
+    carol_id = await _user_id(carol)
+    # Bob koppelde akadmin aan zijn account, een identiteit die intussen weg is in Authentik, en een van
+    # een andere Authentik (telt niet mee).
+    await _link(bob_id, "akadmin")
+    await _link(bob_id, "verwijderd")
+    await _link(bob_id, "bob", issuer="https://ander.example.com/application/o/vaultx/")
+    assert (await admin.get(f"/api/v1/users/{bob_id}")).json()["linked_identities"] == 3
+
+    # Een gewone gebruiker mag niemand afmelden.
+    r = await carol.post(f"/api/v1/users/{bob_id}/authentik-logout", headers=carol.mutating_headers())
+    assert r.status_code == 403
+    assert len(ak.sessions) == 4
+
+    r = await admin.patch_json(f"/api/v1/users/{bob_id}", {"is_active": False})
+    assert r.status_code == 200 and r.json()["is_active"] is False
+    # Deactiveren alleen raakt Authentik niet.
+    assert len(ak.sessions) == 4
+    r = await admin.post(f"/api/v1/users/{bob_id}/authentik-logout", headers=admin.mutating_headers())
+    assert r.status_code == 200, r.text
+    assert r.json() == {"ended": 2, "accounts": ["bob"], "skipped": ["akadmin"], "not_found": 1}
+    assert set(ak.sessions) == {keep_admin, keep_carol}
+    assert bob_tab not in ak.sessions
+
+    # Auditlog: per Authentik-gebruiker, met de VaultX-gebruiker erbij; niets voor akadmin.
+    rows = [x for x in await _audit(admin) if x["outcome"] == "success"]
+    assert [x["details"] for x in rows] == [
+        {"gebruiker": "bob", "sessies": 2, "alles": True, "vaultx_gebruiker": "bob"}
+    ]
+    assert rows[0]["target_id"] == str(bob_pk)
+    denied = [x for x in await _audit(admin) if x["outcome"] == "denied"]
+    assert len(denied) == 1
+
+    # Carol via haar uid; is akadmin haar eigen identiteit, dan blijft hij aangemeld.
+    r = await admin.post(f"/api/v1/users/{carol_id}/authentik-logout", headers=admin.mutating_headers())
+    assert r.json() == {"ended": 1, "accounts": ["carol"], "skipped": [], "not_found": 0}
+    assert set(ak.sessions) == {keep_admin}
+
+    # Jezelf: niet hier. Een gewoon account (enkel een VaultX-wachtwoord): niets om af te melden.
+    admin_id = await _user_id(admin)
+    r = await admin.post(f"/api/v1/users/{admin_id}/authentik-logout", headers=admin.mutating_headers())
+    assert r.status_code == 422 and "eigen account" in r.json()["detail"]
+    r = await admin.post_json(
+        "/api/v1/users",
+        {"username": "dave", "email": "dave@example.com", "password": "een lang genoeg wachtwoord 1"},
+    )
+    assert r.status_code == 201, r.text
+    dave = r.json()["id"]
+    assert r.json()["linked_identities"] == 0
+    r = await admin.post(f"/api/v1/users/{dave}/authentik-logout", headers=admin.mutating_headers())
+    assert r.status_code == 422 and "logt niet in via Authentik" in r.json()["detail"]
+    r = await admin.post(f"/api/v1/users/{uuid4()}/authentik-logout", headers=admin.mutating_headers())
+    assert r.status_code == 404
+    assert set(ak.sessions) == {keep_admin}
+
+
+async def test_sign_out_in_authentik_errors(admin, make_client, fake_authentik, monkeypatch):
+    ak = fake_authentik
+    pk = ak.add_person("bob")
+    sid = ak.add_session(pk)
+    bob = await make_client()
+    await bob.login("bob")
+    bob_id = await _user_id(bob)
+
+    # Het token mag geen sessies beëindigen: de uitleg met het recht, en niets in de auditlog.
+    ak.fail[f"DELETE /core/authenticated_sessions/{sid}/"] = (403, {"detail": NO_PERMISSION})
+    r = await admin.post(f"/api/v1/users/{bob_id}/authentik-logout", headers=admin.mutating_headers())
+    assert r.status_code == 422 and "authentik_core.delete_authenticatedsession" in r.json()["detail"]
+    assert sid in ak.sessions
+    assert [x for x in await _audit(admin) if x["outcome"] == "success"] == []
+    del ak.fail[f"DELETE /core/authenticated_sessions/{sid}/"]
+
+    ak.down = True
+    r = await admin.post(f"/api/v1/users/{bob_id}/authentik-logout", headers=admin.mutating_headers())
+    assert r.status_code == 502 and "niet bereikbaar" in r.json()["detail"]
+    ak.down = False
+
+    monkeypatch.setattr(get_settings(), "authentik_api_token", None)
+    r = await admin.post(f"/api/v1/users/{bob_id}/authentik-logout", headers=admin.mutating_headers())
+    assert r.status_code == 422 and "Integraties" in r.json()["detail"]
+    assert sid in ak.sessions
+
+
+def test_default_admin_by_username_or_name():
+    assert is_default_admin({"username": "akadmin", "name": "Jonas"})
+    assert is_default_admin({"username": "root", "name": " authentik Default Admin "})
+    assert not is_default_admin({"username": "akadmin2", "name": "Admin"})
+    assert not is_default_admin({})

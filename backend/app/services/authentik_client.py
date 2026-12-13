@@ -34,6 +34,17 @@ class AuthentikError(Exception):
         return any(text in str(m) for m in self.fields.get(name) or [])
 
 
+def user_for_subject(users: list[dict[str, Any]], subject: str) -> dict[str, Any] | None:
+    """De Authentik-gebruiker bij een OIDC-subject: de ``uid`` (gehashte id, standaard), of naargelang de
+    subject-modus van de provider de pk, de uuid of de gebruikersnaam. Enkel bij precies één treffer;
+    nooit op e-mail (niet uniek)."""
+    for key in ("uid", "pk", "uuid", "username"):
+        found = [u for u in users if str(u.get(key) or "") == subject]
+        if len(found) == 1:
+            return found[0]
+    return None
+
+
 def _detail(response: httpx.Response) -> tuple[str, dict[str, Any]]:
     try:
         data = response.json()

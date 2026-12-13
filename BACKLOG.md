@@ -28,7 +28,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 268. [x] (#415) **Authentik: pictogrammen van apps** (Authentik): een app die VaultX in Authentik aanmaakt, krijgt het pictogram
      uit de catalogus; een knop zet het voor bestaande apps zonder pictogram. Een eigen pictogram in Authentik blijft
      staan.
-269. [ ] **Toegang: bij deactiveren ook afmelden in Authentik** (Authentik): wie je in VaultX deactiveert, kan je meteen
+269. [x] (#416) **Toegang: bij deactiveren ook afmelden in Authentik** (Authentik): wie je in VaultX deactiveert, kan je meteen
      ook overal afmelden in Authentik. Enkel als je het aanvinkt, en nooit voor de *authentik Default Admin*.
 270. [ ] **Systeemstatus: nieuwere versies van Authentik en NPM** (plugin `updates`): naast VaultX zelf ook welke versie
      van Authentik en Nginx Proxy Manager draait en of er een nieuwere is.

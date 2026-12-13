@@ -1334,6 +1334,61 @@ def main() -> None:
                 card.screenshot(path=str(shots / "sso-migratie-opruimen.png"))
             page.unroute("**/api/v1/sso-migration/opruimen")
 
+            step("Gebruikers: deactiveren en meteen afmelden in Authentik (backlog 269; Authentik nagebootst)")
+            bob_ctx = browser.new_context()
+            fake.next_claims = {
+                "sub": "bob",
+                "email": "bob@example.com",
+                "email_verified": True,
+                "preferred_username": "bob",
+                "name": "Bob",
+                "groups": [],
+            }
+            bob_page = bob_ctx.new_page()
+            bob_page.goto(f"{ui}/auth/login?next=/")
+            expect(bob_page.locator("main h1").first).to_be_visible(timeout=30_000)
+            bob_id = bob_ctx.request.get(f"{ui}/api/v1/me").json()["id"]
+            bob_ctx.close()
+            ak_logout = {"calls": 0, "fail": True}
+
+            def fake_ak_logout(route) -> None:
+                ak_logout["calls"] += 1
+                if ak_logout["fail"]:
+                    detail = {"detail": "Het Authentik-token mag geen sessies beëindigen."}
+                    route.fulfill(status=422, content_type="application/json", body=json.dumps(detail))
+                    return
+                done = {"ended": 2, "accounts": ["bob"], "skipped": ["akadmin"], "not_found": 0}
+                route.fulfill(status=200, content_type="application/json", body=json.dumps(done))
+
+            page.route(f"**/api/v1/users/{bob_id}/authentik-logout", fake_ak_logout)
+            where["url"] = "deactiveren"
+            page.goto(f"{ui}/users/{bob_id}")
+            page.get_by_role("button", name="Deactiveren…").click()
+            dialog = page.get_by_role("dialog", name="Bob deactiveren")
+            expect(dialog).to_contain_text("Alle sessies in VaultX stoppen meteen")
+            box = dialog.get_by_label("Ook overal afmelden in Authentik")
+            expect(box).not_to_be_checked()  # enkel als je het aanvinkt
+            box.check()
+            a11y += a11y_problems(page, "/users/<id> (deactiveren)")
+            if shots:
+                dialog.screenshot(path=str(shots / "gebruiker-deactiveren.png"))
+            dialog.get_by_role("button", name="Deactiveren", exact=True).click()
+            # Authentik weigert: de gebruiker blijft gedeactiveerd, met opnieuw proberen.
+            outcome = page.locator("[role=status].warn-box")
+            expect(outcome).to_contain_text("Bob is gedeactiveerd, maar afmelden in Authentik lukte niet")
+            expect(page.locator("main")).to_contain_text("gedeactiveerd")
+            assert ctx.request.get(f"{ui}/api/v1/users/{bob_id}").json()["is_active"] is False
+            # De browser meldt de 422 in de console; dat is hier de bedoeling.
+            problems[:] = [x for x in problems if not x.startswith("deactiveren: console Failed to load resource")]
+            ak_logout["fail"] = False
+            outcome.get_by_role("button", name="Opnieuw afmelden in Authentik").click()
+            done = page.locator("[role=status].info-box")
+            expect(done).to_contain_text("Bob is gedeactiveerd en afgemeld in Authentik: 2 sessies beëindigd (bob).")
+            expect(done).to_contain_text("De authentik Default Admin (akadmin) is overgeslagen")
+            assert ak_logout["calls"] == 2, ak_logout
+            a11y += a11y_problems(page, "/users/<id> (gedeactiveerd)")
+            page.unroute(f"**/api/v1/users/{bob_id}/authentik-logout")
+
             step("Via de zijbalk (lazy geladen pagina's na elkaar)")
             page.goto(f"{ui}/")
             links = page.locator("aside nav a[href^='/']")

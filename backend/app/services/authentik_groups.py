@@ -30,7 +30,7 @@ from app.core.errors import InvalidOperationError, NotFoundError, UpstreamError
 from app.models import Organization, Team, User
 from app.repositories import MembershipRepository, OrganizationRepository, TeamRepository
 from app.services.audit import AuditService
-from app.services.authentik_client import AuthentikClient, AuthentikError
+from app.services.authentik_client import AuthentikClient, AuthentikError, user_for_subject
 from app.services.principal import Principal
 
 AuthentikFactory = Callable[[], AuthentikClient]
@@ -112,11 +112,7 @@ class AuthentikGroupService:
 
     @staticmethod
     def _match(users: list[dict[str, Any]], subject: str) -> dict[str, Any] | None:
-        for key in ("uid", "pk", "uuid", "username"):
-            found = [u for u in users if str(u.get(key) or "") == subject]
-            if len(found) == 1:
-                return found[0]
-        return None
+        return user_for_subject(users, subject)
 
     async def plan(self, p: Principal, org_id: UUID, team_id: UUID | None) -> GroupPlan:
         org, team = await self._scope(p, org_id, team_id, "view")

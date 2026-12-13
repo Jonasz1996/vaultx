@@ -221,6 +221,12 @@ describe("describeAudit", () => {
     expect(
       describeAudit(entry("authentik.session.logout", { gebruiker: "bob", sessies: 1, alles: true, onvolledig: true })),
     ).toBe("Alle sessies in Authentik afmelden: bob, 1 sessie, niet afgemaakt");
+    // Backlog 269: bij het deactiveren van een VaultX-gebruiker.
+    expect(
+      describeAudit(
+        entry("authentik.session.logout", { gebruiker: "bob", sessies: 2, alles: true, vaultx_gebruiker: "bob" }),
+      ),
+    ).toBe("Alle sessies in Authentik afmelden: bob, 2 sessies, VaultX-gebruiker bob");
     // AuditService.deny() schrijft geen details; "geweigerd" staat in de kolom ernaast.
     expect(describeAudit(entry("sso_plugin.rollout", {}, "denied"))).toBe("SSO-plugin uitrollen of verwijderen");
     expect(describeAudit(entry("npm_manage.network_preview", {}, "denied"))).toBe(

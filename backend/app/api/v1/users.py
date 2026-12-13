@@ -1,9 +1,12 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Query, Response
+from fastapi import APIRouter, Query, Request, Response
+from sqlalchemy import func, select
 
 from app.api.deps import CurrentPrincipal, DbSession, SettingsDep
+from app.models import UserIdentity
+from app.schemas.authentik_sessions import VaultxUserLoggedOut
 from app.schemas.common import Page
 from app.schemas.users import (
     PasswordSet,
@@ -15,6 +18,7 @@ from app.schemas.users import (
     UserSummary,
     UserUpdate,
 )
+from app.services.authentik_sessions import AuthentikSessionsService
 from app.services.users import UserService
 from app.services.vault import VaultService
 
@@ -51,6 +55,10 @@ async def _detail(svc: UserService, user) -> UserDetail:
         password_changed_at=user.password_changed_at,
         locked_until=user.locked_until,
         memberships=await svc.memberships_of(user.id),
+        linked_identities=await svc.db.scalar(
+            select(func.count()).select_from(UserIdentity).where(UserIdentity.user_id == user.id)
+        )
+        or 0,
     )
 
 
@@ -100,6 +108,18 @@ async def user_sessions(user_id: UUID, p: CurrentPrincipal, db: DbSession, setti
     return [
         SessionOut.model_validate(s).model_copy(update={"current": s.id == p.session_id}) for s in sessions
     ]
+
+
+@router.post(
+    "/{user_id}/authentik-logout",
+    response_model=VaultxUserLoggedOut,
+    summary="Overal afmelden in Authentik (eigen en gekoppelde identiteiten, nooit akadmin)",
+)
+async def authentik_logout(
+    user_id: UUID, request: Request, p: CurrentPrincipal, db: DbSession, settings: SettingsDep
+) -> VaultxUserLoggedOut:
+    svc = AuthentikSessionsService(db, settings, getattr(request.app.state, "authentik_client_factory", None))
+    return VaultxUserLoggedOut(**await svc.end_for_vaultx_user(p, user_id))
 
 
 @router.post("/{user_id}/sessions/revoke", summary="Alle sessies van een gebruiker intrekken")

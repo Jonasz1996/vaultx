@@ -103,6 +103,7 @@ class UserDetail(UserOut):
     password_changed_at: datetime | None = None
     locked_until: datetime | None = None
     memberships: list[MembershipBrief] = []
+    linked_identities: int = Field(0, description="Gekoppelde Authentik-identiteiten (naast de eigen)")
 
 
 class SessionOut(ORMModel):

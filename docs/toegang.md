@@ -188,6 +188,25 @@ netwerk als Authentik GeoIP heeft), wanneer ze laatst gebruikt is en wanneer ze 
 - Sessies in VaultX zelf staan hier niet: die trek je in via *Gebruikers* > de gebruiker > *Actieve
   sessies* (je eigen: *Mijn kluis* > *Apps, apparaten en beveiliging* > *Overal afmelden*).
 
+### Bij deactiveren ook afmelden in Authentik
+
+*Gebruikers* > de gebruiker > **Deactiveren…** zegt eerst wat er gebeurt: de persoon kan niet meer inloggen
+bij VaultX, alle sessies in VaultX stoppen en de Bitwarden-apps melden zich af; kluis, notities en links
+blijven bewaard. Logt de persoon via Authentik in, dan staat er een vakje **Ook overal afmelden in
+Authentik**. Enkel als je het aanvinkt:
+
+- VaultX zoekt de Authentik-gebruikers bij de eigen identiteit van de persoon en bij de gekoppelde
+  (*Authentik-accounts koppelen*), via de OIDC-subject zoals bij de groepen (nooit via e-mail), en
+  beëindigt al hun sessies. Apps achter Authentik vragen dan opnieuw om aan te melden.
+- De **authentik Default Admin** (`akadmin`, of met die naam) slaat VaultX altijd over, ook als iemand hem
+  aan zijn account koppelde: dat is het vangnet van Authentik. Het venster zegt dat hij overgeslagen is.
+- Het Authentik-account zelf blijft actief. Wil je dat de persoon ook niet meer kan aanmelden bij de apps
+  achter Authentik, deactiveer de gebruiker dan ook in Authentik (*Directory* > *Users*).
+- Lukt het afmelden niet (Authentik plat, of het token mist een recht), dan blijft de gebruiker toch
+  gedeactiveerd en zegt de pagina wat er misliep, met **Opnieuw afmelden in Authentik**.
+- In de auditlog staat per Authentik-gebruiker een *Alle sessies in Authentik afmelden*, met de
+  VaultX-gebruiker erbij. Rechten van het token: dezelfde als hieronder.
+
 Rechten van het VaultX-serviceaccount (een token van een beheerder mag alles):
 
 ```

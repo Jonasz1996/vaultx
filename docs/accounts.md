@@ -25,6 +25,9 @@ Authentik even niet bereikbaar is.
   het huidige wachtwoord). Een beheerder kan elk wachtwoord resetten, of bij een Authentik-account
   de wachtwoordlogin weer weghalen. Bij een gewoon account zonder Authentik kan dat niet; deactiveer
   het dan.
+- **Deactiveren** (*Gebruikers* > de gebruiker > *Deactiveren…*) stopt alle sessies in VaultX en meldt de
+  Bitwarden-apps af; wie via Authentik inlogt, kan je daar meteen ook overal afmelden
+  ([toegang.md](toegang.md#bij-deactiveren-ook-afmelden-in-authentik)).
 - **Kluis en Bitwarden-apps** werken voor gewone accounts op dezelfde manier: activeer de kluis op
   *Mijn kluis*; het e-mailadres van het account wordt het kluisadres. Het VaultX-wachtwoord is
   **niet** je master password: kies voor de kluis een ander wachtwoord. Het master password

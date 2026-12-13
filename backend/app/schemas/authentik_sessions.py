@@ -44,3 +44,14 @@ class AuthentikSessionsOut(BaseModel):
 
 class SessionsEnded(BaseModel):
     ended: int = Field(description="Zoveel sessies zijn beëindigd (een sessie die al weg was, telt niet)")
+
+
+class VaultxUserLoggedOut(BaseModel):
+    """Backlog 269: een VaultX-gebruiker overal afmelden in Authentik."""
+
+    ended: int = Field(description="Zoveel sessies zijn beëindigd")
+    accounts: list[str] = Field(description="De Authentik-gebruikers die afgemeld zijn")
+    skipped: list[str] = Field(description="Overgeslagen: de authentik Default Admin (nooit afgemeld)")
+    not_found: int = Field(
+        description="Identiteiten zonder Authentik-gebruiker (bv. intussen verwijderd in Authentik)"
+    )
