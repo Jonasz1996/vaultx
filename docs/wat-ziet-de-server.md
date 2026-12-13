@@ -26,7 +26,7 @@ overneemt, staat in [runbook-server-overgenomen.md](runbook-server-overgenomen.m
 | Configs-kluis | end-to-end: pad, taal en inhoud samen | aantal, grootte, datums |
 | VaultX-profiel (bladwijzers en instellingen van de Invuller) | end-to-end | welk onderdeel, wanneer, welk toestel |
 | Ontgrendelen met Authentik (Invuller) | je user key, versleuteld met een sleutel die enkel in de extensie staat | welk toestel |
-| **Links**: links, collecties, tags, leesbare kopieën, feeds, kapotte links | **leesbaar** | alles: zo kan VaultX erin zoeken en ze nakijken |
+| **Links**: links, collecties, tags, leesbare kopieën, markeringen, feeds, kapotte links | **leesbaar** | alles: zo kan VaultX erin zoeken en ze nakijken |
 | **Auditlog** | **leesbaar** | wie, wat, wanneer, met IP-adres en browser |
 | Accounts, teams, apps, NPM, Authentik, SSO | leesbaar | alles behalve de geheimen hieronder |
 | Geheimen van de integraties, tweede stap, NPM-wachtwoord | versleuteld met `VAULTX_SECRET_KEY` | VaultX opent ze zelf als het ze nodig heeft |
@@ -103,8 +103,8 @@ domeinen waarvan de apps een **pictogram** vragen (`/icons/<domein>/icon.png`, z
 ### Links
 
 Links is een bladwijzerbeheerder zoals Linkwarden, **niet** end-to-end versleuteld: adres, titel,
-beschrijving, tags, collecties, de leesbare kopie van een pagina, feeds en de uitkomst van de
-controle op kapotte links staan leesbaar in de database. Zo zoekt VaultX in de tekst van duizenden
+beschrijving, tags, collecties, de leesbare kopie van een pagina, je markeringen erin (met hun
+notities), feeds en de uitkomst van de controle op kapotte links staan leesbaar in de database. Zo zoekt VaultX in de tekst van duizenden
 pagina's en haalt het pagina's en feeds zelf op. *Bewaren in Links* in de Invuller stuurt het adres,
 de titel en de geselecteerde tekst. Een adres met een token of wachtwoord erin hoort dus in de kluis,
 niet in Links. Een collectie die je deelt (plugin `links-delen`, standaard uit), lezen ook de mensen

@@ -234,6 +234,30 @@ class LinkShare(Base):
     last_opened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class LinkHighlight(TimestampMixin, Base):
+    """Backlog 240 (plugin links-markeringen): een markering in de leesbare kopie van een link, zoals de
+    highlights van Linkwarden. Het gemarkeerde stuk tekst, met wat ervoor en erna staat (``prefix`` en
+    ``suffix``) en waar het ongeveer stond (``start``, in de tekst van de kopie): zo vindt Links het terug,
+    ook als de kopie vernieuwd werd. Met een kleur en een notitie. Een link verwijderen haalt zijn
+    markeringen mee weg."""
+
+    __tablename__ = "link_highlights"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=new_uuid)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    link_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("links.id", ondelete="CASCADE"), index=True
+    )
+    color: Mapped[str] = mapped_column(String(16), default="geel")
+    text: Mapped[str] = mapped_column(Text)
+    prefix: Mapped[str] = mapped_column(String(64), default="")
+    suffix: Mapped[str] = mapped_column(String(64), default="")
+    start: Mapped[int] = mapped_column(Integer, default=0)
+    note: Mapped[str] = mapped_column(Text, default="")
+
+
 __all__ = [
     "Link",
     "LinkArchive",
@@ -241,6 +265,7 @@ __all__ = [
     "LinkArchiveSettings",
     "LinkCheck",
     "LinkCollection",
+    "LinkHighlight",
     "LinkFeed",
     "LinkShare",
     "LinkTag",

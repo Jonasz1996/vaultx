@@ -42,7 +42,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
      logins met een adres op `http://`, met de vraag of `https://` kan. Alles in je browser.
 239. [x] (#375) **Notities: kalender bij de dagnotitie** (plugin `dagnotitie`), zoals de plugin *Calendar* van Obsidian: een
      maand met een stip op elke dag met een dagnotitie; een klik opent of maakt die dag, met dezelfde instellingen.
-240. [ ] **Links: markeringen in de leesbare kopie** (nieuwe plugin, standaard uit), zoals *highlights* in Linkwarden:
+240. [x] (#379) **Links: markeringen in de leesbare kopie** (nieuwe plugin, standaard aan want alles blijft in VaultX), zoals *highlights* in Linkwarden:
      tekst selecteren en markeren, met een kleur en een notitie; een lijst per link en zoeken in de markeringen.
 241. [x] (#376) **Toegang: inhoud bovenaan** (UX): de pagina heeft intussen een tiental kaarten. Een lijst met ankers
      bovenaan, en elke kaart een eigen adres (`/toegang#sessies`).
