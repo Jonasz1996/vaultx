@@ -12,7 +12,7 @@ the web interface speaks English and Dutch.
 
 - **Bitwarden-compatible**: browser extensions, desktop and mobile apps, CLI. Shared vaults
   (organizations), Sends, emergency access, passkeys, TOTP, SSH keys, password health with
-  k-anonymity, item history.
+  k-anonymity, item history. Tested in CI with the real Bitwarden CLI 2026.11.1.
 - **Local login always works** (e-mail, master password, second factor), also when Authentik or
   the proxy is down. Authentik single sign-on is an addition, never a requirement.
 - **Authentik and Nginx Proxy Manager**: protect apps with Authentik, automatic login (OIDC per
