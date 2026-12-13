@@ -39,7 +39,9 @@ async def test_request_approve_expire(admin, make_client, fake_npm, fake_authent
 
     # Het dashboard van de beheerder meldt het; gast mag zelf niet beslissen.
     warnings = (await admin.get("/api/v1/dashboard")).json()["warnings"]
-    assert any(w["kind"] == "access_request" for w in warnings)
+    [waiting] = [w for w in warnings if w["kind"] == "access_request"]
+    # Rechtstreeks naar de kaart met aanvragen op Toegang (backlog 241).
+    assert waiting["link"] == f"/toegang?organization_id={org_id}#aanvragen"
     url = f"/api/v1/organizations/{org_id}/access-requests"
     assert (await gast.get(url)).status_code == 403
     out = (await admin.get(url)).json()

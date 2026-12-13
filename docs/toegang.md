@@ -3,6 +3,22 @@
 *Toegang* in het menu toont per organisatie een matrix van gebruikers en apps, en per app de
 "deuren" met wie erdoor mag. VaultX leest enkel uit Authentik en NPM; er verandert niets.
 
+Bovenaan staat de inhoud van de pagina (*Op deze pagina*), en elke kaart heeft een eigen adres om
+te bewaren of door te sturen. De pagina springt naar die kaart, ook als ze pas na het laden verschijnt:
+
+| Adres | Kaart |
+|---|---|
+| `/toegang#tweede-factor` | [Wie heeft geen tweede factor?](#wie-heeft-geen-tweede-factor) |
+| `/toegang#tweede-factor-per-app` | [Welke apps vragen geen tweede factor?](#welke-apps-vragen-geen-tweede-factor) |
+| `/toegang#herstellink` | [Herstellink voor een gebruiker](#herstellink-voor-een-gebruiker) |
+| `/toegang#sessies` | [Wie is aangemeld in Authentik?](#wie-is-aangemeld-in-authentik) |
+| `/toegang#tokens` | [Tokens die nooit verlopen](#tokens-die-nooit-verlopen) |
+| `/toegang#aanvragen` | [Toegangsaanvragen](#toegang-aanvragen-en-tijdelijke-toegang) (de melding op het dashboard en in ntfy linkt hierheen) |
+| `/toegang#gebruikers-en-apps` | de matrix van gebruikers en apps |
+| `/toegang#per-app` | per app de deuren en wie erdoor mag |
+
+De eerste vijf zie je enkel als instantiebeheerder.
+
 ## Deuren
 
 | Deur | Waar VaultX het ziet | Wie mag erdoor |

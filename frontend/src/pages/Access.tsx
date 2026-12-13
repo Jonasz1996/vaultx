@@ -12,6 +12,7 @@ import { AuthentikMfaCard } from "../components/authentikMfa";
 import { AuthentikRecoveryCard } from "../components/authentikRecovery";
 import { AuthentikSessionsCard } from "../components/authentikSessions";
 import { AuthentikTokensCard } from "../components/authentikTokens";
+import { PageToc, useHashScroll, type TocItem } from "../components/pageToc";
 import { Badge, Card, Empty, ErrorBox, Loading, PageHeader } from "../components/ui";
 
 const DOOR_LABEL: Record<string, string> = {
@@ -66,6 +67,7 @@ function Cell({ app, user }: { app: AppAccess; user: string }) {
 export function AccessPage() {
   const { data: me } = useMe();
   const [params, setParams] = useSearchParams();
+  useHashScroll();
   const orgs = useQuery({
     queryKey: ["orgs"],
     queryFn: () => api.get<Page<Organization>>("/api/v1/organizations", { limit: 200 }),
@@ -81,6 +83,22 @@ export function AccessPage() {
   if (orgs.error) return <ErrorBox error={orgs.error} />;
   const ov = data.data;
   const apps = ov?.apps.filter((a) => a.access !== "none") ?? [];
+  const matrix = Boolean(ov && apps.length > 0 && ov.users.length > 0);
+  // Inhoud bovenaan (backlog 241), in de volgorde van de kaarten; elke kaart heeft een eigen adres.
+  const toc: TocItem[] = [
+    ...(me?.is_admin
+      ? [
+          { id: "tweede-factor", label: "Tweede factor in Authentik" },
+          { id: "tweede-factor-per-app", label: "Tweede factor per app" },
+          { id: "herstellink", label: "Herstellink" },
+          { id: "sessies", label: "Sessies in Authentik" },
+          { id: "tokens", label: "Tokens die nooit verlopen" },
+        ]
+      : []),
+    ...(orgId ? [{ id: "aanvragen", label: "Toegangsaanvragen" }] : []),
+    ...(matrix ? [{ id: "gebruikers-en-apps", label: "Gebruikers en apps" }] : []),
+    ...(ov ? [{ id: "per-app", label: "Per app" }] : []),
+  ];
   return (
     <>
       <PageHeader
@@ -105,6 +123,7 @@ export function AccessPage() {
           )
         }
       />
+      <PageToc items={toc} />
       {me?.is_admin && <AuthentikMfaCard />}
       {me?.is_admin && <AuthentikAppMfaCard />}
       {me?.is_admin && <AuthentikRecoveryCard />}
@@ -121,8 +140,8 @@ export function AccessPage() {
             : "De Authentik-API is niet ingesteld (Integraties > Authentik-API). Je ziet enkel wat NPM weet."}
         </div>
       )}
-      {ov && apps.length > 0 && ov.users.length > 0 && (
-        <Card title={`Gebruikers en apps (${ov.users.length} × ${apps.length})`}>
+      {ov && matrix && (
+        <Card id="gebruikers-en-apps" title={`Gebruikers en apps (${ov.users.length} × ${apps.length})`}>
           <div className="table-wrap">
             <table>
               <thead>
@@ -154,7 +173,7 @@ export function AccessPage() {
         </Card>
       )}
       {ov && (
-        <Card title="Per app">
+        <Card id="per-app" title="Per app">
           {apps.length === 0 ? (
             <Empty>Geen apps met een proxy host of Authentik-login in deze organisatie.</Empty>
           ) : (

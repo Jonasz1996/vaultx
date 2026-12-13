@@ -15,6 +15,7 @@ export function AuthentikMfaCard() {
   });
   return (
     <Card
+      id="tweede-factor"
       title="Tweede factor in Authentik"
       actions={
         <button className="btn small" onClick={() => void q.refetch()} disabled={q.isFetching}>

@@ -37,6 +37,7 @@ export function AuthentikAppMfaCard() {
   });
   return (
     <Card
+      id="tweede-factor-per-app"
       title="Tweede factor per app"
       actions={
         <button

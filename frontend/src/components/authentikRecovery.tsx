@@ -18,7 +18,7 @@ export function AuthentikRecoveryCard() {
     staleTime: 60_000,
   });
   return (
-    <Card title="Herstellink voor een gebruiker">
+    <Card id="herstellink" title="Herstellink voor een gebruiker">
       {status.isLoading && <Loading />}
       <ErrorBox error={status.error} />
       {status.data && !status.data.authentik && (

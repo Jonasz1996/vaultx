@@ -745,9 +745,33 @@ def main() -> None:
                     status=200, content_type="application/json", body=json.dumps(tok["body"])
                 ),
             )
-            page.goto(f"{ui}/toegang")
+            # Elke kaart heeft een eigen adres (backlog 241): /toegang#tokens springt naar de kaart, ook al
+            # verschijnt die pas na "wie ben ik" en haar gegevens. Eerst een andere pagina: van /toegang naar
+            # /toegang#tokens laadt de browser niets opnieuw (enkel het anker verandert).
+            page.goto(f"{ui}/")
+            page.goto(f"{ui}/toegang#tokens")
             card = page.locator(".card", has=page.get_by_role("heading", name="Tokens die nooit verlopen"))
             expect(card).to_contain_text("verlopen er 2 nooit en 1 pas over meer dan 365 dagen", timeout=30_000)
+            expect(card).to_have_attribute("id", "tokens")
+            expect(card).to_be_in_viewport()
+            assert page.evaluate("window.scrollY") > 0, "niet naar #tokens gesprongen"
+            toc = page.get_by_role("navigation", name="Op deze pagina")
+            for label, anchor in (
+                ("Tweede factor in Authentik", "#tweede-factor"),
+                ("Herstellink", "#herstellink"),
+                ("Sessies in Authentik", "#sessies"),
+                ("Tokens die nooit verlopen", "#tokens"),
+                ("Toegangsaanvragen", "#aanvragen"),
+                ("Per app", "#per-app"),
+            ):
+                expect(toc.get_by_role("link", name=label, exact=True)).to_have_attribute("href", anchor)
+                expect(page.locator(anchor)).to_have_count(1)
+            toc.get_by_role("link", name="Sessies in Authentik").click()
+            expect(page).to_have_url(re.compile(r"/toegang#sessies$"))
+            expect(page.locator("#sessies")).to_be_in_viewport()
+            page.go_back()  # terug naar #tokens, zoals de knop Terug van de browser
+            expect(page).to_have_url(re.compile(r"/toegang#tokens$"))
+            expect(card).to_be_in_viewport()
             expect(card.locator("tr", has_text="bob-mail")).to_contain_text("uitgeschakeld")
             expect(card.locator("tr", has_text="vaultx-api")).to_contain_text("serviceaccount van VaultX")
             expect(card.locator("tr", has_text="jonas-script")).to_contain_text("over 401 dagen")
