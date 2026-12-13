@@ -796,6 +796,75 @@ def main() -> None:
             for tag in ("#eerste", "#tweede", "#derde"):
                 expect(row.get_by_role("button", name=tag)).to_be_visible()
 
+            step("Installeren als app en Delen > VaultX (backlog 249, plugin app-installeren)")
+            expect(page.locator('link[rel="manifest"]')).to_have_attribute("href", "/manifest.webmanifest")
+            expect(page.locator('link[rel="apple-touch-icon"]')).to_have_attribute("href", "/app-180.png")
+            r = page.request.get(f"{ui}/manifest.webmanifest")
+            assert r.ok, r.status
+            manifest = r.json()
+            assert manifest["share_target"]["action"] == "/links/delen", manifest
+            for icon in manifest["icons"]:
+                r = page.request.get(f"{ui}{icon['src']}")
+                assert r.ok and r.headers["content-type"] == "image/png", (icon, r.status, r.headers)
+            # Chromium zelf: het manifest zonder fouten en VaultX te installeren (geen service worker nodig).
+            cdp = ctx.new_cdp_session(page)
+            parsed = cdp.send("Page.getAppManifest")
+            assert parsed["url"].endswith("/manifest.webmanifest") and not parsed["errors"], parsed
+            install = cdp.send("Page.getInstallabilityErrors")["installabilityErrors"]
+            print("   installeerbaar:", install or "ja")
+            assert not [e for e in install if e["errorId"] != "in-incognito"], install
+            cdp.detach()
+            # Android deelt het adres in text, met tekst errond; de titel van de pagina in title.
+            page.goto(
+                f"{ui}/links/delen?title=Gedeeld+vanaf+gsm&text=Bekijk+dit%3A+https%3A%2F%2Fdocs.example.com%2Fgedeeld."
+            )
+            dialog = page.get_by_role("dialog", name="Link toevoegen")
+            expect(dialog).to_be_visible()
+            expect(page).to_have_url(f"{ui}/links")
+            expect(dialog.get_by_label("URL")).to_have_value("https://docs.example.com/gedeeld")
+            expect(dialog.get_by_label("Titel")).to_have_value("Gedeeld vanaf gsm")
+            expect(dialog.get_by_label("Beschrijving")).to_have_value("Bekijk dit")
+            expect(dialog.get_by_label("URL")).not_to_be_focused()  # geen toetsenbord dat alles bedekt
+            a11y_check(page, "Links > Delen > Link toevoegen")
+            shot(page, "16-delen", dialog)
+            dialog.get_by_role("button", name="Toevoegen").click()
+            expect(dialog).to_be_hidden()
+            row = page.locator(".link-row", has_text="Gedeeld vanaf gsm")
+            expect(row).to_have_count(1)
+            expect(row.get_by_role("link", name="Gedeeld vanaf gsm")).to_have_attribute(
+                "href", "https://docs.example.com/gedeeld"
+            )
+            page.reload()
+            expect(page.get_by_role("heading", name="Alle links")).to_be_visible()
+            expect(page.locator(".link-row", has_text="Gedeeld vanaf gsm")).to_have_count(1)
+            expect(page.get_by_role("dialog", name="Link toevoegen")).to_be_hidden()  # herladen opent niets
+            # Iets zonder adres gedeeld, op het scherm van een gsm: het venster zegt het, het adres blijft leeg.
+            page.set_viewport_size({"width": 412, "height": 915})
+            page.goto(f"{ui}/links/delen?text=Boodschappenlijst")
+            dialog = page.get_by_role("dialog", name="Link toevoegen")
+            expect(dialog.get_by_text("Geen webadres gevonden in wat je deelde.")).to_be_visible()
+            expect(dialog.get_by_label("URL")).to_have_value("")
+            expect(dialog.get_by_label("Titel")).to_have_value("Boodschappenlijst")
+            expect(dialog.get_by_role("button", name="Toevoegen")).to_be_in_viewport()
+            shot(page, "16b-delen-gsm")
+            dialog.get_by_role("button", name="Sluiten").click()
+            expect(dialog).to_be_hidden()
+            page.set_viewport_size({"width": 1400, "height": 900})
+            # Daarna is Link toevoegen weer leeg.
+            side.get_by_role("button", name="Link toevoegen").click()
+            dialog = page.get_by_role("dialog", name="Link toevoegen")
+            expect(dialog.get_by_label("Titel")).to_have_value("")
+            expect(dialog.get_by_text("Geen webadres gevonden in wat je deelde.")).to_have_count(0)
+            dialog.get_by_role("button", name="Sluiten").click()
+            # Plugin uit: de browser ziet geen manifest meer.
+            r = page.request.put(f"{ui}/api/v1/plugins", headers=csrf, data={"changes": {"app-installeren": False}})
+            assert r.ok, r.text()
+            page.reload()
+            expect(page.get_by_role("heading", name="Alle links")).to_be_visible()
+            expect(page.locator('link[rel="manifest"]')).to_have_count(0)
+            r = page.request.put(f"{ui}/api/v1/plugins", headers=csrf, data={"changes": {"app-installeren": None}})
+            assert r.ok, r.text()
+
             assert not errors, errors
             browser.close()
         print("OK: links in de browser werken")

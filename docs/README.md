@@ -17,6 +17,7 @@ Nieuw? Begin met [aan-de-slag.md](aan-de-slag.md). Wat elke versie bracht: [../C
 | [obsidian.md](obsidian.md) | Obsidian met al zijn plugins op je VaultX-notities (plugin VaultX Sync) |
 | [configs-kluis.md](configs-kluis.md) | Configs, scripts en templates in een eigen versleutelde kluis: mappen, versies, zoeken, import/export |
 | [links.md](links.md) | Links bewaren en archiveren, zoals Linkwarden |
+| [app.md](app.md) | VaultX als app installeren op gsm en pc, en vanaf je gsm delen naar Links (plugin `app-installeren`) |
 | [toegang.md](toegang.md) | Mijn apps en de toegangsmatrix: wie kan waar in |
 | [dashboard-api.md](dashboard-api.md) | Lees-API met een persoonlijke sleutel, voor je dashboard |
 

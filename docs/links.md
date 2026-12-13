@@ -362,6 +362,13 @@ link), of in het popupvenster *Tab* > *Bewaren in Links*. Met collectie, tags en
 tekst als beschrijving; staat het adres er al, dan zegt de Invuller dat en werk je die link bij. Zie
 [invuller.md](invuller.md#bewaren-in-links-095-plugin-links).
 
+## Bewaren vanaf je gsm
+
+Installeer VaultX als app (plugin `app-installeren`, zie [app.md](app.md)); op Android staat VaultX
+dan bij **Delen**. Een pagina delen opent *Link toevoegen* met adres en titel al ingevuld (het eerste
+`http(s)://`-adres uit wat de app deelde). Bewaren doe je zelf met *Toevoegen*; zonder adres in wat
+je deelde, zegt het venster dat. De browser opent daarvoor `/links/delen?title=…&text=…&url=…`.
+
 ## API
 
 Alles onder `/api/v1/links` (sessie of Authentik-token, zoals de rest van de API):

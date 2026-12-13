@@ -42,6 +42,7 @@ const RELOAD_KEY = "vx-chunk-reload";
 const NotesPage = page(() => import("./pages/Notes"), "NotesPage");
 const ConfigsPage = page(() => import("./pages/Configs"), "ConfigsPage");
 const LinksPage = page(() => import("./pages/Links"), "LinksPage");
+const ShareToLinksPage = page(() => import("./pages/Links"), "ShareToLinks");
 const AccessPage = page(() => import("./pages/Access"), "AccessPage");
 const ApplicationDetailPage = page(() => import("./pages/ApplicationDetail"), "ApplicationDetailPage");
 const AuditPageView = page(() => import("./pages/Audit"), "AuditPageView");
@@ -123,6 +124,8 @@ export const router = createBrowserRouter([
             path: "links",
             element: <LinksPage />,
           },
+          // Delen > VaultX op je telefoon (manifest, plugin app-installeren): Link toevoegen ingevuld.
+          { path: "links/delen", element: <ShareToLinksPage /> },
           { path: "configs", element: <ConfigsPage /> },
           { path: "users", element: <UsersPage /> },
           { path: "kluizen", element: <VaultsPage /> },

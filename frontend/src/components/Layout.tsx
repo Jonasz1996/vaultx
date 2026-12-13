@@ -1,7 +1,8 @@
 import { Suspense, useEffect } from "react";
 import { Link, NavLink, Outlet } from "react-router";
 import { logout } from "../api/client";
-import { PAGE_PLUGIN, pluginOn, useMe, usePlugins } from "../api/hooks";
+import { PAGE_PLUGIN, pluginOn, useMe, usePluginOn, usePlugins } from "../api/hooks";
+import { useAppManifest } from "../appManifest";
 import { userLabel } from "../format";
 import { setLocale, useT } from "../i18n";
 import { LocalePicker } from "./LocalePicker";
@@ -42,6 +43,7 @@ export function Layout() {
   useEffect(() => {
     if (me) setLocale(me.locale ?? null, me.default_locale);
   }, [me]);
+  useAppManifest(usePluginOn("app-installeren"));
   return (
     <div className="shell">
       <aside className="sidebar" aria-label={t("shell.mainMenu")}>
