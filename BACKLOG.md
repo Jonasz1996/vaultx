@@ -28,7 +28,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 234. [x] (#371) **Systeemstatus: klopt de venv met `requirements.txt`?** (ClusterForge): na een update met nieuwe versies
      moet elke node `pip install` doen. Een controle `pakketten` in `doctor` vergelijkt de geïnstalleerde versies
      met `backend/requirements.txt` en noemt wat niet klopt, met het commando. Nooit *FOUT*, hoogstens *Let op*.
-235. [ ] **CI: authentik-e2e start niet als poort 443 van de runner bezet is**: de NPM-container van die job neemt
+235. [x] (#372) **CI: authentik-e2e start niet als poort 443 van de runner bezet is**: de NPM-container van die job neemt
      80 en 443 van de runner; eens per zoveel runs is 443 bezet en faalt de job vóór de test. Andere poorten, zoals
      npm-e2e, of wachten en melden wie de poort heeft.
 236. [ ] **Authentik: één bestand met alle rechten die VaultX nodig heeft**: de kaarten op *Toegang*, *SSO-migratie*

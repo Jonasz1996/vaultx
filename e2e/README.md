@@ -74,19 +74,23 @@ van `vaultx:<org>`, komt bij de app; eve wordt door Authentik geweigerd), een
 host met toegang voor iedereen, weghalen (Authentik-objecten weg) en een
 outpost-URL die niet antwoordt (NPM en Authentik teruggedraaid).
 
-NPM moet poort 80 aanbieden (de browser gebruikt gewone http-URL's) en
-Authentik bereiken op `--outpost-url` (standaard `http://172.17.0.1:9000`).
+NPM moet http aanbieden (de browser gebruikt gewone http-URL's) en Authentik
+bereiken op `--outpost-url` (standaard `http://172.17.0.1:9000`). Zoals in CI op
+poort 8080 in plaats van 80 (backlog 235: 80 en 443 van een runner zijn soms
+bezet): `--http-port 8080`. De browser gaat dan nog altijd naar
+`http://app.<domein>/`; een regel voor Chromium (`resolver_rules`) stuurt poort 80
+naar 8080, de Host-header blijft zonder poort.
 
 ```bash
 # Authentik met een vast beheertoken (AUTHENTIK_BOOTSTRAP_TOKEN), bv. via docker/authentik/compose.yml
-docker run -d --name npm -p 81:81 -p 80:80 -v npmdata:/data -v npmle:/etc/letsencrypt \
+docker run -d --name npm -p 81:81 -p 8080:80 -p 8443:443 -v npmdata:/data -v npmle:/etc/letsencrypt \
   docker.io/jc21/nginx-proxy-manager:2.16.0
 cd backend
 python ../e2e/npm_e2e.py http://localhost:81 admin@example.com een-lang-wachtwoord   # maakt de NPM-gebruiker aan
 pip install playwright==1.56.0 && playwright install chromium
 VAULTX_DATABASE_URL=postgresql+psycopg://vaultx:vaultx@localhost:5432/vaultx_e2e \
   python ../e2e/authentik_npm_e2e.py http://localhost:81 admin@example.com een-lang-wachtwoord \
-  --authentik http://localhost:9000 --authentik-token <beheertoken> --browser
+  --authentik http://localhost:9000 --authentik-token <beheertoken> --http-port 8080 --browser
 ```
 
 # End-to-end test met de officiële Bitwarden CLI
@@ -134,7 +138,7 @@ VAULTX_DATABASE_URL=postgresql+psycopg://vaultx:vaultx@localhost:5432/vaultx_e2e
 # End-to-end test fase 6: app publiceren
 
 `publish_e2e.py` gebruikt dezelfde opstelling als `authentik_npm_e2e.py`, maar
-NPM moet ook poort 443 aanbieden. Het zet in NPM enkel een self-signed
+NPM moet ook https aanbieden (in CI op 8443: `--https-port 8443`). Het zet in NPM enkel een self-signed
 wildcardcertificaat `*.vaultx-pub-e2e.test`; de hosts maakt VaultX zelf aan.
 Het test: certificaten zonder sleutels opvragen, een app publiceren over https
 met Authentik, thema en headers (met `--browser`: alice komt binnen en ziet het
@@ -143,12 +147,12 @@ headers in het antwoord), hetzelfde domein opnieuw (geweigerd), een outpost die
 niet antwoordt (nieuwe host en Authentik-objecten weer weg) en depubliceren.
 
 ```bash
-docker run -d --name npm -p 81:81 -p 80:80 -p 443:443 \
+docker run -d --name npm -p 81:81 -p 8080:80 -p 8443:443 \
   -v npmdata:/data -v npmle:/etc/letsencrypt docker.io/jc21/nginx-proxy-manager:2.16.0
 cd backend
 VAULTX_DATABASE_URL=postgresql+psycopg://vaultx:vaultx@localhost:5432/vaultx_e2e \
   python ../e2e/publish_e2e.py http://localhost:81 admin@example.com een-lang-wachtwoord \
-  --authentik http://localhost:9000 --authentik-token <beheertoken> --browser
+  --authentik http://localhost:9000 --authentik-token <beheertoken> --http-port 8080 --https-port 8443 --browser
 ```
 
 # End-to-end test fase 7: notities in de browser
