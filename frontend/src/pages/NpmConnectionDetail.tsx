@@ -13,10 +13,12 @@ import type {
 } from "../api/types";
 import { AuthLabel, ConnectionForm, type ConnectionValues, HostLink, Warnings } from "../components/catalog";
 import { NetworkChangeCard } from "../components/networkChange";
+import { AccessDialog } from "../components/npmAccess";
 import { ChangeJournal, ProtectionDialog } from "../components/npmProtection";
 import { PublishDialog, UnpublishDialog } from "../components/publish";
 import { Badge, Card, Empty, ErrorBox, Loading, Modal, PageHeader } from "../components/ui";
 import { formatDate, relative } from "../format";
+import { useT } from "../i18n";
 import { SyncStatus, syncSummary } from "./NpmConnections";
 
 export function NpmConnectionDetailPage() {
@@ -28,6 +30,8 @@ export function NpmConnectionDetailPage() {
   const [showRemoved, setShowRemoved] = useState(false);
   const [summary, setSummary] = useState<string | null>(null);
   const [protecting, setProtecting] = useState<{ host: DiscoveredHost; action: ProtectionAction } | null>(null);
+  const [changingAccess, setChangingAccess] = useState<DiscoveredHost | null>(null);
+  const t = useT();
   const [publishing, setPublishing] = useState(false);
   const [unpublishing, setUnpublishing] = useState<DiscoveredHost | null>(null);
   const base = `/api/v1/organizations/${orgId}/npm-connections/${connId}`;
@@ -252,12 +256,19 @@ export function NpmConnectionDetailPage() {
                       {manage && c.write_enabled && !h.removed_at && (
                         <div>
                           {h.vaultx_managed ? (
-                            <button
-                              className="btn btn-ghost small btn-danger-text"
-                              onClick={() => setProtecting({ host: h, action: "unprotect" })}
-                            >
-                              Bescherming weghalen
-                            </button>
+                            <>
+                              {c.authentik_outpost_pk && (
+                                <button className="btn btn-ghost small" onClick={() => setChangingAccess(h)}>
+                                  {t("npm.access.button")}
+                                </button>
+                              )}
+                              <button
+                                className="btn btn-ghost small btn-danger-text"
+                                onClick={() => setProtecting({ host: h, action: "unprotect" })}
+                              >
+                                Bescherming weghalen
+                              </button>
+                            </>
                           ) : (
                             h.detected_auth !== "forward_auth" && (
                               <button
@@ -338,6 +349,15 @@ export function NpmConnectionDetailPage() {
       )}
       {unpublishing && (
         <UnpublishDialog base={base} host={unpublishing} onClose={() => setUnpublishing(null)} onDone={invalidate} />
+      )}
+      {changingAccess && (
+        <AccessDialog
+          base={base}
+          orgId={orgId}
+          host={changingAccess}
+          onClose={() => setChangingAccess(null)}
+          onDone={invalidate}
+        />
       )}
       {protecting && (
         <ProtectionDialog

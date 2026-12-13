@@ -117,6 +117,18 @@ describe("describeAudit", () => {
     expect(describeAudit(entry("npm_host.websockets", { domain: "vaultx.example.com", how: "block" }))).toBe(
       "Websockets voor de live sync herstellen in NPM: vaultx.example.com, blok in Advanced",
     );
+    // Backlog 247: de toegang van een beschermde host wijzigen.
+    expect(
+      describeAudit(
+        entry("npm_host.access", { domain: "grafana.example.com", van: "organization", naar: "team:ops", status: "applied" }),
+      ),
+    ).toBe("Toegang van een beschermde NPM-host wijzigen: grafana.example.com, van organisatie naar team ops");
+    expect(
+      describeAudit(entry("npm_host.access", { domain: "grafana.example.com", van: "team:ops", naar: "all", status: "rolled_back" })),
+    ).toBe(
+      "Toegang van een beschermde NPM-host wijzigen: grafana.example.com, van team ops naar alle Authentik-gebruikers, " +
+        "mislukt, alles teruggezet",
+    );
     // Backlog 168: archief per persoon bij een gedeelde kluis; een eigen item blijft kort.
     expect(describeAudit(entry("vault.item.archive", { client: "web", enkel_voor_jou: true }))).toContain(
       "Kluisitem archiveren: gedeeld item, enkel voor zichzelf",

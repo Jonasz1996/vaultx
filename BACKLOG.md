@@ -30,7 +30,7 @@ wijziging in een pagina die nog niet vertaald is, volgt de stijl van die pagina 
 246. [x] (#386) **Migraties terugdraaien met data erin** (test): een test zet een rij in elke tabel, draait de laatste migraties
      terug en weer op, en controleert dat er niets blokkeert. Elk updatecommando noemt een `alembic downgrade`; zo is
      zeker dat dat ook met data werkt.
-247. [ ] **Beschermen: de toegang van een beschermde host wijzigen** (docs/npm.md *Nog niet*): van alle
+247. [x] (#388) **Beschermen: de toegang van een beschermde host wijzigen** (docs/npm.md *Nog niet*): van alle
      Authentik-gebruikers naar een team of organisatie en terug, zonder de bescherming weg te halen. VaultX vervangt
      enkel zijn eigen groepsbindingen op de Authentik-applicatie, controleert daarna en draait terug als het mislukt.
 248. [ ] **Links: dubbele links vinden** (opruimen na imports): een weergave *Dubbels* met links die op hetzelfde adres

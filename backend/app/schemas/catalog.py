@@ -286,6 +286,31 @@ class ProtectionApply(BaseModel):
     )
 
 
+class ProtectionAccessIn(BaseModel):
+    """Backlog 247: de toegang van een beschermde host wijzigen."""
+
+    access: str = Field(
+        pattern=ACCESS_PATTERN,
+        description="Nieuwe toegang tot de Authentik-applicatie: all, organization of team:<slug>",
+    )
+
+
+class ProtectionAccessOut(BaseModel):
+    domain: str
+    previous: str = Field(description="De toegang nu (all, organization of team:<slug>)")
+    previous_label: str
+    access: str
+    access_label: str
+    can_apply: bool = Field(description="Er is iets te wijzigen en niets houdt het tegen")
+    checks: list[CheckOut]
+    steps: list[str]
+    groups: list[str] = Field(description="De Authentik-groepen voor de nieuwe toegang")
+    status: Literal["applied", "unchanged", "rolled_back", "rollback_failed", "refused"] | None = Field(
+        None, description="Na uitvoeren: wat er gebeurde; null bij een voorbeeld"
+    )
+    message: str | None = None
+
+
 class NpmChangeOut(ORMModel):
     id: UUID
     connection_id: UUID

@@ -69,6 +69,10 @@ class FakeAuthentik:
         self.applications: dict[str, dict[str, Any]] = {}
         self.events: list[dict[str, Any]] = []  # N5: /events/events/
         self.bindings: list[dict[str, Any]] = []
+        # Backlog 247: het volgende zoveel GET's op /policies/bindings/ falen (500), om terugzetten te testen.
+        self.binding_errors: list[str] = []
+        # en de POST's (een binding aanmaken) in volgorde: None lukt, een tekst mislukt (400).
+        self.binding_create_errors: list[str | None] = []
         # Apps die de applicatielijst niet toont: zonder superuser_full_list (policy) of nooit.
         self.policy_hidden: set[str] = set()
         self.list_hidden: set[str] = set()
@@ -809,6 +813,8 @@ class FakeAuthentik:
             return httpx.Response(201, json=app)
         if ma := re.fullmatch(r"/core/applications/([^/]+)/", path):
             app = self.applications.get(ma.group(1))
+            if app is not None and m == "GET":
+                return httpx.Response(200, json=app)
             if app is None or m != "DELETE":
                 return httpx.Response(404, json={"detail": "No Application matches the given query."})
             del self.applications[app["slug"]]
@@ -855,8 +861,13 @@ class FakeAuthentik:
             found = [a for s, a in self.applications.items() if s not in hidden and s not in self.list_hidden]
             return httpx.Response(200, json=_page(found))
         if path == "/policies/bindings/" and m == "GET":
-            return httpx.Response(200, json=_page(self.bindings))
+            if self.binding_errors:
+                return httpx.Response(500, json={"detail": self.binding_errors.pop(0)})
+            found = [b for b in self.bindings if not q.get("target") or str(b.get("target")) == q["target"]]
+            return httpx.Response(200, json=_page(found))
         if path == "/policies/bindings/" and m == "POST":
+            if self.binding_create_errors and (err := self.binding_create_errors.pop(0)) is not None:
+                return httpx.Response(400, json={"non_field_errors": [err]})
             body = self._json(request)
             # Zoals Authentik: het doel komt terug als de pk van het object zelf; bij een flow-binding is dat
             # de fsb-pk, ook als het beleid op policybindingmodel_ptr_id gemaakt is.

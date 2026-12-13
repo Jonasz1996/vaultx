@@ -281,6 +281,33 @@ groep, dan weigert VaultX: maak de groep aan, of kies *Alle
 Authentik-gebruikers*. Wie geen lid is, krijgt na de aanmelding van Authentik
 "Permission denied".
 
+### Toegang wijzigen
+
+Bij een host die VaultX beschermde, staat **Toegang wijzigen** naast *Bescherming
+weghalen*. Kies wie er nog in mag (organisatie, een team of alle Authentik-gebruikers);
+het voorbeeld toont welke groepen erbij komen en welke weggaan. VaultX wijzigt dan
+enkel de groepsbindingen op de applicatie die het zelf aanmaakte, niets in NPM:
+
+- eerst de nieuwe bindingen, pas daarna de oude weg: de applicatie staat nooit even
+  zonder binding (dan zou iedereen met een account erin mogen);
+- bindingen die VaultX niet maakte (een policy, een gebruiker, een groep die je zelf
+  in Authentik bond), blijven. Kies je dan *Alle Authentik-gebruikers*, dan zegt
+  VaultX dat die bindingen de toegang nog beperken;
+- daarna leest VaultX de bindingen na. Faalt een stap of klopt het niet, dan zet het
+  alles terug zoals het was. Lukt ook dat terugzetten niet (bv. het token mag geen
+  bindingen weghalen), dan zegt VaultX welke binding bleef hangen en blijft die van
+  VaultX: zodra het recht er is, ruimt dezelfde keuze ze op;
+- het venster opent op de huidige toegang en leest die meteen na: dezelfde keuze zet
+  het recht als iemand intussen in Authentik een binding van VaultX weghaalde, of als
+  een team pas later een groep kreeg.
+
+Hergebruikte VaultX een applicatie die al in Authentik stond, dan wijzig je de toegang
+daar (Applicaties > de applicatie > *Policy / Group / User Bindings*). In het auditlog:
+`npm_host.access`, met van welke naar welke toegang en de groepen. Nodig in Authentik:
+`authentik_policies.view_policybinding` en `authentik_policies.delete_policybinding`
+(staan in de rol uit `deploy/authentik/vaultx-rechten.yaml`); ontbreken ze, dan zegt
+het voorbeeld dat en wijzigt VaultX niets.
+
 ### Bestaande providers
 
 - Er is al een provider met dezelfde externe host: VaultX gebruikt die. Heeft
@@ -349,6 +376,8 @@ Grenzen:
 | PATCH | `/api/v1/organizations/{org}/npm-connections/{id}/hosts/{host}` | `{"ignored": true}` |
 | GET | `/api/v1/organizations/{org}/npm-connections/{id}/hosts/{host}/protection?action=protect` | Voorbeeld: controles, stappen, config ervoor en erna |
 | POST | `/api/v1/organizations/{org}/npm-connections/{id}/hosts/{host}/protection` | `{"action": "protect", "expected_modified_on": "...", "verify": true}`; antwoordt met de wijziging en haar status (`applied`, `rolled_back`, `rollback_failed`, `refused`) |
+| GET | `/api/v1/organizations/{org}/npm-connections/{id}/hosts/{host}/protection/access?access=team:ops` | Voorbeeld: toegang van een beschermde host wijzigen (groepen, stappen, controles); zonder `access` de huidige toegang nalezen |
+| POST | `/api/v1/organizations/{org}/npm-connections/{id}/hosts/{host}/protection/access` | `{"access": "team:ops"}`; `status` = `applied`, `unchanged`, `rolled_back`, `rollback_failed` of `refused` |
 | GET | `/api/v1/organizations/{org}/npm-connections/{id}/changes?host_id=` | Journaal |
 | GET | `/api/v1/organizations/{org}/authentik/outposts` | Proxy-outposts in Authentik, om op een koppeling te kiezen |
 
@@ -365,8 +394,6 @@ Volledige schema's op `/api/docs`.
 ## Nog niet
 
 - Meerdere hosts tegelijk beschermen.
-- De toegang van een al beschermde host wijzigen (nu: weghalen en opnieuw
-  beschermen).
 
 Access lists maak je in [npm-beheer.md](npm-beheer.md); een OIDC-provider in plaats van forward
 auth via [autologin.md](autologin.md) of de [SSO-migratie](sso-migratie.md).

@@ -14,6 +14,8 @@ from app.schemas.catalog import (
     NpmConnectionCreate,
     NpmConnectionOut,
     NpmConnectionUpdate,
+    ProtectionAccessIn,
+    ProtectionAccessOut,
     ProtectionAction,
     ProtectionApply,
     ProtectionPlanOut,
@@ -24,6 +26,7 @@ from app.schemas.catalog import (
     UnpublishPlanOut,
 )
 from app.services.app_publish import PublishService
+from app.services.authentik_protect import access_label
 from app.services.npm import NpmService
 from app.services.npm_publish import PublishInput
 from app.services.npm_write import NpmWriteService
@@ -208,6 +211,63 @@ async def apply_protection(
         verify=data.verify,
         access=data.access,
     )
+
+
+def _access_out(view) -> ProtectionAccessOut:
+    plan = view.plan
+    access = plan.access
+    return ProtectionAccessOut(
+        domain=view.domain,
+        previous=view.previous,
+        previous_label=access_label(view.previous, view.org_slug),
+        access=access,
+        access_label=access_label(access, view.org_slug),
+        can_apply=not plan.blocked and plan.changes,
+        checks=[{"code": c.code, "level": c.level, "message": c.message} for c in plan.checks],
+        steps=plan.steps,
+        groups=[g["name"] for g in plan.groups],
+        status=view.result.status if view.result else None,
+        message=view.result.message if view.result else None,
+    )
+
+
+@router.get(
+    "/{conn_id}/hosts/{host_id}/protection/access",
+    response_model=ProtectionAccessOut,
+    summary="Voorbeeld: de toegang van een beschermde host wijzigen (welke groepen in Authentik)",
+)
+async def preview_access(
+    org_id: UUID,
+    conn_id: UUID,
+    host_id: UUID,
+    p: CurrentPrincipal,
+    svc: NpmWriteDep,
+    access: Annotated[
+        str | None, Query(pattern=ACCESS_PATTERN, description="Leeg = de huidige toegang nalezen")
+    ] = None,
+):
+    return _access_out(await svc.preview_access(p, org_id, conn_id, host_id, access))
+
+
+@router.post(
+    "/{conn_id}/hosts/{host_id}/protection/access",
+    response_model=ProtectionAccessOut,
+    summary="De toegang van een beschermde host wijzigen, met nalezen en automatisch terugzetten",
+    description=(
+        "Vervangt enkel de groepsbindingen die VaultX zelf op zijn Authentik-applicatie zette; nieuwe eerst, "
+        "oude daarna. `status`: `applied`, `unchanged`, `rolled_back` (alles terug), `rollback_failed` "
+        "(handwerk in Authentik) of `refused` (niets gewijzigd, zie `message`)."
+    ),
+)
+async def apply_access(
+    org_id: UUID,
+    conn_id: UUID,
+    host_id: UUID,
+    data: ProtectionAccessIn,
+    p: CurrentPrincipal,
+    svc: NpmWriteDep,
+):
+    return _access_out(await svc.apply_access(p, org_id, conn_id, host_id, data.access))
 
 
 @router.get(

@@ -546,6 +546,21 @@ export interface HostConfig {
   locations: NpmLocation[];
 }
 
+// Backlog 247: de toegang van een beschermde host wijzigen (voorbeeld en uitkomst).
+export interface ProtectionAccessView {
+  domain: string;
+  previous: string;
+  previous_label: string;
+  access: string;
+  access_label: string;
+  can_apply: boolean;
+  checks: ProtectionCheck[];
+  steps: string[];
+  groups: string[];
+  status: "applied" | "unchanged" | "rolled_back" | "rollback_failed" | "refused" | null;
+  message: string | null;
+}
+
 export interface ProtectionPlan {
   action: ProtectionAction;
   npm_id: number;

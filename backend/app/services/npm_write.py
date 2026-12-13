@@ -56,7 +56,15 @@ from app.repositories import (
     TeamRepository,
 )
 from app.services.authentik_client import AuthentikClient, AuthentikError
-from app.services.authentik_protect import AkPlan, AkState, AuthentikProtector, access_label
+from app.services.authentik_protect import (
+    AccessChanger,
+    AccessPlan,
+    AccessResult,
+    AkPlan,
+    AkState,
+    AuthentikProtector,
+    access_label,
+)
 from app.services.npm import ClientFactory, NpmService
 from app.services.npm_client import NPMClient, NPMError
 from app.services.npm_probe import Prober, ProbeResult, ProbeTarget, judge, make_prober
@@ -111,6 +119,18 @@ def probe_target(conn: NpmConnection, raw: dict[str, Any]) -> ProbeTarget | None
         port=conn.probe_https_port if https else conn.probe_http_port,
         domain=domain,
     )
+
+
+@dataclass
+class AccessView:
+    """Backlog 247: voorbeeld of uitkomst van een wijziging van de toegang."""
+
+    domain: str
+    previous: str
+    plan: AccessPlan
+    org_slug: str
+    application: str | None = None
+    result: AccessResult | None = None
 
 
 class _Abort(Exception):
@@ -751,6 +771,109 @@ class NpmWriteService:
             # Teruggedraaid: wat er nog van VaultX in Authentik staat, volgt de toestand na het terugdraaien.
             for k in ("outpost_assigned", "provider_created", "application_created"):
                 setattr(row, k, bool(getattr(row, k)) and bool(ak["state"].get(k)))
+
+    # ------------------------------------------------------------ toegang wijzigen (backlog 247)
+
+    async def _access_run(
+        self, p: Principal, org_id: UUID, conn_id: UUID, host_id: UUID, access: str | None, *, apply: bool
+    ) -> AccessView:
+        conn, host = await self._load(p, org_id, conn_id, host_id, "access")
+        row = await self.protections.for_host(conn.id, host.npm_id)
+        if row is None:
+            raise InvalidOperationError("VaultX beschermde deze host niet met Authentik")
+        ctx = await self._ak_context(org_id, host)
+        state = AkState.from_row(row)
+        access = access or state.access  # zonder keuze: de huidige toegang nalezen (en herstellen)
+        view = AccessView(
+            domain=host.primary_domain,
+            previous=state.access,
+            plan=AccessPlan(access=access, previous=state.access),
+            org_slug=ctx["org_slug"],
+            application=state.application_slug,
+        )
+        await self.db.commit()  # geen open transactie tijdens het netwerkverkeer
+        if not self.settings.authentik_api_enabled:
+            view.plan.block(
+                "authentik_api_missing",
+                "De Authentik-API is niet ingesteld (Integraties > Authentik-API); VaultX kan de toegang "
+                "niet wijzigen.",
+            )
+            return view
+        try:
+            async with self.authentik_factory() as client:
+                changer = AccessChanger(client)
+                view.plan = await changer.plan(
+                    state,
+                    access,
+                    org_slug=ctx["org_slug"],
+                    team_slugs=ctx["team_slugs"],
+                    group_prefix=self.settings.oidc_group_prefix,
+                )
+                if apply and not view.plan.blocked and view.plan.changes:
+                    view.result = await changer.apply(view.plan)
+        except AuthentikError as exc:
+            view.plan.block("authentik_error", f"Authentik: {exc.message}")
+        return view
+
+    async def preview_access(
+        self, p: Principal, org_id: UUID, conn_id: UUID, host_id: UUID, access: str | None
+    ) -> AccessView:
+        """Wat VaultX in Authentik zou wijzigen om de toegang van een beschermde host te wijzigen.
+
+        Zonder `access` vergelijkt het voorbeeld de huidige toegang met de bindingen in Authentik."""
+        return await self._access_run(p, org_id, conn_id, host_id, access, apply=False)
+
+    async def apply_access(
+        self, p: Principal, org_id: UUID, conn_id: UUID, host_id: UUID, access: str
+    ) -> AccessView:
+        """De toegang wijzigen; de groepen die VaultX nu bindt, komen in authentik_protections."""
+        view = await self._access_run(p, org_id, conn_id, host_id, access, apply=True)
+        plan = view.plan
+        if view.result is None:
+            blocks = [c.message for c in plan.checks if c.level == "block"]
+            view.result = (
+                AccessResult("refused", " ".join(blocks))
+                if blocks
+                else AccessResult("unchanged", "Niets te wijzigen.")
+            )
+            if blocks:
+                return view
+        if view.result.status in ("applied", "rollback_failed"):
+            host = await self.hosts.in_connection(conn_id, host_id)
+            assert host is not None
+            row = await self.protections.for_host(conn_id, host.npm_id)
+            if row is not None and view.result.status == "applied":
+                row.access = plan.access
+                row.groups = view.result.groups
+            elif row is not None:
+                # Bindingen die VaultX maakte maar niet meer weg kreeg, blijven de zijne (zie apply).
+                row.groups = sorted({*row.groups, *view.result.groups})
+        if view.result.status != "unchanged":
+            await self.audit.record(
+                "npm_host.access",
+                p.actor,
+                outcome="success" if view.result.status == "applied" else "failure",
+                organization_id=org_id,
+                target_type="npm_host",
+                target_id=host_id,
+                details={
+                    "domain": view.domain,
+                    "van": view.previous,
+                    "naar": plan.access,
+                    "status": view.result.status,
+                    "authentik": {
+                        "application": view.application,
+                        "added": [g["name"] for g in plan.add],
+                        "removed": [b["name"] for b in plan.remove],
+                        "groups": view.result.groups if view.result.status == "applied" else None,
+                        "undone": view.result.status == "rolled_back",
+                        "error": view.result.message if view.result.status == "rollback_failed" else None,
+                        "left": view.result.groups if view.result.status == "rollback_failed" else None,
+                    },
+                },
+            )
+        await self.db.commit()
+        return view
 
     async def _get_change(self, change_id: UUID) -> NpmChange:
         change = await self.changes.get(change_id)
