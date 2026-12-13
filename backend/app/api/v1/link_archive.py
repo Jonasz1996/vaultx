@@ -15,7 +15,8 @@ router = APIRouter(prefix="/links/archief", tags=["links"])
 
 
 def _svc(request: Request, db: DbSession) -> LinkArchiver:
-    return LinkArchiver(db, getattr(request.app.state, "page_fetcher", None))  # tests: nep-fetcher
+    state = request.app.state  # tests: nep-fetchers
+    return LinkArchiver(db, getattr(state, "page_fetcher", None), getattr(state, "preview_fetcher", None))
 
 
 @router.get("/instellingen", response_model=ArchiveSettingsOut, summary="Nieuwe links automatisch bewaren?")

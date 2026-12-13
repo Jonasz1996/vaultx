@@ -13,6 +13,12 @@ Een eigen app die naar een andere host doorstuurt (de aanmeldpagina van Authenti
 Hoogstens 2 MB per pagina (een grotere pagina: het begin, met een melding), 10 seconden per stap en
 25 in totaal, 3 redirects. Er gaan geen cookies of aanmeldgegevens mee.
 
+Kaartweergave (backlog 252, plugin ``links-kaarten``): noemt de pagina een afbeelding (``og:image`` of
+``twitter:image``), dan haalt VaultX die met dezelfde beveiligde fetch op en bewaart ze als
+``preview``-archief, zoals Linkwarden. Hoogstens 512 KB en enkel PNG, JPEG of WebP (op de inhoud
+gecontroleerd); lukt het niet, dan is er gewoon geen afbeelding, de kopie zelf lukt wel. Een vorige
+afbeelding blijft dan staan.
+
 Nieuwe links automatisch bewaren is een keuze per gebruiker (uit, links die je zelf toevoegt, of ook
 links uit RSS-feeds). Die komen in ``link_archive_jobs``; elke minuut bewaart VaultX er hoogstens 20.
 Met meerdere nodes claimt elke node een taak met een atomaire UPDATE. Lukt het niet, dan nog eens na
@@ -50,6 +56,7 @@ from app.services.principal import Principal
 log = logging.getLogger(__name__)
 
 PLUGIN = "links-archief"
+CARDS = "links-kaarten"
 MAX_PAGE_BYTES = 2 * 1024 * 1024
 TIMEOUT = 10.0
 TOTAL_TIMEOUT = 25.0
@@ -62,6 +69,10 @@ MAX_ATTEMPTS = 3
 ERROR_MAX = 500
 USER_AGENT = "Mozilla/5.0 (compatible; VaultX link archiver)"
 ACCEPT = "text/html,application/xhtml+xml;q=0.9,text/plain;q=0.8,*/*;q=0.1"
+MAX_PREVIEW_BYTES = 512 * 1024
+PREVIEW_TOTAL_TIMEOUT = 15.0
+PREVIEW_TYPES = ("image/png", "image/jpeg", "image/webp")
+PREVIEW_ACCEPT = "image/webp,image/png,image/jpeg;q=0.9,*/*;q=0.1"
 
 Auto = Literal["uit", "zelf", "alles"]
 AUTO_CHOICES: tuple[Auto, ...] = ("uit", "zelf", "alles")
@@ -84,6 +95,17 @@ class FetchedPage:
 
 
 PageFetcher = Callable[[str, Callable[[str], bool]], Awaitable[FetchedPage]]
+
+
+@dataclass
+class Preview:
+    """De afbeelding van een pagina voor de kaartweergave (backlog 252)."""
+
+    data: bytes
+    media_type: str
+
+
+PreviewFetcher = Callable[[str, Callable[[str], bool]], Awaitable[Preview | None]]
 
 
 def _host(url: str) -> str:
@@ -127,6 +149,32 @@ async def fetch_page(url: str, allow_private: Callable[[str], bool]) -> FetchedP
         content_type=resp.headers.get("content-type", ""),
         truncated=len(body) > MAX_PAGE_BYTES,
     )
+
+
+async def fetch_preview(url: str, allow_private: Callable[[str], bool]) -> Preview | None:
+    """De afbeelding van de pagina (og:image), met dezelfde beveiligde fetch als de pagina: hoogstens
+    512 KB, enkel PNG, JPEG of WebP op basis van de eerste bytes (geen SVG of HTML). Elke fout = None."""
+    parts = urlsplit(url)
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        return None
+    headers = {"User-Agent": USER_AGENT, "Accept": PREVIEW_ACCEPT}
+    try:
+        async with (
+            asyncio.timeout(PREVIEW_TOTAL_TIMEOUT),
+            httpx.AsyncClient(
+                transport=icons.PinnedTransport(allow_private),
+                timeout=TIMEOUT,
+                follow_redirects=False,
+                headers=headers,
+            ) as client,
+        ):
+            resp, body, _ = await icons.get_limited(client, url, MAX_PREVIEW_BYTES + 1)
+    except (icons.BlockedAddress, httpx.HTTPError, httpx.InvalidURL, OSError, TimeoutError, ValueError):
+        return None
+    if not 200 <= resp.status_code < 300 or len(body) > MAX_PREVIEW_BYTES:
+        return None
+    media_type = icons.sniff_image(body)
+    return Preview(body, media_type) if media_type in PREVIEW_TYPES else None
 
 
 def document(result: readable.Readable, page: FetchedPage, now: datetime) -> dict[str, Any]:
@@ -190,9 +238,15 @@ async def states(db: AsyncSession, link_ids: list[UUID]) -> dict[UUID, tuple[str
 
 
 class LinkArchiver:
-    def __init__(self, db: AsyncSession, fetcher: PageFetcher | None = None) -> None:
+    def __init__(
+        self,
+        db: AsyncSession,
+        fetcher: PageFetcher | None = None,
+        preview_fetcher: PreviewFetcher | None = None,
+    ) -> None:
         self.db = db
         self.fetcher = fetcher or fetch_page
+        self.preview_fetcher = preview_fetcher or fetch_preview
 
     async def _allow(self, user: User) -> tuple[Callable[[str], bool], set[str]]:
         from app.services.link_feeds import own_hosts  # link_feeds gebruikt deze module ook
@@ -202,8 +256,9 @@ class LinkArchiver:
             return (lambda host: True), hosts
         return (lambda host: host.lower() in hosts), hosts
 
-    async def capture(self, link: Link, user: User, now: datetime) -> dict[str, Any]:
-        """Ophalen en lezen; geeft de kopie als JSON-document of een ArchiveError."""
+    async def capture(self, link: Link, user: User, now: datetime) -> tuple[dict[str, Any], Preview | None]:
+        """Ophalen en lezen; geeft de kopie als JSON-document (of een ArchiveError) en, met de plugin
+        links-kaarten, de afbeelding van de pagina als die er is."""
         if urlsplit(link.url).scheme.lower() not in ("http", "https"):
             raise ArchiveError("enkel http- of https-adressen")
         allow, own = await self._allow(user)
@@ -223,29 +278,39 @@ class LinkArchiver:
         except Exception:  # noqa: BLE001 - een rare pagina mag niets anders breken
             log.exception("Leesbare kopie van %s: lezen mislukt", _host(link.url))
             raise ArchiveError("de pagina kon niet gelezen worden") from None
-        return document(result, page, now)
+        preview = None
+        if result.image and plugins.is_enabled(CARDS):
+            preview = await self.preview_fetcher(result.image, allow)
+        return document(result, page, now), preview
 
-    def store(self, link: Link, doc: dict[str, Any], now: datetime) -> int:
-        """De kopie bij de link zetten (een oude vervangen), de tekst om in te zoeken, en een titel als de
-        link er nog geen had. Geeft de grootte in bytes."""
-        data = json.dumps(doc, ensure_ascii=False, separators=(",", ":")).encode()
-        existing = next((a for a in link.archives if a.kind == "readable"), None)
+    @staticmethod
+    def _put(link: Link, kind: str, media_type: str, data: bytes, now: datetime) -> None:
+        existing = next((a for a in link.archives if a.kind == kind), None)
         if existing is None:
             link.archives.append(
                 LinkArchive(
                     link_id=link.id,
-                    kind="readable",
-                    media_type="application/json",
+                    kind=kind,
+                    media_type=media_type,
                     size=len(data),
                     data=data,
                     created_at=now,
                 )
             )
         else:
-            existing.media_type = "application/json"
+            existing.media_type = media_type
             existing.size = len(data)
             existing.data = data
             existing.created_at = now
+
+    def store(self, link: Link, doc: dict[str, Any], now: datetime, preview: Preview | None = None) -> int:
+        """De kopie bij de link zetten (een oude vervangen), de tekst om in te zoeken, een titel als de
+        link er nog geen had en de afbeelding van de pagina (een oude vervangen; zonder nieuwe blijft de
+        oude staan). Geeft de grootte van de kopie in bytes."""
+        data = json.dumps(doc, ensure_ascii=False, separators=(",", ":")).encode()
+        self._put(link, "readable", "application/json", data, now)
+        if preview is not None:
+            self._put(link, "preview", preview.media_type, preview.data, now)
         link.text_content = doc["textContent"] or None
         if not (link.name or "").strip() and doc["title"]:
             link.name = doc["title"][:500]
@@ -268,7 +333,7 @@ class LinkArchiver:
             wait = int((MANUAL_GAP - (now - current.created_at)).total_seconds()) + 1
             raise TooManyAttemptsError("Deze link is net bewaard; probeer zo opnieuw", retry_after=wait)
         try:
-            doc = await self.capture(link, p.user, now)
+            doc, preview = await self.capture(link, p.user, now)
         except ArchiveError as exc:
             # Een taak in de wachtrij: die toont nu deze fout (de gebruiker zag ze al).
             await self.db.execute(
@@ -278,14 +343,19 @@ class LinkArchiver:
             )
             await self.db.commit()
             raise VaultXError(f"Kon de pagina niet bewaren: {exc.message}") from None
-        size = self.store(link, doc, now)
+        size = self.store(link, doc, now, preview)
         await self.db.execute(delete(LinkArchiveJob).where(LinkArchiveJob.link_id == link.id))
         await AuditService(self.db).record(
             "links.archive.save",
             p.actor,
             target_type="link",
             target_id=link.id,
-            details={"host": _host(link.url), "grootte": size, "ingekort": doc["truncated"]},
+            details={
+                "host": _host(link.url),
+                "grootte": size,
+                "ingekort": doc["truncated"],
+                "afbeelding": preview is not None,
+            },
         )
         try:
             await self.db.commit()
@@ -370,14 +440,14 @@ class LinkArchiver:
     async def run_job(self, link: Link, user: User, attempts: int, now: datetime) -> bool:
         """Eén taak uit de wachtrij; nooit een uitzondering naar buiten. True als het lukte."""
         try:
-            doc = await self.capture(link, user, now)
+            doc, preview = await self.capture(link, user, now)
         except ArchiveError as exc:
             message = exc.message
         except Exception:  # noqa: BLE001 - een kapotte pagina mag de andere niet tegenhouden
             log.exception("Leesbare kopie van %s: onverwachte fout", _host(link.url))
             message = "onverwachte fout bij het bewaren"
         else:
-            self.store(link, doc, now)
+            self.store(link, doc, now, preview)
             await self.db.execute(delete(LinkArchiveJob).where(LinkArchiveJob.link_id == link.id))
             return True
         retry = RETRY_AFTER[attempts - 1] if attempts < MAX_ATTEMPTS else None
@@ -393,7 +463,10 @@ class LinkArchiver:
 
 
 async def archive_round(
-    settings: Settings, fetcher: PageFetcher | None = None, now: datetime | None = None
+    settings: Settings,
+    fetcher: PageFetcher | None = None,
+    now: datetime | None = None,
+    preview_fetcher: PreviewFetcher | None = None,
 ) -> int:
     """Bewaart de links die aan de beurt zijn (hoogstens MAX_PER_ROUND); geeft het aantal dat lukte."""
     if await plugins.skip_round(PLUGIN, settings):
@@ -428,7 +501,7 @@ async def archive_round(
             if link is None or user is None:
                 continue
             try:
-                saved += await LinkArchiver(db, fetcher).run_job(link, user, attempts, now)
+                saved += await LinkArchiver(db, fetcher, preview_fetcher).run_job(link, user, attempts, now)
                 await db.commit()
             except Exception:
                 await db.rollback()

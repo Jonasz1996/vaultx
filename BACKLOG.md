@@ -44,7 +44,7 @@ wijziging in een pagina die nog niet vertaald is, volgt de stijl van die pagina 
 251. [x] (#395) **Beschermen: meerdere hosts tegelijk** (docs/npm.md *Nog niet*): hosts aanvinken en ze in één keer met
      Authentik beschermen (zelfde outpost en toegang), met per host de uitkomst; een host die mislukt, wordt
      teruggedraaid zonder de andere te raken.
-252. [ ] **Links: kaartweergave met voorbeeldafbeelding** (Linkwarden, docs/links.md *Nog niet*): *Lijst* of *Kaarten*;
+252. [x] (#396) **Links: kaartweergave met voorbeeldafbeelding** (Linkwarden, docs/links.md *Nog niet*): *Lijst* of *Kaarten*;
      een kaart toont de voorbeeldafbeelding uit de Linkwarden-import, en bij een nieuwe leesbare kopie bewaart VaultX
      ook de afbeelding van de pagina (`og:image`, klein, met dezelfde veilige ophaling als de pictogrammen).
 253. [ ] **Links: een bestand bewaren als link** (Linkwarden, docs/links.md *Nog niet*): een pdf of afbeelding opladen

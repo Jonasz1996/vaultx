@@ -304,6 +304,11 @@
     },
     "share": {
       "noUrl": "No web address found in what you shared."
+    },
+    "layout": {
+      "label": "Layout",
+      "list": "List",
+      "cards": "Cards"
     }
   },
   "npm": {

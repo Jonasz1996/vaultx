@@ -304,6 +304,11 @@
     },
     "share": {
       "noUrl": "Geen webadres gevonden in wat je deelde."
+    },
+    "layout": {
+      "label": "Weergave",
+      "list": "Lijst",
+      "cards": "Kaarten"
     }
   },
   "npm": {
