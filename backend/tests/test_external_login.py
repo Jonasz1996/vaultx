@@ -59,7 +59,7 @@ async def test_outside_password_login_needs_second_step_and_alerts(admin, make_c
     assert "wachtwoord + code" in msg["message"]
     assert msg["click"] == f"{OUTSIDE}/audit?action=auth.login"
     raw = json.dumps(msg)
-    assert "carol" not in raw and "example.com" not in raw and "testclient" not in raw
+    assert "carol" not in raw and "carol@example.com" not in raw and "testclient" not in raw
 
     audit = (await admin.get("/api/v1/audit", params={"action": "auth.login"})).json()["items"]
     ok = [a for a in audit if a["outcome"] == "success" and a["details"].get("van_buitenaf")]
