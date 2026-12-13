@@ -27,7 +27,7 @@ wijziging in een pagina die nog niet vertaald is, volgt de stijl van die pagina 
 245. [x] (#385) **Systeemstatus: hoe groot is de database** (beheer): een controle `databasegrootte` in `doctor` met het totaal
      en de grootste tabellen (archieven van Links, bijlagen, versies), zodat je ziet waar de ruimte en de nachtelijke
      dump naartoe gaan. Nooit *FOUT*.
-246. [ ] **Migraties terugdraaien met data erin** (test): een test zet een rij in elke tabel, draait de laatste migraties
+246. [x] (#386) **Migraties terugdraaien met data erin** (test): een test zet een rij in elke tabel, draait de laatste migraties
      terug en weer op, en controleert dat er niets blokkeert. Elk updatecommando noemt een `alembic downgrade`; zo is
      zeker dat dat ook met data werkt.
 247. [ ] **Beschermen: de toegang van een beschermde host wijzigen** (docs/npm.md *Nog niet*): van alle
