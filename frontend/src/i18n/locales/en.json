@@ -332,6 +332,38 @@
       "proxyTooLarge": "A proxy between your browser and VaultX refuses parts this large (HTTP 413). Allow at least 1 MB per request there.",
       "download": "Download",
       "urlOptional": "Address (optional; empty = just the file)"
+    },
+    "reading": {
+      "side": "Reading list",
+      "sideHint": "What you saved to read later and haven't read yet",
+      "title": "Reading list",
+      "readTitle": "Read",
+      "intro": "What you saved to read later and haven't read yet, most recently added first. Read the readable copy to the end and the link is marked as read.",
+      "readIntro": "What you've read, most recently read first. Mark as unread puts a link back on the reading list if it was on it.",
+      "tabs": "To read or read",
+      "tabLater": "To read",
+      "tabRead": "Read",
+      "later": "Read later",
+      "laterOn": "Remove from reading list",
+      "laterOff": "Add to reading list",
+      "read": "Read",
+      "readOn": "Mark as unread",
+      "readOff": "Mark as read",
+      "isLater": "On your reading list.",
+      "isRead": "Read.",
+      "autoRead": "Marked as read: you read to the end.",
+      "emptyLater": "Nothing left to read. Add a link to your reading list with the bookmark next to it.",
+      "emptyRead": "Nothing read yet.",
+      "bulkDone": {
+        "later": {
+          "one": "{count} link added to the reading list.",
+          "other": "{count} links added to the reading list."
+        },
+        "read": {
+          "one": "{count} link marked as read.",
+          "other": "{count} links marked as read."
+        }
+      }
     }
   },
   "npm": {

@@ -1,6 +1,6 @@
 // Links > leesbare versie van een link (backlog 205 en 240): de tekst uit het archief, gesaneerd met
 // DOMPurify, met de markeringen ernaast. Apart geladen (backlog 255): DOMPurify en het
-// markeringenpaneel komen pas mee als je een kopie opent.
+// markeringenpaneel komen pas mee als je een kopie opent. Backlog 258: zegt wanneer je tot het einde las.
 
 import { useQuery } from "@tanstack/react-query";
 import DOMPurify from "dompurify";
@@ -10,6 +10,7 @@ import { ErrorBox, Loading } from "../components/ui";
 import { archiveUrl } from "./archiveUrl";
 import { HighlightPanel } from "./highlightPanel";
 import { MARK_ATTR, MARK_CLASS } from "./highlights";
+import { useReadToEnd } from "./reading";
 
 /**
  * Leesbare versie uit het archief: gesaneerd, links openen in een nieuw tabblad en
@@ -55,15 +56,19 @@ export default function Readable({
   actions,
   marksOn = false,
   focusMark = null,
+  onReadToEnd,
 }: {
   link: LinkItem;
   actions?: (doc: ReadableDoc | undefined) => ReactNode;
   /** Plugin links-markeringen (backlog 240): tekst markeren in de kopie. */
   marksOn?: boolean;
   focusMark?: string | null;
+  /** Plugin links-leeslijst (backlog 258): je las tot het einde van de tekst. */
+  onReadToEnd?: () => void;
 }) {
   const url = archiveUrl(link, "readable");
   const box = useRef<HTMLDivElement>(null);
+  const end = useRef<HTMLDivElement>(null);
   const doc = useQuery({
     queryKey: ["links", "readable", link.id, url],
     queryFn: async () => {
@@ -76,6 +81,7 @@ export default function Readable({
   // Zelfde object zolang de tekst dezelfde is: React zet de HTML dan niet opnieuw (en de markeringen
   // in de kopie blijven staan).
   const inner = useMemo(() => ({ __html: html }), [html]);
+  useReadToEnd(end, !!html, onReadToEnd);
   if (doc.isLoading) return <Loading />;
   if (doc.error) return <ErrorBox error={doc.error} />;
   return (
@@ -90,6 +96,8 @@ export default function Readable({
         {/* Gesaneerd in cleanArticle. */}
         <div ref={box} dangerouslySetInnerHTML={inner} />
       </article>
+      {/* Backlog 258: het einde van de tekst (komt het in beeld nadat je scrolde, dan las je tot het einde). */}
+      <div ref={end} className="link-readable-end" aria-hidden="true" />
       {marksOn && html && <HighlightPanel linkId={link.id} box={box} html={html} focusId={focusMark} />}
       {actions?.(doc.data)}
     </div>

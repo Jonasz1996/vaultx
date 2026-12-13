@@ -23,6 +23,7 @@ from app.core.errors import InvalidOperationError, NotFoundError
 from app.models import Link, LinkArchive, LinkHighlight, link_tag_map
 from app.repositories import LinkRepository
 from app.schemas.links import MAX_TAGS
+from app.services import link_reading
 from app.services.audit import AuditService
 from app.services.link_highlights import MAX_PER_LINK
 from app.services.principal import Principal
@@ -266,6 +267,8 @@ async def _merge(db: AsyncSession, user_id: UUID, pairs: list[tuple[Link, list[L
                 if keep.description.strip()
                 else next((o.description for o in others if o.description.strip()), ""),
                 "pinned": keep.pinned or any(o.pinned for o in others),
+                # Leeslijst (backlog 258): wat je het laatst deed met een van hen.
+                **dict(zip(("read_later_at", "read_at"), link_reading.merged([keep, *others]), strict=True)),
                 "updated_at": now,
             }
         )

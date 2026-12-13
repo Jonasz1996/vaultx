@@ -1,5 +1,6 @@
 // Links > Selecteren (backlog 210): wat je aanvinkte in één keer verplaatsen, taggen, vastpinnen of
-// verwijderen, zoals de bulkacties van Linkwarden. Eén oproep naar de server; alles of niets.
+// verwijderen, zoals de bulkacties van Linkwarden. Eén oproep naar de server; alles of niets. Met de plugin
+// links-leeslijst (backlog 258) ook op de leeslijst zetten of gelezen.
 
 import { useMutation } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
@@ -7,9 +8,10 @@ import { api } from "../api/client";
 import type { LinkCollection, LinkTag } from "../api/types";
 import { ErrorBox } from "../components/ui";
 import { moveFocus } from "../focus";
+import { t, useT } from "../i18n";
 import { parseTags } from "./selection";
 
-export type LinkBulkAction = "move" | "tag" | "untag" | "pin" | "unpin" | "delete";
+export type LinkBulkAction = "move" | "tag" | "untag" | "pin" | "unpin" | "delete" | "later" | "read";
 
 interface BulkBody {
   action: LinkBulkAction;
@@ -35,6 +37,9 @@ export function bulkDone(action: LinkBulkAction, changed: number): string {
       return `${links(changed)} losgemaakt.`;
     case "delete":
       return `${links(changed)} verwijderd.`;
+    case "later":
+    case "read":
+      return t(`links.reading.bulkDone.${action}`, { count: changed });
   }
 }
 
@@ -44,6 +49,7 @@ export function LinkBulkBar({
   total,
   tree,
   tags,
+  readingOn = false,
   onPickAll,
   onDone,
 }: {
@@ -54,6 +60,8 @@ export function LinkBulkBar({
   total: number;
   tree: { col: LinkCollection; depth: number }[];
   tags: LinkTag[];
+  /** Plugin links-leeslijst (backlog 258): Later lezen en Gelezen. */
+  readingOn?: boolean;
   onPickAll: (all: boolean) => void;
   onDone: () => void;
 }) {
@@ -61,6 +69,7 @@ export function LinkBulkBar({
   const [tagText, setTagText] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [done, setDone] = useState("");
+  const tr = useT();
   const tagList = parseTags(tagText);
   const bar = useRef<HTMLDivElement>(null);
   const pickAll = useRef<HTMLInputElement>(null);
@@ -139,6 +148,16 @@ export function LinkBulkBar({
       <button className="btn" disabled={none} onClick={() => run({ action: "unpin" })}>
         Losmaken
       </button>
+      {readingOn && (
+        <>
+          <button className="btn" disabled={none} onClick={() => run({ action: "later" })}>
+            {tr("links.reading.later")}
+          </button>
+          <button className="btn" disabled={none} onClick={() => run({ action: "read" })}>
+            {tr("links.reading.read")}
+          </button>
+        </>
+      )}
       <button
         className={confirmDelete ? "btn btn-danger" : "btn"}
         disabled={none}
