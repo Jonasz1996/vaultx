@@ -127,5 +127,12 @@
       "text": "If you want to keep receiving patches, new features and new projects, consider buying me a coffee.",
       "link": "Buy me a coffee"
     }
+  },
+  "links": {
+    "highlightMatch": {
+      "inText": "Highlight:",
+      "inNote": "Note on a highlight:",
+      "open": "Open the readable copy at this highlight"
+    }
   }
 }

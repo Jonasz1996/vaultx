@@ -775,6 +775,10 @@ details.callout summary { color: inherit; }
 /* Backlog 206: het stukje tekst rond een treffer in de tekst van de pagina. */
 .link-snippet { margin: 0; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
 .link-snippet mark { background: var(--warn-bg); color: var(--text); border-radius: 2px; padding: 0 1px; }
+.link-hl-match { margin: 0; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; border-left-width: 3px; border-left-style: solid; padding-left: 6px; }
+.link-hl-match mark { color: #1b1f27; border-radius: 2px; padding: 0 1px; }
+.link-hl-match-label { font-weight: 600; }
+.link-hl-match-open { color: inherit; font: inherit; text-align: left; }
 .link-actions { display: flex; align-items: center; gap: 2px; }
 .link-actions .btn-icon { font-size: 18px; padding: 2px 6px; }
 .btn-icon.pinned { color: #eab308; }

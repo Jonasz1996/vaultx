@@ -5,7 +5,7 @@ from sqlalchemy import ColumnElement, Select, Text, cast, delete, func, literal,
 from sqlalchemy.dialects.postgresql import TSQUERY
 from sqlalchemy.orm import undefer
 
-from app.models import Link, LinkArchive, LinkCheck, LinkCollection, LinkTag, link_tag_map
+from app.models import Link, LinkArchive, LinkCheck, LinkCollection, LinkHighlight, LinkTag, link_tag_map
 from app.repositories.base import Repository
 
 # Backlog 206: zoeken in de tekst van een pagina met PostgreSQL full-text (migratie 0068: GIN-index
@@ -220,10 +220,12 @@ class LinkRepository(Repository[Link]):
         broken: bool = False,
         sort: str = "newest",
         text_queries: dict[str, str] | None = None,
+        highlights: bool = False,
     ) -> Select:
         """Elk woord van ``q`` moet ergens staan: in de titel, het adres, de beschrijving of een tag
         (een stuk van een woord volstaat), of in de tekst van de pagina (``text_queries``: de tsquery
-        per woord, uit text_terms; daar telt het begin van een woord, backlog 206)."""
+        per woord, uit text_terms; daar telt het begin van een woord, backlog 206). Met ``highlights``
+        (plugin links-markeringen aan, backlog 244) telt ook de tekst of notitie van een markering."""
         stmt = select(Link).where(Link.user_id == user_id)
         if collection_id is not None:
             stmt = stmt.where(Link.collection_id == collection_id)
@@ -256,6 +258,15 @@ class LinkRepository(Repository[Link]):
             tsquery = (text_queries or {}).get(word)
             if tsquery:
                 where.append(text_matches(tsquery))
+            if highlights:
+                where.append(
+                    Link.id.in_(
+                        select(LinkHighlight.link_id).where(
+                            LinkHighlight.user_id == user_id,
+                            or_(LinkHighlight.text.ilike(pattern), LinkHighlight.note.ilike(pattern)),
+                        )
+                    )
+                )
             stmt = stmt.where(or_(*where))
         order = {
             "newest": (Link.created_at.desc(), Link.id),

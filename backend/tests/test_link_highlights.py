@@ -12,6 +12,7 @@ from app.cli import import_linkwarden
 from app.core.db import get_sessionmaker
 from app.models import LinkArchive, LinkHighlight
 from app.services import link_highlights
+from app.services.link_highlights import match_parts
 from tests.conftest import TEST_DB
 from tests.test_link_archive import _plugins
 from tests.test_links import _args, linkwarden_db  # noqa: F401 - fixture
@@ -377,3 +378,78 @@ async def test_import_highlights_from_linkwarden_database(make_client, linkwarde
     assert await import_linkwarden(_args(dsn=linkwarden_db, source_user="jonas", to="jonas")) == 0
     assert "markeringen" not in capsys.readouterr().out
     assert await _rows() == 3
+
+
+# Backlog 244: de zoekbalk van Links vindt een link ook via een markering.
+
+
+async def _search(c, q: str) -> dict[str, dict]:
+    r = await c.get("/api/v1/links", params={"q": q})
+    assert r.status_code == 200, r.text
+    return {i["url"]: i for i in r.json()["items"]}
+
+
+async def test_search_finds_links_through_their_highlights(make_client, admin):
+    c = await make_client()
+    await c.login("jonas")
+    a = await _link(c, "https://a.example.org/ceph", name="Artikel over opslag")
+    b = await _link(c, "https://b.example.org/andere", name="Iets anders")
+    mark = await _mark(c, a["id"], "Je hebt minstens drie nodes nodig voor QUORUM.", color="groen", start=50)
+    await _mark(c, b["id"], "Niets hiervan", note="Nakijken voor Ceph", start=5)
+
+    found = await _search(c, "quorum")
+    assert list(found) == [a["url"]]
+    match = found[a["url"]]["highlight_match"]
+    assert (match["id"], match["color"], match["in_note"]) == (mark["id"], "groen", False)
+    assert [p for p in match["parts"] if p["hit"]] == [{"text": "QUORUM", "hit": True}]
+    assert "".join(p["text"] for p in match["parts"]) == "Je hebt minstens drie nodes nodig voor QUORUM."
+
+    # In de notitie: het stuk komt uit de notitie.
+    found = await _search(c, "ceph")
+    assert set(found) == {a["url"], b["url"]}  # a via het adres, b via de notitie
+    assert found[a["url"]]["highlight_match"] is None
+    note = found[b["url"]]["highlight_match"]
+    assert note["in_note"] is True and [p["text"] for p in note["parts"] if p["hit"]] == ["Ceph"]
+
+    # Elk woord moet ergens staan: de titel en een markering samen volstaan.
+    assert list(await _search(c, "artikel quorum")) == [a["url"]]
+    assert await _search(c, "quorum bestaatniet") == {}
+    # Een stuk van een woord volstaat, zoals in de titel.
+    assert list(await _search(c, "quor")) == [a["url"]]
+
+    # Plugin uit: markeringen tellen niet mee en komen niet in het resultaat.
+    await _plugins(admin, links_markeringen=False)
+    assert await _search(c, "quorum") == {}
+    assert all(i["highlight_match"] is None for i in (await _search(c, "ceph")).values())
+
+
+async def test_search_never_uses_highlights_of_someone_else(make_client):
+    jonas = await make_client()
+    await jonas.login("jonas")
+    await _link(jonas, "https://a.example.org/gedeeld", name="Zelfde adres")
+    eva = await make_client()
+    await eva.login("eva")
+    hers = await _link(eva, "https://a.example.org/gedeeld", name="Zelfde adres")
+    await _mark(eva, hers["id"], "geheim woord van eva")
+    assert await _search(jonas, "geheim") == {}
+    assert list(await _search(eva, "geheim")) == [hers["url"]]
+
+
+def test_match_parts_marks_every_word_and_trims_long_text():
+    assert match_parts("Minstens drie  nodes\nvoor quorum", ["DRIE", "quorum"]) == [
+        ("Minstens ", False),
+        ("drie", True),
+        (" nodes voor ", False),
+        ("quorum", True),
+    ]
+    # Overlappende treffers worden één stuk.
+    assert match_parts("deduplicatie", ["dedup", "duplic"]) == [("deduplic", True), ("atie", False)]
+    # Lang: het stuk rond de eerste treffer, met ... waar er iets wegvalt, niet midden in een woord.
+    long = " ".join(["woord"] * 100) + " quorum " + " ".join(["eind"] * 100)
+    parts = match_parts(long, ["quorum"], limit=120)
+    text = "".join(t for t, _ in parts)
+    assert text.startswith("… woord") and text.endswith("eind …") and len(text) <= 120 + 4
+    assert ("quorum", True) in parts
+    # Een teken dat in kleine letters twee tekens wordt, verschuift niets.
+    assert match_parts("İstanbul en Ceph", ["ceph"]) == [("İstanbul en ", False), ("Ceph", True)]
+    assert match_parts("geen treffer", ["x"]) == [("geen treffer", False)]

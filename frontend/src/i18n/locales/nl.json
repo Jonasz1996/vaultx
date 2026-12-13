@@ -127,5 +127,12 @@
       "text": "Wil je patches, nieuwe functies en nieuwe projecten blijven krijgen? Trakteer me dan op een koffie.",
       "link": "Buy me a coffee"
     }
+  },
+  "links": {
+    "highlightMatch": {
+      "inText": "Markering:",
+      "inNote": "Notitie bij een markering:",
+      "open": "Open de leesbare kopie op deze markering"
+    }
   }
 }
