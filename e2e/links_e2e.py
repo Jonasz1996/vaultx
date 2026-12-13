@@ -245,7 +245,7 @@ def main() -> None:
             export.write_text(json.dumps(LINKWARDEN_EXPORT))
             dialog.locator("input[type=file]").set_input_files(str(export))
             dialog.get_by_role("button", name="Importeren").click()
-            expect(dialog.locator(".good-box")).to_contain_text("1 collecties en 2 links aangemaakt")
+            expect(dialog.locator(".good-box")).to_contain_text("1 collectie en 2 links aangemaakt")
             shot(page, "01-import", dialog)
             dialog.get_by_role("button", name="Sluiten").click()
 
@@ -1221,6 +1221,31 @@ def main() -> None:
             page.reload()
             expect(page.get_by_role("button", name="Delen met mensen", exact=True)).to_be_visible()
             bob_ctx.close()
+
+            step("Importeren uit Pocket (backlog 280): twee CSV-delen tegelijk, ongelezen op de leeslijst")
+            page.goto(f"{ui}/links")
+            page.get_by_role("button", name="Importeren", exact=True).click()
+            dialog = page.locator("dialog[open]")
+            dialog.get_by_role("radio", name="Pocket (.csv)").check()
+            expect(dialog).to_contain_text("kies alle CSV-bestanden tegelijk")
+            head = "title,url,time_added,cursor,tags,status\n"
+            part0 = files / "part_000000.csv"
+            part0.write_text(head + "Pocket een,https://pocket.example.com/een,1700000000,a,lezen|later,unread\n")
+            part1 = files / "part_000001.csv"
+            part1.write_text(head + "Pocket twee,https://pocket.example.com/twee,1700000100,b,,archive\n")
+            dialog.get_by_label("Bestanden (je mag er meer kiezen)").set_input_files([str(part0), str(part1)])
+            dialog.get_by_role("button", name="Importeren", exact=True).click()
+            expect(dialog.locator(".good-box")).to_contain_text("1 collectie en 2 links aangemaakt")
+            a11y_check(page, "Links > Importeren (Pocket)")
+            shot(page, "23-import-pocket", dialog)
+            dialog.get_by_role("button", name="Sluiten").click()
+            expect(page.locator(".notes-side .link-col", has_text="Pocket")).to_be_visible()
+            r = page.request.get(f"{ui}/api/v1/links", params={"reading": "later"})
+            later = {x["url"]: x for x in r.json()["items"]}
+            assert "https://pocket.example.com/een" in later, r.text()
+            assert sorted(later["https://pocket.example.com/een"]["tags"]) == ["later", "lezen"]
+            r = page.request.get(f"{ui}/api/v1/links", params={"reading": "read"})
+            assert "https://pocket.example.com/twee" in [x["url"] for x in r.json()["items"]], r.text()
 
             assert not errors, errors
             browser.close()

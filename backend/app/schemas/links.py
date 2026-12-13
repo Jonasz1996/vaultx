@@ -332,8 +332,9 @@ LinkSort = Literal["newest", "oldest", "name", "name_desc"]
 
 
 class LinkImportIn(BaseModel):
-    format: Literal["linkwarden", "bookmarks"]
-    # De inhoud van het bestand (JSON van Linkwarden of HTML-bladwijzers van een browser).
+    format: Literal["linkwarden", "bookmarks", "raindrop", "pocket"]
+    # De inhoud van het bestand: JSON van Linkwarden of VaultX, HTML-bladwijzers van een browser of de
+    # CSV-export van Raindrop.io of Pocket (backlog 280).
     data: str = Field(min_length=1)
 
 

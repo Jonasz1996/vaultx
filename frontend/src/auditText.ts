@@ -130,6 +130,8 @@ const LINK_SOURCES: Record<string, string> = {
   linkwarden: "uit Linkwarden",
   vaultx: "uit een VaultX-export",
   bookmarks: "uit bladwijzers",
+  raindrop: "uit Raindrop.io",
+  pocket: "uit Pocket",
 };
 
 const itemType = (d: Details) => {

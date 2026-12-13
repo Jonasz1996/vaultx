@@ -956,7 +956,7 @@ export function LinksPage() {
         onOpen={openLink}
         onClose={() => setSwitcherOpen(false)}
       />
-      <Modal title="Links importeren" open={importing} onClose={() => setImporting(false)} wide>
+      <Modal title={t("links.import.title")} open={importing} onClose={() => setImporting(false)} wide>
         {importing && (
           <Suspense fallback={<Loading />}>
             <ImportForm onImported={refresh} />

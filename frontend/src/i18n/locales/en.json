@@ -450,6 +450,62 @@
       "never": "never",
       "revoke": "Revoke",
       "revokeLabel": "Revoke key {name}"
+    },
+    "import": {
+      "title": "Import links",
+      "formats": {
+        "linkwarden": "Linkwarden or VaultX export (.json)",
+        "bookmarks": "Browser bookmarks (.html)",
+        "raindrop": "Raindrop.io (.csv)",
+        "pocket": "Pocket (.csv)"
+      },
+      "help": {
+        "linkwarden": "In Linkwarden: Settings > Data > Export Data. Collections (with nesting), links, tags and pinned links come along; archived files are not in that export. A VaultX export works here too, highlights included.",
+        "bookmarks": "In Edge: Favorites > ... > Export favorites. Chrome and Firefox have the same export. Folders become subcollections of \"Geïmporteerde bladwijzers\".",
+        "raindrop": "In Raindrop.io: Settings > Backups > Export > CSV. Everything goes under the collection \"Raindrop.io\", with your collections as subcollections. Tags, notes and dates come along, favourites are pinned and highlights go into the description. VaultX skips what is in the trash.",
+        "pocket": "Pocket emailed a zip with part_000000.csv (and more parts for a long list): unzip it and pick all the CSV files at once. Everything goes into the collection \"Pocket\", with the tags and the date you saved it. Unread goes on the reading list, archived to Read."
+      },
+      "file": "File",
+      "files": "Files (you may pick more than one)",
+      "submit": "Import",
+      "busy": "Importing…",
+      "busyFile": "Importing {name} ({n} of {total})…",
+      "created": "{collections} and {links} created",
+      "collections": {
+        "one": "{count} collection",
+        "other": "{count} collections"
+      },
+      "links": {
+        "one": "{count} link",
+        "other": "{count} links"
+      },
+      "updated": {
+        "one": "{count} existing link completed",
+        "other": "{count} existing links completed"
+      },
+      "tags": {
+        "one": "{count} new tag",
+        "other": "{count} new tags"
+      },
+      "highlights": {
+        "one": "{count} highlight",
+        "other": "{count} highlights"
+      },
+      "skipped": {
+        "one": "{count} skipped",
+        "other": "{count} skipped"
+      },
+      "again": "Importing again creates no duplicates.",
+      "db": {
+        "summary": "Linkwarden no longer running? Import straight from its database",
+        "intro": "On the VaultX server, as root. This also brings your highlights, and the screenshots, PDFs and readable versions if you pass the folder with the Linkwarden files (STORAGE_FOLDER, default data). The Linkwarden database is only read.",
+        "password": "password-of-linkwarden-db",
+        "login": "your-vaultx-login",
+        "folder": "/path/to/linkwarden/data",
+        "listUsers": "shows the Linkwarden users,",
+        "dryRun": "only what would be read.",
+        "again": "Running it again fills gaps without duplicates. See docs/links.md."
+      }
     }
   },
   "npm": {
