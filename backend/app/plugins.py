@@ -94,6 +94,18 @@ PLUGINS: tuple[Plugin, ...] = (
         ),
     ),
     Plugin(
+        "uitnodigen",
+        "Uitnodigen via Authentik",
+        "Iemand uitnodigen in een team of een organisatie: VaultX maakt in Authentik een uitnodiging "
+        "(één keer te gebruiken, met een vervaldatum). Wie de link opent, maakt zelf een Authentik-account "
+        "en zit meteen in de groep van het team. Nodig: de inschrijvingsflow van VaultX in Authentik (een "
+        "blueprint die je één keer importeert) en de rol VaultX uitnodigen voor het token. VaultX toont de "
+        "link één keer en bewaart, logt of meldt hem nooit.",
+        "integratie",
+        requires=("authentik",),
+        default_enabled=False,
+    ),
+    Plugin(
         "ldap",
         "LDAP-outpost",
         "De Authentik-LDAP-outpost inrichten en bewaken, LDAP-login en de MFA-stap op de outpost.",

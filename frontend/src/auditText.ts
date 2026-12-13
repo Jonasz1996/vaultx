@@ -565,6 +565,15 @@ const ACTIONS: Record<string, Phrase> = {
       some(d.added, "lid toegevoegd", "leden toegevoegd"),
       some(d.removed, "lid weggehaald", "leden weggehaald"),
     ),
+  "authentik_invite.view": "Uitnodigingen via Authentik bekijken",
+  "authentik_invite.create": (d) =>
+    sum(
+      "Uitnodiging via Authentik maken",
+      str(d.groep),
+      amount(d.dagen, "dag geldig", "dagen geldig"),
+      str(d.email),
+    ),
+  "authentik_invite.revoke": (d) => sum("Uitnodiging via Authentik intrekken", str(d.groep)),
   "ldap.setup": "LDAP-outpost opzetten",
   "ldap.update": "LDAP-outpost wijzigen",
   "ldap.remove": "LDAP-outpost verwijderen",

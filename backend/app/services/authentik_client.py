@@ -328,6 +328,18 @@ class AuthentikClient:
     async def groups(self, search: str) -> list[dict[str, Any]]:
         return await self._list("/core/groups/", {"search": search, "include_users": "false"})
 
+    # ------------------------------------------------------------ uitnodigingen (backlog 261)
+
+    async def invitations(self, flow_slug: str) -> list[dict[str, Any]]:
+        """De uitnodigingen voor één flow (ook verlopen, tot Authentik ze opruimt)."""
+        return await self._list("/stages/invitation/invitations/", {"flow__slug": flow_slug})
+
+    async def create_invitation(self, body: dict[str, Any]) -> dict[str, Any]:
+        return await self._request("POST", "/stages/invitation/invitations/", json=body)
+
+    async def delete_invitation(self, pk: str) -> None:
+        await self._request("DELETE", f"/stages/invitation/invitations/{pk}/")
+
     # ------------------------------------------------------------ providers en applicaties
 
     async def proxy_providers(self, search: str | None = None) -> list[dict[str, Any]]:

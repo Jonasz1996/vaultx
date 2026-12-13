@@ -142,6 +142,8 @@ class FakeAuthentik:
         self.brand_domain = "authentik.example.com"
         self.old_api = False
         self.recovery_tokens: dict[int, str] = {}
+        # Backlog 261: uitnodigingen (pk = het token van de link).
+        self.invitations: dict[str, dict[str, Any]] = {}
         self.transport = httpx.MockTransport(self._handle)
 
     # ------------------------------------------------------------ hulp voor tests
@@ -688,6 +690,37 @@ class FakeAuthentik:
                 return httpx.Response(404, json={"detail": "No ExpressionPolicy matches the given query."})
             self.bindings = [b for b in self.bindings if b.get("policy") != mp2.group(1)]
             return httpx.Response(204)
+        # Uitnodigingen (backlog 261).
+        if path == "/stages/invitation/invitations/" and m == "GET":
+            found = [
+                i
+                for i in self.invitations.values()
+                if q.get("flow__slug") in (None, i["flow_obj"]["slug"]) and q.get("name") in (None, i["name"])
+            ]
+            return httpx.Response(200, json=_page(found))
+        if path == "/stages/invitation/invitations/" and m == "POST":
+            body = self._json(request)
+            slug = next((s for s, pk in self.flows.items() if pk == body.get("flow")), None)
+            if body.get("flow") and slug is None:
+                return httpx.Response(400, json={"flow": ["Invalid pk - object does not exist."]})
+            if not re.fullmatch(r"[-a-zA-Z0-9_]+", str(body.get("name") or "")):
+                return httpx.Response(400, json={"name": ["Enter a valid slug."]})
+            inv = {
+                "pk": str(uuid.uuid4()),
+                "name": body["name"],
+                "expires": body.get("expires"),
+                "fixed_data": body.get("fixed_data") or {},
+                "single_use": bool(body.get("single_use")),
+                "flow": body.get("flow"),
+                "flow_obj": {"pk": body.get("flow"), "slug": slug},
+                "created_by": {"pk": 1, "username": "vaultx-serviceaccount"},
+            }
+            self.invitations[inv["pk"]] = inv
+            return httpx.Response(201, json=inv)
+        if mi := re.fullmatch(r"/stages/invitation/invitations/([^/]+)/", path):
+            if m == "DELETE" and self.invitations.pop(mi.group(1), None) is not None:
+                return httpx.Response(204)
+            return httpx.Response(404, json={"detail": "No Invitation matches the given query."})
         if path == "/flows/instances/" and m == "GET":
             slug = q.get("slug")
             found = [
