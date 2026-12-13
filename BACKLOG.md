@@ -46,7 +46,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
      tekst selecteren en markeren, met een kleur en een notitie; een lijst per link en zoeken in de markeringen.
 241. [x] (#376) **Toegang: inhoud bovenaan** (UX): de pagina heeft intussen een tiental kaarten. Een lijst met ankers
      bovenaan, en elke kaart een eigen adres (`/toegang#sessies`).
-242. [ ] **Links: snelheid met 10.000 links** (test), zoals 208 voor de kluis: zoeken, filteren en de eerste pagina
+242. [x] (#378) **Links: snelheid met 10.000 links** (test), zoals 208 voor de kluis: zoeken, filteren en de eerste pagina
      binnen een vaste grens, met een vast aantal queries.
 
 ## Ronde 22 (9/12, zelf opgesteld na ronde 21: wat de server ziet, notities, Authentik, Linkwarden, Bitwarden)

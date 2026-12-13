@@ -431,7 +431,7 @@ class LinksService:
 
     async def export(self, p: Principal) -> dict[str, Any]:
         cols = await self.collections_repo.for_user(p.user.id)
-        links = await self.links.all_for_user(p.user.id)
+        links = await self.links.export_rows(p.user.id)
         return {
             "format": "vaultx-links",
             "version": 1,
@@ -449,13 +449,13 @@ class LinksService:
             ],
             "links": [
                 {
-                    "url": link.url,
-                    "name": link.name,
-                    "description": link.description,
-                    "collection_id": str(link.collection_id) if link.collection_id else None,
-                    "tags": [t.name for t in link.tags],
-                    "pinned": link.pinned,
-                    "created_at": link.created_at.isoformat(),
+                    "url": link["url"],
+                    "name": link["name"],
+                    "description": link["description"],
+                    "collection_id": str(link["collection_id"]) if link["collection_id"] else None,
+                    "tags": link["tags"],
+                    "pinned": link["pinned"],
+                    "created_at": link["created_at"].isoformat(),
                 }
                 for link in links
             ],
