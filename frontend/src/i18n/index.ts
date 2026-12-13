@@ -13,27 +13,64 @@ import { useSyncExternalStore } from "react";
 export type Messages = { [key: string]: string | Messages };
 export type Vars = Record<string, string | number>;
 
-const files = import.meta.glob<Messages>("./locales/*.json", { eager: true, import: "default" });
+// Engels zit in de eerste download (bron en terugval); elke andere taal is een eigen bestand dat pas
+// laadt als iemand die taal kiest (loadLocale), zodat een extra taal de eerste download niet groter
+// maakt. De naam in de keuzelijst komt van de browser zelf (Intl.DisplayNames), anders _name.
+import en from "./locales/en.json";
 
-export const LOCALES: Record<string, Messages> = Object.fromEntries(
-  Object.entries(files).map(([path, data]) => [path.replace(/^.*\/(.+)\.json$/, "$1"), data]),
-);
+const loaders = import.meta.glob<Messages>("./locales/*.json", { import: "default" });
+const codeOf = (path: string) => path.replace(/^.*\/(.+)\.json$/, "$1");
+
 export const SOURCE = "en";
+/** De talen die al geladen zijn (Engels altijd). */
+export const LOCALES: Record<string, Messages> = { [SOURCE]: en as Messages };
+const NAMES: Record<string, string> = Object.fromEntries(
+  Object.keys(loaders).map((path) => [codeOf(path), nameOf(codeOf(path))]),
+);
+
+/** De eigen naam van een taal ("Nederlands", "English"). */
+function nameOf(code: string): string {
+  try {
+    const name = new Intl.DisplayNames([code], { type: "language" }).of(code);
+    if (name && name !== code) return name.charAt(0).toLocaleUpperCase(code) + name.slice(1);
+  } catch {
+    /* oude browser */
+  }
+  return String(LOCALES[code]?._name ?? code);
+}
+const LOADERS: Record<string, () => Promise<Messages>> = Object.fromEntries(
+  Object.entries(loaders).map(([path, load]) => [codeOf(path), load]),
+);
 const STORAGE = "vaultx.locale";
+
+/** Laad een taal (één keer); daarna kan ze getoond worden. Onbekend of mislukt: blijft Engels. */
+export async function loadLocale(code: string): Promise<void> {
+  if (LOCALES[code] || !LOADERS[code]) return;
+  try {
+    LOCALES[code] = await LOADERS[code]();
+  } catch {
+    /* netwerkfout: de tekst valt terug op het Engels */
+  }
+}
+
+/** Alle talen laden (tests en de controle die talen gelijk houdt). */
+export async function loadAll(): Promise<void> {
+  await Promise.all(Object.keys(LOADERS).map(loadLocale));
+}
 
 /** De talen voor een keuzelijst: code en eigen naam ("English", "Nederlands"), alfabetisch. */
 export function available(): { code: string; name: string }[] {
-  return Object.keys(LOCALES)
-    .map((code) => ({ code, name: String(LOCALES[code]._name ?? code) }))
+  return Object.keys(NAMES)
+    .map((code) => ({ code, name: NAMES[code] }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
 /** De beste taal die er is voor een code ("nl-BE" -> "nl"), of null. */
 export function supported(code: string | null | undefined): string | null {
   if (!code) return null;
-  if (LOCALES[code]) return code;
+  if (NAMES[code]) return code;
   const base = code.split("-")[0];
-  return LOCALES[base] ? base : null;
+  return NAMES[base] ? base : null;
 }
 
 function stored(): string | null {
@@ -51,11 +88,32 @@ export function locale(): string {
   return current;
 }
 
-function apply(code: string): void {
+let wanted = current;
+
+function show(code: string): void {
   if (code === current) return;
   current = code;
   if (typeof document !== "undefined") document.documentElement.lang = code;
   for (const l of listeners) l();
+}
+
+/** Toon een taal zodra ze geladen is; een latere keuze wint van een trage download. */
+function apply(code: string): void {
+  wanted = code;
+  if (LOCALES[code]) {
+    show(code);
+    return;
+  }
+  void loadLocale(code).then(() => {
+    if (wanted === code) show(LOCALES[code] ? code : SOURCE);
+  });
+}
+
+/** Voor de eerste render: laad de taal die deze browser laatst koos (main.tsx wacht hierop). */
+export async function ready(): Promise<void> {
+  await loadLocale(current);
+  if (!LOCALES[current]) current = SOURCE;
+  if (typeof document !== "undefined") document.documentElement.lang = current;
 }
 
 /** Kies de taal: de keuze van de gebruiker (onthouden in deze browser), anders de standaard. */

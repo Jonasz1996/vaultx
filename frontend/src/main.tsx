@@ -6,6 +6,7 @@ import { ApiError, rememberLocal } from "./api/client";
 import { router } from "./App";
 import { isSsoHash, startBitwardenSso } from "./bitwardenSso";
 import { installFocusKeeper } from "./focus";
+import { ready } from "./i18n";
 import "./styles.css";
 
 const queryClient = new QueryClient({
@@ -32,7 +33,9 @@ if (isSsoHash(window.location.hash)) {
   rememberLocal();
   // Een knop die tijdens zijn verzoek uitgeschakeld is, krijgt daarna de focus terug (backlog 230).
   installFocusKeeper();
-  render();
+  // Engels zit in de eerste download; een andere gekozen taal laadt eerst, zodat de pagina niet
+  // eerst in het Engels verschijnt.
+  void ready().then(render);
 }
 
 function render() {
