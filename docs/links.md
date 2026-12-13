@@ -232,6 +232,36 @@ webinterface). Aanmaken en intrekken staan in de auditlog (`links.share.create`,
 `links.share.revoke`) met de naam van de collectie, nooit de link. Hoogstens 100 deellinks per
 gebruiker (ook verlopen).
 
+## Collecties delen met mensen (plugin `links-samenwerken`)
+
+Zoals de gedeelde collecties van Linkwarden: deel een collectie met **gebruikers en teams van je
+organisaties**, zonder geheime link. Open een collectie en klik **Delen met mensen**. Zoek een gebruiker
+of een team, kies de rol en klik **Delen**:
+
+- **Bekijken**: ze zien de collectie en haar subcollecties (ook die er later bijkomen) in Links onder
+  **Gedeeld met mij**, met de links, hun tags, de beschrijving en de bewaarde kopieën (leesbare kopie,
+  screenshot, pdf, bestanden), met een zoekveld.
+- **Bewerken**: ook links toevoegen, wijzigen, verplaatsen naar een andere collectie van jou die ze mogen
+  bewerken, en verwijderen. Wat ze toevoegen, blijft van jou (de eigenaar), net als nieuwe tags.
+
+Wat van jou alleen is, zien ze niet: wat je vastpinde, je leeslijst, je markeringen en de tekst van de
+pagina's om in te zoeken. De collectie zelf beheer je enkel zelf (naam, subcollecties, verwijderen, met
+wie ze gedeeld is). Krijgt iemand dezelfde collectie via een team en rechtstreeks, dan telt de ruimste
+rol. Een team volgt Authentik: wie uit het team gaat, ziet de collectie vanaf de volgende aanmelding niet
+meer. Een subcollectie die je buiten de gedeelde collectie zet, is niet meer gedeeld.
+
+Wie je rechtstreeks toevoegde, kan de collectie zelf **verlaten** (een team kan enkel de eigenaar
+weghalen). Een collectie verwijderen haalt alle leden mee weg; een gedeactiveerd account deelt niets
+meer. Delen, een rol wijzigen, niet meer delen
+en verlaten staan in de auditlog (`links.collection.member_add`, `member_role`, `member_remove`,
+`member_leave`), met de naam van de collectie en wie; links toevoegen of verwijderen in een gedeelde
+collectie zoals gewoonlijk (`links.link.create`, `links.link.delete`) met `via` = `gedeeld`.
+
+De plugin staat **standaard aan**: er gaat niets naar buiten en wie een collectie ziet, is aangemeld en
+zit in een van je organisaties. Uit zetten kan onder *Instellingen > Plugins* > *Collecties delen met
+mensen in Links*; dan ziet niemand nog wat gedeeld werd, maar de leden blijven bewaard en zijn er terug
+als je de plugin weer aanzet.
+
 ## Kaarten (plugin `links-kaarten`)
 
 Bovenaan Links kies je **Lijst** of **Kaarten**, zoals in Linkwarden; je browser onthoudt de keuze. Een
@@ -438,8 +468,8 @@ Zie `vaultx/fase-10/linkwarden-vergelijking.md` in het project:
    screenshot, pdf en volledige pagina vragen een headless Chromium. Zoeken in de tekst met het
    stukje tekst rond de treffer is er ook, en kaarten met de afbeelding van de pagina (plugin
    `links-kaarten`), en bestanden bewaren als link (plugin `links-bestanden`).
-3. Delen met andere VaultX-gebruikers en teams. Een publieke alleen-lezen pagina via een geheime
-   link is er (plugin `links-delen`).
+3. Delen met andere VaultX-gebruikers en teams is er (plugin `links-samenwerken`), en een publieke
+   alleen-lezen pagina via een geheime link (plugin `links-delen`).
 4. Markeringen in de leesbare versie zijn er (plugin `links-markeringen`), ook in *Exporteren*,
    importeren en de import uit de Linkwarden-database.
 
@@ -491,7 +521,13 @@ binnen 30 seconden) en `broken=true` bij `GET /`; een kapotte link heeft `check_
 `collection_id`), `POST /shares` (`collection_id`, `label`, `days` = 1, 7, 30, 90 of 365,
 `include_subcollections`; geeft `share` en enkel dan `url`) en `DELETE /shares/{id}`; zonder login
 `POST /api/v1/gedeeld` met `{"token": …}` (404 = onbekend of ingetrokken, 410 = verlopen). Met de
-plugin `links-markeringen`: `GET /markeringen` (zoeken: `q`, `color` = `geel`, `groen`, `blauw` of
+plugin `links-samenwerken`: `GET /sharing` (per eigen collectie het aantal leden, en `shared_with_me`),
+`GET/POST /collections/{id}/members` (`user_id` of `team_id`, `role` = `view` of `edit`; 409 = al lid),
+`GET /collections/{id}/members/candidates` (`q`), `PATCH /collections/{id}/members/{member_id}` (`role`)
+en `DELETE /collections/{id}/members/{member_id}` (de eigenaar, of jezelf); voor wat met jou gedeeld is
+`GET /shared` (de collecties met `role`, `owner` en `member_id`), `GET/POST /shared/{collection_id}/links`
+(`q`, `limit`, `offset`; geeft ook je `role`), `PATCH/DELETE /shared/links/{id}` en
+`GET /shared/links/{id}/archives/{kind}`. Met de plugin `links-markeringen`: `GET /markeringen` (zoeken: `q`, `color` = `geel`, `groen`, `blauw` of
 `roze`, `limit`, `offset`; elke markering met `link_name`, `link_url` en `link_has_copy`),
 `GET/POST /markeringen/link/{id}` (`text`, `prefix`, `suffix`, `start`, `color`, `note`),
 `PATCH /markeringen/{id}` (`color`, `note`) en `DELETE /markeringen/{id}`; een link heeft dan

@@ -7,7 +7,7 @@ from fastapi import APIRouter, Query, Response, status
 from starlette.concurrency import run_in_threadpool
 
 from app.api.deps import CurrentPrincipal, DbSession
-from app.models import Link
+from app.models import Link, LinkArchive
 from app.repositories.links import ReadingView
 from app.schemas.links import (
     CollectionIn,
@@ -277,6 +277,13 @@ async def get_archive(
     link_id: UUID, kind: ArchiveKind, p: CurrentPrincipal, db: DbSession, download: bool = False
 ) -> Response:
     link, a = await LinksService(db).archive(p, link_id, kind)
+    return archive_response(link, a, kind, download)
+
+
+def archive_response(link: Link, a: LinkArchive, kind: str, download: bool = False) -> Response:
+    """Een bewaarde kopie of een bewaard bestand naar de browser (ook voor gedeelde collecties, backlog
+    260): het juiste type, nooit iets uitvoerbaars, en een bestandsnaam."""
+    link_id = link.id
     headers = {
         "Cache-Control": "private, max-age=3600",
         "X-Content-Type-Options": "nosniff",

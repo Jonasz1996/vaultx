@@ -225,3 +225,24 @@ describe("amount", () => {
     expect(amount(undefined, "regel")).toBeNull();
   });
 });
+
+describe("describeAudit Links", () => {
+  it("zegt met wie een linkcollectie gedeeld werd (backlog 260)", () => {
+    expect(
+      describeAudit(
+        entry("links.collection.member_add", { collection: "Homelab", kind: "team", member: "Ops", role: "edit" }),
+      ),
+    ).toBe("Linkcollectie delen met mensen: Homelab, team Ops, bewerken");
+    expect(
+      describeAudit(
+        entry("links.collection.member_role", { collection: "Homelab", kind: "user", member: "Bob", role: "view" }),
+      ),
+    ).toBe("Rol in een gedeelde linkcollectie wijzigen: Homelab, gebruiker Bob, bekijken");
+    expect(describeAudit(entry("links.collection.member_remove", { collection: "Homelab", kind: "user", member: "Bob" }))).toBe(
+      "Linkcollectie niet meer delen: Homelab, gebruiker Bob",
+    );
+    expect(describeAudit(entry("links.collection.member_leave", { collection: "Homelab" }))).toBe(
+      "Gedeelde linkcollectie verlaten: Homelab",
+    );
+  });
+});

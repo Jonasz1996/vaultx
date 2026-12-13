@@ -43,6 +43,13 @@ function accessText(v: unknown): string | null {
   return s.startsWith("team:") ? `team ${s.slice(5)}` : s;
 }
 
+/** Backlog 260: met wie een linkcollectie gedeeld is (plugin links-samenwerken). */
+const MEMBER_ROLE: Record<string, string> = { view: "bekijken", edit: "bewerken" };
+function memberText(d: Details): string | null {
+  const name = str(d.member);
+  return name && `${d.kind === "team" ? "team" : "gebruiker"} ${name}`;
+}
+
 /** Backlog 210: Links > Selecteren. */
 const LINKS_BULK: Record<string, string> = {
   move: "Links verplaatsen",
@@ -351,6 +358,13 @@ const ACTIONS: Record<string, Phrase> = {
   },
   "links.collection.create": (d) => sum("Linkcollectie aanmaken", str(d.name)),
   "links.collection.delete": (d) => sum("Linkcollectie verwijderen", str(d.name)),
+  "links.collection.member_add": (d) =>
+    sum("Linkcollectie delen met mensen", str(d.collection), memberText(d), MEMBER_ROLE[str(d.role) ?? ""]),
+  "links.collection.member_role": (d) =>
+    sum("Rol in een gedeelde linkcollectie wijzigen", str(d.collection), memberText(d), MEMBER_ROLE[str(d.role) ?? ""]),
+  "links.collection.member_remove": (d) =>
+    sum("Linkcollectie niet meer delen", str(d.collection), memberText(d)),
+  "links.collection.member_leave": (d) => sum("Gedeelde linkcollectie verlaten", str(d.collection)),
   "links.share.create": (d) =>
     sum(
       "Collectie delen via een geheime link",

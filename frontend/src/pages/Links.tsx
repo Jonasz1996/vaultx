@@ -45,6 +45,7 @@ import {
   type ReadingChange,
 } from "../links/reading";
 import { toggleSelection } from "../links/selection";
+import { SHARED_PREFIX, SharedSide, sharedIdOf, useCollabCollections, useSharing } from "../links/sharedSide";
 import { LinkSnippet } from "../links/snippet";
 
 const LIMIT = 50;
@@ -58,6 +59,8 @@ const FeedManager = lazy(() => import("../links/feeds").then((m) => ({ default: 
 const HighlightSearch = lazy(() => import("../links/highlightSearch").then((m) => ({ default: m.HighlightSearch })));
 const LinkBulkBar = lazy(() => import("../links/bulk").then((m) => ({ default: m.LinkBulkBar })));
 const ShareManager = lazy(() => import("../links/shareManager").then((m) => ({ default: m.ShareManager })));
+const MembersDialog = lazy(() => import("../links/members").then((m) => ({ default: m.MembersDialog })));
+const SharedView = lazy(() => import("../links/members").then((m) => ({ default: m.SharedView })));
 const COLORS = ["#0ea5e9", "#22c55e", "#eab308", "#f97316", "#ef4444", "#a855f7", "#64748b"];
 
 const archiveLabels: Record<LinkArchiveKind, string> = {
@@ -174,6 +177,12 @@ export function LinksPage() {
   const readCounts = useReadingSummary(readingOn);
   // De link die in het leesvenster vanzelf gelezen werd (je las tot het einde).
   const [autoRead, setAutoRead] = useState<string | null>(null);
+  // Backlog 260: collecties delen met gebruikers en teams (plugin links-samenwerken), ?c=gedeeld:<id>.
+  const collabOn = usePluginOn("links-samenwerken");
+  const sharedId = collabOn ? sharedIdOf(view) : null;
+  const collab = useCollabCollections(collabOn);
+  const people = useSharing(collabOn);
+  const [membersOpen, setMembersOpen] = useState(false);
   const t = useT();
   const [markColor, setMarkColor] = useState<LinkHighlightColor | "">("");
   // De markering die getoond moet worden als de kopie opengaat (vanuit Links > Markeringen).
@@ -215,6 +224,7 @@ export function LinksPage() {
     managingFeeds ||
     managingArchive ||
     sharing ||
+    membersOpen ||
     reading !== null ||
     shot !== null;
   const onKey = useRef<(e: KeyboardEvent) => void>(() => {});
@@ -240,7 +250,7 @@ export function LinksPage() {
     q,
     sort,
     tag,
-    collection_id: view && !SPECIAL_VIEWS.has(view) ? view : undefined,
+    collection_id: view && !SPECIAL_VIEWS.has(view) && !view.startsWith(SHARED_PREFIX) ? view : undefined,
     unsorted: view === "unsorted" ? true : undefined,
     pinned: view === "pinned" ? true : undefined,
     broken: view === "broken" ? true : undefined,
@@ -251,7 +261,7 @@ export function LinksPage() {
     initialPageParam: 0,
     queryFn: ({ pageParam }) => api.get<LinkPage>("/api/v1/links", { ...filters, limit: LIMIT, offset: pageParam }),
     getNextPageParam: (last) => (last.offset + last.items.length < last.total ? last.offset + LIMIT : undefined),
-    enabled: !marking,
+    enabled: !marking && !sharedId,
   });
   const refresh = () => void qc.invalidateQueries({ queryKey: ["links"] });
 
@@ -455,6 +465,9 @@ export function LinksPage() {
             ))}
           </ul>
         )}
+        {collabOn && (
+          <SharedSide items={collab.data ?? []} active={sharedId} onPick={(id) => go(SHARED_PREFIX + id)} />
+        )}
         <div className="side-label row">
           <span>Tags</span>
           {!!tags.data?.length && (
@@ -500,6 +513,20 @@ export function LinksPage() {
         </div>
       </aside>
 
+      {sharedId ? (
+        <section className="links-main" data-focus-box>
+          <Suspense fallback={<Loading />}>
+            <SharedView
+              id={sharedId}
+              all={collab.data ?? []}
+              loading={collab.isLoading}
+              q={q}
+              onPick={(id) => go(SHARED_PREFIX + id)}
+              onLeft={() => go("")}
+            />
+          </Suspense>
+        </section>
+      ) : (
       <section className="links-main" data-focus-box>
         <header className="page-header">
           <div>
@@ -573,6 +600,13 @@ export function LinksPage() {
             {current && shareOn && (
               <button className="btn" onClick={() => setSharing(true)}>
                 Delen
+              </button>
+            )}
+            {current && collabOn && (
+              <button className="btn" onClick={() => setMembersOpen(true)}>
+                {people?.members[current.id]
+                  ? t("links.members.buttonCount", { count: people.members[current.id] })
+                  : t("links.members.button")}
               </button>
             )}
             {!marking && !doubles && (
@@ -832,6 +866,7 @@ export function LinksPage() {
           </>
         )}
       </section>
+      )}
 
       <Modal title={editing === "new" ? "Link toevoegen" : "Link bewerken"} open={editing !== null} onClose={closeEditing}>
         {editing === "new" && filesOn && (
@@ -930,6 +965,18 @@ export function LinksPage() {
         {sharing && (
           <Suspense fallback={<Loading />}>
             <ShareManager collections={tree} defaultCollection={current?.id ?? null} />
+          </Suspense>
+        )}
+      </Modal>
+      <Modal
+        title={t("links.members.title", { name: current?.name ?? "" })}
+        open={membersOpen && !!current}
+        onClose={() => setMembersOpen(false)}
+        wide
+      >
+        {membersOpen && current && (
+          <Suspense fallback={<Loading />}>
+            <MembersDialog collection={current} />
           </Suspense>
         )}
       </Modal>

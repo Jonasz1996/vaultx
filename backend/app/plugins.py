@@ -529,6 +529,18 @@ PLUGINS: tuple[Plugin, ...] = (
         requires=("links",),
     ),
     Plugin(
+        "links-samenwerken",
+        "Collecties delen met mensen in Links",
+        "Een collectie delen met een gebruiker of een team van je organisatie, met Bekijken of Bewerken, "
+        "zoals de leden van een collectie in Linkwarden. Het geldt ook voor de subcollecties. Wie een "
+        "collectie gedeeld kreeg, ziet ze onder Gedeeld met mij in de zijbalk van Links; met Bewerken kan "
+        "die er links toevoegen, wijzigen en verwijderen. Enkel de eigenaar wijzigt of verwijdert de "
+        "collectie en deelt verder. Je leeslijst, vastgezette links en markeringen blijven van jou. Uit = "
+        "wat gedeeld werd, ziet niemand nog (de leden blijven bewaard).",
+        "kennis",
+        requires=("links",),
+    ),
+    Plugin(
         "links-delen",
         "Collecties delen in Links",
         "Een collectie delen via een geheime link, zoals de publieke collecties van Linkwarden: wie de link "
