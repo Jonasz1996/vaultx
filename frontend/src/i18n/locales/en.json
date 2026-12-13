@@ -323,5 +323,31 @@
         "refused": "Refused: {message}"
       }
     }
+  },
+  "notes": {
+    "props": {
+      "title": "Properties",
+      "add": "Add property",
+      "addButton": "Add",
+      "name": "Property name",
+      "type": "Type",
+      "remove": "Remove {name}",
+      "removeItem": "Remove {item}",
+      "addItem": "Add to {name}",
+      "exists": "There is already a property {name}.",
+      "mismatch": "does not match type {type}: change it in the text",
+      "nested": "Edit this property in the text.",
+      "error": "The properties are not valid YAML ({error}): fix them in the text.",
+      "types": {
+        "text": "Text",
+        "multitext": "List",
+        "number": "Number",
+        "checkbox": "Checkbox",
+        "date": "Date",
+        "datetime": "Date & time",
+        "tags": "Tags",
+        "aliases": "Aliases"
+      }
+    }
   }
 }

@@ -76,3 +76,17 @@ describe("de instellingen van de dagnotitie (backlog 229)", () => {
     expect(again.skipped.map((x) => x.reason)).toContain("bijlage bestaat al");
   });
 });
+
+describe("de types van de eigenschappen (backlog 250)", () => {
+  const types = '{"types":{"prijs":"number"}}';
+
+  it("gaan mee in de export en komen mee bij het importeren van een kluis", async () => {
+    const blob = exportZip([note("A")], [{ name: ".obsidian/types.json", data: new TextEncoder().encode(types) }]);
+    const files = unzipSync(new Uint8Array(await blob.arrayBuffer()));
+    expect(Object.keys(files).sort()).toEqual([".obsidian/app.json", ".obsidian/types.json", "A.md"]);
+    const f = new File([types], "types.json");
+    Object.defineProperty(f, "webkitRelativePath", { value: "Kluis/.obsidian/types.json" });
+    const plan = await planImport([f], buildIndex([]));
+    expect(plan.attachments.map((a) => a.name)).toEqual([".obsidian/types.json"]);
+  });
+});

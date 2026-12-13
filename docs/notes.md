@@ -45,7 +45,7 @@ sleutel van je kluis.
 | Backlinks | Rechts: wie naar deze notitie linkt, met de regel errond, en niet-gelinkte vermeldingen met "Link maken" |
 | Hernoemen | Een titel wijzigen past `[[links]]` in andere notities automatisch aan |
 | Tags | `#tag`, geneste tags `#infra/proxmox`, of `tags: [a, b]` in de eigenschappen. Klik op een tag om te zoeken. |
-| Eigenschappen | YAML-frontmatter tussen `---`-regels; `aliases` telt mee voor links |
+| Eigenschappen | YAML-frontmatter tussen `---`-regels, met een veld per eigenschap (zie [Eigenschappen](#eigenschappen)); `aliases` telt mee voor links |
 | Opmaak | GitHub-Markdown (tabellen, ~~doorhalen~~, taken), `==markeren==`, `%%commentaar%%`, callouts `> [!note]`, `> [!warning]-` (dichtgeklapt), voetnoten `[^1]`, wiskunde `$E=mc^2$` en `$$…$$` (KaTeX, als MathML), Mermaid-diagrammen in een ` ```mermaid `-blok, code-kleuren met een kopieerknop. Inline voetnoten `tekst^[uitleg]`. Een enkel regeleinde blijft een regeleinde, zoals in Obsidian. |
 | Taken | `- [ ] taak`; afvinken kan in de leesweergave. Datums, prioriteit en herhaling zoals de Obsidian-plugin Tasks, zie [Taken](#taken). Statussen `[/]` (bezig) en `[-]` (geannuleerd) worden getoond; afvinken kan enkel bij `[ ]` en `[x]`. |
 | Geheim | `\|\|pincode\|\|` blijft wazig tot je erop klikt (handig bij schermdelen) |
@@ -354,6 +354,38 @@ Vandaag, dus ook dagnotities die Obsidian of VaultX Sync maakte krijgen een stip
   einde van de week, Page Up en Page Down een maand terug of verder, Enter opent, Escape annuleert de vraag.
   Een schermlezer leest bij elke dag de datum voluit en of er een dagnotitie is.
 - De week begint op maandag. Of de kalender open staat, onthoudt je browser (zoals de weergave).
+
+## Eigenschappen
+
+Plugin `eigenschappen` (staat aan), zoals *Properties* in Obsidian. Boven de weergave (*Naast elkaar* en
+*Lezen*) staat een veld per eigenschap uit de frontmatter, volgens zijn type:
+
+| Type | Veld | In de frontmatter |
+|---|---|---|
+| Tekst | tekstveld (tekstvak bij tekst over meer regels) | `bron: https://example.com` |
+| Lijst, tags, aliassen | een label per waarde; Enter of een komma voegt toe, × haalt weg (een `#` voor een tag valt weg) | `tags:` met `  - homelab` per regel |
+| Getal | getalveld | `prijs: 79.5` |
+| Vinkje | vinkje | `klaar: true` |
+| Datum, datum en tijd | datumkiezer | `datum: 2026-12-13`, `gepland: 2026-12-14T09:30` |
+
+Het type komt uit **`.obsidian/types.json`**, het bestand waarin Obsidian de types van je kluis bewaart
+(`tags`, `aliases` en `cssclasses` kent Obsidian zelf). Staat een eigenschap er niet in, dan leidt VaultX
+het type af uit de waarde, zoals Obsidian. Past een waarde niet bij haar type (bv. tekst bij een getal) of
+is ze genest (een eigenschap met eigenschappen eronder), dan toont het veld dat en pas je ze aan in de
+tekst.
+
+**Eigenschap toevoegen** vraagt een naam (met de namen uit je andere notities als suggestie) en een type;
+een naam met een type in `types.json` krijgt dat type. Een nieuw getal, een nieuwe datum of datum en tijd
+zonder waarde zet VaultX in `types.json`, want anders zou Obsidian het als tekst lezen (wat er al in staat,
+blijft staan). **×** haalt een eigenschap weg; is het de laatste, dan gaat de hele frontmatter weg.
+
+Elke wijziging herschrijft **enkel de regels van die eigenschap**: de andere eigenschappen, commentaar
+(`#`), de volgorde, Windows-regeleinden en alles onder de frontmatter blijven zoals ze waren. Waarden
+krijgen aanhalingstekens als YAML ze anders als iets anders zou lezen (`"42"`, `"true"`, `"a: b"`). Is de
+frontmatter geen geldige YAML, dan zegt VaultX waar het misloopt en bewerk je ze in de tekst. Bewerken in
+de tekst zelf blijft altijd kunnen; de velden volgen. Zet je in VaultX Sync *Instellingen en plugins
+meesynchroniseren* aan, dan delen Obsidian en VaultX `types.json`; importeren en exporteren nemen het mee.
+Staat de plugin uit, dan toont VaultX de eigenschappen enkel.
 
 ## Obsidian
 

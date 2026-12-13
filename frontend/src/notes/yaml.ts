@@ -260,6 +260,15 @@ class Parser {
   }
 }
 
+/** De sleutel van een regel "sleutel: ..." zonder inspringing (eigenschappen, backlog 250), anders null. */
+export function keyOfLine(line: string): string | null {
+  if (!line || /^\s/.test(line)) return null;
+  const cut = commentAt(line);
+  const text = (cut >= 0 ? line.slice(0, cut) : line).trimEnd();
+  if (!text || text === "-" || text.startsWith("- ")) return null;
+  return splitKey(text)?.key ?? null;
+}
+
 /** Een YAML-document; een leeg document is null. */
 export function parseYaml(src: string): YamlValue {
   const { lines, raw } = toLines(src);

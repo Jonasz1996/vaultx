@@ -837,10 +837,57 @@ def main() -> None:
             embeds.nth(0).locator("a.wikilink").click()
             expect(page.locator(".note-title")).to_have_value("Schets.excalidraw")
 
+            step("Eigenschappen bewerken zoals Properties in Obsidian (backlog 250, plugin eigenschappen)")
+            page.get_by_role("button", name="+ Nieuw").click()
+            title = page.locator(".note-title")
+            expect(title).to_be_focused()
+            title.fill("Server Pi")
+            title.press("Enter")
+            page.get_by_role("button", name="Naast elkaar").click()
+            editor = page.locator("textarea.editor")
+            tail = "# Raspberry Pi\n\nDraait Pi-hole.\n"
+            editor.fill(
+                "---\n# beheer\ntags:\n  - homelab\naangekocht: 2026-03-01\nactief: true\nlocatie: kelder\n---\n" + tail
+            )
+            saved(page)
+            props = page.get_by_role("region", name="Eigenschappen")
+            expect(props.locator("[data-prop]")).to_have_count(4)
+            expect(props.locator("[data-prop=aangekocht] .prop-type")).to_have_text("Datum")
+            props.get_by_label("Toevoegen aan tags").fill("#pi")
+            props.get_by_label("Toevoegen aan tags").press("Enter")
+            props.get_by_role("checkbox", name="actief").uncheck()
+            props.get_by_role("textbox", name="locatie").fill("zolder")
+            props.locator("[data-prop=aangekocht] input").fill("2026-04-02")
+            # Een getal toevoegen: een leeg getal leest Obsidian als tekst, dus komt het in .obsidian/types.json.
+            props.get_by_role("button", name="Eigenschap toevoegen").click()
+            props.get_by_label("Naam van de eigenschap").fill("prijs")
+            props.get_by_label("Type", exact=True).select_option("number")
+            props.get_by_role("button", name="Toevoegen", exact=True).click()
+            prijs = props.get_by_role("spinbutton", name="prijs")
+            expect(prijs).to_be_focused()
+            a11y_check(page, "notities (eigenschappen)")
+            shot(page, "17-eigenschappen")
+            props.get_by_role("button", name="locatie weghalen").click()
+            expect(props.get_by_role("button", name="prijs weghalen")).to_be_focused()
+            # Leeg blijft prijs een getal: het type staat nu in types.json (zonder: tekst).
+            expect(props.locator("[data-prop=prijs] .prop-type")).to_have_text("Getal")
+            prijs.fill("79.5")
+            saved(page)
+            # Enkel de regels van die eigenschappen veranderden; commentaar en tekst eronder blijven.
+            assert editor.input_value() == (
+                "---\n# beheer\ntags:\n  - homelab\n  - pi\naangekocht: 2026-04-02\nactief: false\nprijs: 79.5\n---\n"
+                + tail
+            ), editor.input_value()
+            # In de tekst gewijzigd: de velden volgen.
+            editor.fill(editor.input_value().replace("prijs: 79.5", "prijs: 80"))
+            expect(prijs).to_have_value("80")
+            saved(page)
+
             step("Server ziet enkel versleutelde tekst")
             notes = page.request.get(f"{ui}/api/v1/me/notes").json()
-            # 10 notities + het sjabloon "Dag", de dagnotitie van vandaag (backlog 229) en die uit de kalender (239)
-            assert len(notes) == 13 and all(n["content"].startswith("2.") for n in notes), notes
+            # 10 notities + het sjabloon "Dag", de dagnotitie van vandaag (backlog 229), die uit de kalender (239)
+            # en Server Pi (250)
+            assert len(notes) == 14 and all(n["content"].startswith("2.") for n in notes), notes
             dsn = DB.replace("postgresql+psycopg://", "postgresql://")
             with psycopg.connect(dsn) as conn:
                 rows = conn.execute(
@@ -849,7 +896,7 @@ def main() -> None:
             assert rows
             plains = (
                 "Proxmox", "Grafana", "geheim-wifi", "Welkom", "infra", "Certificaten", "Sprintbord", "Thuisnetwerk",
-                "Gisteren was", "Journaal",
+                "Gisteren was", "Journaal", "Raspberry", "zolder",
             )
             for (content,) in rows:
                 for plain in (*plains, "kanban", "excalidraw"):
@@ -857,11 +904,12 @@ def main() -> None:
             print(f"    {len(rows)} versleutelde blobs in de database, geen klare tekst")
             with psycopg.connect(dsn) as conn:
                 files = conn.execute("SELECT name, data FROM vault_note_files").fetchall()
-            assert len(files) == 6, files  # 5 bijlagen + .obsidian/daily-notes.json (backlog 229)
+            # 5 bijlagen + .obsidian/daily-notes.json (backlog 229) + .obsidian/types.json (backlog 250)
+            assert len(files) == 7, files
             for name, data in files:
                 assert name.startswith("2.") and "png" not in name and "router" not in name, name
                 assert data[0] == 2 and b"PNG" not in data[:64] and b"geheim-router" not in data
-                assert b"Journaal" not in data and b"YYYY" not in data, name
+                assert b"Journaal" not in data and b"YYYY" not in data and b"prijs" not in data, name
             print(f"    {len(files)} bijlagen in de database, namen en inhoud versleuteld")
 
             step("Vergrendelen en opnieuw ontgrendelen")
@@ -870,7 +918,8 @@ def main() -> None:
             page.locator("input[type=password]").fill(PASSWORD)
             page.get_by_role("button", name="Ontgrendelen").click()
             # + "Dag", de dagnotitie en haar mappen Journaal, jaar en maand (backlog 229) + de dag uit de kalender (239)
-            expect(page.locator(".tree .tree-item")).to_have_count(17, timeout=30_000)
+            # + "Server Pi" uit de stap met eigenschappen (250)
+            expect(page.locator(".tree .tree-item")).to_have_count(18, timeout=30_000)
             open_note(page, "Infra-overzicht")
             expect(page.locator(".canvas-node")).to_have_count(2)
             expect(page.locator(".canvas-edge")).to_have_count(1)

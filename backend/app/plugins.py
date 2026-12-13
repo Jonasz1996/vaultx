@@ -383,6 +383,16 @@ PLUGINS: tuple[Plugin, ...] = (
         requires=("notities",),
     ),
     Plugin(
+        "eigenschappen",
+        "Eigenschappen bewerken",
+        "Zoals Properties in Obsidian: boven een notitie een veld per eigenschap uit de frontmatter volgens "
+        "het type (tekst, lijst, getal, vinkje, datum, datum en tijd, tags, aliassen), met de types uit "
+        ".obsidian/types.json. Toevoegen en weghalen herschrijven enkel de regels van die eigenschap. "
+        "Uit = de eigenschappen enkel tonen.",
+        "kennis",
+        requires=("notities",),
+    ),
+    Plugin(
         "dagnotitie",
         "Dagnotitie",
         "Zoals Daily notes in Obsidian: Vandaag in Notities opent de notitie van vandaag of maakt ze met een "

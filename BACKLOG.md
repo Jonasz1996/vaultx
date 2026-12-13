@@ -38,7 +38,7 @@ wijziging in een pagina die nog niet vertaald is, volgt de stijl van die pagina 
      *Samenvoegen*: tags, markeringen en archieven gaan naar de link die je houdt.
 249. [x] (#393) **Installeren als app, en delen naar Links vanaf je telefoon** (PWA): een manifest zodat de browser VaultX als
      app installeert, en *Delen > VaultX* op Android opent *Link toevoegen* met adres en titel al ingevuld.
-250. [ ] **Notities: eigenschappen bewerken zoals in Obsidian** (Properties): boven de notitie een veld per eigenschap
+250. [x] (#394) **Notities: eigenschappen bewerken zoals in Obsidian** (Properties): boven de notitie een veld per eigenschap
      volgens het type (tekst, lijst, getal, vinkje, datum, datum en tijd), met de types uit `.obsidian/types.json` zoals
      Obsidian; toevoegen en weghalen. Enkel de regels van de frontmatter veranderen.
 251. [ ] **Beschermen: meerdere hosts tegelijk** (docs/npm.md *Nog niet*): hosts aanvinken en ze in één keer met

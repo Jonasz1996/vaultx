@@ -323,5 +323,31 @@
         "refused": "Geweigerd: {message}"
       }
     }
+  },
+  "notes": {
+    "props": {
+      "title": "Eigenschappen",
+      "add": "Eigenschap toevoegen",
+      "addButton": "Toevoegen",
+      "name": "Naam van de eigenschap",
+      "type": "Type",
+      "remove": "{name} weghalen",
+      "removeItem": "{item} weghalen",
+      "addItem": "Toevoegen aan {name}",
+      "exists": "Er is al een eigenschap {name}.",
+      "mismatch": "past niet bij het type {type}: pas het aan in de tekst",
+      "nested": "Bewerk deze eigenschap in de tekst.",
+      "error": "De eigenschappen zijn geen geldige YAML ({error}): verbeter ze in de tekst.",
+      "types": {
+        "text": "Tekst",
+        "multitext": "Lijst",
+        "number": "Getal",
+        "checkbox": "Vinkje",
+        "date": "Datum",
+        "datetime": "Datum en tijd",
+        "tags": "Tags",
+        "aliases": "Aliassen"
+      }
+    }
   }
 }
