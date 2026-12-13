@@ -194,6 +194,17 @@ OK      npm NPM       http://192.168.10.x:81 aangemeld (NPM 2.16.0)
   of chrony). Wijken alle nodes evenveel af, dan loopt de klok van de databaseserver zelf fout. Het
   dashboard toont dezelfde waarschuwing aan beheerders; via ntfy meldt ClusterForge het (infra), niet
   VaultX. **INFO**: nog geen meting. Nooit een fout.
+- **passkeys** (backlog 271): werken beveiligingssleutels en passkeys (WebAuthn) op het adres van VaultX?
+  Ze hangen aan een domeinnaam, de *rp-id*: `VAULTX_WEBAUTHN_RP_ID` of anders de host van
+  `VAULTX_PUBLIC_URL`. **OK**: aan welke naam ze hangen, op welke adressen ze werken en hoeveel er zijn
+  (voor het VaultX-login, voor de kluis, om de kluis te ontgrendelen). Verander je die naam, dan moet
+  iedereen ze opnieuw registreren. **LET OP** met wat je doet: `VAULTX_PUBLIC_URL` is geen https
+  (browsers geven sleutels enkel over https of op localhost), de rp-id past niet bij het adres (laat
+  `VAULTX_WEBAUTHN_RP_ID` leeg, of zet er de host of een hoger domein van in), de rp-id heeft geen punt
+  (browsers weigeren zo'n naam), of er zijn sleutels terwijl VaultX enkel een IP-adres heeft.
+  **INFO**: VaultX heeft enkel een IP-adres (dan loopt de tweede stap via de authenticator-app of de
+  herstelcode), en per extra adres uit `VAULTX_EXTRA_ORIGINS` waar ze niet werken: een IP-adres zoals
+  het LAN-adres van het VIP, een ander domein of geen https. Nooit een fout.
 - **live-sync LET OP**: een WebSocket-handshake via `VAULTX_PUBLIC_URL` naar `/notifications/hub`
   komt niet aan bij VaultX, bv. `een 404 in plaats van de hub`. Dan krijgen de Bitwarden-apps geen
   live sync en staat in de log van VaultX `GET /notifications/hub 404`: een proxy onderweg liet de
@@ -233,7 +244,7 @@ komen nooit in de uitvoer.
 **Eén controle draaien** (voor een timer, een monitor of ClusterForge): `doctor --only media-sync`,
 of meerdere met komma's of een herhaalde `--only` (`--only npm,authentik`). Namen: `database`,
 `migraties`, `databasegrootte`, `instellingen`, `pakketten`, `geheime-sleutel`, `authentik`, `authentik-provider`, `ldap`, `outposts`, `npm` (alle koppelingen), `live-sync`, `proxy`, `api-sleutels`,
-`audit`, `plugins`, `media-sync`, `ntfy`, `push`, `bitwarden`, `bitwarden-sso`, `nodes`, `klok`; dezelfde als `x-vaultx-checks` in het contract. De exitcode telt dan enkel die
+`audit`, `plugins`, `media-sync`, `ntfy`, `push`, `bitwarden`, `bitwarden-sso`, `nodes`, `klok`, `passkeys`; dezelfde als `x-vaultx-checks` in het contract. De exitcode telt dan enkel die
 controles, behalve een onbereikbare database (die staat er altijd bij). Een onbekende naam geeft
 exitcode 2. Via de API: `GET /api/v1/health/details?only=media-sync` (onbekend: 422).
 
