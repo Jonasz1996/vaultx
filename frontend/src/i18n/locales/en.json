@@ -4,7 +4,11 @@
     "busy": "Working…",
     "copy": "Copy",
     "copied": "Copied",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "loading": "Loading…",
+    "close": "Close",
+    "managedByGroup": "Managed via an Authentik group",
+    "manual": "Manual"
   },
   "shell": {
     "mainMenu": "Main menu",
@@ -127,6 +131,113 @@
       "text": "If you want to keep receiving patches, new features and new projects, consider buying me a coffee.",
       "link": "Buy me a coffee"
     }
+  },
+  "login": {
+    "error": {
+      "invalid_state": "The login expired or is invalid. Please try again.",
+      "idp_error": "Authentik refused the login.",
+      "idp_unreachable": "Authentik cannot be reached right now.",
+      "token_invalid": "The answer from Authentik could not be verified.",
+      "account_disabled": "Your account is disabled in VaultX. Contact an administrator.",
+      "authentik_not_here": "Logging in with Authentik is not possible on this address. Log in with your VaultX password.",
+      "link_no_session": "Linking only works when you are logged in with your VaultX account first.",
+      "bitwarden_sso_off": "Logging in to the Bitwarden apps via Authentik is off. An administrator can switch it on under Settings > Plugins (Bitwarden apps via Authentik). Logging in with e-mail and master password always works.",
+      "bitwarden_sso_request": "This sign-in request from a Bitwarden app is not valid (unknown app or return address). Start signing in again from the app.",
+      "identity_in_use": "That Authentik account already belongs to another VaultX account with content. An administrator can unlink it there.",
+      "authentik_not_configured": "Logging in with Authentik is not set up. Log in with your VaultX password.",
+      "other": "Login failed ({error})."
+    },
+    "help": {
+      "intro": "Forgot your password, or lost your security key?",
+      "login": "Your username or e-mail address",
+      "request": "Request a recovery code",
+      "back": "Back to login",
+      "noted": "Your request is noted. If an account belongs to these details, your system administrator can restore it with the code below.",
+      "giveCode": "Give this recovery code to your system administrator:",
+      "copyCode": "Copy code",
+      "command": "With it, the administrator runs this command on the VaultX server (as root). The code works once and is valid until {until}.",
+      "copyCommand": "Copy command",
+      "temporary": "You then get a temporary password to restore access to your account. It works for one hour. When you first log in you choose a new password right away; then set up two-step verification (security key, authenticator app) again.",
+      "vault": "Your vault stays encrypted with your master password; nobody can reset that for you. Do you log in via Authentik? Then Authentik handles your password and MFA."
+    },
+    "redirecting": "Signing in via Authentik…",
+    "loading": "Loading…",
+    "loginMyself": "Log in myself instead",
+    "intro": {
+      "both": "Log in with your VaultX account or with Authentik.",
+      "password": "Log in with your VaultX account.",
+      "ldap": "Log in with your Authentik account.",
+      "authentik": "Administration. You log in with your Authentik account."
+    },
+    "loggedOut": "You are logged out.",
+    "emergency": "Emergency access: VaultX does not send you to Authentik automatically here.",
+    "lanOnly": "From outside you log in via Authentik. Logging in with your VaultX password only works on your home network.",
+    "notHere": "You cannot log in on this address. Use the normal address of VaultX, or the LAN address at home.",
+    "change": {
+      "intro": "You are logging in with a temporary password. Choose your own new password now.",
+      "new": "New password",
+      "again": "Again",
+      "submit": "Set password and log in",
+      "mismatch": "The passwords are not the same"
+    },
+    "otp": "Code from your authenticator app",
+    "key": {
+      "touch": "Insert and touch your security key, or use your passkey. Your browser will ask for it.",
+      "notHere": "Your security key only works on the domain name of VaultX, not on this address. Log in there, or use your recovery code (it switches off the second step for your login). Also link an authenticator app on your account page: that works on every address.",
+      "use": "Use security key",
+      "mine": "With my key"
+    },
+    "recovery": "Recovery code",
+    "submit": "Log in",
+    "recoverySubmit": "Log in with recovery code",
+    "otpFromApp": "Code from the app",
+    "recoveryUse": "Use recovery code",
+    "back": "Back",
+    "withAuthentik": "Log in with Authentik",
+    "withoutAuthentik": "Log in without Authentik",
+    "orWithout": "or without Authentik",
+    "mfaOutside": "From outside, VaultX always asks for a second step after your password (authenticator app or security key).",
+    "how": "Log in with",
+    "vaultxAccount": "VaultX account",
+    "usernameAuthentik": "Username in Authentik",
+    "username": "Username or e-mail",
+    "password": "Password",
+    "otpOptional": "only if you use MFA in Authentik",
+    "forgot": "Forgot your password or cannot log in?",
+    "or": "or",
+    "viaAuthentikAt": "Log in via Authentik (on {host})",
+    "authentikElsewhere": "Authentik does not work on this address. The button opens the login page on the public name of VaultX."
+  },
+  "dashboard": {
+    "welcome": "Welcome, {name}",
+    "users": "Users",
+    "active": {
+      "one": "{count} active",
+      "other": "{count} active"
+    },
+    "admins": "Administrators",
+    "organizations": "Organizations",
+    "teams": "Teams",
+    "sessions": "Active sessions",
+    "logins24": "Logins (24h)",
+    "denied24": "Denied (24h)",
+    "apps": "Applications",
+    "viaAuthentik": {
+      "one": "{count} via Authentik",
+      "other": "{count} via Authentik"
+    },
+    "myOrganizations": "My organizations",
+    "myTeams": "My teams",
+    "since": "(since {date})",
+    "view": "View",
+    "attention": "Catalog: needs attention ({count})",
+    "openCatalog": "Open catalog",
+    "allGood": "All applications are set up and without warnings.",
+    "memberships": "My memberships",
+    "noMemberships": "You are not a member of an organization yet.",
+    "recent": "Recent events",
+    "viewAll": "View all",
+    "noEvents": "No events yet."
   },
   "links": {
     "highlightMatch": {

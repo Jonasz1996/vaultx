@@ -1,0 +1,54 @@
+name: Bug report
+description: Something does not work as described
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! **Security problems:** do not use this form, see SECURITY.md (Security tab > Report a vulnerability).
+        Never paste passwords, tokens, vault exports or real hostnames.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Admin > About & updates shows the version and commit.
+      placeholder: v0.8.0 (abc1234)
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: Installation
+      options:
+        - Docker compose (install script)
+        - Docker compose (manual)
+        - Debian/LXC (update.sh, self-update)
+        - ClusterForge
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Go to ...
+        2. Click ...
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or doctor output
+      description: "`python -m app.cli doctor` or the backend log, with secrets and hostnames removed."
+      render: text
+  - type: input
+    id: client
+    attributes:
+      label: Client
+      description: Browser, Bitwarden app or extension and version, if relevant.

@@ -162,6 +162,8 @@ async def login(
     linking = link in ("1", "true")
     only = silent == "only" and not linking
     silent = only or (silent in ("1", "true") and settings.oidc_silent_login and not linking)
+    if not settings.oidc_configured:
+        return _error_redirect("authentik_not_configured", next)
     origin = _authentik_origin(request, settings)
     if origin is None:
         # Authentik stuurt enkel terug naar een geregistreerde redirect-URI. Niet stilletjes naar
@@ -583,7 +585,7 @@ async def _lan_only(
 @router.get("/methods", summary="Welke loginmethodes de loginpagina toont")
 async def methods(request: Request, db: DbSession, settings: SettingsDep) -> dict:
     # Geen verbinding met Authentik nodig: de loginpagina laadt ook als Authentik of NPM plat ligt.
-    authentik = _authentik_origin(request, settings) is not None
+    authentik = settings.oidc_configured and _authentik_origin(request, settings) is not None
     outside = from_outside(request, settings)
     external = is_external(request, settings)
     password = settings.local_login_enabled and not outside
@@ -611,7 +613,9 @@ async def methods(request: Request, db: DbSession, settings: SettingsDep) -> dic
         "mfa_outside": password and external and settings.external_login_require_mfa,
         # Op een adres waar Authentik niet kan (bv. het LAN-IP): een knop naar de loginpagina op
         # de publieke naam. Enkel een link die je zelf aanklikt, nooit automatisch doorsturen.
-        "authentik_url": None if authentik else _authentik_elsewhere(settings),
+        "authentik_url": None
+        if authentik or not settings.oidc_configured
+        else _authentik_elsewhere(settings),
         # Vroeger (#69) stuurde plain http op een IP-adres door naar de domeinnaam. Nooit meer:
         # VaultX moet standalone werken op elk adres. Het veld blijft voor oudere webapps.
         "redirect_to": None,

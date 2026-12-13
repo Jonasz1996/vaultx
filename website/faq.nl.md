@@ -1,0 +1,27 @@
+# Veelgestelde vragen
+
+**Heb ik Authentik nodig?**
+Nee. Authentik is een toevoeging: lokaal inloggen (e-mail, master password, tweede factor) werkt
+altijd, ook als Authentik plat ligt.
+
+**Welke apps werken?**
+De officiële Bitwarden-browserextensies, desktop- en gsm-apps en de Bitwarden CLI. Wijs ze naar je
+VaultX-adres (*self-hosted*).
+
+**Kan de server mijn wachtwoorden lezen?**
+Nee. Kluisitems worden in de app versleuteld en ontsleuteld met een sleutel uit je master password.
+Zie `docs/wat-ziet-de-server.md` voor wat de server precies bewaart.
+
+**Belt VaultX naar huis?**
+Geen telemetrie. Zie [Privacy](privacy.md).
+
+**Ik ben mijn master password kwijt.**
+Zonder kan niemand je kluis ontsleutelen, ook de beheerder niet. Noodtoegang (een vertrouwd
+contact) en de noodkit helpen je daarop voorbereiden.
+
+**Hoe voeg ik een taal toe?**
+Eén bestand `frontend/src/i18n/locales/<code>.json` toevoegen (kopie van `en.json`). Zie
+`CONTRIBUTING.md`.
+
+**Is dit Bitwarden?**
+Nee, een onafhankelijke, compatibele server. Bitwarden is een merk van Bitwarden Inc.

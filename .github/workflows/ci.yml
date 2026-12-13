@@ -714,7 +714,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - run: shellcheck deploy/debian/*.sh .github/scripts/check-internal-hosts.sh
+      - run: shellcheck deploy/debian/*.sh deploy/install.sh .github/scripts/check-internal-hosts.sh
       - name: Geen interne hostnamen of IP-adressen (publieke release)
         env:
           VAULTX_INTERNAL_PATTERNS: ${{ vars.INTERNAL_HOST_PATTERNS }}

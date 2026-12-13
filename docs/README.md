@@ -28,6 +28,7 @@ Nieuw? Begin met [aan-de-slag.md](aan-de-slag.md). Wat elke versie bracht: [../C
 | [integraties.md](integraties.md) | Authentik-API, ntfy en HIBP instellen in VaultX zelf (zonder env-bestand) |
 | [over-updates.md](over-updates.md) | Beheer > Over & updates: versie, releases, ClusterForge-stappen, zelfupdate met back-up, healthcheck en rollback |
 | [i18n.md](i18n.md) | Talen: vertaalbestanden, taal per gebruiker, standaardtaal per installatie, een taal toevoegen |
+| [releasing.md](releasing.md) | Een release maken: semver-tag, GHCR-images, release-notes, installscript, documentatiesite |
 | [ntfy.md](ntfy.md) | Meldingen naar je gsm via ntfy: wat VaultX meldt en wat ClusterForge, probleem-ID, prioriteitentabel, Opgelost |
 | [verloopoverzicht.md](verloopoverzicht.md) | Alles wat verloopt (certificaten, tokens, API-sleutels, kluisitems) en herinneringen via ntfy |
 | [accounts.md](accounts.md) | Gewone accounts met een VaultX-wachtwoord, accountherstel |

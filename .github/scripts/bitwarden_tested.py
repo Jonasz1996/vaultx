@@ -35,6 +35,7 @@ BAD = frozenset({"2026.4.0"})
 _V = r"(20\d\d\.\d{1,2}\.\d{1,3})"
 DOCS = {
     "README.md": re.compile(r"(Bitwarden CLI )" + _V),
+    "README.nl.md": re.compile(r"(Bitwarden CLI )" + _V),
     "docs/bitwarden.md": re.compile(r"(CI, nu |Getest met: \*\*Bitwarden CLI )" + _V),
     "e2e/README.md": re.compile(r"(CI draait dit met CLI |@bitwarden/cli@)" + _V),
 }
