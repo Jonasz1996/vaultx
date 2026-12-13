@@ -1,6 +1,19 @@
 import { describe, expect, it } from "vitest";
 import type { ItemView } from "./items";
-import { analyze, checkPwned, knownLeaks, leakLabel, leakReport, problemsOf, pwnedCount, sha1Hex, strength } from "./health";
+import {
+  analyze,
+  checkPwned,
+  httpsVersion,
+  isLocalHost,
+  knownLeaks,
+  leakLabel,
+  leakReport,
+  problemsOf,
+  pwnedCount,
+  sha1Hex,
+  strength,
+  unsecuredSites,
+} from "./health";
 
 const item = (id: string, password: string, extra: Partial<ItemView> = {}) =>
   ({ id, type: 1, deletedDate: null, login: { password }, ...extra }) as unknown as ItemView;
@@ -76,5 +89,51 @@ describe("wachtwoordgezondheid", () => {
     // Kluis dicht: enkel wat de server onthield (gelekt).
     expect(problemsOf("a", null, new Map([["a", 0]]))).toEqual(["gelekt"]);
     expect(problemsOf("b", null, null)).toEqual([]);
+  });
+});
+
+describe("onveilige websites (backlog 238)", () => {
+  const login = (id: string, uris: string[], extra: Partial<ItemView> = {}) =>
+    ({
+      id,
+      type: 1,
+      deletedDate: null,
+      login: { password: "x", uris: uris.map((uri) => ({ uri, match: null })) },
+      ...extra,
+    }) as unknown as ItemView;
+
+  it("vindt logins met een adres op http://, het eerste per item", () => {
+    const found = unsecuredSites([
+      login("router", ["https://router.example.com", "http://192.168.1.1/login"]),
+      login("forum", ["HTTP://forum.example.org:8080/aanmelden", "http://forum.example.org/"]),
+      login("veilig", ["https://bank.example.com", "androidapp://com.example"]),
+      login("weg", ["http://oud.example.com"], { deletedDate: "2026-01-01" }),
+      login("kaart", ["http://kaart.example.com"], { type: 3 } as Partial<ItemView>),
+      login("leeg", ["http://", "   "]),
+    ]);
+    expect([...found.keys()]).toEqual(["router", "forum"]);
+    expect(found.get("router")).toEqual({
+      uri: "http://192.168.1.1/login",
+      host: "192.168.1.1",
+      local: true,
+      https: "https://192.168.1.1/login",
+    });
+    expect(found.get("forum")).toMatchObject({ host: "forum.example.org:8080", local: false });
+    expect(found.get("forum")!.https).toBe("https://forum.example.org:8080/aanmelden");
+  });
+
+  it("maakt een https-adres zonder :80", () => {
+    expect(httpsVersion("http://nas.example.com:80/x?y=1")).toBe("https://nas.example.com/x?y=1");
+    expect(httpsVersion("https://al.example.com")).toBeNull();
+    expect(httpsVersion("ftp://example.com")).toBeNull();
+    expect(httpsVersion("javascript:alert(1)")).toBeNull();
+  });
+
+  it("herkent adressen op je eigen netwerk", () => {
+    for (const h of ["192.168.10.1", "10.0.0.5", "172.16.3.4", "172.31.255.1", "127.0.0.1", "169.254.1.1", "100.64.0.1",
+      "localhost", "nas", "router.lan", "printer.local", "pve.home.arpa", "db.internal", "[::1]", "fd12:3456::1", "fe80::1"])
+      expect(isLocalHost(h), h).toBe(true);
+    for (const h of ["example.com", "8.8.8.8", "172.32.0.1", "192.169.0.1", "100.128.0.1", "2001:db8::1", "lan.example.com"])
+      expect(isLocalHost(h), h).toBe(false);
   });
 });

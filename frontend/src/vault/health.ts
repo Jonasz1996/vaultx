@@ -186,3 +186,77 @@ export function problemsOf(id: string, health: HealthReport | null, leaks: Map<s
   if (health?.reused.has(id)) out.push("hergebruikt");
   return out;
 }
+
+// --- Onveilige websites (backlog 238) ---------------------------------------------------------
+
+/** Een host op je eigen netwerk: privé- of lokaal IP-adres, localhost, een naam zonder punt of op .lan, .local, ... */
+export function isLocalHost(hostname: string): boolean {
+  const h = hostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
+  if (!h) return false;
+  if (h === "localhost" || (!h.includes(".") && !h.includes(":"))) return true;
+  if (/\.(lan|local|localdomain|home|home\.arpa|internal|intranet|localhost)$/.test(h)) return true;
+  const v4 = h.match(/^(\d{1,3})\.(\d{1,3})\.\d{1,3}\.\d{1,3}$/);
+  if (v4) {
+    const [a, b] = [Number(v4[1]), Number(v4[2])];
+    return (
+      a === 10 ||
+      a === 127 ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168) ||
+      (a === 169 && b === 254) ||
+      (a === 100 && b >= 64 && b <= 127) // CGNAT, bv. Tailscale
+    );
+  }
+  return h === "::1" || /^f[cd][0-9a-f]{0,2}:/.test(h) || /^fe[89ab][0-9a-f]?:/.test(h);
+}
+
+export interface Unsecured {
+  /** Het eerste adres van het item op http://, zoals bewaard. */
+  uri: string;
+  /** Host met poort, zoals in de lijst. */
+  host: string;
+  /** Op je eigen netwerk (LAN). */
+  local: boolean;
+  /** Hetzelfde adres met https:// (zonder :80), om te proberen. */
+  https: string;
+}
+
+/** Het adres met https:// in plaats van http://, of null als het geen http-adres is. */
+export function httpsVersion(uri: string): string | null {
+  if (!/^http:\/\//i.test(uri.trim())) return null;
+  try {
+    const u = new URL(uri.trim());
+    u.protocol = "https:";
+    if (u.port === "80") u.port = "";
+    return u.toString();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Logins met een adres op http://, zoals *Unsecured websites* van Bitwarden: wie daar aanmeldt, stuurt
+ * het wachtwoord leesbaar over het netwerk. item-id -> het eerste zulke adres. Alles in de browser;
+ * items in de prullenbak tellen niet.
+ */
+export function unsecuredSites(items: ItemView[]): Map<string, Unsecured> {
+  const out = new Map<string, Unsecured>();
+  for (const i of items) {
+    if (i.deletedDate || i.type !== 1) continue;
+    for (const u of i.login?.uris ?? []) {
+      const uri = (u.uri ?? "").trim();
+      const https = httpsVersion(uri);
+      if (!https) continue;
+      let url: URL;
+      try {
+        url = new URL(uri);
+      } catch {
+        continue;
+      }
+      if (!url.hostname) continue;
+      out.set(i.id, { uri, host: url.host, local: isLocalHost(url.hostname), https });
+      break;
+    }
+  }
+  return out;
+}
