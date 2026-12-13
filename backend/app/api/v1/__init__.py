@@ -29,6 +29,7 @@ from app.api.v1 import (
     ldap,
     link_archive,
     link_check,
+    link_duplicates,
     link_feeds,
     link_highlights,
     link_shares,
@@ -92,6 +93,7 @@ api_router.include_router(link_shares.public_router, dependencies=[Depends(_plug
 api_router.include_router(
     link_highlights.router, dependencies=[Depends(_plugins.require("links-markeringen"))]
 )
+api_router.include_router(link_duplicates.router, dependencies=[Depends(_plugins.require("links-dubbels"))])
 api_router.include_router(links.router, dependencies=[Depends(_plugins.require("links"))])
 api_router.include_router(users.router)
 api_router.include_router(organizations.router)

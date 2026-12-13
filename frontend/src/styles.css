@@ -778,6 +778,16 @@ details.callout summary { color: inherit; }
 .link-hl-match { margin: 0; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; border-left-width: 3px; border-left-style: solid; padding-left: 6px; }
 .link-hl-match mark { color: #1b1f27; border-radius: 2px; padding: 0 1px; }
 .link-hl-match-label { font-weight: 600; }
+/* Backlog 248: Links > Dubbels (plugin links-dubbels). */
+.link-dupes-head, .link-dupe-head { justify-content: space-between; }
+.link-dupes-head { margin-bottom: 8px; }
+.link-dupe { padding: 12px 14px; margin-bottom: 10px; }
+.link-dupe-key { overflow-wrap: anywhere; color: var(--muted); }
+.link-dupe-links { border: 0; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; min-width: 0; }
+.link-dupe-link { display: flex; gap: 10px; align-items: flex-start; padding: 8px; border: 1px solid var(--border); border-radius: 8px; cursor: pointer; }
+.link-dupe-link.keep { border-color: var(--primary); }
+.link-dupe-link input { margin-top: 3px; }
+.link-dupe-body { display: grid; gap: 2px; min-width: 0; flex: 1; }
 .link-hl-match-open { color: inherit; font: inherit; text-align: left; }
 .link-actions { display: flex; align-items: center; gap: 2px; }
 .link-actions .btn-icon { font-size: 18px; padding: 2px 6px; }

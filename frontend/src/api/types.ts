@@ -1048,6 +1048,30 @@ export interface LinkPage {
   offset: number;
 }
 
+/** Backlog 248 (plugin links-dubbels): links die op hetzelfde adres uitkomen; `keep` = het voorstel. */
+export interface LinkDuplicateGroup {
+  key: string;
+  keep: string;
+  links: LinkItem[];
+}
+
+export interface LinkDuplicates {
+  groups: LinkDuplicateGroup[];
+  total_groups: number;
+  total_links: number;
+  truncated: boolean;
+}
+
+export interface LinkMergeResult {
+  kept: LinkItem | null;
+  groups: number;
+  removed: number;
+  tags_added: number;
+  highlights_moved: number;
+  archives_moved: number;
+  remaining: number;
+}
+
 /** GET /api/v1/links/quick: wat de snelkiezer (Ctrl+O) van een link nodig heeft (backlog 170). */
 export interface QuickLink {
   id: string;

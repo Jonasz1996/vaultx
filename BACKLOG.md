@@ -33,7 +33,7 @@ wijziging in een pagina die nog niet vertaald is, volgt de stijl van die pagina 
 247. [x] (#388) **Beschermen: de toegang van een beschermde host wijzigen** (docs/npm.md *Nog niet*): van alle
      Authentik-gebruikers naar een team of organisatie en terug, zonder de bescherming weg te halen. VaultX vervangt
      enkel zijn eigen groepsbindingen op de Authentik-applicatie, controleert daarna en draait terug als het mislukt.
-248. [ ] **Links: dubbele links vinden** (opruimen na imports): een weergave *Dubbels* met links die op hetzelfde adres
+248. [x] (#390) **Links: dubbele links vinden** (opruimen na imports): een weergave *Dubbels* met links die op hetzelfde adres
      uitkomen (zonder `utm_`-parameters, `www.` of `/` op het einde), per groep met collectie en datum, en
      *Samenvoegen*: tags, markeringen en archieven gaan naar de link die je houdt.
 249. [ ] **Installeren als app, en delen naar Links vanaf je telefoon** (PWA): een manifest zodat de browser VaultX als

@@ -231,6 +231,39 @@ webinterface). Aanmaken en intrekken staan in de auditlog (`links.share.create`,
 `links.share.revoke`) met de naam van de collectie, nooit de link. Hoogstens 100 deellinks per
 gebruiker (ook verlopen).
 
+## Dubbele links opruimen (plugin `links-dubbels`)
+
+Na een paar imports (Linkwarden, de bladwijzers van twee browsers) staat dezelfde pagina vaak meer dan
+eens in Links. **Dubbels** in de zijbalk toont de links die op hetzelfde adres uitkomen, per groep met
+de collectie, de datum, de tags, de kopieën en de markeringen van elke link. De plugin staat **standaard
+aan** (alles blijft in VaultX); uit zetten kan onder *Instellingen > Plugins* > *Dubbele links opruimen*.
+
+Hetzelfde adres betekent: na het opschonen gelijk. VaultX laat weg:
+
+- volgcodes: alles wat met `utm_` begint, en `fbclid`, `gclid`, `msclkid`, `mc_cid`, `mc_eid`,
+  `igshid`, `yclid`, `_hsenc`, `mkt_tok`, de campagnes van Matomo (`pk_campaign`, `mtm_source`, ...)
+  en nog enkele (zie `TRACKING` in `backend/app/services/link_duplicates.py`);
+- `www.` voor de host, de standaardpoort (80 of 443) en een `/` op het einde van het pad;
+- het `#`-deel, behalve `#/…` en `#!…`: dat zijn de pagina's van een web-app.
+
+http en https tellen als hetzelfde adres, de parameters in een andere volgorde ook. Hoofdletters in de
+host tellen niet, in het pad wel (`/Docs` en `/docs` kunnen twee pagina's zijn); een andere
+parameter (`?id=1` en `?id=2`) of een andere host (`shop.example.com`) is een andere pagina.
+
+Per groep kies je welke link **blijft**; VaultX stelt er een voor: een vastgepinde, anders een in
+een collectie, anders de oudste. **Samenvoegen** (twee klikken: *Zeker?*) houdt van die link het
+adres, de collectie en de datum, en zet erbij wat de andere hebben:
+
+- hun **tags**;
+- hun **markeringen** (dezelfde tekst op dezelfde plaats maar één keer);
+- hun **leesbare kopieën en archieven**, voor elke soort die de link nog niet heeft (van de nieuwste
+  dubbel eerst), met de tekst van de pagina voor het zoeken;
+- een titel of beschrijving als die van de link leeg is, en vastgepind als een van hen dat was.
+
+Daarna gaan de andere weg. Alles of niets. **Alles samenvoegen** doet dat voor de eerste 200 groepen
+met het voorstel; zijn er meer, dan zegt VaultX hoeveel er nog over zijn. In de auditlog:
+`links.merge` met de aantallen en enkel de host, nooit het adres.
+
 ## Importeren
 
 Opnieuw importeren is veilig. Een collectie met dezelfde naam op dezelfde plaats wordt
@@ -339,7 +372,10 @@ stukken `{text, hit}`, gewone tekst), `POST /`, `GET/PATCH/DELETE /{id}`,
 `GET /{id}/archives/{screenshot|pdf|readable|page|preview}`, `POST /import`,
 `GET /export`, `GET /quick` (al je links compact voor de snelkiezer: titel, adres, tags,
 collectie, vastgepind), `POST /bulk` (`ids` tot 1000, `action` = `move`, `tag`, `untag`, `pin`,
-`unpin` of `delete`, met `collection_id` of `tags`; geeft `changed`), met de plugin `links-rss`: `GET/POST /feeds`, `PATCH/DELETE /feeds/{id}`
+`unpin` of `delete`, met `collection_id` of `tags`; geeft `changed`), met de plugin `links-dubbels`:
+`GET /duplicates` (groepen met `key`, `keep` = het voorstel en `links`; hoogstens 200, met
+`total_groups`, `total_links` en `truncated`), `POST /duplicates/merge` (`keep` en `remove`, tot 100
+links; anders dan hetzelfde adres = 422) en `POST /duplicates/merge-all` (geeft `remaining`), met de plugin `links-rss`: `GET/POST /feeds`, `PATCH/DELETE /feeds/{id}`
 en `POST /feeds/{id}/refresh`, en met de plugin `links-archief`: `POST /archief/{id}` (leesbare kopie
 bewaren of vernieuwen), `DELETE /archief/{id}`, `GET/PUT /archief/instellingen` (`auto`: `uit`,
 `zelf` of `alles`) en `POST /archief/opnieuw`. Een link heeft dan ook `archive_status` (`wachtrij` of

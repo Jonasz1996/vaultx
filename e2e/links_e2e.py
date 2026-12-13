@@ -764,6 +764,38 @@ def main() -> None:
             expect(pub.get_by_role("alert")).to_contain_text("Deze link is onvolledig")
             anon.close()
 
+            step("Dubbels (backlog 248, plugin links-dubbels): dezelfde pagina drie keer, samenvoegen")
+            for url, tag in (
+                ("https://www.example.com/dubbel/?utm_source=nieuwsbrief", "eerste"),
+                ("http://example.com/dubbel", "tweede"),
+                ("https://example.com/dubbel#reacties", "derde"),
+            ):
+                r = page.request.post(
+                    f"{ui}/api/v1/links", headers=csrf, data={"url": url, "name": "Dubbel artikel", "tags": [tag]}
+                )
+                assert r.ok, r.text()
+            side.get_by_role("button", name="Dubbels").click()
+            expect(page.get_by_role("heading", name="Dubbels")).to_be_visible()
+            group = page.get_by_role("region", name="Dubbels van example.com/dubbel")
+            radios = group.get_by_role("radio")
+            expect(radios).to_have_count(3)
+            expect(radios.nth(0)).to_be_checked()  # het voorstel: de oudste
+            radios.nth(1).check()  # houd die met http://
+            a11y_check(page, "Links > Dubbels")
+            shot(page, "15-dubbels", group)
+            group.get_by_role("button", name="Samenvoegen").click()
+            group.get_by_role("button", name="Zeker? 2 links gaan weg").press("Enter")
+            status = page.locator(".link-dupes > [role=status]")
+            expect(status).to_have_text("Samengevoegd: 2 links weg, 2 tags erbij.")
+            expect(status).to_be_focused()  # de groep is weg: de focus staat op de melding, niet op <body>
+            expect(group).to_be_hidden()
+            side.get_by_text("Alle links").click()
+            row = page.locator(".link-row", has_text="Dubbel artikel")
+            expect(row).to_have_count(1)
+            expect(row.get_by_role("link", name="Dubbel artikel")).to_have_attribute("href", "http://example.com/dubbel")
+            for tag in ("#eerste", "#tweede", "#derde"):
+                expect(row.get_by_role("button", name=tag)).to_be_visible()
+
             assert not errors, errors
             browser.close()
         print("OK: links in de browser werken")

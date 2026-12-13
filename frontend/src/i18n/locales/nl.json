@@ -244,6 +244,63 @@
       "inText": "Markering:",
       "inNote": "Notitie bij een markering:",
       "open": "Open de leesbare kopie op deze markering"
+    },
+    "duplicates": {
+      "side": "Dubbels",
+      "sideHint": "Links die op hetzelfde adres uitkomen",
+      "title": "Dubbels",
+      "intro": "Links die op hetzelfde adres uitkomen: zonder volgcodes (utm_, fbclid, ...), www., een / op het einde of het #-deel, en http en https gelijk. Kies per groep welke link je houdt; Samenvoegen zet de tags, markeringen en leesbare kopieën van de andere erbij en verwijdert die.",
+      "summary": {
+        "one": "{count} groep, {links} links.",
+        "other": "{count} groepen, {links} links."
+      },
+      "more": "De eerste {shown} groepen; na samenvoegen volgen de andere.",
+      "none": "Geen dubbele links gevonden.",
+      "noMatch": "Geen groep past bij je zoekterm.",
+      "group": "Dubbels van {key}",
+      "keep": "Houden",
+      "suggested": "voorstel",
+      "noCollection": "Zonder collectie",
+      "pinned": "Vastgepind",
+      "copies": {
+        "one": "{count} kopie",
+        "other": "{count} kopieën"
+      },
+      "marks": {
+        "one": "{count} markering",
+        "other": "{count} markeringen"
+      },
+      "merge": "Samenvoegen",
+      "mergeConfirm": {
+        "one": "Zeker? {count} link gaat weg",
+        "other": "Zeker? {count} links gaan weg"
+      },
+      "mergeAll": "Alles samenvoegen",
+      "mergeAllHint": "Elke groep houdt de voorgestelde link",
+      "mergeAllConfirm": {
+        "one": "Zeker? {count} groep samenvoegen ({links} links weg)",
+        "other": "Zeker? {count} groepen samenvoegen ({links} links weg)"
+      },
+      "merged": {
+        "one": "Samengevoegd: {count} link weg",
+        "other": "Samengevoegd: {count} links weg"
+      },
+      "movedTags": {
+        "one": "{count} tag erbij",
+        "other": "{count} tags erbij"
+      },
+      "movedMarks": {
+        "one": "{count} markering verhuisd",
+        "other": "{count} markeringen verhuisd"
+      },
+      "movedCopies": {
+        "one": "{count} kopie verhuisd",
+        "other": "{count} kopieën verhuisd"
+      },
+      "remaining": {
+        "one": "Nog {count} groep.",
+        "other": "Nog {count} groepen."
+      }
     }
   },
   "npm": {
