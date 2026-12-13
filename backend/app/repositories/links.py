@@ -298,6 +298,34 @@ class LinkRepository(Repository[Link]):
         cond = Link.collection_id.is_(None) if collection_id is None else Link.collection_id == collection_id
         return list(await self.db.scalars(select(Link).where(Link.user_id == user_id, cond)))
 
+    async def export_rows(self, user_id: UUID) -> list[dict[str, Any]]:
+        """Alle links voor de export, oudste eerst: twee queries, hoeveel links er ook zijn (backlog 242).
+        Via de ORM laadde elke 500 links nog eens hun tags en archieven (47 queries voor 10.000 links)."""
+        rows = (
+            await self.db.execute(
+                select(
+                    Link.id,
+                    Link.url,
+                    Link.name,
+                    Link.description,
+                    Link.collection_id,
+                    Link.pinned,
+                    Link.created_at,
+                )
+                .where(Link.user_id == user_id)
+                .order_by(Link.created_at, Link.id)
+            )
+        ).all()
+        tags: dict[UUID, list[str]] = {}
+        for link_id, name in await self.db.execute(
+            select(link_tag_map.c.link_id, LinkTag.name)
+            .join(LinkTag, LinkTag.id == link_tag_map.c.tag_id)
+            .where(LinkTag.user_id == user_id)
+            .order_by(LinkTag.name)  # zoals Link.tags
+        ):
+            tags.setdefault(link_id, []).append(name)
+        return [{**r._asdict(), "tags": tags.get(r.id, [])} for r in rows]
+
     async def all_for_user(self, user_id: UUID, *, with_text: bool = False) -> list[Link]:
         stmt = select(Link).where(Link.user_id == user_id).order_by(Link.created_at, Link.id)
         if with_text:
