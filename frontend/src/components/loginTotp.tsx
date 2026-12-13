@@ -2,20 +2,13 @@
 // Werkt op elk adres, ook op het LAN-IP waar een beveiligingssleutel niet kan.
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import qrcode from "qrcode-generator";
 import { useState } from "react";
 import { api } from "../api/client";
 import type { LoginKeyStatus } from "../api/types";
+import { QrCode } from "./QrCode";
 import { Badge, Card, ErrorBox } from "./ui";
 
 const BASE = "/api/v1/me/login-totp";
-
-function qrDataUrl(text: string): string {
-  const qr = qrcode(0, "M");
-  qr.addData(text);
-  qr.make();
-  return qr.createDataURL(5, 2);
-}
 
 export function LoginAuthenticatorApp() {
   const qc = useQueryClient();
@@ -89,7 +82,7 @@ export function LoginAuthenticatorApp() {
             confirm.mutate();
           }}
         >
-          <img src={qrDataUrl(pending.uri)} alt="QR-code voor je authenticator-app" width={200} height={200} />
+          <QrCode text={pending.uri} alt="QR-code voor je authenticator-app" size={200} />
           <p className="small">
             Scan de QR-code, of typ de sleutel over: <code className="mono">{pending.secret}</code>
           </p>

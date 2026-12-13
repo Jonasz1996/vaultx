@@ -23,7 +23,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 266. [x] (#413) **Kluis: vergrendeltijd zelf kiezen** (Bitwarden): per browser kiezen na hoeveel minuten zonder gebruik de
      webkluis, *Notities* en de *Configs-kluis* weer vergrendelen (1, 5, 15, 30, 60 of 240 minuten; standaard 15, zoals
      nu).
-267. [ ] **Snelheid: Mijn kluis kleiner** (snelheid): zelden gebruikte kaarten en vensters laden pas als je ze opent,
+267. [x] (#414) **Snelheid: Mijn kluis kleiner** (snelheid): zelden gebruikte kaarten en vensters laden pas als je ze opent,
      zodat *Mijn kluis* ruim onder zijn budget zit voor wat nog komt.
 268. [ ] **Authentik: pictogrammen van apps** (Authentik): een app die VaultX in Authentik aanmaakt, krijgt het pictogram
      uit de catalogus; een knop zet het voor bestaande apps zonder pictogram. Een eigen pictogram in Authentik blijft

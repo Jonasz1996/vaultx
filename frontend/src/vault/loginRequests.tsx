@@ -9,7 +9,7 @@ import { useState, type FormEvent } from "react";
 import { ErrorBox, Modal } from "../components/ui";
 import { formatDate } from "../format";
 import { fingerprintPhrase } from "./crypto";
-import { EFF_WORDS } from "./effWords";
+import { loadEffWords } from "./wordList";
 import { Phrase } from "./fingerprint";
 import { useWebVault } from "./webSession";
 
@@ -40,8 +40,8 @@ export function openRequests(list: LoginRequest[], now = Date.now()): LoginReque
 }
 
 /** De vingerafdrukzin die het nieuwe toestel toont: e-mailadres in kleine letters + publieke sleutel. */
-export function requestPhrase(email: string, publicKey: string): Promise<string> {
-  return fingerprintPhrase(email.trim().toLowerCase(), publicKey, EFF_WORDS);
+export async function requestPhrase(email: string, publicKey: string): Promise<string> {
+  return fingerprintPhrase(email.trim().toLowerCase(), publicKey, await loadEffWords());
 }
 
 function useRequestPhrase(email: string | null, req: LoginRequest | null) {

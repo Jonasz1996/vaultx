@@ -1,6 +1,6 @@
 // TOTP-codes (RFC 6238) en wachtwoorden genereren, volledig in de browser.
 
-import { EFF_WORDS } from "./effWords";
+import { EFF_WORD_COUNT, loadEffWords } from "./wordList";
 
 export interface TotpParams {
   secret: Uint8Array<ArrayBuffer>;
@@ -133,10 +133,11 @@ export interface PassphraseOptions {
 
 export const PASSPHRASE_DEFAULTS: PassphraseOptions = { words: 5, separator: "-", capitalize: true, number: true };
 
-/** Wachtzin uit de EFF-woordenlijst: elk woord 12,9 bits, plus optioneel een cijfer achter één woord. */
-export function generatePassphrase(o: PassphraseOptions): string {
+/** Wachtzin uit de EFF-woordenlijst (``loadEffWords``): elk woord 12,9 bits, plus optioneel een cijfer
+ * achter één woord. */
+export function generatePassphrase(o: PassphraseOptions, list: readonly string[]): string {
   const count = Math.max(3, Math.min(20, Math.round(o.words) || 5));
-  const words = Array.from({ length: count }, () => EFF_WORDS[randomBelow(EFF_WORDS.length)]);
+  const words = Array.from({ length: count }, () => list[randomBelow(list.length)]);
   const out = words.map((w) => (o.capitalize ? w[0].toUpperCase() + w.slice(1) : w));
   if (o.number) {
     const i = randomBelow(count);
@@ -148,7 +149,7 @@ export function generatePassphrase(o: PassphraseOptions): string {
 /** Sterkte in bits, om naast de generator te tonen. */
 export function passphraseBits(o: PassphraseOptions): number {
   const count = Math.max(3, Math.min(20, Math.round(o.words) || 5));
-  let bits = count * Math.log2(EFF_WORDS.length);
+  let bits = count * Math.log2(EFF_WORD_COUNT);
   if (o.number) bits += Math.log2(10 * count);
   return Math.floor(bits);
 }
@@ -167,8 +168,10 @@ export const CHOICE_DEFAULTS: GeneratorChoice = {
   passphrase: PASSPHRASE_DEFAULTS,
 };
 
-export function generateSecret(c: GeneratorChoice): string {
-  return c.kind === "passphrase" ? generatePassphrase(c.passphrase) : generatePassword(c.password);
+/** Een wachtwoord meteen; een wachtzin pas als de woordenlijst er is (de eerste keer laadt die nog). */
+export function generateSecret(c: GeneratorChoice): string | Promise<string> {
+  if (c.kind !== "passphrase") return generatePassword(c.password);
+  return loadEffWords().then((words) => generatePassphrase(c.passphrase, words));
 }
 
 const CHOICE_KEY = "vx-generator";
