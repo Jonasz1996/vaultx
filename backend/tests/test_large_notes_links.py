@@ -289,3 +289,26 @@ async def test_links_of_10000_stay_fast(make_client, admin, app):
         took,
         len(queries),
     )
+
+    # Dubbels (backlog 248, plugin links-dubbels): 250 links komen nog eens binnen met een volgcode, zoals na
+    # een tweede import. Alle adressen groeperen en de eerste 200 groepen in één keer samenvoegen: een vast
+    # aantal query's, niet een per link of per groep.
+    async with get_sessionmaker()() as db:
+        user_id = (await db.scalars(select(User.id).where(User.username == "links"))).one()
+        urls = (await db.scalars(select(Link.url).where(Link.id.in_(data["ids"][:250])))).all()
+        await db.execute(
+            insert(Link),
+            [
+                {"user_id": user_id, "url": f"{url}?utm_source=import", "name": "", "source": "bookmarks"}
+                for url in urls
+            ],
+        )
+        await db.commit()
+    took, r = await _timed(client, "/api/v1/links/duplicates")
+    found = r.json()
+    assert (found["total_groups"], len(found["groups"]), found["truncated"]) == (250, 200, True), found
+    assert took < LIST_SECONDS, f"dubbels in {LINKS + 250} links zoeken duurde {took:.2f} s"
+    took, r = await _timed(client, "/api/v1/links/duplicates/merge-all", body={})
+    merged = r.json()
+    assert (merged["groups"], merged["removed"], merged["remaining"]) == (200, 200, 50), merged
+    assert took < LIST_SECONDS, f"200 groepen samenvoegen duurde {took:.2f} s"

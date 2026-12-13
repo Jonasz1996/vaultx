@@ -333,6 +333,16 @@ const ACTIONS: Record<string, Phrase> = {
       num(d.gewijzigd) !== null && num(d.gewijzigd) !== num(d.aantal) && `${num(d.gewijzigd)} gewijzigd`,
       strings(d.hosts).length > 0 && strings(d.hosts).join(", ") + (num(d.hosts_meer) ? ` en ${num(d.hosts_meer)} meer` : ""),
     ),
+  // Backlog 248: dubbele links samenvoegen (enkel de hosts, nooit de adressen).
+  "links.merge": (d) =>
+    sum(
+      num(d.groups) === 1 ? "Dubbele links samenvoegen" : `Dubbele links samenvoegen in ${num(d.groups) ?? 0} groepen`,
+      some(d.removed, "link weg", "links weg"),
+      some(d.tags_added, "tag erbij", "tags erbij"),
+      some(d.highlights_moved, "markering verhuisd", "markeringen verhuisd"),
+      some(d.archives_moved, "kopie verhuisd", "kopieën verhuisd"),
+      strings(d.hosts).length > 0 && strings(d.hosts).slice(0, 5).join(", ") + (strings(d.hosts).length > 5 ? " …" : ""),
+    ),
   "links.check": (d) => {
     const result = str(d.uitkomst);
     return sum("Link opnieuw nakijken", str(d.host), result && (CHECK_RESULT[result] ?? result));

@@ -465,6 +465,16 @@ PLUGINS: tuple[Plugin, ...] = (
         requires=("links",),
     ),
     Plugin(
+        "links-dubbels",
+        "Dubbele links opruimen",
+        "Dubbels in de zijbalk van Links toont de links die op hetzelfde adres uitkomen: zonder volgcodes "
+        "(utm_, fbclid, ...), www., een / op het einde of het #-deel, en http en https gelijk. Per groep "
+        "kies je welke link je houdt; Samenvoegen zet de tags, markeringen en leesbare kopieën van de andere "
+        "erbij en verwijdert die. Handig na een paar imports. Alles blijft in VaultX.",
+        "kennis",
+        requires=("links",),
+    ),
+    Plugin(
         "links-delen",
         "Collecties delen in Links",
         "Een collectie delen via een geheime link, zoals de publieke collecties van Linkwarden: wie de link "

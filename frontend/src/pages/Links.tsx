@@ -18,9 +18,11 @@ import type {
 } from "../api/types";
 import { Badge, Empty, ErrorBox, Loading, Modal } from "../components/ui";
 import { formatDate } from "../format";
+import { useT } from "../i18n";
 import { ArchiveSettings, CopyActions, SaveCopyChip } from "../links/archive";
 import { BrokenChip, summaryText, useCheckSummary } from "../links/check";
 import { LinkBulkBar } from "../links/bulk";
+import { DuplicatesView } from "../links/duplicates";
 import { FeedManager } from "../links/feeds";
 import { HighlightMatch } from "../links/highlightMatch";
 import { HighlightPanel } from "../links/highlightPanel";
@@ -110,7 +112,7 @@ function archiveUrl(link: LinkItem, kind: LinkArchiveKind, download = false): st
 export function LinksPage() {
   const qc = useQueryClient();
   const [params, setParams] = useSearchParams();
-  // "" = alles, "unsorted", "pinned", "broken", "markeringen" of een collectie-id
+  // "" = alles, "unsorted", "pinned", "broken", "markeringen", "dubbels" of een collectie-id
   const view = params.get("c") ?? "";
   const tag = params.get("tag") ?? "";
   const [q, setQ] = useState("");
@@ -126,6 +128,9 @@ export function LinksPage() {
   const shareOn = usePluginOn("links-delen");
   const marksOn = usePluginOn("links-markeringen");
   const marking = marksOn && view === "markeringen";
+  const dupesOn = usePluginOn("links-dubbels");
+  const doubles = dupesOn && view === "dubbels";
+  const t = useT();
   const [markColor, setMarkColor] = useState<LinkHighlightColor | "">("");
   // De markering die getoond moet worden als de kopie opengaat (vanuit Links > Markeringen).
   const [focusMark, setFocusMark] = useState<string | null>(null);
@@ -248,7 +253,9 @@ export function LinksPage() {
           ? "Kapot"
           : marking
             ? "Markeringen"
-            : "Alle links";
+            : doubles
+              ? t("links.duplicates.title")
+              : "Alle links";
 
   const path = (c: LinkCollection | undefined): string => {
     const parts: string[] = [];
@@ -315,6 +322,17 @@ export function LinksPage() {
                 title="Wat je markeerde in de leesbare kopieën"
               >
                 <span>Markeringen</span>
+              </button>
+            </li>
+          )}
+          {dupesOn && (
+            <li>
+              <button
+                className={`tree-item${doubles ? " active" : ""}`}
+                onClick={() => go("dubbels")}
+                title={t("links.duplicates.sideHint")}
+              >
+                <span>{t("links.duplicates.side")}</span>
               </button>
             </li>
           )}
@@ -406,6 +424,8 @@ export function LinksPage() {
                 summaryText(checks)
               ) : marking ? (
                 "Wat je markeerde in de leesbare kopieën, de nieuwste eerst. Zoeken kijkt in de tekst, de notitie en de link."
+              ) : doubles ? (
+                t("links.duplicates.intro")
               ) : null}
               {tag && (
                 <>
@@ -443,7 +463,7 @@ export function LinksPage() {
                 Delen
               </button>
             )}
-            {!marking && (
+            {!marking && !doubles && (
               <>
                 <button
                   className={picking ? "btn btn-primary" : "btn"}
@@ -466,7 +486,13 @@ export function LinksPage() {
             )}
           </div>
         </header>
-        {marking ? (
+        {doubles ? (
+          <DuplicatesView
+            q={q}
+            collectionPath={(id) => (id ? path(colById.get(id)) : "")}
+            onChanged={refresh}
+          />
+        ) : marking ? (
           <>
             <ErrorBox error={openMark.error} />
             <HighlightSearch

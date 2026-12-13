@@ -244,6 +244,63 @@
       "inText": "Highlight:",
       "inNote": "Note on a highlight:",
       "open": "Open the readable copy at this highlight"
+    },
+    "duplicates": {
+      "side": "Duplicates",
+      "sideHint": "Links that lead to the same address",
+      "title": "Duplicates",
+      "intro": "Links that lead to the same address: without tracking codes (utm_, fbclid, ...), www., a trailing / or the #-part, with http and https counted as one. Choose which link to keep in each group; Merge adds the tags, highlights and readable copies of the others to it and deletes them.",
+      "summary": {
+        "one": "{count} group, {links} links.",
+        "other": "{count} groups, {links} links."
+      },
+      "more": "Showing the first {shown} groups; the others follow after merging.",
+      "none": "No duplicate links found.",
+      "noMatch": "No group matches your search.",
+      "group": "Duplicates of {key}",
+      "keep": "Keep",
+      "suggested": "suggested",
+      "noCollection": "No collection",
+      "pinned": "Pinned",
+      "copies": {
+        "one": "{count} copy",
+        "other": "{count} copies"
+      },
+      "marks": {
+        "one": "{count} highlight",
+        "other": "{count} highlights"
+      },
+      "merge": "Merge",
+      "mergeConfirm": {
+        "one": "Sure? {count} link will be deleted",
+        "other": "Sure? {count} links will be deleted"
+      },
+      "mergeAll": "Merge all",
+      "mergeAllHint": "Every group keeps the suggested link",
+      "mergeAllConfirm": {
+        "one": "Sure? Merge {count} group ({links} links deleted)",
+        "other": "Sure? Merge {count} groups ({links} links deleted)"
+      },
+      "merged": {
+        "one": "Merged: {count} link deleted",
+        "other": "Merged: {count} links deleted"
+      },
+      "movedTags": {
+        "one": "{count} tag added",
+        "other": "{count} tags added"
+      },
+      "movedMarks": {
+        "one": "{count} highlight moved",
+        "other": "{count} highlights moved"
+      },
+      "movedCopies": {
+        "one": "{count} copy moved",
+        "other": "{count} copies moved"
+      },
+      "remaining": {
+        "one": "{count} group left.",
+        "other": "{count} groups left."
+      }
     }
   },
   "npm": {

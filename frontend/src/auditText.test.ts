@@ -171,6 +171,15 @@ describe("describeAudit", () => {
     expect(
       describeAudit(entry("links.bulk", { actie: "delete", aantal: 60, hosts: ["a.example", "b.example"], hosts_meer: 58, gewijzigd: 60 })),
     ).toBe("Links verwijderen: 60 links, a.example, b.example en 58 meer");
+    // Backlog 248: dubbels samenvoegen, met enkel de hosts.
+    expect(
+      describeAudit(
+        entry("links.merge", { groups: 1, removed: 2, tags_added: 1, highlights_moved: 0, archives_moved: 1, hosts: ["a.example"] }),
+      ),
+    ).toBe("Dubbele links samenvoegen: 2 links weg, 1 tag erbij, 1 kopie verhuisd, a.example");
+    expect(describeAudit(entry("links.merge", { groups: 3, removed: 3, tags_added: 0, hosts: ["a.example", "b.example"] }))).toBe(
+      "Dubbele links samenvoegen in 3 groepen: 3 links weg, a.example, b.example",
+    );
     // Backlog 215: enkel de host, nooit het hele adres.
     expect(describeAudit(entry("links.check", { host: "b.example", uitkomst: "ok" }))).toBe(
       "Link opnieuw nakijken: b.example, bereikbaar",

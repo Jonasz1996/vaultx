@@ -205,6 +205,36 @@ class LinkPage(BaseModel):
     offset: int
 
 
+class LinkDuplicateGroup(BaseModel):
+    """Backlog 248 (plugin links-dubbels): links die op hetzelfde adres uitkomen."""
+
+    key: str = Field(description="Het opgeschoonde adres waarop ze uitkomen")
+    keep: UUID = Field(description="Voorstel om te houden: vastgepind, dan in een collectie, dan de oudste")
+    links: list[LinkOut]
+
+
+class LinkDuplicates(BaseModel):
+    groups: list[LinkDuplicateGroup]
+    total_groups: int
+    total_links: int = Field(description="Links in alle groepen samen (ook die niet getoond zijn)")
+    truncated: bool = Field(description="Er zijn meer groepen dan getoond; na samenvoegen volgen de andere")
+
+
+class LinkMergeIn(BaseModel):
+    keep: UUID
+    remove: list[UUID] = Field(min_length=1, max_length=100)
+
+
+class LinkMergeResult(BaseModel):
+    kept: LinkOut | None = Field(None, description="De link die bleef (enkel bij één groep)")
+    groups: int
+    removed: int
+    tags_added: int
+    highlights_moved: int
+    archives_moved: int
+    remaining: int = Field(0, description="Alles samenvoegen: hoeveel groepen er nog over zijn")
+
+
 class InvullerLookupIn(BaseModel):
     """Backlog 211: VaultX Invuller vraagt of de pagina al in Links staat (POST: het adres van de
     pagina komt zo niet in de logs van de webserver)."""
