@@ -33,6 +33,7 @@ Nieuw? Begin met [aan-de-slag.md](aan-de-slag.md). Wat elke versie bracht: [../C
 | [ntfy.md](ntfy.md) | Meldingen naar je gsm via ntfy: wat VaultX meldt en wat ClusterForge, probleem-ID, prioriteitentabel, Opgelost |
 | [verloopoverzicht.md](verloopoverzicht.md) | Alles wat verloopt (certificaten, tokens, API-sleutels, kluisitems) en herinneringen via ntfy |
 | [accounts.md](accounts.md) | Gewone accounts met een VaultX-wachtwoord, accountherstel |
+| [passkeys.md](passkeys.md) | Passkeys en beveiligingssleutels: de vier soorten naast elkaar (tweede stap van het login en van de kluis, de kluis ontgrendelen, passkeys voor andere sites) |
 | [lan-login.md](lan-login.md) | Van buitenaf enkel Authentik, wachtwoord- en LDAP-login op het LAN |
 | [header-login.md](header-login.md) | Inloggen via een header achter Authentik |
 | [runbook-ldap-login.md](runbook-ldap-login.md) | Runbook: LDAP-login lukt niet meer |

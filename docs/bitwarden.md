@@ -562,7 +562,8 @@ antwoord zelf op en hebben dat niet nodig.
 
 Met de plugin **Kluis ontgrendelen met een passkey** (*Instellingen > Plugins*, standaard uit) opent een
 passkey de webkluis, *Notities* en de *Configs-kluis* zonder dat je je master password typt. Zoals
-*Log in with passkey* van Bitwarden. Je master password blijft altijd werken.
+*Log in with passkey* van Bitwarden. Je master password blijft altijd werken. Alle soorten passkeys
+naast elkaar: [passkeys.md](passkeys.md).
 
 **Welke passkey.** Een passkey met de WebAuthn-uitbreiding **PRF**: een YubiKey 5 (firmware 5.2 of
 nieuwer), Google Wachtwoordmanager op Android, de iCloud-sleutelhanger (iOS en macOS 18 of nieuwer),
@@ -896,7 +897,8 @@ Sleutel of passkey toevoegen**, een naam en je master password invullen en de sl
 aanraken. Dat kan een YubiKey zijn (USB of NFC), een andere FIDO2-sleutel, of een passkey
 (Windows Hello, je telefoon, een passkey-manager). Je kan er meerdere koppelen; koppel bij
 voorkeur een tweede sleutel als reserve. De eerste tweede stap (sleutel of app) geeft de
-herstelcode; er komt geen nieuwe als je er later iets bij zet.
+herstelcode; er komt geen nieuwe als je er later iets bij zet. Hoe dit verschilt van de andere
+passkeys in VaultX: [passkeys.md](passkeys.md).
 
 - **Bitwarden-extensie** (Edge, Chrome, Firefox): na het master password kiest de extensie
   zelf "Beveiligingssleutel" en opent een tabblad op VaultX
