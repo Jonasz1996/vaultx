@@ -1,0 +1,155 @@
+# VaultX: het serviceaccount van VaultX in Authentik, met precies de rechten die VaultX gebruikt
+# (backlog 236). Uitleg en tabel: docs/toegang.md, "Rechten van VaultX in Authentik".
+#
+# Importeren als beheerder in Authentik: open /if/admin/#/blueprints/instances > Import > File upload
+# > dit bestand. Daarna Directory > Tokens and App passwords > Create: intent API, user
+# vaultx-serviceaccount, en die key in VaultX bij Integraties > Authentik-API.
+#
+# Wat dit maakt:
+# - rol "VaultX": alles wat VaultX met het token doet, behalve de twee stukken hieronder;
+# - rol "VaultX herstellink": herstellinks maken (kaart Herstellink op Toegang);
+# - rol "VaultX LDAP-outpost": de LDAP-outpost opzetten, MFA erop en weghalen;
+# - groep "vaultx-serviceaccount" met enkel de rol "VaultX", en het serviceaccount
+#   "vaultx-serviceaccount" in die groep.
+# De twee extra rollen geven het token zoveel macht als een beheerder (een herstellink voor elk
+# account, of rollen en gebruikers aanmaken). Zet ze enkel bij de groep (Directory > Groups >
+# vaultx-serviceaccount > Roles) als je die functie gebruikt.
+#
+# Opnieuw importeren na een update van VaultX voegt nieuwe rechten toe aan de rollen; de groep en het
+# serviceaccount blijven zoals je ze liet (state: created), dus ook de rollen die je erbij zette.
+# Authentik haalt bij een import geen rechten weg. Getest met Authentik 2026.8.
+version: 1
+metadata:
+  name: VaultX - serviceaccount en rechten
+  labels:
+    blueprints.goauthentik.io/instantiate: "false"
+entries:
+  - model: authentik_rbac.role
+    id: vaultx-rol
+    identifiers:
+      name: VaultX
+    attrs:
+      permissions:
+        # Beschermen met Authentik en App publiceren (docs/npm.md sectie 6, docs/publish.md)
+        - authentik_providers_proxy.view_proxyprovider
+        - authentik_providers_proxy.add_proxyprovider
+        - authentik_providers_proxy.delete_proxyprovider
+        - authentik_core.view_application
+        - authentik_core.add_application
+        - authentik_core.delete_application
+        - authentik_core.view_group
+        - authentik_policies.add_policybinding
+        - authentik_outposts.view_outpost
+        - authentik_outposts.change_outpost
+        - authentik_flows.view_flow
+        # Automatische login en de controle authentik-provider (docs/autologin.md, docs/authentik.md)
+        - authentik_providers_oauth2.view_oauth2provider
+        - authentik_providers_oauth2.add_oauth2provider
+        - authentik_providers_oauth2.delete_oauth2provider
+        - authentik_providers_oauth2.view_scopemapping
+        - authentik_crypto.view_certificatekeypair
+        # Teams naar Authentik en Toegang aanvragen (docs/teams-authentik.md, docs/toegang.md)
+        - authentik_core.view_user
+        - authentik_core.add_group
+        - authentik_core.add_user_to_group
+        - authentik_core.remove_user_from_group
+        # SSO-beheer: de echte stand lezen en adres, redirect URI's en groepen aanpassen (docs/sso-beheer.md)
+        - authentik_core.change_application
+        - authentik_providers_oauth2.change_oauth2provider
+        - authentik_providers_proxy.change_proxyprovider
+        - authentik_providers_saml.view_samlprovider
+        - authentik_providers_ldap.view_ldapprovider
+        - authentik_policies.view_policybinding
+        - authentik_policies.delete_policybinding
+        # Toegang: tweede factor per gebruiker en per app, sessies en tokens (docs/toegang.md)
+        - authentik_stages_authenticator_totp.view_totpdevice
+        - authentik_stages_authenticator_webauthn.view_webauthndevice
+        - authentik_stages_authenticator_duo.view_duodevice
+        - authentik_stages_authenticator_sms.view_smsdevice
+        - authentik_stages_authenticator_email.view_emaildevice
+        - authentik_stages_authenticator_static.view_staticdevice
+        - authentik_core.view_provider
+        - authentik_flows.view_flowstagebinding
+        - authentik_stages_authenticator_validate.view_authenticatorvalidatestage
+        - authentik_providers_radius.view_radiusprovider
+        - authentik_core.view_authenticatedsession
+        - authentik_core.delete_authenticatedsession
+        - authentik_core.view_token
+        # Mislukte logins op het dashboard en de opruimlijst van SSO-migratie (docs/bewaking.md, docs/sso-migratie.md)
+        - authentik_events.view_event
+        # Verloopoverzicht: welke brand welk certificaat gebruikt (docs/verloopoverzicht.md)
+        - authentik_brands.view_brand
+
+  - model: authentik_rbac.role
+    id: vaultx-herstellink
+    identifiers:
+      name: VaultX herstellink
+    attrs:
+      permissions:
+        # Toegang > Herstellink voor een gebruiker (docs/toegang.md)
+        - authentik_core.view_user
+        - authentik_core.reset_user_password
+
+  - model: authentik_rbac.role
+    id: vaultx-ldap-outpost
+    identifiers:
+      name: VaultX LDAP-outpost
+    attrs:
+      permissions:
+        # LDAP-outpost opzetten en weghalen (docs/ldap-outpost.md)
+        - authentik_providers_ldap.view_ldapprovider
+        - authentik_providers_ldap.add_ldapprovider
+        - authentik_providers_ldap.delete_ldapprovider
+        - authentik_outposts.add_outpost
+        - authentik_outposts.delete_outpost
+        - authentik_outposts.view_outpostserviceconnection
+        - authentik_core.view_user
+        - authentik_core.add_user
+        - authentik_core.delete_user
+        - authentik_rbac.view_role
+        - authentik_rbac.add_role
+        - authentik_rbac.change_role
+        - authentik_rbac.delete_role
+        - authentik_rbac.assign_role_permissions
+        - authentik_core.add_token
+        - authentik_core.view_token
+        - authentik_core.view_token_key
+        # MFA op de LDAP-outpost (docs/ldap-outpost.md)
+        - authentik_providers_ldap.change_ldapprovider
+        - authentik_flows.view_flow
+        - authentik_flows.add_flow
+        - authentik_flows.delete_flow
+        - authentik_flows.view_flowstagebinding
+        - authentik_flows.add_flowstagebinding
+        - authentik_stages_identification.add_identificationstage
+        - authentik_stages_identification.delete_identificationstage
+        - authentik_stages_password.add_passwordstage
+        - authentik_stages_password.delete_passwordstage
+        - authentik_stages_authenticator_validate.view_authenticatorvalidatestage
+        - authentik_stages_authenticator_validate.add_authenticatorvalidatestage
+        - authentik_stages_authenticator_validate.delete_authenticatorvalidatestage
+        - authentik_stages_user_login.add_userloginstage
+        - authentik_stages_user_login.delete_userloginstage
+        - authentik_policies_expression.add_expressionpolicy
+        - authentik_policies_expression.delete_expressionpolicy
+        - authentik_policies.add_policybinding
+
+  - model: authentik_core.group
+    id: vaultx-groep
+    state: created
+    identifiers:
+      name: vaultx-serviceaccount
+    attrs:
+      roles:
+        - !KeyOf vaultx-rol
+
+  - model: authentik_core.user
+    state: created
+    identifiers:
+      username: vaultx-serviceaccount
+    attrs:
+      name: VaultX
+      type: service_account
+      path: goauthentik.io/service-accounts
+      groups:
+        - !KeyOf vaultx-groep

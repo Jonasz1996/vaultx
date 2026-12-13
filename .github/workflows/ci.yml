@@ -217,6 +217,9 @@ jobs:
         run: |
           python ../e2e/publish_e2e.py http://localhost:81 ci@example.com ci-npm-password-123 \
             --authentik http://localhost:9000 --authentik-token $AK_TOKEN --http-port 8080 --https-port 8443 --browser
+      - name: Rechten van VaultX in Authentik (blueprint deploy/authentik/vaultx-rechten.yaml)
+        working-directory: backend
+        run: python ../e2e/authentik_rechten_e2e.py --authentik http://localhost:9000 --authentik-token $AK_TOKEN
       - name: Logs bij een fout
         if: failure()
         run: |

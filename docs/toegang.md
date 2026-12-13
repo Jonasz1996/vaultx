@@ -266,8 +266,57 @@ niet via een aanvraag openzetten: bind eerst een groep in Authentik, of gebruik
 **Teams naar Authentik** ([teams-authentik.md](teams-authentik.md)).
 
 VaultX koppelt de aanvrager aan zijn Authentik-gebruiker via de OIDC-login,
-nooit via e-mail. Het Authentik-token heeft daarvoor `view_user`, `view_group`
-en `change_group` nodig (zelfde rechten als Teams naar Authentik).
+nooit via e-mail. Het Authentik-token heeft daarvoor `authentik_core.view_user`,
+`view_group`, `add_user_to_group` en `remove_user_from_group` nodig (zelfde rechten
+als Teams naar Authentik; het recht om een groep te wijzigen volstaat niet om iemand erin te zetten).
 
 Alles staat in de auditlog: `access_request.create`, `.approve`, `.deny`,
 `.revoke` en `.expire`.
+
+## Rechten van VaultX in Authentik
+
+Alle rechten die VaultX met zijn Authentik-token gebruikt, staan in één blueprint:
+[`deploy/authentik/vaultx-rechten.yaml`](../deploy/authentik/vaultx-rechten.yaml). Een token van een
+beheerder (superuser) mag alles en heeft dit niet nodig; een serviceaccount met enkel deze rechten is
+veiliger.
+
+1. In Authentik als beheerder: open `/if/admin/#/blueprints/instances` (*Blueprints*) > **Import** >
+   *File upload* > `vaultx-rechten.yaml`. Dat maakt drie rollen, de groep `vaultx-serviceaccount` met
+   de rol **VaultX** en het serviceaccount `vaultx-serviceaccount` in die groep.
+2. *Directory* > *Tokens and App passwords* > **Create**: intent *API*, user `vaultx-serviceaccount`,
+   met een vervaldatum naar keuze (het *Verloopoverzicht* waarschuwt op tijd). Kopieer de key.
+3. In VaultX: *Integraties* > *Authentik-API* > het token > *Verbinding testen* > *Opslaan*.
+4. Gebruik je een herstellink of de LDAP-outpost via VaultX: zet de rol **VaultX herstellink** of
+   **VaultX LDAP-outpost** erbij (*Directory* > *Groups* > `vaultx-serviceaccount` > *Roles*). Die rollen
+   geven het token zoveel macht als een beheerder (een herstellink voor elk account, ook dat van een
+   beheerder; of zelf rollen en gebruikers aanmaken), dus enkel als je die functie gebruikt.
+
+Opnieuw importeren na een update van VaultX voegt nieuwe rechten toe aan de rollen; de groep en het
+serviceaccount laat de import zoals ze zijn, ook de rollen die je erbij zette. Authentik haalt bij een
+import geen rechten weg. Mist het token een recht, dan zegt de kaart of *Systeemstatus* welk; met
+*Teams naar Authentik* kan het token mensen (ook zichzelf) in elke groep zetten behalve een groep met
+superuser, dus zet geen rol met meer rechten op een groep die niemand nodig heeft.
+
+| Functie | Rol | Rechten |
+|---|---|---|
+| Beschermen met Authentik en App publiceren ([npm.md](npm.md#6-authentik-kant-automatisch-aanmaken)) | VaultX | `authentik_providers_proxy.view_proxyprovider`, `authentik_providers_proxy.add_proxyprovider`, `authentik_providers_proxy.delete_proxyprovider`, `authentik_core.view_application`, `authentik_core.add_application`, `authentik_core.delete_application`, `authentik_core.view_group`, `authentik_policies.add_policybinding`, `authentik_outposts.view_outpost`, `authentik_outposts.change_outpost`, `authentik_flows.view_flow` |
+| Automatische login ([autologin.md](autologin.md)) en de controle `authentik-provider` ([authentik.md](authentik.md)) | VaultX | `authentik_providers_oauth2.view_oauth2provider`, `authentik_providers_oauth2.add_oauth2provider`, `authentik_providers_oauth2.delete_oauth2provider`, `authentik_providers_oauth2.view_scopemapping`, `authentik_crypto.view_certificatekeypair` |
+| Teams naar Authentik ([teams-authentik.md](teams-authentik.md)) en toegang aanvragen (hierboven) | VaultX | `authentik_core.view_user`, `authentik_core.view_group`, `authentik_core.add_group`, `authentik_core.add_user_to_group`, `authentik_core.remove_user_from_group` |
+| SSO-beheer: de echte stand en aanpassen ([sso-beheer.md](sso-beheer.md)) | VaultX | `authentik_core.view_application`, `authentik_core.change_application`, `authentik_providers_oauth2.view_oauth2provider`, `authentik_providers_oauth2.change_oauth2provider`, `authentik_providers_proxy.view_proxyprovider`, `authentik_providers_proxy.change_proxyprovider`, `authentik_providers_saml.view_samlprovider`, `authentik_providers_ldap.view_ldapprovider`, `authentik_core.view_group`, `authentik_policies.view_policybinding`, `authentik_policies.add_policybinding`, `authentik_policies.delete_policybinding`, `authentik_outposts.view_outpost` |
+| Toegang: matrix en deuren (bovenaan) | VaultX | `authentik_core.view_application`, `authentik_core.view_group`, `authentik_core.view_user`, `authentik_policies.view_policybinding`, `authentik_providers_proxy.view_proxyprovider` |
+| Toegang: tweede factor in Authentik | VaultX | `authentik_core.view_user`, `authentik_stages_authenticator_totp.view_totpdevice`, `authentik_stages_authenticator_webauthn.view_webauthndevice`, `authentik_stages_authenticator_duo.view_duodevice`, `authentik_stages_authenticator_sms.view_smsdevice`, `authentik_stages_authenticator_email.view_emaildevice`, `authentik_stages_authenticator_static.view_staticdevice` |
+| Toegang: tweede factor per app | VaultX | `authentik_core.view_provider`, `authentik_flows.view_flow`, `authentik_flows.view_flowstagebinding`, `authentik_stages_authenticator_validate.view_authenticatorvalidatestage`, `authentik_policies.view_policybinding`, `authentik_providers_ldap.view_ldapprovider`, `authentik_providers_radius.view_radiusprovider` |
+| Toegang: wie is aangemeld, en afmelden | VaultX | `authentik_core.view_authenticatedsession`, `authentik_core.delete_authenticatedsession`, `authentik_core.view_user` |
+| Toegang: tokens die nooit verlopen | VaultX | `authentik_core.view_token` |
+| Mislukte logins op het dashboard ([bewaking.md](bewaking.md)) en *Opruimen in Authentik* ([sso-migratie.md](sso-migratie.md)) | VaultX | `authentik_events.view_event`, `authentik_core.view_provider`, `authentik_core.view_application` |
+| Systeemstatus: `authentik`, `outposts` en `ldap` ([bewaking.md](bewaking.md)) | VaultX | `authentik_outposts.view_outpost`, `authentik_providers_ldap.view_ldapprovider` |
+| Verloopoverzicht: certificaten ([verloopoverzicht.md](verloopoverzicht.md)) | VaultX | `authentik_crypto.view_certificatekeypair`, `authentik_brands.view_brand`, `authentik_providers_oauth2.view_oauth2provider`, `authentik_providers_saml.view_samlprovider`, `authentik_providers_ldap.view_ldapprovider`, `authentik_providers_proxy.view_proxyprovider` |
+| Config-back-up ([config-export.md](config-export.md)) en netwerkwissel ([netwerkwissel.md](netwerkwissel.md)) | VaultX | `authentik_core.view_application`, `authentik_providers_oauth2.view_oauth2provider`, `authentik_providers_proxy.view_proxyprovider`, `authentik_providers_ldap.view_ldapprovider`, `authentik_outposts.view_outpost`, `authentik_core.view_group`, `authentik_policies.view_policybinding` |
+| Toegang: herstellink voor een gebruiker | VaultX herstellink | `authentik_core.view_user`, `authentik_core.reset_user_password` |
+| LDAP-outpost opzetten en weghalen ([ldap-outpost.md](ldap-outpost.md)) | VaultX LDAP-outpost | `authentik_providers_ldap.view_ldapprovider`, `authentik_providers_ldap.add_ldapprovider`, `authentik_providers_ldap.delete_ldapprovider`, `authentik_outposts.add_outpost`, `authentik_outposts.delete_outpost`, `authentik_outposts.view_outpostserviceconnection`, `authentik_core.view_user`, `authentik_core.add_user`, `authentik_core.delete_user`, `authentik_rbac.view_role`, `authentik_rbac.add_role`, `authentik_rbac.change_role`, `authentik_rbac.delete_role`, `authentik_rbac.assign_role_permissions`, `authentik_core.add_token`, `authentik_core.view_token`, `authentik_core.view_token_key` |
+| MFA op de LDAP-outpost ([ldap-outpost.md](ldap-outpost.md#mfa-op-de-ldap-outpost)) | VaultX LDAP-outpost | `authentik_providers_ldap.change_ldapprovider`, `authentik_flows.view_flow`, `authentik_flows.add_flow`, `authentik_flows.delete_flow`, `authentik_flows.view_flowstagebinding`, `authentik_flows.add_flowstagebinding`, `authentik_stages_identification.add_identificationstage`, `authentik_stages_identification.delete_identificationstage`, `authentik_stages_password.add_passwordstage`, `authentik_stages_password.delete_passwordstage`, `authentik_stages_authenticator_validate.view_authenticatorvalidatestage`, `authentik_stages_authenticator_validate.add_authenticatorvalidatestage`, `authentik_stages_authenticator_validate.delete_authenticatorvalidatestage`, `authentik_stages_user_login.add_userloginstage`, `authentik_stages_user_login.delete_userloginstage`, `authentik_policies_expression.add_expressionpolicy`, `authentik_policies_expression.delete_expressionpolicy`, `authentik_policies.add_policybinding` |
+
+De LDAP-outpost geeft zijn eigen bind-account `authentik_providers_ldap.search_full_directory` op die ene
+provider; dat recht hoort niet bij het token van VaultX. Een test (`tests/test_authentik_rechten.py`)
+houdt de blueprint, deze tabel, de docs en de code gelijk, en CI importeert de blueprint in echte
+Authentik en doet met het serviceaccount wat VaultX doet.

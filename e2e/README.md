@@ -93,6 +93,21 @@ VAULTX_DATABASE_URL=postgresql+psycopg://vaultx:vaultx@localhost:5432/vaultx_e2e
   --authentik http://localhost:9000 --authentik-token <beheertoken> --http-port 8080 --browser
 ```
 
+# End-to-end test: de rechten van VaultX in Authentik
+
+`authentik_rechten_e2e.py` importeert de blueprint `deploy/authentik/vaultx-rechten.yaml` zoals
+in docs/toegang.md (Blueprints > Import) en kijkt na dat elke rol precies de rechten uit het
+bestand heeft (een naam die deze Authentik-versie niet kent, laat de import falen). Met een
+token van het serviceaccount `vaultx-serviceaccount` (enkel de rol VaultX) leest het daarna de
+kaarten op Toegang en de opruimlijst zonder ontbrekende rechten, zet het iemand in een groep en
+weer eruit (Teams naar Authentik) en past het een app aan (SSO-beheer). Een herstellink lukt pas
+met de rol "VaultX herstellink" erbij. Geen NPM of database nodig.
+
+```bash
+cd backend
+python ../e2e/authentik_rechten_e2e.py --authentik http://localhost:9000 --authentik-token <beheertoken>
+```
+
 # End-to-end test met de officiële Bitwarden CLI
 
 `bitwarden_e2e.py` start zelf een nep-Authentik (OIDC) en de VaultX-backend met

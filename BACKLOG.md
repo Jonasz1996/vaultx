@@ -31,7 +31,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 235. [x] (#372) **CI: authentik-e2e start niet als poort 443 van de runner bezet is**: de NPM-container van die job neemt
      80 en 443 van de runner; eens per zoveel runs is 443 bezet en faalt de job vóór de test. Andere poorten, zoals
      npm-e2e, of wachten en melden wie de poort heeft.
-236. [ ] **Authentik: één bestand met alle rechten die VaultX nodig heeft**: de kaarten op *Toegang*, *SSO-migratie*
+236. [x] (#373) **Authentik: één bestand met alle rechten die VaultX nodig heeft**: de kaarten op *Toegang*, *SSO-migratie*
      en *Systeemstatus* vragen elk hun leesrechten. Eén blueprint (`deploy/authentik/vaultx-rechten.yaml`) voor een
      rol met precies die rechten, een tabel in `docs/toegang.md`, en een test dat elk recht dat de code noemt erin
      staat.

@@ -42,8 +42,10 @@ accountpagina.
 
 ## Authentik-API-token maken
 
-1. In Authentik: *Directory > Users* > een serviceaccount (bv. `vaultx-api`) met de rechten uit
-   [npm.md](npm.md#6-authentik-kant-automatisch-aanmaken). Geen superuser-token.
+1. In Authentik: een serviceaccount met enkel de rechten die VaultX gebruikt. Het snelst met de
+   blueprint `deploy/authentik/vaultx-rechten.yaml` (rollen, groep en serviceaccount
+   `vaultx-serviceaccount`, zie [toegang.md](toegang.md#rechten-van-vaultx-in-authentik)); de
+   rechten per functie staan daar in een tabel. Geen superuser-token.
 2. *Directory > Tokens and App passwords* > *Create* > intent **API**, user het serviceaccount.
    Kopieer de key.
 3. In VaultX: *Integraties* > *Authentik-API* > URL (bv. `https://authentik.jbogaert.be`) en het
