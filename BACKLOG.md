@@ -35,7 +35,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
      en *Systeemstatus* vragen elk hun leesrechten. Eén blueprint (`deploy/authentik/vaultx-rechten.yaml`) voor een
      rol met precies die rechten, een tabel in `docs/toegang.md`, en een test dat elk recht dat de code noemt erin
      staat.
-237. [ ] **Authentik: mislukte aanmeldingen per IP en gebruiker** (op *Toegang*): de reputatiescores van Authentik
+237. [x] (#377) **Authentik: mislukte aanmeldingen per IP en gebruiker** (op *Toegang*): de reputatiescores van Authentik
      (die dalen bij elke mislukte login), de laagste eerst, met *Score wissen*. Zo zie je wie op Authentik
      probeert te raden. Zonder leesrecht zegt de kaart welk recht ontbreekt.
 238. [x] (#374) **Webkluis: onveilige websites** (rapport onder *Gezondheid*), zoals *Unsecured websites* van Bitwarden:

@@ -247,6 +247,28 @@ class AuthentikClient:
         ``authentik_core.view_token`` geeft Authentik geen fout maar enkel de tokens van het token zelf."""
         return await self._list("/core/tokens/", {"intent": intent})
 
+    # ------------------------------------------------------------ reputatie (backlog 237)
+
+    async def reputation_scores(self, page: int) -> dict[str, Any]:
+        """Eén pagina reputatiescores, de laagste eerst: ``{"results": [...], "next": bool}``."""
+        path = "/policies/reputation/scores/"
+        data = await self._request(
+            "GET", path, params={"ordering": "score", "page": page, "page_size": PAGE_SIZE}
+        )
+        if not isinstance(data, dict) or not isinstance(data.get("results"), list):
+            raise AuthentikError(f"Onverwacht antwoord van Authentik op {path}")
+        return {
+            "results": [r for r in data["results"] if isinstance(r, dict)],
+            "next": bool((data.get("pagination") or {}).get("next")),
+        }
+
+    async def reputation_score(self, pk: str) -> dict[str, Any]:
+        return await self._request("GET", f"/policies/reputation/scores/{pk}/")
+
+    async def delete_reputation_score(self, pk: str) -> None:
+        """Een score wissen: die combinatie van gebruikersnaam en IP-adres begint weer bij 0."""
+        await self._request("DELETE", f"/policies/reputation/scores/{pk}/")
+
     # ------------------------------------------------------------ opruimlijst (backlog 201)
 
     async def providers_without_application(self) -> list[dict[str, Any]]:

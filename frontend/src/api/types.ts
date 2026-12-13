@@ -321,6 +321,28 @@ export interface AuthentikTokens {
   truncated: boolean;
 }
 
+// Backlog 237: mislukte aanmeldingen per IP-adres en gebruikersnaam (reputatiescores in Authentik).
+export interface AuthentikReputationScore {
+  pk: string;
+  identifier: string;
+  ip: string;
+  score: number;
+  updated: string | null;
+  place: string;
+  network: string;
+}
+
+export interface AuthentikReputation {
+  authentik: boolean;
+  error: string | null;
+  missing_rights: string[];
+  items: AuthentikReputationScore[];
+  ips: number;
+  identifiers: number;
+  truncated: boolean;
+  link: string | null;
+}
+
 // Backlog 201: opruimlijst voor Authentik op SSO-migratie.
 export interface CleanupReason {
   code: "host_weg" | "geen_aanmelding" | "zonder_app";

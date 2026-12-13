@@ -761,6 +761,7 @@ def main() -> None:
                 ("Herstellink", "#herstellink"),
                 ("Sessies in Authentik", "#sessies"),
                 ("Tokens die nooit verlopen", "#tokens"),
+                ("Mislukte aanmeldingen", "#reputatie"),
                 ("Toegangsaanvragen", "#aanvragen"),
                 ("Per app", "#per-app"),
             ):
@@ -786,6 +787,65 @@ def main() -> None:
             expect(card).to_contain_text("zonder foutmelding")
             expect(card.get_by_text("Elk token verloopt")).to_have_count(0)
             page.unroute("**/api/v1/authentik-tokens")
+
+            step("Toegang: mislukte aanmeldingen per IP en gebruikersnaam (backlog 237; Authentik nagebootst)")
+            where["url"] = "/toegang (mislukte aanmeldingen)"
+            bad = {
+                "pk": "6f1c7f0e-0000-4000-8000-000000000001",
+                "identifier": "admin",
+                "ip": "203.0.113.5",
+                "score": -5,
+                "updated": "2026-12-13T09:15:00Z",
+                "place": "Gent, BE",
+                "network": "Voorbeeld ISP (AS64496)",
+            }
+            meh = {**bad, "pk": "6f1c7f0e-0000-4000-8000-000000000002", "identifier": "jonas", "ip": "192.0.2.10",
+                   "score": -2, "place": "", "network": ""}
+            rep = {
+                "body": {
+                    "authentik": True,
+                    "error": None,
+                    "missing_rights": [],
+                    "items": [bad, meh],
+                    "ips": 2,
+                    "identifiers": 2,
+                    "truncated": False,
+                    "link": "https://authentik.example.org/if/admin/#/policy/reputation",
+                }
+            }
+            cleared: list[str] = []
+
+            def reputation(route) -> None:
+                if route.request.method == "DELETE":
+                    cleared.append(route.request.url.rsplit("/", 1)[1])
+                    rep["body"] = {**rep["body"], "items": [meh], "ips": 1, "identifiers": 1}
+                    route.fulfill(status=200, content_type="application/json", body=json.dumps(bad))
+                else:
+                    route.fulfill(status=200, content_type="application/json", body=json.dumps(rep["body"]))
+
+            page.route("**/api/v1/authentik-reputation**", reputation)
+            page.goto(f"{ui}/")
+            page.goto(f"{ui}/toegang#reputatie")
+            card = page.locator("#reputatie")
+            expect(card).to_contain_text("2 combinaties van gebruikersnaam en IP-adres", timeout=30_000)
+            expect(card).to_be_in_viewport()
+            expect(card.locator("tr", has_text="203.0.113.5")).to_contain_text("Gent, BE · Voorbeeld ISP (AS64496)")
+            expect(card.get_by_role("link", name="Openen in Authentik")).to_have_attribute(
+                "href", "https://authentik.example.org/if/admin/#/policy/reputation"
+            )
+            a11y += a11y_problems(page, "/toegang (mislukte aanmeldingen)")
+            if shots:
+                card.screenshot(path=str(shots / "toegang-mislukte-aanmeldingen.png"))
+            # Twee keer klikken: eerst "Zeker?", dan wissen; de rij verdwijnt en de focus gaat naar de kop.
+            card.get_by_role("button", name=re.compile(r"^Score wissen\s*: admin op 203\.0\.113\.5$")).click()
+            assert cleared == []
+            card.get_by_role("button", name=re.compile(r"^Zeker\? Wissen\s*: admin op 203\.0\.113\.5$")).click()
+            expect(card.get_by_role("status")).to_have_text("Score van admin op 203.0.113.5 gewist.")
+            expect(card.locator("tbody tr")).to_have_count(1)
+            expect(card.get_by_role("heading", name="Mislukte aanmeldingen in Authentik")).to_be_focused()
+            assert cleared == [bad["pk"]], cleared
+            a11y += a11y_problems(page, "/toegang (mislukte aanmeldingen, gewist)")
+            page.unroute("**/api/v1/authentik-reputation**")
 
             step("Toegang: herstellink voor een gebruiker (backlog 227; Authentik nagebootst)")
             where["url"] = "/toegang (herstellink)"

@@ -84,7 +84,14 @@ def sa_token(ak: Authentik) -> tuple[dict, str]:
 
 async def as_vaultx(url: str, token: str, member_pk: int) -> None:
     """Wat VaultX met zijn token doet, met enkel de rol VaultX."""
-    from app.services import authentik_app_mfa, authentik_cleanup, authentik_mfa, authentik_sessions, authentik_tokens
+    from app.services import (
+        authentik_app_mfa,
+        authentik_cleanup,
+        authentik_mfa,
+        authentik_reputation,
+        authentik_sessions,
+        authentik_tokens,
+    )
     from app.services.authentik_client import AuthentikClient, AuthentikError
 
     async with AuthentikClient(url, token) as client:
@@ -93,6 +100,7 @@ async def as_vaultx(url: str, token: str, member_pk: int) -> None:
             ("Tweede factor per app", authentik_app_mfa.collect),
             ("Wie is aangemeld", authentik_sessions.collect),
             ("Tokens die nooit verlopen", authentik_tokens.collect),
+            ("Mislukte aanmeldingen", authentik_reputation.collect),
         ):
             result = await collect(client, url)
             assert not result.get("missing_rights") and not result.get("error"), (name, result)
@@ -126,6 +134,15 @@ async def as_vaultx(url: str, token: str, member_pk: int) -> None:
         else:
             raise AssertionError("herstellink gelukt met enkel de rol VaultX")
         print("    Herstellink: geweigerd zonder de rol VaultX herstellink")
+
+
+async def clear_score(url: str, token: str, pk: str) -> None:
+    """Score wissen (backlog 237) met het token van het serviceaccount."""
+    from app.services.authentik_client import AuthentikClient
+
+    async with AuthentikClient(url, token) as client:
+        await client.reputation_score(pk)
+        await client.delete_reputation_score(pk)
 
 
 async def recovery_allowed(url: str, token: str, member_pk: int) -> None:
@@ -172,6 +189,15 @@ def main() -> None:
     member = ak.one("/core/users/", username="bob-rechten-e2e")
     assert member is not None
     asyncio.run(as_vaultx(url, token, int(member["pk"])))
+    # Een score wissen: de aanmeldingen in de browser eerder in deze job lieten scores achter (+1 per
+    # gelukte). De lijst lezen kan enkel met het beheertoken (de reputatie zelf maak je niet via de API).
+    scores = ak.get("/policies/reputation/scores/")
+    if scores:
+        asyncio.run(clear_score(url, token, str(scores[0]["pk"])))
+        assert str(scores[0]["pk"]) not in {str(r["pk"]) for r in ak.get("/policies/reputation/scores/")}
+        print("    Mislukte aanmeldingen: een score gewist")
+    else:
+        print("    Mislukte aanmeldingen: geen score om te wissen (geen aanmeldingen in deze job)")
 
     step("Rol VaultX herstellink erbij, zoals in de docs")
     ak.c.patch(

@@ -104,6 +104,8 @@ class FakeAuthentik:
         self.token_list: list[dict[str, Any]] = []
         # Backlog 212: actieve sessies (zoals /core/authenticated_sessions/ ze geeft), op uuid.
         self.sessions: dict[str, dict[str, Any]] = {}
+        # Backlog 237: reputatiescores (zoals /policies/reputation/scores/ ze geeft), op pk.
+        self.reputation: dict[str, dict[str, Any]] = {}
         # "/pad/" van een lijst met owner_field waarop het token geen globaal leesrecht heeft: Authentik
         # geeft dan geen 403 maar enkel de objecten van het token zelf (self.me).
         self.own_only: set[str] = set()
@@ -538,6 +540,23 @@ class FakeAuthentik:
                 return httpx.Response(200, json=self.sessions[ms.group(1)])
             if m == "DELETE":
                 del self.sessions[ms.group(1)]
+                return httpx.Response(204)
+        if path == "/policies/reputation/scores/" and m == "GET":
+            # Zoals Authentik: standaard op IP, met ?ordering=score de laagste eerst; gepagineerd.
+            found = sorted(self.reputation.values(), key=lambda r: r["ip"])
+            if q.get("ordering") == "score":
+                found.sort(key=lambda r: r["score"])
+            size, page = int(q.get("page_size", "100")), int(q.get("page", "1"))
+            chunk = found[(page - 1) * size : page * size]
+            pagination = {"next": page + 1 if page * size < len(found) else 0, "count": len(found)}
+            return httpx.Response(200, json={"pagination": pagination, "results": chunk})
+        if mr := re.fullmatch(r"/policies/reputation/scores/([0-9a-f-]{36})/", path):
+            if mr.group(1) not in self.reputation:
+                return httpx.Response(404, json={"detail": "No Reputation Score matches the given query."})
+            if m == "GET":
+                return httpx.Response(200, json=self.reputation[mr.group(1)])
+            if m == "DELETE":
+                del self.reputation[mr.group(1)]
                 return httpx.Response(204)
         if path == "/core/users/me/" and m == "GET":
             return httpx.Response(200, json={"user": self.me, "original": None})
