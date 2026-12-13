@@ -307,6 +307,25 @@ const ACTIONS: Record<string, Phrase> = {
   "vault.note.import.done": (d) =>
     sum("Notities importeren", counts.notes(d), counts.attachments(d), counts.skipped(d)),
   "vault.note.export": (d) => sum("Notities exporteren", counts.notes(d), counts.attachments(d)),
+  // Notities publiceren (backlog 263): nooit de titel of de link, enkel hoe lang en hoe groot.
+  "vault.note.publish": (d) =>
+    sum(
+      "Notitie publiceren via een geheime link",
+      num(d.dagen) !== null && (num(d.dagen) === 1 ? "1 dag geldig" : `${num(d.dagen)} dagen geldig`),
+      bytes(d.grootte),
+    ),
+  "vault.note.publish.update": (d) =>
+    sum(
+      "Gepubliceerde notitie bijwerken",
+      num(d.dagen) !== null && (num(d.dagen) === 1 ? "1 dag geldig" : `${num(d.dagen)} dagen geldig`),
+      bytes(d.grootte),
+    ),
+  "vault.note.publish.link": "Nieuwe link voor een gepubliceerde notitie",
+  "vault.note.unpublish": (d) =>
+    sum(
+      d.verlopen === true ? "Verlopen publicatie van een notitie verwijderen" : "Notitie niet meer publiceren",
+      num(d.geopend) !== null && (num(d.geopend) === 1 ? "1 keer geopend" : `${num(d.geopend)} keer geopend`),
+    ),
   "notes.sync_throttled": "Obsidian-sync afgeremd: te veel verzoeken",
   "vault.config.create": "Config aanmaken",
   "vault.config.trash": "Config naar de prullenbak",

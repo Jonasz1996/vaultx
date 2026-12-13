@@ -387,6 +387,31 @@ de tekst zelf blijft altijd kunnen; de velden volgen. Zet je in VaultX Sync *Ins
 meesynchroniseren* aan, dan delen Obsidian en VaultX `types.json`; importeren en exporteren nemen het mee.
 Staat de plugin uit, dan toont VaultX de eigenschappen enkel.
 
+## Publiceren
+
+Plugin `notities-publiceren`, **standaard uit** (aan = wie een link heeft, leest die notitie zonder
+in te loggen). Zoals Obsidian Publish, maar met een geheime link: **Publiceren** boven een notitie maakt er
+een alleen-lezen pagina van, `<publieke URL>/gepubliceerd#<token>`.
+
+- **Wat er op de pagina komt**: wat je in *Lezen* ziet, gemaakt door je browser: de tekst met opmaak,
+  afbeeldingen (grote foto's verkleind), Mermaid-diagrammen, wiskunde, tabellen van Dataview en Bases.
+  Een notitie die je met `![[…]]` insluit, komt mee; het venster zegt het vooraf, met een voorbeeld.
+- **Wat er niet op komt**: links naar andere notities en tags worden gewone tekst, bijlagen die geen
+  afbeelding zijn (enkel hun naam blijft staan), `||geheime||` stukken (*[verborgen]*), eigenschappen,
+  `%%commentaar%%` en ids. Afbeeldingen van een andere site toont de pagina nooit. Hoogstens 781 kB per
+  pagina: wat niet past, laat de browser weg (de grootste afbeelding eerst).
+- **Wat de server ziet**: enkel die leesbare versie (titel en HTML). De notitie zelf, haar versies en
+  bijlagen blijven end-to-end versleuteld. De publieke pagina zuivert de HTML opnieuw (DOMPurify) en
+  laadt niets van elders.
+- **De link** zie je één keer: VaultX bewaart enkel een hash. Kwijt? *Nieuwe link* (de oude werkt dan
+  niet meer). Elke link verloopt (een dag tot een jaar); **Bijwerken** zet de huidige versie op de
+  pagina, met dezelfde link en een nieuwe vervaldatum. **Niet meer publiceren** haalt de pagina weg.
+- **Overzicht**: ⋯ > *Gepubliceerde notities* toont alles wat je publiceerde, met hoe vaak het geopend
+  werd. Een notitie in de prullenbak is niet zichtbaar (terugzetten maakt ze weer zichtbaar); definitief
+  verwijderen haalt de pagina mee weg, net als de plugin uitzetten (de publicaties blijven dan bewaard).
+- Zoekmachines nemen de pagina niet op (`noindex`, ook in de API). De auditlog krijgt nooit de titel,
+  de tekst of de link: enkel welke notitie, hoe lang en hoe groot.
+
 ## Obsidian
 
 Wil je je notities in Obsidian zelf bewerken, met al je community-plugins, gebruik dan de
@@ -416,6 +441,12 @@ Alles onder `/api/v1/me/notes`, met de VaultX-sessie (cookie + CSRF-header):
 | POST | `/api/v1/me/notes/files` | body: de versleutelde bytes (`application/octet-stream`), header `X-VaultX-File-Name`: versleutelde naam |
 | GET | `/api/v1/me/notes/files/{id}` | versleutelde bytes |
 | DELETE | `/api/v1/me/notes/files/{id}` | bijlage verwijderen |
+| GET | `/api/v1/me/notes/publications` | gepubliceerde notities (plugin `notities-publiceren`) |
+| POST | `/api/v1/me/notes/publications` | `{note_id, title, html, days}`: publiceren; de link staat enkel in dit antwoord |
+| PUT | `/api/v1/me/notes/publications/{id}` | `{title, html, days}`: bijwerken, zelfde link |
+| POST | `/api/v1/me/notes/publications/{id}/link` | nieuwe link (de oude werkt niet meer) |
+| DELETE | `/api/v1/me/notes/publications/{id}` | niet meer publiceren |
+| POST | `/api/v1/gepubliceerd` | `{token}`, zonder login: `{title, html, updated_at, expires_at}` |
 
 `content` is een EncString type 2 (`2.<iv>|<ciphertext>|<mac>`) van
 `{"v":1,"title","folder","body","pinned"}`, max. 2 MB. Opladen en verwijderen

@@ -122,6 +122,12 @@ export async function ready(): Promise<void> {
   if (current !== SOURCE) void loadLocale(SOURCE).then(() => listeners.forEach((l) => l()));
 }
 
+/** Een pagina zonder login (een gepubliceerde notitie): de taal van de browser, tenzij deze browser al een
+ *  keuze onthield. */
+export function setVisitorLocale(browser: string | null | undefined): void {
+  if (!stored()) apply(supported(browser) ?? SOURCE);
+}
+
 /** Kies de taal: de keuze van de gebruiker (onthouden in deze browser), anders de standaard. */
 export function setLocale(user: string | null | undefined, fallback?: string | null): void {
   const chosen = supported(user);

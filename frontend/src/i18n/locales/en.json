@@ -529,6 +529,79 @@
         "tags": "Tags",
         "aliases": "Aliases"
       }
+    },
+    "publish": {
+      "title": "Publish",
+      "intro": "Turn this note into a read-only page with a secret link. Anyone with the link can read it without signing in. Your browser puts the readable version on the server; the note itself stays encrypted. You see the link only once.",
+      "pageTitle": "Title of the page",
+      "valid": "Valid for",
+      "days": {
+        "one": "{count} day",
+        "other": "{count} days"
+      },
+      "year": "1 year",
+      "preparing": "Preparing the page…",
+      "size": "Page size: {size} of at most {max}.",
+      "tooLarge": "The page is too large, even without images: shorten the note or split it up.",
+      "loading": {
+        "one": "{count} image is still being decrypted: wait a moment.",
+        "other": "{count} images are still being decrypted: wait a moment."
+      },
+      "embeds": {
+        "one": "This note shows {count} other note (![[…]]): its text is published as well.",
+        "other": "This note shows {count} other notes (![[…]]): their text is published as well."
+      },
+      "secrets": {
+        "one": "{count} ||secret|| part is left out.",
+        "other": "{count} ||secret|| parts are left out."
+      },
+      "files": {
+        "one": "{count} attachment is not published, only its name.",
+        "other": "{count} attachments are not published, only their names."
+      },
+      "dropped": {
+        "one": "{count} image did not fit and is left out.",
+        "other": "{count} images did not fit and are left out."
+      },
+      "always": "Links to other notes and tags become plain text. Properties, %%comments%% and attachments other than images are never published.",
+      "secretOmitted": "[hidden]",
+      "imageOmitted": "[image left out]",
+      "preview": "Preview of the page",
+      "publish": "Publish",
+      "publishing": "Publishing…",
+      "update": "Update",
+      "updating": "Updating…",
+      "updated": "Page updated: same link, new text and expiry date.",
+      "newLink": "New link",
+      "newLinkAsk": "Make a new link? The old link stops working.",
+      "unpublish": "Unpublish",
+      "unpublishAsk": "Unpublish \"{title}\"? The link stops working.",
+      "unpublished": "\"{title}\" is no longer published.",
+      "link": "Secret link",
+      "copy": "Copy",
+      "copied": "Copied",
+      "open": "Open",
+      "once": "You see this link only once: VaultX keeps only a hash. Lost it? Make a new link.",
+      "copySelf": "Copying did not work: the link is selected, copy it with Ctrl+C (⌘C).",
+      "state": "Published {created} · updated {updated} · {opens}",
+      "opens": {
+        "=0": "never opened",
+        "one": "opened once",
+        "other": "opened {count} times"
+      },
+      "expires": "expires {date}",
+      "expired": "expired on {date}: update to publish again",
+      "listTitle": "Published notes",
+      "listEmpty": "You have not published any notes.",
+      "openNote": "Open note"
     }
+  },
+  "published": {
+    "incomplete": "This link is incomplete. Copy the whole link, including everything after the # sign.",
+    "expired": "This page has expired. Ask whoever shared it for a new link.",
+    "unknown": "This page does not exist (anymore): it was unpublished, or publishing is off in this VaultX.",
+    "error": "The page could not be loaded. Try again later.",
+    "updated": "Last updated {date}",
+    "footer": "Published with VaultX. Search engines do not index this page."
   }
 }

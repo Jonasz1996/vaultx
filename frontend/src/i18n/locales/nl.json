@@ -529,6 +529,79 @@
         "tags": "Tags",
         "aliases": "Aliassen"
       }
+    },
+    "publish": {
+      "title": "Publiceren",
+      "intro": "Maak van deze notitie een alleen-lezen pagina met een geheime link. Wie de link heeft, leest ze zonder in te loggen. Je browser zet de leesbare versie op de server; de notitie zelf blijft versleuteld. De link zie je maar één keer.",
+      "pageTitle": "Titel van de pagina",
+      "valid": "Geldig",
+      "days": {
+        "one": "{count} dag",
+        "other": "{count} dagen"
+      },
+      "year": "1 jaar",
+      "preparing": "Pagina klaarmaken…",
+      "size": "Grootte van de pagina: {size} van hoogstens {max}.",
+      "tooLarge": "De pagina is te groot, ook zonder afbeeldingen: maak de notitie korter of splits ze op.",
+      "loading": {
+        "one": "{count} afbeelding wordt nog ontsleuteld: even geduld.",
+        "other": "{count} afbeeldingen worden nog ontsleuteld: even geduld."
+      },
+      "embeds": {
+        "one": "Deze notitie toont {count} andere notitie (![[…]]): haar tekst komt ook op de pagina.",
+        "other": "Deze notitie toont {count} andere notities (![[…]]): hun tekst komt ook op de pagina."
+      },
+      "secrets": {
+        "one": "{count} ||geheim|| stuk komt niet op de pagina.",
+        "other": "{count} ||geheime|| stukken komen niet op de pagina."
+      },
+      "files": {
+        "one": "{count} bijlage komt niet mee, enkel haar naam.",
+        "other": "{count} bijlagen komen niet mee, enkel hun namen."
+      },
+      "dropped": {
+        "one": "{count} afbeelding paste niet en komt niet mee.",
+        "other": "{count} afbeeldingen pasten niet en komen niet mee."
+      },
+      "always": "Links naar andere notities en tags worden gewone tekst. Eigenschappen, %%commentaar%% en bijlagen die geen afbeelding zijn, komen nooit op de pagina.",
+      "secretOmitted": "[verborgen]",
+      "imageOmitted": "[afbeelding weggelaten]",
+      "preview": "Voorbeeld van de pagina",
+      "publish": "Publiceren",
+      "publishing": "Publiceren…",
+      "update": "Bijwerken",
+      "updating": "Bijwerken…",
+      "updated": "Pagina bijgewerkt: zelfde link, nieuwe tekst en vervaldatum.",
+      "newLink": "Nieuwe link",
+      "newLinkAsk": "Een nieuwe link maken? De oude link werkt dan niet meer.",
+      "unpublish": "Niet meer publiceren",
+      "unpublishAsk": "\"{title}\" niet meer publiceren? De link werkt dan niet meer.",
+      "unpublished": "\"{title}\" is niet meer gepubliceerd.",
+      "link": "Geheime link",
+      "copy": "Kopiëren",
+      "copied": "Gekopieerd",
+      "open": "Openen",
+      "once": "Deze link zie je maar één keer: VaultX bewaart enkel een hash. Kwijt? Maak een nieuwe link.",
+      "copySelf": "Kopiëren lukte niet vanzelf: de link is geselecteerd, kopieer hem met Ctrl+C (⌘C).",
+      "state": "Gepubliceerd op {created} · bijgewerkt op {updated} · {opens}",
+      "opens": {
+        "=0": "nog nooit geopend",
+        "one": "één keer geopend",
+        "other": "{count} keer geopend"
+      },
+      "expires": "verloopt op {date}",
+      "expired": "verlopen op {date}: werk bij om opnieuw te publiceren",
+      "listTitle": "Gepubliceerde notities",
+      "listEmpty": "Je publiceerde nog geen notities.",
+      "openNote": "Notitie openen"
     }
+  },
+  "published": {
+    "incomplete": "Deze link is onvolledig. Kopieer de volledige link, met alles na het #-teken.",
+    "expired": "Deze pagina is verlopen. Vraag wie ze deelde om een nieuwe link.",
+    "unknown": "Deze pagina bestaat niet (meer): ze werd niet meer gepubliceerd, of publiceren staat uit in deze VaultX.",
+    "error": "De pagina kon niet geladen worden. Probeer het later opnieuw.",
+    "updated": "Laatst bijgewerkt op {date}",
+    "footer": "Gepubliceerd met VaultX. Zoekmachines nemen deze pagina niet op."
   }
 }

@@ -40,9 +40,9 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
      wordt nooit bewaard, gelogd of via ntfy gestuurd.
 262. [ ] **Links: bewaren met de officiële Linkwarden-extensie en -app** (Linkwarden): VaultX spreekt het deel van de
      Linkwarden-API dat de browserextensie en de gsm-app gebruiken, met een eigen API-sleutel. Nieuwe plugin, standaard uit.
-263. [ ] **Notities: een notitie publiceren** (zoals Obsidian Publish): een notitie als alleen-lezen pagina via een geheime
-     link; je browser zet de leesbare versie op de server (de rest blijft versleuteld), met *Bijwerken* en *Niet meer
-     publiceren*. Nieuwe plugin, standaard uit.
+263. [x] (#409) **Notities: een notitie publiceren** (zoals Obsidian Publish): een notitie als alleen-lezen pagina via een
+     geheime link; je browser zet de leesbare versie op de server (de rest blijft versleuteld), met *Bijwerken*, *Nieuwe
+     link* en *Niet meer publiceren*. Nieuwe plugin `notities-publiceren`, standaard uit.
 264. [ ] **Kluis: ontgrendelen met een passkey** (Bitwarden *Log in with passkey*): een passkey met PRF (beveiligingssleutel,
      Android, iPhone, Windows Hello waar het kan) ontgrendelt de kluis zonder hoofdwachtwoord. Het hoofdwachtwoord blijft
      werken.

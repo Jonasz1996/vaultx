@@ -244,6 +244,14 @@ def main() -> None:
                 headers=CSRF,
             )
             assert app.ok, app.text()
+            # Notities publiceren staat standaard uit (backlog 263): aan, en de pagina opnieuw laden zodat
+            # de webinterface het weet (de kluis is nog niet actief, dus niets gaat verloren).
+            r = page.request.put(
+                f"{ui}/api/v1/plugins", data={"changes": {"notities-publiceren": True}}, headers=CSRF
+            )
+            assert r.ok, r.text()
+            page.reload()
+            expect(page.get_by_role("heading", name="Mijn kluis")).to_be_visible()
 
             step("Kluis activeren in de browser")
             pw_inputs = page.locator("input[type=password]")
@@ -943,6 +951,71 @@ def main() -> None:
                 pairs
             )
             assert ("vault.note.file.upload", "success") in pairs, pairs
+
+            step("Publiceren via een geheime link (backlog 263): enkel de leesbare versie, zonder login")
+            page.get_by_role("button", name="Lezen").click()
+            page.get_by_role("button", name="Publiceren", exact=True).click()
+            dialog = page.get_by_role("dialog", name="Publiceren")
+            expect(dialog.get_by_text("1 bijlage komt niet mee, enkel haar naam.")).to_be_visible(timeout=20_000)
+            expect(dialog.get_by_label("Titel van de pagina")).to_have_value("Proxmox herstel")
+            dialog.get_by_label("Geldig").select_option("7")
+            dialog.get_by_role("button", name="Publiceren", exact=True).click()
+            link = dialog.get_by_label("Geheime link")
+            expect(link).to_have_value(re.compile(rf"^{re.escape(ui)}/gepubliceerd#[A-Za-z0-9_-]{{43}}$"))
+            proxmox_url = link.input_value()
+            expect(dialog.get_by_text("Gepubliceerd op")).to_be_visible()
+            shot(page, "18-publiceren")
+            dialog.get_by_role("button", name="Sluiten").click()
+            open_note(page, "Wifi thuis")
+            page.get_by_role("button", name="Publiceren", exact=True).click()
+            dialog = page.get_by_role("dialog", name="Publiceren")
+            expect(dialog.get_by_text("1 ||geheim|| stuk komt niet op de pagina.")).to_be_visible(timeout=20_000)
+            dialog.get_by_role("button", name="Publiceren", exact=True).click()
+            wifi_url = dialog.get_by_label("Geheime link").input_value()
+            dialog.get_by_role("button", name="Sluiten").click()
+            with psycopg.connect(dsn) as conn:
+                pages = [r[0] for r in conn.execute("SELECT html FROM vault_note_publications").fetchall()]
+            assert len(pages) == 2 and not any("data-note" in h or "data-file" in h for h in pages), pages
+            assert not any("geheim-wifi" in h for h in pages), "het geheim staat in de gepubliceerde versie"
+
+            anon = browser.new_context(viewport={"width": 1100, "height": 900}, locale="nl-BE")
+            pub = anon.new_page()
+            pub.on("pageerror", lambda e: errors.append(f"gepubliceerd: {e}"))
+            pub.on(
+                "console",
+                lambda m: errors.append(f"gepubliceerd: {m.text}") if "Content Security Policy" in m.text else None,
+            )
+            pub.goto(proxmox_url)
+            expect(pub.get_by_role("heading", name="Proxmox herstel")).to_be_visible(timeout=15_000)
+            md = pub.locator("article .md")
+            expect(md.locator("img")).to_have_count(3)  # twee bijlagen en het Mermaid-diagram
+            expect(md.locator("img").first).to_have_js_property("complete", True)
+            assert md.locator("img").first.evaluate("i => i.naturalWidth") > 0
+            expect(md.locator("math")).to_have_count(2)
+            expect(md.locator("span.wikilink", has_text="Grafana runbook").first).to_be_visible()
+            expect(md.locator("[data-note], [data-file], input, button, a.wikilink")).to_have_count(0)
+            expect(md.locator("span.file-link", has_text="wachtwoorden-router.txt")).to_be_visible()
+            md.locator(".footnote-ref a, sup a").first.click()
+            assert pub.url == proxmox_url, pub.url  # een voetnoot vervangt het token in het adres niet
+            a11y_check(pub, "gepubliceerde notitie")
+            shot(pub, "19-gepubliceerd")
+            pub.goto(wifi_url)
+            expect(pub.get_by_role("heading", name="Wifi thuis")).to_be_visible(timeout=15_000)
+            expect(pub.locator("article .md")).not_to_contain_text("geheim-wifi")
+            expect(pub.locator("article .md .secret-omitted")).to_have_text("[verborgen]")
+
+            page.get_by_role("button", name="Meer").click()
+            page.get_by_role("button", name="Gepubliceerde notities…").click()
+            listing = page.get_by_role("dialog", name="Gepubliceerde notities")
+            expect(listing.locator("li")).to_have_count(2)
+            expect(listing.locator("li", has_text="Proxmox herstel")).to_contain_text("één keer geopend")
+            listing.get_by_role("button", name="Niet meer publiceren: Wifi thuis").click()
+            expect(listing.locator("li")).to_have_count(1)
+            listing.get_by_role("button", name="Sluiten").click()
+            pub.goto(wifi_url)
+            pub.reload()
+            expect(pub.get_by_role("alert")).to_contain_text("bestaat niet (meer)")
+            anon.close()
 
             step("Server wisselt de inhoud van twee notities om: de browser merkt het")
             with psycopg.connect(dsn) as conn:

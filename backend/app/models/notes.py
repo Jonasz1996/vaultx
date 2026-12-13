@@ -9,7 +9,7 @@ revisienummer en tijdstempels; links, tags en zoeken rekent de browser uit.
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Index, Integer, LargeBinary, Text, UniqueConstraint, func
+from sqlalchemy import DateTime, ForeignKey, Index, Integer, LargeBinary, String, Text, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, deferred, mapped_column
 
@@ -85,4 +85,32 @@ class VaultNoteFile(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
-__all__ = ["VaultNote", "VaultNoteFile", "VaultNoteTombstone", "VaultNoteVersion"]
+class VaultNotePublication(Base):
+    """Backlog 263 (plugin notities-publiceren): een notitie als alleen-lezen pagina via een geheime link,
+    zoals Obsidian Publish. De browser van de eigenaar zet de leesbare versie hier (titel en HTML, met de
+    afbeeldingen erin); de notitie zelf blijft end-to-end versleuteld. VaultX bewaart enkel de SHA-256 van
+    het token: de link zie je één keer. Eén publicatie per notitie; de notitie definitief verwijderen haalt
+    ook haar publicatie weg."""
+
+    __tablename__ = "vault_note_publications"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=new_uuid)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    note_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("vault_notes.id", ondelete="CASCADE"), unique=True
+    )
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    title: Mapped[str] = mapped_column(String(300))
+    # De leesbare versie; de publieke pagina zuivert ze opnieuw voor ze iets toont.
+    html: Mapped[str] = deferred(mapped_column(Text, nullable=False))
+    size: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    open_count: Mapped[int] = mapped_column(Integer, default=0)
+    last_opened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+__all__ = ["VaultNote", "VaultNoteFile", "VaultNotePublication", "VaultNoteTombstone", "VaultNoteVersion"]

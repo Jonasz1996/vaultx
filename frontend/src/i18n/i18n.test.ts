@@ -1,5 +1,17 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { LOCALES, SOURCE, available, keys, loadAll, loadLocale, locale, setLocale, supported, translate } from "./index";
+import {
+  LOCALES,
+  SOURCE,
+  available,
+  keys,
+  loadAll,
+  loadLocale,
+  locale,
+  setLocale,
+  setVisitorLocale,
+  supported,
+  translate,
+} from "./index";
 
 describe("i18n", () => {
   beforeAll(loadAll);
@@ -56,5 +68,17 @@ describe("i18n", () => {
     expect(locale()).toBe("nl");
     setLocale(null, "en");
     expect(locale()).toBe("en");
+  });
+
+  it("a visitor without an account gets the browser language, unless this browser chose one", () => {
+    localStorage.removeItem("vaultx.locale");
+    setVisitorLocale("nl-BE");
+    expect(locale()).toBe("nl");
+    setVisitorLocale("fr-FR"); // geen Frans: Engels
+    expect(locale()).toBe("en");
+    setLocale("nl");
+    setVisitorLocale("en-US"); // de onthouden keuze wint
+    expect(locale()).toBe("nl");
+    setLocale(null, "en");
   });
 });

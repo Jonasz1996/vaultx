@@ -73,6 +73,7 @@ async def test_export_npm_and_authentik_without_secrets(admin, fake_npm, fake_au
         "links-controle",
         "links-delen",
         "links-rss",
+        "notities-publiceren",
         "push",
         "tweestap-mogelijk",
         "updates",

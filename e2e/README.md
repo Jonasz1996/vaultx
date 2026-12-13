@@ -178,7 +178,9 @@ activeren, ontgrendelen (fout en juist wachtwoord), voorbeeldnotities met
 wikilinks, een catalogus-link, callout, taken en een geheim, `[[`-suggesties,
 hernoemen met links bijwerken, zoeken op tag, grafiek, import, versies,
 prullenbak en vergrendelen. Daarna kijkt het in PostgreSQL dat er nergens klare
-tekst staat.
+tekst staat. Tot slot publiceert het twee notities (plugin `notities-publiceren`) en opent het de
+pagina's in een browser zonder login: afbeeldingen, diagram en wiskunde staan erop, links naar andere
+notities zijn gewone tekst, het geheim en de bijlage niet; *Niet meer publiceren* haalt een pagina weg.
 
 ```bash
 cd frontend && npm ci && npm run build && cd ..
