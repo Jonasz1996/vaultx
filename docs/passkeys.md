@@ -86,6 +86,8 @@ Standaard uit: een beheerder zet hem aan onder *Instellingen > Plugins*. Een pas
   kan zonder master password.
 - **Wat VaultX bewaart**: naast de publieke sleutel je user key, ingepakt met een sleutel die enkel de
   passkey kan maken. VaultX kan hem niet openen.
+- Beheerders zien onder [*Kluizen*](bitwarden.md#kluisoverzicht-voor-beheerders) hoeveel passkeys om te
+  ontgrendelen een kluis heeft, nooit hun namen.
 
 Meer: [bitwarden.md](bitwarden.md#ontgrendelen-met-een-passkey-plugin-kluis-passkey).
 

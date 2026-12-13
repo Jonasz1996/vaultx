@@ -27,6 +27,8 @@ class VaultAccountOut(BaseModel):
     kdf_weak: bool
     totp: bool
     security_keys: int
+    # Backlog 274: passkeys die de kluis openen zonder master password (plugin kluis-passkey); nooit namen.
+    unlock_passkeys: int = 0
     devices: int
     last_sync_at: datetime | None
     items: int
@@ -43,6 +45,7 @@ class VaultTotals(BaseModel):
     vaults: int
     with_2fa: int
     without_2fa: int
+    with_unlock_passkey: int = 0
 
 
 class VaultAdminPage(BaseModel):
@@ -56,7 +59,10 @@ class VaultAdminPage(BaseModel):
 @router.get(
     "",
     response_model=VaultAdminPage,
-    summary="Kluisoverzicht: per gebruiker kluis, tweestapsverificatie, apparaten (nooit inhoud)",
+    summary=(
+        "Kluisoverzicht: per gebruiker kluis, tweestapsverificatie, passkeys om te ontgrendelen, apparaten "
+        "(nooit inhoud)"
+    ),
 )
 async def vault_overview(
     p: CurrentPrincipal,
