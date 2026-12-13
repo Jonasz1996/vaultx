@@ -22,7 +22,8 @@ export const PAGES = [
   ["src/pages/Notes.tsx", "Notities", 95],
   ["src/pages/Vault.tsx", "Mijn kluis", 100],
   ["src/pages/Configs.tsx", "Configs-kluis", 40],
-  ["src/pages/Links.tsx", "Links", 35],
+  // Links: 34 KiB tot backlog 255 de vensters en de leesbare kopie (met DOMPurify) apart liet laden.
+  ["src/pages/Links.tsx", "Links", 25],
 ];
 // npm-pakketten die apart moeten blijven (naam of begin van de naam).
 export const LAZY = [

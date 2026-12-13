@@ -20,7 +20,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
      zijn klok afwijkt van die van de database. Vanaf 5 seconden zeggen `doctor` (*klok*), *Systeemstatus* en het
      dashboard welke node en wat dat breekt (codes van tweestapsverificatie, aanmeldingen van de Bitwarden-apps), met
      wat je doet. Nooit *FOUT*.
-255. [ ] **Links: kleinere eerste download** (snelheid): de weergaven in de zijbalk (Dubbels, Markeringen, RSS, Controle,
+255. [x] (#399) **Links: kleinere eerste download** (snelheid): de weergaven in de zijbalk (Dubbels, Markeringen, RSS, Controle,
      Delen) en de vensters laden pas als je ze opent, zodat Links ruim onder zijn budget zit voor wat nog komt.
 256. [ ] **Kluis: importeren uit je browser en andere wachtwoordmanagers** (Bitwarden): de CSV van Edge, Chrome, Firefox
      en Safari, en de CSV van Bitwarden, KeePassXC, 1Password en LastPass. Alles in de browser, met een voorbeeld vooraf;
