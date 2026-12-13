@@ -1264,10 +1264,39 @@ async def _secret_key(db: AsyncSession, settings: Settings) -> list[Finding]:
     ]
 
 
+def _packages() -> list[Finding]:
+    """Backlog 234: kloppen de Python-pakketten van deze node met backend/requirements.txt? Na een update
+    met nieuwe versies moet elke node pip install doen. Nooit een FOUT: een node met oudere versies draait
+    meestal gewoon (en ontbreekt een pakket, dan start hij niet en draait doctor ook niet)."""
+    import sys
+    from pathlib import Path
+
+    from app.services import requirements_check
+
+    result = requirements_check.check()
+    if result is None:
+        return [Finding("pakketten", INFO, "Geen backend/requirements.txt naast de code: niet nagekeken")]
+    total, problems = result
+    if not problems:
+        return [Finding("pakketten", OK, f"De {total} pakketten uit requirements.txt kloppen met deze venv")]
+    pip = Path(sys.executable).with_name("pip")
+    listed = ", ".join(p.describe() for p in problems)
+    return [
+        Finding(
+            "pakketten",
+            WARN,
+            f"{len(problems)} van {total} pakketten op deze node niet zoals requirements.txt: {listed}. "
+            f"Draai {pip} install -r {requirements_check.REQUIREMENTS} en herstart VaultX (systemctl "
+            "restart cf-vaultx).",
+        )
+    ]
+
+
 CHECKS = (
     "database",
     "migraties",
     "instellingen",
+    "pakketten",
     "geheime-sleutel",
     "authentik",
     "authentik-provider",
@@ -1324,6 +1353,8 @@ async def run_checks(
     await _integrations(db, settings)
     if want("instellingen"):
         findings += _settings(settings)
+    if want("pakketten"):
+        findings += _packages()
     if want("geheime-sleutel"):
         findings += await _secret_key(db, settings)
     if want("authentik"):
