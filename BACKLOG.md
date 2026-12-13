@@ -19,7 +19,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 231. [x] (#368) **Toegangslog: zoektermen en domeinen uit het adres** (privacy): de toegangslog schrijft ook `q` van *Links*
      (waar je naar zocht) en `/icons/<domein>/icon.png` (welke sites in je kluis en je links staan). Die worden
      `***`; de rest van de regel blijft. `docs/wat-ziet-de-server.md` zegt wat er nog in de log staat.
-232. [x] (#369) **Databasefouten zonder waarden in de log** (privacy): bij een conflict zet PostgreSQL de waarde in `DETAIL`
+232. [x] (#370) **Databasefouten zonder waarden in de log** (privacy): bij een conflict zet PostgreSQL de waarde in `DETAIL`
      (`Key (email)=(…) already exists`). VaultX logt de fout zonder die waarde (tabel en kolom blijven), met een
      test per soort conflict.
 233. [x] (#367) **Afhankelijkheden bijwerken** (dependabot #360 tot #365): FastAPI 0.166, SQLAlchemy 2.1.10, psycopg 3.3.10,
