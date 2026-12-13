@@ -69,6 +69,7 @@ def upgrade() -> None:
     )
     op.create_index(op.f("ix_link_collection_members_user_id"), "link_collection_members", ["user_id"])
     op.create_index(op.f("ix_link_collection_members_team_id"), "link_collection_members", ["team_id"])
+    op.create_index(op.f("ix_link_collection_members_added_by"), "link_collection_members", ["added_by"])
     op.create_index(
         "uq_link_collection_members_user",
         "link_collection_members",
