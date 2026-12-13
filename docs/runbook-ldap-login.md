@@ -43,7 +43,7 @@ docker compose logs --tail 100 authentik-ldap
   `docker compose up -d`.
 - **`connection refused` / `no such host` naar Authentik**: de container bereikt
   `AUTHENTIK_HOST` niet (DNS, netwerkwissel, firewall). Test vanaf de host:
-  `curl -sI https://authentik.jbogaert.be/-/health/live/`.
+  `curl -sI https://authentik.example.com/-/health/live/`.
 - **Versie**: het image hoort dezelfde versie te hebben als Authentik. Na een Authentik-update:
   `image: ghcr.io/goauthentik/ldap:<nieuwe versie>` en `docker compose up -d`.
 - In Authentik: *Applications > Outposts*, de outpost "VaultX LDAP-outpost" moet een recente

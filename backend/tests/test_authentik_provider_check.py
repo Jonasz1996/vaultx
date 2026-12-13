@@ -45,7 +45,7 @@ def _provider(**over: Any) -> dict[str, Any]:
             {"matching_mode": "strict", "url": f"{EXTRA}/login?logged_out=1", "redirect_uri_type": "logout"},
         ],
         "logout_method": "backchannel",
-        "logout_uri": "http://192.168.115.160/auth/backchannel-logout",
+        "logout_uri": "http://192.168.1.160/auth/backchannel-logout",
     }
     return {**p, **over}
 

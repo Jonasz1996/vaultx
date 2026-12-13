@@ -22,22 +22,22 @@ def _app(name: str, url: str | None = None, app_type: str | None = None):
 @pytest.mark.parametrize(
     ("name", "url", "app_type", "kind", "method"),
     [
-        ("Proxmox", "https://pve.jbogaert.be", "proxmox", "proxmox", "oidc"),
-        ("PBS", "https://pbs.jbogaert.be", "proxmox", "pbs", "oidc"),
+        ("Proxmox", "https://pve.example.com", "proxmox", "proxmox", "oidc"),
+        ("PBS", "https://pbs.example.com", "proxmox", "pbs", "oidc"),
         ("Proxmox Backup", "https://backup.lan:8007", None, "pbs", "oidc"),
         ("OPNsense", "https://fw.lan", "opnsense", "opnsense", "ldap"),
-        ("TrueNAS", "https://nas.jbogaert.be", None, "truenas", "ldap"),
-        ("NAS", "https://nas.jbogaert.be", None, "truenas", "ldap"),
+        ("TrueNAS", "https://nas.example.com", None, "truenas", "ldap"),
+        ("NAS", "https://nas.example.com", None, "truenas", "ldap"),
         ("Opslag", "https://storage.lan", "truenas", "truenas", "ldap"),
-        ("FreeNAS", "https://192.168.10.20", None, "truenas", "ldap"),
-        ("NPM", "https://npm.jbogaert.be", "nginx-proxy-manager", "nginx-proxy-manager", "forward_auth"),
-        ("Uptime Kuma", "https://status.jbogaert.be", None, "uptime-kuma", "forward_auth"),
-        ("Pentest-dashboard", "https://pentest.jbogaert.be", None, "pentest-dashboard", "forward_auth"),
-        ("Homepage", "https://home.jbogaert.be", None, "homepage", "oidc"),
-        ("cssthema", "https://css.jbogaert.be", None, "cssthema", "oidc"),
-        ("Grafana", "https://grafana.jbogaert.be", "grafana", "grafana", "oidc"),
-        ("Authentik", "https://authentik.jbogaert.be", "authentik", "authentik", "keep_local"),
-        ("Iets eigens", "https://iets.jbogaert.be", None, None, "forward_auth"),
+        ("FreeNAS", "https://192.168.1.20", None, "truenas", "ldap"),
+        ("NPM", "https://npm.example.com", "nginx-proxy-manager", "nginx-proxy-manager", "forward_auth"),
+        ("Uptime Kuma", "https://status.example.com", None, "uptime-kuma", "forward_auth"),
+        ("Pentest-dashboard", "https://pentest.example.com", None, "pentest-dashboard", "forward_auth"),
+        ("Homepage", "https://home.example.com", None, "homepage", "oidc"),
+        ("cssthema", "https://css.example.com", None, "cssthema", "oidc"),
+        ("Grafana", "https://grafana.example.com", "grafana", "grafana", "oidc"),
+        ("Authentik", "https://authentik.example.com", "authentik", "authentik", "keep_local"),
+        ("Iets eigens", "https://iets.example.com", None, None, "forward_auth"),
     ],
 )
 def test_recommended_methods(name, url, app_type, kind, method):
@@ -50,8 +50,8 @@ def test_opnsense_goes_last_and_proxmox_redirect_is_the_origin():
     assert recipe_for(_app("OPNsense", app_type="opnsense"))[1].last
     from app.services.sso_recipes import suggested_redirects
 
-    a = _app("Proxmox", "https://pve.jbogaert.be:8006/", "proxmox")
-    assert suggested_redirects(a, recipe_for(a)[1]) == ["https://pve.jbogaert.be:8006"]
+    a = _app("Proxmox", "https://pve.example.com:8006/", "proxmox")
+    assert suggested_redirects(a, recipe_for(a)[1]) == ["https://pve.example.com:8006"]
 
 
 async def _org(admin, fake_authentik: FakeAuthentik) -> dict:
@@ -97,8 +97,8 @@ def _codes(plan_or_row) -> dict[str, str]:
 
 async def test_overview_shows_current_recommended_and_status(admin, fake_authentik):
     org = await _org(admin, fake_authentik)
-    await _manual_app(admin, org, "Proxmox", "https://pve.jbogaert.be", "proxmox")
-    await _manual_app(admin, org, "OPNsense", "https://fw.jbogaert.be", "opnsense")
+    await _manual_app(admin, org, "Proxmox", "https://pve.example.com", "proxmox")
+    await _manual_app(admin, org, "OPNsense", "https://fw.example.com", "opnsense")
     r = await admin.get("/api/v1/sso-migration")
     assert r.status_code == 200, r.text
     data = r.json()
@@ -108,7 +108,7 @@ async def test_overview_shows_current_recommended_and_status(admin, fake_authent
     pve = rows["Proxmox"]
     assert pve["current_method"] == "local" and pve["current_label"] == "lokaal"
     assert pve["recommended_method"] == "oidc" and pve["target_method"] == "oidc"
-    assert pve["suggested_redirect_uris"] == ["https://pve.jbogaert.be"]
+    assert pve["suggested_redirect_uris"] == ["https://pve.example.com"]
     assert pve["breakglass"]["suggested_username"] == "breakglass@pve"
     assert pve["can_migrate"] is False and "breakglass_missing" in _codes(pve)
     opn = rows["OPNsense"]
@@ -118,8 +118,8 @@ async def test_overview_shows_current_recommended_and_status(admin, fake_authent
 
 async def test_breakglass_gate_dry_run_and_oidc_migration(admin, fake_authentik):
     org = await _org(admin, fake_authentik)
-    base = await _manual_app(admin, org, "Proxmox", "https://pve.jbogaert.be", "proxmox")
-    body = {"redirect_uris": ["https://pve.jbogaert.be"]}
+    base = await _manual_app(admin, org, "Proxmox", "https://pve.example.com", "proxmox")
+    body = {"redirect_uris": ["https://pve.example.com"]}
 
     # Zonder break-glass: dry-run blokkeert en omzetten wordt geweigerd.
     plan = (await admin.post_json(f"{base}/preview", body)).json()
@@ -145,8 +145,8 @@ async def test_breakglass_gate_dry_run_and_oidc_migration(admin, fake_authentik)
     assert r.status_code == 200, r.text
     out = r.json()
     [provider] = fake_authentik.oauth2()
-    assert out["provider"] == provider["name"] == "VaultX login: pve.jbogaert.be"
-    assert provider["redirect_uris"] == [{"matching_mode": "strict", "url": "https://pve.jbogaert.be"}]
+    assert out["provider"] == provider["name"] == "VaultX login: pve.example.com"
+    assert provider["redirect_uris"] == [{"matching_mode": "strict", "url": "https://pve.example.com"}]
     m = out["migration"]
     assert m["status"] == "sso_active" and m["current_method"] == "oidc" and m["auto_login"]
 
@@ -165,7 +165,7 @@ async def test_breakglass_gate_dry_run_and_oidc_migration(admin, fake_authentik)
 
 async def test_breakglass_must_be_in_my_vault_and_still_exist(admin, make_client, fake_authentik):
     org = await _org(admin, fake_authentik)
-    base = await _manual_app(admin, org, "Homepage", "https://home.jbogaert.be")
+    base = await _manual_app(admin, org, "Homepage", "https://home.example.com")
     account, h = await _vault(admin)
 
     # Een item uit iemand anders kluis telt niet.
@@ -193,8 +193,8 @@ async def test_breakglass_must_be_in_my_vault_and_still_exist(admin, make_client
 
 async def test_opnsense_only_after_the_rest_and_ldap_waits_for_next_step(admin, fake_authentik):
     org = await _org(admin, fake_authentik)
-    opn = await _manual_app(admin, org, "OPNsense", "https://fw.jbogaert.be", "opnsense")
-    kuma = await _manual_app(admin, org, "Uptime Kuma", "https://status.jbogaert.be")
+    opn = await _manual_app(admin, org, "OPNsense", "https://fw.example.com", "opnsense")
+    kuma = await _manual_app(admin, org, "Uptime Kuma", "https://status.example.com")
     account, h = await _vault(admin)
     await _breakglass(admin, opn, account, h)
 
@@ -264,7 +264,7 @@ async def test_forward_auth_never_locks_vaultx_out_of_npm(admin, fake_npm, fake_
 
 async def test_only_org_managers(admin, make_client, fake_authentik):
     org = await _org(admin, fake_authentik)
-    base = await _manual_app(admin, org, "Homepage", "https://home.jbogaert.be")
+    base = await _manual_app(admin, org, "Homepage", "https://home.example.com")
     viewer = await make_client()
     await viewer.login("eve")
     assert (await viewer.get("/api/v1/sso-migration")).json()["items"] == []
@@ -297,21 +297,21 @@ async def test_proxmox_cluster_nodes_are_one_app(admin, fake_authentik):
     """Backlog 1/12 (a): nodes van één Proxmox-cluster zijn één rij (één realm, één breakglass@pve)."""
     org = await _org(admin, fake_authentik)
     for name, url in (
-        ("pve2", "https://pve2.jbogaert.be:8006"),
-        ("pve1", "https://pve1.jbogaert.be:8006"),
-        ("pve-3", "https://pve-3.jbogaert.be"),
+        ("pve2", "https://pve2.example.com:8006"),
+        ("pve1", "https://pve1.example.com:8006"),
+        ("pve-3", "https://pve-3.example.com"),
         ("Lab", "https://192.168.20.5:8006"),
     ):
         await _manual_app(admin, org, name, url, "proxmox")
-    await _manual_app(admin, org, "PBS", "https://pbs.jbogaert.be:8007", "proxmox")
+    await _manual_app(admin, org, "PBS", "https://pbs.example.com:8007", "proxmox")
     data = (await admin.get("/api/v1/sso-migration")).json()
     rows = {i["name"]: i for i in data["items"]}
     assert set(rows) == {"pve1", "Lab", "PBS"}  # pve2 en pve-3 hangen onder pve1
     assert sorted(n["name"] for n in rows["pve1"]["cluster"]) == ["pve-3", "pve2"]
     assert rows["pve1"]["suggested_redirect_uris"] == [
-        "https://pve1.jbogaert.be:8006",
-        "https://pve2.jbogaert.be:8006",
-        "https://pve-3.jbogaert.be",
+        "https://pve1.example.com:8006",
+        "https://pve2.example.com:8006",
+        "https://pve-3.example.com",
     ]
     assert rows["pve1"]["breakglass"]["suggested_username"] == "breakglass@pve"
     assert rows["Lab"]["cluster"] == [] and rows["PBS"]["cluster"] == []

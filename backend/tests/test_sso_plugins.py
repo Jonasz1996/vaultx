@@ -159,7 +159,7 @@ async def test_bundle_has_no_private_details():
     for plugin in sp.registry().values():
         for rel, data in sp.bundle(plugin):
             text = data.decode("utf-8", "replace").lower()
-            for bad in ("jbogaert", "192.168.", 'client_secret":', 'password":'):
+            for bad in ("192.168.", 'client_secret":', 'password":'):
                 assert bad not in text, f"{plugin.key}/{rel} bevat {bad}"
 
 

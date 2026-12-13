@@ -17,17 +17,17 @@ def _app(name: str, url: str | None = None, app_type: str | None = None, auth: s
 @pytest.mark.parametrize(
     ("name", "url", "app_type", "kind", "method"),
     [
-        ("Jellyfin", "https://jellyfin.jbogaert.be", "jellyfin", "jellyfin", "ldap"),
-        ("Zabbix", "https://zabbix.jbogaert.be", None, "zabbix", "ldap"),
-        ("BookStack", "https://wiki.jbogaert.be", None, "bookstack", "oidc"),
-        ("Linkwarden", "https://links.jbogaert.be", None, "linkwarden", "oidc"),
-        ("Sonarr", "https://sonarr.jbogaert.be", "sonarr", "sonarr", "forward_auth"),
-        ("Prometheus", "https://prom.jbogaert.be", "prometheus", "prometheus", "forward_auth"),
-        ("Plex", "https://plex.jbogaert.be", "plex", "plex", "keep_local"),
+        ("Jellyfin", "https://jellyfin.example.com", "jellyfin", "jellyfin", "ldap"),
+        ("Zabbix", "https://zabbix.example.com", None, "zabbix", "ldap"),
+        ("BookStack", "https://wiki.example.com", None, "bookstack", "oidc"),
+        ("Linkwarden", "https://links.example.com", None, "linkwarden", "oidc"),
+        ("Sonarr", "https://sonarr.example.com", "sonarr", "sonarr", "forward_auth"),
+        ("Prometheus", "https://prom.example.com", "prometheus", "prometheus", "forward_auth"),
+        ("Plex", "https://plex.example.com", "plex", "plex", "keep_local"),
         # OIDC via de custom integratie sso_login (SSO-plugin), niet forward-auth: dat blokkeert de app.
-        ("Home Assistant", "https://ha.jbogaert.be", "home-assistant", "home-assistant", "oidc"),
-        ("Pi-hole", "https://dns.jbogaert.be", "pihole", "pihole", "forward_auth"),
-        ("Keycloak", "https://kc.jbogaert.be", "keycloak", "keycloak", "keep_local"),
+        ("Home Assistant", "https://ha.example.com", "home-assistant", "home-assistant", "oidc"),
+        ("Pi-hole", "https://dns.example.com", "pihole", "pihole", "forward_auth"),
+        ("Keycloak", "https://kc.example.com", "keycloak", "keycloak", "keep_local"),
     ],
 )
 def test_every_known_app_gets_a_recommendation(name, url, app_type, kind, method):

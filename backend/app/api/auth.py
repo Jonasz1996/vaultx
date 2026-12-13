@@ -589,7 +589,7 @@ async def methods(request: Request, db: DbSession, settings: SettingsDep) -> dic
     password = settings.local_login_enabled and not outside
     # Van buitenaf is Authentik de enige weg: dan meteen doorsturen, tenzij dat bewust uit staat.
     auto = settings.oidc_auto_redirect_enabled or (outside and settings.oidc_auto_redirect is None)
-    # Standalone (1/12): op een IP-adres of LAN-naam (bv. https://192.168.115.160) stuurt de
+    # Standalone (1/12): op een IP-adres of LAN-naam (bv. https://192.168.1.160) stuurt de
     # loginpagina nooit zelf door, ook niet naar Authentik: daar moet lokaal inloggen altijd kunnen.
     # De publieke naam zelf (VAULTX_PUBLIC_URL) volgt wel de instellingen.
     host = request.url.hostname

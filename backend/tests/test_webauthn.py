@@ -215,7 +215,7 @@ async def test_no_security_keys_on_an_ip_address(make_client, monkeypatch):
 
     c = await make_client()
     account = await enroll(c, "jonas")
-    monkeypatch.setattr(get_settings(), "public_url", "https://192.168.10.50")
+    monkeypatch.setattr(get_settings(), "public_url", "https://192.168.1.50")
     assert (await c.get(VAULT)).json()["security_keys_available"] is False
     r = await c.post_json(
         f"{VAULT}/2fa/security-keys/options", {"master_password_hash": account.password_hash}
@@ -242,14 +242,14 @@ def test_challenge_is_bound_to_user_purpose_and_time(monkeypatch):
     with pytest.raises(webauthn.WebAuthnError):
         webauthn.check_challenge(settings, user, "assert:vault", ch)
     # Oorsprongen: enkel adressen op de domeinnaam
-    monkeypatch.setattr(settings, "public_url", "https://vaultx.jbogaert.be")
+    monkeypatch.setattr(settings, "public_url", "https://vaultx.example.com")
     monkeypatch.setattr(
-        settings, "extra_origins", ["https://192.168.10.50", "https://vaultx.jbogaert.be:8443"]
+        settings, "extra_origins", ["https://192.168.1.50", "https://vaultx.example.com:8443"]
     )
-    assert webauthn.rp_id(settings) == "vaultx.jbogaert.be"
-    assert webauthn.expected_origins(settings, "vaultx.jbogaert.be") == [
-        "https://vaultx.jbogaert.be",
-        "https://vaultx.jbogaert.be:8443",
+    assert webauthn.rp_id(settings) == "vaultx.example.com"
+    assert webauthn.expected_origins(settings, "vaultx.example.com") == [
+        "https://vaultx.example.com",
+        "https://vaultx.example.com:8443",
     ]
 
 

@@ -55,7 +55,7 @@ controleert dat het VaultX Invuller is en dat Mozilla tekende, en levert het ope
 
 Klik op het VaultX-icoon en vul in:
 
-- **Adres van VaultX**, bv. `https://vaultx.jbogaert.be` (of het LAN-adres);
+- **Adres van VaultX**, bv. `https://vaultx.example.com` (of het LAN-adres);
 - je **e-mail** en **master password** van de kluis (dezelfde als in de
   Bitwarden-apps);
 - staat tweestapsverificatie aan op je kluis, dan vraagt de extensie de code

@@ -9,9 +9,9 @@ netwerkwissel-assistent zet ze in één keer goed.
 1. Maak eerst een config-back-up (*Config-back-up* > **Nu exporteren**, zie
    [config-export.md](config-export.md)). Dan heb je de oude adressen nog.
 2. NPM > de koppeling > kaart **Netwerkwissel**. Vul het oude en het nieuwe subnet in (even groot,
-   bv. `192.168.0.0/24` en `192.168.10.0/24`) en klik **Voorbeeld**. Er verandert nog niets.
+   bv. `192.168.0.0/24` en `192.168.1.0/24`) en klik **Voorbeeld**. Er verandert nog niets.
 3. Het voorbeeld toont per proxy host, location, stream of redirect het oude en het nieuwe adres.
-   De host-bits blijven: `192.168.0.12` wordt `192.168.10.12`. Vink uit wat niet mee moet.
+   De host-bits blijven: `192.168.0.12` wordt `192.168.1.12`. Vink uit wat niet mee moet.
 4. **Uitvoeren**: VaultX past één object tegelijk aan via *NPM beheren*, met journaal, controle
    achteraf en automatisch terugzetten. Bij de eerste wijziging die niet lukt, stopt het. De rest
    blijft dan staan.

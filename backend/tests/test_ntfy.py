@@ -35,11 +35,13 @@ def test_target_from_settings(monkeypatch):
     s = get_settings().model_copy()
     s.ntfy_url, s.ntfy_token, s.ntfy_topic = None, None, None
     assert ntfy.target(s) is None  # leeg = melden uit
-    s.ntfy_url = "http://192.168.109.10"
+    s.ntfy_url = "http://192.168.1.109"
     assert ntfy.target(s) is None  # server zonder token: ook uit (de centrale ntfy weigert alles)
     s.ntfy_url, s.ntfy_token = None, SecretStr("tk_x")
+    assert ntfy.target(s) is None  # token zonder server: uit (geen vaste server meer)
+    s.ntfy_url = "http://192.168.1.109"
     t = ntfy.target(s)
-    assert (t.base, t.topic, t.token) == ("http://192.168.109.10", "vaultx", "tk_x")
+    assert (t.base, t.topic, t.token) == ("http://192.168.1.109", "vaultx", "tk_x")
     s.ntfy_url = "https://ntfy.sh/mijn-geheim-topic/"  # oude stijl: volledige topic-URL
     s.ntfy_token = None
     t = ntfy.target(s)
@@ -54,20 +56,20 @@ def test_target_from_settings(monkeypatch):
 
 def test_env_names_from_clusterforge(monkeypatch):
     """ClusterForge zet NTFY_URL/NTFY_TOKEN/NTFY_TOPIC; die winnen van VAULTX_NTFY_*."""
-    monkeypatch.setenv("VAULTX_NTFY_URL", "http://192.168.105.172:8093/jonas-alerts")
-    monkeypatch.setenv("NTFY_URL", "http://192.168.109.10")
+    monkeypatch.setenv("VAULTX_NTFY_URL", "http://192.168.1.172:8093/jonas-alerts")
+    monkeypatch.setenv("NTFY_URL", "http://192.168.1.109")
     monkeypatch.setenv("NTFY_TOKEN", "tk_uit_clusterforge")
     monkeypatch.setenv("NTFY_TOPIC", "vaultx")
     s = Settings()  # type: ignore[call-arg]
-    assert s.ntfy_url == "http://192.168.109.10" and s.ntfy_topic == "vaultx"
+    assert s.ntfy_url == "http://192.168.1.109" and s.ntfy_topic == "vaultx"
     assert s.ntfy_token.get_secret_value() == "tk_uit_clusterforge"
-    assert ntfy.target(s).topic_url == "http://192.168.109.10/vaultx"
+    assert ntfy.target(s).topic_url == "http://192.168.1.109/vaultx"
     assert "tk_uit_clusterforge" not in repr(s)
 
 
 def test_scrub_keeps_secrets_and_people_out():
     text = ntfy.scrub(
-        "jonas@jbogaert.be: token=abc123 en Bearer eyJhbGciOi.xx faalde; sleutel "
+        "jonas@example.com: token=abc123 en Bearer eyJhbGciOi.xx faalde; sleutel "
         "tk_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA. Je VaultX-wachtwoord en je tweede stap."
     )
     assert "jonas" not in text and "abc123" not in text and "eyJ" not in text and "tk_AAAA" not in text
@@ -229,7 +231,7 @@ async def test_new_vault_device_and_lockout(make_client, admin, ntfy_box, monkey
 
     monkeypatch.setattr(get_settings(), "local_login_max_failed", 2)
     await create(admin)
-    lan = await make_client("https://192.168.115.160")
+    lan = await make_client("https://192.168.1.160")
     for _ in range(2):
         assert (await pw_login(lan, "carol", password="fout-fout-fout")).status_code == 401
     await ntfy_box.drain()
@@ -280,7 +282,7 @@ async def test_doctor_reports_ntfy(ntfy_box, admin, monkeypatch):
     r = await admin.request(
         "PUT",
         "/api/v1/integrations",
-        json={"values": {"ntfy_url": "http://192.168.105.172:8093/jonas-alerts"}},
+        json={"values": {"ntfy_url": "http://192.168.1.172:8093/jonas-alerts"}},
         headers=admin.mutating_headers(),
     )
     assert r.status_code == 200

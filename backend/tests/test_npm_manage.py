@@ -6,7 +6,7 @@ PEM_CERT = "-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n"
 PEM_KEY = "-----BEGIN PRIVATE KEY-----\nMIIE\n-----END PRIVATE KEY-----\n"
 JONAS_ADVANCED = """location / {
     proxy_pass $forward_scheme://$server:$port;
-    sub_filter '</head>' '<link rel="stylesheet" href="https://css.jbogaert.be/proxmox.css"></head>';
+    sub_filter '</head>' '<link rel="stylesheet" href="https://css.example.com/proxmox.css"></head>';
     sub_filter_once on;
     add_header X-Frame-Options "SAMEORIGIN" always;
     add_header X-Content-Type-Options "nosniff" always;
@@ -45,7 +45,7 @@ async def _setup(admin, fake_npm, *, write=True):
             "pass_auth": False,
             "modified_on": "2026-10-05 10:00:00",
             "items": [{"username": "bob", "password": "", "hint": "g****"}],
-            "clients": [{"address": "192.168.10.0/24", "directive": "allow"}],
+            "clients": [{"address": "192.168.1.0/24", "directive": "allow"}],
             "passwords": {"bob": "geheim"},
         }
     ]
@@ -159,7 +159,7 @@ async def test_domain_conflicts_and_certificate_checks(admin, fake_npm):
 async def test_jonas_advanced_config_is_protected(admin, fake_npm):
     _, base = await _setup(admin, fake_npm)
     stripped = JONAS_ADVANCED.replace("    sub_filter_once on;\n", "").replace(
-        "    sub_filter '</head>' '<link rel=\"stylesheet\" href=\"https://css.jbogaert.be/proxmox.css\"></head>';\n",
+        "    sub_filter '</head>' '<link rel=\"stylesheet\" href=\"https://css.example.com/proxmox.css\"></head>';\n",
         "",
     )
     body = {"action": "update", "npm_id": 2, "data": {"advanced_config": stripped}}

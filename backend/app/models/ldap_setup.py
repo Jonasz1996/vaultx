@@ -24,7 +24,7 @@ class LdapSetup(TimestampMixin, Base):
         UUID(as_uuid=True), ForeignKey("organizations.id", ondelete="CASCADE"), unique=True
     )
     base_dn: Mapped[str] = mapped_column(String(255))
-    # Waar apps en VaultX de outpost bereiken, bv. ldap://192.168.115.162:389 of ldaps://...:636.
+    # Waar apps en VaultX de outpost bereiken, bv. ldap://192.168.1.162:389 of ldaps://...:636.
     ldap_url: Mapped[str | None] = mapped_column(String(2048))
     verify_tls: Mapped[bool] = mapped_column(Boolean, default=True)
     access: Mapped[str] = mapped_column(String(80))

@@ -69,7 +69,7 @@ AuthentikFactory = Callable[[], AuthentikClient]
 
 
 def suggested_base_dn(authentik_url: str) -> str:
-    """authentik.jbogaert.be -> dc=jbogaert,dc=be (domein zonder de eerste label)."""
+    """authentik.example.com -> dc=example,dc=com (domein zonder de eerste label)."""
     host = urlsplit(authentik_url).hostname or ""
     labels = [x for x in host.split(".") if x]
     if len(labels) >= 3:
@@ -302,7 +302,7 @@ class LdapOutpostService:
         plan.slug = slug_for(org.slug)
         plan.bind_username = bind_username(org.slug)
         if not DN_RE.fullmatch(base_dn):
-            plan.block("ldap_base_dn", "Ongeldige base DN, bv. dc=jbogaert,dc=be.")
+            plan.block("ldap_base_dn", "Ongeldige base DN, bv. dc=example,dc=com.")
         if not ACCESS_RE.fullmatch(req.access):
             plan.block("ak_access_invalid", "Ongeldige keuze voor de toegang.")
         if req.ldap_url and not valid_ldap_url(req.ldap_url):

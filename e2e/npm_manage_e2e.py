@@ -56,7 +56,7 @@ THEME = (
     "location / {\n"
     "    proxy_pass $forward_scheme://$server:$port;\n"
     '    proxy_set_header Accept-Encoding "";\n'
-    "    sub_filter '</head>' '<link rel=\"stylesheet\" href=\"https://css.jbogaert.be/app.css\"></head>';\n"
+    "    sub_filter '</head>' '<link rel=\"stylesheet\" href=\"https://css.example.com/app.css\"></head>';\n"
     "    sub_filter_once on;\n"
     '    add_header X-Frame-Options "SAMEORIGIN" always;\n'
     '    add_header X-Content-Type-Options "nosniff" always;\n'
@@ -245,14 +245,14 @@ def main() -> None:
         step("Advanced met CSS-thema en headers zetten; de bezoeker krijgt het thema")
         ch = do("proxy_host", "update", app_id, {"advanced_config": THEME})
         assert ch["status"] == "applied", ch
-        r = visit(args.proxy, args.http_port, app_domain, want=200, contains="css.jbogaert.be")
-        assert "css.jbogaert.be/app.css" in r.text and r.headers.get("x-frame-options") == "SAMEORIGIN", (
+        r = visit(args.proxy, args.http_port, app_domain, want=200, contains="css.example.com")
+        assert "css.example.com/app.css" in r.text and r.headers.get("x-frame-options") == "SAMEORIGIN", (
             r.text
         )
 
         step("sub_filter weghalen: geweigerd zonder bevestiging, gelukt met bevestiging")
         no_theme = THEME.replace(
-            "    sub_filter '</head>' '<link rel=\"stylesheet\" href=\"https://css.jbogaert.be/app.css\"></head>';\n",
+            "    sub_filter '</head>' '<link rel=\"stylesheet\" href=\"https://css.example.com/app.css\"></head>';\n",
             "",
         )
         plan = preview("proxy_host", "update", app_id, {"advanced_config": no_theme})
@@ -263,7 +263,7 @@ def main() -> None:
         )
         assert r.json()["status"] == "refused", r.text
         assert (
-            "css.jbogaert.be"
+            "css.example.com"
             in visit(args.proxy, args.http_port, app_domain, want=200, contains="<title>app").text
         )
         ch = do("proxy_host", "update", app_id, {"advanced_config": no_theme}, confirm_removals=True)
@@ -273,8 +273,8 @@ def main() -> None:
         step("nginx-fout in Advanced: NPM zet de host offline, VaultX zet terug")
         ch = do("proxy_host", "update", app_id, {"advanced_config": THEME + "bad_directive_vaultx on;\n"})
         assert ch["status"] == "rolled_back" and ch["nginx_error"], ch
-        r = visit(args.proxy, args.http_port, app_domain, want=200, contains="css.jbogaert.be")
-        assert r.status_code == 200 and "css.jbogaert.be" in r.text, (r.status_code, r.text[:300], ch)
+        r = visit(args.proxy, args.http_port, app_domain, want=200, contains="css.example.com")
+        assert r.status_code == 200 and "css.example.com" in r.text, (r.status_code, r.text[:300], ch)
 
         step("Upstream die niet antwoordt (502): VaultX zet terug")
         ch = do("proxy_host", "update", app_id, {"forward_port": dead_port})
@@ -514,7 +514,7 @@ def ui_check(ui: str, fake: FakeOIDCProvider, path: str, app_id: int, shots: Pat
             area.input_value()
             .replace("    sub_filter_once on;\n", "")
             .replace(
-                "    sub_filter '</head>' '<link rel=\"stylesheet\" href=\"https://css.jbogaert.be/app.css\"></head>';\n",
+                "    sub_filter '</head>' '<link rel=\"stylesheet\" href=\"https://css.example.com/app.css\"></head>';\n",
                 "",
             )
         )

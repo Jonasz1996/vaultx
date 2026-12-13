@@ -26,10 +26,10 @@ describe("lokaal inloggen (standalone)", () => {
   });
 
   it("herkent een IP-adres, maar niet loopback of een naam", () => {
-    expect(onIpAddress("192.168.115.160")).toBe(true);
+    expect(onIpAddress("192.168.1.160")).toBe(true);
     expect(onIpAddress("[fd00::160]")).toBe(true);
     expect(onIpAddress("127.0.0.1")).toBe(false);
     expect(onIpAddress("[::1]")).toBe(false);
-    expect(onIpAddress("vaultx.jbogaert.be")).toBe(false);
+    expect(onIpAddress("vaultx.example.com")).toBe(false);
   });
 });

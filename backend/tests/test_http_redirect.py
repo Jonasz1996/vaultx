@@ -13,12 +13,12 @@ async def test_never_redirects_away_from_an_ip_or_lan_name(make_client, monkeypa
     monkeypatch.setattr(s, "oidc_auto_redirect", True)
     monkeypatch.setattr(s, "oidc_silent_login", True)
     monkeypatch.setattr(
-        s, "extra_origins", ["https://192.168.115.160", "http://192.168.115.157", "https://vaultx.lan"]
+        s, "extra_origins", ["https://192.168.1.160", "http://192.168.1.157", "https://vaultx.lan"]
     )
     for base in (
-        "https://192.168.115.160",
-        "http://192.168.115.160",
-        "http://192.168.115.157",
+        "https://192.168.1.160",
+        "http://192.168.1.160",
+        "http://192.168.1.157",
         "http://[fd00::160]",
         "https://vaultx.lan",
     ):

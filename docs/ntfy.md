@@ -1,8 +1,8 @@
 # Meldingen via ntfy
 
-VaultX stuurt meldingen naar je gsm via [ntfy](https://ntfy.sh): standaard naar de centrale ntfy
-die ClusterForge draait (cluster *Mailrelay*, `http://192.168.109.10`, op de gsm
-`https://ntfy.jbogaert.be`), topic `vaultx`. Het is een plugin (`ntfy`, *Instellingen > Plugins*):
+VaultX stuurt meldingen naar je gsm via [ntfy](https://ntfy.sh): naar de server die je instelt
+(onder ClusterForge zet die `NTFY_URL` naar zijn centrale ntfy, bv. `http://ntfy.lan`, op de gsm
+`https://ntfy.example.com`), topic `vaultx`. Het is een plugin (`ntfy`, *Instellingen > Plugins*):
 uit = VaultX stuurt niets en het blok verdwijnt van *Integraties*.
 
 ## Instellen
@@ -11,7 +11,7 @@ VaultX leest, de eerste die gezet is wint:
 
 | Wat | Integraties > Meldingen (ntfy) | Omgeving (ClusterForge) | Leeg |
 |-----|-------------------------------|--------------------------|------|
-| Server | *Server* | `NTFY_URL` of `VAULTX_NTFY_URL` | `http://192.168.109.10` |
+| Server | *Server* | `NTFY_URL` of `VAULTX_NTFY_URL` | **melden uit** |
 | Token | *Access token* (verborgen) | `NTFY_TOKEN` of `VAULTX_NTFY_TOKEN` | **melden uit** |
 | Topic | *Topic* | `NTFY_TOPIC` of `VAULTX_NTFY_TOPIC` | `vaultx` |
 | Minimale prioriteit | *Minimale prioriteit* | `VAULTX_NTFY_MIN_PRIORITY` | 2 (info) |
@@ -24,7 +24,7 @@ VaultX leest, de eerste die gezet is wint:
 - **Oude stijl**: een volledige topic-URL zoals `https://ntfy.sh/mijn-geheim-topic` (zonder topic
   ernaast) werkt nog, ook zonder token.
 - **Voorrang**: een waarde in *Integraties* wint van de omgeving. Staat daar nog een oude waarde
-  (bv. de vroegere ntfy op `192.168.105.172:8093`), klik dan *Wissen*: `doctor` waarschuwt
+  (bv. de vroegere ntfy op `192.168.1.172:8093`), klik dan *Wissen*: `doctor` waarschuwt
   daarvoor (*Integraties overschrijft NTFY_URL*).
 - **Testen**: *Testmelding sturen* op *Integraties* (met wat in het formulier staat, of anders de
   bewaarde waarden), of op een node: `python -m app.cli ntfy-test`.

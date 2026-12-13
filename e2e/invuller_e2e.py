@@ -620,7 +620,7 @@ def vault_steps(ctx, sites: Sites, api: str, account, headers: dict, open_popup,
     popup.get_by_role("button", name="Bewerken").click()
     popup.get_by_role("button", name="Bijlagen (0)").click()
     expect(popup.get_by_role("heading", name="Bijlagen")).to_be_visible()
-    content = b"interface lan\n  address 192.168.10.1/24\n" * 50
+    content = b"interface lan\n  address 192.168.1.1/24\n" * 50
     upload = {"name": "router.conf", "mimeType": "text/plain", "buffer": content}
     popup.get_by_label("Bestand kiezen").set_input_files(upload)
     popup.get_by_role("button", name="Uploaden").click()

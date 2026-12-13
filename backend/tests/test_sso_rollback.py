@@ -7,11 +7,11 @@ from tests.test_sso_migration import _breakglass, _codes, _manual_app, _npm_setu
 
 async def test_rollback_oidc_removes_provider(admin, fake_authentik):
     org = await _org(admin, fake_authentik)
-    base = await _manual_app(admin, org, "Proxmox", "https://pve.jbogaert.be", "proxmox")
+    base = await _manual_app(admin, org, "Proxmox", "https://pve.example.com", "proxmox")
     account, h = await _vault(admin)
     await _breakglass(admin, base, account, h)
     assert _codes((await admin.post_json(f"{base}/rollback/preview", {})).json()) == {"not_sso": "block"}
-    r = await admin.post_json(f"{base}/apply", {"redirect_uris": ["https://pve.jbogaert.be"]})
+    r = await admin.post_json(f"{base}/apply", {"redirect_uris": ["https://pve.example.com"]})
     assert r.status_code == 200, r.text
     assert fake_authentik.oauth2()
 
@@ -37,7 +37,7 @@ async def test_rollback_oidc_removes_provider(admin, fake_authentik):
     assert "sso_migration.rollback" in actions
 
     # En opnieuw omzetten kan gewoon.
-    plan = (await admin.post_json(f"{base}/preview", {"redirect_uris": ["https://pve.jbogaert.be"]})).json()
+    plan = (await admin.post_json(f"{base}/preview", {"redirect_uris": ["https://pve.example.com"]})).json()
     assert plan["can_apply"], plan
 
 

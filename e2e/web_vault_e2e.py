@@ -728,14 +728,14 @@ def main() -> None:
             assert r.status_code == 200, r.text
 
             step("VaultX Invuller: wat ze invulde, mislukte logins en items die ze niet kan invullen")
-            router = client.create_plain_login("Router", "http://192.168.10.1")
+            router = client.create_plain_login("Router", "http://192.168.1.1")
             client.create_plain_login("Zonder adres", None)
             grafana = client.by_name("Grafana")[0]["id"]
             events = [
                 {"item_id": grafana, "host": "grafana.example.com", "kind": "fill"},
                 {"item_id": grafana, "host": "grafana.example.com", "kind": "fill"},
-                {"item_id": router, "host": "192.168.10.1", "kind": "fill"},
-                {"item_id": router, "host": "192.168.10.1", "kind": "failed"},
+                {"item_id": router, "host": "192.168.1.1", "kind": "fill"},
+                {"item_id": router, "host": "192.168.1.1", "kind": "failed"},
             ]
             r = httpx.post(f"{api}/api/vaultx/fill-events", headers=client.headers, json={"events": events})
             assert r.json() == {"saved": 4}, r.text
@@ -771,7 +771,7 @@ def main() -> None:
             unsafe = page.locator(".wv-nav button", has_text="Onveilige websites")
             unsafe.click()
             router_row = page.locator(".wv-items button", has_text="Router")
-            expect(router_row).to_contain_text("http://192.168.10.1 (LAN)", timeout=30_000)
+            expect(router_row).to_contain_text("http://192.168.1.1 (LAN)", timeout=30_000)
             expect(page.locator(".wv-items button", has_text="Uptime Kuma")).to_contain_text("http://kuma.lan:3001 (LAN)")
             expect(page.locator(".wv-items button", has_text="Grafana")).to_have_count(0)
             expect(page.locator(".wv-items .wv-row")).to_have_count(2)  # Router en Uptime Kuma
@@ -779,9 +779,9 @@ def main() -> None:
             expect(page.locator(".wv-health")).to_contain_text("Alles gebeurt in je browser")
             router_row.click()
             hint = page.locator(".wv-detail .wv-unsecured-hint")
-            expect(hint).to_contain_text("http://192.168.10.1")
-            expect(hint.get_by_role("link", name="Probeer https://192.168.10.1")).to_have_attribute(
-                "href", "https://192.168.10.1/"
+            expect(hint).to_contain_text("http://192.168.1.1")
+            expect(hint.get_by_role("link", name="Probeer https://192.168.1.1")).to_have_attribute(
+                "href", "https://192.168.1.1/"
             )
             a11y_check(page, "webkluis: onveilige websites")
 

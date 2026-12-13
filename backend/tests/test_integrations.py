@@ -144,17 +144,17 @@ async def test_connection_tests(admin, app):
     # Zoals ClusterForge: server zonder pad + topic; het formulier gaat voor op wat bewaard is.
     # Het bewaarde token gaat nooit naar een ander adres: dat moet je dan zelf invullen.
     r = await admin.post_json(
-        "/api/v1/integrations/ntfy/test", {"url": "http://192.168.109.10", "topic": "vaultx-test"}
+        "/api/v1/integrations/ntfy/test", {"url": "http://192.168.1.109", "topic": "vaultx-test"}
     )
     assert not r.json()["ok"] and "vul ook het token in" in r.json()["message"]
     assert len(sent) == 1
     r = await admin.post_json(
         "/api/v1/integrations/ntfy/test",
-        {"url": "http://192.168.109.10", "topic": "vaultx-test", "token": "tk_nieuw"},
+        {"url": "http://192.168.1.109", "topic": "vaultx-test", "token": "tk_nieuw"},
     )
     assert r.json()["ok"], r.json()
     assert (
-        str(sent[-1].url) == "http://192.168.109.10/"
+        str(sent[-1].url) == "http://192.168.1.109/"
         and sent[-1].headers["authorization"] == "Bearer tk_nieuw"
     )
     assert json.loads(sent[-1].content)["topic"] == "vaultx-test"
@@ -214,11 +214,11 @@ async def test_test_buttons_time_out(admin, app):
 
     app.state.test_timeout = 0.2
     app.state.authentik_test_transport = httpx.MockTransport(slow)
-    body = {"url": "https://authentik.jbogaert.be", "token": "x"}
+    body = {"url": "https://authentik.example.com", "token": "x"}
     r = await admin.post_json("/api/v1/integrations/authentik/test", body)
     assert r.json() == {
         "ok": False,
-        "message": "Geen verbinding met https://authentik.jbogaert.be (time-out na 0.2 s)",
+        "message": "Geen verbinding met https://authentik.example.com (time-out na 0.2 s)",
     }
     app.state.ntfy_transport = httpx.MockTransport(slow)
     r = await admin.post_json("/api/v1/integrations/ntfy/test", {"url": "https://ntfy.example.org/x"})

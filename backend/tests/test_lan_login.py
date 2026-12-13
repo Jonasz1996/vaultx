@@ -11,9 +11,9 @@ from app.services.ldap_login import ATTEMPTS
 from tests.test_ldap_login import _ldap, _ready
 from tests.test_password_login import PW, create, pw_login
 
-OUTSIDE = "https://vaultx.jbogaert.be"
-LAN = "https://192.168.115.160"
-NPM = "192.168.115.10"
+OUTSIDE = "https://vaultx.example.com"
+LAN = "https://192.168.1.160"
+NPM = "192.168.1.10"
 
 
 @pytest.fixture(autouse=True)
@@ -25,9 +25,9 @@ def _public(admin, monkeypatch):
 
 
 def test_lan_host():
-    for host in ("192.168.115.160", "10.0.0.1", "127.0.0.1", "testserver", "vaultx.lan", "nas.home.arpa"):
+    for host in ("192.168.1.160", "10.0.0.1", "127.0.0.1", "testserver", "vaultx.lan", "nas.home.arpa"):
         assert lan_host(host), host
-    for host in ("vaultx.jbogaert.be", "8.8.8.8", "", None):
+    for host in ("vaultx.example.com", "8.8.8.8", "", None):
         assert not lan_host(host), host
 
 
@@ -45,7 +45,7 @@ async def test_outside_only_authentik(admin, make_client):
     r = await c.post(
         "/auth/password",
         json={"login": "carol", "password": PW},
-        headers={"X-VaultX-CSRF": "1", "X-Forwarded-For": "192.168.10.5"},
+        headers={"X-VaultX-CSRF": "1", "X-Forwarded-For": "192.168.1.5"},
     )
     assert r.status_code == 403
     audit = (await admin.get("/api/v1/audit", params={"action": "auth.login"})).json()["items"]
@@ -74,12 +74,12 @@ async def test_lan_client_behind_trusted_proxy(admin, make_client, monkeypatch):
     await create(admin)
     monkeypatch.setattr(get_settings(), "trusted_proxies", [NPM])
     c = await make_client(OUTSIDE)
-    lan = {"X-VaultX-CSRF": "1", "X-Forwarded-For": f"192.168.10.5, {NPM}"}
+    lan = {"X-VaultX-CSRF": "1", "X-Forwarded-For": f"192.168.1.5, {NPM}"}
     assert (await c.get("/auth/methods", headers=lan)).json()["password"]
     r = await c.post("/auth/password", json={"login": "carol", "password": PW}, headers=lan)
     assert r.status_code == 200, r.text
     # Iemand van buitenaf die zelf een LAN-adres in de header zet: NPM voegt het echte IP toe.
-    spoof = {"X-VaultX-CSRF": "1", "X-Forwarded-For": f"192.168.10.5, 8.8.8.8, {NPM}"}
+    spoof = {"X-VaultX-CSRF": "1", "X-Forwarded-For": f"192.168.1.5, 8.8.8.8, {NPM}"}
     r = await c.post("/auth/password", json={"login": "carol", "password": PW}, headers=spoof)
     assert r.status_code == 403
     # Enkel NPM zelf, zonder client erachter: ook niet.
@@ -111,8 +111,8 @@ async def test_default_allows_outside_with_second_step_only(admin, make_client, 
 async def test_extra_origin_domain_is_not_lan(admin, make_client, monkeypatch):
     # Een domeinnaam in VAULTX_EXTRA_ORIGINS kan publiek zijn: geen uitzondering daarvoor.
     await create(admin)
-    monkeypatch.setattr(get_settings(), "extra_origins", ["https://vaultx2.jbogaert.be"])
-    c = await make_client("https://vaultx2.jbogaert.be")
+    monkeypatch.setattr(get_settings(), "extra_origins", ["https://vaultx2.example.com"])
+    c = await make_client("https://vaultx2.example.com")
     m = (await c.get("/auth/methods")).json()
     assert m["authentik"] and not m["password"] and m["lan_only"]
     assert (await pw_login(c, "carol")).status_code == 403

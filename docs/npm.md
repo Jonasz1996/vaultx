@@ -52,7 +52,7 @@ dan ook in VaultX aan.
 **Snelst, bij een lege catalogus:** als instantiebeheerder toont de *Catalogus* (en de
 SSO-migratiepagina) het blok *Catalogus vullen vanuit Nginx Proxy Manager*; hetzelfde formulier
 staat altijd bij *Integraties* > *Nginx Proxy Manager*, met *Verbinding testen* vóór je bewaart. Vul de beheer-URL
-(bv. `http://192.168.10.5:81`), het e-mailadres en het wachtwoord van het account uit stap 1 in.
+(bv. `http://192.168.1.5:81`), het e-mailadres en het wachtwoord van het account uit stap 1 in.
 VaultX probeert eerst aan te melden (bij een fout wordt er niets bewaard), maakt zo nodig de
 organisatie *Thuis*, bewaart de koppeling als *NPM* en synchroniseert meteen. Daarna houdt de
 sync om de `VAULTX_NPM_SYNC_INTERVAL_MINUTES` (standaard 15) de catalogus bij. API:

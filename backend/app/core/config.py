@@ -127,7 +127,7 @@ class Settings(BaseSettings):
     # NTFY_TOPIC (de namen uit de ntfy-handleiding); VAULTX_NTFY_* werkt ook. Ook in te stellen via
     # Instellingen > Integraties. Leeg token = melden uit (behalve met een eigen topic-URL zonder
     # token, bv. https://ntfy.sh/mijn-geheim-topic).
-    # Server, leeg = http://192.168.109.10 (de centrale ntfy van ClusterForge). Een URL met een pad
+    # Server, leeg = melden staat uit (ClusterForge zet NTFY_URL naar zijn centrale ntfy). Een URL met een pad
     # en zonder NTFY_TOPIC is een volledige topic-URL (zoals vroeger).
     ntfy_url: str | None = Field(None, validation_alias=AliasChoices("NTFY_URL", "VAULTX_NTFY_URL"))
     # Schrijf-token van het app-account (app-vaultx), mag enkel schrijven op vaultx en vaultx-*.

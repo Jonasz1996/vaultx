@@ -13,8 +13,8 @@ async def _put_json(c, url: str, body: dict):
 
 async def _setup(admin, fake_authentik: FakeAuthentik):
     org = await _org(admin, fake_authentik)
-    npm = await _manual_app(admin, org, "NPM", "https://npm.jbogaert.be", "nginx-proxy-manager")
-    pve = await _manual_app(admin, org, "Proxmox", "https://pve.jbogaert.be:8006", "proxmox")
+    npm = await _manual_app(admin, org, "NPM", "https://npm.example.com", "nginx-proxy-manager")
+    pve = await _manual_app(admin, org, "Proxmox", "https://pve.example.com:8006", "proxmox")
     # .../sso-migration -> .../sso-beheer
     return org, npm.rsplit("/", 1)[0] + "/sso-beheer", pve.rsplit("/", 1)[0] + "/sso-beheer", pve
 
@@ -36,7 +36,7 @@ async def test_overview_autofill_and_invuller_list(admin, fake_authentik):
     }
     assert rows["NPM"]["sso"] is False and rows["NPM"]["method"]["current"] == "local"
     assert rows["NPM"]["autofill"] == {"cipher_id": None, "present": False, "set_at": None}
-    assert rows["Proxmox"]["hosts"] == ["pve.jbogaert.be:8006"]
+    assert rows["Proxmox"]["hosts"] == ["pve.example.com:8006"]
 
     # Autofill-account voor NPM: een login-item uit de eigen kluis (enkel het id gaat mee).
     cid = await _cipher(admin, account, h, "NPM beheer")
@@ -47,7 +47,7 @@ async def test_overview_autofill_and_invuller_list(admin, fake_authentik):
 
     r = await admin.get("/api/vaultx/autofill-accounts", headers=h)
     assert r.status_code == 200, r.text
-    assert r.json() == {"accounts": [{"app": "NPM", "cipher_id": cid, "hosts": ["npm.jbogaert.be"]}]}
+    assert r.json() == {"accounts": [{"app": "NPM", "cipher_id": cid, "hosts": ["npm.example.com"]}]}
 
     # Een item dat niet van jou is, of geen login: geweigerd.
     r = await _put_json(admin, f"{npm}/autofill", {"cipher_id": "00000000-0000-0000-0000-000000000001"})
@@ -122,10 +122,10 @@ def _authentik_like_jonas(fake: FakeAuthentik) -> None:
         {
             "name": "proxmoxve",
             "client_type": "confidential",
-            "redirect_uris": [{"matching_mode": "strict", "url": "https://pve.jbogaert.be:8006"}],
+            "redirect_uris": [{"matching_mode": "strict", "url": "https://pve.example.com:8006"}],
         }
     )
-    fake.add_app("proxmoxve", pve["pk"], name="Proxmox VE", launch="https://pve.jbogaert.be:8006")
+    fake.add_app("proxmoxve", pve["pk"], name="Proxmox VE", launch="https://pve.example.com:8006")
     opn = fake.add_oauth2_provider(
         {
             "name": "opnsense-fw2",
@@ -133,16 +133,16 @@ def _authentik_like_jonas(fake: FakeAuthentik) -> None:
             "redirect_uris": [
                 {
                     "matching_mode": "strict",
-                    "url": "https://firewall2.jbogaert.be/authentik-sso/callback.php",
+                    "url": "https://firewall2.example.com/authentik-sso/callback.php",
                 },
-                {"matching_mode": "strict", "url": "https://192.168.10.3/authentik-sso/callback.php"},
+                {"matching_mode": "strict", "url": "https://192.168.1.3/authentik-sso/callback.php"},
             ],
         }
     )
     fake.add_app("opnsense-fw2", opn["pk"], name="OPNsense fw2")
     g = fake.add_group("firewall-admins")
     fake.bind("opnsense-fw2", group=g["pk"])
-    saml = fake.add_saml_provider("zabbixsaml", "https://zabbix.jbogaert.be/index_sso.php?acs")
+    saml = fake.add_saml_provider("zabbixsaml", "https://zabbix.example.com/index_sso.php?acs")
     fake.add_app("zabbixsaml", saml["pk"], name="Zabbix")
     # Home Assistant (integratie sso_login): enkel voor de groep homeassistant-admins, dus voor het
     # serviceaccount van VaultX verborgen in de gewone applicatielijst.
@@ -151,15 +151,15 @@ def _authentik_like_jonas(fake: FakeAuthentik) -> None:
             "name": "home-assistant",
             "client_type": "confidential",
             "redirect_uris": [
-                {"matching_mode": "strict", "url": "https://ha.jbogaert.be/auth/sso_login/callback"}
+                {"matching_mode": "strict", "url": "https://ha.example.com/auth/sso_login/callback"}
             ],
         }
     )
-    fake.add_app("home-assistant", ha["pk"], name="Home Assistant", launch="https://ha.jbogaert.be")
+    fake.add_app("home-assistant", ha["pk"], name="Home Assistant", launch="https://ha.example.com")
     fake.bind("home-assistant", group=fake.add_group("homeassistant-admins")["pk"])
     fake.policy_hidden.add("home-assistant")
     # TrueCommand: de lijst toont hem nooit (bv. token zonder rechten op die app), de provider wel.
-    tc = fake.add_saml_provider("truecommandsaml", "https://truecommand.jbogaert.be/saml/acs")
+    tc = fake.add_saml_provider("truecommandsaml", "https://truecommand.example.com/saml/acs")
     fake.add_app("truecommandsaml", tc["pk"], name="TrueCommand")
     fake.list_hidden.add("truecommandsaml")
 
@@ -170,14 +170,14 @@ def _http(request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, json={"issuer": url})
     if "/application/saml/" in url:
         return httpx.Response(404)
-    if request.url.host == "firewall2.jbogaert.be" and request.url.path == "/authentik-sso/login.php":
+    if request.url.host == "firewall2.example.com" and request.url.path == "/authentik-sso/login.php":
         return httpx.Response(302, headers={"location": "https://auth/application/o/authorize/?x=1"})
-    if request.url.host == "firewall2.jbogaert.be":
+    if request.url.host == "firewall2.example.com":
         return httpx.Response(200, text='<form><input type="password" name="passwordfld"></form>')
-    if request.url.host == "ha.jbogaert.be" and request.url.path == "/auth/providers":
+    if request.url.host == "ha.example.com" and request.url.path == "/auth/providers":
         providers = [{"name": "Home Assistant Local", "type": "homeassistant"}]
         return httpx.Response(200, json={"providers": providers})
-    if request.url.host == "ha.jbogaert.be" and request.method == "OPTIONS":
+    if request.url.host == "ha.example.com" and request.method == "OPTIONS":
         return httpx.Response(403, text="CORS preflight request failed")
     return httpx.Response(200, text="ok")
 
@@ -205,7 +205,7 @@ async def test_live_state_from_authentik_matches_catalog_and_lists_the_rest(
     assert not rows["NPM"]["sso"]
     ha = rows["Home Assistant"]
     assert ha["sso"] and ha["authentik_apps"][0]["groups"] == ["homeassistant-admins"]
-    assert ha["authentik_apps"][0]["launch_url"] == "https://ha.jbogaert.be"
+    assert ha["authentik_apps"][0]["launch_url"] == "https://ha.example.com"
     tc = rows["TrueCommand"]["authentik_apps"][0]  # naam uit assigned_application_name van de provider
     assert tc["method"] == "saml" and tc["groups_known"] is False
     assert data["authentik_counts"]["applicaties"] == 5 and data["authentik_warnings"] == []
@@ -213,9 +213,9 @@ async def test_live_state_from_authentik_matches_catalog_and_lists_the_rest(
     # nog niet geregistreerd.
     det = data["detected_plugins"]
     assert {(d["plugin_key"], d["host"], d["registered"]) for d in det} == {
-        ("opnsense-authentik", "firewall2.jbogaert.be", False),
-        ("opnsense-authentik", "192.168.10.3", False),
-        ("home-assistant-sso", "ha.jbogaert.be", False),
+        ("opnsense-authentik", "firewall2.example.com", False),
+        ("opnsense-authentik", "192.168.1.3", False),
+        ("home-assistant-sso", "ha.example.com", False),
     }
     opn = next(d for d in det if d["plugin_key"] == "opnsense-authentik")
     assert opn["client_id"] == "client-" + str(fake_authentik.applications["opnsense-fw2"]["provider"])
@@ -234,12 +234,12 @@ async def test_live_state_from_authentik_matches_catalog_and_lists_the_rest(
         {
             "plugin_key": "opnsense-authentik",
             "name": "firewall2",
-            "host": "firewall2.jbogaert.be",
-            "web_url": "https://firewall2.jbogaert.be",
+            "host": "firewall2.example.com",
+            "web_url": "https://firewall2.example.com",
             "settings": {
                 "client_id": "opnsense-fw2",
                 "user_map": "jonas=Jonas",
-                "issuer": "https://authentik.jbogaert.be/application/o/opnsense-fw2/",
+                "issuer": "https://authentik.example.com/application/o/opnsense-fw2/",
             },
             "already_installed": True,
         },
@@ -252,8 +252,8 @@ async def test_live_state_from_authentik_matches_catalog_and_lists_the_rest(
         {
             "plugin_key": "home-assistant-sso",
             "name": "Home Assistant",
-            "host": "ha.jbogaert.be",
-            "web_url": "https://ha.jbogaert.be",
+            "host": "ha.example.com",
+            "web_url": "https://ha.example.com",
             "settings": {"client_id": "home-assistant"},
         },
     )
@@ -261,9 +261,9 @@ async def test_live_state_from_authentik_matches_catalog_and_lists_the_rest(
     assert r.json()["status"] == "geinstalleerd" and r.json()["last_error"] is None
     det = (await admin.get("/api/v1/sso-beheer")).json()["detected_plugins"]
     assert {d["host"]: d["registered"] for d in det} == {
-        "firewall2.jbogaert.be": True,
-        "192.168.10.3": False,
-        "ha.jbogaert.be": True,
+        "firewall2.example.com": True,
+        "192.168.1.3": False,
+        "ha.example.com": True,
     }
 
 
@@ -273,14 +273,14 @@ async def test_change_settings_in_authentik_with_preview(admin, fake_authentik):
     fake_authentik.add_group("pve-admins")
     url = "/api/v1/sso-beheer/authentik/proxmoxve"
     change = {
-        "redirect_uris": ["https://pve.jbogaert.be:8006", "https://192.168.10.10:8006"],
+        "redirect_uris": ["https://pve.example.com:8006", "https://192.168.1.10:8006"],
         "groups": ["pve-admins"],
     }
     r = await admin.post_json(url + "/preview", change)
     assert r.status_code == 200, r.text
     assert r.json()["applied"] is False
     assert r.json()["steps"] == [
-        "Redirect URI's: + https://192.168.10.10:8006",
+        "Redirect URI's: + https://192.168.1.10:8006",
         "Groep pve-admins toegang geven",
     ]
     pk = fake_authentik.applications["proxmoxve"]["provider"]

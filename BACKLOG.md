@@ -217,7 +217,7 @@ wijziging in een pagina die nog niet vertaald is, volgt de stijl van die pagina 
      `- [ ]`-regels), zoals de Kanban-plugin van Obsidian. Verslepen en afvinken schrijft de markdown terug in
      hetzelfde formaat, zodat Obsidian het bord ongewijzigd opent.
 192. [x] (#316) **Equivalente domeinen** (plugin `domeinen`, standaard aan), zoals Bitwarden: eigen groepen domeinen
-     die bij het invullen als één site gelden (bv. `jbogaert.be` en `192.168.115.160`), te beheren in de
+     die bij het invullen als één site gelden (bv. `example.com` en `192.168.1.160`), te beheren in de
      webkluis, via `GET/PUT /api/settings/domains` en de sync naar de Bitwarden-apps, en ook in de Invuller.
 193. [x] (#317) **Links: RSS-feeds volgen** (plugin `links-rss`, standaard uit), zoals Linkwarden: per collectie een of
      meer feeds; VaultX haalt ze elk uur op met dezelfde beveiligde fetch als het archiveren, voegt nieuwe
