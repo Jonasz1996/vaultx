@@ -495,6 +495,17 @@ PLUGINS: tuple[Plugin, ...] = (
         requires=("links",),
     ),
     Plugin(
+        "links-kaarten",
+        "Kaartweergave in Links",
+        "Links als kaarten in plaats van een lijst, zoals in Linkwarden: per link de voorbeeldafbeelding uit "
+        "een Linkwarden-import, of de afbeelding van de pagina (og:image) die VaultX bij een nieuwe leesbare "
+        "kopie mee bewaart als ook de plugin links-archief aan staat: hoogstens 512 KB, enkel PNG, JPEG of "
+        "WebP, met dezelfde beveiligde fetch als de pictogrammen. Lijst of Kaarten onthoudt je browser. "
+        "Uit = enkel de lijst, en VaultX haalt geen afbeeldingen van pagina's op.",
+        "kennis",
+        requires=("links",),
+    ),
+    Plugin(
         "links-delen",
         "Collecties delen in Links",
         "Een collectie delen via een geheime link, zoals de publieke collecties van Linkwarden: wie de link "

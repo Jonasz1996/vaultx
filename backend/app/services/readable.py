@@ -61,6 +61,8 @@ class Readable:
     content: str
     text: str
     truncated: bool = False
+    # Backlog 252: de afbeelding van de pagina (og:image of twitter:image) als absoluut http(s)-adres, of "".
+    image: str = ""
 
 
 def _words(s: str) -> frozenset[str]:
@@ -1002,6 +1004,23 @@ def _first(meta: dict[str, str], *keys: str) -> str:
     return next((meta[k] for k in keys if meta.get(k)), "")
 
 
+IMAGE_KEYS = ("og:image:secure_url", "og:image", "og:image:url", "twitter:image", "twitter:image:src")
+IMAGE_URL_MAX = 2000
+
+
+def _image(meta: dict[str, str], base: str) -> str:
+    """De afbeelding die de pagina zelf voor een voorbeeld opgeeft, als absoluut http(s)-adres."""
+    raw = _first(meta, *IMAGE_KEYS).strip()
+    if not raw:
+        return ""
+    try:
+        url = urljoin(base, raw)
+        scheme = urlsplit(url).scheme
+    except ValueError:
+        return ""
+    return url if scheme in ("http", "https") and len(url) <= IMAGE_URL_MAX else ""
+
+
 def _excerpt(content_text: str) -> str:
     for line in content_text.splitlines():
         if len(line) >= 40:
@@ -1062,6 +1081,7 @@ def extract_html(source: str, url: str) -> Readable:
         content=content,
         text=text,
         truncated=truncated,
+        image=_image(meta, base),
     )
 
 

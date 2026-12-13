@@ -12,9 +12,9 @@ from sqlalchemy import select
 
 from app.core.config import get_settings
 from app.core.db import get_sessionmaker
-from app.models import LinkArchiveJob
+from app.models import Link, LinkArchive, LinkArchiveJob
 from app.services import icons, link_archive, link_feeds, readable
-from app.services.link_archive import ArchiveError, FetchedPage
+from app.services.link_archive import ArchiveError, FetchedPage, Preview
 from app.services.readable import ReadableError
 from tests.test_link_feeds import FakeFeeds, _rss
 
@@ -366,8 +366,26 @@ async def test_new_links_are_saved_in_the_background(app, make_client, admin):
     assert [i["details"]["automatisch"] for i in items[:2]] == ["alles", "zelf"]
 
 
+PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 200
+IMAGES = {
+    "/beeld.png": (PNG, "image/png"),
+    # Een SVG (kan scripts bevatten) of HTML die zich als afbeelding voordoet: geen voorbeeld.
+    "/beeld.svg": (b'<svg xmlns="http://www.w3.org/2000/svg"><script>x()</script></svg>', "image/svg+xml"),
+    "/vals.png": (b"<html><body>geen afbeelding</body></html>", "image/png"),
+    "/groot.jpg": (b"\xff\xd8\xff" + b"\x00" * (link_archive.MAX_PREVIEW_BYTES + 10), "image/jpeg"),
+}
+
+
 class _Site(BaseHTTPRequestHandler):
     def do_GET(self):  # noqa: N802
+        if self.path in IMAGES:
+            data, kind = IMAGES[self.path]
+            self.send_response(200)
+            self.send_header("Content-Type", kind)
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
         body = ARTICLE.encode() if self.path == "/artikel" else b"<p>" + b"x" * (3 * 1024 * 1024)
         self.send_response(200 if self.path != "/stuk" else 500)
         self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -413,3 +431,109 @@ async def test_fetch_uses_the_protected_fetch(lan_site):
         await link_archive.fetch_page("file:///etc/passwd", lambda host: True)
     doc = link_archive.document(readable.extract(big.body, big.content_type, big.url), big, datetime.now(UTC))
     assert doc["truncated"] is True and json.dumps(doc)
+
+
+# --- Backlog 252: kaartweergave (plugin links-kaarten), de afbeelding van de pagina -------------------
+
+
+def test_the_page_image_comes_from_og_or_twitter_meta():
+    def image(head: str, url: str = "https://blog.example.com/2026/proxmox") -> str:
+        return readable.extract(ARTICLE.replace("<head>", "<head>" + head).encode(), "text/html", url).image
+
+    assert image("") == ""
+    assert (
+        image('<meta property="og:image" content="/img/kaart.jpg">')
+        == "https://blog.example.com/img/kaart.jpg"
+    )
+    assert (
+        image(
+            '<meta property="og:image" content="http://cdn.example.com/a.png">'
+            '<meta property="og:image:secure_url" content="https://cdn.example.com/a.png">'
+        )
+        == "https://cdn.example.com/a.png"
+    )
+    assert (
+        image('<meta name="twitter:image" content="//cdn.example.com/t.webp">')
+        == "https://cdn.example.com/t.webp"
+    )
+    for bad in ("javascript:alert(1)", "data:image/png;base64,AAAA", "ftp://files.example.com/a.png"):
+        assert image(f'<meta property="og:image" content="{bad}">') == "", bad
+    # <base href> telt mee, zoals voor de links in de kopie.
+    assert (
+        image('<base href="https://static.example.com/site/"><meta property="og:image" content="b.png">')
+        == "https://static.example.com/site/b.png"
+    )
+
+
+class FakePreviews:
+    """Nep-fetcher voor de afbeelding van een pagina; onthoudt wat er gevraagd werd."""
+
+    def __init__(self, preview: Preview | None = None) -> None:
+        self.preview = preview
+        self.calls: list[str] = []
+
+    async def __call__(self, url: str, allow_private) -> Preview | None:
+        self.calls.append(url)
+        return self.preview
+
+
+async def test_a_new_copy_keeps_the_page_image_for_the_cards(app, make_client, admin):
+    fake = FakePages()
+    app.state.page_fetcher = fake
+    previews = FakePreviews(Preview(PNG, "image/png"))
+    app.state.preview_fetcher = previews
+    url = "https://blog.example.com/2026/proxmox"
+    meta = '<meta property="og:image" content="/img/kaart.png?id=geheim">'
+    fake.page(url, ARTICLE.replace("<head>", "<head>" + meta))
+    await _plugins(admin, links_archief=True)
+    c = await make_client()
+    await c.login("jonas")
+    link = (await c.post_json("/api/v1/links", {"url": url})).json()
+
+    saved = (await c.post_json(f"/api/v1/links/archief/{link['id']}", {})).json()
+    assert sorted(a["kind"] for a in saved["archives"]) == ["preview", "readable"]
+    assert previews.calls == ["https://blog.example.com/img/kaart.png?id=geheim"]
+    r = await c.get(f"/api/v1/links/{link['id']}/archives/preview")
+    assert r.status_code == 200 and r.content == PNG and r.headers["content-type"] == "image/png"
+    item = (await admin.get("/api/v1/audit", params={"action": "links.archive.save"})).json()["items"][0]
+    assert item["details"]["afbeelding"] is True and "geheim" not in str(item["details"])
+
+    # Plugin links-kaarten uit: VaultX haalt geen afbeelding meer op (de kopie zelf wel).
+    await _plugins(admin, links_kaarten=False)
+    other = (await c.post_json("/api/v1/links", {"url": url})).json()
+    saved = (await c.post_json(f"/api/v1/links/archief/{other['id']}", {})).json()
+    assert [a["kind"] for a in saved["archives"]] == ["readable"] and len(previews.calls) == 1
+
+    # Een pagina zonder afbeelding, of een afbeelding die niet lukt: de kopie lukt gewoon.
+    await _plugins(admin, links_kaarten=True)
+    previews.preview = None
+    third = (await c.post_json("/api/v1/links", {"url": url})).json()
+    saved = (await c.post_json(f"/api/v1/links/archief/{third['id']}", {})).json()
+    assert [a["kind"] for a in saved["archives"]] == ["readable"] and len(previews.calls) == 2
+
+
+def test_store_replaces_the_image_only_when_there_is_a_new_one():
+    archiver = link_archive.LinkArchiver(db=None)  # type: ignore[arg-type]
+    link = Link(url="https://blog.example.com/a", name="", archives=[])
+    doc = {"title": "A", "textContent": "tekst", "truncated": False}
+    now = datetime.now(UTC)
+    archiver.store(link, doc, now, Preview(PNG, "image/png"))
+    first = next(a for a in link.archives if a.kind == "preview")
+    assert first.data == PNG and first.size == len(PNG) and first.media_type == "image/png"
+    archiver.store(link, doc, now + timedelta(days=1), None)  # geen nieuwe afbeelding: de oude blijft
+    assert [a.kind for a in link.archives].count("preview") == 1 and first.data == PNG
+    jpeg = b"\xff\xd8\xff" + b"\x01" * 50
+    archiver.store(link, doc, now + timedelta(days=2), Preview(jpeg, "image/jpeg"))
+    assert [a.kind for a in link.archives].count("preview") == 1
+    assert isinstance(first, LinkArchive) and first.data == jpeg and first.media_type == "image/jpeg"
+
+
+async def test_page_images_use_the_protected_fetch(lan_site):
+    base = "http://site.example.com"
+    assert await link_archive.fetch_preview(f"{base}/beeld.png", lambda host: False) is None  # LAN: niet
+    got = await link_archive.fetch_preview(f"{base}/beeld.png", lambda host: True)
+    assert got == Preview(PNG, "image/png")
+    for path in ("/beeld.svg", "/vals.png", "/groot.jpg", "/stuk", "/artikel"):
+        assert await link_archive.fetch_preview(f"{base}{path}", lambda host: True) is None, path
+    for url in ("file:///etc/passwd", "javascript:alert(1)", "http://"):
+        assert await link_archive.fetch_preview(url, lambda host: True) is None, url

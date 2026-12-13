@@ -22,6 +22,7 @@ import { useT } from "../i18n";
 import { ArchiveSettings, CopyActions, SaveCopyChip } from "../links/archive";
 import { BrokenChip, summaryText, useCheckSummary } from "../links/check";
 import { LinkBulkBar } from "../links/bulk";
+import { LinkThumb, useLinkLayout } from "../links/cards";
 import { DuplicatesView } from "../links/duplicates";
 import { FeedManager } from "../links/feeds";
 import { HighlightMatch } from "../links/highlightMatch";
@@ -148,6 +149,10 @@ export function LinksPage() {
   const marking = marksOn && view === "markeringen";
   const dupesOn = usePluginOn("links-dubbels");
   const doubles = dupesOn && view === "dubbels";
+  // Backlog 252: Lijst of Kaarten (plugin links-kaarten).
+  const cardsOn = usePluginOn("links-kaarten");
+  const [layout, setLayout] = useLinkLayout();
+  const cards = cardsOn && layout === "kaarten";
   const t = useT();
   const [markColor, setMarkColor] = useState<LinkHighlightColor | "">("");
   // De markering die getoond moet worden als de kopie opengaat (vanuit Links > Markeringen).
@@ -483,6 +488,24 @@ export function LinksPage() {
             )}
             {!marking && !doubles && (
               <>
+                {cardsOn && (
+                  <span className="row link-layout" role="group" aria-label={t("links.layout.label")}>
+                    <button
+                      className={cards ? "btn" : "btn btn-primary"}
+                      aria-pressed={!cards}
+                      onClick={() => setLayout("lijst")}
+                    >
+                      {t("links.layout.list")}
+                    </button>
+                    <button
+                      className={cards ? "btn btn-primary" : "btn"}
+                      aria-pressed={cards}
+                      onClick={() => setLayout("kaarten")}
+                    >
+                      {t("links.layout.cards")}
+                    </button>
+                  </span>
+                )}
                 <button
                   className={picking ? "btn btn-primary" : "btn"}
                   aria-pressed={picking}
@@ -551,7 +574,7 @@ export function LinksPage() {
         ) : (
           <>
             <p className="muted small">{total} links</p>
-            <ul className="link-list">
+            <ul className={cards ? "link-list link-cards" : "link-list"}>
               {items.map((l) => {
                 const col = l.collection_id ? colById.get(l.collection_id) : undefined;
                 const kinds = l.archives.map((a) => a.kind).filter((k) => k !== "preview");
@@ -570,13 +593,17 @@ export function LinksPage() {
                         }}
                       />
                     )}
-                    <img
-                      className="link-icon"
-                      src={`/icons/${hostOf(l.url)}/icon.png`}
-                      alt=""
-                      loading="lazy"
-                      onError={(e) => (e.currentTarget.style.visibility = "hidden")}
-                    />
+                    {cards ? (
+                      <LinkThumb link={l} url={(kind) => archiveUrl(l, kind)} host={hostOf(l.url)} />
+                    ) : (
+                      <img
+                        className="link-icon"
+                        src={`/icons/${hostOf(l.url)}/icon.png`}
+                        alt=""
+                        loading="lazy"
+                        onError={(e) => (e.currentTarget.style.visibility = "hidden")}
+                      />
+                    )}
                     <div className="link-body">
                       <a
                         className="link-title"

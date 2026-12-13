@@ -231,6 +231,27 @@ webinterface). Aanmaken en intrekken staan in de auditlog (`links.share.create`,
 `links.share.revoke`) met de naam van de collectie, nooit de link. Hoogstens 100 deellinks per
 gebruiker (ook verlopen).
 
+## Kaarten (plugin `links-kaarten`)
+
+Bovenaan Links kies je **Lijst** of **Kaarten**, zoals in Linkwarden; je browser onthoudt de keuze. Een
+kaart toont bovenaan een afbeelding, daaronder dezelfde titel, host, collectie, tags, kopieën en knoppen
+als in de lijst (ook *Selecteren* werkt). De plugin staat **standaard aan**; uit = enkel de lijst.
+
+Welke afbeelding:
+
+1. de **voorbeeldafbeelding** (`preview`) uit een Linkwarden-import;
+2. of de afbeelding die de pagina zelf voor een voorbeeld opgeeft (`og:image` of `twitter:image`), die
+   VaultX bij een **nieuwe leesbare kopie** mee bewaart (plugin `links-archief`). Met dezelfde beveiligde
+   fetch als de kopie en de websitepictogrammen, hoogstens 512 KB en enkel PNG, JPEG of WebP, op de
+   inhoud gecontroleerd (geen SVG). Lukt dat niet, dan lukt de kopie toch, zonder afbeelding; een vorige
+   afbeelding blijft dan staan. *Opnieuw bewaren* vervangt ze. Staat `links-kaarten` uit, dan haalt VaultX
+   geen afbeelding op;
+3. anders de bovenkant van de **screenshot** uit Linkwarden;
+4. anders het pictogram van de site.
+
+De afbeeldingen laden pas als de kaart in beeld komt. In de auditlog staat bij `links.archive.save` enkel
+of er een afbeelding bij kwam, niet haar adres.
+
 ## Dubbele links opruimen (plugin `links-dubbels`)
 
 Na een paar imports (Linkwarden, de bladwijzers van twee browsers) staat dezelfde pagina vaak meer dan
@@ -347,8 +368,8 @@ Zie `vaultx/fase-10/linkwarden-vergelijking.md` in het project:
 
 2. VaultX archiveert verder zelf: de leesbare kopie is er (plugin `links-archief`);
    screenshot, pdf en volledige pagina vragen een headless Chromium. Zoeken in de tekst met het
-   stukje tekst rond de treffer is er ook. Nog niet: voorbeeldafbeeldingen, bestanden opladen als
-   link.
+   stukje tekst rond de treffer is er ook, en kaarten met de afbeelding van de pagina (plugin
+   `links-kaarten`). Nog niet: bestanden opladen als link.
 3. Delen met andere VaultX-gebruikers en teams. Een publieke alleen-lezen pagina via een geheime
    link is er (plugin `links-delen`).
 4. Markeringen in de leesbare versie zijn er (plugin `links-markeringen`), ook in *Exporteren*,

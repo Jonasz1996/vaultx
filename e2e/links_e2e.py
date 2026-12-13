@@ -60,6 +60,7 @@ BLOG = """<!doctype html><html><head><title>Blog</title>
 
 # Leesbare kopie (backlog 205): een artikel met navigatie, een script en een afbeelding van buitenaf.
 ARTICLE = """<!doctype html><html lang="nl"><head><title>Restic in het homelab | Blog</title>
+<meta property="og:image" content="/kaart.png">
 <script>window.hacked = true</script></head><body>
 <nav><a href="/">Home</a> <a href="/over">Over ons</a></nav>
 <article><h1>Restic in het homelab</h1>
@@ -72,9 +73,20 @@ met <a href="/docs/restic">de documentatie</a> erbij.</p></article>
 
 
 class _Blog(BaseHTTPRequestHandler):
+    requested: list[str] = []
+
     def do_GET(self) -> None:  # noqa: N802
+        _Blog.requested.append(self.path)
         if self.path == "/weg.html":  # backlog 215: een pagina die niet meer bestaat
             self.send_error(404)
+            return
+        if self.path == "/kaart.png":  # backlog 252: de afbeelding van het artikel (og:image)
+            data = png(600, 314, (22, 163, 74))
+            self.send_response(200)
+            self.send_header("Content-Type", "image/png")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
             return
         body, kind = (FEED, "application/rss+xml") if self.path == "/feed.xml" else (BLOG, "text/html")
         if self.path == "/artikel.html":
@@ -863,6 +875,47 @@ def main() -> None:
             expect(page.get_by_role("heading", name="Alle links")).to_be_visible()
             expect(page.locator('link[rel="manifest"]')).to_have_count(0)
             r = page.request.put(f"{ui}/api/v1/plugins", headers=csrf, data={"changes": {"app-installeren": None}})
+            assert r.ok, r.text()
+
+            step("Kaartweergave (backlog 252, plugin links-kaarten): voorbeeldafbeeldingen")
+            # De afbeelding van het artikel (og:image) kwam mee met de leesbare kopie; Portainer heeft enkel
+            # een screenshot uit de Linkwarden-import.
+            assert "/kaart.png" in _Blog.requested, _Blog.requested
+            layout = page.get_by_role("group", name="Weergave")
+            expect(layout.get_by_role("button", name="Lijst")).to_have_attribute("aria-pressed", "true")
+            expect(page.locator(".link-list.link-cards")).to_have_count(0)
+            layout.get_by_role("button", name="Kaarten").click()
+            expect(layout.get_by_role("button", name="Kaarten")).to_have_attribute("aria-pressed", "true")
+            expect(page.locator(".link-list.link-cards")).to_be_visible()
+            article_card = page.locator(".link-row", has_text="127.0.0.1").filter(has_text="Restic in het homelab")
+            portainer_card = page.locator(".link-row", has_text="Portainer").first
+            for card, kind in ((article_card, "preview"), (portainer_card, "screenshot")):
+                thumb = card.locator("img.link-thumb")
+                expect(thumb).to_have_attribute("src", re.compile(rf"/archives/{kind}"))
+                thumb.scroll_into_view_if_needed()
+                page.wait_for_function("img => img.complete && img.naturalWidth > 0", arg=thumb.element_handle())
+            # Zonder afbeelding: het pictogram van de site op een vlak.
+            shared_card = page.locator(".link-row", has_text="Gedeeld vanaf gsm")
+            expect(shared_card.locator(".link-thumb-empty")).to_have_count(1)
+            expect(shared_card.get_by_role("button", name="Bewerken")).to_be_visible()  # dezelfde acties
+            a11y_check(page, "Links > Kaarten")
+            page.evaluate("window.scrollTo(0, 0)")
+            shot(page, "17-kaarten")
+            page.reload()  # de keuze blijft in deze browser
+            expect(page.locator(".link-list.link-cards")).to_be_visible()
+            layout.get_by_role("button", name="Lijst").click()
+            expect(page.locator(".link-list.link-cards")).to_have_count(0)
+            expect(page.locator(".link-row .link-icon").first).to_be_attached()
+            # Plugin uit: enkel de lijst, zonder keuze.
+            layout.get_by_role("button", name="Kaarten").click()
+            r = page.request.put(f"{ui}/api/v1/plugins", headers=csrf, data={"changes": {"links-kaarten": False}})
+            assert r.ok, r.text()
+            page.reload()
+            expect(page.get_by_role("heading", name="Alle links")).to_be_visible()
+            expect(page.locator(".link-row").first).to_be_visible()
+            expect(layout).to_have_count(0)
+            expect(page.locator(".link-list.link-cards")).to_have_count(0)
+            r = page.request.put(f"{ui}/api/v1/plugins", headers=csrf, data={"changes": {"links-kaarten": None}})
             assert r.ok, r.text()
 
             assert not errors, errors
