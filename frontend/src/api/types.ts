@@ -228,6 +228,30 @@ export interface AuthentikMfa {
   truncated: boolean;
 }
 
+// Backlog 278: actieve Authentik-gebruikers zonder aanmelding in 90 dagen (of nooit).
+export interface AuthentikInactiveUser {
+  pk: number;
+  username: string;
+  name: string;
+  is_superuser: boolean;
+  last_login: string | null;
+  days: number | null;
+  default_admin: boolean;
+  vaultx: { id: string; label: string; active: boolean } | null;
+  link: string | null;
+}
+
+export interface AuthentikInactive {
+  authentik: boolean;
+  error: string | null;
+  missing_rights: string[];
+  checked: number;
+  days: number;
+  inactive: AuthentikInactiveUser[];
+  never: number;
+  truncated: boolean;
+}
+
 // Backlog 228: vraagt de aanmeldflow per app in Authentik een tweede factor?
 export type MfaVerdict = "none" | "optional" | "conditional" | "required" | "unknown";
 

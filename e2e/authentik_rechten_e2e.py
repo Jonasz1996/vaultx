@@ -21,6 +21,7 @@ import argparse
 import asyncio
 import sys
 import time
+from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx
@@ -87,6 +88,7 @@ async def as_vaultx(url: str, token: str, member_pk: int) -> None:
     from app.services import (
         authentik_app_mfa,
         authentik_cleanup,
+        authentik_inactive,
         authentik_mfa,
         authentik_reputation,
         authentik_sessions,
@@ -105,6 +107,12 @@ async def as_vaultx(url: str, token: str, member_pk: int) -> None:
             result = await collect(client, url)
             assert not result.get("missing_rights") and not result.get("error"), (name, result)
             print(f"    {name}: gelezen zonder ontbrekende rechten")
+        # Lang niet aangemeld (backlog 278): de echte velden last_login, type en is_superuser.
+        people = await authentik_inactive.read_people(client)
+        inactive = authentik_inactive.collect(people, {}, url, datetime.now(UTC))
+        assert inactive["checked"] >= 1 and all(p.get("type") for p in people), inactive
+        assert all(u["username"] != SA for u in inactive["inactive"]), "serviceaccount in de lijst"
+        print(f"    Lang niet aangemeld: {len(inactive['inactive'])} van {inactive['checked']} gelezen")
         cleanup = await authentik_cleanup.collect(client, public_base=url, own=None, active=set(), removed={})
         # Elke lijst die niet te lezen is, wordt een waarschuwing; enkel die over de bewaartijd mag.
         assert not [w for w in cleanup["warnings"] if "bewaart gebeurtenissen" not in w], cleanup["warnings"]

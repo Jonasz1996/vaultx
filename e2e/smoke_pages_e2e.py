@@ -859,6 +859,70 @@ def main() -> None:
             a11y += a11y_problems(page, "/toegang (tweede factor, rechten ontbreken)")
             page.unroute("**/api/v1/authentik-mfa")
 
+            step("Toegang: lang niet aangemeld bij Authentik (backlog 278; Authentik nagebootst)")
+            where["url"] = "/toegang (lang niet aangemeld)"
+            bob_id = "5b0b5c1e-0000-4000-8000-000000000278"
+            inactive = {
+                "authentik": True,
+                "error": None,
+                "missing_rights": [],
+                "checked": 6,
+                "days": 90,
+                "never": 1,
+                "truncated": False,
+                "inactive": [
+                    {
+                        "pk": 4,
+                        "username": "akadmin",
+                        "name": "authentik Default Admin",
+                        "is_superuser": True,
+                        "last_login": None,
+                        "days": None,
+                        "default_admin": True,
+                        "vaultx": None,
+                        "link": "https://authentik.example.org/if/admin/#/identity/users/4",
+                    },
+                    {
+                        "pk": 7,
+                        "username": "bob",
+                        "name": "Bob",
+                        "is_superuser": False,
+                        "last_login": "2026-08-01T10:00:00Z",
+                        "days": 134,
+                        "default_admin": False,
+                        "vaultx": {"id": bob_id, "label": "Bob", "active": False},
+                        "link": "https://authentik.example.org/if/admin/#/identity/users/7",
+                    },
+                ],
+            }
+            page.route(
+                "**/api/v1/authentik-inactive",
+                lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps(inactive)),
+            )
+            page.goto(f"{ui}/")
+            page.goto(f"{ui}/toegang#lang-niet-aangemeld")
+            card = page.locator(".card", has=page.get_by_role("heading", name="Lang niet aangemeld bij Authentik"))
+            expect(card).to_contain_text(
+                "2 van de 6 actieve gebruikers meldden zich 90 dagen of langer niet aan.", timeout=30_000
+            )
+            expect(card).to_contain_text("1 daarvan nog nooit.")
+            expect(card).to_be_in_viewport()
+            akadmin_row = card.locator("tr", has_text="akadmin")
+            expect(akadmin_row).to_contain_text("beheerder")
+            expect(akadmin_row).to_contain_text("nooit")
+            expect(akadmin_row).to_contain_text("Niet verwijderen.")
+            bob_row = card.locator("tr", has_text="bob")
+            expect(bob_row).to_contain_text("134 dagen geleden")
+            expect(bob_row).to_contain_text("gedeactiveerd")
+            expect(bob_row.get_by_role("link", name="Bob", exact=True)).to_have_attribute("href", f"/users/{bob_id}")
+            expect(card.get_by_role("link", name=re.compile(r"^Openen in Authentik\s*: akadmin$"))).to_have_attribute(
+                "href", inactive["inactive"][0]["link"]
+            )
+            a11y += a11y_problems(page, "/toegang (lang niet aangemeld)")
+            if shots:
+                card.screenshot(path=str(shots / "toegang-lang-niet-aangemeld.png"))
+            page.unroute("**/api/v1/authentik-inactive")
+
             step("Toegang: sessies in Authentik bekijken en afmelden (backlog 212; Authentik nagebootst)")
             where["url"] = "/toegang (sessies)"
             firefox = {
@@ -1053,6 +1117,7 @@ def main() -> None:
             toc = page.get_by_role("navigation", name="Op deze pagina")
             for label, anchor in (
                 ("Tweede factor in Authentik", "#tweede-factor"),
+                ("Lang niet aangemeld", "#lang-niet-aangemeld"),
                 ("Herstellink", "#herstellink"),
                 ("Sessies in Authentik", "#sessies"),
                 ("Tokens die nooit verlopen", "#tokens"),

@@ -25,7 +25,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 277. [x] (#424) **Kluis: gebruikersnaam genereren** (plugin `gebruikersnamen`, Bitwarden): naast een wachtwoord ook een
      gebruikersnaam: een willekeurig woord (met cijfers), een plus-adres (`jij+abc@domein`) of een catch-all-adres
      (`abc@jouwdomein`). Alles in de browser; in de generator en naast het veld *Gebruikersnaam*.
-278. [ ] **Toegang: wie meldt zich al lang niet meer aan bij Authentik** (Authentik): actieve Authentik-gebruikers zonder
+278. [x] (#425) **Toegang: wie meldt zich al lang niet meer aan bij Authentik** (Authentik): actieve Authentik-gebruikers zonder
      aanmelding in 90 dagen (of nooit), beheerders eerst, met of ze een VaultX-account hebben en een link naar
      Authentik. Er verandert niets; serviceaccounts niet, de *authentik Default Admin* met een opmerking.
 279. [ ] **Systeemstatus: achtergrondtaken per node** (cluster): per taak (NPM-sync, feeds, link-controle, ntfy, ...)

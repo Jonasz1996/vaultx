@@ -10,6 +10,7 @@ from app.api.v1 import (
     authentik,
     authentik_events,
     authentik_groups,
+    authentik_inactive,
     authentik_invites,
     authentik_mfa,
     authentik_recovery,
@@ -136,6 +137,7 @@ api_router.include_router(access_overview.my_router, dependencies=[Depends(_plug
 api_router.include_router(access_requests.router, dependencies=[Depends(_plugins.require("authentik"))])
 api_router.include_router(authentik_events.router, dependencies=[Depends(_plugins.require("authentik"))])
 api_router.include_router(authentik_mfa.router, dependencies=[Depends(_plugins.require("authentik"))])
+api_router.include_router(authentik_inactive.router, dependencies=[Depends(_plugins.require("authentik"))])
 api_router.include_router(authentik_sessions.router, dependencies=[Depends(_plugins.require("authentik"))])
 api_router.include_router(authentik_tokens.router, dependencies=[Depends(_plugins.require("authentik"))])
 api_router.include_router(authentik_recovery.router, dependencies=[Depends(_plugins.require("authentik"))])
