@@ -35,6 +35,7 @@ from app.models.links import (
     LinkHighlight,
     LinkShare,
     LinkTag,
+    LinkUploadPart,
     link_tag_map,
 )
 from app.models.membership import Membership, MembershipSource, OrgRole, TeamRole
@@ -118,6 +119,7 @@ __all__ = [
     "LinkHighlight",
     "LinkShare",
     "LinkTag",
+    "LinkUploadPart",
     "Membership",
     "MembershipSource",
     "NpmChange",

@@ -153,6 +153,7 @@ TABLE_LABELS = {
     "link_archives": "kopieën en archieven van Links",
     "links": "links, met de tekst van bewaarde pagina's",
     "link_highlights": "markeringen in Links",
+    "link_upload_parts": "stukken van bestanden die nog naar Links opgeladen worden",
     "vault_attachments": "bijlagen in de kluis",
     "vault_ciphers": "kluisitems",
     "vault_cipher_versions": "versies van kluisitems",
@@ -168,7 +169,7 @@ TABLE_LABELS = {
 ARCHIVE_LABELS = {
     "readable": "leesbaar",
     "pdf": "pdf",
-    "screenshot": "screenshot",
+    "screenshot": "screenshot of afbeelding",
     "page": "volledige pagina",
     "preview": "voorbeeld",
 }

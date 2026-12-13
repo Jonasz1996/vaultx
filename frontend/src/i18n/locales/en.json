@@ -309,6 +309,29 @@
       "label": "Layout",
       "list": "List",
       "cards": "Cards"
+    },
+    "file": {
+      "kind": "What do you want to save?",
+      "address": "Address",
+      "file": "File",
+      "choose": "File (PDF or image, up to {max})",
+      "title": "Title",
+      "titleHint": "Empty = the file name",
+      "description": "Description",
+      "collection": "Collection",
+      "noCollection": "No collection",
+      "tags": "Tags (comma separated)",
+      "pin": "Pin",
+      "save": "Upload",
+      "cancel": "Cancel",
+      "progressLabel": "Upload progress",
+      "progress": "Uploading… {percent}%",
+      "saving": "Saving…",
+      "tooBig": "This file is larger than {max}.",
+      "wrongType": "Only a PDF or an image (PNG, JPEG, WebP or GIF).",
+      "proxyTooLarge": "A proxy between your browser and VaultX refuses parts this large (HTTP 413). Allow at least 1 MB per request there.",
+      "download": "Download",
+      "urlOptional": "Address (optional; empty = just the file)"
     }
   },
   "npm": {

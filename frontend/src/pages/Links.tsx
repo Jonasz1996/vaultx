@@ -1,6 +1,16 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import DOMPurify from "dompurify";
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import {
+  Suspense,
+  lazy,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type DragEvent as ReactDragEvent,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { Navigate, useLocation, useNavigate, useSearchParams } from "react-router";
 import { api } from "../api/client";
 import { usePluginOn } from "../api/hooks";
@@ -17,7 +27,7 @@ import type {
   QuickLinks,
 } from "../api/types";
 import { Badge, Empty, ErrorBox, Loading, Modal } from "../components/ui";
-import { formatDate } from "../format";
+import { formatDate, formatSize } from "../format";
 import { useT } from "../i18n";
 import { ArchiveSettings, CopyActions, SaveCopyChip } from "../links/archive";
 import { BrokenChip, summaryText, useCheckSummary } from "../links/check";
@@ -25,6 +35,7 @@ import { LinkBulkBar } from "../links/bulk";
 import { LinkThumb, useLinkLayout } from "../links/cards";
 import { DuplicatesView } from "../links/duplicates";
 import { FeedManager } from "../links/feeds";
+import { fileLabel, fileOf } from "../links/files";
 import { HighlightMatch } from "../links/highlightMatch";
 import { HighlightPanel } from "../links/highlightPanel";
 import { HL_COLORS, HL_LABELS, MARK_ATTR, MARK_CLASS, countLabel } from "../links/highlights";
@@ -37,6 +48,8 @@ import { toggleSelection } from "../links/selection";
 import { LinkSnippet } from "../links/snippet";
 
 const LIMIT = 50;
+// Link toevoegen > Bestand (backlog 253, plugin links-bestanden): apart geladen.
+const FileForm = lazy(() => import("../links/FileForm"));
 const COLORS = ["#0ea5e9", "#22c55e", "#eab308", "#f97316", "#ef4444", "#a855f7", "#64748b"];
 
 const archiveLabels: Record<LinkArchiveKind, string> = {
@@ -153,6 +166,10 @@ export function LinksPage() {
   const cardsOn = usePluginOn("links-kaarten");
   const [layout, setLayout] = useLinkLayout();
   const cards = cardsOn && layout === "kaarten";
+  // Backlog 253: een pdf of afbeelding bewaren (Link toevoegen > Bestand, of op Links slepen).
+  const filesOn = usePluginOn("links-bestanden");
+  const [fileMode, setFileMode] = useState(false);
+  const [dropped, setDropped] = useState<File | null>(null);
   const t = useT();
   const [markColor, setMarkColor] = useState<LinkHighlightColor | "">("");
   // De markering die getoond moet worden als de kopie opengaat (vanuit Links > Markeringen).
@@ -181,7 +198,7 @@ export function LinksPage() {
   });
   const markOpened = (id: string) => setRecent((r) => recentLinks.push(id, r));
   const openLink = (link: QuickLink) => {
-    const url = openableUrl(link.url);
+    const url = link.file ? `/api/v1/links/${link.id}/archives/${link.file}` : openableUrl(link.url);
     if (!url) return;
     window.open(url, "_blank", "noopener,noreferrer");
     markOpened(link.id);
@@ -290,8 +307,30 @@ export function LinksPage() {
     return parts.join(" / ");
   };
 
+  const closeEditing = () => {
+    setEditing(null);
+    setShared(null);
+    setFileMode(false);
+    setDropped(null);
+  };
+  // Een bestand op Links slepen opent Link toevoegen > Bestand met dat bestand; in dat venster kiest slepen
+  // een ander bestand (anders opent de browser het bestand zelf en ben je het venster kwijt).
+  const fileDialog = editing === "new" && filesOn && fileMode;
+  const dropFiles = filesOn && ((!dialogOpen && !switcherOpen) || fileDialog);
+  const onDragOver = (e: ReactDragEvent) => {
+    if (dropFiles && e.dataTransfer.types.includes("Files")) e.preventDefault();
+  };
+  const onDrop = (e: ReactDragEvent) => {
+    const file = dropFiles ? e.dataTransfer.files[0] : undefined;
+    if (!file) return;
+    e.preventDefault();
+    setDropped(file);
+    setFileMode(true);
+    setEditing("new");
+  };
+
   return (
-    <div className="links-app">
+    <div className="links-app" onDragOver={onDragOver} onDrop={onDrop}>
       <aside className="notes-side" aria-label="Lijsten en filters">
         <input
           className="search notes-search"
@@ -577,7 +616,9 @@ export function LinksPage() {
             <ul className={cards ? "link-list link-cards" : "link-list"}>
               {items.map((l) => {
                 const col = l.collection_id ? colById.get(l.collection_id) : undefined;
-                const kinds = l.archives.map((a) => a.kind).filter((k) => k !== "preview");
+                // Een link zonder adres is een bewaard bestand (backlog 253): de titel opent het.
+                const file = fileOf(l);
+                const kinds = l.archives.map((a) => a.kind).filter((k) => k !== "preview" && k !== file?.kind);
                 return (
                   <li key={l.id} className={picking ? "link-row picking" : "link-row"}>
                     {picking && (
@@ -594,7 +635,11 @@ export function LinksPage() {
                       />
                     )}
                     {cards ? (
-                      <LinkThumb link={l} url={(kind) => archiveUrl(l, kind)} host={hostOf(l.url)} />
+                      <LinkThumb link={l} url={(kind) => archiveUrl(l, kind)} host={file ? "" : hostOf(l.url)} />
+                    ) : file ? (
+                      <span className="link-file" aria-hidden="true">
+                        {file.kind === "pdf" ? "📄" : "🖼️"}
+                      </span>
                     ) : (
                       <img
                         className="link-icon"
@@ -607,7 +652,7 @@ export function LinksPage() {
                     <div className="link-body">
                       <a
                         className="link-title"
-                        href={l.url}
+                        href={file ? archiveUrl(l, file.kind) : l.url}
                         target="_blank"
                         rel="noreferrer noopener"
                         onClick={() => markOpened(l.id)}
@@ -616,7 +661,7 @@ export function LinksPage() {
                         {l.name || l.url}
                       </a>
                       <div className="muted small truncate-line">
-                        {hostOf(l.url)}
+                        {file ? `${fileLabel(file)} · ${formatSize(file.size)}` : hostOf(l.url)}
                         {col && view !== col.id && (
                           <>
                             {" · "}
@@ -671,7 +716,14 @@ export function LinksPage() {
                             </a>
                           ),
                         )}
-                        {archiveOn && !kinds.includes("readable") && <SaveCopyChip link={l} onSaved={refresh} />}
+                        {file && (
+                          <a className="chip chip-archive" href={archiveUrl(l, file.kind, true)}>
+                            {t("links.file.download")}
+                          </a>
+                        )}
+                        {archiveOn && !file && !kinds.includes("readable") && (
+                          <SaveCopyChip link={l} onSaved={refresh} />
+                        )}
                         {checkOn && l.check_status === "kapot" && (
                           <BrokenChip link={l} onChecked={refresh} inBrokenList={view === "broken"} />
                         )}
@@ -715,26 +767,53 @@ export function LinksPage() {
         )}
       </section>
 
-      <Modal
-        title={editing === "new" ? "Link toevoegen" : "Link bewerken"}
-        open={editing !== null}
-        onClose={() => {
-          setEditing(null);
-          setShared(null);
-        }}
-      >
-        {editing !== null && (
-          <LinkForm
-            link={editing === "new" ? null : editing}
-            initial={editing === "new" ? shared : null}
-            tree={tree}
-            defaultCollection={current?.id ?? null}
-            onDone={() => {
-              setEditing(null);
-              setShared(null);
-              refresh();
-            }}
-          />
+      <Modal title={editing === "new" ? "Link toevoegen" : "Link bewerken"} open={editing !== null} onClose={closeEditing}>
+        {editing === "new" && filesOn && (
+          <div className="row link-layout link-kind" role="group" aria-label={t("links.file.kind")}>
+            <button
+              type="button"
+              className={fileMode ? "btn" : "btn btn-primary"}
+              aria-pressed={!fileMode}
+              onClick={() => setFileMode(false)}
+            >
+              {t("links.file.address")}
+            </button>
+            <button
+              type="button"
+              className={fileMode ? "btn btn-primary" : "btn"}
+              aria-pressed={fileMode}
+              onClick={() => setFileMode(true)}
+            >
+              {t("links.file.file")}
+            </button>
+          </div>
+        )}
+        {fileDialog ? (
+          <Suspense fallback={<Loading />}>
+            <FileForm
+              key={dropped ? `${dropped.name}:${dropped.size}:${dropped.lastModified}` : ""}
+              tree={tree}
+              defaultCollection={current?.id ?? null}
+              initialFile={dropped}
+              onDone={() => {
+                closeEditing();
+                refresh();
+              }}
+            />
+          </Suspense>
+        ) : (
+          editing !== null && (
+            <LinkForm
+              link={editing === "new" ? null : editing}
+              initial={editing === "new" ? shared : null}
+              tree={tree}
+              defaultCollection={current?.id ?? null}
+              onDone={() => {
+                closeEditing();
+                refresh();
+              }}
+            />
+          )
         )}
       </Modal>
       <Modal
@@ -871,6 +950,8 @@ function LinkForm({
   onDone: () => void;
 }) {
   const t = useT();
+  // Een bewaard bestand (backlog 253) heeft geen adres nodig; leeg = niets aan het adres veranderen.
+  const isFile = !!link && !link.url;
   const [url, setUrl] = useState(link?.url ?? initial?.url ?? "");
   const [name, setName] = useState(link?.name ?? initial?.name ?? "");
   const [description, setDescription] = useState(link?.description ?? initial?.description ?? "");
@@ -880,7 +961,7 @@ function LinkForm({
   const save = useMutation({
     mutationFn: (target: string) => {
       const body = {
-        url: target,
+        ...(target || !isFile ? { url: target } : {}),
         name,
         description,
         collection_id: collection || null,
@@ -905,7 +986,7 @@ function LinkForm({
     <form className="form" onSubmit={submit}>
       {initial && !initial.url && <p className="muted">{t("links.share.noUrl")}</p>}
       <label className="field">
-        <span>URL</span>
+        <span>{isFile ? t("links.file.urlOptional") : "URL"}</span>
         <input
           value={url}
           onChange={(e) => setUrl(e.target.value)}
@@ -914,7 +995,7 @@ function LinkForm({
             if (v && !/^[a-z][a-z0-9+.-]*:/i.test(v)) setUrl(`https://${v}`);
           }}
           placeholder="https://"
-          required
+          required={!isFile}
           // Gedeeld met een adres: geen toetsenbord dat op de gsm het formulier bedekt.
           autoFocus={!initial?.url}
         />

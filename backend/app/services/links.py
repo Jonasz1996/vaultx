@@ -48,6 +48,8 @@ _SPACE = re.compile(r"\s+")
 
 def _host(url: str) -> str:
     """Enkel de host voor de auditlog; een adres dat urlsplit niet leest, ingekort."""
+    if not url:
+        return "(bestand)"  # een bewaard bestand, backlog 253
     try:
         return urlsplit(url).hostname or url[:100]
     except ValueError:
@@ -425,12 +427,12 @@ class LinksService:
         await self.links.delete(link)
         await self.db.commit()
 
-    async def archive(self, p: Principal, link_id: UUID, kind: str) -> LinkArchive:
+    async def archive(self, p: Principal, link_id: UUID, kind: str) -> tuple[Link, LinkArchive]:
         link = await self._link(p, link_id)
         a = await self.links.archive(link.id, kind)
         if a is None:
             raise NotFoundError("Dit archief bestaat niet voor deze link")
-        return a
+        return link, a
 
     async def export(self, p: Principal) -> dict[str, Any]:
         cols = await self.collections_repo.for_user(p.user.id)

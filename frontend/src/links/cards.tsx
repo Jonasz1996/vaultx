@@ -56,6 +56,13 @@ export function LinkThumb({
         onError={() => setFailed(true)}
       />
     );
+  // Een bewaard bestand (backlog 253) zonder afbeelding, zoals een pdf: geen site om een pictogram van te tonen.
+  if (!host)
+    return (
+      <div className="link-thumb link-thumb-empty link-thumb-file" aria-hidden="true">
+        📄
+      </div>
+    );
   return (
     <div className="link-thumb link-thumb-empty" aria-hidden="true">
       <img

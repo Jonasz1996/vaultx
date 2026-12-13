@@ -163,8 +163,9 @@ async def find(db: AsyncSession, user_id: UUID, limit: int = MAX_GROUPS) -> Foun
     adressen van alle links (ook bij tienduizenden links klein), dan de links van de getoonde groepen."""
     rows = (
         await db.execute(
+            # Bewaarde bestanden (geen adres, backlog 253) zijn nooit dubbel.
             select(Link.id, Link.url, Link.pinned, Link.collection_id, Link.created_at).where(
-                Link.user_id == user_id
+                Link.user_id == user_id, Link.url != ""
             )
         )
     ).all()
@@ -328,7 +329,8 @@ async def merge(db: AsyncSession, p: Principal, keep_id: UUID, remove: list[UUID
         raise NotFoundError("Niet alle links gevonden; er is niets veranderd")
     keep = found[keep_id]
     key = duplicate_key(keep.url)
-    if any(duplicate_key(found[i].url) != key for i in remove):
+    # Een bewaard bestand (geen adres, backlog 253) is nooit een dubbel van iets.
+    if not key or any(duplicate_key(found[i].url) != key for i in remove):
         raise InvalidOperationError("Deze links komen niet op hetzelfde adres uit; er is niets veranderd")
     merged = await _merge(db, p.user.id, [(keep, [found[i] for i in remove])])
     await _audit(db, p, keep.id, merged, [_host(keep.url)])

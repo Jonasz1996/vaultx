@@ -47,7 +47,7 @@ wijziging in een pagina die nog niet vertaald is, volgt de stijl van die pagina 
 252. [x] (#396) **Links: kaartweergave met voorbeeldafbeelding** (Linkwarden, docs/links.md *Nog niet*): *Lijst* of *Kaarten*;
      een kaart toont de voorbeeldafbeelding uit de Linkwarden-import, en bij een nieuwe leesbare kopie bewaart VaultX
      ook de afbeelding van de pagina (`og:image`, klein, met dezelfde veilige ophaling als de pictogrammen).
-253. [ ] **Links: een bestand bewaren als link** (Linkwarden, docs/links.md *Nog niet*): een pdf of afbeelding opladen
+253. [x] (#397) **Links: een bestand bewaren als link** (Linkwarden, docs/links.md *Nog niet*): een pdf of afbeelding opladen
      zonder adres; VaultX bewaart het als archief en toont het in de viewer. De Linkwarden-import slaat zulke links
      dan niet meer over.
 

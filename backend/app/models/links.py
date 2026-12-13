@@ -118,7 +118,8 @@ class LinkArchive(Base):
     link_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("links.id", ondelete="CASCADE"), index=True
     )
-    # screenshot | pdf | readable | page | preview
+    # screenshot | pdf | readable | page | preview. Een bestand dat als link bewaard is (een link zonder
+    # adres, plugin links-bestanden) staat als pdf of, voor een afbeelding, als screenshot.
     kind: Mapped[str] = mapped_column(String(16))
     media_type: Mapped[str] = mapped_column(String(100))
     size: Mapped[int] = mapped_column(Integer)
@@ -271,3 +272,25 @@ __all__ = [
     "LinkTag",
     "link_tag_map",
 ]
+
+
+class LinkUploadPart(Base):
+    """Een stuk van een bestand dat als link bewaard wordt (backlog 253, plugin links-bestanden).
+
+    De browser stuurt een bestand in stukken van hoogstens 768 KB, zodat de standaardlimiet van nginx
+    (client_max_body_size 1m) volstaat en er geen eigen nginx-regel nodig is. Het laatste verzoek zet de
+    stukken in PostgreSQL samen tot een archief van de nieuwe link en ruimt ze op; wat van een afgebroken
+    upload blijft liggen, verdwijnt na een halve dag (app/services/link_files.py).
+    """
+
+    __tablename__ = "link_upload_parts"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    # Door de browser gekozen (willekeurig); per gebruiker, dus een ander kan er niet aan.
+    upload_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    idx: Mapped[int] = mapped_column(Integer, primary_key=True)
+    size: Mapped[int] = mapped_column(Integer)
+    data: Mapped[bytes] = deferred(mapped_column(LargeBinary, nullable=False))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

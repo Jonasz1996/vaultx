@@ -26,7 +26,7 @@ from app.models import Link, LinkArchive, LinkCollection, LinkHighlight, LinkTag
 from app.repositories import LinkCollectionRepository, LinkRepository
 from app.schemas.link_highlights import CONTEXT, MAX_NOTE, MAX_TEXT
 from app.schemas.links import ImportResult, _check_url, _clean_tags
-from app.services import link_highlights
+from app.services import link_files, link_highlights
 from app.services.audit import AuditService
 from app.services.links import LinksService
 from app.services.principal import Actor
@@ -117,6 +117,8 @@ class ImportData:
     collections: list[ImportCollection] = field(default_factory=list)
     links: list[ImportLink] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
+    # Links die het lezen al oversloeg (een opgeladen bestand zonder het bestand), voor ImportResult.skipped.
+    skipped: int = 0
 
 
 def parse_datetime(value: Any) -> datetime | None:
@@ -191,8 +193,10 @@ def parse_linkwarden_json(raw: str) -> ImportData:
                 continue
             url = link.get("url")
             if not url:
+                out.skipped += 1
                 out.warnings.append(
-                    f"Overgeslagen: '{link.get('name') or '?'}' is een opgeladen bestand zonder URL"
+                    f"Overgeslagen: '{link.get('name') or '?'}' is een opgeladen bestand; dat zit niet in "
+                    "een export van Linkwarden (de import uit de Linkwarden-database neemt het wel mee)"
                 )
                 continue
             out.links.append(
@@ -224,6 +228,14 @@ def parse_vaultx_json(data: dict[str, Any]) -> ImportData:
             )
         )
     for link in data.get("links") or []:
+        if not link.get("url"):
+            # Een bewaard bestand (backlog 253): het bestand zelf zit niet in een export.
+            out.skipped += 1
+            out.warnings.append(
+                f"Overgeslagen: '{link.get('name') or '?'}' is een bestand; dat zit niet in een export "
+                "van VaultX"
+            )
+            continue
         marks = [
             make_highlight(
                 h.get("text"),
@@ -347,6 +359,13 @@ def _media_ok(a: ImportArchive) -> bool:
     return a.kind in {"screenshot", "pdf", "readable", "page", "preview"}
 
 
+def _key(collection_id: UUID | None, url: str, name: str, created_at: datetime) -> tuple[Any, ...]:
+    """Wanneer een geïmporteerde link er al is: hetzelfde adres in dezelfde collectie. Een bestand (geen
+    adres, backlog 253) heeft enkel zijn titel en datum: opnieuw importeren uit dezelfde database maakt het
+    zo niet dubbel, en twee bestanden met dezelfde naam blijven twee."""
+    return (collection_id, url) if url else (collection_id, "", name, created_at)
+
+
 class LinkImporter:
     def __init__(self, db: AsyncSession) -> None:
         self.db = db
@@ -361,12 +380,14 @@ class LinkImporter:
             links_updated=0,
             tags_created=0,
             archives_added=0,
-            skipped=0,
+            skipped=data.skipped,
             warnings=list(data.warnings),
         )
         now = datetime.now(UTC)
         marks_on = link_highlights.active()
         marks_off = 0  # markeringen die niet mee konden: de plugin staat uit
+        files_on = link_files.active()
+        files_off = 0  # opgeladen bestanden die niet mee konden: de plugin links-bestanden staat uit
 
         existing = await self.collections.for_user(user_id)
         by_place: dict[tuple[UUID | None, str], LinkCollection] = {(c.parent_id, c.name): c for c in existing}
@@ -406,41 +427,55 @@ class LinkImporter:
             pending = rest
 
         current = {
-            (link.collection_id, link.url): link
+            _key(link.collection_id, link.url, link.name, link.created_at): link
             for link in await self.links.all_for_user(user_id, with_text=True)
         }
         tag_cache: dict[str, LinkTag] = {}
         pending_bytes = 0
         for item in data.links:
-            try:
-                url = _check_url(item.url)
-            except ValueError:
-                res.skipped += 1
-                res.warnings.append(f"Overgeslagen: ongeldig adres {item.url[:100]!r}")
-                continue
+            name = item.name.strip()[:2000]
+            if not item.url:
+                # Backlog 253: een opgeladen bestand uit Linkwarden, een link zonder adres.
+                if not files_on:
+                    files_off += 1
+                    res.skipped += 1
+                    continue
+                if not self._load_file(item, res):
+                    res.skipped += 1
+                    continue
+                url, name = "", name or "Bestand"
+            else:
+                try:
+                    url = _check_url(item.url)
+                except ValueError:
+                    res.skipped += 1
+                    res.warnings.append(f"Overgeslagen: ongeldig adres {item.url[:100]!r}")
+                    continue
             collection_id = resolved.get(item.collection) if item.collection else None
             tags, created = await self.svc.resolve_tags(user_id, _clean_tags(item.tags)[:50], tag_cache)
             res.tags_created += created
-            link = current.get((collection_id, url))
+            created_at = item.created_at or now
+            key = _key(collection_id, url, name, created_at)
+            link = current.get(key)
             if link is None:
                 link = Link(
                     user_id=user_id,
                     collection_id=collection_id,
                     url=url,
-                    name=item.name.strip()[:2000],
+                    name=name,
                     description=item.description[:20_000],
                     pinned=item.pinned,
                     text_content=item.text_content,
                     source=data.source,
                     imported_at=now,
-                    created_at=item.created_at or now,
+                    created_at=created_at,
                     updated_at=now,
                     tags=tags,
                     archives=[],
                 )
                 self.links.add(link)
                 await self.db.flush()
-                current[(collection_id, url)] = link
+                current[key] = link
                 res.links_created += 1
                 have: set[str] = set()
             else:
@@ -483,6 +518,11 @@ class LinkImporter:
                 await self.db.commit()
                 pending_bytes = 0
 
+        if files_off:
+            res.warnings.append(
+                f"{files_off} opgeladen bestanden niet geïmporteerd: de plugin Bestanden bewaren in Links "
+                "staat uit (Instellingen > Plugins). Zet ze aan en importeer opnieuw."
+            )
         if marks_off:
             res.warnings.append(
                 f"{marks_off} markeringen niet geïmporteerd: de plugin Markeringen in Links staat uit "
@@ -550,6 +590,27 @@ class LinkImporter:
             seen.add((h.text, h.start))
             room -= 1
             res.highlights_added += 1
+
+    def _load_file(self, item: ImportLink, res: ImportResult) -> bool:
+        """Een opgeladen bestand (link zonder adres): het bestand zelf vooraf lezen, want zonder bestand
+        blijft er niets over om te bewaren. Het gelezen bestand gaat mee in ``item.archives``."""
+        label = item.name.strip()[:100] or "?"
+        for i, a in enumerate(item.archives):
+            if a.kind not in link_files.FILE_KINDS:
+                continue
+            blob = a.load()
+            if not blob:
+                continue
+            if len(blob) > MAX_ARCHIVE_BYTES:
+                res.warnings.append(f"Bestand te groot, overgeslagen: '{label}'")
+                return False
+            item.archives[i] = ImportArchive(a.kind, a.media_type, load=lambda blob=blob: blob)
+            return True
+        res.warnings.append(
+            f"Overgeslagen: '{label}' is een opgeladen bestand, maar het bestand zelf ontbreekt "
+            "(--files: de map met de bestanden van Linkwarden)"
+        )
+        return False
 
     async def _archives(self, link: Link, item: ImportLink, have: set[str], res: ImportResult) -> int:
         added = 0
