@@ -177,6 +177,8 @@ class LinkOut(ORMModel):
     check_status: Literal["kapot"] | None = None
     check_reason: str | None = None
     check_since: datetime | None = None
+    # Plugin links-markeringen (backlog 240): hoeveel markeringen in de leesbare kopie.
+    highlight_count: int = 0
 
     @field_validator("tags", mode="before")
     @classmethod

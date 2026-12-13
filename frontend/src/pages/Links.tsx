@@ -7,6 +7,8 @@ import { usePluginOn } from "../api/hooks";
 import type {
   LinkArchiveKind,
   LinkCollection,
+  LinkHighlightColor,
+  LinkHighlightFound,
   LinkImportResult,
   LinkItem,
   LinkPage,
@@ -20,6 +22,9 @@ import { ArchiveSettings, CopyActions, SaveCopyChip } from "../links/archive";
 import { BrokenChip, summaryText, useCheckSummary } from "../links/check";
 import { LinkBulkBar } from "../links/bulk";
 import { FeedManager } from "../links/feeds";
+import { HighlightPanel } from "../links/highlightPanel";
+import { HL_COLORS, HL_LABELS, MARK_ATTR, MARK_CLASS, countLabel } from "../links/highlights";
+import { HighlightSearch } from "../links/highlightSearch";
 import { ShareManager } from "../links/shareManager";
 import { LinkSwitcher } from "../links/linkSwitcher";
 import { openableUrl, recentLinks } from "../links/quickOpen";
@@ -48,7 +53,7 @@ interface TreeNode {
 /** Vaste lege lijst zolang de collecties laden: `[]` in de render zou elke keer een nieuwe zijn. */
 const NO_COLLECTIONS: LinkCollection[] = [];
 /** Zijbalkfilters die geen collectie zijn (?c=...). */
-const SPECIAL_VIEWS = new Set(["unsorted", "pinned", "broken"]);
+const SPECIAL_VIEWS = new Set(["unsorted", "pinned", "broken", "markeringen"]);
 
 function flatten(cols: LinkCollection[]): TreeNode[] {
   const ids = new Set(cols.map((c) => c.id));
@@ -104,7 +109,8 @@ function archiveUrl(link: LinkItem, kind: LinkArchiveKind, download = false): st
 export function LinksPage() {
   const qc = useQueryClient();
   const [params, setParams] = useSearchParams();
-  const view = params.get("c") ?? ""; // "" = alles, "unsorted", "pinned", "broken" of een collectie-id
+  // "" = alles, "unsorted", "pinned", "broken", "markeringen" of een collectie-id
+  const view = params.get("c") ?? "";
   const tag = params.get("tag") ?? "";
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<Sort>("newest");
@@ -117,6 +123,11 @@ export function LinksPage() {
   const archiveOn = usePluginOn("links-archief");
   const checkOn = usePluginOn("links-controle");
   const shareOn = usePluginOn("links-delen");
+  const marksOn = usePluginOn("links-markeringen");
+  const marking = marksOn && view === "markeringen";
+  const [markColor, setMarkColor] = useState<LinkHighlightColor | "">("");
+  // De markering die getoond moet worden als de kopie opengaat (vanuit Links > Markeringen).
+  const [focusMark, setFocusMark] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
   const checks = useCheckSummary(checkOn);
   const [managingArchive, setManagingArchive] = useState(false);
@@ -189,6 +200,7 @@ export function LinksPage() {
     initialPageParam: 0,
     queryFn: ({ pageParam }) => api.get<LinkPage>("/api/v1/links", { ...filters, limit: LIMIT, offset: pageParam }),
     getNextPageParam: (last) => (last.offset + last.items.length < last.total ? last.offset + LIMIT : undefined),
+    enabled: !marking,
   });
   const refresh = () => void qc.invalidateQueries({ queryKey: ["links"] });
 
@@ -200,6 +212,14 @@ export function LinksPage() {
   const remove = useMutation({
     mutationFn: (id: string) => api.delete(`/api/v1/links/${id}`),
     onSuccess: refresh,
+  });
+  // Links > Markeringen: de kopie van die link openen, op de markering.
+  const openMark = useMutation({
+    mutationFn: (h: LinkHighlightFound) => api.get<LinkItem>(`/api/v1/links/${h.link_id}`),
+    onSuccess: (link, h) => {
+      setFocusMark(h.id);
+      setReading(link);
+    },
   });
 
   const cols = collections.data ?? NO_COLLECTIONS;
@@ -225,7 +245,9 @@ export function LinksPage() {
         ? "Vastgepind"
         : view === "broken"
           ? "Kapot"
-          : "Alle links";
+          : marking
+            ? "Markeringen"
+            : "Alle links";
 
   const path = (c: LinkCollection | undefined): string => {
     const parts: string[] = [];
@@ -242,8 +264,8 @@ export function LinksPage() {
       <aside className="notes-side" aria-label="Lijsten en filters">
         <input
           className="search notes-search"
-          placeholder="Zoeken in links"
-          aria-label="Zoeken in links"
+          placeholder={marking ? "Zoeken in markeringen" : "Zoeken in links"}
+          aria-label={marking ? "Zoeken in markeringen" : "Zoeken in links"}
           title="Ctrl+O (⌘O): link openen op titel, adres of tag"
           value={q}
           onChange={(e) => setQ(e.target.value)}
@@ -281,6 +303,17 @@ export function LinksPage() {
               >
                 <span>Kapot</span>
                 <span className="count">{checks?.kapot || ""}</span>
+              </button>
+            </li>
+          )}
+          {marksOn && (
+            <li>
+              <button
+                className={`tree-item${marking ? " active" : ""}`}
+                onClick={() => go("markeringen")}
+                title="Wat je markeerde in de leesbare kopieën"
+              >
+                <span>Markeringen</span>
               </button>
             </li>
           )}
@@ -370,6 +403,8 @@ export function LinksPage() {
                 `${total} links in ${cols.length} collecties.`
               ) : view === "broken" && !q && !tag ? (
                 summaryText(checks)
+              ) : marking ? (
+                "Wat je markeerde in de leesbare kopieën, de nieuwste eerst. Zoeken kijkt in de tekst, de notitie en de link."
               ) : null}
               {tag && (
                 <>
@@ -383,6 +418,20 @@ export function LinksPage() {
             </p>
           </div>
           <div className="actions">
+            {marking && (
+              <select
+                value={markColor}
+                onChange={(e) => setMarkColor(e.target.value as LinkHighlightColor | "")}
+                aria-label="Kleur"
+              >
+                <option value="">Alle kleuren</option>
+                {HL_COLORS.map((c) => (
+                  <option key={c} value={c}>
+                    {HL_LABELS[c]}
+                  </option>
+                ))}
+              </select>
+            )}
             {current && (
               <button className="btn" onClick={() => setEditingCol(current)}>
                 Collectie bewerken
@@ -393,25 +442,41 @@ export function LinksPage() {
                 Delen
               </button>
             )}
-            <button
-              className={picking ? "btn btn-primary" : "btn"}
-              aria-pressed={picking}
-              onClick={() => {
-                setPicking(!picking);
-                setPicked(new Set());
-                anchor.current = null;
-              }}
-            >
-              Selecteren
-            </button>
-            <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Sorteren">
-              <option value="newest">Nieuwste eerst</option>
-              <option value="oldest">Oudste eerst</option>
-              <option value="name">Naam A-Z</option>
-              <option value="name_desc">Naam Z-A</option>
-            </select>
+            {!marking && (
+              <>
+                <button
+                  className={picking ? "btn btn-primary" : "btn"}
+                  aria-pressed={picking}
+                  onClick={() => {
+                    setPicking(!picking);
+                    setPicked(new Set());
+                    anchor.current = null;
+                  }}
+                >
+                  Selecteren
+                </button>
+                <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Sorteren">
+                  <option value="newest">Nieuwste eerst</option>
+                  <option value="oldest">Oudste eerst</option>
+                  <option value="name">Naam A-Z</option>
+                  <option value="name_desc">Naam Z-A</option>
+                </select>
+              </>
+            )}
           </div>
         </header>
+        {marking ? (
+          <>
+            <ErrorBox error={openMark.error} />
+            <HighlightSearch
+              q={q}
+              color={markColor}
+              opening={openMark.isPending ? (openMark.variables?.id ?? null) : null}
+              onOpen={(h) => openMark.mutate(h)}
+            />
+          </>
+        ) : (
+          <>
         {picking && (
           <LinkBulkBar
             picked={items.filter((l) => picked.has(l.id)).map((l) => l.id)}
@@ -503,6 +568,7 @@ export function LinksPage() {
                           k === "readable" ? (
                             <button key={k} className="chip chip-archive" onClick={() => setReading(l)}>
                               {archiveLabels[k]}
+                              {marksOn && !!l.highlight_count && ` · ${countLabel(l.highlight_count)}`}
                             </button>
                           ) : k === "screenshot" ? (
                             <button key={k} className="chip chip-archive" onClick={() => setShot(l)}>
@@ -558,6 +624,8 @@ export function LinksPage() {
                 </button>
               </div>
             )}
+          </>
+        )}
           </>
         )}
       </section>
@@ -625,10 +693,20 @@ export function LinksPage() {
       <Modal title="Leesbare kopieën" open={managingArchive} onClose={() => setManagingArchive(false)}>
         {managingArchive && <ArchiveSettings feedsOn={feedsOn} onChanged={refresh} />}
       </Modal>
-      <Modal title={reading?.name || "Leesbare versie"} open={reading !== null} onClose={() => setReading(null)} wide>
+      <Modal
+        title={reading?.name || "Leesbare versie"}
+        open={reading !== null}
+        onClose={() => {
+          setReading(null);
+          setFocusMark(null);
+        }}
+        wide
+      >
         {reading && (
           <Readable
             link={reading}
+            marksOn={marksOn}
+            focusMark={focusMark}
             actions={
               archiveOn
                 ? (doc) => (
@@ -1021,6 +1099,11 @@ function cleanArticle(content: string): string {
     a.setAttribute("target", "_blank");
     a.setAttribute("rel", "noreferrer noopener");
   });
+  // Markeringen (backlog 240): wat de pagina zelf meebrengt, gaat nooit door voor een markering van VaultX.
+  frag.querySelectorAll(`.${MARK_CLASS}, [${MARK_ATTR}]`).forEach((el) => {
+    el.classList.remove(MARK_CLASS);
+    el.removeAttribute(MARK_ATTR);
+  });
   const box = document.createElement("div");
   box.append(frag);
   return box.innerHTML;
@@ -1035,8 +1118,20 @@ interface ReadableDoc {
   truncated?: boolean;
 }
 
-function Readable({ link, actions }: { link: LinkItem; actions?: (doc: ReadableDoc | undefined) => ReactNode }) {
+function Readable({
+  link,
+  actions,
+  marksOn = false,
+  focusMark = null,
+}: {
+  link: LinkItem;
+  actions?: (doc: ReadableDoc | undefined) => ReactNode;
+  /** Plugin links-markeringen (backlog 240): tekst markeren in de kopie. */
+  marksOn?: boolean;
+  focusMark?: string | null;
+}) {
   const url = archiveUrl(link, "readable");
+  const box = useRef<HTMLDivElement>(null);
   const doc = useQuery({
     queryKey: ["links", "readable", link.id, url],
     queryFn: async () => {
@@ -1046,6 +1141,9 @@ function Readable({ link, actions }: { link: LinkItem; actions?: (doc: ReadableD
     },
   });
   const html = useMemo(() => (doc.data?.content ? cleanArticle(doc.data.content) : ""), [doc.data]);
+  // Zelfde object zolang de tekst dezelfde is: React zet de HTML dan niet opnieuw (en de markeringen
+  // in de kopie blijven staan).
+  const inner = useMemo(() => ({ __html: html }), [html]);
   if (doc.isLoading) return <Loading />;
   if (doc.error) return <ErrorBox error={doc.error} />;
   return (
@@ -1058,8 +1156,9 @@ function Readable({ link, actions }: { link: LinkItem; actions?: (doc: ReadableD
           {doc.data?.byline ? ` · ${doc.data.byline}` : ""}
         </p>
         {/* Gesaneerd in cleanArticle. */}
-        <div dangerouslySetInnerHTML={{ __html: html }} />
+        <div ref={box} dangerouslySetInnerHTML={inner} />
       </article>
+      {marksOn && html && <HighlightPanel linkId={link.id} box={box} html={html} focusId={focusMark} />}
       {actions?.(doc.data)}
     </div>
   );

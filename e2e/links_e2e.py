@@ -450,6 +450,115 @@ def main() -> None:
             shot(page, "10-kopie-instellingen", settings)
             settings.get_by_role("button", name="Sluiten").click()
 
+            step("Markeringen (backlog 240, plugin links-markeringen): selecteren, kleur, notitie, zoeken")
+            row.get_by_role("button", name="Leesbaar").click()
+            expect(reader.get_by_role("heading", name="Markeringen", exact=True)).to_be_visible()
+            expect(reader.get_by_text("Selecteer tekst in de kopie")).to_be_visible()
+            # Dubbelklikken op een woord, zoals een mens: de browser selecteert het.
+            box = page.evaluate(
+                """() => {
+                    const root = document.querySelector("dialog[open] .link-readable > div:last-child");
+                    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+                    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+                        const i = n.data.indexOf("deduplicatie");
+                        if (i < 0) continue;
+                        const r = document.createRange();
+                        r.setStart(n, i + 2);
+                        r.setEnd(n, i + 4);
+                        const rect = r.getBoundingClientRect();
+                        return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+                    }
+                    return null;
+                }"""
+            )
+            assert box, "deduplicatie staat niet in de kopie"
+            page.mouse.dblclick(box["x"], box["y"])
+            bar = reader.get_by_role("group", name="Markeren")
+            expect(bar).to_contain_text("“deduplicatie”")
+            bar.get_by_label("Notitie bij de markering (niet verplicht)").fill("Scheelt ruimte")
+            bar.get_by_role("button", name="Groen").click()
+            status = reader.locator(".vx-hl-status")
+            expect(status).to_have_text("Gemarkeerd in het groen.")
+            expect(bar).to_be_hidden()
+            expect(reader.locator("mark.vx-hl-groen")).to_have_text(["deduplicatie"])
+            expect(reader.get_by_role("heading", name="Markeringen (1)")).to_be_visible()
+            expect(reader.locator(".vx-hl-note")).to_have_text(["Scheelt ruimte"])
+
+            # Over twee blokken heen (het eind van een alinea en de kop erna): een <mark> per stuk.
+            page.evaluate(
+                """([from, until]) => {
+                    const root = document.querySelector("dialog[open] .link-readable > div:last-child");
+                    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+                    const nodes = [];
+                    for (let n = walker.nextNode(); n; n = walker.nextNode()) nodes.push(n);
+                    const all = nodes.map((n) => n.data).join("");
+                    const start = all.indexOf(from);
+                    const end = all.indexOf(until, start) + until.length;
+                    const at = (pos) => {
+                        let seen = 0;
+                        for (const n of nodes) {
+                            if (pos <= seen + n.data.length) return [n, pos - seen];
+                            seen += n.data.length;
+                        }
+                    };
+                    const r = document.createRange();
+                    r.setStart(...at(start));
+                    r.setEnd(...at(end));
+                    document.getSelection().removeAllRanges();
+                    document.getSelection().addRange(r);
+                }""",
+                ["snapshotbeleid", "Opzetten"],
+            )
+            expect(bar).to_contain_text("snapshotbeleid en controles.")
+            a11y_check(page, "Links > markeren")
+            shot(page, "10b-markeren", reader)
+            bar.get_by_role("button", name="Blauw").click()
+            expect(status).to_have_text("Gemarkeerd in het blauw.")
+            expect(reader.locator("mark.vx-hl-blauw")).to_have_text(["snapshotbeleid en controles.", "Opzetten"])
+            expect(reader.get_by_role("heading", name="Markeringen (2)")).to_be_visible()
+
+            # Een markering aanklikken in de kopie: bewerken, met de focus in de notitie.
+            reader.locator("mark.vx-hl-groen").click()
+            note = reader.get_by_label("Notitie", exact=True)
+            expect(note).to_be_focused()
+            a11y_check(page, "Links > markering bewerken")
+            reader.get_by_role("radio", name="Roze").check()
+            note.fill("Scheelt veel ruimte")
+            reader.get_by_role("button", name="Bewaren", exact=True).click()
+            expect(status).to_have_text("Markering bewaard.")
+            expect(reader.locator("mark.vx-hl-roze")).to_have_text(["deduplicatie"])
+            expect(reader.get_by_role("button", name="Bewerken: deduplicatie")).to_be_focused()
+            reader.get_by_role("button", name="Sluiten").click()
+            expect(row.get_by_role("button", name="Leesbaar · 2 markeringen")).to_be_visible()
+
+            # Links > Markeringen: alle markeringen, zoeken in tekst en notitie, filteren op kleur.
+            side.get_by_role("button", name="Markeringen").click()
+            expect(page.get_by_role("heading", level=1, name="Markeringen")).to_be_visible()
+            found = page.get_by_role("list", name="Markeringen")
+            expect(found.get_by_role("listitem")).to_have_count(2)
+            side.get_by_placeholder("Zoeken in markeringen").fill("veel ruimte")  # in de notitie
+            expect(found.get_by_role("listitem")).to_have_count(1)
+            expect(found).to_contain_text("deduplicatie")
+            side.get_by_placeholder("Zoeken in markeringen").fill("")
+            page.get_by_label("Kleur", exact=True).select_option("blauw")
+            expect(found.get_by_role("listitem")).to_have_count(1)
+            expect(found).to_contain_text("Opzetten")
+            a11y_check(page, "Links > Markeringen")
+            shot(page, "10c-markeringen")
+            # Openen: de kopie gaat open op die markering.
+            found.get_by_role("button", name="Restic in het homelab").click()
+            expect(reader.locator("mark.vx-hl-blauw").first).to_be_focused()
+            reader.get_by_role("button", name=re.compile(r"^Weghalen: snapshotbeleid")).click()
+            expect(status).to_have_text("Markering weggehaald.")
+            expect(reader.get_by_role("heading", name="Markeringen (1)")).to_be_focused()
+            expect(reader.locator("mark.vx-hl-blauw")).to_have_count(0)
+            reader.get_by_role("button", name="Ongedaan maken").click()
+            expect(status).to_have_text("Markering teruggezet.")
+            expect(reader.locator("mark.vx-hl-blauw")).to_have_count(2)
+            reader.get_by_role("button", name="Sluiten").click()
+            page.get_by_label("Kleur", exact=True).select_option("")
+            side.get_by_text("Alle links").click()
+
             row.get_by_role("button", name="Leesbaar").click()
             reader.get_by_role("button", name="Kopie verwijderen").click()  # bevestigen gebeurt vanzelf
             expect(reader).to_be_hidden()
@@ -457,6 +566,11 @@ def main() -> None:
             side.get_by_placeholder("Zoeken in links").fill("deduplicatie")
             expect(page.get_by_text("Geen links gevonden.")).to_be_visible()
             side.get_by_placeholder("Zoeken in links").fill("")
+            # De markeringen blijven, ook zonder kopie: in de lijst, met de link zelf.
+            side.get_by_role("button", name="Markeringen").click()
+            expect(page.get_by_text("geen leesbare kopie meer")).to_have_count(2)
+            expect(found.get_by_role("link", name="Restic in het homelab")).to_have_count(2)
+            side.get_by_text("Alle links").click()
 
             step("Selecteren (backlog 210): drie links tegelijk taggen, vastpinnen, verplaatsen en verwijderen")
             side.locator(".link-col", has_text="Nieuws").click()

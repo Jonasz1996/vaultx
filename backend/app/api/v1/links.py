@@ -26,7 +26,7 @@ from app.schemas.links import (
     TagOut,
     TagRename,
 )
-from app.services import link_archive, link_check
+from app.services import link_archive, link_check, link_highlights
 from app.services.link_import import LinkImporter, parse_upload
 from app.services.links import LinksService
 
@@ -59,8 +59,10 @@ async def _links_out(
     """Links naar de API, met de stand van een leesbare kopie die nog wacht of mislukte (plugin
     links-archief; één query voor de hele lijst, niets als de plugin uit staat) en bij een zoekterm
     het stukje tekst rond de treffers (backlog 206)."""
-    states = await link_archive.states(db, [link.id for link in links])
-    broken = await link_check.states(db, [link.id for link in links])
+    ids = [link.id for link in links]
+    states = await link_archive.states(db, ids)
+    broken = await link_check.states(db, ids)
+    marked = await link_highlights.counts(db, ids)
     out = []
     for link in links:
         item = LinkOut.model_validate(link)
@@ -70,6 +72,8 @@ async def _links_out(
         if link.id in broken:
             update["check_status"] = "kapot"
             update["check_reason"], update["check_since"] = broken[link.id]
+        if link.id in marked:
+            update["highlight_count"] = marked[link.id]
         if snippets and link.id in snippets:
             update["snippet"] = [LinkSnippetPart(text=text, hit=hit) for text, hit in snippets[link.id]]
         out.append(item.model_copy(update=update) if update else item)
