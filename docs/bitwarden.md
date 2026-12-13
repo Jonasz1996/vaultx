@@ -740,9 +740,13 @@ Instantiebeheerders zien onder **Kluizen** (zijbalk) per gebruiker: kluis actief
 de sleutelafleiding (met een waarschuwing **zwak** onder 600.000 PBKDF2-iteraties of 64 MiB Argon2id),
 tweestapsverificatie (authenticator-app, beveiligingssleutels), aantal apparaten, laatste sync, aantal
 items (en in de prullenbak), Sends, gedeelde kluizen, noodcontacten en of er een API-sleutel voor de CLI
-is. Bovenaan staat hoeveel kluizen nog geen tweestapsverificatie hebben.
+is. Bij de kluis staat ook hoeveel **passkeys om te ontgrendelen** hij heeft (plugin *kluis-passkey*):
+die openen de kluis zonder master password. Staat de plugin uit, dan zegt het overzicht erbij dat ze nu
+niet werken. Bovenaan staat hoeveel kluizen nog geen tweestapsverificatie hebben, en hoeveel er een
+passkey om te ontgrendelen hebben.
 
-Nooit inhoud: geen itemnamen, sleutels of hashes. Dezelfde gegevens via de API:
+Nooit inhoud: geen itemnamen, sleutels of hashes, en geen namen van beveiligingssleutels of passkeys.
+Dezelfde gegevens via de API:
 `GET /api/v1/admin/vaults?q=&only_vault=true` (enkel beheerders). Tweestapsverificatie van iemands kluis
 uitzetten doe je op de pagina van die gebruiker.
 

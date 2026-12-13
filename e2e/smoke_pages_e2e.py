@@ -1431,6 +1431,53 @@ def main() -> None:
             a11y += a11y_problems(page, "/users/<id> (gedeactiveerd)")
             page.unroute(f"**/api/v1/users/{bob_id}/authentik-logout")
 
+            step("Kluizen: passkeys om te ontgrendelen per kluis (backlog 274; overzicht nagebootst)")
+            vault_row = {
+                "user_id": bob_id,
+                "name": "Bob",
+                "email": "bob@example.com",
+                "is_active": True,
+                "has_vault": True,
+                "vault_email": "bob@example.com",
+                "created_at": "2026-12-01T10:00:00Z",
+                "kdf": "PBKDF2, 600.000 iteraties",
+                "kdf_weak": False,
+                "totp": True,
+                "security_keys": 1,
+                "unlock_passkeys": 2,
+                "devices": 1,
+                "last_sync_at": None,
+                "items": 3,
+                "trashed": 0,
+                "sends": 0,
+                "shared_vaults": 0,
+                "emergency_contacts": 0,
+                "api_key": False,
+                "locked_until": None,
+            }
+            vaults = {
+                "items": [vault_row],
+                "total": 1,
+                "limit": 100,
+                "offset": 0,
+                "totals": {"users": 2, "vaults": 1, "with_2fa": 1, "without_2fa": 0, "with_unlock_passkey": 1},
+            }
+            page.route(
+                "**/api/v1/admin/vaults*",
+                lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps(vaults)),
+            )
+            page.goto(f"{ui}/kluizen")
+            bob_vault = page.locator("tr", has_text="bob@example.com")
+            # De plugin kluis-passkey staat standaard uit: het aantal staat er, met de waarschuwing erbij.
+            expect(bob_vault).to_contain_text("2 passkeys om te ontgrendelen (plugin uit)", timeout=30_000)
+            expect(bob_vault).to_contain_text("authenticator-app + 1 sleutel")
+            stat = page.locator(".stat", has_text="Met passkey om te ontgrendelen")
+            expect(stat).to_contain_text("plugin uit: ze werken nu niet")
+            a11y += a11y_problems(page, "/kluizen (passkeys om te ontgrendelen)")
+            if shots:
+                page.screenshot(path=str(shots / "kluizen-ontgrendel-passkeys.png"))
+            page.unroute("**/api/v1/admin/vaults*")
+
             step("Via de zijbalk (lazy geladen pagina's na elkaar)")
             page.goto(f"{ui}/")
             links = page.locator("aside nav a[href^='/']")

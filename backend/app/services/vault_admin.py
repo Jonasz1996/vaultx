@@ -1,7 +1,8 @@
 """Kluisoverzicht voor instantiebeheerders (backlog 30), zoals de admin-pagina van Vaultwarden.
 
-Per gebruiker: kluis actief, tweestapsverificatie, apparaten, laatste sync en aantallen.
-Nooit inhoud: geen namen van items, geen sleutels, geen hashes. Eén query met subqueries,
+Per gebruiker: kluis actief, tweestapsverificatie, apparaten, laatste sync en aantallen, en
+hoeveel passkeys de kluis openen zonder master password (backlog 274, plugin ``kluis-passkey``).
+Nooit inhoud: geen namen van items, sleutels of passkeys, geen hashes. Eén query met subqueries,
 zodat de pagina ook bij honderden gebruikers snel blijft.
 """
 
@@ -27,6 +28,7 @@ from app.models import (
 )
 from app.models.vault import KdfType
 from app.services.principal import Principal
+from app.services.webauthn import SCOPE_UNLOCK, SCOPE_VAULT
 
 # Onder deze waarden toont het overzicht een waarschuwing (Bitwarden-standaard: 600 000 / 64 MiB).
 MIN_PBKDF2_ITERATIONS = 600_000
@@ -46,6 +48,7 @@ class VaultAccountSummary:
     kdf_weak: bool
     totp: bool
     security_keys: int
+    unlock_passkeys: int
     devices: int
     last_sync_at: datetime | None
     items: int
@@ -96,7 +99,17 @@ class VaultAdminService:
         keys = count(
             select(func.count())
             .select_from(WebAuthnCredential)
-            .where(WebAuthnCredential.user_id == u.id, WebAuthnCredential.scope == "vault")
+            .where(WebAuthnCredential.user_id == u.id, WebAuthnCredential.scope == SCOPE_VAULT)
+        )
+        # Enkel passkeys met een ingepakte user key: alleen die openen de kluis (passkey_unlock.usable).
+        unlock = count(
+            select(func.count())
+            .select_from(WebAuthnCredential)
+            .where(
+                WebAuthnCredential.user_id == u.id,
+                WebAuthnCredential.scope == SCOPE_UNLOCK,
+                WebAuthnCredential.wrapped_user_key.is_not(None),
+            )
         )
         sends = count(select(func.count()).select_from(VaultSend).where(VaultSend.user_id == u.id))
         orgs = count(select(func.count()).select_from(VaultOrgKey).where(VaultOrgKey.user_id == u.id))
@@ -106,7 +119,7 @@ class VaultAdminService:
             .where(VaultEmergencyAccess.grantor_id == u.id)
         )
         stmt = (
-            select(u, a, items, trashed, devices, last_sync, keys, sends, orgs, emergency)
+            select(u, a, items, trashed, devices, last_sync, keys, unlock, sends, orgs, emergency)
             .outerjoin(a, a.user_id == u.id)
             .order_by(a.user_id.is_(None), func.lower(func.coalesce(u.display_name, u.username, u.email)))
         )
@@ -140,7 +153,7 @@ class VaultAdminService:
         rows = (await self.db.execute(stmt.limit(limit).offset(offset))).all()
         now = datetime.now(UTC)
         out: list[VaultAccountSummary] = []
-        for user, account, items, trashed, devices, last_sync, keys, sends, orgs, emergency in rows:
+        for user, account, items, trashed, devices, last_sync, keys, unlock, sends, orgs, emergency in rows:
             kdf, weak = _kdf(account) if account else (None, False)
             locked = account.locked_until if account and account.locked_until else None
             if locked and locked <= now:
@@ -158,6 +171,7 @@ class VaultAdminService:
                     kdf_weak=weak,
                     totp=bool(account and account.totp_secret),
                     security_keys=keys,
+                    unlock_passkeys=unlock if account else 0,
                     devices=devices,
                     last_sync_at=last_sync,
                     items=items,
@@ -182,12 +196,33 @@ class VaultAdminService:
                     or_(
                         a.totp_secret.is_not(None),
                         a.user_id.in_(
-                            select(WebAuthnCredential.user_id).where(WebAuthnCredential.scope == "vault")
+                            select(WebAuthnCredential.user_id).where(WebAuthnCredential.scope == SCOPE_VAULT)
                         ),
                     )
                 )
             )
             or 0
         )
+        with_unlock = (
+            await self.db.scalar(
+                select(func.count())
+                .select_from(a)
+                .where(
+                    a.user_id.in_(
+                        select(WebAuthnCredential.user_id).where(
+                            WebAuthnCredential.scope == SCOPE_UNLOCK,
+                            WebAuthnCredential.wrapped_user_key.is_not(None),
+                        )
+                    )
+                )
+            )
+            or 0
+        )
         users = await self.db.scalar(select(func.count()).select_from(User).where(User.is_active)) or 0
-        return {"users": users, "vaults": vaults, "with_2fa": with_2fa, "without_2fa": vaults - with_2fa}
+        return {
+            "users": users,
+            "vaults": vaults,
+            "with_2fa": with_2fa,
+            "without_2fa": vaults - with_2fa,
+            "with_unlock_passkey": with_unlock,
+        }

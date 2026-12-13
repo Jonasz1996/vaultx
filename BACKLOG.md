@@ -38,7 +38,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
      meenemen, en ze terug exporteren.
 273. [x] (#420) **Docs: passkeys in VaultX op één pagina** (docs): de soorten naast elkaar (inloggen bij VaultX, tweede stap van
      de kluis, de kluis ontgrendelen, passkeys in je kluis voor andere sites), met wat elk kan en wat niet.
-274. [ ] **Kluisoverzicht voor beheerders: passkeys om te ontgrendelen** (beheer): per gebruiker hoeveel passkeys de
+274. [x] (#421) **Kluisoverzicht voor beheerders: passkeys om te ontgrendelen** (beheer): per gebruiker hoeveel passkeys de
      kluis openen zonder master password, naast tweestapsverificatie en beveiligingssleutels; nooit hun namen.
 
 ## Ronde 25 (13/12, zelf opgesteld na ronde 24: cluster, Links, kluis-import, Authentik en NPM, Notities)

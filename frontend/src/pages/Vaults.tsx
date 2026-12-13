@@ -2,6 +2,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router";
 import { api } from "../api/client";
+import { usePluginOn } from "../api/hooks";
 import { Badge, Card, Empty, ErrorBox, Loading, PageHeader, Stat } from "../components/ui";
 import { formatDate, relative } from "../format";
 
@@ -17,6 +18,8 @@ export interface VaultAccountRow {
   kdf_weak: boolean;
   totp: boolean;
   security_keys: number;
+  /** Passkeys die de kluis openen zonder master password (plugin kluis-passkey). */
+  unlock_passkeys: number;
   devices: number;
   last_sync_at: string | null;
   items: number;
@@ -33,7 +36,7 @@ interface VaultAdminPage {
   total: number;
   limit: number;
   offset: number;
-  totals: { users: number; vaults: number; with_2fa: number; without_2fa: number };
+  totals: { users: number; vaults: number; with_2fa: number; without_2fa: number; with_unlock_passkey: number };
 }
 
 const PAGE = 100;
@@ -46,10 +49,17 @@ export function twoFactorLabel(r: Pick<VaultAccountRow, "totp" | "security_keys"
   return parts.length ? parts.join(" + ") : null;
 }
 
+/** Passkeys om de kluis te ontgrendelen in woorden (backlog 274); nooit hun namen. */
+export function unlockLabel(count: number): string | null {
+  if (count <= 0) return null;
+  return count === 1 ? "1 passkey om te ontgrendelen" : `${count} passkeys om te ontgrendelen`;
+}
+
 export function VaultsPage() {
   const [q, setQ] = useState("");
   const [onlyVault, setOnlyVault] = useState(true);
   const [offset, setOffset] = useState(0);
+  const unlockOn = usePluginOn("kluis-passkey");
   const { data, error, isLoading } = useQuery({
     queryKey: ["admin-vaults", q, onlyVault, offset],
     queryFn: () =>
@@ -69,6 +79,13 @@ export function VaultsPage() {
           <Stat label="Kluizen" value={t.vaults} />
           <Stat label="Met tweestapsverificatie" value={t.with_2fa} />
           <Stat label="Zonder tweestapsverificatie" value={t.without_2fa} />
+          {(unlockOn || t.with_unlock_passkey > 0) && (
+            <Stat
+              label="Met passkey om te ontgrendelen"
+              value={t.with_unlock_passkey}
+              hint={unlockOn ? undefined : "plugin uit: ze werken nu niet"}
+            />
+          )}
         </div>
       )}
       <Card
@@ -120,6 +137,7 @@ export function VaultsPage() {
               <tbody>
                 {data.items.map((r) => {
                   const twoFa = twoFactorLabel(r);
+                  const unlock = unlockLabel(r.unlock_passkeys);
                   return (
                     <tr key={r.user_id}>
                       <td>
@@ -139,6 +157,12 @@ export function VaultsPage() {
                                 </Badge>
                               )}
                             </div>
+                            {unlock && (
+                              <div title="Deze passkeys openen de webkluis, Notities en de Configs-kluis zonder master password. Namen toont VaultX hier nooit.">
+                                {unlock}
+                                {!unlockOn && <span className="muted"> (plugin uit)</span>}
+                              </div>
+                            )}
                             {r.locked_until && <Badge tone="bad">geblokkeerd tot {formatDate(r.locked_until)}</Badge>}
                           </>
                         ) : (
