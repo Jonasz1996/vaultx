@@ -25,7 +25,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 233. [x] (#367) **Afhankelijkheden bijwerken** (dependabot #360 tot #365): FastAPI 0.166, SQLAlchemy 2.1.10, psycopg 3.3.10,
      pydantic-settings 2.16.4, pytest-asyncio 1.5; in de frontend marked 18.4.1 (de markdownbundel van de viewer
      opnieuw bouwen), vite 8.4.2 en kleine updates.
-234. [ ] **Systeemstatus: klopt de venv met `requirements.txt`?** (ClusterForge): na een update met nieuwe versies
+234. [x] (#371) **Systeemstatus: klopt de venv met `requirements.txt`?** (ClusterForge): na een update met nieuwe versies
      moet elke node `pip install` doen. Een controle `pakketten` in `doctor` vergelijkt de geïnstalleerde versies
      met `backend/requirements.txt` en noemt wat niet klopt, met het commando. Nooit *FOUT*, hoogstens *Let op*.
 235. [ ] **CI: authentik-e2e start niet als poort 443 van de runner bezet is**: de NPM-container van die job neemt
