@@ -231,7 +231,7 @@ zekerheid nog eens uit. Meldingen blijven 72 uur in de cache van ntfy. Zie
 | Pushrelay van Bitwarden | willekeurige id's, het pushtoken van de app, het soort wijziging en het id van het item | plugin `push` (standaard uit), [bitwarden-gsm.md](bitwarden-gsm.md) |
 | media | de versleutelde snapshot en de kop | plugin `media-sync` |
 | ntfy | de tekst van de meldingen | plugin `ntfy` |
-| GitHub | dat VaultX naar een nieuwere versie vraagt | plugin `updates` (standaard uit), enkel als een beheerder kijkt |
+| GitHub | dat VaultX naar een nieuwere versie vraagt (van VaultX, en de laatste release van Authentik en NPM) | plugin `updates` (standaard uit), enkel als een beheerder kijkt |
 | Authentik | elke aanmelding via Authentik, en wat VaultX met zijn token opvraagt of wijzigt | met de Authentik-koppeling |
 | NPM | wat VaultX met het serviceaccount opvraagt of wijzigt | met een NPM-koppeling |
 

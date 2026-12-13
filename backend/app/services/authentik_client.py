@@ -557,3 +557,11 @@ class AuthentikClient:
         except AuthentikError:
             return None
         return (data or {}).get("version_current") or None
+
+    async def version_info(self) -> dict[str, Any]:
+        """Backlog 270: ``version_current`` en, als Authentik zelf naar updates kijkt, ``version_latest``
+        met ``version_latest_valid`` (false als die controle uit staat of nog niets vond)."""
+        data = await self._request("GET", "/admin/version/")
+        if not isinstance(data, dict):
+            raise AuthentikError("Onverwacht antwoord van Authentik op /admin/version/")
+        return data

@@ -8,6 +8,8 @@ commit draait en wanneer hij zich laatst meldde.
 ``GET /system/releases`` (backlog 183): wat er nieuw is sinds de vorige versie die deze VaultX draaide,
 met *Gezien* per beheerder (``POST /system/releases/seen``), zie app/services/releases.py.
 ``GET /system/updates`` (backlog 184, ook plugin updates): staat er op GitHub een nieuwere VaultX?
+``GET /system/updates/components`` (backlog 270, idem): welke versie van Authentik en NPM draait, en is er
+een nieuwere?
 
 ``/system/live-sync/npm`` (backlog 174, ook plugin NPM): de proxy hosts van VaultX waar NPM de
 WebSocket-upgrade naar de hub laat vallen, met een voorbeeld en het herstel in één klik via NPM beheren
@@ -29,7 +31,7 @@ from app.api.v1.npm_manage import ManageDep, plan_out
 from app.core.build import commit
 from app.core.errors import InvalidOperationError, NotFoundError, PermissionDeniedError
 from app.schemas.npm_manage import ManageChangeOut, ManagePlanOut
-from app.services import nodes, releases, updates
+from app.services import component_updates, nodes, releases, updates
 from app.services.doctor import parse_only, report, run_checks
 from app.services.live_sync_fix import LiveSyncFixService
 
@@ -152,6 +154,32 @@ async def system_updates(
     if not p.is_admin:
         raise PermissionDeniedError("Enkel instantiebeheerders zien of er een nieuwere versie is.")
     return await updates.check(settings, refresh=vernieuwen)
+
+
+@updates_router.get(
+    "/system/updates/components",
+    summary="Versies van Authentik en NPM, en of er een nieuwere is (plugin updates, instantiebeheerders)",
+)
+async def system_component_updates(
+    p: CurrentPrincipal,
+    db: DbSession,
+    settings: SettingsDep,
+    request: Request,
+    vernieuwen: Annotated[bool, Query(description="Niet uit de cache (max. 1x per minuut)")] = False,
+) -> dict[str, Any]:
+    """Backlog 270: per onderdeel de versie die draait, de nieuwste (van Authentik zelf, anders de laatste
+    release op GitHub) en ``status``: ``nieuwer``, ``actueel``, ``onbekend`` of ``niet ingesteld``. Nooit
+    een fout als Authentik, NPM of GitHub niet antwoordt."""
+    if not p.is_admin:
+        raise PermissionDeniedError("Enkel instantiebeheerders zien of er een nieuwere versie is.")
+    state = request.app.state
+    return await component_updates.check(
+        db,
+        settings,
+        authentik_factory=getattr(state, "authentik_client_factory", None),
+        npm_factory=getattr(state, "npm_client_factory", None),
+        refresh=vernieuwen,
+    )
 
 
 class HubHostOut(BaseModel):

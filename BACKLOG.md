@@ -30,7 +30,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
      staan.
 269. [x] (#416) **Toegang: bij deactiveren ook afmelden in Authentik** (Authentik): wie je in VaultX deactiveert, kan je meteen
      ook overal afmelden in Authentik. Enkel als je het aanvinkt, en nooit voor de *authentik Default Admin*.
-270. [ ] **Systeemstatus: nieuwere versies van Authentik en NPM** (plugin `updates`): naast VaultX zelf ook welke versie
+270. [x] (#417) **Systeemstatus: nieuwere versies van Authentik en NPM** (plugin `updates`): naast VaultX zelf ook welke versie
      van Authentik en Nginx Proxy Manager draait en of er een nieuwere is.
 271. [ ] **Systeemstatus: controle voor passkeys en beveiligingssleutels** (`doctor`): klopt het domein (rp-id) met het
      adres van VaultX, draait het over https, en wat met de extra adressen; met wat je doet als het niet klopt.

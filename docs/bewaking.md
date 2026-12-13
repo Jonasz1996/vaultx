@@ -272,6 +272,22 @@ opnieuw (hoogstens één keer per minuut). GitHub plat, traag (5 s) of de limiet
 Een eigen fork: `VAULTX_UPDATES_REPO` (bv. `jij/vaultx`) en `VAULTX_UPDATES_BRANCH`. API:
 `GET /api/v1/system/updates` (`?vernieuwen=true` om niet uit de cache te lezen).
 
+Daaronder (backlog 270) **Authentik en Nginx Proxy Manager**: per onderdeel de versie die draait, de
+nieuwste en of je achterloopt (*nieuwer*, *actueel*, *onbekend*), met een link naar de release-notes.
+
+- **Authentik** zegt het zelf: VaultX vraagt `GET /api/v3/admin/version/` met zijn token. Kijkt Authentik
+  zelf niet naar updates (`AUTHENTIK_DISABLE_UPDATE_CHECK`), dan neemt VaultX de laatste release van
+  `goauthentik/authentik` op GitHub. De link gaat naar de release-notes van die jaar.maand, met wat je
+  bij de update moet doen.
+- **NPM**: per NPM-koppeling `GET /api/` (zonder aanmelden) voor de versie die draait; de nieuwste is de
+  laatste release van `NginxProxyManager/nginx-proxy-manager` op GitHub, één vraag voor alle koppelingen.
+- Voorlopige versies tellen niet (GitHub geeft bij *latest* enkel gewone releases). Draait er al iets
+  nieuwers dan de laatste release, dan staat er *actueel*.
+- VaultX werkt Authentik en NPM **niet** bij: dat doe je waar ze draaien (bv. hun container of
+  ClusterForge), na de release-notes. Authentik, NPM of GitHub plat: *onbekend*, met de reden, nooit een
+  fout. Hetzelfde uur in de cache en dezelfde knop *Opnieuw kijken*. API:
+  `GET /api/v1/system/updates/components`.
+
 ### Voor ClusterForge: `--json` en `/api/v1/health/details`
 
 `doctor --json` en `GET /api/v1/health/details` geven hetzelfde object:
