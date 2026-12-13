@@ -238,5 +238,12 @@
     "recent": "Recent events",
     "viewAll": "View all",
     "noEvents": "No events yet."
+  },
+  "links": {
+    "highlightMatch": {
+      "inText": "Highlight:",
+      "inNote": "Note on a highlight:",
+      "open": "Open the readable copy at this highlight"
+    }
   }
 }

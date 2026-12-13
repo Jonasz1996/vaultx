@@ -110,6 +110,7 @@
   "x-vaultx-checks": {
     "database": "Database bereikbaar. fail = node niet klaar.",
     "migraties": "Schema op de migratie van deze code. fail of warn (database voor op de code).",
+    "databasegrootte": "Hoe groot de database is en welke tabellen (met indexen en TOAST) de meeste ruimte nemen, bij de archieven van Links per soort. Altijd info, nooit warn of fail.",
     "instellingen": "Instellingen die enkel bij testen horen. warn.",
     "pakketten": "Kloppen de Python-pakketten in de venv van deze node met backend/requirements.txt (na een update met nieuwe versies moet elke node pip install doen)? ok met het aantal; warn met wat ontbreekt of een andere versie heeft, en het pip-commando; info zonder requirements.txt. Nooit fail.",
     "geheime-sleutel": "Gaat alles open wat VaultX met VAULTX_SECRET_KEY versleutelde (Integraties, NPM-koppelingen, automatische login, bindwachtwoord van de LDAP-outpost, authenticator-apps van kluizen en VaultX-logins, API-sleutels van kluizen)? ok met het aantal; warn met per soort hoeveel niet opengaan (sleutel veranderd of verschillend tussen nodes) en wat te doen; info als er nog niets versleuteld is. Toont nooit een waarde. Nooit fail.",

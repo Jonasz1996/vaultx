@@ -155,6 +155,16 @@ class LinkSnippetPart(BaseModel):
     hit: bool
 
 
+class LinkHighlightMatch(BaseModel):
+    """Backlog 244: de markering waarin een gezocht woord staat (plugin links-markeringen), met het stuk
+    tekst (of de notitie, ``in_note``) rond de treffers."""
+
+    id: UUID
+    color: Literal["geel", "groen", "blauw", "roze"]
+    in_note: bool
+    parts: list[LinkSnippetPart]
+
+
 class LinkOut(ORMModel):
     id: UUID
     url: str
@@ -179,6 +189,8 @@ class LinkOut(ORMModel):
     check_since: datetime | None = None
     # Plugin links-markeringen (backlog 240): hoeveel markeringen in de leesbare kopie.
     highlight_count: int = 0
+    # Backlog 244: bij een zoekterm die in een markering staat, die markering (anders leeg).
+    highlight_match: LinkHighlightMatch | None = None
 
     @field_validator("tags", mode="before")
     @classmethod

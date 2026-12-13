@@ -14,6 +14,7 @@ from app.schemas.links import (
     ImportResult,
     LinkBulk,
     LinkBulkResult,
+    LinkHighlightMatch,
     LinkImportIn,
     LinkIn,
     LinkOut,
@@ -54,11 +55,14 @@ PAGE_CSP = (
 
 
 async def _links_out(
-    db: DbSession, links: list[Link], snippets: dict[UUID, list[tuple[str, bool]]] | None = None
+    db: DbSession,
+    links: list[Link],
+    snippets: dict[UUID, list[tuple[str, bool]]] | None = None,
+    found: dict[UUID, LinkHighlightMatch] | None = None,
 ) -> list[LinkOut]:
     """Links naar de API, met de stand van een leesbare kopie die nog wacht of mislukte (plugin
     links-archief; één query voor de hele lijst, niets als de plugin uit staat) en bij een zoekterm
-    het stukje tekst rond de treffers (backlog 206)."""
+    het stukje tekst rond de treffers (backlog 206) en de markering met het gezochte woord (244)."""
     ids = [link.id for link in links]
     states = await link_archive.states(db, ids)
     broken = await link_check.states(db, ids)
@@ -76,6 +80,8 @@ async def _links_out(
             update["highlight_count"] = marked[link.id]
         if snippets and link.id in snippets:
             update["snippet"] = [LinkSnippetPart(text=text, hit=hit) for text, hit in snippets[link.id]]
+        if found and link.id in found:
+            update["highlight_match"] = found[link.id]
         out.append(item.model_copy(update=update) if update else item)
     return out
 
@@ -192,8 +198,9 @@ async def list_links(
         max_length=500,
         description=(
             "Elk woord moet ergens staan: in titel, URL, beschrijving of tags (een stuk van een woord "
-            "volstaat) of in de tekst van de pagina (het begin van een woord, met het stukje tekst "
-            "rond de treffer in `snippet`)"
+            "volstaat), in de tekst van de pagina (het begin van een woord, met het stukje tekst "
+            "rond de treffer in `snippet`) of in een markering (plugin links-markeringen, in "
+            "`highlight_match`)"
         ),
     ),
     collection_id: UUID | None = None,
@@ -219,7 +226,9 @@ async def list_links(
         limit=limit,
         offset=offset,
     )
-    return LinkPage(items=await _links_out(db, items, snippets), total=total, limit=limit, offset=offset)
+    found = await link_highlights.matches(db, p.user.id, [i.id for i in items], q)
+    out = await _links_out(db, items, snippets, found)
+    return LinkPage(items=out, total=total, limit=limit, offset=offset)
 
 
 @router.post("", response_model=LinkOut, status_code=status.HTTP_201_CREATED, summary="Link opslaan")

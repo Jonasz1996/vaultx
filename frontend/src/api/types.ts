@@ -894,6 +894,13 @@ export interface LinkArchive {
   created_at: string;
 }
 
+export interface LinkHighlightMatch {
+  id: string;
+  color: LinkHighlightColor;
+  in_note: boolean;
+  parts: LinkSnippetPart[];
+}
+
 export interface LinkItem {
   id: string;
   url: string;
@@ -919,6 +926,8 @@ export interface LinkItem {
   check_since?: string | null;
   /** Plugin links-markeringen (backlog 240): hoeveel markeringen in de leesbare kopie. */
   highlight_count?: number;
+  // Backlog 244: bij een zoekterm die in een markering staat, die markering.
+  highlight_match?: LinkHighlightMatch | null;
 }
 
 /** Backlog 240 (plugin links-markeringen): de kleuren van de markeerstift. */

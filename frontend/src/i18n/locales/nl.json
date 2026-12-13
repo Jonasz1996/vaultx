@@ -238,5 +238,12 @@
     "recent": "Recente gebeurtenissen",
     "viewAll": "Alles bekijken",
     "noEvents": "Nog geen gebeurtenissen."
+  },
+  "links": {
+    "highlightMatch": {
+      "inText": "Markering:",
+      "inNote": "Notitie bij een markering:",
+      "open": "Open de leesbare kopie op deze markering"
+    }
   }
 }

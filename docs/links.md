@@ -16,7 +16,7 @@ Dit is het eerste deel. Wat er nog komt staat onderaan.
   Een ster pint een link vast; "Vastgepind" toont ze allemaal.
 - **Tags**: klik een tag om te filteren. Onder "Tags > beheren" hernoem je of verwijder
   je een tag; hernoemen naar een bestaande naam voegt beide samen.
-- **Zoeken** in titel, URL, beschrijving, tags en de tekst van gearchiveerde pagina's (een
+- **Zoeken** in titel, URL, beschrijving, tags, je markeringen en de tekst van gearchiveerde pagina's (een
   leesbare kopie die VaultX zelf bewaarde, de tekst uit een Linkwarden-import of uit een RSS-feed).
   Meerdere woorden moeten allemaal voorkomen, elk ergens. In titel, URL, beschrijving en tags
   volstaat een stuk van een woord; in de tekst van een pagina het begin van een woord (`dedup` vindt
@@ -141,6 +141,10 @@ markeerde, blijft bewaard en staat er weer als je de plugin aanzet.
   de gemarkeerde tekst, de notitie en de titel of het adres van de link (elk woord moet ergens staan,
   een stuk van een woord volstaat); filteren op kleur kan ook. De naam van de link opent de kopie op
   die markering.
+- Ook de gewone **zoekbalk** van Links vindt een link via de tekst of de notitie van een markering (een
+  stuk van een woord volstaat). Onder de link staat dan *Markering:* of *Notitie bij een markering:* met
+  het gevonden stuk in de kleur van de markering; een klik erop opent de kopie op die plek. De
+  markeringen blijven ook zonder kopie vindbaar.
 
 VaultX bewaart het gemarkeerde stuk zelf, met wat ervoor en erna staat en waar het ongeveer stond.
 Zo vindt het een markering terug als je de kopie **opnieuw bewaart** en de tekst verschoof. Staat het
@@ -350,7 +354,8 @@ plugin `links-markeringen`: `GET /markeringen` (zoeken: `q`, `color` = `geel`, `
 `roze`, `limit`, `offset`; elke markering met `link_name`, `link_url` en `link_has_copy`),
 `GET/POST /markeringen/link/{id}` (`text`, `prefix`, `suffix`, `start`, `color`, `note`),
 `PATCH /markeringen/{id}` (`color`, `note`) en `DELETE /markeringen/{id}`; een link heeft dan
-`highlight_count`. Zie `/api/docs`.
+`highlight_count`, en bij een zoekterm (`GET /links?q=`) die in een markering staat `highlight_match`
+(`id`, `color`, `in_note` en `parts` zoals bij `snippet`). Zie `/api/docs`.
 
 Voor VaultX Invuller (met het kluis-token van de extensie, niet de sessie): `POST
 /api/vaultx/links/lookup` (`url`; geeft de links met dat adres, hoogstens 5, met `exact`, plus je

@@ -14,6 +14,7 @@ from __future__ import annotations
 from uuid import UUID
 
 from sqlalchemy import exists, func, or_, select
+from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import plugins
@@ -21,11 +22,15 @@ from app.core.errors import InvalidOperationError, NotFoundError
 from app.models import Link, LinkArchive, LinkHighlight
 from app.repositories.links import _like
 from app.schemas.link_highlights import HighlightFound, HighlightIn, HighlightOut, HighlightPatch
+from app.schemas.links import LinkHighlightMatch, LinkSnippetPart
 from app.services.principal import Principal
 
 PLUGIN = "links-markeringen"
 # Zoveel markeringen hoogstens per link.
 MAX_PER_LINK = 500
+# Backlog 244: zoveel tekens hoogstens van een markering bij een zoekresultaat, en zoveel woorden.
+MATCH_CHARS = 200
+MATCH_WORDS = 10
 
 
 def active() -> bool:
@@ -43,6 +48,97 @@ async def counts(db: AsyncSession, link_ids: list[UUID]) -> dict[UUID, int]:
         .group_by(LinkHighlight.link_id)
     )
     return {link_id: n for link_id, n in rows}
+
+
+def _lower(text: str) -> str:
+    """Kleine letters met evenveel tekens (een paar tekens worden er twee in lower(): die blijven)."""
+    low = text.lower()
+    return low if len(low) == len(text) else "".join(c if len(c.lower()) != 1 else c.lower() for c in text)
+
+
+def match_parts(source: str, words: list[str], limit: int = MATCH_CHARS) -> list[tuple[str, bool]]:
+    """Een markering (of haar notitie) als stukken (tekst, treffer?) voor een zoekresultaat: elk gezocht
+    woord gemarkeerd, hoofdletters maken niet uit (zoals ILIKE). Langer dan ``limit`` tekens: het stuk
+    rond de eerste treffer, met "…" waar er iets wegvalt. Witruimte wordt één spatie."""
+    text = " ".join(source.split())
+    low = _lower(text)
+    spans: list[list[int]] = []
+    for word in {_lower(w) for w in words if w}:
+        at = low.find(word)
+        while at != -1:
+            spans.append([at, at + len(word)])
+            at = low.find(word, at + len(word))
+    spans.sort()
+    merged: list[list[int]] = []
+    for begin, end in spans:
+        if merged and begin <= merged[-1][1]:
+            merged[-1][1] = max(merged[-1][1], end)
+        else:
+            merged.append([begin, end])
+    lo, hi = 0, len(text)
+    if hi > limit:
+        first = merged[0][0] if merged else 0
+        lo = max(0, min(first - limit // 4, hi - limit))
+        hi = lo + limit
+        # Niet midden in een woord beginnen of eindigen.
+        if lo > 0 and " " in text[lo : lo + 30]:
+            lo = text.index(" ", lo) + 1
+        if hi < len(text) and " " in text[hi - 30 : hi]:
+            hi = text.rindex(" ", 0, hi)
+    parts: list[tuple[str, bool]] = []
+
+    def add(piece: str, hit: bool) -> None:
+        if not piece:
+            return
+        if parts and parts[-1][1] == hit:
+            parts[-1] = (parts[-1][0] + piece, hit)
+        else:
+            parts.append((piece, hit))
+
+    if lo > 0:
+        add("… ", False)
+    at = lo
+    for begin, end in merged:
+        if end <= lo or begin >= hi:
+            continue
+        add(text[at : max(at, begin)], False)
+        add(text[max(at, begin) : min(end, hi)], True)
+        at = min(end, hi)
+    add(text[at:hi], False)
+    if hi < len(text):
+        add(" …", False)
+    return parts
+
+
+async def matches(
+    db: AsyncSession, user_id: UUID, link_ids: list[UUID], q: str | None
+) -> dict[UUID, LinkHighlightMatch]:
+    """Backlog 244: per link de markering waarin een gezocht woord staat (in de tekst, anders in de
+    notitie), de eerste in de tekst van de kopie. Eén query voor een hele bladzijde; niets zonder
+    zoekterm of met de plugin uit."""
+    words = (q or "").split()[:MATCH_WORDS]
+    if not link_ids or not words or not active():
+        return {}
+    hit = [or_(LinkHighlight.text.ilike(_like(w)), LinkHighlight.note.ilike(_like(w))) for w in words]
+    rows = await db.scalars(
+        select(LinkHighlight)
+        .where(LinkHighlight.user_id == user_id, LinkHighlight.link_id.in_(link_ids), or_(*hit))
+        .ext(distinct_on(LinkHighlight.link_id))
+        .order_by(LinkHighlight.link_id, LinkHighlight.start, LinkHighlight.created_at)
+    )
+    out: dict[UUID, LinkHighlightMatch] = {}
+    for h in rows:
+        parts = match_parts(h.text, words)
+        in_note = bool(h.note) and not any(hit for _, hit in parts)
+        if in_note:
+            parts = match_parts(h.note, words)
+        out[h.link_id] = LinkHighlightMatch(
+            id=h.id,
+            color=h.color,  # type: ignore[arg-type]
+            in_note=in_note,
+            parts=[LinkSnippetPart(text=text, hit=hit) for text, hit in parts],
+        )
+    return out
 
 
 def _out(h: LinkHighlight) -> HighlightOut:
