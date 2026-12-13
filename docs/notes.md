@@ -39,7 +39,7 @@ sleutel van je kluis.
 | Links | `[[Titel]]`, `[[Map/Titel]]`, `[[Titel#Kop]]`, `[[Titel\|eigen tekst]]`. Een link naar een notitie die nog niet bestaat, maakt haar aan bij een klik. `[[` in de editor geeft suggesties. |
 | Ingesloten notitie | `![[Titel]]` of `![[Titel#Kop]]` (twee niveaus diep) |
 | Blokverwijzing | Zet ` ^id` achter een alinea of lijstitem (of `^id` op een eigen regel na een tabel of citaat), zoals in Obsidian. `[[Titel#^id]]` springt ernaartoe, `![[Titel#^id]]` sluit enkel dat blok in. Het ID zelf zie je niet in de weergave. |
-| Bijlagen | Plak (Ctrl+V) of sleep een afbeelding of bestand in de editor, of gebruik "Bijlage" in de werkbalk. Dat zet `![[naam.png]]` in de tekst. Afbeeldingen worden getoond, andere bestanden worden een 📎-link die ontsleutelt en downloadt. `![[foto.png\|300]]` zet de breedte, `![](foto.png)` werkt ook. Het tabblad "Bijlagen" links toont alles met gebruik en opslag. |
+| Bijlagen | Plak (Ctrl+V) of sleep een afbeelding of bestand in de editor, of gebruik "Bijlage" in de werkbalk. Dat zet `![[naam.png]]` in de tekst. Afbeeldingen worden getoond, andere bestanden worden een 📎-link die ontsleutelt en downloadt. `![[foto.png\|300]]` zet de breedte, `![](foto.png)` werkt ook. Het tabblad "Bijlagen" links toont alles met gebruik en opslag; *Opruimen…* toont wat geen notitie gebruikt ([Bijlagen opruimen](#bijlagen-opruimen)). |
 | Canvas | Menu ⋯ → "Nieuw canvas": een oneindig bord met tekstkaarten (Markdown), notities, bijlagen, weblinks en groepen. Dubbelklik maakt een kaart, sleep vanaf een bolletje op de rand om te verbinden (dubbelklik op een pijl voor een label), kleuren, Ctrl+Z, Ctrl+scroll zoomt. Formaat is JSON Canvas van Obsidian: `.canvas`-bestanden importeren en exporteren gaat gewoon. Notities op een canvas krijgen het canvas als backlink. |
 | Catalogus-app | `[[app:Grafana]]` linkt naar de app in de VaultX-catalogus |
 | Backlinks | Rechts: wie naar deze notitie linkt, met de regel errond, en niet-gelinkte vermeldingen met "Link maken" |
@@ -386,6 +386,36 @@ frontmatter geen geldige YAML, dan zegt VaultX waar het misloopt en bewerk je ze
 de tekst zelf blijft altijd kunnen; de velden volgen. Zet je in VaultX Sync *Instellingen en plugins
 meesynchroniseren* aan, dan delen Obsidian en VaultX `types.json`; importeren en exporteren nemen het mee.
 Staat de plugin uit, dan toont VaultX de eigenschappen enkel.
+
+## Bijlagen opruimen
+
+*Bijlagen* (links) > **Opruimen…** toont de bijlagen die geen enkele notitie noemt, om ze aan te vinken
+en in één keer te verwijderen. Zoals de plugins *Clear Unused Images* en *Find orphaned files* in
+Obsidian, maar voorzichtiger: liever een bijlage te veel laten staan dan er een te veel voorstellen.
+
+- **Gebruikt** telt elke vermelding van de bestandsnaam in een notitie: `![[foto.png]]`,
+  `[[schema.pdf|...]]`, `[tekst](map/foto%20zee.jpg)`, `<img src="foto.png">`, een
+  `obsidian://open?...file=...`-link, de frontmatter (`banner: foto.png`, `cover: "[[foto.png]]"`), een inline
+  veld (`foto:: foto.png`), een Canvas (kaart met een bestand, achtergrond van een groep) en de
+  *Embedded Files* van een tekening. Ook notities in de prullenbak tellen mee: een notitie terugzetten
+  breekt dan niets. Hetzelfde bestand in twee mappen telt samen (Obsidian kiest zelf welke een link
+  bedoelt).
+- De **export van een tekening** (Auto-export van Obsidian Excalidraw: `X.excalidraw.svg`, `.png`,
+  `.dark.svg`, … en `X.svg` naast een oudere tekening `X.excalidraw`) blijft staan zolang de tekening er is.
+- Enkel **afbeeldingen, geluid, video, pdf's, documenten** (Word, Excel, PowerPoint, OpenDocument, RTF)
+  **en archieven** kunnen weg. Andere bestanden (`.base`, `.css`, `.json`, scripts, tekst) en alles in een
+  verborgen map (`.obsidian/`, `.trash/`) komen er nooit bij: die gebruikt Obsidian of een plugin soms
+  zonder link.
+- Afbeeldingen, geluid en video staan **aangevinkt** (meestal geplakt in een notitie); een pdf,
+  document of archief bewaar je soms los in je kluis, die vink je zelf aan.
+- **Verwijderen…** vraagt het één keer voor alles (met het aantal en de grootte) en verwijdert dan een
+  voor een, zoals *Verwijderen* bij een bijlage: definitief, met een regel in de auditlog per bijlage.
+  Met VaultX Sync gaan ze in Obsidian naar de prullenbak.
+- Kon een notitie **niet ontsleuteld** worden, dan kan *Opruimen…* niet: dan is niet zeker wat
+  ongebruikt is.
+- Wat het **niet** ziet: een verwijzing vanuit een andere bijlage (een `.base`, een HTML-bestand) of uit
+  een oudere versie van een notitie. Kijk de lijst dus na voor je verwijdert.
+- Alles gebeurt in de browser: de server ziet geen namen, enkel welke bijlagen weg moeten.
 
 ## Obsidian
 

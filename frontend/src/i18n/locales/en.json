@@ -440,6 +440,51 @@
         "tags": "Tags",
         "aliases": "Aliases"
       }
+    },
+    "attachments": {
+      "usage": "{used} of {quota} used. Paste or drop a file into a note to add it.",
+      "none": "No attachments yet.",
+      "usedIn": "Used in this many notes",
+      "insert": "Insert",
+      "download": "Download",
+      "delete": "Delete",
+      "cleanup": "Clean up…",
+      "cleanupHint": "Tick and delete attachments that no note uses"
+    },
+    "cleanup": {
+      "title": "Unused attachments",
+      "intro": "No note mentions these attachments: not as a link or embed, not in properties, a Canvas or a drawing, not even in the trash. Images, audio and video are ticked; a PDF, document or archive is sometimes kept on its own, so tick those yourself. Other files and anything in a hidden folder never show up here.",
+      "none": "Every attachment is in use: nothing to clean up.",
+      "unreadable": {
+        "one": "{count} note could not be decrypted, so it is not certain which attachments are unused. Cleaning up is only possible when every note can be read.",
+        "other": "{count} notes could not be decrypted, so it is not certain which attachments are unused. Cleaning up is only possible when every note can be read."
+      },
+      "all": "Tick all",
+      "nothing": "Untick all",
+      "selected": "{count} ticked ({size})",
+      "delete": "Delete…",
+      "confirm": {
+        "one": "Delete {count} attachment ({size}) for good? With VaultX Sync it goes to the trash in Obsidian.",
+        "other": "Delete {count} attachments ({size}) for good? With VaultX Sync they go to the trash in Obsidian."
+      },
+      "confirmYes": {
+        "one": "Yes, delete {count} attachment",
+        "other": "Yes, delete {count} attachments"
+      },
+      "progress": "Deleting… {done} of {total}",
+      "done": {
+        "one": "{count} attachment deleted, {size} freed.",
+        "other": "{count} attachments deleted, {size} freed."
+      },
+      "error": "Stopped after {done} of {total}: {error}",
+      "kinds": {
+        "image": "Image",
+        "audio": "Audio",
+        "video": "Video",
+        "pdf": "PDF",
+        "office": "Document",
+        "archive": "Archive"
+      }
     }
   }
 }

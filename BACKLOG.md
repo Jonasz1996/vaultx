@@ -25,9 +25,9 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 256. [x] (#400) **Kluis: importeren uit je browser en andere wachtwoordmanagers** (Bitwarden): de CSV van Edge, Chrome, Firefox
      en Safari, en de CSV van Bitwarden, KeePassXC, 1Password en LastPass. Alles in de browser, met een voorbeeld vooraf;
      wat al in je kluis staat (zelfde site, gebruikersnaam en wachtwoord) slaat VaultX over.
-257. [ ] **Notities: ongebruikte bijlagen opruimen** (Obsidian): onder *Bijlagen* een filter *Niet gebruikt* met de bijlagen
-     waar geen enkele notitie naar verwijst (ook niet vanuit Canvas, Excalidraw of de frontmatter), met de grootte en
-     *Verwijderen*. Alles in de browser; de server ziet geen namen.
+257. [x] (#403) **Notities: ongebruikte bijlagen opruimen** (Obsidian): onder *Bijlagen* **Opruimen…** met de bijlagen
+     waar geen enkele notitie naar verwijst (ook niet vanuit Canvas, Excalidraw of de frontmatter), met de grootte,
+     aanvinken en *Verwijderen*. Alles in de browser; de server ziet geen namen.
 258. [ ] **Links: leeslijst** (zoals Pocket en Wallabag): een link op *Later lezen* zetten, een weergave *Leeslijst* met wat
      je nog niet las, en *Gelezen* (ook vanzelf als je de leesbare kopie tot het einde leest). Nieuwe plugin.
 259. [ ] **NPM: onderhoudspagina voor een host**: *Onderhoud* zet een host tijdelijk op een eenvoudige pagina (503 met

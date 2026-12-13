@@ -440,6 +440,51 @@
         "tags": "Tags",
         "aliases": "Aliassen"
       }
+    },
+    "attachments": {
+      "usage": "{used} van {quota} gebruikt. Plak of sleep een bestand in een notitie om het toe te voegen.",
+      "none": "Nog geen bijlagen.",
+      "usedIn": "Gebruikt in zoveel notities",
+      "insert": "Invoegen",
+      "download": "Downloaden",
+      "delete": "Verwijderen",
+      "cleanup": "Opruimen…",
+      "cleanupHint": "Bijlagen die geen enkele notitie gebruikt, aanvinken en verwijderen"
+    },
+    "cleanup": {
+      "title": "Niet gebruikte bijlagen",
+      "intro": "Deze bijlagen noemt geen enkele notitie: niet als link of insluiting, niet in de eigenschappen, een Canvas of een tekening, ook niet in de prullenbak. Afbeeldingen, geluid en video staan aangevinkt; een pdf, document of archief bewaar je soms los, die vink je zelf aan. Andere bestanden en wat in een verborgen map staat, komen hier nooit.",
+      "none": "Elke bijlage wordt gebruikt: er is niets op te ruimen.",
+      "unreadable": {
+        "one": "{count} notitie kon niet ontsleuteld worden, dus is niet zeker welke bijlagen niet gebruikt worden. Opruimen kan pas als elke notitie leesbaar is.",
+        "other": "{count} notities konden niet ontsleuteld worden, dus is niet zeker welke bijlagen niet gebruikt worden. Opruimen kan pas als elke notitie leesbaar is."
+      },
+      "all": "Alles aanvinken",
+      "nothing": "Niets aanvinken",
+      "selected": "{count} aangevinkt ({size})",
+      "delete": "Verwijderen…",
+      "confirm": {
+        "one": "{count} bijlage ({size}) definitief verwijderen? Met VaultX Sync gaat ze in Obsidian naar de prullenbak.",
+        "other": "{count} bijlagen ({size}) definitief verwijderen? Met VaultX Sync gaan ze in Obsidian naar de prullenbak."
+      },
+      "confirmYes": {
+        "one": "Ja, {count} bijlage verwijderen",
+        "other": "Ja, {count} bijlagen verwijderen"
+      },
+      "progress": "Verwijderen… {done} van {total}",
+      "done": {
+        "one": "{count} bijlage verwijderd, {size} vrijgemaakt.",
+        "other": "{count} bijlagen verwijderd, {size} vrijgemaakt."
+      },
+      "error": "Gestopt na {done} van {total}: {error}",
+      "kinds": {
+        "image": "Afbeelding",
+        "audio": "Geluid",
+        "video": "Video",
+        "pdf": "PDF",
+        "office": "Document",
+        "archive": "Archief"
+      }
     }
   }
 }
