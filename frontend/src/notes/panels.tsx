@@ -1,7 +1,7 @@
 // Onderdelen van de notitiepagina: bestandsboom, tags, zoekresultaten, zijpaneel met
 // backlinks en inhoud, snelkiezer, versiegeschiedenis en prullenbak.
 
-import { useCallback, useEffect, useMemo, useState, type DragEvent, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type DragEvent, type ReactNode } from "react";
 import { QuickPicker, type PickerOption } from "../components/QuickPicker";
 import { Empty, ErrorBox, Loading, Modal } from "../components/ui";
 import { DiffView } from "../components/DiffView";
@@ -27,6 +27,10 @@ import { loadRecent, switcherItems } from "./recent";
 import type { NoteVersion } from "./store";
 import { ordered, otherEntry, sameContent, titleChange, versionEntries, versionText, type VersionEntry } from "./versions";
 import { baseName, formatSize, isImage, type NoteFile } from "./files";
+import { useT } from "../i18n";
+
+// Opruimen… (ongebruikte bijlagen) laadt pas als je het opent.
+const CleanupBody = lazy(() => import("./CleanupDialog"));
 
 // ---------------------------------------------------------------- bestandsboom
 
@@ -171,30 +175,52 @@ export function AttachmentList({
   files,
   usage,
   index,
+  allNotes,
+  unreadable,
   onInsert,
   onDownload,
   onDelete,
+  onRemove,
   onOpen,
 }: {
   files: NoteFile[] | null;
   usage: { used: number; quota: number };
   index: NoteIndex;
+  /** Alle notities, ook die in de prullenbak (Opruimen…: een notitie terugzetten mag niets breken). */
+  allNotes: Note[];
+  /** Notities die niet te ontsleutelen waren: dan kan Opruimen… niet weten wat ongebruikt is. */
+  unreadable: number;
   onInsert?: (f: NoteFile) => void;
   onDownload: (f: NoteFile) => void;
   onDelete: (f: NoteFile, usedIn: Note[]) => void;
+  /** Zonder te vragen (Opruimen… vraagt het één keer voor alles). */
+  onRemove: (f: NoteFile) => Promise<void>;
   onOpen: (id: string) => void;
 }) {
+  const t = useT();
   const [open, setOpen] = useState<string | null>(null);
+  const [cleanup, setCleanup] = useState(0);
   if (!files) return <Loading />;
   // Instellingen en plugindata van Obsidian (VaultX Sync) horen niet in de lijst met bijlagen.
   const sorted = files.filter((f) => !f.name.startsWith(".obsidian/")).sort((a, b) => a.name.localeCompare(b.name, "nl"));
   return (
     <div className="attachments">
-      <p className="muted small pad">
-        {formatSize(usage.used)} van {formatSize(usage.quota)} gebruikt. Plak of sleep een bestand in een notitie om het toe te
-        voegen.
-      </p>
-      {!sorted.length && <p className="muted small pad">Nog geen bijlagen.</p>}
+      <p className="muted small pad">{t("notes.attachments.usage", { used: formatSize(usage.used), quota: formatSize(usage.quota) })}</p>
+      {!sorted.length && <p className="muted small pad">{t("notes.attachments.none")}</p>}
+      {sorted.length > 0 && (
+        <div className="pad">
+          <button type="button" className="btn btn-ghost small" title={t("notes.attachments.cleanupHint")} onClick={() => setCleanup((n) => n + 1)}>
+            {t("notes.attachments.cleanup")}
+          </button>
+        </div>
+      )}
+      <Modal title={t("notes.cleanup.title")} open={cleanup > 0} onClose={() => setCleanup(0)} wide>
+        {cleanup > 0 && (
+          <Suspense fallback={<Loading />}>
+            <CleanupBody key={cleanup} files={files} notes={allNotes} unreadable={unreadable} onRemove={onRemove} onClose={() => setCleanup(0)} />
+          </Suspense>
+        )}
+      </Modal>
       <ul className="tree">
         {sorted.map((f) => {
           const used = notesUsing(index, f);
@@ -204,7 +230,7 @@ export function AttachmentList({
                 <span className="attachment-name">
                   {isImage(f.name) ? "🖼" : "📎"} {f.name}
                 </span>
-                <span className="count" title="Gebruikt in zoveel notities">
+                <span className="count" title={t("notes.attachments.usedIn")}>
                   {used.length}
                 </span>
               </button>
@@ -225,14 +251,14 @@ export function AttachmentList({
                   <div className="row wrap">
                     {onInsert && (
                       <button className="btn btn-ghost small" onClick={() => onInsert(f)}>
-                        Invoegen
+                        {t("notes.attachments.insert")}
                       </button>
                     )}
                     <button className="btn btn-ghost small" onClick={() => onDownload(f)}>
-                      Downloaden
+                      {t("notes.attachments.download")}
                     </button>
                     <button className="btn btn-ghost small btn-danger-text" onClick={() => onDelete(f, used)}>
-                      Verwijderen
+                      {t("notes.attachments.delete")}
                     </button>
                   </div>
                 </div>

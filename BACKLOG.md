@@ -34,9 +34,9 @@ Tussendoor (vraag van Jonas 13/12): [x] (#402) **VaultX Invuller 0.9.6: verifica
 een derde knop voor de verificatiecode in de lijst, en een vierde die gebruikersnaam, wachtwoord en code na elkaar op
 het klembord zet (elke plak in een pagina zet het volgende klaar; daarna, of na een minuut, leeg).
 
-257. [ ] **Notities: ongebruikte bijlagen opruimen** (Obsidian): onder *Bijlagen* een filter *Niet gebruikt* met de bijlagen
-     waar geen enkele notitie naar verwijst (ook niet vanuit Canvas, Excalidraw of de frontmatter), met de grootte en
-     *Verwijderen*. Alles in de browser; de server ziet geen namen.
+257. [x] (#403) **Notities: ongebruikte bijlagen opruimen** (Obsidian): onder *Bijlagen* **Opruimen…** met de bijlagen
+     waar geen enkele notitie naar verwijst (ook niet vanuit Canvas, Excalidraw of de frontmatter), met de grootte,
+     aanvinken en *Verwijderen*. Alles in de browser; de server ziet geen namen.
 258. [ ] **Links: leeslijst** (zoals Pocket en Wallabag): een link op *Later lezen* zetten, een weergave *Leeslijst* met wat
      je nog niet las, en *Gelezen* (ook vanzelf als je de leesbare kopie tot het einde leest). Nieuwe plugin.
 259. [ ] **NPM: onderhoudspagina voor een host**: *Onderhoud* zet een host tijdelijk op een eenvoudige pagina (503 met
