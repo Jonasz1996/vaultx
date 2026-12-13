@@ -57,16 +57,19 @@ export default function Readable({
   marksOn = false,
   focusMark = null,
   onReadToEnd,
+  base,
 }: {
-  link: LinkItem;
+  link: Pick<LinkItem, "id" | "url" | "archives">;
   actions?: (doc: ReadableDoc | undefined) => ReactNode;
   /** Plugin links-markeringen (backlog 240): tekst markeren in de kopie. */
   marksOn?: boolean;
   focusMark?: string | null;
   /** Plugin links-leeslijst (backlog 258): je las tot het einde van de tekst. */
   onReadToEnd?: () => void;
+  /** Backlog 260: een gedeelde link (``/api/v1/links/shared/links``). */
+  base?: string;
 }) {
-  const url = archiveUrl(link, "readable");
+  const url = archiveUrl(link, "readable", false, base);
   const box = useRef<HTMLDivElement>(null);
   const end = useRef<HTMLDivElement>(null);
   const doc = useQuery({

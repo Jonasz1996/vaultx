@@ -33,7 +33,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 259. [ ] **NPM: onderhoudspagina voor een host**: *Onderhoud* zet een host tijdelijk op een eenvoudige pagina (503 met
      *Retry-After*) met je eigen tekst, via een beheerd blok met voorbeeld en terugzetten zoals de rest van *NPM beheren*;
      optioneel mag je eigen LAN er wel door.
-260. [ ] **Links: collecties delen met gebruikers en teams** (Linkwarden): per collectie leden met *Bekijken* of *Bewerken*;
+260. [x] (#406) **Links: collecties delen met gebruikers en teams** (Linkwarden): per collectie leden met *Bekijken* of *Bewerken*;
      *Gedeeld met mij* in de zijbalk. Enkel de eigenaar verwijdert de collectie of deelt verder. Nieuwe plugin.
 261. [ ] **Toegang: iemand uitnodigen via Authentik**: een uitnodigingslink (eenmalig, met vervaldatum) waarmee iemand zelf
      een Authentik-account maakt en meteen in het gekozen team zit. VaultX zet de inschrijvingsflow één keer klaar; de link

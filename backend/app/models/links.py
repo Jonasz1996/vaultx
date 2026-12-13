@@ -10,6 +10,7 @@ from datetime import datetime
 
 from sqlalchemy import (
     Boolean,
+    CheckConstraint,
     Column,
     DateTime,
     ForeignKey,
@@ -297,4 +298,47 @@ class LinkUploadPart(Base):
     idx: Mapped[int] = mapped_column(Integer, primary_key=True)
     size: Mapped[int] = mapped_column(Integer)
     data: Mapped[bytes] = deferred(mapped_column(LargeBinary, nullable=False))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class LinkCollectionMember(Base):
+    """Backlog 260 (plugin links-samenwerken): een collectie delen met een gebruiker of een team van je
+    organisatie, met *Bekijken* (``view``) of *Bewerken* (``edit``), zoals de leden van een collectie in
+    Linkwarden. Het geldt ook voor de subcollecties. Enkel de eigenaar beheert de leden; een collectie,
+    gebruiker of team verwijderen haalt het lidmaatschap weg."""
+
+    __tablename__ = "link_collection_members"
+    __table_args__ = (
+        CheckConstraint("num_nonnulls(user_id, team_id) = 1", name="one_member"),
+        CheckConstraint("role IN ('view','edit')", name="role_valid"),
+        Index(
+            "uq_link_collection_members_user",
+            "collection_id",
+            "user_id",
+            unique=True,
+            postgresql_where=text("user_id IS NOT NULL"),
+        ),
+        Index(
+            "uq_link_collection_members_team",
+            "collection_id",
+            "team_id",
+            unique=True,
+            postgresql_where=text("team_id IS NOT NULL"),
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=new_uuid)
+    collection_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("link_collections.id", ondelete="CASCADE"), index=True
+    )
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    team_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("teams.id", ondelete="CASCADE"), index=True
+    )
+    role: Mapped[str] = mapped_column(String(8))
+    added_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

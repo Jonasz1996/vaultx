@@ -1091,6 +1091,103 @@ def main() -> None:
             side.get_by_text("Alle links").click()
             expect(portainer.get_by_role("button", name="Gelezen", exact=True)).to_have_attribute("aria-pressed", "true")
 
+            step("Samenwerken (backlog 260, plugin links-samenwerken): een collectie delen met Bob, Bewerken")
+            r = page.request.post(f"{ui}/api/v1/organizations", headers=csrf, data={"slug": "acme", "name": "Acme"})
+            assert r.status == 201, r.text()
+            # Jonas en Bob zitten (via hun groepen in Authentik) in dezelfde organisatie.
+            fake.next_claims = {
+                "sub": "jonas",
+                "email": "jonas@example.com",
+                "email_verified": True,
+                "preferred_username": "jonas",
+                "name": "Jonas",
+                "groups": ["vaultx-admins", "vaultx:acme"],
+            }
+            page.goto(f"{ui}/auth/login?next=/links")
+            expect(page.get_by_role("heading", name="Alle links")).to_be_visible()
+            bob_ctx = browser.new_context(viewport={"width": 1400, "height": 900}, locale="nl-BE")
+            bob = bob_ctx.new_page()
+            bob.on("pageerror", lambda e: errors.append(f"bob: {e}"))
+            fake.next_claims = {
+                "sub": "bob",
+                "email": "bob@example.com",
+                "email_verified": True,
+                "preferred_username": "bob",
+                "name": "Bob",
+                "groups": ["vaultx:acme"],
+            }
+            bob.goto(f"{ui}/auth/login?next=/links")
+            expect(bob.get_by_role("heading", name="Alle links")).to_be_visible()
+            expect(bob.locator(".notes-side").get_by_text("Gedeeld met mij")).to_have_count(0)
+
+            r = page.request.post(f"{ui}/api/v1/links/collections", headers=csrf, data={"name": "Samen"})
+            assert r.status == 201, r.text()
+            samen = r.json()["id"]
+            r = page.request.post(
+                f"{ui}/api/v1/links",
+                headers=csrf,
+                data={"url": "https://wiki.example.com/", "name": "Teamwiki", "collection_id": samen, "pinned": True},
+            )
+            assert r.status == 201, r.text()
+            page.reload()
+            side.get_by_title("Samen", exact=True).click()
+            expect(page.get_by_role("heading", name="Samen", level=1)).to_be_visible()
+            page.get_by_role("button", name="Delen met mensen").click()
+            dialog = page.get_by_role("dialog", name="Samen delen met mensen")
+            expect(dialog.get_by_text("Nog met niemand gedeeld.")).to_be_visible()
+            dialog.get_by_label("Zoek een gebruiker of team").fill("bo")
+            dialog.get_by_label("Rol", exact=True).select_option("edit")
+            dialog.get_by_role("button", name="Delen met Bob").click()
+            expect(dialog.get_by_role("status")).to_have_text("Gedeeld met Bob: bewerken.")
+            expect(dialog.get_by_label("Rol van Bob")).to_have_value("edit")
+            a11y_check(page, "Links > Delen met mensen")
+            shot(page, "21-delen-met-mensen", dialog)
+            page.keyboard.press("Escape")
+            expect(page.get_by_role("button", name="Delen met mensen (1)")).to_be_visible()
+
+            # Bob ziet de collectie onder Gedeeld met mij, zonder wat van Jonas alleen is (vastgepind).
+            bob.reload()
+            bob_side = bob.locator(".notes-side")
+            expect(bob_side.get_by_text("Gedeeld met mij")).to_be_visible()
+            bob_side.get_by_title("Van Jonas").click()
+            expect(bob.get_by_role("heading", name="Samen", level=1)).to_be_visible()
+            expect(bob.get_by_text("Gedeeld door Jonas · je kan bewerken")).to_be_visible()
+            wiki = bob.locator(".link-row", has_text="Teamwiki")
+            expect(wiki).to_be_visible()
+            expect(wiki.get_by_role("button", name="Vastpinnen")).to_have_count(0)
+            bob.locator(".links-main").get_by_role("button", name="Link toevoegen").click()
+            form = bob.get_by_role("dialog", name="Link toevoegen")
+            expect(form.get_by_text("De link is van Jonas, net als de collectie.")).to_be_visible()
+            form.get_by_label("URL").fill("docs.example.com/runbook")
+            form.get_by_label("Titel").fill("Runbook")
+            form.get_by_role("button", name="Toevoegen").click()
+            expect(form).to_be_hidden()
+            runbook = bob.locator(".link-row", has_text="Runbook")
+            expect(runbook.get_by_role("link", name="Runbook")).to_have_attribute("href", "https://docs.example.com/runbook")
+            expect(bob.get_by_text("2 links", exact=True)).to_be_visible()
+            a11y_check(bob, "Links > Gedeeld met mij")
+            shot(bob, "22-gedeeld-met-mij")
+            # Wat Bob toevoegt, is van Jonas: het staat in zijn eigen collectie.
+            r = page.request.get(f"{ui}/api/v1/links", params={"collection_id": samen})
+            assert sorted(x["name"] for x in r.json()["items"]) == ["Runbook", "Teamwiki"], r.text()
+            # Verwijderen vraagt eerst een bevestiging op de knop zelf.
+            runbook.get_by_role("button", name="Verwijderen").click()
+            runbook.get_by_role("button", name="Ja, verwijderen").click()
+            expect(runbook).to_have_count(0)
+            r = page.request.post(
+                f"{ui}/api/v1/links/shared/{samen}/links", headers=csrf, data={"url": "https://x.example.com/"}
+            )
+            assert r.status == 404, r.text()  # je eigen collectie is niet "met jou gedeeld"
+
+            # Bob verlaat de collectie: weg uit Gedeeld met mij, terug naar Alle links.
+            bob.get_by_role("button", name="Collectie verlaten").click()
+            bob.get_by_role("button", name="Ja, verlaten").click()
+            expect(bob.get_by_role("heading", name="Alle links", level=1)).to_be_visible()
+            expect(bob_side.get_by_text("Gedeeld met mij")).to_have_count(0)
+            page.reload()
+            expect(page.get_by_role("button", name="Delen met mensen", exact=True)).to_be_visible()
+            bob_ctx.close()
+
             assert not errors, errors
             browser.close()
         print("OK: links in de browser werken")
