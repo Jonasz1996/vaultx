@@ -893,7 +893,7 @@ def main() -> None:
                 step("Die export weer importeren: items, map en bijlage komen terug")
                 page.get_by_role("button", name="Importeren…").click()
                 expect(dialog.get_by_role("heading", name="Importeren in je kluis")).to_be_visible()
-                dialog.get_by_label("Bestand (.json of .zip)").set_input_files(str(sealed))
+                dialog.get_by_label("Bestand (.json, .zip of .csv)").set_input_files(str(sealed))
                 dialog.get_by_label("Wachtwoord van de export").fill("fout-wachtwoord")
                 dialog.get_by_role("button", name="Openen").click()
                 expect(dialog.get_by_role("alert")).to_contain_text("Verkeerd wachtwoord", timeout=30_000)
@@ -924,6 +924,49 @@ def main() -> None:
             att_key = decrypt(att["key"], key[:32], key[32:])
             assert decrypt_blob(httpx.get(att["url"]).content, att_key) == ATTACHMENT
             expect(page.locator(".wv-items button", has_text="NAS")).to_have_count(2, timeout=30_000)
+
+            step("Importeren uit de CSV van Edge (backlog 256): dubbels overslaan, in een eigen map")
+            nas, nas_key = client.by_name("NAS")
+            nas_pw = client.dec(nas["login"]["password"], nas_key)
+            before_csv = mine()
+            csv_text = (
+                "name,url,username,password,note\r\n"
+                'Modem,https://modem.example.com/login,beheer,"ge,heim""1","twee\nregels"\r\n'
+                'Modem,https://modem.example.com/login,beheer,"ge,heim""1",\r\n'
+                f"NAS,https://nas.lan/,root,{nas_pw},\r\n"
+                ",android://abc@com.example.app/,app-user,app-ww,\r\n"
+            )
+            with tempfile.TemporaryDirectory() as tmp:
+                csv_path = Path(tmp) / "Microsoft Edge Passwords.csv"
+                csv_path.write_text(csv_text, encoding="utf-8")
+                page.get_by_role("button", name="Importeren…").click()
+                expect(dialog.get_by_role("heading", name="Importeren in je kluis")).to_be_visible()
+                dialog.get_by_label("Bestand (.json, .zip of .csv)").set_input_files(str(csv_path))
+                summary = dialog.get_by_role("status")
+                expect(summary).to_contain_text("CSV van Edge, Chrome of een andere Chromium-browser", timeout=30_000)
+                expect(summary).to_contain_text("In dit bestand: 4 items")
+                expect(summary).to_contain_text("Er komen 2 items bij")
+                # De tweede Modem staat twee keer in het bestand, NAS al in de kluis.
+                expect(dialog.get_by_label(re.compile("2 items staan al in je kluis"))).to_be_checked()
+                expect(dialog.get_by_label(re.compile('in de map "Uit Edge of Chrome"'))).to_be_checked()
+                a11y_check(page, "webkluis: importeren uit een CSV")
+                shot(page, "07b-importeren-csv")
+                dialog.get_by_role("button", name="Importeren").click()
+                expect(dialog).to_contain_text("Klaar: 2 items", timeout=60_000)
+                expect(dialog.get_by_role("note")).to_contain_text("Verwijder het CSV-bestand")
+                dialog.locator(".form-actions").get_by_role("button", name="Sluiten").click()
+            after_csv = mine()
+            assert len(after_csv) == len(before_csv) + 2, (len(after_csv), len(before_csv))
+            modem, mkey = client.by_name("Modem")
+            assert client.dec(modem["login"]["password"], mkey) == 'ge,heim"1'
+            assert client.dec(modem["notes"], mkey) == "twee\nregels"
+            assert client.dec(modem["login"]["uris"][0]["uri"], mkey) == "https://modem.example.com/login"
+            app, akey = client.by_name("com.example.app")
+            assert client.dec(app["login"]["uris"][0]["uri"], akey) == "androidapp://com.example.app"
+            folders = {f["id"]: client.dec(f["name"], client.user_key) for f in client.sync()["folders"]}
+            assert folders[modem["folderId"]] == "Uit Edge of Chrome", folders
+            assert app["folderId"] == modem["folderId"]
+            expect(page.locator(".wv-items button", has_text="NAS")).to_have_count(2)
 
             assert not errors, errors
             browser.close()

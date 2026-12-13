@@ -22,7 +22,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
      wat je doet. Nooit *FOUT*.
 255. [x] (#399) **Links: kleinere eerste download** (snelheid): de weergaven in de zijbalk (Dubbels, Markeringen, RSS, Controle,
      Delen) en de vensters laden pas als je ze opent, zodat Links ruim onder zijn budget zit voor wat nog komt.
-256. [ ] **Kluis: importeren uit je browser en andere wachtwoordmanagers** (Bitwarden): de CSV van Edge, Chrome, Firefox
+256. [x] (#400) **Kluis: importeren uit je browser en andere wachtwoordmanagers** (Bitwarden): de CSV van Edge, Chrome, Firefox
      en Safari, en de CSV van Bitwarden, KeePassXC, 1Password en LastPass. Alles in de browser, met een voorbeeld vooraf;
      wat al in je kluis staat (zelfde site, gebruikersnaam en wachtwoord) slaat VaultX over.
 257. [ ] **Notities: ongebruikte bijlagen opruimen** (Obsidian): onder *Bijlagen* een filter *Niet gebruikt* met de bijlagen

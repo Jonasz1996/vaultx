@@ -1,12 +1,22 @@
-// Webkluis: exporteren met bijlagen en importeren (backlog 207, plugin kluis-export). Dit venster
-// laadt apart (import()), zodat fflate en de importlogica niet in de eerste download van Mijn kluis
-// zitten.
+// Webkluis: exporteren met bijlagen en importeren (backlog 207, plugin kluis-export), ook uit een CSV
+// van je browser of een andere wachtwoordmanager (backlog 256). Dit venster laadt apart (import()),
+// zodat fflate en de importlogica niet in de eerste download van Mijn kluis zitten.
 
 import { useMemo, useState, type FormEvent } from "react";
 import { api } from "../api/client";
 import { ErrorBox, Modal } from "../components/ui";
 import { fetchAttachment, uploadAttachment } from "./attachmentFiles";
 import type { UserKey } from "./crypto";
+import {
+  BROWSER_FORMATS,
+  CSV_LABELS,
+  FOLDER_NAMES,
+  decodeCsv,
+  duplicateEntries,
+  readCsv,
+  withoutDuplicates,
+  type CsvFormat,
+} from "./csvImport";
 import { download } from "./exportKit";
 import type { FolderView, ItemView, RawCipher } from "./items";
 import {
@@ -73,7 +83,7 @@ export default function TransferDialog({
     </Modal>
   ) : (
     <Modal title="Importeren in je kluis" open onClose={onClose}>
-      <ImportForm folders={folders} userKey={userKey} onClose={onClose} onImported={onImported} />
+      <ImportForm items={items} folders={folders} userKey={userKey} onClose={onClose} onImported={onImported} />
     </Modal>
   );
 }
@@ -225,12 +235,20 @@ function ExportForm({
   );
 }
 
+/** Een CSV (backlog 256): de tekst en wat VaultX erin herkende. */
+interface CsvChoice {
+  text: string;
+  format: CsvFormat;
+}
+
 function ImportForm({
+  items,
   folders,
   userKey,
   onClose,
   onImported,
 }: {
+  items: ItemView[];
   folders: FolderView[];
   userKey: UserKey;
   onClose: () => void;
@@ -239,21 +257,44 @@ function ImportForm({
   const vault = useWebVault();
   const [file, setFile] = useState<ImportFile | null>(null);
   const [pw, setPw] = useState("");
-  const [plan, setPlan] = useState<ImportPlan | null>(null);
+  const [jsonPlan, setPlan] = useState<ImportPlan | null>(null);
+  const [csv, setCsv] = useState<CsvChoice | null>(null);
+  // Een CSV van een browser heeft geen mappen: standaard alles samen in één map, om na te kijken.
+  const [ownFolder, setOwnFolder] = useState(false);
+  const [skipDupes, setSkipDupes] = useState(false);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<Progress | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [report, setReport] = useState<ImportReport | null>(null);
 
+  const csvRead = useMemo(
+    () => (csv ? readCsv(csv.text, ownFolder ? FOLDER_NAMES[csv.format] : "") : null),
+    [csv, ownFolder],
+  );
+  const fullPlan = useMemo(() => (csvRead ? planImport(csvRead.json, null) : jsonPlan), [csvRead, jsonPlan]);
+  const dupes = useMemo(() => (fullPlan ? duplicateEntries(fullPlan, items) : new Set<number>()), [fullPlan, items]);
+  const plan = fullPlan && skipDupes && dupes.size ? withoutDuplicates(fullPlan, dupes) : fullPlan;
+
   const choose = async (f: File | undefined) => {
     setError(null);
     setFile(null);
     setPlan(null);
+    setCsv(null);
     setPw("");
     if (!f) return;
     setBusy(true);
     try {
-      const read = readImportFile(new Uint8Array(await f.arrayBuffer()));
+      const bytes = new Uint8Array(await f.arrayBuffer());
+      if (/\.csv$/i.test(f.name) || f.type === "text/csv") {
+        const text = decodeCsv(bytes);
+        const { format } = readCsv(text);
+        setOwnFolder(BROWSER_FORMATS.has(format));
+        setSkipDupes(true);
+        setCsv({ text, format });
+        return;
+      }
+      setSkipDupes(false);
+      const read = readImportFile(bytes);
       if (read.kind === "account") await openImport(read, "");
       setFile(read);
       if (read.kind === "plain") setPlan(planImport(read.json, read.files));
@@ -279,7 +320,7 @@ function ImportForm({
   };
 
   const start = async () => {
-    if (!plan || !file) return;
+    if (!plan || (!file && !csv)) return;
     setError(null);
     setBusy(true);
     try {
@@ -295,7 +336,7 @@ function ImportForm({
           },
           userKey,
           existingFolders: folders,
-          files: file.files,
+          files: file?.files ?? null,
           today: today(),
           onProgress: (done, total) => {
             vault.touch();
@@ -321,6 +362,13 @@ function ImportForm({
           {report.folders > 0 && <>, {plural(report.folders, "nieuwe map", "nieuwe mappen")}</>} en{" "}
           {plural(report.attachments, "bijlage", "bijlagen")} geïmporteerd.
         </p>
+        {csv && (
+          <div className="warn-box" role="note">
+            Verwijder het CSV-bestand nu: alle wachtwoorden staan er leesbaar in.
+            {BROWSER_FORMATS.has(csv.format) &&
+              " Haal ze daarna ook uit je browser weg en zet het opslaan van wachtwoorden daar uit; VaultX Invuller of de Bitwarden-extensie vult voortaan in."}
+          </div>
+        )}
         {report.failed.length > 0 && (
           <div className="warn-box">
             Niet gelukt:
@@ -351,20 +399,24 @@ function ImportForm({
         plan.skipped > 0 &&
           `${plural(plan.skipped, "item van een onbekend soort wordt", "items van een onbekend soort worden")} overgeslagen.`,
         plan.missing > 0 && `${plural(plan.missing, "bijlage staat", "bijlagen staan")} in data.json maar niet in de zip.`,
+        csvRead !== null &&
+          csvRead.skipped > 0 &&
+          `${plural(csvRead.skipped, "regel zonder login of notitie wordt", "regels zonder login of notitie worden")} overgeslagen.`,
       ].filter((n): n is string => Boolean(n))
     : [];
   return (
     <div className="form">
       <p className="small muted">
         Een export van VaultX of Bitwarden: <code>.json</code> (met of zonder wachtwoord) of <code>.zip</code> met
-        bijlagen. De items komen erbij in je persoonlijke kluis; bestaande items blijven staan. Importeer je dezelfde
-        export twee keer, dan staat alles er twee keer in.
+        bijlagen. Of een <code>.csv</code> met wachtwoorden uit Edge, Chrome, Firefox, Safari, Bitwarden, KeePassXC,
+        KeePass, 1Password, LastPass of Proton Pass: alles gebeurt in je browser. De items komen erbij in je persoonlijke
+        kluis; bestaande items blijven staan.
       </p>
       <label>
-        Bestand (.json of .zip)
+        Bestand (.json, .zip of .csv)
         <input
           type="file"
-          accept=".json,.zip,application/json,application/zip"
+          accept=".json,.zip,.csv,application/json,application/zip,text/csv"
           disabled={busy}
           onChange={(e) => void choose(e.target.files?.[0])}
         />
@@ -382,11 +434,14 @@ function ImportForm({
           </div>
         </form>
       )}
-      {plan && (
+      {plan && fullPlan && (
         <div className="info-box small" role="status">
+          {csv && <div>CSV van {CSV_LABELS[csv.format]}.</div>}
           <div>
-            In dit bestand: {plural(plan.entries.length, "item", "items")}, {plural(plan.folders.length, "map", "mappen")} en{" "}
-            {plural(files + plan.orphans.length, "bijlage", "bijlagen")}.
+            In dit bestand: {plural(fullPlan.entries.length, "item", "items")},{" "}
+            {plural(fullPlan.folders.length, "map", "mappen")}
+            {csv ? "" : <> en {plural(files + plan.orphans.length, "bijlage", "bijlagen")}</>}.
+            {plan !== fullPlan && <> Er komen {plural(plan.entries.length, "item", "items")} bij.</>}
           </div>
           {notes.length > 0 && (
             <ul className="warnings">
@@ -396,6 +451,19 @@ function ImportForm({
             </ul>
           )}
         </div>
+      )}
+      {fullPlan && dupes.size > 0 && (
+        <label className="check">
+          <input type="checkbox" checked={skipDupes} disabled={busy} onChange={(e) => setSkipDupes(e.target.checked)} />{" "}
+          {plural(dupes.size, "item staat", "items staan")} al in je kluis of twee keer in het bestand (zelfde site,
+          gebruikersnaam en wachtwoord): overslaan
+        </label>
+      )}
+      {csv && (
+        <label className="check">
+          <input type="checkbox" checked={ownFolder} disabled={busy} onChange={(e) => setOwnFolder(e.target.checked)} />{" "}
+          Wat geen map heeft, in de map &quot;{FOLDER_NAMES[csv.format]}&quot; zetten
+        </label>
       )}
       <ProgressView label="Importeren:" p={progress} />
       <ErrorBox error={error} />
