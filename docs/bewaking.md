@@ -204,7 +204,8 @@ OK      npm NPM       http://192.168.10.x:81 aangemeld (NPM 2.16.0)
   (browsers weigeren zo'n naam), of er zijn sleutels terwijl VaultX enkel een IP-adres heeft.
   **INFO**: VaultX heeft enkel een IP-adres (dan loopt de tweede stap via de authenticator-app of de
   herstelcode), en per extra adres uit `VAULTX_EXTRA_ORIGINS` waar ze niet werken: een IP-adres zoals
-  het LAN-adres van het VIP, een ander domein of geen https. Nooit een fout.
+  het LAN-adres van het VIP, een ander domein of geen https. Nooit een fout. Welke soorten er zijn:
+  [passkeys.md](passkeys.md).
 - **live-sync LET OP**: een WebSocket-handshake via `VAULTX_PUBLIC_URL` naar `/notifications/hub`
   komt niet aan bij VaultX, bv. `een 404 in plaats van de hub`. Dan krijgen de Bitwarden-apps geen
   live sync en staat in de log van VaultX `GET /notifications/hub 404`: een proxy onderweg liet de

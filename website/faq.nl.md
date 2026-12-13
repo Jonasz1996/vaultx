@@ -12,6 +12,12 @@ VaultX-adres (*self-hosted*).
 Nee. Kluisitems worden in de app versleuteld en ontsleuteld met een sleutel uit je master password.
 Zie `docs/wat-ziet-de-server.md` voor wat de server precies bewaart.
 
+**Wat kan ik met passkeys en beveiligingssleutels?**
+Vier dingen, elk apart ingesteld: een tweede stap na je VaultX-wachtwoord, een tweede stap voor je
+kluis (webkluis en Bitwarden-extensie), de webkluis ontgrendelen zonder master password (plugin
+`kluis-passkey`, standaard uit), en passkeys voor andere websites die de Bitwarden-apps in je kluis
+bewaren. Ze werken op de domeinnaam over HTTPS, niet op een IP-adres. Zie `docs/passkeys.md`.
+
 **Belt VaultX naar huis?**
 Geen telemetrie. Zie [Privacy](privacy.md).
 

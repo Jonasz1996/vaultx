@@ -28,7 +28,7 @@ apparaat zie je ook als beveiligingsmelding bovenaan *Mijn kluis*. Zie [bitwarde
 *Apps, apparaten en beveiliging* > **Tweestapsverificatie**: een authenticator-app (TOTP) en/of een
 beveiligingssleutel of passkey (enkel op de domeinnaam, niet op het IP-adres). Bewaar de
 herstelcode die je krijgt. Daarna vragen de apps en de webkluis bij een nieuwe aanmelding ook de
-tweede stap.
+tweede stap. Welke passkey waarvoor dient: [passkeys.md](passkeys.md).
 
 ## 4. Noodtoegang instellen
 

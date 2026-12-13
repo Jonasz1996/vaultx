@@ -68,7 +68,7 @@ aanraken. Bij de eerste sleutel krijg je eenmalig een **herstelcode**; bewaar di
   omgeving). Het wachtwoord blijft nodig.
 - Via Authentik inloggen vraagt deze stap niet: stel daarvoor in Authentik zelf een WebAuthn-
   stage in (dan vraagt Authentik je YubiKey). De sleutels van je kluis stel je apart in op Mijn
-  kluis.
+  kluis. Alle soorten naast elkaar: [passkeys.md](passkeys.md).
 
 ## Authenticator-app na het wachtwoord
 
