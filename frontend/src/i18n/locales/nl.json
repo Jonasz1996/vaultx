@@ -772,6 +772,22 @@
       "waiting": "Wachten op je passkey…",
       "unsupported": "Deze browser ondersteunt geen passkeys.",
       "noPrf": "Deze passkey kan je kluis niet ontgrendelen: hij of je browser ondersteunt de uitbreiding PRF niet. Een YubiKey 5, Google Wachtwoordmanager (Android), de iCloud-sleutelhanger en Windows Hello (Windows 11) kunnen het meestal wel. Je browser of wachtwoordmanager bewaart van deze poging misschien toch een passkey voor VaultX; die mag je daar weghalen."
+    },
+    "lock": {
+      "title": "Vergrendelen na inactiviteit",
+      "intro": "Hoe lang de kluis, Notities en de Configs-kluis in deze browser open blijven zonder activiteit. Elke browser onthoudt zijn eigen keuze: kies een korte tijd op een gedeelde computer.",
+      "label": "Vergrendelen na",
+      "minutes": {
+        "one": "{count} minuut",
+        "other": "{count} minuten"
+      },
+      "hours": {
+        "one": "{count} uur",
+        "other": "{count} uur"
+      },
+      "default": "{time} (standaard)",
+      "saved": "Bewaard voor deze browser.",
+      "note": "Herladen of de tab sluiten vergrendelt altijd: de sleutel leeft enkel in het geheugen van deze tab."
     }
   }
 }

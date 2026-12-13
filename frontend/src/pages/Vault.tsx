@@ -13,6 +13,7 @@ import { LogoutEverywhereCard } from "../components/logoutEverywhere";
 import { VaultNotices } from "../components/vaultNotices";
 import { GettingStarted } from "../components/gettingStarted";
 import { SshAgentCard } from "../vault/sshAgentCard";
+import { LockTimeoutCard } from "../vault/lockTimeoutCard";
 import { formatDate, relative } from "../format";
 import { WebVault } from "./VaultItems";
 import {
@@ -309,6 +310,7 @@ function Enrolled({ s, onChange }: { s: VaultStatus; onChange: () => void }) {
           </div>
         )}
       </Card>
+      <LockTimeoutCard />
       <DeviceUnlockCard />
       {passkeyUnlockOn && (
         <Suspense fallback={null}>

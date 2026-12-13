@@ -80,8 +80,15 @@ opslaan staan). Daardoor gelden ook hier:
 - live sync naar de apps, en de auditlog.
 
 Tokens en sleutels blijven enkel in het geheugen van het tabblad. Herladen,
-**Vergrendelen** of 15 minuten niets doen vergrendelt de kluis. De webkluis heeft
+**Vergrendelen** of een tijd niets doen vergrendelt de kluis. De webkluis heeft
 HTTPS nodig (WebCrypto), net als de notities.
+
+**Vergrendelen na inactiviteit.** Standaard na 15 minuten zonder activiteit (toetsen, klikken,
+scrollen). Kies het per browser op *Mijn kluis* > *Apps, apparaten en beveiliging* > kaart
+**Vergrendelen na inactiviteit**: 1, 5, 15 of 30 minuten, 1 uur of 4 uur. Het geldt meteen, voor de
+webkluis, Notities en de Configs-kluis, ook in andere tabbladen van die browser. Zoals de time-out
+van de kluis bij Bitwarden, maar zonder *Nooit*: een andere waarde in de browseropslag valt terug op
+15 minuten. Kies een korte tijd op een gedeelde computer.
 
 ### Passkeys (plugin `passkeys`)
 

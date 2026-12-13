@@ -6,8 +6,8 @@ import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState, 
 import type { VaultStatus } from "../api/types";
 import { Badge, Card, Empty, ErrorBox, Loading, Modal } from "../components/ui";
 import { formatDate } from "../format";
-import { AUTO_LOCK_MINUTES } from "../notes/session";
 import { decryptText, encryptText, openOrgKey, openPrivateKey, type UserKey } from "../vault/crypto";
+import { lockDurationNl, useLockMinutes } from "../vault/lockTimeout";
 import {
   GENERATOR_DEFAULTS,
   currentTotp,
@@ -100,6 +100,7 @@ function WebUnlock({ status }: { status: VaultStatus }) {
   const { unlock, unlockWithPasskey, lockReason } = useWebVault();
   // Backlog 264 (plugin kluis-passkey): de lijst is leeg als de plugin uit staat.
   const passkeys = webAuthnSupported() ? (status.unlock_passkeys ?? []) : [];
+  const lockAfter = useLockMinutes();
   const [password, setPassword] = useState("");
   const [challenge, setChallenge] = useState<TwoFactorRequired | null>(null);
   const [useCode, setUseCode] = useState(false);
@@ -169,8 +170,8 @@ function WebUnlock({ status }: { status: VaultStatus }) {
         {lockReason && <div className="info-box small">{lockReason}</div>}
         <p className="muted small" style={{ margin: 0 }}>
           Je browser leidt je sleutel af uit je master password en ontsleutelt de items zelf; VaultX ziet het
-          wachtwoord en de inhoud van je items nooit. Na {AUTO_LOCK_MINUTES} minuten zonder activiteit vergrendelt de
-          kluis vanzelf.
+          wachtwoord en de inhoud van je items nooit. Na {lockDurationNl(lockAfter)} zonder activiteit vergrendelt de
+          kluis vanzelf (in te stellen onder <em>Apps, apparaten en beveiliging</em>).
         </p>
         <label className="field">
           <span>Master password voor {status.email}</span>

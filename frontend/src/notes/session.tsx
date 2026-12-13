@@ -1,13 +1,12 @@
 // Ontgrendelde kluis in de browser. De user key leeft enkel in het geheugen van dit tabblad,
-// als niet-exporteerbare WebCrypto-sleutel; herladen, vergrendelen of 15 minuten niets doen
-// gooit hem weg.
+// als niet-exporteerbare WebCrypto-sleutel; herladen, vergrendelen of een tijd niets doen
+// (standaard 15 minuten, per browser te kiezen: vault/lockTimeout.ts) gooit hem weg.
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { api, setKeyGeneration } from "../api/client";
 import type { VaultStatus } from "../api/types";
 import { deriveLogin, openUserKey, openUserKeyWithPrf, type UserKey } from "../vault/crypto";
-
-export const AUTO_LOCK_MINUTES = 15;
+import { lockMinutes } from "../vault/lockTimeout";
 
 interface VaultKeyState {
   key: UserKey | null;
@@ -79,7 +78,7 @@ export function VaultKeyProvider({ children }: { children: ReactNode }) {
     const events = ["keydown", "pointerdown", "wheel"] as const;
     events.forEach((e) => window.addEventListener(e, touch, { passive: true }));
     const check = () => {
-      if (Date.now() - lastActivity.current > AUTO_LOCK_MINUTES * 60_000) forget();
+      if (Date.now() - lastActivity.current > lockMinutes() * 60_000) forget();
     };
     // Browsers vertragen timers in achtergrondtabs: bij terugkeren naar de tab meteen controleren.
     const onVisible = () => document.visibilityState === "visible" && check();

@@ -12,7 +12,8 @@ bewaart enkel versleutelde tekst: geen inhoud, geen bestandsnamen en geen mapnam
 
 Menu **Configs-kluis**. De eerste keer ontgrendel je met je master password, net als bij Notities
 (dezelfde sleutel: wie Notities al open heeft, ziet de configs meteen). Na 15 minuten zonder
-activiteit vergrendelt de kluis vanzelf; **Vergrendelen** onderaan links doet het meteen.
+activiteit vergrendelt de kluis vanzelf (per browser te kiezen op *Mijn kluis* > *Apps, apparaten en
+beveiliging* > *Vergrendelen na inactiviteit*); **Vergrendelen** onderaan links doet het meteen.
 
 ## Mappen en bestanden
 

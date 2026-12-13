@@ -772,6 +772,22 @@
       "waiting": "Waiting for your passkey…",
       "unsupported": "This browser does not support passkeys.",
       "noPrf": "This passkey cannot unlock your vault: it or your browser does not support the PRF extension. A YubiKey 5, Google Password Manager (Android), iCloud Keychain and Windows Hello (Windows 11) usually can. Your browser or password manager may still keep a VaultX passkey from this attempt; you can delete it there."
+    },
+    "lock": {
+      "title": "Lock after inactivity",
+      "intro": "How long the vault, Notes and the Configs vault stay unlocked in this browser without activity. Each browser keeps its own choice: pick a short time on a shared computer.",
+      "label": "Lock after",
+      "minutes": {
+        "one": "{count} minute",
+        "other": "{count} minutes"
+      },
+      "hours": {
+        "one": "{count} hour",
+        "other": "{count} hours"
+      },
+      "default": "{time} (default)",
+      "saved": "Saved for this browser.",
+      "note": "Reloading or closing the tab always locks the vault: the key only lives in this tab's memory."
     }
   }
 }
