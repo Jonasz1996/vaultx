@@ -190,6 +190,9 @@ Bovenaan *Mijn kluis* toont VaultX wat je moet weten, in plaats van een e-mail z
   type, naam en IP). Het allereerste apparaat van je kluis telt niet.
 - **Mislukte aanmeldingen**: vanaf 3 mislukte pogingen met je master password, met de IP-adressen.
 - **Noodtoegang**: je vertrouwde persoon vroeg toegang aan, bekeek je kluis of nam hem over.
+- **Passkey om te ontgrendelen gekoppeld** (plugin `kluis-passkey`): met naam en IP. Die passkey opent
+  je kluis zonder master password, dus de melding verschijnt ook als de plugin intussen uit staat. Is
+  hij al weer weg, dan zegt de melding dat.
 
 Meldingen van de laatste 30 dagen blijven staan tot je op **Gezien** klikt; daarna verschijnt enkel
 wat nieuw is. Alles komt uit de auditlog en de lijst met apparaten, er wordt niets extra bewaard
@@ -593,6 +596,9 @@ stuurt geen uitbreidingsresultaten mee, en de server gooit ze weg als een client
 - **Master password wijzigen**, de sleutel van de kluis vervangen, noodtoegang overnemen of de kluis
   leegmaken haalt alle passkeys om te ontgrendelen weg: koppel ze daarna opnieuw.
 - Een passkey weghalen kan altijd, zonder master password: dat sluit enkel een weg naar binnen.
+- Elke nieuwe passkey verschijnt bij de **Beveiligingsmeldingen** bovenaan *Mijn kluis* (met naam en IP)
+  en, als ntfy aan staat, als melding **Passkey om een kluis te ontgrendelen gekoppeld** (prioriteit 3,
+  zonder naam van de passkey of van wie). Was jij het niet: haal hem weg en wijzig je master password.
 - Enkel voor de webinterface van VaultX. De Bitwarden-apps kennen dit niet (`grant_type=webauthn` met
   een andere `client_id` dan `web` weigert VaultX).
 

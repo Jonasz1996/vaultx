@@ -98,6 +98,7 @@ Enkel eigen functionele zaken:
 | Aanmeldpogingen op de kluis geblokkeerd | 3 | melding | te veel mislukte aanmeldingen van Bitwarden-apps vanaf één adres | Auditlog (mislukt) |
 | Account vergrendeld / Kluis vergrendeld | 3 | melding | te veel foute wachtwoorden of codes na elkaar | Auditlog (mislukt) |
 | Nieuw toestel bij een kluis | 3 | melding | een app, extensie of CLI meldt zich voor het eerst aan (enkel het soort toestel) | Mijn kluis > Apps, apparaten en beveiliging |
+| Passkey om een kluis te ontgrendelen gekoppeld | 3 | melding | plugin *Kluis ontgrendelen met een passkey*: iemand koppelt een passkey die een kluis opent zonder master password (niet wie, niet de naam van de passkey) | Mijn kluis > Apps, apparaten en beveiliging |
 | Noodtoegang aangevraagd | 3 | melding | iemand vraagt noodtoegang; zonder weigeren krijgt die na de wachttijd toegang | Webkluis |
 | Noodtoegang gaat open / is open (+ Opgelost) | 3, dan 4 (5 bij overnemen) | probleem | plugin *Verloopoverzicht*: 1 dag voor de wachttijd om is en als ze om is; enkel voor de kluis van een instantiebeheerder | Webkluis |
 | Gelekt wachtwoord in je kluis (+ Opgelost) | 3 | probleem | plugin *Wachtwoordgezondheid*: de (dagelijkse) controle in de webkluis vindt een nieuw gelekt item; enkel aantallen, geen namen; enkel voor de kluis van een instantiebeheerder | Webkluis |

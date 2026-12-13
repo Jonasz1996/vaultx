@@ -37,6 +37,7 @@ from app.core.config import Settings
 from app.core.errors import InvalidOperationError, NotFoundError, PermissionDeniedError
 from app.models import WebAuthnCredential
 from app.repositories import VaultAccountRepository
+from app.services import ntfy
 from app.services.audit import AuditService
 from app.services.device_unlock import ENC_STRING_RE
 from app.services.lockout import count_failure
@@ -144,9 +145,22 @@ class PasskeyUnlockService:
             p.actor,
             target_type="vault",
             target_id=p.user.id,
-            details={"name": cred.name, "passkey": cred.backed_up},
+            details={"name": cred.name, "passkey": cred.backed_up, "passkey_id": str(cred.id)},
         )
         await self.db.commit()
+        # Backlog 265: ook bovenaan Mijn kluis (``VaultNotices``, met naam en adres). Via ntfy enkel
+        # wat er gebeurde: niet wie, niet de naam van de passkey (die kan "iPhone van ..." zijn).
+        ntfy.later(
+            self.settings,
+            f"passkey-ontgrendelen:{cred.id}",
+            "Passkey om een kluis te ontgrendelen gekoppeld",
+            "Iemand koppelde een passkey waarmee een kluis opengaat zonder master password. Was jij dit "
+            "niet? Verwijder hem bij Mijn kluis > Apps, apparaten en beveiliging en wijzig je master "
+            "password.",
+            priority=ntfy.WAARSCHUWING,
+            tags=("key",),
+            click="/vault/settings",
+        )
         return cred
 
     async def remove(self, p: Principal, passkey_id: UUID) -> None:

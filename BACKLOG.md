@@ -14,6 +14,33 @@ de standaardknop; lokaal inloggen kan altijd via "Inloggen zonder Authentik". Ge
 zonder bevestiging voor een onbekende Authentik-identiteit. En standalone: elke integratie is in
 VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 
+## Ronde 26 (13/12, zelf opgesteld na ronde 25: kluis, snelheid, Authentik en NPM, Systeemstatus, Links, docs)
+
+265. [x] (#412) **Kluis: melding bij een nieuwe passkey om te ontgrendelen** (beveiliging): een passkey die de kluis opent
+     zonder master password komt bij de beveiligingsmeldingen bovenaan *Mijn kluis* (naam, IP, en of hij intussen weer
+     weg is) en via ntfy als waarschuwing, zonder de naam van de passkey of van wie. Met tests dat een nieuwe sleutel
+     voor de kluis en noodtoegang overnemen de passkeys weghalen.
+266. [ ] **Kluis: vergrendeltijd zelf kiezen** (Bitwarden): per browser kiezen na hoeveel minuten zonder gebruik de
+     webkluis, *Notities* en de *Configs-kluis* weer vergrendelen (1, 5, 15, 30, 60 of 240 minuten; standaard 15, zoals
+     nu).
+267. [ ] **Snelheid: Mijn kluis kleiner** (snelheid): zelden gebruikte kaarten en vensters laden pas als je ze opent,
+     zodat *Mijn kluis* ruim onder zijn budget zit voor wat nog komt.
+268. [ ] **Authentik: pictogrammen van apps** (Authentik): een app die VaultX in Authentik aanmaakt, krijgt het pictogram
+     uit de catalogus; een knop zet het voor bestaande apps zonder pictogram. Een eigen pictogram in Authentik blijft
+     staan.
+269. [ ] **Toegang: bij deactiveren ook afmelden in Authentik** (Authentik): wie je in VaultX deactiveert, kan je meteen
+     ook overal afmelden in Authentik. Enkel als je het aanvinkt, en nooit voor de *authentik Default Admin*.
+270. [ ] **Systeemstatus: nieuwere versies van Authentik en NPM** (plugin `updates`): naast VaultX zelf ook welke versie
+     van Authentik en Nginx Proxy Manager draait en of er een nieuwere is.
+271. [ ] **Systeemstatus: controle voor passkeys en beveiligingssleutels** (`doctor`): klopt het domein (rp-id) met het
+     adres van VaultX, draait het over https, en wat met de extra adressen; met wat je doet als het niet klopt.
+272. [ ] **Links: RSS-feeds als OPML importeren en exporteren** (plugin `links-rss`): je feeds uit een andere lezer
+     meenemen, en ze terug exporteren.
+273. [ ] **Docs: passkeys in VaultX op één pagina** (docs): de soorten naast elkaar (inloggen bij VaultX, tweede stap van
+     de kluis, de kluis ontgrendelen, passkeys in je kluis voor andere sites), met wat elk kan en wat niet.
+274. [ ] **Kluisoverzicht voor beheerders: passkeys om te ontgrendelen** (beheer): per gebruiker hoeveel passkeys de
+     kluis openen zonder master password, naast tweestapsverificatie en beveiligingssleutels; nooit hun namen.
+
 ## Ronde 25 (13/12, zelf opgesteld na ronde 24: cluster, Links, kluis-import, Authentik en NPM, Notities)
 
 Tussendoor (bugfix, vraag van Jonas 13/12): [x] (#401) **Security-bundel 13/12** uit een lichte pentest op de VIP en

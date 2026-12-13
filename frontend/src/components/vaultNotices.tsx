@@ -1,11 +1,12 @@
-/** Backlog 44: beveiligingsmeldingen bovenaan Mijn kluis (nieuw apparaat, mislukte pogingen, noodtoegang). */
+/** Backlog 44, 265: beveiligingsmeldingen bovenaan Mijn kluis (nieuw apparaat, mislukte pogingen, noodtoegang,
+ * een passkey om te ontgrendelen). */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api/client";
 import { formatDate } from "../format";
 import { ErrorBox } from "./ui";
 
 export interface VaultNotice {
-  kind: "device" | "failed_logins" | "emergency";
+  kind: "device" | "failed_logins" | "emergency" | "passkey";
   level: "info" | "warn" | "bad";
   at: string;
   title: string;

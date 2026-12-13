@@ -294,4 +294,52 @@ async def test_remove_and_other_users(admin, make_client):
     removed = [a for a in await audit_rows() if a.action == "vault.passkey_unlock.remove"]
     assert removed[-1].details == {"name": "Telefoon"}
     adds = [a for a in await audit_rows() if a.action == "vault.passkey_unlock.add"]
-    assert adds[-1].details == {"name": "Telefoon", "passkey": False}
+    assert adds[-1].details == {"name": "Telefoon", "passkey": False, "passkey_id": added["id"]}
+
+
+async def test_key_rotation_and_emergency_takeover_remove_passkeys(admin, make_client):
+    """Een nieuwe sleutel voor de kluis of een overgenomen kluis: de ingepakte user keys passen niet
+    meer of horen bij iemand die de kluis niet meer heeft, dus de passkeys gaan weg."""
+    from tests.bw_crypto import unwrap_with, wrap_for, wrap_user_key
+    from tests.test_key_rotation import ROT, _private_key, _user_id, commit_body, reenc, stage_all
+    from tests.test_vault_emergency import BASE as EMERGENCY
+    from tests.test_vault_emergency import _grant
+    from tests.test_vault_orgs import _person
+
+    await _plugins(admin, kluis_passkey=True)
+    jonas, account, _, _ = await _person(make_client, "jonas", [])
+    await add_passkey(jonas, account, SoftKey(uv=True))
+    old, new = account.user_key, os.urandom(64)
+    rid = (await jonas.post_json(ROT, {"master_password_hash": account.password_hash})).json()["id"]
+    await stage_all(jonas, rid, old, new)
+    private_key = reenc(old, new, await _private_key(await _user_id(jonas)))
+    r = await jonas.post_json(f"{ROT}/{rid}/commit", commit_body(account, new, private_key))
+    assert r.status_code == 200, r.text
+    assert await unlock_rows() == []
+
+    account.user_key = new
+    await add_passkey(jonas, account, SoftKey(uv=True))
+    bob, bob_account, bob_payload, _ = await _person(make_client, "bob", [])
+    row_id, cand = await _grant(jonas, account, "bob@example.com", wait_days=1)
+    body = {
+        "grantee_id": cand["user_id"],
+        "wait_days": 1,
+        "key_encrypted": wrap_for(cand["public_key"], account.user_key),
+        "fingerprint": cand["fingerprint"],
+        "access_type": "takeover",
+    }
+    assert (await jonas.post_json(EMERGENCY, body)).status_code == 201
+    await bob.post_json(f"{EMERGENCY}/{row_id}/request", {})
+    await jonas.post_json(f"{EMERGENCY}/{row_id}/decision", {"approve": True})
+    params = (await bob.get(f"{EMERGENCY}/{row_id}/takeover")).json()
+    user_key = unwrap_with(bob_account, bob_payload["private_key"], params["key_encrypted"])
+    new_pw = "nieuw wachtwoord voor jonas"
+    mkey = master_key(new_pw, params["salt"], params["iterations"])
+    takeover = {
+        "master_password_hash": master_password_hash(mkey, new_pw),
+        "user_key": wrap_user_key(mkey, user_key),
+    }
+    assert len(await unlock_rows()) == 1
+    r = await bob.post_json(f"{EMERGENCY}/{row_id}/takeover", takeover)
+    assert r.status_code == 200, r.text
+    assert await unlock_rows() == []
