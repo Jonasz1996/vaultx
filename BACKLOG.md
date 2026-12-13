@@ -14,6 +14,41 @@ de standaardknop; lokaal inloggen kan altijd via "Inloggen zonder Authentik". Ge
 zonder bevestiging voor een onbekende Authentik-identiteit. En standalone: elke integratie is in
 VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 
+## Ronde 23 (13/12, zelf opgesteld na ronde 22: wat in de logs komt, afhankelijkheden, ClusterForge, Authentik, Obsidian, Linkwarden, Bitwarden)
+
+231. [ ] **Toegangslog: zoektermen en domeinen uit het adres** (privacy): de toegangslog schrijft ook `q` van *Links*
+     (waar je naar zocht) en `/icons/<domein>/icon.png` (welke sites in je kluis en je links staan). Die worden
+     `***`; de rest van de regel blijft. `docs/wat-ziet-de-server.md` zegt wat er nog in de log staat.
+232. [ ] **Databasefouten zonder waarden in de log** (privacy): bij een conflict zet PostgreSQL de waarde in `DETAIL`
+     (`Key (email)=(…) already exists`). VaultX logt de fout zonder die waarde (tabel en kolom blijven), met een
+     test per soort conflict.
+233. [x] (#367) **Afhankelijkheden bijwerken** (dependabot #360 tot #365): FastAPI 0.166, SQLAlchemy 2.1.10, psycopg 3.3.10,
+     pydantic-settings 2.16.4, pytest-asyncio 1.5; in de frontend marked 18.4.1 (de markdownbundel van de viewer
+     opnieuw bouwen), vite 8.4.2 en kleine updates.
+234. [ ] **Systeemstatus: klopt de venv met `requirements.txt`?** (ClusterForge): na een update met nieuwe versies
+     moet elke node `pip install` doen. Een controle `pakketten` in `doctor` vergelijkt de geïnstalleerde versies
+     met `backend/requirements.txt` en noemt wat niet klopt, met het commando. Nooit *FOUT*, hoogstens *Let op*.
+235. [ ] **CI: authentik-e2e start niet als poort 443 van de runner bezet is**: de NPM-container van die job neemt
+     80 en 443 van de runner; eens per zoveel runs is 443 bezet en faalt de job vóór de test. Andere poorten, zoals
+     npm-e2e, of wachten en melden wie de poort heeft.
+236. [ ] **Authentik: één bestand met alle rechten die VaultX nodig heeft**: de kaarten op *Toegang*, *SSO-migratie*
+     en *Systeemstatus* vragen elk hun leesrechten. Eén blueprint (`deploy/authentik/vaultx-rechten.yaml`) voor een
+     rol met precies die rechten, een tabel in `docs/toegang.md`, en een test dat elk recht dat de code noemt erin
+     staat.
+237. [ ] **Authentik: mislukte aanmeldingen per IP en gebruiker** (op *Toegang*): de reputatiescores van Authentik
+     (die dalen bij elke mislukte login), de laagste eerst, met *Score wissen*. Zo zie je wie op Authentik
+     probeert te raden. Zonder leesrecht zegt de kaart welk recht ontbreekt.
+238. [ ] **Webkluis: onveilige websites** (rapport onder *Gezondheid*), zoals *Unsecured websites* van Bitwarden:
+     logins met een adres op `http://`, met de vraag of `https://` kan. Alles in je browser.
+239. [ ] **Notities: kalender bij de dagnotitie** (plugin `dagnotitie`), zoals de plugin *Calendar* van Obsidian: een
+     maand met een stip op elke dag met een dagnotitie; een klik opent of maakt die dag, met dezelfde instellingen.
+240. [ ] **Links: markeringen in de leesbare kopie** (nieuwe plugin, standaard uit), zoals *highlights* in Linkwarden:
+     tekst selecteren en markeren, met een kleur en een notitie; een lijst per link en zoeken in de markeringen.
+241. [ ] **Toegang: inhoud bovenaan** (UX): de pagina heeft intussen een tiental kaarten. Een lijst met ankers
+     bovenaan, en elke kaart een eigen adres (`/toegang#sessies`).
+242. [ ] **Links: snelheid met 10.000 links** (test), zoals 208 voor de kluis: zoeken, filteren en de eerste pagina
+     binnen een vaste grens, met een vast aantal queries.
+
 ## Ronde 22 (9/12, zelf opgesteld na ronde 21: wat de server ziet, notities, Authentik, Linkwarden, Bitwarden)
 
 220. [x] (#349) **Toegangslog: codes en tokens uit het adres maskeren** (beveiliging): de toegangslog van uvicorn schrijft het
