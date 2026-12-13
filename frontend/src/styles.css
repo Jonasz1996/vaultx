@@ -443,6 +443,13 @@ li.task-cancelled { text-decoration: line-through; opacity: 0.6; }
 .attachment-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .attachment-detail { padding: 4px 8px 8px 16px; display: grid; gap: 4px; }
 .attachment-detail ul { margin: 0; padding-left: 16px; }
+/* Bijlagen > Opruimen… (notes/CleanupDialog.tsx) */
+.cleanup-list { list-style: none; margin: 8px 0; padding: 0; max-height: 50vh; overflow: auto; border: 1px solid var(--border); border-radius: 8px; }
+.cleanup-list li { padding: 6px 10px; border-bottom: 1px solid var(--border); }
+.cleanup-list li:last-child { border-bottom: 0; }
+.cleanup-list .check { font-weight: 400; min-width: 0; }
+.cleanup-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cleanup-foot { margin-top: 8px; gap: 10px; align-items: center; }
 .embed-missing { display: inline-block; color: var(--muted); font-size: 12.5px; border: 1px dashed var(--border); border-radius: 6px; padding: 2px 8px; }
 /* Excalidraw-tekeningen (plugin excalidraw): de eigen SVG heeft de achtergrond van de tekening. */
 .md .excalidraw img.note-img { display: block; border: 1px solid var(--border); }
@@ -835,6 +842,14 @@ details.callout summary { color: inherit; }
 .file-progress { width: 100%; height: 10px; accent-color: var(--primary); }
 .link-kind { margin-bottom: 12px; }
 .btn-icon.pinned { color: #eab308; }
+/* Backlog 258: leeslijst (plugin links-leeslijst): een bladwijzer en een vinkje, gevuld als ze aan staan. */
+.reading-icon svg { width: 18px; height: 18px; display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.btn-icon.reading-later { color: var(--primary); }
+.btn-icon.reading-later svg { fill: currentColor; }
+.btn-icon.reading-read { color: var(--good-fg); }
+.btn-icon.reading-read svg { stroke-width: 3; }
+.reading-status { align-items: center; gap: 10px; }
+.link-readable-end { height: 1px; }
 .color-swatch { all: unset; cursor: pointer; width: 20px; height: 20px; border-radius: 999px; border: 2px solid transparent; display: inline-flex; }
 .color-swatch svg { width: 100%; height: 100%; }
 .color-swatch.active { border-color: var(--text); }

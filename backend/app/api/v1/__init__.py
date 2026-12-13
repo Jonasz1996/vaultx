@@ -33,6 +33,7 @@ from app.api.v1 import (
     link_feeds,
     link_files,
     link_highlights,
+    link_reading,
     link_shares,
     links,
     me,
@@ -97,6 +98,7 @@ api_router.include_router(
 )
 api_router.include_router(link_duplicates.router, dependencies=[Depends(_plugins.require("links-dubbels"))])
 api_router.include_router(link_files.router, dependencies=[Depends(_plugins.require("links-bestanden"))])
+api_router.include_router(link_reading.router, dependencies=[Depends(_plugins.require("links-leeslijst"))])
 api_router.include_router(links.router, dependencies=[Depends(_plugins.require("links"))])
 api_router.include_router(users.router)
 api_router.include_router(organizations.router)
