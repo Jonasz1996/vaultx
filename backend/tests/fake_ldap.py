@@ -11,7 +11,7 @@ from ldap3 import MOCK_SYNC, Connection, Server
 
 
 class FakeLdap:
-    def __init__(self, base_dn: str = "dc=jbogaert,dc=be") -> None:
+    def __init__(self, base_dn: str = "dc=example,dc=com") -> None:
         self.base_dn = base_dn
         self.server = Server("fake-outpost")
         self.up = True

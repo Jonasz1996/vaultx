@@ -11,12 +11,12 @@ from tests.fake_authentik import FakeAuthentik
 from tests.fake_ldap import FakeLdap
 from tests.test_sso_migration import _breakglass, _manual_app, _vault
 
-BASE_DN = "dc=jbogaert,dc=be"
-BODY = {"base_dn": BASE_DN, "access": "organization", "ldap_url": "ldaps://192.168.115.162:636"}
+BASE_DN = "dc=example,dc=com"
+BODY = {"base_dn": BASE_DN, "access": "organization", "ldap_url": "ldaps://192.168.1.162:636"}
 
 
 def test_suggested_base_dn():
-    assert suggested_base_dn("https://authentik.jbogaert.be") == "dc=jbogaert,dc=be"
+    assert suggested_base_dn("https://authentik.example.com") == "dc=example,dc=com"
     assert suggested_base_dn("http://127.0.0.1:9000") == "dc=ldap,dc=goauthentik,dc=io"
     assert suggested_base_dn("https://auth.home.example.org") == "dc=home,dc=example,dc=org"
 
@@ -120,8 +120,8 @@ async def test_bind_test_button(admin, fake_authentik, fake_ldap):
     assert res["ok"] and res["users"] == 2 and res["groups"] == 1, res
     assert "jonas" in res["sample_users"]
     assert fake_ldap.calls[-1] == (
-        "ldaps://192.168.115.162:636",
-        "cn=vaultx-ldap-bind-thuis,ou=users,dc=jbogaert,dc=be",
+        "ldaps://192.168.1.162:636",
+        "cn=vaultx-ldap-bind-thuis,ou=users,dc=example,dc=com",
     )
 
     # Ook een gewone gebruiker laten binden, zoals OPNsense dat doet.
@@ -172,7 +172,7 @@ async def test_remove_cleans_up_authentik(admin, fake_authentik, fake_ldap):
 
 async def test_ldap_app_migrates_once_outpost_is_tested(admin, fake_authentik, fake_ldap):
     org, base, _ = await _setup(admin, fake_authentik, fake_ldap)
-    nas = await _manual_app(admin, org, "TrueNAS", "https://nas.jbogaert.be", "truenas")
+    nas = await _manual_app(admin, org, "TrueNAS", "https://nas.example.com", "truenas")
     account, h = await _vault(admin)
     await _breakglass(admin, nas, account, h)
 

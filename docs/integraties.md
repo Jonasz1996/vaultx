@@ -32,7 +32,7 @@ accountpagina.
   tabel opnieuw binnen 15 seconden (`VAULTX_INTEGRATION_REFRESH_SECONDS`).
 - **Auditlog**: `integration.updated` met welke instellingen wijzigden, nooit de waarden.
 - **Nooit eindeloos laden**: elke testknop (Authentik, ntfy, NPM, de LDAP-bind, de pushrelay) geeft na 10
-  seconden op met een duidelijke fout, bv. *Geen verbinding met https://authentik.jbogaert.be
+  seconden op met een duidelijke fout, bv. *Geen verbinding met https://authentik.example.com
   (time-out na 10 s)*. Krijg je die, dan bereikt de VaultX-node dat adres niet (DNS, firewall,
   NPM ervoor): test vanaf de node met `curl -sS -m 10 <url>/api/v3/root/config/`.
 - **Testen**: *Verbinding testen* (Authentik: token geldig, outposts leesbaar, versie; pushrelay:
@@ -48,7 +48,7 @@ accountpagina.
    rechten per functie staan daar in een tabel. Geen superuser-token.
 2. *Directory > Tokens and App passwords* > *Create* > intent **API**, user het serviceaccount.
    Kopieer de key.
-3. In VaultX: *Integraties* > *Authentik-API* > URL (bv. `https://authentik.jbogaert.be`) en het
+3. In VaultX: *Integraties* > *Authentik-API* > URL (bv. `https://authentik.example.com`) en het
    token > *Verbinding testen* > *Opslaan*.
 
 Inloggen met Authentik (OIDC: issuer, client ID en secret) staat hier los van en blijft in de

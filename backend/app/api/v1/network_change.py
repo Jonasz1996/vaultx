@@ -18,7 +18,7 @@ router = APIRouter(
 
 class NetworkIn(BaseModel):
     old: str = Field(min_length=7, max_length=43, description="Oud subnet, bv. 192.168.0.0/24")
-    new: str = Field(min_length=7, max_length=43, description="Nieuw subnet, bv. 192.168.10.0/24")
+    new: str = Field(min_length=7, max_length=43, description="Nieuw subnet, bv. 192.168.1.0/24")
 
 
 class NetworkItem(BaseModel):

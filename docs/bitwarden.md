@@ -536,7 +536,7 @@ sleutel* (de oude werkt meteen niet meer). Ook de Bitwarden-apps kunnen hem tone
 
 ```bash
 export BW_CLIENTID=user.…  BW_CLIENTSECRET=…
-bw config server https://vaultx.jbogaert.be
+bw config server https://vaultx.example.com
 bw login --apikey
 export BW_SESSION=$(bw unlock --passwordenv BW_PASSWORD --raw)
 ```
@@ -581,7 +581,7 @@ versleuteld voor het vertrekt.
 
 ```bash
 bw send -n "Wifi gasten" --maxAccessCount 3 --deleteInDays 2 --password zomer "wifi-geheim-2026"
-bw send receive 'https://vaultx.jbogaert.be/#/send/<id>/<sleutel>' --password zomer
+bw send receive 'https://vaultx.example.com/#/send/<id>/<sleutel>' --password zomer
 bw send -n "Offerte" --deleteInDays 7 -f offerte.pdf          # bestand delen
 bw send receive '<link>' --output ./offerte.pdf
 ```
@@ -830,11 +830,11 @@ herstelcode; er komt geen nieuwe als je er later iets bij zet.
   log in met de herstelcode.
 
 **Enkel op de domeinnaam.** Een sleutel hoort bij een domein: standaard de host van
-`VAULTX_PUBLIC_URL` (bv. `vaultx.jbogaert.be`), of `VAULTX_WEBAUTHN_RP_ID` als je die zet
-(bv. `jbogaert.be` voor alle subdomeinen; doe dat vóór je sleutels koppelt, anders werken
+`VAULTX_PUBLIC_URL` (bv. `vaultx.example.com`), of `VAULTX_WEBAUTHN_RP_ID` als je die zet
+(bv. `example.com` voor alle subdomeinen; doe dat vóór je sleutels koppelt, anders werken
 ze niet meer). Open je VaultX via het IP-adres van de CT, dan kan de browser de sleutel
 niet gebruiken; gebruik daar de code uit de app of de herstelcode. Zet de Bitwarden-apps
-daarom op `https://vaultx.jbogaert.be` als server-URL.
+daarom op `https://vaultx.example.com` als server-URL.
 
 Weghalen kan per sleutel, met je master password plus een bewijs dat je je tweede stap
 nog hebt: een gekoppelde sleutel, de code uit de app of de herstelcode. Haal je de

@@ -32,7 +32,7 @@ Terugzetten lukt enkel als de nieuwe VaultX **hetzelfde databaseschema** heeft a
    daarna op `main`.
 2. ClusterForge: cluster *vaultx* (opnieuw) aanmaken of herstellen met template *vaultx*, en bij
    **Versie van VaultX** die commit (niet `main`). Zie [clusterforge.md](clusterforge.md).
-3. Zelfde `VAULTX_PUBLIC_URL` (`https://vaultx.jbogaert.be`) en, als je hem nog hebt, dezelfde
+3. Zelfde `VAULTX_PUBLIC_URL` (`https://vaultx.example.com`) en, als je hem nog hebt, dezelfde
    `VAULTX_SECRET_KEY` (dan blijft de tweestapsverificatie van de kluizen werken, zie stap 5).
 4. Op een node: `python -m app.cli doctor` moet `OK database` en `OK migraties` geven.
 
@@ -65,9 +65,9 @@ Controle: `python -m app.cli media-verify` geeft dezelfde aantallen als live.
 - **Web vault**: *Mijn kluis* > ontgrendelen met je master password.
 - **Tweestapsverificatie van de kluis**: werkt enkel met dezelfde `VAULTX_SECRET_KEY`. Anders:
   `python -m app.cli reset-vault-2fa <e-mail>` en opnieuw instellen. Beveiligingssleutels
-  (WebAuthn) zijn mee teruggezet, maar werken enkel op `vaultx.jbogaert.be`.
+  (WebAuthn) zijn mee teruggezet, maar werken enkel op `vaultx.example.com`.
 - **Bitwarden-apps en -extensie**: aangemelde apparaten zitten niet in de snapshot. Overal
-  afmelden en opnieuw aanmelden (server `https://vaultx.jbogaert.be`, e-mail, master password).
+  afmelden en opnieuw aanmelden (server `https://vaultx.example.com`, e-mail, master password).
 - **VaultX Invuller**: opnieuw koppelen (apparaatgebonden ontgrendelen opnieuw instellen).
 - **Obsidian (VaultX Sync)**: in de plugin opnieuw ontgrendelen; je notities staan er al.
 - **Sends**: zitten niet in de snapshot; maak ze opnieuw als je ze nog nodig hebt.

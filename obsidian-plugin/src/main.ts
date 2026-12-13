@@ -361,7 +361,7 @@ class VaultXSettingTab extends PluginSettingTab {
     containerEl.empty();
     new Setting(containerEl)
       .setName("VaultX-server")
-      .setDesc("Bv. https://vaultx.jbogaert.be of https://192.168.115.160")
+      .setDesc("Bv. https://vaultx.example.com of https://192.168.1.160")
       .addText((t) =>
         t.setValue(s.server).onChange(async (v) => {
           s.server = v.trim();

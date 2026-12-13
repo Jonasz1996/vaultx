@@ -14,8 +14,8 @@ from tests.test_ldap_login import _ldap, _ready
 from tests.test_login_totp import _next_code
 from tests.test_password_login import PW, create, pw_login
 
-OUTSIDE = "https://vaultx.jbogaert.be"
-LAN = "https://192.168.115.160"
+OUTSIDE = "https://vaultx.example.com"
+LAN = "https://192.168.1.160"
 
 
 @pytest.fixture(autouse=True)

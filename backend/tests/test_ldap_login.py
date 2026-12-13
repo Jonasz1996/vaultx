@@ -121,12 +121,12 @@ async def test_outpost_down_and_disabled(admin, make_client, fake_authentik, fak
 async def test_ldap_from_settings_without_outpost_page(make_client, fake_ldap, monkeypatch):
     s = get_settings()
     monkeypatch.setattr(s, "ldap_url", "ldaps://ldap.lan:636")
-    monkeypatch.setattr(s, "ldap_base_dn", "dc=jbogaert,dc=be")
+    monkeypatch.setattr(s, "ldap_base_dn", "dc=example,dc=com")
     fake_ldap.add_user("jonas", "pw")
     c = await make_client()
     assert (await c.get("/auth/methods")).json()["ldap"] is True
     assert (await _ldap(c, "jonas", "pw")).status_code == 200
-    assert fake_ldap.calls[-1] == ("ldaps://ldap.lan:636", "cn=jonas,ou=users,dc=jbogaert,dc=be")
+    assert fake_ldap.calls[-1] == ("ldaps://ldap.lan:636", "cn=jonas,ou=users,dc=example,dc=com")
     # Zonder bind-account kan VaultX een e-mailadres niet opzoeken.
     r = await _ldap(c, "jonas@example.com", "pw")
     assert r.status_code == 401 and "gebruikersnaam" in r.json()["detail"]

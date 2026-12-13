@@ -165,7 +165,7 @@ async def test_route_passes_npm_upstream_and_catalog_port(app, admin, fake_npm):
         return None
 
     app.state.icon_fetcher = fetcher
-    fake_npm.hosts = [proxy_host(1, ["nas.lab.be"], forward_host="192.168.10.20", forward_port=443)]
+    fake_npm.hosts = [proxy_host(1, ["nas.lab.be"], forward_host="192.168.1.20", forward_port=443)]
     fake_npm.hosts[0]["forward_scheme"] = "https"
     org = (await admin.post_json("/api/v1/organizations", {"slug": "acme", "name": "Acme"})).json()
     body = {"name": "NPM", "base_url": "http://npm.lan:81", "identity": "admin@example.com"}
@@ -180,5 +180,5 @@ async def test_route_passes_npm_upstream_and_catalog_port(app, admin, fake_npm):
     assert r.status_code == 201, r.text
     await admin.get("/icons/nas.lab.be/icon.png")
     await admin.get("/icons/pve.lab.be/icon.png")
-    assert "https://192.168.10.20:443/" in seen["nas.lab.be"]
+    assert "https://192.168.1.20:443/" in seen["nas.lab.be"]
     assert seen["pve.lab.be"] == ("https://pve.lab.be:8006/",)

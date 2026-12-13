@@ -36,7 +36,13 @@ LOCK = 0x5658_5245_4C45_4153  # "VXRELEAS": één node tegelijk vergelijkt en sc
 """Sleutel voor ``pg_advisory_xact_lock``."""
 SHOWN = 10
 """Zoveel releases toont het overzicht hoogstens (de nieuwste)."""
-REPO = "https://github.com/Jonasz1996/vaultx"
+
+
+def repo_url() -> str:
+    """De repo op GitHub (VAULTX_UPDATES_REPO), voor de links naar PR's; niets vast in de code."""
+    from app.core.config import get_settings
+
+    return f"https://github.com/{get_settings().updates_repo}"
 
 
 @lru_cache(maxsize=1)
@@ -83,7 +89,7 @@ def kind(on_update: str) -> str:
     return preflight.update_kind(on_update)
 
 
-def item(pr: int, by_pr: dict[int, dict[str, Any]], repo: str = REPO) -> dict[str, Any]:
+def item(pr: int, by_pr: dict[int, dict[str, Any]], repo: str | None = None) -> dict[str, Any]:
     """Een PR zoals de webinterface hem toont (ook voor de plugin updates, backlog 184)."""
     row = by_pr.get(pr)
     if row is None:  # niet (meer) in de CHANGELOG.md van deze code
@@ -94,7 +100,7 @@ def item(pr: int, by_pr: dict[int, dict[str, Any]], repo: str = REPO) -> dict[st
         "migration": row["migration"],
         "on_update": row["on_update"],
         "kind": kind(row["on_update"]),
-        "url": f"{repo}/pull/{pr}",
+        "url": f"{repo or repo_url()}/pull/{pr}",
     }
 
 

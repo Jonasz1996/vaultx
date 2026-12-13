@@ -51,7 +51,7 @@ test("rpId: de host of een domein erboven, zoals de browser; geen IP, geen publi
   assert.ok(!P.rpIdAllowed("github.com", "evilgithub.com"));
   assert.ok(!P.rpIdAllowed("github.com", "github.com.evil.test"));
   assert.ok(!P.rpIdAllowed("com", "github.com"));
-  assert.ok(!P.rpIdAllowed("192.168.10.1", "192.168.10.1"));
+  assert.ok(!P.rpIdAllowed("192.168.1.1", "192.168.1.1"));
   assert.ok(!P.rpIdAllowed("example.com:8443", "example.com"));
   // CVE-2026-144661 (Bitwarden-extensie < 2026.2.0): een buur-host of een achtervoegsel zonder punt.
   assert.ok(!P.rpIdAllowed("login.example.com", "evil.example.com"));

@@ -77,7 +77,7 @@ async def config(settings: SettingsDep) -> dict[str, Any]:
     return {
         "version": COMPAT_SERVER_VERSION,
         "gitHash": "vaultx",
-        "server": {"name": "VaultX", "url": "https://github.com/Jonasz1996/vaultx"},
+        "server": {"name": "VaultX", "url": f"https://github.com/{settings.updates_repo}"},
         "environment": {
             "cloudRegion": None,
             "vault": base,

@@ -51,7 +51,7 @@ async def test_methods_tell_the_login_page_what_to_do(make_client, monkeypatch):
 
 
 async def test_methods_on_unknown_address_never_redirect(make_client):
-    c = await make_client("http://192.168.10.50")
+    c = await make_client("http://192.168.1.50")
     m = (await c.get("/auth/methods")).json()
     assert m["authentik"] is False and m["silent"] is False and m["auto_redirect"] is False
 

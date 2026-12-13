@@ -77,7 +77,7 @@ stilgevallen of draait op geen enkele node).
 
 ## Bekijken als VaultX plat ligt
 
-Open de viewer op media (bv. `https://media.jbogaert.be/vaultx/`), *Laatste snapshot van media
+Open de viewer op media (bv. `https://media.example.com/vaultx/`), *Laatste snapshot van media
 laden* (of een snapshotbestand kiezen), wachtzin, kies je account, master password. Je ziet je
 items (wachtwoord tonen/kopiëren, TOTP-code), notities, configs (tekst kopiëren of downloaden) en
 bijlagen (downloaden). Alles gebeurt in je browser; *Vergrendelen* wist de sleutels.

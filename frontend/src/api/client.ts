@@ -103,7 +103,7 @@ export function rememberLocal(): void {
   }
 }
 
-/** Een IP-adres in de adresbalk (bv. https://192.168.115.160), behalve loopback. De browser weet
+/** Een IP-adres in de adresbalk (bv. https://192.168.1.160), behalve loopback. De browser weet
  *  dit zeker, ook als een proxy ervoor de Host-header naar de domeinnaam herschrijft. */
 export function onIpAddress(host = window.location.hostname): boolean {
   if (host.startsWith("[")) return host !== "[::1]";

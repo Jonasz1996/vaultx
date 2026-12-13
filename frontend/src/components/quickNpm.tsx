@@ -99,7 +99,7 @@ export function QuickNpmSetup({ always = false, title }: { always?: boolean; tit
         }}
       >
         <label className="field">
-          <span>Beheer-URL van NPM (bv. http://192.168.10.5:81)</span>
+          <span>Beheer-URL van NPM (bv. http://192.168.1.5:81)</span>
           <input required value={url} onChange={(e) => setUrl(e.target.value)} />
         </label>
         <label className="field">

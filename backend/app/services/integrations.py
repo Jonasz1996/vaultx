@@ -67,7 +67,7 @@ FIELDS: tuple[FieldDef, ...] = (
         "authentik",
         "URL van Authentik",
         "url",
-        "Bv. https://authentik.jbogaert.be. Leeg = scheme en host van de OIDC-issuer.",
+        "Bv. https://authentik.example.com. Leeg = scheme en host van de OIDC-issuer.",
     ),
     FieldDef(
         "authentik_api_token",
@@ -98,9 +98,10 @@ FIELDS: tuple[FieldDef, ...] = (
         "ntfy",
         "Server",
         "url",
-        "Leeg = http://192.168.109.10 (de centrale ntfy van ClusterForge). Een volledige topic-URL "
+        "Bv. http://ntfy.lan of https://ntfy.example.com (ClusterForge zet NTFY_URL). Leeg = melden "
+        "staat uit. Een volledige topic-URL "
         "zoals https://ntfy.sh/mijn-geheim-topic kan ook (dan zonder topic hieronder).",
-        placeholder="http://192.168.109.10",
+        placeholder="https://ntfy.example.com",
     ),
     FieldDef(
         "ntfy_token",
@@ -185,7 +186,7 @@ FIELDS: tuple[FieldDef, ...] = (
         "media",
         "URL van media",
         "url",
-        "Bv. https://media.jbogaert.be. VaultX zet daar af en toe een versleutelde, alleen-lezen "
+        "Bv. https://media.example.com. VaultX zet daar af en toe een versleutelde, alleen-lezen "
         "snapshot van je kluizen en notities (docs/media-sync.md).",
     ),
     FieldDef("media_sync_token", "media", "Token van media", "secret", "Aangemaakt in media voor VaultX."),

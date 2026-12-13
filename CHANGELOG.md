@@ -13,7 +13,7 @@ te weten* en de rest onder *Te doen*.
 2. ClusterForge bouwt elke node opnieuw, zet de nginx-config en draait de migraties onder een lock.
 3. Controleer op één node (als root):
    `set -a; . /etc/vaultx/vaultx.env; set +a; cd /opt/vaultx/backend && /opt/vaultx/venv/bin/python -m app.cli doctor`
-   (vanaf #67), of `curl -fsS http://192.168.115.157/health/ready` (vanaf #79).
+   (vanaf #67), of `curl -fsS http://192.168.1.157/health/ready` (vanaf #79).
 
 Een migratie downgraden kan (`alembic downgrade <vorige>`), maar maak eerst een dump:
 de nachtelijke `pg_dump` in `/var/backups/vaultx` op 157 is dan van vóór de update.

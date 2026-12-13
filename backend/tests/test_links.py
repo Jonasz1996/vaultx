@@ -227,7 +227,7 @@ BOOKMARKS = """<!DOCTYPE NETSCAPE-Bookmark-file-1>
 <DL><p>
     <DT><H3 ADD_DATE="1700000000" PERSONAL_TOOLBAR_FOLDER="true">Favorietenbalk</H3>
     <DL><p>
-        <DT><A HREF="https://vaultx.jbogaert.be/" ADD_DATE="1700000001">VaultX</A>
+        <DT><A HREF="https://vaultx.example.com/" ADD_DATE="1700000001">VaultX</A>
         <DT><H3>Werk &amp; zo</H3>
         <DL><p>
             <DT><A HREF="https://github.com/" ADD_DATE="1700000002000000" TAGS="code,git">GitHub</A>

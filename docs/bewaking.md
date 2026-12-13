@@ -282,7 +282,7 @@ Een eigen fork: `VAULTX_UPDATES_REPO` (bv. `jij/vaultx`) en `VAULTX_UPDATES_BRAN
   waar is, anders `503`. Vraag het per node op het eigen IP, niet via de VIP:
 
 ```bash
-curl -fsS -H "Authorization: Bearer $VAULTX_DOCTOR_KEY" http://192.168.115.157/api/v1/health/details
+curl -fsS -H "Authorization: Bearer $VAULTX_DOCTOR_KEY" http://192.168.1.157/api/v1/health/details
 ```
 
 `curl -f` stopt dan met een fout zodra een node niet in orde is. Elke oproep praat met Authentik en
@@ -331,7 +331,7 @@ scrape_configs:
     authorization:
       credentials: vxk_...   # API-sleutel van een instantiebeheerder
     static_configs:
-      - targets: ["192.168.115.157", "192.168.115.158", "192.168.115.159"]
+      - targets: ["192.168.1.157", "192.168.1.158", "192.168.1.159"]
 ```
 
 Voorbeelden van alarmen: `vaultx_migrations_ok == 0` (een node draait nog oude code),

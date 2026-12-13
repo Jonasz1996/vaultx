@@ -10,18 +10,18 @@ from app.core.errors import InvalidOperationError
 from app.services.network_change import parse_networks, remap
 from tests.fake_npm import proxy_host
 
-OLD, NEW = "192.168.0.0/24", "192.168.10.0/24"
+OLD, NEW = "192.168.0.0/24", "192.168.1.0/24"
 
 
 def test_remap_keeps_host_bits():
     old, new = parse_networks(OLD, NEW)
-    assert remap("192.168.0.12", old, new) == "192.168.10.12"
+    assert remap("192.168.0.12", old, new) == "192.168.1.12"
     assert remap("192.168.1.12", old, new) is None
     assert remap("kuma", old, new) is None
     a, b = parse_networks("10.1.0.0/16", "10.2.0.0/16")
     assert remap("10.1.4.7", a, b) == "10.2.4.7" and isinstance(b, ipaddress.IPv4Network)
     with pytest.raises(InvalidOperationError):
-        parse_networks("192.168.0.0/24", "192.168.10.0/16")
+        parse_networks("192.168.0.0/24", "192.168.1.0/16")
     with pytest.raises(InvalidOperationError):
         parse_networks("192.168.0.0/24", "nope")
 
@@ -79,8 +79,8 @@ async def test_preview_then_apply(admin, fake_npm):
     moves = {(m["kind"], m["npm_id"]): m for m in scan["moves"]}
     assert set(moves) == {("proxy_host", 1), ("proxy_host", 3), ("stream", 7)}
     assert moves[("proxy_host", 1)]["changes"] == [
-        {"where": "doelhost", "from": "192.168.0.12", "to": "192.168.10.12"},
-        {"where": "location /api", "from": "192.168.0.13", "to": "192.168.10.13"},
+        {"where": "doelhost", "from": "192.168.0.12", "to": "192.168.1.12"},
+        {"where": "location /api", "from": "192.168.0.13", "to": "192.168.1.13"},
     ]
     hints = " ".join(h["message"] for h in scan["hints"])
     assert "192.168.0.21" in hints and "192.168.0.5" in hints
@@ -92,11 +92,11 @@ async def test_preview_then_apply(admin, fake_npm):
     r = await admin.post_json(f"{base}/apply", {"old": OLD, "new": NEW, "items": items})
     assert r.status_code == 200, r.text
     assert [x["status"] for x in r.json()] == ["applied"] * 3, r.json()
-    assert fake_npm.hosts[0]["forward_host"] == "192.168.10.12"
-    assert fake_npm.hosts[0]["locations"][0]["forward_host"] == "192.168.10.13"
-    assert fake_npm.hosts[2]["forward_host"] == "192.168.10.20"
+    assert fake_npm.hosts[0]["forward_host"] == "192.168.1.12"
+    assert fake_npm.hosts[0]["locations"][0]["forward_host"] == "192.168.1.13"
+    assert fake_npm.hosts[2]["forward_host"] == "192.168.1.20"
     assert fake_npm.hosts[2]["advanced_config"].count("192.168.0.21") == 1, "Advanced blijft ongemoeid"
-    assert fake_npm.objects["streams"][0]["forwarding_host"] == "192.168.10.30"
+    assert fake_npm.objects["streams"][0]["forwarding_host"] == "192.168.1.30"
 
     again = (await admin.post_json(f"{base}/preview", {"old": OLD, "new": NEW})).json()
     assert again["moves"] == []
@@ -118,5 +118,5 @@ async def test_stale_preview_is_refused(admin, fake_npm):
 
 async def test_bad_subnets(admin, fake_npm):
     base = await _setup(admin, fake_npm)
-    r = await admin.post_json(f"{base}/preview", {"old": OLD, "new": "192.168.10.0/16"})
+    r = await admin.post_json(f"{base}/preview", {"old": OLD, "new": "192.168.1.0/16"})
     assert r.status_code in (400, 422) and "even groot" in r.text

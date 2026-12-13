@@ -14,20 +14,20 @@ function login(id: string, uri: string, extra: Partial<ReturnType<typeof emptyIt
 describe("autofillOptions", () => {
   it("enkel persoonlijke login-items, passende eerst gemarkeerd", () => {
     const items = [
-      login("npm", "https://npm.jbogaert.be/login"),
-      login("ip", "https://192.168.10.5:81"),
-      login("gedeeld", "https://npm.jbogaert.be", { organizationId: "org" }),
-      login("weg", "https://npm.jbogaert.be", { deletedDate: "2026-12-01" }),
+      login("npm", "https://npm.example.com/login"),
+      login("ip", "https://192.168.1.5:81"),
+      login("gedeeld", "https://npm.example.com", { organizationId: "org" }),
+      login("weg", "https://npm.example.com", { deletedDate: "2026-12-01" }),
       { ...emptyItem(2), id: "notitie" },
     ];
-    const { personal, suggested } = autofillOptions(items, ["npm.jbogaert.be"].map(originKey));
+    const { personal, suggested } = autofillOptions(items, ["npm.example.com"].map(originKey));
     expect(personal.map((i) => i.id)).toEqual(["npm", "ip"]);
     expect([...suggested]).toEqual(["npm"]);
   });
 
   it("host met poort", () => {
-    const items = [login("pve", "https://pve.jbogaert.be:8006"), login("pve443", "https://pve.jbogaert.be")];
-    const { suggested } = autofillOptions(items, [originKey("pve.jbogaert.be:8006")]);
+    const items = [login("pve", "https://pve.example.com:8006"), login("pve443", "https://pve.example.com")];
+    const { suggested } = autofillOptions(items, [originKey("pve.example.com:8006")]);
     expect([...suggested]).toEqual(["pve"]);
   });
 });

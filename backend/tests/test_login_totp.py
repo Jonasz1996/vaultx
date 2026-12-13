@@ -33,7 +33,7 @@ async def test_login_totp_on_the_lan_ip(admin, make_client):
     assert recovery and (await c.get("/api/v1/me/security-keys")).json()["totp"] is True
 
     # Inloggen op het LAN-IP: na het wachtwoord een code, geen sleutelopties.
-    lan = await make_client("http://192.168.115.160")
+    lan = await make_client("http://192.168.1.160")
     step = (await pw_login(lan, "carol")).json()
     assert step["second_step"] == "security_key" and step["totp"] is True
     assert step["security_key_options"] is None
@@ -46,7 +46,7 @@ async def test_login_totp_on_the_lan_ip(admin, make_client):
     assert r.status_code == 200, r.text
     assert (await lan.get("/api/v1/me")).json()["username"] == "carol"
     # Dezelfde code nog eens: geweigerd.
-    again = await make_client("http://192.168.115.160")
+    again = await make_client("http://192.168.1.160")
     step = (await pw_login(again, "carol")).json()
     r = await again.post_json("/auth/password/second-step", {"ticket": step["ticket"], "code": ok["code"]})
     assert r.status_code == 401
@@ -101,7 +101,7 @@ async def test_recovery_code_and_cli_reset_clear_the_app(admin, make_client):
 
 async def test_authentik_button_on_the_lan_ip(make_client, monkeypatch):
     monkeypatch.setattr(get_settings(), "public_url", "https://vaultx.example.com")
-    lan = await make_client("http://192.168.115.160")
+    lan = await make_client("http://192.168.1.160")
     m = (await lan.get("/auth/methods")).json()
     assert m["authentik"] is False and m["authentik_url"] == "https://vaultx.example.com/login"
     assert m["auto_redirect"] is False and m["silent"] is False, "nooit vanzelf doorsturen"

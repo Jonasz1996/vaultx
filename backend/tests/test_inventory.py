@@ -25,7 +25,7 @@ BODY = {
             "group": "monitoring",
             "login": "app",
         },
-        {"id": "kuma", "name": "Uptime Kuma", "url": "http://192.168.10.20:3001", "login": "app"},
+        {"id": "kuma", "name": "Uptime Kuma", "url": "http://192.168.1.20:3001", "login": "app"},
         {"id": "homepage", "name": "Homepage", "url": "https://home.lan", "login": "none"},
     ]
 }

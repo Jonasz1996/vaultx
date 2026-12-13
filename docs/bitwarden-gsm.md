@@ -11,7 +11,7 @@ Wat je hieronder leest, geldt voor beide. Waar Android en iPhone verschillen, st
 - **Kluis geactiveerd**: kies eerst een master password op *Mijn kluis* in VaultX. Een kluis
   aanmaken vanuit de app ("Account aanmaken") kan niet: de kluis hoort bij je VaultX-account.
 - **De domeinnaam, niet het IP-adres**: gebruik als server-URL het https-adres achter Nginx Proxy
-  Manager, bv. `https://vaultx.jbogaert.be` (dat staat ook op *Mijn kluis* > *Verbinden met een
+  Manager, bv. `https://vaultx.example.com` (dat staat ook op *Mijn kluis* > *Verbinden met een
   Bitwarden-app*). Op het IP-adres heeft VaultX een zelfondertekend certificaat, dat je gsm niet
   zonder meer vertrouwt. Een beveiligingssleutel of passkey als tweede stap werkt daar ook niet
   (zie [bitwarden.md](bitwarden.md#yubikey-andere-fido2-sleutels-en-passkeys-webauthn)).
