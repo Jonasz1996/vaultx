@@ -945,6 +945,11 @@ textarea.mono { width: 100%; box-sizing: border-box; }
 /* Bulkacties in de webkluis (backlog 45) */
 .wv-bulk { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 10px; border-bottom: 1px solid var(--border); }
 .wv-bulk .error-box { width: 100%; margin: 0; }
+/* Meerdere hosts tegelijk beschermen (backlog 251) */
+.npm-bulk { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); margin-bottom: 8px; }
+th.pick, td.pick { width: 1%; padding-right: 0; }
+.fieldset-plain { border: 0; padding: 0; margin: 0; min-width: 0; }
+.npm-bulk-table td:first-child { overflow-wrap: anywhere; }
 
 /* Aan de slag (backlog 46) */
 .getting-started { margin-bottom: 14px; }

@@ -322,6 +322,70 @@
         "rollback_failed": "Handwerk nodig in Authentik: {message}",
         "refused": "Geweigerd: {message}"
       }
+    },
+    "bulk": {
+      "region": "Meerdere hosts beschermen",
+      "picked": {
+        "one": "{count} host aangevinkt",
+        "other": "{count} hosts aangevinkt"
+      },
+      "none": "Vink hosts aan om ze samen met Authentik te beschermen",
+      "protect": "Aangevinkte hosts beschermen",
+      "clear": "Vinkjes weghalen",
+      "pickAll": "Alle hosts aanvinken die VaultX kan beschermen",
+      "pick": "{domain} aanvinken",
+      "title": {
+        "one": "Beschermen met Authentik: {count} host",
+        "other": "Beschermen met Authentik: {count} hosts"
+      },
+      "access": "Wie mag de applicaties openen na de Authentik-aanmelding? (voor alle hosts)",
+      "manual": "VaultX maakt in Authentik niets aan: zorg zelf per host voor een proxy provider in forward-auth-modus op je outpost, of kies op de koppeling een outpost om VaultX dat te laten doen.",
+      "intro": "VaultX beschermt de hosts een voor een, met hetzelfde voorbeeld, dezelfde controle en hetzelfde terugzetten als bij één host. Mislukt er een, dan zet VaultX enkel die host terug en gaat het verder met de volgende.",
+      "host": "Host",
+      "preview": "Voorbeeld",
+      "result": "Uitkomst",
+      "verify": "Controleren en bij een fout terugzetten (per host)",
+      "noVerify": "Zonder controle zet VaultX een host enkel terug als nginx de config weigert. Of elke host daarna echt naar Authentik doorverwijst, kijk je zelf na.",
+      "closeNote": "Sluit je dit venster, dan maakt VaultX de host waarmee het bezig is af en slaat het de rest over.",
+      "previewing": {
+        "one": "Voorbeeld: {done} van {count} host bekeken…",
+        "other": "Voorbeeld: {done} van {count} hosts bekeken…"
+      },
+      "previewed": {
+        "one": "{ready} van {count} host klaar om te beschermen.",
+        "other": "{ready} van {count} hosts klaar om te beschermen."
+      },
+      "running": "Bezig met {domain} ({done} van {count})…",
+      "sum": {
+        "applied": {
+          "one": "{count} host beschermd",
+          "other": "{count} hosts beschermd"
+        },
+        "rolledBack": "{count} teruggezet (de controle faalde)",
+        "manual": "{count} met handwerk nodig (zie de uitkomst)",
+        "refused": "{count} geweigerd (niets gewijzigd)",
+        "failed": "{count} met een fout (kijk het journaal na)",
+        "skipped": "{count} overgeslagen",
+        "none": "Niets gedaan."
+      },
+      "apply": {
+        "=0": "Niets om te beschermen",
+        "one": "{count} host beschermen",
+        "other": "{count} hosts beschermen"
+      },
+      "stop": "Stoppen na deze host",
+      "stopping": "Stopt na deze host…",
+      "waiting": "wacht…",
+      "skipped": "overgeslagen",
+      "details": "Details",
+      "applying": "bezig…",
+      "planning": "voorbeeld maken…",
+      "failed": "fout",
+      "noPreview": "geen voorbeeld",
+      "ready": "klaar om te beschermen",
+      "blocked": "kan niet",
+      "noProbe": "zonder controle: enkel wildcard-domeinen",
+      "steps": "Stappen en config"
     }
   },
   "notes": {
