@@ -446,6 +446,37 @@
       "blocked": "kan niet",
       "noProbe": "zonder controle: enkel wildcard-domeinen",
       "steps": "Stappen en config"
+    },
+    "maintenance": {
+      "dialogTitle": "Onderhoudspagina: {host}",
+      "action": "Onderhoud…",
+      "badge": "onderhoud",
+      "badgeHint": "Bezoekers zien de onderhoudspagina (503 met Retry-After) in plaats van de app",
+      "intro": "Bezoekers krijgen een eenvoudige pagina met je titel en tekst in plaats van de app: status 503 met Retry-After, zodat zoekmachines en apps het later opnieuw proberen en niets vergeten. De pagina staat vóór Authentik. Let's Encrypt kan het certificaat blijven vernieuwen.",
+      "activeNow": "Deze host toont nu de onderhoudspagina. Pas de tekst aan of beëindig het onderhoud.",
+      "title": "Titel",
+      "text": "Tekst",
+      "defaultTitle": "Onderhoud bezig",
+      "defaultText": "We werken aan deze applicatie. Probeer het later opnieuw.",
+      "duration": {
+        "label": "Verwachte duur (Retry-After)",
+        "hint": "Browsers, apps en zoekmachines proberen het na deze tijd opnieuw. De pagina blijft staan tot je het onderhoud beëindigt.",
+        "m15": "15 minuten",
+        "h1": "1 uur",
+        "h4": "4 uur",
+        "d1": "1 dag"
+      },
+      "lan": "Mijn eigen LAN mag wel door naar de applicatie",
+      "lanHint": "Netwerken uit VAULTX_LAN_NETWORKS: {networks}. VaultX staat zelf op je LAN en kan de pagina dus niet van buitenaf controleren: kijk ze na met je gsm zonder wifi.",
+      "lanImpossible": "Geen enkel netwerk uit VAULTX_LAN_NETWORKS kan nginx hier herkennen.",
+      "preview": "Voorbeeld",
+      "previewUpdate": "Voorbeeld van de wijziging",
+      "end": "Onderhoud beëindigen…",
+      "expect": "Na de wijziging controleert VaultX dat een bezoeker {expect} krijgt; anders zet het terug.",
+      "apply": "Toepassen",
+      "applyEnd": "Onderhoud beëindigen",
+      "checked": "Controle achteraf: {result}",
+      "self": "Dit is VaultX zelf. Met een onderhoudspagina ervoor werken de Bitwarden-extensie, de apps en de webkluis niet meer, en kan je ze hier ook niet meer weghalen. Onderhoud aan VaultX doe je via ClusterForge of op de nodes."
     }
   },
   "notes": {

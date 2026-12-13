@@ -39,7 +39,7 @@ het klembord zet (elke plak in een pagina zet het volgende klaar; daarna, of na 
      aanvinken en *Verwijderen*. Alles in de browser; de server ziet geen namen.
 258. [x] (#404) **Links: leeslijst** (zoals Pocket en Wallabag): een link op *Later lezen* zetten, een weergave *Leeslijst*
      met wat je nog niet las, en *Gelezen* (ook vanzelf als je de leesbare kopie tot het einde leest). Nieuwe plugin.
-259. [ ] **NPM: onderhoudspagina voor een host**: *Onderhoud* zet een host tijdelijk op een eenvoudige pagina (503 met
+259. [x] (#405) **NPM: onderhoudspagina voor een host**: *Onderhoud* zet een host tijdelijk op een eenvoudige pagina (503 met
      *Retry-After*) met je eigen tekst, via een beheerd blok met voorbeeld en terugzetten zoals de rest van *NPM beheren*;
      optioneel mag je eigen LAN er wel door.
 260. [ ] **Links: collecties delen met gebruikers en teams** (Linkwarden): per collectie leden met *Bekijken* of *Bewerken*;

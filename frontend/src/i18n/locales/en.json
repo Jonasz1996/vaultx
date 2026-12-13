@@ -446,6 +446,37 @@
       "blocked": "cannot",
       "noProbe": "no check: wildcard domains only",
       "steps": "Steps and config"
+    },
+    "maintenance": {
+      "dialogTitle": "Maintenance page: {host}",
+      "action": "Maintenance…",
+      "badge": "maintenance",
+      "badgeHint": "Visitors see the maintenance page (503 with Retry-After) instead of the app",
+      "intro": "Visitors get a simple page with your title and text instead of the app: status 503 with Retry-After, so search engines and apps try again later and forget nothing. The page sits in front of Authentik. Let's Encrypt can keep renewing the certificate.",
+      "activeNow": "This host shows the maintenance page now. Change the text or end the maintenance.",
+      "title": "Title",
+      "text": "Text",
+      "defaultTitle": "Maintenance in progress",
+      "defaultText": "We are working on this application. Please try again later.",
+      "duration": {
+        "label": "Expected duration (Retry-After)",
+        "hint": "Browsers, apps and search engines try again after this time. The page stays until you end the maintenance.",
+        "m15": "15 minutes",
+        "h1": "1 hour",
+        "h4": "4 hours",
+        "d1": "1 day"
+      },
+      "lan": "My own LAN may still reach the application",
+      "lanHint": "Networks from VAULTX_LAN_NETWORKS: {networks}. VaultX itself is on your LAN, so it cannot check the page from outside: look with your phone off Wi-Fi.",
+      "lanImpossible": "None of the networks in VAULTX_LAN_NETWORKS can be recognised by nginx here.",
+      "preview": "Preview",
+      "previewUpdate": "Preview update",
+      "end": "End maintenance…",
+      "expect": "After the change, VaultX checks that a visitor gets {expect}; otherwise it rolls back.",
+      "apply": "Apply",
+      "applyEnd": "End maintenance",
+      "checked": "Check afterwards: {result}",
+      "self": "This is VaultX itself. With a maintenance page in front of it, the Bitwarden extension, the apps and the web vault stop working, and you could no longer remove the page from here. Do maintenance on VaultX through ClusterForge or on the nodes."
     }
   },
   "notes": {

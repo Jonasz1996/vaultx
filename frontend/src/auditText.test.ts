@@ -85,6 +85,15 @@ describe("describeAudit", () => {
     );
   });
 
+  it("describes the maintenance page (backlog 259)", () => {
+    expect(
+      describeAudit(entry("npm_host.maintenance", { domain: "wiki.example.com", enabled: true, lan: true, status: "applied" })),
+    ).toBe("Onderhoudspagina zetten op een NPM-host: wiki.example.com, je LAN mag erdoor");
+    expect(
+      describeAudit(entry("npm_host.maintenance", { domain: "wiki.example.com", enabled: false, status: "rolled_back" })),
+    ).toBe("Onderhoudspagina weghalen van een NPM-host: wiki.example.com, mislukt, alles teruggezet");
+  });
+
   it("toont plugins, integraties en tweede stappen leesbaar", () => {
     expect(describeAudit(entry("plugin.updated", { ntfy: true, passkeys: false, sends: null }))).toBe(
       "Plugins wijzigen: ntfy aan, passkeys uit, sends standaard",

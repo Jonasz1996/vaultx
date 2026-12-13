@@ -12,7 +12,8 @@ host met een app op, via NPM, zoals een bezoeker zonder sessie (dezelfde control
 | Oordeel | Wanneer | Op het dashboard |
 |---|---|---|
 | niet bereikbaar | time-out of verbinding geweigerd | na 2 controles op rij |
-| 5xx | nginx bereikt de app of de Authentik-outpost niet | na 2 controles op rij |
+| onderhoud | 503 met Retry-After: een onderhoudspagina (*Onderhoud…* in NPM beheren, of van de app zelf) | niets |
+| 5xx | een andere 5xx: nginx bereikt de app of de Authentik-outpost niet | na 2 controles op rij |
 | bescherming werkt niet | VaultX zette Authentik voor de host, maar een bezoeker zonder sessie wordt niet naar Authentik gestuurd | meteen |
 | in orde | al de rest | niets |
 
