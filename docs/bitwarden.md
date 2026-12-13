@@ -316,6 +316,27 @@ Plugin `kluis-export` (standaard aan). Onderaan links in de webkluis:
   geen item horen, komen samen in de notitie *Bijlagen zonder item (import `<datum>`)*. Een export
   die enkel met het eigen account opengaat (*account beperkt* in Bitwarden) importeer je met een
   Bitwarden-app.
+- **Importeren…** leest ook een **CSV** met wachtwoorden (backlog 256), zoals Bitwarden. VaultX herkent
+  het programma aan de kolommen:
+
+  | Uit | Waar je de CSV maakt | Wat meekomt |
+  |-----|----------------------|-------------|
+  | Edge, Chrome (en andere Chromium-browsers) | Edge: menu ... > *Wachtwoorden* > ... > *Wachtwoorden exporteren* (niet op een gsm); Chrome: Google Wachtwoordmanager > Instellingen > *Wachtwoorden exporteren* | naam, adres, gebruikersnaam, wachtwoord, notitie; `android://`-adressen worden `androidapp://` |
+  | Firefox | `about:logins` > ... > *Wachtwoorden exporteren* | adres (de naam wordt de host), gebruikersnaam, wachtwoord |
+  | Safari, Wachtwoorden (Apple) | Bestand > *Wachtwoorden exporteren* | naam, adres, gebruikersnaam, wachtwoord, notitie, verificatiecode |
+  | Bitwarden (CSV) | *Exporteren* > `.csv` | map, favoriet, logins en notities, eigen velden, meerdere adressen, verificatiecode |
+  | KeePassXC, KeePass 1 | Database > *Exporteren* > CSV | groep als map (zonder `Root/`), verificatiecode (KeePassXC) |
+  | 1Password | *Exporteren* > CSV | favoriet, gearchiveerd, verificatiecode, notitie |
+  | LastPass | *Geavanceerd* > *Exporteren* | groep als map, favoriet, beveiligde notities als notitie |
+  | Proton Pass | Instellingen > *Exporteren* > CSV | kluis als map, logins en notities (geen aliassen of kaarten) |
+
+  Een CSV van een browser heeft geen mappen: standaard komt alles in een eigen map (bv. *Uit Edge of
+  Chrome*), om na te kijken. Wat al in je kluis staat (zelfde site, gebruikersnaam en wachtwoord) of
+  twee keer in het bestand, slaat VaultX standaard over; het venster zegt hoeveel. Een CSV in UTF-8
+  (zoals de browsers hem maken) of uit Excel (Windows-1252, puntkomma) gaat allebei. **Verwijder de
+  CSV na de import**: alle wachtwoorden staan er leesbaar in. Haal ze daarna ook uit je browser weg en
+  zet het opslaan van wachtwoorden daar uit, zodat [VaultX Invuller](invuller.md) of de
+  Bitwarden-extensie invult.
 
 Alles gebeurt in de browser; de server ziet niets onversleuteld. In de auditlog staat
 `vault.export` met het formaat, de aantallen en of het versleuteld was; een import zet er
