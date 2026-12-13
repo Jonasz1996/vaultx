@@ -176,10 +176,11 @@ zekerheid nog eens uit. Meldingen blijven 72 uur in de cache van ntfy. Zie
 
 - VaultX schrijft naar het journaal van de node (`journalctl -u cf-vaultx`, op een Debian-container
   `-u vaultx`). Per verzoek een regel met IP-adres, methode, pad met query en status. De inhoud van
-  een verzoek staat er niet in: geen wachtwoorden, kluisinhoud of e-mailadres bij het aanmelden. Wel:
-  wat je typt in een zoekveld dat de server doorzoekt (Links, gebruikers, catalogus), de domeinen van
-  pictogrammen en ids. Codes en tokens in een adres worden `***` (`access_token`, `code`, `token` en
-  `state`, zoals bij inloggen met apparaat of terug van Authentik; vanaf #349).
+  een verzoek staat er niet in: geen wachtwoorden, kluisinhoud of e-mailadres bij het aanmelden. Wel
+  ids (van items, links, notities) en welke pagina's en functies je gebruikt. Codes en tokens in een
+  adres worden `***` (`access_token`, `code`, `token`, `state` en `ssoToken`, zoals bij inloggen met
+  apparaat of terug van Authentik; vanaf #349), net als wat je zoekt (`q`, `tag` en `search`: Links,
+  gebruikers, catalogus, herstellink) en het domein in `/icons/<domein>/icon.png` (vanaf backlog 231).
 - Fouten en waarschuwingen staan erbij met de request-ID (`X-Request-ID`). VaultX logt daarin ids,
   aantallen en hosts, geen e-mailadressen, wachtwoorden of tokens. Bij een databasefout laat het de
   waarden van de query weg (vanaf #348); de foutmelding van PostgreSQL zelf kan bij een conflict nog
