@@ -252,6 +252,41 @@ Welke afbeelding:
 De afbeeldingen laden pas als de kaart in beeld komt. In de auditlog staat bij `links.archive.save` enkel
 of er een afbeelding bij kwam, niet haar adres.
 
+## Bestanden bewaren (plugin `links-bestanden`)
+
+Een pdf of afbeelding die je wil bijhouden, zoals een factuur, handleiding of foto van een
+typeplaatje, bewaar je als **link zonder adres**, zoals de opgeladen bestanden in Linkwarden. De plugin
+staat **standaard aan** (alles blijft in VaultX); uit zetten kan onder *Instellingen > Plugins* >
+*Bestanden bewaren in Links*.
+
+- **Link toevoegen** > **Bestand**: kies het bestand, met een titel (leeg = de bestandsnaam zonder
+  extensie), beschrijving, collectie, tags en vastpinnen zoals bij een gewone link. Of **sleep** een
+  bestand op Links: dan opent dat venster met het bestand al gekozen.
+- Een **pdf** of een afbeelding in **PNG, JPEG, WebP of GIF**, tot **100 MB**. VaultX kijkt naar de
+  inhoud (de eerste bytes), niet naar de naam of naar wat de browser zegt; iets anders weigert het.
+- In de lijst staat het met 📄 of 🖼️ en de soort en grootte (*PDF · 1.6 MB*) in plaats van een host.
+  De **titel opent het bestand** in een nieuw tabblad (de pdf-viewer of de afbeelding van je browser);
+  **Downloaden** geeft het met de titel als bestandsnaam. Als kaart (plugin `links-kaarten`) is een
+  afbeelding haar eigen voorbeeld; een pdf krijgt een pictogram.
+- **Bewerken** werkt zoals bij een gewone link; het adres is optioneel. Vul je er toch een in, dan
+  wordt het een gewone link en blijft het bestand erbij.
+- **Zoeken** vindt een bestand op titel, beschrijving en tags (niet op de tekst in de pdf). Ctrl+O
+  opent het bestand.
+
+Hoe het opladen gaat: de browser stuurt het bestand in stukjes van **768 KB** (een stuk dat door de
+verbinding mislukt, probeert hij nog twee keer), en daarna zet één verzoek de stukken in PostgreSQL
+samen. Zo volstaat de standaardlimiet van nginx (`client_max_body_size 1m`): er is **geen extra
+nginx-regel** nodig, ook niet in het nginx-template van ClusterForge. Een afgebroken upload
+(*Afbreken*, het venster sluiten, een fout) haalt zijn stukken weg; wat toch blijft liggen, ruimt VaultX
+na een halve dag op. Eén gebruiker kan tegelijk hoogstens 200 MB aan stukken hebben liggen.
+
+Het bestand is een archief van de link: een pdf als `pdf`, een afbeelding als `screenshot`. Het staat
+dus in PostgreSQL en in de nachtelijke back-up, maar niet in **Exporteren** (net als de andere
+archieven): daar staat de link met een leeg adres, en een import slaat hem over met een melding. Een
+gedeelde collectie (plugin `links-delen`) toont geen bestanden, Dubbels en *Kapotte links* slaan ze
+over. In de auditlog staat bij `links.link.create` enkel `bestand` (`pdf` of `afbeelding`) en de
+grootte, nooit de naam: die kan veel zeggen.
+
 ## Dubbele links opruimen (plugin `links-dubbels`)
 
 Na een paar imports (Linkwarden, de bladwijzers van twee browsers) staat dezelfde pagina vaak meer dan
@@ -297,9 +332,10 @@ eerst de JSON-export importeren en later nog eens de database met de bestanden.
 In Linkwarden: Instellingen > Data > Export Data. In VaultX: Links > Importeren >
 Linkwarden-export. Collecties met hun nesting, links, tags, vastgepinde links en de
 originele datums komen mee. Gearchiveerde bestanden en markeringen zitten niet in die
-export; daarvoor is de database-import hieronder. Opgeladen bestanden zonder URL
-(pdf/afbeelding als link) worden overgeslagen en gemeld. Een VaultX-export importeer je
-op dezelfde plek, met de markeringen erbij.
+export; daarvoor is de database-import hieronder. Opgeladen bestanden (een pdf of
+afbeelding als link, zonder URL) zitten er ook niet in: de import slaat ze over en meldt
+ze; de database-import neemt ze mee. Een VaultX-export importeer je op dezelfde plek, met
+de markeringen erbij.
 
 ### Bladwijzers van je browser
 
@@ -312,7 +348,11 @@ beschrijvingen komen mee.
 
 Als Linkwarden niet meer draait maar de PostgreSQL-database er nog is. VaultX leest
 enkel (read-only verbinding) en neemt collecties met nesting, links, tags, vastgepinde
-links, datums en de opgeslagen paginatekst mee. Met `--files` ook de archieven.
+links, datums en de opgeslagen paginatekst mee. Met `--files` ook de archieven en de
+**opgeladen bestanden** (pdf's en afbeeldingen zonder URL): die worden een bestand in Links als de
+plugin *Bestanden bewaren in Links* aan staat (anders meldt de import hoeveel er overgeslagen zijn).
+Opnieuw importeren maakt ze niet dubbel: een bestand met dezelfde titel en datum in dezelfde
+collectie staat er al.
 
 Ook je **markeringen** (highlights) komen mee, met hun notitie: enkel die van de gekozen
 Linkwarden-gebruiker, en alleen als de plugin *Markeringen in Links* aan staat (anders meldt
@@ -369,7 +409,7 @@ Zie `vaultx/fase-10/linkwarden-vergelijking.md` in het project:
 2. VaultX archiveert verder zelf: de leesbare kopie is er (plugin `links-archief`);
    screenshot, pdf en volledige pagina vragen een headless Chromium. Zoeken in de tekst met het
    stukje tekst rond de treffer is er ook, en kaarten met de afbeelding van de pagina (plugin
-   `links-kaarten`). Nog niet: bestanden opladen als link.
+   `links-kaarten`), en bestanden bewaren als link (plugin `links-bestanden`).
 3. Delen met andere VaultX-gebruikers en teams. Een publieke alleen-lezen pagina via een geheime
    link is er (plugin `links-delen`).
 4. Markeringen in de leesbare versie zijn er (plugin `links-markeringen`), ook in *Exporteren*,
@@ -397,13 +437,18 @@ Alles onder `/api/v1/links` (sessie of Authentik-token, zoals de rest van de API
 `PATCH/DELETE /tags/{id}`, `GET /` (zoeken: `q`, `collection_id`, `unsorted`, `tag`,
 `pinned`, `sort`, `limit`, `offset`; bij `q` geeft elke link die in de tekst gevonden werd `snippet`:
 stukken `{text, hit}`, gewone tekst), `POST /`, `GET/PATCH/DELETE /{id}`,
-`GET /{id}/archives/{screenshot|pdf|readable|page|preview}`, `POST /import`,
-`GET /export`, `GET /quick` (al je links compact voor de snelkiezer: titel, adres, tags,
-collectie, vastgepind), `POST /bulk` (`ids` tot 1000, `action` = `move`, `tag`, `untag`, `pin`,
+`GET /{id}/archives/{screenshot|pdf|readable|page|preview}` (`download=true`: als bestand), `POST
+/import`, `GET /export`, `GET /quick` (al je links compact voor de snelkiezer: titel, adres, tags,
+collectie, vastgepind, en `file` = `pdf` of `screenshot` voor een bestand), `POST /bulk` (`ids` tot 1000, `action` = `move`, `tag`, `untag`, `pin`,
 `unpin` of `delete`, met `collection_id` of `tags`; geeft `changed`), met de plugin `links-dubbels`:
 `GET /duplicates` (groepen met `key`, `keep` = het voorstel en `links`; hoogstens 200, met
 `total_groups`, `total_links` en `truncated`), `POST /duplicates/merge` (`keep` en `remove`, tot 100
-links; anders dan hetzelfde adres = 422) en `POST /duplicates/merge-all` (geeft `remaining`), met de plugin `links-rss`: `GET/POST /feeds`, `PATCH/DELETE /feeds/{id}`
+links; anders dan hetzelfde adres = 422) en `POST /duplicates/merge-all` (geeft `remaining`), met de
+plugin `links-bestanden`: `PUT /bestanden/{upload_id}/{n}` (stuk `n` vanaf 0, hoogstens 768 KB, als
+`application/octet-stream`; `upload_id` = een UUID die je zelf kiest; opnieuw sturen vervangt het
+stuk), `POST /bestanden/{upload_id}` (`parts`, `size`, `file_name`, `name`, `description`,
+`collection_id`, `tags`, `pinned`; geeft de nieuwe link met een leeg adres, 413 te groot, 422 niet
+volledig of geen pdf of afbeelding) en `DELETE /bestanden/{upload_id}` (afbreken), met de plugin `links-rss`: `GET/POST /feeds`, `PATCH/DELETE /feeds/{id}`
 en `POST /feeds/{id}/refresh`, en met de plugin `links-archief`: `POST /archief/{id}` (leesbare kopie
 bewaren of vernieuwen), `DELETE /archief/{id}`, `GET/PUT /archief/instellingen` (`auto`: `uit`,
 `zelf` of `alles`) en `POST /archief/opnieuw`. Een link heeft dan ook `archive_status` (`wachtrij` of

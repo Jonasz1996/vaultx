@@ -918,6 +918,100 @@ def main() -> None:
             r = page.request.put(f"{ui}/api/v1/plugins", headers=csrf, data={"changes": {"links-kaarten": None}})
             assert r.ok, r.text()
 
+            step("Bestanden (backlog 253, plugin links-bestanden): een pdf in stukken opladen, een afbeelding slepen")
+            page.reload()
+            expect(page.get_by_role("heading", name="Alle links")).to_be_visible()
+            layout = page.get_by_role("group", name="Weergave")
+            layout.get_by_role("button", name="Lijst").click()  # de vorige stap liet Kaarten staan
+            uploads: list[str] = []
+            page.on(
+                "request",
+                lambda r: uploads.append(f"{r.method} {r.url}") if "/links/bestanden/" in r.url else None,
+            )
+            page.get_by_role("button", name="Link toevoegen").click()
+            dialog = page.get_by_role("dialog", name="Link toevoegen")
+            kind = dialog.get_by_role("group", name="Wat wil je bewaren?")
+            expect(kind.get_by_role("button", name="Adres")).to_have_attribute("aria-pressed", "true")
+            kind.get_by_role("button", name="Bestand").click()
+            expect(kind.get_by_role("button", name="Bestand")).to_have_attribute("aria-pressed", "true")
+            pdf = b"%PDF-1.7\n" + os.urandom(1_700_000) + b"\n%%EOF\n"  # drie stukken van hoogstens 768 KB
+            dialog.get_by_label("Bestand (pdf of afbeelding, tot 100 MB)").set_input_files(
+                files=[{"name": "Factuur 2025.pdf", "mimeType": "application/pdf", "buffer": pdf}]
+            )
+            expect(dialog.get_by_label("Titel")).to_have_value("Factuur 2025")
+            dialog.get_by_label("Tags (komma's ertussen)").fill("papieren")
+            a11y_check(page, "Link toevoegen > Bestand")
+            shot(page, "18-bestand-opladen", dialog)
+            dialog.get_by_role("button", name="Opladen").click()
+            expect(dialog).to_have_count(0)
+            puts = [u for u in uploads if u.startswith("PUT ")]
+            assert [u.rsplit("/", 1)[1] for u in puts] == ["0", "1", "2"], uploads
+            factuur = page.locator(".link-row", has_text="Factuur 2025")
+            expect(factuur).to_contain_text("PDF · 1.6 MB")
+            expect(factuur).to_contain_text("#papieren")
+            expect(factuur.locator(".link-file")).to_have_text("📄")
+            href = factuur.get_by_role("link", name="Factuur 2025").get_attribute("href")
+            assert href and re.search(r"/api/v1/links/[0-9a-f-]+/archives/pdf", href), href
+            r = page.request.get(f"{ui}{href}")
+            assert r.ok and r.headers["content-type"] == "application/pdf" and r.body() == pdf
+            with page.expect_download() as download:
+                factuur.get_by_role("link", name="Downloaden").click()
+            assert download.value.suggested_filename == "Factuur 2025.pdf", download.value.suggested_filename
+            # Bewerken: het adres is niet verplicht voor een bestand.
+            factuur.get_by_role("button", name="Bewerken").click()
+            edit = page.get_by_role("dialog", name="Link bewerken")
+            address = edit.get_by_label("Adres (optioneel; leeg = enkel het bestand)")
+            expect(address).to_have_value("")
+            expect(edit.get_by_role("group", name="Wat wil je bewaren?")).to_have_count(0)
+            edit.get_by_label("Beschrijving").fill("Van de garage")
+            edit.get_by_role("button", name="Bewaren").click()
+            expect(edit).to_have_count(0)
+            expect(factuur).to_contain_text("Van de garage")
+
+            # Een afbeelding op Links slepen opent Link toevoegen > Bestand met dat bestand.
+            photo = png(320, 200, (234, 88, 12))
+            dropped = page.evaluate_handle(
+                """bytes => {
+                    const dt = new DataTransfer();
+                    dt.items.add(new File([new Uint8Array(bytes)], "Vakantie.png", { type: "image/png" }));
+                    return dt;
+                }""",
+                list(photo),
+            )
+            page.dispatch_event(".links-app", "dragover", {"dataTransfer": dropped})
+            page.dispatch_event(".links-app", "drop", {"dataTransfer": dropped})
+            expect(dialog).to_be_visible()
+            expect(kind.get_by_role("button", name="Bestand")).to_have_attribute("aria-pressed", "true")
+            expect(dialog.get_by_label("Titel")).to_have_value("Vakantie")
+            expect(dialog).to_contain_text("Vakantie.png")
+            dialog.get_by_role("button", name="Opladen").click()
+            expect(dialog).to_have_count(0)
+            vakantie = page.locator(".link-row", has_text="Vakantie")
+            expect(vakantie).to_contain_text("PNG")
+            expect(vakantie.locator(".link-file")).to_have_text("🖼️")
+            # Als kaart: de afbeelding zelf; een pdf krijgt een pictogram.
+            layout.get_by_role("button", name="Kaarten").click()
+            thumb = vakantie.locator("img.link-thumb")
+            expect(thumb).to_have_attribute("src", re.compile(r"/archives/screenshot"))
+            thumb.scroll_into_view_if_needed()
+            page.wait_for_function("img => img.complete && img.naturalWidth === 320", arg=thumb.element_handle())
+            expect(factuur.locator(".link-thumb-file")).to_have_count(1)
+            a11y_check(page, "Links > bestanden als kaart")
+            page.evaluate("window.scrollTo(0, 0)")
+            shot(page, "19-bestanden-als-kaart")
+            layout.get_by_role("button", name="Lijst").click()
+            # Plugin uit: geen keuze meer in Link toevoegen; bewaarde bestanden blijven.
+            r = page.request.put(f"{ui}/api/v1/plugins", headers=csrf, data={"changes": {"links-bestanden": False}})
+            assert r.ok, r.text()
+            page.reload()
+            page.get_by_role("button", name="Link toevoegen").click()
+            expect(dialog.get_by_label("URL")).to_be_visible()
+            expect(dialog.get_by_role("group", name="Wat wil je bewaren?")).to_have_count(0)
+            dialog.get_by_role("button", name="Sluiten").click()
+            expect(factuur).to_be_visible()
+            r = page.request.put(f"{ui}/api/v1/plugins", headers=csrf, data={"changes": {"links-bestanden": None}})
+            assert r.ok, r.text()
+
             assert not errors, errors
             browser.close()
         print("OK: links in de browser werken")

@@ -1080,6 +1080,8 @@ export interface QuickLink {
   tags: string[];
   collection_id: string | null;
   pinned: boolean;
+  /** Backlog 253: een bewaard bestand (geen adres) opent als dit archief. */
+  file?: "pdf" | "screenshot" | null;
 }
 
 export interface QuickLinks {

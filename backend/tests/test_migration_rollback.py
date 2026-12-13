@@ -133,8 +133,8 @@ def _fill(engine: Engine) -> dict[str, int]:
                         continue
                 if col.default is not None or col.server_default is not None:
                     continue
-                if col.primary_key and isinstance(col.type, sa.Integer):
-                    continue  # serial
+                if col is table.autoincrement_column:
+                    continue  # serial (een nummer in een samengestelde sleutel, zoals idx, krijgt een waarde)
                 value = _value(col)
                 if value is not None:
                     values[col.name] = value

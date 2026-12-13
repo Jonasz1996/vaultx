@@ -1,5 +1,6 @@
 import json
 from typing import Literal
+from urllib.parse import quote
 from uuid import UUID
 
 from fastapi import APIRouter, Query, Response, status
@@ -27,7 +28,7 @@ from app.schemas.links import (
     TagOut,
     TagRename,
 )
-from app.services import link_archive, link_check, link_highlights
+from app.services import link_archive, link_check, link_files, link_highlights
 from app.services.link_import import LinkImporter, parse_upload
 from app.services.links import LinksService
 
@@ -41,8 +42,8 @@ ArchiveKind = Literal["screenshot", "pdf", "readable", "page", "preview"]
 # als "screenshot" uit een gemanipuleerde Linkwarden-database) wordt enkel als download gegeven,
 # anders draait die HTML als VaultX zelf in de browser.
 ARCHIVE_TYPES = {
-    "screenshot": {"image/png", "image/jpeg", "image/webp"},
-    "preview": {"image/png", "image/jpeg", "image/webp"},
+    "screenshot": {"image/png", "image/jpeg", "image/webp", "image/gif"},
+    "preview": {"image/png", "image/jpeg", "image/webp", "image/gif"},
     "pdf": {"application/pdf"},
     "readable": {"application/json"},
     "page": {"text/html"},
@@ -260,21 +261,35 @@ async def delete_link(link_id: UUID, p: CurrentPrincipal, db: DbSession) -> Resp
 async def get_archive(
     link_id: UUID, kind: ArchiveKind, p: CurrentPrincipal, db: DbSession, download: bool = False
 ) -> Response:
-    a = await LinksService(db).archive(p, link_id, kind)
+    link, a = await LinksService(db).archive(p, link_id, kind)
     headers = {
         "Cache-Control": "private, max-age=3600",
         "X-Content-Type-Options": "nosniff",
     }
+    media_type = a.media_type.split(";")[0].strip().lower()
     ext = {"screenshot": "png", "preview": "jpeg", "pdf": "pdf", "readable": "json", "page": "html"}[kind]
-    if a.media_type == "image/jpeg":
-        ext = "jpeg"
+    if media_type.startswith("image/"):
+        ext = link_files.IMAGE_EXT.get(media_type, ext)
     if kind == "page":
         headers["Content-Security-Policy"] = PAGE_CSP
-    media_type = a.media_type.split(";")[0].strip().lower()
     if media_type not in ARCHIVE_TYPES[kind]:
         media_type = "application/octet-stream"
         headers["Content-Security-Policy"] = PAGE_CSP
         download = True
+    # Een bewaard bestand (backlog 253) krijgt zijn titel als naam, ook als de browser het toont (de
+    # downloadknop van zijn pdf-viewer neemt die over); een archief heet naar de link.
+    name = link.name if link_files.is_file(link) and kind in link_files.FILE_KINDS else ""
     if download:
-        headers["Content-Disposition"] = f'attachment; filename="link-{link_id}-{kind}.{ext}"'
+        headers["Content-Disposition"] = _disposition("attachment", name, f"link-{link_id}-{kind}", ext)
+    elif name:
+        headers["Content-Disposition"] = _disposition("inline", name, f"link-{link_id}-{kind}", ext)
     return Response(content=a.data, media_type=media_type, headers=headers)
+
+
+def _disposition(how: str, name: str, fallback: str, ext: str) -> str:
+    """Content-Disposition met de naam in ASCII (voor oude browsers) en in UTF-8 (RFC 6266)."""
+    clean = "".join(ch for ch in name if ch.isprintable() and ch not in '\\/:*?"<>|').strip(" .")[:150]
+    if not clean:
+        return f'{how}; filename="{fallback}.{ext}"'
+    plain = clean.encode("ascii", "replace").decode().replace("?", "_")
+    return f"{how}; filename=\"{plain}.{ext}\"; filename*=UTF-8''{quote(clean + '.' + ext, safe='')}"

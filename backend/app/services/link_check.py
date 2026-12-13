@@ -264,7 +264,11 @@ async def check_round(settings: Settings, prober: Prober | None = None, now: dat
                 select(Link.id, Link.url, Link.user_id, User.is_admin)
                 .join(User, User.id == Link.user_id)
                 .outerjoin(LinkCheck, LinkCheck.link_id == Link.id)
-                .where(User.is_active.is_(True), or_(LinkCheck.link_id.is_(None), LinkCheck.due_at <= now))
+                .where(
+                    User.is_active.is_(True),
+                    Link.url != "",  # een bewaard bestand (backlog 253) heeft geen adres om na te kijken
+                    or_(LinkCheck.link_id.is_(None), LinkCheck.due_at <= now),
+                )
                 .order_by(func.coalesce(LinkCheck.due_at, Link.created_at), Link.id)
                 .limit(CANDIDATES)
             )

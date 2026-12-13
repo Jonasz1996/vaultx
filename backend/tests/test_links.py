@@ -194,9 +194,9 @@ async def test_import_linkwarden_export_twice_is_idempotent(make_client, admin):
         2,
         2,
         2,
-        1,
+        2,
     )
-    assert any("zonder URL" in w for w in res["warnings"])
+    assert any("'Factuur.pdf' is een opgeladen bestand" in w for w in res["warnings"])
 
     cols = {x["name"]: x for x in (await c.get("/api/v1/links/collections")).json()}
     assert cols["Backups"]["parent_id"] == cols["Homelab"]["id"]
@@ -484,6 +484,7 @@ async def test_quick_links_for_the_picker(make_client, monkeypatch):
                 "tags": ["Docs", "monitoring"],
                 "collection_id": col["id"],
                 "pinned": True,
+                "file": None,
             }
         ],
         "truncated": False,

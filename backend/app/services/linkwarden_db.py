@@ -2,8 +2,8 @@
 
 Handig als Linkwarden zelf niet meer draait: neemt collecties met hun nesting, links, tags,
 vastgepinde links, markeringen (tabel "Highlight", als die er is) en datums mee, en met de map met
-Linkwarden-bestanden (STORAGE_FOLDER, standaard `data`) ook de screenshots, pdf's, leesbare versies en
-volledige pagina's.
+Linkwarden-bestanden (STORAGE_FOLDER, standaard `data`) ook de screenshots, pdf's, leesbare versies,
+volledige pagina's en opgeladen bestanden (links zonder adres, plugin links-bestanden).
 Er wordt enkel gelezen; de Linkwarden-database blijft ongewijzigd.
 """
 
@@ -238,12 +238,9 @@ class LinkwardenDatabase:
             return load
 
         for link in links:
-            url = link.get("url")
-            if not url:
-                out.warnings.append(
-                    f"Overgeslagen: '{link.get('name') or link['id']}' is een opgeladen bestand zonder URL"
-                )
-                continue
+            # Zonder adres = een opgeladen pdf of afbeelding (in het veld pdf of image); de import neemt het
+            # mee als bestand als de plugin links-bestanden aan staat (backlog 253).
+            url = link.get("url") or ""
             archives: list[ImportArchive] = []
             for field, kind in ARCHIVE_FIELDS.items():
                 rel = link.get(field)

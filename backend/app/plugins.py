@@ -506,6 +506,18 @@ PLUGINS: tuple[Plugin, ...] = (
         requires=("links",),
     ),
     Plugin(
+        "links-bestanden",
+        "Bestanden bewaren in Links",
+        "Een pdf of afbeelding (PNG, JPEG, WebP, GIF, tot 100 MB) opladen en bewaren als link zonder "
+        "adres, zoals de opgeladen bestanden in Linkwarden: Link toevoegen > Bestand, of sleep het bestand "
+        "op Links. De titel opent het bestand in de browser. De browser stuurt het in stukjes van 768 KB, "
+        "dus de standaardlimiet van nginx volstaat. De import uit de Linkwarden-database neemt opgeladen "
+        "bestanden dan ook mee. Alles blijft in VaultX. Uit = geen nieuwe bestanden; bewaarde bestanden "
+        "blijven staan.",
+        "kennis",
+        requires=("links",),
+    ),
+    Plugin(
         "links-delen",
         "Collecties delen in Links",
         "Een collectie delen via een geheime link, zoals de publieke collecties van Linkwarden: wie de link "

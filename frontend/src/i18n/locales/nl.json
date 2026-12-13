@@ -309,6 +309,29 @@
       "label": "Weergave",
       "list": "Lijst",
       "cards": "Kaarten"
+    },
+    "file": {
+      "kind": "Wat wil je bewaren?",
+      "address": "Adres",
+      "file": "Bestand",
+      "choose": "Bestand (pdf of afbeelding, tot {max})",
+      "title": "Titel",
+      "titleHint": "Leeg = de bestandsnaam",
+      "description": "Beschrijving",
+      "collection": "Collectie",
+      "noCollection": "Zonder collectie",
+      "tags": "Tags (komma's ertussen)",
+      "pin": "Vastpinnen",
+      "save": "Opladen",
+      "cancel": "Afbreken",
+      "progressLabel": "Voortgang van het opladen",
+      "progress": "Opladen… {percent} %",
+      "saving": "Bewaren…",
+      "tooBig": "Dit bestand is groter dan {max}.",
+      "wrongType": "Enkel een pdf of een afbeelding (PNG, JPEG, WebP of GIF).",
+      "proxyTooLarge": "Een proxy tussen je browser en VaultX weigert zulke grote stukken (HTTP 413). Laat daar minstens 1 MB per verzoek toe.",
+      "download": "Downloaden",
+      "urlOptional": "Adres (optioneel; leeg = enkel het bestand)"
     }
   },
   "npm": {

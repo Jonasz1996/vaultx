@@ -194,7 +194,8 @@ class LinkShares:
             paths = _subtree(root, cols)
         else:
             paths = {root.id: ""}
-        where = (Link.user_id == share.user_id, Link.collection_id.in_(list(paths)))
+        # Bewaarde bestanden (geen adres, backlog 253) deelt een collectie niet: het bestand zelf ook niet.
+        where = (Link.user_id == share.user_id, Link.collection_id.in_(list(paths)), Link.url != "")
         total = await self.db.scalar(select(func.count()).select_from(Link).where(*where)) or 0
         links = await self.db.scalars(
             select(Link)

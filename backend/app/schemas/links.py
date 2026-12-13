@@ -11,6 +11,12 @@ from app.schemas.common import ORMModel
 COLOR_PATTERN = r"^#[0-9a-fA-F]{6}$"
 MAX_URL = 8192
 MAX_TAGS = 50
+# Backlog 253 (plugin links-bestanden): een bestand komt in stukken van hoogstens zoveel bytes binnen, ruim
+# onder de standaardlimiet van nginx (client_max_body_size 1m), en is hoogstens FILE_MAX_BYTES groot (zoals
+# een archief uit een import). De webinterface gebruikt dezelfde getallen (frontend/src/links/fileUpload.ts).
+FILE_PART_BYTES = 768 * 1024
+FILE_MAX_BYTES = 100 * 1024 * 1024
+FILE_MAX_PARTS = -(-FILE_MAX_BYTES // FILE_PART_BYTES)
 
 
 def _clean_tags(tags: list[str]) -> list[str]:
@@ -107,6 +113,26 @@ class LinkUpdate(BaseModel):
     @classmethod
     def _tags(cls, v: list[str] | None) -> list[str] | None:
         return None if v is None else _clean_tags(v)
+
+
+class LinkFileIn(BaseModel):
+    """Backlog 253: de stukken 0..parts-1 samen bewaren als link zonder adres. ``size`` = de grootte van het
+    hele bestand (een controle dat alles binnen is); ``file_name`` = de naam op je computer, de titel als
+    ``name`` leeg is (zonder extensie)."""
+
+    parts: int = Field(ge=1, le=FILE_MAX_PARTS)
+    size: int = Field(ge=1, le=FILE_MAX_BYTES)
+    file_name: str = Field("", max_length=255)
+    name: str = Field("", max_length=2000)
+    description: str = Field("", max_length=20_000)
+    collection_id: UUID | None = None
+    tags: list[str] = Field(default_factory=list, max_length=MAX_TAGS)
+    pinned: bool = False
+
+    @field_validator("tags")
+    @classmethod
+    def _tags(cls, v: list[str]) -> list[str]:
+        return _clean_tags(v)
 
 
 # Backlog 210: zoveel links hoogstens in één bulkactie (de webinterface laadt er 50 per keer).
@@ -284,6 +310,8 @@ class QuickLink(BaseModel):
     tags: list[str]
     collection_id: UUID | None
     pinned: bool
+    # Backlog 253: een bestand (link zonder adres) opent als dit archief: pdf of screenshot (een afbeelding).
+    file: Literal["pdf", "screenshot"] | None = None
 
 
 class QuickLinks(BaseModel):
