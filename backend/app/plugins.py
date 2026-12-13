@@ -176,6 +176,16 @@ PLUGINS: tuple[Plugin, ...] = (
         ),
     ),
     Plugin(
+        "app-installeren",
+        "Installeren als app",
+        "De browser kan VaultX installeren als app (een eigen venster en een pictogram op je startscherm of "
+        "bureaublad), na het inloggen via het menu van de browser. Op Android staat VaultX daarna bij Delen "
+        "(met Links aan): een gedeelde pagina opent Link toevoegen in Links met adres en titel al ingevuld "
+        "(bewaren doe je zelf). Geen service worker: niets offline bewaard. Uit = niet meer te installeren; "
+        "een geïnstalleerde app blijft gewoon de webinterface.",
+        "kluis",
+    ),
+    Plugin(
         "vaultx-profiel",
         "VaultX-profiel",
         "VaultX Invuller synct je bladwijzers (balk en mappen) en de instellingen van de extensie tussen je "

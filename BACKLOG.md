@@ -36,7 +36,7 @@ wijziging in een pagina die nog niet vertaald is, volgt de stijl van die pagina 
 248. [x] (#390) **Links: dubbele links vinden** (opruimen na imports): een weergave *Dubbels* met links die op hetzelfde adres
      uitkomen (zonder `utm_`-parameters, `www.` of `/` op het einde), per groep met collectie en datum, en
      *Samenvoegen*: tags, markeringen en archieven gaan naar de link die je houdt.
-249. [ ] **Installeren als app, en delen naar Links vanaf je telefoon** (PWA): een manifest zodat de browser VaultX als
+249. [x] (#393) **Installeren als app, en delen naar Links vanaf je telefoon** (PWA): een manifest zodat de browser VaultX als
      app installeert, en *Delen > VaultX* op Android opent *Link toevoegen* met adres en titel al ingevuld.
 250. [ ] **Notities: eigenschappen bewerken zoals in Obsidian** (Properties): boven de notitie een veld per eigenschap
      volgens het type (tekst, lijst, getal, vinkje, datum, datum en tijd), met de types uit `.obsidian/types.json` zoals

@@ -301,6 +301,9 @@
         "one": "Nog {count} groep.",
         "other": "Nog {count} groepen."
       }
+    },
+    "share": {
+      "noUrl": "Geen webadres gevonden in wat je deelde."
     }
   },
   "npm": {

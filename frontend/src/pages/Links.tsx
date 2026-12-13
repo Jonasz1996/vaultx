@@ -1,7 +1,7 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import DOMPurify from "dompurify";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { useSearchParams } from "react-router";
+import { Navigate, useLocation, useNavigate, useSearchParams } from "react-router";
 import { api } from "../api/client";
 import { usePluginOn } from "../api/hooks";
 import type {
@@ -29,6 +29,7 @@ import { HighlightPanel } from "../links/highlightPanel";
 import { HL_COLORS, HL_LABELS, MARK_ATTR, MARK_CLASS, countLabel } from "../links/highlights";
 import { HighlightSearch } from "../links/highlightSearch";
 import { ShareManager } from "../links/shareManager";
+import { sharedLink, type SharedLink } from "../links/shareTarget";
 import { LinkSwitcher } from "../links/linkSwitcher";
 import { openableUrl, recentLinks } from "../links/quickOpen";
 import { toggleSelection } from "../links/selection";
@@ -109,15 +110,32 @@ function archiveUrl(link: LinkItem, kind: LinkArchiveKind, download = false): st
   return `/api/v1/links/${link.id}/archives/${kind}${query ? `?${query}` : ""}`;
 }
 
+/** Delen > VaultX (backlog 249): naar Links, met Link toevoegen ingevuld met wat gedeeld werd. */
+export function ShareToLinks() {
+  const [params] = useSearchParams();
+  return <Navigate to="/links" replace state={{ share: sharedLink(params) }} />;
+}
+
 export function LinksPage() {
   const qc = useQueryClient();
   const [params, setParams] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
+  // Iets gedeeld vanaf je telefoon (ShareToLinks): Link toevoegen staat open en ingevuld, maar
+  // bewaren doe je zelf. De stand gaat uit de geschiedenis, zodat herladen hem niet opnieuw opent.
+  const [shared, setShared] = useState<SharedLink | null>(
+    () => (location.state as { share?: SharedLink } | null)?.share ?? null,
+  );
+  useEffect(() => {
+    if (location.state) void navigate({ search: location.search }, { replace: true, state: null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- enkel bij het openen
+  }, []);
   // "" = alles, "unsorted", "pinned", "broken", "markeringen", "dubbels" of een collectie-id
   const view = params.get("c") ?? "";
   const tag = params.get("tag") ?? "";
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<Sort>("newest");
-  const [editing, setEditing] = useState<LinkItem | "new" | null>(null);
+  const [editing, setEditing] = useState<LinkItem | "new" | null>(shared ? "new" : null);
   const [editingCol, setEditingCol] = useState<LinkCollection | "new" | null>(null);
   const [importing, setImporting] = useState(false);
   const [managingTags, setManagingTags] = useState(false);
@@ -673,15 +691,20 @@ export function LinksPage() {
       <Modal
         title={editing === "new" ? "Link toevoegen" : "Link bewerken"}
         open={editing !== null}
-        onClose={() => setEditing(null)}
+        onClose={() => {
+          setEditing(null);
+          setShared(null);
+        }}
       >
         {editing !== null && (
           <LinkForm
             link={editing === "new" ? null : editing}
+            initial={editing === "new" ? shared : null}
             tree={tree}
             defaultCollection={current?.id ?? null}
             onDone={() => {
               setEditing(null);
+              setShared(null);
               refresh();
             }}
           />
@@ -808,18 +831,22 @@ function CollectionSelect({
 
 function LinkForm({
   link,
+  initial,
   tree,
   defaultCollection,
   onDone,
 }: {
   link: LinkItem | null;
+  /** Ingevuld met wat er gedeeld werd (Delen > VaultX). */
+  initial?: SharedLink | null;
   tree: TreeNode[];
   defaultCollection: string | null;
   onDone: () => void;
 }) {
-  const [url, setUrl] = useState(link?.url ?? "");
-  const [name, setName] = useState(link?.name ?? "");
-  const [description, setDescription] = useState(link?.description ?? "");
+  const t = useT();
+  const [url, setUrl] = useState(link?.url ?? initial?.url ?? "");
+  const [name, setName] = useState(link?.name ?? initial?.name ?? "");
+  const [description, setDescription] = useState(link?.description ?? initial?.description ?? "");
   const [collection, setCollection] = useState(link ? (link.collection_id ?? "") : (defaultCollection ?? ""));
   const [tagText, setTagText] = useState(link?.tags.join(", ") ?? "");
   const [pinned, setPinned] = useState(link?.pinned ?? false);
@@ -849,6 +876,7 @@ function LinkForm({
   };
   return (
     <form className="form" onSubmit={submit}>
+      {initial && !initial.url && <p className="muted">{t("links.share.noUrl")}</p>}
       <label className="field">
         <span>URL</span>
         <input
@@ -860,7 +888,8 @@ function LinkForm({
           }}
           placeholder="https://"
           required
-          autoFocus
+          // Gedeeld met een adres: geen toetsenbord dat op de gsm het formulier bedekt.
+          autoFocus={!initial?.url}
         />
       </label>
       <label className="field">

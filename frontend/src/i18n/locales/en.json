@@ -301,6 +301,9 @@
         "one": "{count} group left.",
         "other": "{count} groups left."
       }
+    },
+    "share": {
+      "noUrl": "No web address found in what you shared."
     }
   },
   "npm": {
