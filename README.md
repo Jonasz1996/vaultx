@@ -6,7 +6,16 @@
 Manager built in.** End-to-end encrypted, works without Authentik, every feature is a plugin, and
 the web interface speaks English and Dutch.
 
-![Settings > Plugins](docs/img/plugins.png)
+![A short tour: log in with Authentik, the vault, notes, links and About & updates](website/assets/screenshots/demo.gif)
+
+| | |
+|---|---|
+| ![The vault in the browser](website/assets/screenshots/en/vault.png) | ![Dashboard](website/assets/screenshots/en/dashboard.png) |
+| ![Encrypted notes, compatible with Obsidian](website/assets/screenshots/en/notes.png) | ![Links](website/assets/screenshots/en/links.png) |
+| ![About & updates](website/assets/screenshots/en/about.png) | ![Settings > Plugins](website/assets/screenshots/en/plugins.png) |
+
+*Screenshots and the tour use made-up demo data (`e2e/demo_media.py`). Some pages are still being
+translated and show Dutch.*
 
 ## Features
 
@@ -57,7 +66,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md): plugins, no hard-coded texts, translatio
 
 ## License
 
-To be decided by the maintainer before the first public release.
+To be decided by the maintainer before the first public release (proposal: AGPL-3.0).
 
 ---
 

@@ -84,8 +84,9 @@ jobs:
           else
             awk '/^## /{n++} n==2{exit} n>=1' CHANGELOG.md | tail -n +2 >out/notes.md
           fi
-          sed -e "s|__VAULTX_VERSION__|$tag|; s|__VAULTX_IMAGE__|${{ steps.v.outputs.image }}|; s|__VAULTX_REPO__|${GITHUB_REPOSITORY}|" \
-            deploy/install.sh >out/install.sh
+          stamp="s|__VAULTX_VERSION__|$tag|g; s|__VAULTX_IMAGE__|${{ steps.v.outputs.image }}|g; s|__VAULTX_REPO__|${GITHUB_REPOSITORY}|g"
+          sed -i -e "$stamp" out/notes.md
+          sed -e "$stamp" deploy/install.sh >out/install.sh
           cp docker/compose.release.yml out/compose.yaml
           chmod +x out/install.sh
 

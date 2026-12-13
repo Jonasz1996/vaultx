@@ -11,6 +11,12 @@ Manager ingebouwd.**
   meldingen via ntfy. Elke functie is een plugin die je kunt uitzetten.
 - Engels en Nederlands, per gebruiker.
 
+![Een korte rondleiding met demodata](assets/screenshots/demo.gif)
+
+![De kluis](assets/screenshots/nl/vault.png)
+![Notities](assets/screenshots/nl/notes.png)
+![Over & updates](assets/screenshots/nl/about.png)
+
 [Installeren in één regel](install.md){ .md-button .md-button--primary }
 [Configuratie](configuration.md){ .md-button }
 
