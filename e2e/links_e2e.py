@@ -469,8 +469,11 @@ def main() -> None:
             picks.nth(2).click(modifiers=["Shift"])  # Shift-klik: de hele reeks
             expect(bar.get_by_role("status")).to_have_text("3 geselecteerd")
             bar.get_by_label("Tags voor de selectie").fill("gelezen, #lezen")
-            bar.get_by_role("button", name="Tag toevoegen").click()
+            bar.get_by_role("button", name="Tag toevoegen").press("Enter")  # met het toetsenbord
             expect(bar.get_by_role("status")).to_have_text("Tag toegevoegd bij 3 links.")
+            # De selectie is leeg en elke knop uit: de focus staat op "Alles selecteren", niet op <body>
+            # (backlog 230).
+            expect(bar.get_by_label("Alles selecteren")).to_be_focused()
             expect(rows.get_by_role("button", name="#gelezen")).to_have_count(3)
             picks.nth(0).check()
             expect(bar.get_by_role("status")).to_have_text("1 geselecteerd")
@@ -526,8 +529,10 @@ def main() -> None:
             expect(row.locator(".chip-warn")).to_contain_text("Kapot: HTTP 404, sinds")
             a11y_check(page, "Links > Kapot")
             shot(page, "12-kapot")
-            row.get_by_role("button", name="Opnieuw nakijken").click()  # net nagekeken: even wachten
+            recheck = row.get_by_role("button", name="Opnieuw nakijken")
+            recheck.press("Enter")  # net nagekeken: even wachten
             expect(row.get_by_role("alert")).to_contain_text("net nagekeken")
+            expect(recheck).to_be_focused()  # tijdens het verzoek uit, daarna terug (backlog 230)
             # Een nieuw adres: niet meer kapot, de volgende ronde kijkt het na.
             r = page.request.patch(f"{ui}/api/v1/links/{gone_id}", headers=csrf, data={"url": article})
             assert r.ok and r.json()["check_status"] is None, r.text()
@@ -570,9 +575,12 @@ def main() -> None:
             dialog.get_by_label("Ook de subcollecties").check()
             dialog.get_by_label("Voor wie?").fill("Voor An")
             dialog.get_by_label("Geldig").select_option(label="7 dagen")
-            dialog.get_by_role("button", name="Geheime link maken").click()
+            dialog.get_by_role("button", name="Geheime link maken").press("Enter")
             secret = dialog.get_by_label("Geheime link")
             expect(secret).to_have_value(re.compile(rf"^{re.escape(ui)}/gedeeld#[A-Za-z0-9_-]{{43}}$"))
+            # Meteen in het veld en geselecteerd: Ctrl+C kopieert de link (backlog 230).
+            expect(secret).to_be_focused()
+            assert secret.evaluate("el => el.selectionStart === 0 && el.selectionEnd === el.value.length")
             shared_url = secret.input_value()
             expect(dialog.get_by_text("Deze link zie je maar één keer")).to_be_visible()
             shares = dialog.get_by_role("list", name="Deellinks")
@@ -613,9 +621,12 @@ def main() -> None:
             side.get_by_role("button", name="Gedeelde links").click()
             shares = page.locator("dialog[open]").get_by_role("list", name="Deellinks")
             expect(shares).to_contain_text("2 keer geopend")
-            shares.get_by_role("button", name="Intrekken: Leeslijst (Voor An)").click()
+            shares.get_by_role("button", name="Intrekken: Leeslijst (Voor An)").press("Enter")
             expect(page.locator("dialog[open]").get_by_text("ingetrokken: wie hem heeft, ziet niets meer")).to_be_visible()
             expect(page.locator("dialog[open]").get_by_text("Je deelt nog geen collecties.")).to_be_visible()
+            # De rij is weg: de focus staat op de kop van de dialoog, niet op <body> (backlog 230).
+            sharing = page.get_by_role("dialog", name="Collecties delen")
+            expect(sharing.get_by_role("heading", name="Collecties delen")).to_be_focused()
             page.keyboard.press("Escape")
             pub.reload()
             expect(pub.get_by_role("alert")).to_contain_text("Deze link bestaat niet (meer)")

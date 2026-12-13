@@ -48,8 +48,10 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 229. [x] (#358) **Notities: dagnotitie** (nieuwe plugin), zoals *Daily notes* in Obsidian: een knop *Vandaag* maakt of opent
      de notitie van vandaag in een map naar keuze, met een sjabloon; dezelfde instellingen als de plugin van
      Obsidian, zodat VaultX Sync en Obsidian dezelfde notitie gebruiken.
-230. [ ] **Toegankelijkheid en toetsenbord over ronde 21 en 22**: axe en toetsenbordnavigatie in de e2e-tests voor de
-     selectiebalk en *Kapot* in Links, de kaarten op *Toegang*, de gedeelde collectie en de dagnotitie.
+230. [x] (#360) **Toegankelijkheid en toetsenbord over ronde 21 en 22**: axe en toetsenbordnavigatie in de e2e-tests voor de
+     selectiebalk en *Kapot* in Links, de kaarten op *Toegang*, de gedeelde collectie en de dagnotitie. *axe vond niets;
+     wel: dialogen hadden geen naam (nu hun titel) en een knop die tijdens zijn verzoek uit staat, verloor de focus
+     (`frontend/src/focus.ts`: terug op de knop, of naar het veld of de kop die volgt).*
 
 ## Ronde 21 (9/12, zelf opgesteld na ronde 20: bugfix, Linkwarden, Authentik, ClusterForge, tests en docs)
 

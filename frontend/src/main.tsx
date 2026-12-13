@@ -5,6 +5,7 @@ import { RouterProvider } from "react-router/dom";
 import { ApiError, rememberLocal } from "./api/client";
 import { router } from "./App";
 import { isSsoHash, startBitwardenSso } from "./bitwardenSso";
+import { installFocusKeeper } from "./focus";
 import "./styles.css";
 
 const queryClient = new QueryClient({
@@ -29,6 +30,8 @@ if (isSsoHash(window.location.hash)) {
   // Standalone (1/12): de webapp stuurt nooit door naar een ander adres (vroeger plain http op een
   // IP naar de domeinnaam). ?lokaal=1 onthouden we voor dit tabblad (zie isLocal).
   rememberLocal();
+  // Een knop die tijdens zijn verzoek uitgeschakeld is, krijgt daarna de focus terug (backlog 230).
+  installFocusKeeper();
   render();
 }
 

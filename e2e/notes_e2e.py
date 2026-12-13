@@ -556,7 +556,7 @@ def main() -> None:
             item = page.get_by_role("button", name="Dagnotitie instellen…")
             item.focus()
             page.keyboard.press("Enter")
-            dialog = page.get_by_role("dialog").filter(has=page.get_by_role("heading", name="Dagnotitie instellen"))
+            dialog = page.get_by_role("dialog", name="Dagnotitie instellen")  # de titel is haar naam (backlog 230)
             # Zonder .obsidian/daily-notes.json: wat VaultX altijd deed.
             expect(dialog.get_by_label("Map voor nieuwe dagnotities")).to_have_value("Dagboek")
             dialog.get_by_label("Map voor nieuwe dagnotities").fill("Journaal")

@@ -2,10 +2,11 @@
 // publieke collecties van Linkwarden. De link zie je één keer: VaultX bewaart enkel een hash van het token.
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api } from "../api/client";
 import type { LinkCollection, LinkShare, LinkShareCreated } from "../api/types";
 import { ErrorBox, Loading } from "../components/ui";
+import { focusHeading, moveFocus } from "../focus";
 import { formatDate } from "../format";
 import { SHARE_DAYS, shareState } from "./share";
 
@@ -33,6 +34,9 @@ export function ShareManager({
   const [copied, setCopied] = useState<"ja" | "zelf" | null>(null);
   const [notice, setNotice] = useState("");
   const urlField = useRef<HTMLInputElement>(null);
+  const form = useRef<HTMLFormElement>(null);
+  // De knop Intrekken waarop je drukte: zijn rij verdwijnt straks (backlog 230).
+  const revoking = useRef<HTMLElement | null>(null);
   const hasChildren = collections.some(({ col }) => col.parent_id === collection);
   const refresh = () => void qc.invalidateQueries({ queryKey: ["links", "shares"] });
 
@@ -60,9 +64,17 @@ export function ShareManager({
           : `Link naar ${s.collection_name} ingetrokken: wie hem heeft, ziet niets meer.`,
       );
       if (created?.share.id === s.id) setCreated(null);
+      // De rij verdwijnt: de focus naar de kop van de dialoog, de melding hierboven leest een
+      // schermlezer voor (backlog 230).
+      focusHeading(revoking.current);
       refresh();
     },
   });
+
+  // Een nieuwe link: meteen in het veld en geselecteerd, klaar om te kopiëren (backlog 230).
+  useEffect(() => {
+    if (created) moveFocus(urlField.current, form.current);
+  }, [created]);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -93,7 +105,7 @@ export function ShareManager({
       {collections.length === 0 ? (
         <p className="small">Maak eerst een collectie: je deelt altijd een collectie.</p>
       ) : (
-        <form className="share-form" onSubmit={submit}>
+        <form ref={form} className="share-form" onSubmit={submit}>
           <label className="field">
             Collectie
             <select
@@ -186,7 +198,8 @@ export function ShareManager({
                 className="btn btn-ghost btn-danger-text"
                 disabled={revoke.isPending}
                 aria-label={`${s.expired ? "Verwijderen" : "Intrekken"}: ${s.collection_name}${s.label ? ` (${s.label})` : ""}`}
-                onClick={() => {
+                onClick={(e) => {
+                  revoking.current = e.currentTarget;
                   const ask = s.expired
                     ? `Verlopen link naar "${s.collection_name}" verwijderen?`
                     : `Link naar "${s.collection_name}" intrekken? Wie hem heeft, ziet de collectie dan niet meer.`;

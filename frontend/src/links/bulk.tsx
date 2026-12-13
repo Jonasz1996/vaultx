@@ -2,10 +2,11 @@
 // verwijderen, zoals de bulkacties van Linkwarden. Eén oproep naar de server; alles of niets.
 
 import { useMutation } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "../api/client";
 import type { LinkCollection, LinkTag } from "../api/types";
 import { ErrorBox } from "../components/ui";
+import { moveFocus } from "../focus";
 import { parseTags } from "./selection";
 
 export type LinkBulkAction = "move" | "tag" | "untag" | "pin" | "unpin" | "delete";
@@ -61,6 +62,8 @@ export function LinkBulkBar({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [done, setDone] = useState("");
   const tagList = parseTags(tagText);
+  const bar = useRef<HTMLDivElement>(null);
+  const pickAll = useRef<HTMLInputElement>(null);
   // Een nieuwe selectie: de melding van de vorige actie hoort er niet meer bij.
   useEffect(() => {
     if (picked.length) setDone("");
@@ -71,6 +74,9 @@ export function LinkBulkBar({
       setConfirmDelete(false);
       setDone(bulkDone(body.action, r.changed));
       if (body.action === "tag" || body.action === "untag") setTagText("");
+      // De selectie is leeg, dus elke knop blijft uit: de focus naar "Alles selecteren", vlak naast de
+      // melding (backlog 230). Anders stond ze op <body> en begon het toetsenbord weer bovenaan.
+      moveFocus(pickAll.current, bar.current);
       onDone();
     },
   });
@@ -82,9 +88,15 @@ export function LinkBulkBar({
   const none = n === 0 || act.isPending;
   const all = loaded > 0 && n === loaded;
   return (
-    <div className="wv-bulk links-bulk" role="region" aria-label="Bulkacties">
+    <div ref={bar} className="wv-bulk links-bulk" role="region" aria-label="Bulkacties">
       <span className="check">
-        <input type="checkbox" checked={all} onChange={(e) => onPickAll(e.target.checked)} aria-label="Alles selecteren" />
+        <input
+          ref={pickAll}
+          type="checkbox"
+          checked={all}
+          onChange={(e) => onPickAll(e.target.checked)}
+          aria-label="Alles selecteren"
+        />
         <span role="status">{n ? `${n} geselecteerd` : done || "Niets geselecteerd"}</span>
       </span>
       <span className="row">
