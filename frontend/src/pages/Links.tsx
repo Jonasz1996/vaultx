@@ -1,5 +1,4 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import DOMPurify from "dompurify";
 import {
   Suspense,
   lazy,
@@ -9,7 +8,6 @@ import {
   useState,
   type DragEvent as ReactDragEvent,
   type FormEvent,
-  type ReactNode,
 } from "react";
 import { Navigate, useLocation, useNavigate, useSearchParams } from "react-router";
 import { api } from "../api/client";
@@ -19,7 +17,6 @@ import type {
   LinkCollection,
   LinkHighlightColor,
   LinkHighlightFound,
-  LinkImportResult,
   LinkItem,
   LinkPage,
   LinkTag,
@@ -29,18 +26,13 @@ import type {
 import { Badge, Empty, ErrorBox, Loading, Modal } from "../components/ui";
 import { formatDate, formatSize } from "../format";
 import { useT } from "../i18n";
-import { ArchiveSettings, CopyActions, SaveCopyChip } from "../links/archive";
+import { CopyActions, SaveCopyChip } from "../links/archive";
+import { archiveUrl } from "../links/archiveUrl";
 import { BrokenChip, summaryText, useCheckSummary } from "../links/check";
-import { LinkBulkBar } from "../links/bulk";
 import { LinkThumb, useLinkLayout } from "../links/cards";
-import { DuplicatesView } from "../links/duplicates";
-import { FeedManager } from "../links/feeds";
 import { fileLabel, fileOf } from "../links/files";
 import { HighlightMatch } from "../links/highlightMatch";
-import { HighlightPanel } from "../links/highlightPanel";
-import { HL_COLORS, HL_LABELS, MARK_ATTR, MARK_CLASS, countLabel } from "../links/highlights";
-import { HighlightSearch } from "../links/highlightSearch";
-import { ShareManager } from "../links/shareManager";
+import { HL_COLORS, HL_LABELS, countLabel } from "../links/highlights";
 import { sharedLink, type SharedLink } from "../links/shareTarget";
 import { LinkSwitcher } from "../links/linkSwitcher";
 import { openableUrl, recentLinks } from "../links/quickOpen";
@@ -48,8 +40,16 @@ import { toggleSelection } from "../links/selection";
 import { LinkSnippet } from "../links/snippet";
 
 const LIMIT = 50;
-// Link toevoegen > Bestand (backlog 253, plugin links-bestanden): apart geladen.
+// Wat je pas nodig hebt als je het opent, laadt apart (backlog 255): de lijst zelf blijft klein.
 const FileForm = lazy(() => import("../links/FileForm"));
+const Readable = lazy(() => import("../links/readable"));
+const ImportForm = lazy(() => import("../links/importForm"));
+const ArchiveSettings = lazy(() => import("../links/archiveSettings").then((m) => ({ default: m.ArchiveSettings })));
+const DuplicatesView = lazy(() => import("../links/duplicates").then((m) => ({ default: m.DuplicatesView })));
+const FeedManager = lazy(() => import("../links/feeds").then((m) => ({ default: m.FeedManager })));
+const HighlightSearch = lazy(() => import("../links/highlightSearch").then((m) => ({ default: m.HighlightSearch })));
+const LinkBulkBar = lazy(() => import("../links/bulk").then((m) => ({ default: m.LinkBulkBar })));
+const ShareManager = lazy(() => import("../links/shareManager").then((m) => ({ default: m.ShareManager })));
 const COLORS = ["#0ea5e9", "#22c55e", "#eab308", "#f97316", "#ef4444", "#a855f7", "#64748b"];
 
 const archiveLabels: Record<LinkArchiveKind, string> = {
@@ -111,17 +111,6 @@ function hostOf(url: string): string {
   } catch {
     return url;
   }
-}
-
-function archiveUrl(link: LinkItem, kind: LinkArchiveKind, download = false): string {
-  // De server laat de browser een archief een uur bewaren; een nieuwe kopie (backlog 205) krijgt zo
-  // een nieuw adres.
-  const saved = link.archives.find((a) => a.kind === kind)?.created_at;
-  const params = new URLSearchParams();
-  if (saved) params.set("v", String(Date.parse(saved) || saved));
-  if (download) params.set("download", "true");
-  const query = params.toString();
-  return `/api/v1/links/${link.id}/archives/${kind}${query ? `?${query}` : ""}`;
 }
 
 /** Delen > VaultX (backlog 249): naar Links, met Link toevoegen ingevuld met wat gedeeld werd. */
@@ -567,37 +556,43 @@ export function LinksPage() {
           </div>
         </header>
         {doubles ? (
-          <DuplicatesView
-            q={q}
-            collectionPath={(id) => (id ? path(colById.get(id)) : "")}
-            onChanged={refresh}
-          />
+          <Suspense fallback={<Loading />}>
+            <DuplicatesView
+              q={q}
+              collectionPath={(id) => (id ? path(colById.get(id)) : "")}
+              onChanged={refresh}
+            />
+          </Suspense>
         ) : marking ? (
           <>
             <ErrorBox error={openMark.error} />
-            <HighlightSearch
-              q={q}
-              color={markColor}
-              opening={openMark.isPending ? (openMark.variables?.id ?? null) : null}
-              onOpen={(h) => openMark.mutate(h)}
-            />
+            <Suspense fallback={<Loading />}>
+              <HighlightSearch
+                q={q}
+                color={markColor}
+                opening={openMark.isPending ? (openMark.variables?.id ?? null) : null}
+                onOpen={(h) => openMark.mutate(h)}
+              />
+            </Suspense>
           </>
         ) : (
           <>
         {picking && (
-          <LinkBulkBar
-            picked={items.filter((l) => picked.has(l.id)).map((l) => l.id)}
-            loaded={items.length}
-            total={total}
-            tree={tree}
-            tags={tags.data ?? []}
-            onPickAll={(all) => setPicked(new Set(all ? items.map((l) => l.id) : []))}
-            onDone={() => {
-              setPicked(new Set());
-              anchor.current = null;
-              refresh();
-            }}
-          />
+          <Suspense fallback={null}>
+            <LinkBulkBar
+              picked={items.filter((l) => picked.has(l.id)).map((l) => l.id)}
+              loaded={items.length}
+              total={total}
+              tree={tree}
+              tags={tags.data ?? []}
+              onPickAll={(all) => setPicked(new Set(all ? items.map((l) => l.id) : []))}
+              onDone={() => {
+                setPicked(new Set());
+                anchor.current = null;
+                refresh();
+              }}
+            />
+          </Suspense>
         )}
         <ErrorBox error={feed.error ?? update.error ?? remove.error} />
         {feed.isLoading ? (
@@ -846,21 +841,35 @@ export function LinksPage() {
         onClose={() => setSwitcherOpen(false)}
       />
       <Modal title="Links importeren" open={importing} onClose={() => setImporting(false)} wide>
-        <ImportForm onImported={refresh} />
+        {importing && (
+          <Suspense fallback={<Loading />}>
+            <ImportForm onImported={refresh} />
+          </Suspense>
+        )}
       </Modal>
       <Modal title="RSS-feeds" open={managingFeeds} onClose={() => setManagingFeeds(false)} wide>
         {managingFeeds && (
-          <FeedManager collections={tree} defaultCollection={current?.id ?? null} onChanged={refresh} />
+          <Suspense fallback={<Loading />}>
+            <FeedManager collections={tree} defaultCollection={current?.id ?? null} onChanged={refresh} />
+          </Suspense>
         )}
       </Modal>
       <Modal title="Collecties delen" open={sharing} onClose={() => setSharing(false)} wide>
-        {sharing && <ShareManager collections={tree} defaultCollection={current?.id ?? null} />}
+        {sharing && (
+          <Suspense fallback={<Loading />}>
+            <ShareManager collections={tree} defaultCollection={current?.id ?? null} />
+          </Suspense>
+        )}
       </Modal>
       <Modal title="Tags beheren" open={managingTags} onClose={() => setManagingTags(false)}>
         <TagManager tags={tags.data ?? []} onChanged={refresh} />
       </Modal>
       <Modal title="Leesbare kopieën" open={managingArchive} onClose={() => setManagingArchive(false)}>
-        {managingArchive && <ArchiveSettings feedsOn={feedsOn} onChanged={refresh} />}
+        {managingArchive && (
+          <Suspense fallback={<Loading />}>
+            <ArchiveSettings feedsOn={feedsOn} onChanged={refresh} />
+          </Suspense>
+        )}
       </Modal>
       <Modal
         title={reading?.name || "Leesbare versie"}
@@ -872,26 +881,28 @@ export function LinksPage() {
         wide
       >
         {reading && (
-          <Readable
-            link={reading}
-            marksOn={marksOn}
-            focusMark={focusMark}
-            actions={
-              archiveOn
-                ? (doc) => (
-                    <CopyActions
-                      link={reading}
-                      savedAt={doc?.savedAt}
-                      truncated={doc?.truncated}
-                      onChanged={(l) => {
-                        setReading(l);
-                        refresh();
-                      }}
-                    />
-                  )
-                : undefined
-            }
-          />
+          <Suspense fallback={<Loading />}>
+            <Readable
+              link={reading}
+              marksOn={marksOn}
+              focusMark={focusMark}
+              actions={
+                archiveOn
+                  ? (doc) => (
+                      <CopyActions
+                        link={reading}
+                        savedAt={doc?.savedAt}
+                        truncated={doc?.truncated}
+                        onChanged={(l) => {
+                          setReading(l);
+                          refresh();
+                        }}
+                      />
+                    )
+                  : undefined
+              }
+            />
+          </Suspense>
         )}
       </Modal>
       <Modal title={shot?.name || "Screenshot"} open={shot !== null} onClose={() => setShot(null)} wide>
@@ -1131,89 +1142,6 @@ function CollectionForm({
   );
 }
 
-function ImportForm({ onImported }: { onImported: () => void }) {
-  const [format, setFormat] = useState<"linkwarden" | "bookmarks">("linkwarden");
-  const [file, setFile] = useState<File | null>(null);
-  const run = useMutation({
-    mutationFn: async () => {
-      const data = await file!.text();
-      return api.post<LinkImportResult>("/api/v1/links/import", { format, data });
-    },
-    onSuccess: onImported,
-  });
-  const res = run.data;
-  return (
-    <div className="stack">
-      <form
-        className="form"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (file) run.mutate();
-        }}
-      >
-        <div className="seg">
-          <label className="check">
-            <input type="radio" checked={format === "linkwarden"} onChange={() => setFormat("linkwarden")} />{" "}
-            Linkwarden-export (.json)
-          </label>
-          <label className="check">
-            <input type="radio" checked={format === "bookmarks"} onChange={() => setFormat("bookmarks")} />{" "}
-            Browserbladwijzers (.html)
-          </label>
-        </div>
-        <p className="muted small">
-          {format === "linkwarden"
-            ? "In Linkwarden: Instellingen > Data > Export Data. Collecties (met nesting), links, tags en vastgepinde links komen mee; gearchiveerde bestanden zitten niet in die export. Ook een VaultX-export werkt hier, met de markeringen erbij."
-            : "In Edge: Favorieten > ... > Favorieten exporteren. Chrome en Firefox hebben dezelfde export. Mappen worden subcollecties van \"Geïmporteerde bladwijzers\"."}
-        </p>
-        <input
-          type="file"
-          accept={format === "linkwarden" ? ".json,application/json" : ".html,.htm,text/html"}
-          onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-        />
-        <ErrorBox error={run.error} />
-        <div className="form-actions">
-          <button className="btn btn-primary" disabled={!file || run.isPending}>
-            {run.isPending ? "Bezig met importeren…" : "Importeren"}
-          </button>
-        </div>
-      </form>
-      {res && (
-        <div className="good-box">
-          {res.collections_created} collecties en {res.links_created} links aangemaakt
-          {res.links_updated ? `, ${res.links_updated} bestaande links aangevuld` : ""}, {res.tags_created} nieuwe
-          tags{res.highlights_added ? `, ${res.highlights_added} markeringen` : ""}
-          {res.skipped ? `, ${res.skipped} overgeslagen` : ""}. Opnieuw importeren maakt geen dubbels.
-          {res.warnings.length > 0 && (
-            <ul className="small">
-              {res.warnings.map((w, i) => (
-                <li key={i}>{w}</li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
-      <details>
-        <summary>Draait Linkwarden niet meer? Importeer rechtstreeks uit de database</summary>
-        <p className="small">
-          Op de VaultX-server, als root. Dit neemt ook je markeringen mee, en de screenshots, pdf's en leesbare versies
-          als je de map met Linkwarden-bestanden (STORAGE_FOLDER, standaard <code>data</code>) meegeeft. De
-          Linkwarden-database wordt enkel gelezen.
-        </p>
-        <pre className="wide-pre">{`set -a; . /etc/vaultx/vaultx.env; set +a; cd /opt/vaultx/backend
-export PGPASSWORD='wachtwoord-van-linkwarden-db'
-/opt/vaultx/venv/bin/python -m app.cli import-linkwarden \\
-  --dsn postgresql://linkwarden@HOST:5432/linkwarden \\
-  --to jouw-vaultx-login --files /pad/naar/linkwarden/data`}</pre>
-        <p className="small muted">
-          Met <code>--list-users</code> zie je de Linkwarden-gebruikers, met <code>--dry-run</code> enkel wat er gelezen
-          wordt. Opnieuw uitvoeren vult aan zonder dubbels. Zie docs/links.md.
-        </p>
-      </details>
-    </div>
-  );
-}
-
 function TagManager({ tags, onChanged }: { tags: LinkTag[]; onChanged: () => void }) {
   const rename = useMutation({
     mutationFn: ({ id, name }: { id: string; name: string }) => api.patch(`/api/v1/links/tags/${id}`, { name }),
@@ -1253,91 +1181,6 @@ function TagManager({ tags, onChanged }: { tags: LinkTag[]; onChanged: () => voi
           </li>
         ))}
       </ul>
-    </div>
-  );
-}
-
-/**
- * Leesbare versie uit het archief: gesaneerd, links openen in een nieuw tabblad en
- * afbeeldingen van buitenaf vallen weg (de CSP zou ze toch blokkeren, en ze verklappen
- * aan die site dat je het artikel leest).
- */
-function cleanArticle(content: string): string {
-  const frag = DOMPurify.sanitize(content, {
-    FORBID_TAGS: ["style", "form", "input", "button", "iframe", "object", "embed", "video", "audio", "source"],
-    FORBID_ATTR: ["style", "srcset"],
-    RETURN_DOM_FRAGMENT: true,
-  });
-  // DOMPurify 3.5.1+: null als het niet lukt (bv. geen DOM); dan niets tonen.
-  if (!frag) return "";
-  frag.querySelectorAll("img").forEach((img) => {
-    if (!img.getAttribute("src")?.startsWith("data:image/")) img.remove();
-  });
-  frag.querySelectorAll("a[href]").forEach((a) => {
-    a.setAttribute("target", "_blank");
-    a.setAttribute("rel", "noreferrer noopener");
-  });
-  // Markeringen (backlog 240): wat de pagina zelf meebrengt, gaat nooit door voor een markering van VaultX.
-  frag.querySelectorAll(`.${MARK_CLASS}, [${MARK_ATTR}]`).forEach((el) => {
-    el.classList.remove(MARK_CLASS);
-    el.removeAttribute(MARK_ATTR);
-  });
-  const box = document.createElement("div");
-  box.append(frag);
-  return box.innerHTML;
-}
-
-/** De JSON van een leesbare versie: van Readability (Linkwarden) of van VaultX zelf (backlog 205). */
-interface ReadableDoc {
-  title?: string;
-  content?: string;
-  byline?: string;
-  savedAt?: string;
-  truncated?: boolean;
-}
-
-function Readable({
-  link,
-  actions,
-  marksOn = false,
-  focusMark = null,
-}: {
-  link: LinkItem;
-  actions?: (doc: ReadableDoc | undefined) => ReactNode;
-  /** Plugin links-markeringen (backlog 240): tekst markeren in de kopie. */
-  marksOn?: boolean;
-  focusMark?: string | null;
-}) {
-  const url = archiveUrl(link, "readable");
-  const box = useRef<HTMLDivElement>(null);
-  const doc = useQuery({
-    queryKey: ["links", "readable", link.id, url],
-    queryFn: async () => {
-      const res = await fetch(url, { credentials: "same-origin" });
-      if (!res.ok) throw new Error("De leesbare versie kon niet geladen worden");
-      return (await res.json()) as ReadableDoc;
-    },
-  });
-  const html = useMemo(() => (doc.data?.content ? cleanArticle(doc.data.content) : ""), [doc.data]);
-  // Zelfde object zolang de tekst dezelfde is: React zet de HTML dan niet opnieuw (en de markeringen
-  // in de kopie blijven staan).
-  const inner = useMemo(() => ({ __html: html }), [html]);
-  if (doc.isLoading) return <Loading />;
-  if (doc.error) return <ErrorBox error={doc.error} />;
-  return (
-    <div className="stack">
-      <article className="md link-readable">
-        <p className="muted small">
-          <a href={link.url} target="_blank" rel="noreferrer noopener">
-            {link.url}
-          </a>
-          {doc.data?.byline ? ` · ${doc.data.byline}` : ""}
-        </p>
-        {/* Gesaneerd in cleanArticle. */}
-        <div ref={box} dangerouslySetInnerHTML={inner} />
-      </article>
-      {marksOn && html && <HighlightPanel linkId={link.id} box={box} html={html} focusId={focusMark} />}
-      {actions?.(doc.data)}
     </div>
   );
 }
