@@ -659,6 +659,15 @@
     "Als nieuwe link bewaren": "Save as a new link",
     "Bijgewerkt in Links.": "Updated in Links.",
     "Bewaard in Links.": "Saved in Links.",
+    // 0.9.6: verificatiecode kopiëren in de lijst en "Alles kopiëren" (na elkaar plakken)
+    "gebruikersnaam": "username",
+    "verificatiecode": "verification code",
+    "Alles kopiëren": "Copy all",
+    "Na elkaar plakken: elke plak in de pagina zet het volgende klaar": "Paste one after another: each paste in the page puts the next one ready",
+    "Plak {n}× na elkaar in de pagina: {list}": "Paste {n}× in a row into the page: {list}",
+    "Niets om na elkaar te kopiëren": "Nothing to copy one after another",
+    "VaultX: {what} klaar om te plakken ({n}/{total})": "VaultX: {what} ready to paste ({n}/{total})",
+    "VaultX: alles geplakt, klembord leeggemaakt": "VaultX: all pasted, clipboard cleared",
   };
 
   const api = { LANGS, EN, t, tn, nl, detect, setLang, getLang, locale };

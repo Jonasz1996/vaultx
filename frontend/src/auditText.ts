@@ -113,6 +113,8 @@ const NPM_ACTIONS: Record<string, string> = {
   journal: "journaal bekijken",
   header_login_view: "aanmelden via headers bekijken",
   header_login_preview: "voorbeeld van aanmelden via headers bekijken",
+  maintenance_view: "onderhoudspagina bekijken",
+  maintenance_preview: "voorbeeld van een onderhoudspagina bekijken",
   network_preview: "voorbeeld van een netwerkwijziging bekijken",
   websockets_preview: "voorbeeld van het websocketherstel bekijken",
   websockets_apply: "websockets voor de live sync herstellen",
@@ -523,6 +525,15 @@ const ACTIONS: Record<string, Phrase> = {
   "npm_host.protect": (d) => sum("NPM-host beschermen met Authentik", str(d.domain)),
   "npm_host.unprotect": (d) => sum("Authentik-bescherming van een NPM-host weghalen", str(d.domain)),
   "npm_host.header_login": "Aanmelden via headers instellen op een NPM-host",
+  // Backlog 259: de onderhoudspagina (503 met Retry-After) op een proxy host.
+  "npm_host.maintenance": (d) =>
+    sum(
+      d.enabled === false ? "Onderhoudspagina weghalen van een NPM-host" : "Onderhoudspagina zetten op een NPM-host",
+      str(d.domain),
+      d.lan === true ? "je LAN mag erdoor" : null,
+      d.status === "rolled_back" ? "mislukt, alles teruggezet" : null,
+      d.status === "rollback_failed" ? "mislukt, kijk de host na in NPM" : null,
+    ),
   // Backlog 247: de toegang wijzigen zonder de bescherming weg te halen.
   "npm_host.access": (d) =>
     sum(
