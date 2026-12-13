@@ -120,6 +120,40 @@ totaal, 3 doorverwijzingen. De site ziet je VaultX-server, niet je browser. De a
 (`links.archive.*`) en de serverlog tonen enkel de host; wat op de achtergrond bewaard wordt, staat
 niet in de auditlog. Met meerdere nodes bewaart telkens één node een link (een atomaire claim).
 
+## Markeringen (plugin `links-markeringen`)
+
+Zoals de *highlights* van Linkwarden markeer je in een **leesbare kopie** stukken tekst, met een kleur
+en een notitie. Het werkt met elke leesbare kopie: uit een Linkwarden-import of van de plugin
+`links-archief`. De plugin staat **standaard aan** (alles blijft in VaultX); uit zetten kan onder
+*Instellingen > Plugins* > *Markeringen in Links*. Uit = geen markeringen tonen of maken; wat je
+markeerde, blijft bewaard en staat er weer als je de plugin aanzet.
+
+- Open de leesbare versie (**Leesbaar** bij een link) en **selecteer tekst**, met de muis, door te
+  dubbelklikken op een woord of op een gsm. Onderaan verschijnt een balk: typ eventueel een
+  **notitie** en kies een kleur (*Geel*, *Groen*, *Blauw* of *Roze*). *Annuleren* of Escape laat de
+  selectie vallen. Een selectie mag over meer alinea's lopen; hoogstens 5000 tekens.
+- Onder de kopie staat **Markeringen** met alles wat je in die kopie markeerde, in de volgorde van de
+  tekst: **Tonen** springt ernaartoe, **Bewerken** verandert de kleur of de notitie, **Weghalen** haalt
+  ze weg (met *Ongedaan maken*). Een markering aanklikken in de tekst opent ze om te bewerken; met de
+  muis erboven zie je de notitie.
+- Bij de link staat *Leesbaar · 3 markeringen*.
+- **Markeringen** in de zijbalk toont alle markeringen, de nieuwste eerst. Het zoekveld zoekt dan in
+  de gemarkeerde tekst, de notitie en de titel of het adres van de link (elk woord moet ergens staan,
+  een stuk van een woord volstaat); filteren op kleur kan ook. De naam van de link opent de kopie op
+  die markering.
+
+VaultX bewaart het gemarkeerde stuk zelf, met wat ervoor en erna staat en waar het ongeveer stond.
+Zo vindt het een markering terug als je de kopie **opnieuw bewaart** en de tekst verschoof. Staat het
+stuk er niet meer, dan blijft de markering in de lijst, met *Niet meer gevonden in deze kopie*. Zonder
+kopie (verwijderd) blijven de markeringen ook: onder Markeringen staat dan *geen leesbare kopie meer*
+en de naam opent de site zelf. Een link verwijderen haalt zijn markeringen mee weg. Twee markeringen
+die overlappen, toont de kopie na elkaar: de latere begint waar de eerste ophoudt. Hoogstens 500
+markeringen per link.
+
+Met het toetsenbord: zet *caret browsing* aan in de browser (F7) om tekst te selecteren; de balk volgt
+na de kopie (Tab). Een schermlezer hoort *Gemarkeerd in het groen.* na het bewaren. *Exporteren* neemt
+de markeringen nog niet mee (ze staan wel in de nachtelijke back-up van de database).
+
 ## Kapotte links vinden (plugin `links-controle`)
 
 Sites verdwijnen of verhuizen. Met deze plugin kijkt VaultX **eens per week** na of elke link nog
@@ -269,7 +303,8 @@ Zie `vaultx/fase-10/linkwarden-vergelijking.md` in het project:
    link.
 3. Delen met andere VaultX-gebruikers en teams. Een publieke alleen-lezen pagina via een geheime
    link is er (plugin `links-delen`).
-4. Markeringen in de leesbare versie.
+4. Markeringen in de leesbare versie zijn er (plugin `links-markeringen`). Nog niet: de markeringen
+   in *Exporteren* en importeren.
 
 ## Bewaren vanuit de browser
 
@@ -299,8 +334,12 @@ binnen 30 seconden) en `broken=true` bij `GET /`; een kapotte link heeft `check_
 `check_reason` en `check_since`. Met de plugin `links-delen`: `GET /shares` (optioneel
 `collection_id`), `POST /shares` (`collection_id`, `label`, `days` = 1, 7, 30, 90 of 365,
 `include_subcollections`; geeft `share` en enkel dan `url`) en `DELETE /shares/{id}`; zonder login
-`POST /api/v1/gedeeld` met `{"token": …}` (404 = onbekend of ingetrokken, 410 = verlopen). Zie
-`/api/docs`.
+`POST /api/v1/gedeeld` met `{"token": …}` (404 = onbekend of ingetrokken, 410 = verlopen). Met de
+plugin `links-markeringen`: `GET /markeringen` (zoeken: `q`, `color` = `geel`, `groen`, `blauw` of
+`roze`, `limit`, `offset`; elke markering met `link_name`, `link_url` en `link_has_copy`),
+`GET/POST /markeringen/link/{id}` (`text`, `prefix`, `suffix`, `start`, `color`, `note`),
+`PATCH /markeringen/{id}` (`color`, `note`) en `DELETE /markeringen/{id}`; een link heeft dan
+`highlight_count`. Zie `/api/docs`.
 
 Voor VaultX Invuller (met het kluis-token van de extensie, niet de sessie): `POST
 /api/vaultx/links/lookup` (`url`; geeft de links met dat adres, hoogstens 5, met `exact`, plus je

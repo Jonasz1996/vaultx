@@ -917,6 +917,40 @@ export interface LinkItem {
   check_status?: "kapot" | null;
   check_reason?: string | null;
   check_since?: string | null;
+  /** Plugin links-markeringen (backlog 240): hoeveel markeringen in de leesbare kopie. */
+  highlight_count?: number;
+}
+
+/** Backlog 240 (plugin links-markeringen): de kleuren van de markeerstift. */
+export type LinkHighlightColor = "geel" | "groen" | "blauw" | "roze";
+
+/** Een markering in de leesbare kopie van een link, met wat ervoor en erna staat om ze terug te vinden. */
+export interface LinkHighlight {
+  id: string;
+  link_id: string;
+  color: LinkHighlightColor;
+  text: string;
+  prefix: string;
+  suffix: string;
+  start: number;
+  note: string;
+  created_at: string;
+  updated_at: string;
+}
+
+/** Een markering in het overzicht (Links > Markeringen), met de link erbij. */
+export interface LinkHighlightFound extends LinkHighlight {
+  link_name: string;
+  link_url: string;
+  /** Heeft de link nog een leesbare kopie? Anders enkel in de lijst te lezen. */
+  link_has_copy: boolean;
+}
+
+export interface LinkHighlightPage {
+  items: LinkHighlightFound[];
+  total: number;
+  limit: number;
+  offset: number;
 }
 
 /** Backlog 215: hoeveel van mijn links kapot zijn (plugin links-controle). */

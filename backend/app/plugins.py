@@ -454,6 +454,17 @@ PLUGINS: tuple[Plugin, ...] = (
         default_enabled=False,
     ),
     Plugin(
+        "links-markeringen",
+        "Markeringen in Links",
+        "Tekst markeren in de leesbare kopie van een link, zoals de highlights van Linkwarden: selecteer "
+        "een stuk, kies een kleur en schrijf er een notitie bij. Per link een lijst, en Markeringen in de "
+        "zijbalk van Links zoekt in alle markeringen. Werkt met de leesbare kopieën uit een Linkwarden-"
+        "import of van de plugin links-archief. Alles blijft in VaultX. Uit = geen markeringen tonen of "
+        "maken (wat je markeerde, blijft bewaard).",
+        "kennis",
+        requires=("links",),
+    ),
+    Plugin(
         "links-delen",
         "Collecties delen in Links",
         "Een collectie delen via een geheime link, zoals de publieke collecties van Linkwarden: wie de link "
