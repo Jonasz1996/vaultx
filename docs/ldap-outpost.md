@@ -40,7 +40,7 @@ VaultX bewaart het bindwachtwoord versleuteld; opvragen staat in de auditlog.
         - "389:3389"
         - "636:6636"
       environment:
-        AUTHENTIK_HOST: https://authentik.jbogaert.be
+        AUTHENTIK_HOST: https://authentik.example.com
         AUTHENTIK_INSECURE: "false"
         AUTHENTIK_TOKEN: <outpost-token>
   ```
@@ -52,7 +52,7 @@ VaultX bewaart het bindwachtwoord versleuteld; opvragen staat in de auditlog.
 ## Testen
 
 Vul onder *Adres van de outpost* in hoe VaultX en de apps de outpost bereiken
-(bv. `ldaps://192.168.115.162:636`). *Bind testen* bindt met het bind-account en telt de gebruikers
+(bv. `ldaps://192.168.1.162:636`). *Bind testen* bindt met het bind-account en telt de gebruikers
 en groepen die het ziet. Met een gebruikersnaam en wachtwoord bindt het ook als die gebruiker, zoals
 OPNsense dat doet. Pas na een geslaagde test kan een app op de SSO-migratiepagina naar LDAP.
 

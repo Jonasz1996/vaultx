@@ -2,7 +2,7 @@
 # Een SSO-plugin van VaultX uitrollen zonder dat VaultX zelf SSH doet (backlog 98), bv. door
 # ClusterForge of met de hand. Draait OP HET TOESTEL (bv. de firewall) als root:
 #
-#   VAULTX_URL=https://vaultx.jbogaert.be VAULTX_API_KEY=vxk_... \
+#   VAULTX_URL=https://vaultx.example.com VAULTX_API_KEY=vxk_... \
 #     sh sso-plugin-install.sh <doel-id> [install|status|uninstall]
 #
 # Haalt GET /api/v1/sso-plugins/targets/<doel-id>/bundle (bundel + config.json van dat toestel,

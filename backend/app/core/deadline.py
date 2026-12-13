@@ -1,5 +1,5 @@
 """Testknoppen ("Verbinding testen") wachten nooit eindeloos: na TEST_TIMEOUT seconden een
-duidelijke fout, bv. "Geen verbinding met https://authentik.jbogaert.be (time-out na 10 s)"."""
+duidelijke fout, bv. "Geen verbinding met https://authentik.example.com (time-out na 10 s)"."""
 
 from __future__ import annotations
 

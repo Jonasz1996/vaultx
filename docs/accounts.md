@@ -69,7 +69,7 @@ aanraken. Bij de eerste sleutel krijg je eenmalig een **herstelcode**; bewaar di
 
 ## Authenticator-app na het wachtwoord
 
-Voor inloggen op het IP-adres (bv. `https://192.168.115.160/login?lokaal=1`), waar een sleutel
+Voor inloggen op het IP-adres (bv. `https://192.168.1.160/login?lokaal=1`), waar een sleutel
 niet werkt. Op je eigen gebruikerspagina: *Authenticator-app voor het wachtwoordlogin* →
 *Authenticator-app koppelen*, wachtwoord invullen, de QR-code scannen (Authenticator, Aegis, 2FAS, …) en een code
 ter bevestiging invullen. Was dit je eerste tweede stap, dan krijg je ook een herstelcode.
@@ -83,7 +83,7 @@ ter bevestiging invullen. Was dit je eerste tweede stap, dan krijg je ook een he
 
 Op het IP toont de loginpagina geen gewone Authentik-knop, want Authentik stuurt je na het
 inloggen altijd terug naar de domeinnaam. Is `VAULTX_PUBLIC_URL` een https-domeinnaam, dan zie je
-wel *Inloggen via Authentik (op vaultx.jbogaert.be)*: die knop gaat expliciet naar de domeinnaam.
+wel *Inloggen via Authentik (op vaultx.example.com)*: die knop gaat expliciet naar de domeinnaam.
 
 Wachtwoordlogin helemaal uitzetten: `VAULTX_LOCAL_LOGIN_ENABLED=false`. De loginpagina toont dan
 enkel Authentik en bestaande wachtwoorden werken niet meer (ze blijven wel bewaard).

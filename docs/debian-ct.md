@@ -166,8 +166,8 @@ NPM-host in, dan kan niemand op je LAN via een vals `X-Forwarded-For` de
 rate limit op logins omzeilen of een vals IP in de auditlog zetten:
 
 ```bash
-# vervang 192.168.10.244 door het IP van je NPM-host
-echo 'set_real_ip_from 192.168.10.244;' > /etc/vaultx/nginx-realip.conf
+# vervang 192.168.1.244 door het IP van je NPM-host
+echo 'set_real_ip_from 192.168.1.244;' > /etc/vaultx/nginx-realip.conf
 nginx -t && systemctl reload nginx
 ```
 

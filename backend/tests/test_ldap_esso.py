@@ -21,7 +21,7 @@ async def _app(admin, org_id: str, name: str, url: str) -> str:
 async def test_ldap_hosts_only_for_ldap_apps_in_my_orgs(admin, make_client):
     thuis = (await admin.post_json("/api/v1/organizations", {"slug": "thuis", "name": "Thuis"})).json()
     ander = (await admin.post_json("/api/v1/organizations", {"slug": "ander", "name": "Ander"})).json()
-    fw = await _app(admin, thuis["id"], "OPNsense", "https://fw.jbogaert.be")
+    fw = await _app(admin, thuis["id"], "OPNsense", "https://fw.example.com")
     nas = await _app(admin, thuis["id"], "TrueNAS", "https://nas.lan:8443/ui")
     graf = await _app(admin, thuis["id"], "Grafana", "https://grafana.lan")
     vreemd = await _app(admin, ander["id"], "Vreemd", "https://vreemd.lan")
@@ -49,7 +49,7 @@ async def test_ldap_hosts_only_for_ldap_apps_in_my_orgs(admin, make_client):
     body = r.json()
     assert body["username"] == "jonas"
     assert body["apps"] == [
-        {"app": "OPNsense", "hosts": ["fw.jbogaert.be"]},
+        {"app": "OPNsense", "hosts": ["fw.example.com"]},
         {"app": "TrueNAS", "hosts": ["nas.lan:8443"]},
     ]
 

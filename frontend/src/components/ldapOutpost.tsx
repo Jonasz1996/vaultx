@@ -107,7 +107,7 @@ function SetupForm({
           <span>Adres van de outpost (voor de apps en de testknop)</span>
           <input
             value={url}
-            placeholder="ldaps://192.168.115.162:636"
+            placeholder="ldaps://192.168.1.162:636"
             onChange={(e) => on(setUrl)(e.target.value)}
           />
           <small className="muted">
@@ -411,7 +411,7 @@ function AddressForm({
       <div className="row wrap">
         <input
           value={url}
-          placeholder="ldaps://192.168.115.162:636"
+          placeholder="ldaps://192.168.1.162:636"
           onChange={(e) => setUrl(e.target.value)}
           aria-label="Adres van de outpost"
         />

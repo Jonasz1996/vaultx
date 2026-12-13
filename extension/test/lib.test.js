@@ -145,16 +145,16 @@ test("login-item met itemsleutel en vx-velden", async () => {
 
 test("ESSO: LDAP-hosts van VaultX, exact dezelfde host en poort", () => {
   const { onLdapHost, ldapPassword } = require("../lib/match.js");
-  const hosts = ["fw.jbogaert.be", "nas.lan:8443"];
-  assert.ok(onLdapHost(hosts, "https://fw.jbogaert.be/index.php"));
-  assert.ok(onLdapHost(hosts, "http://fw.jbogaert.be/"));
-  assert.ok(!onLdapHost(hosts, "https://fw.jbogaert.be:4443/"));
-  assert.ok(!onLdapHost(hosts, "https://evil.fw.jbogaert.be/"));
-  assert.ok(!onLdapHost(hosts, "https://fw.jbogaert.be.evil.test/"));
+  const hosts = ["fw.example.com", "nas.lan:8443"];
+  assert.ok(onLdapHost(hosts, "https://fw.example.com/index.php"));
+  assert.ok(onLdapHost(hosts, "http://fw.example.com/"));
+  assert.ok(!onLdapHost(hosts, "https://fw.example.com:4443/"));
+  assert.ok(!onLdapHost(hosts, "https://evil.fw.example.com/"));
+  assert.ok(!onLdapHost(hosts, "https://fw.example.com.evil.test/"));
   assert.ok(onLdapHost(hosts, "https://nas.lan:8443/ui/signin"));
   assert.ok(!onLdapHost(hosts, "https://nas.lan/ui/signin"));
-  assert.ok(!onLdapHost(["fw.jbogaert.be/pad"], "https://fw.jbogaert.be/"));
-  assert.ok(!onLdapHost(null, "https://fw.jbogaert.be/"));
+  assert.ok(!onLdapHost(["fw.example.com/pad"], "https://fw.example.com/"));
+  assert.ok(!onLdapHost(null, "https://fw.example.com/"));
   assert.equal(ldapPassword("geheim", "123456"), "geheim;123456");
   assert.equal(ldapPassword("geheim", undefined), "geheim");
 });
@@ -184,13 +184,13 @@ test("Enter: vx:enter in het item wint van de instelling", () => {
 test("SSO-beheer: autofill-account per app op host (en poort)", () => {
   const { accountFor } = require("../lib/match.js");
   const accounts = [
-    { app: "NPM", cipher_id: "c-npm", hosts: ["npm.jbogaert.be"] },
-    { app: "PVE", cipher_id: "c-pve", hosts: ["pve.jbogaert.be:8006"] },
+    { app: "NPM", cipher_id: "c-npm", hosts: ["npm.example.com"] },
+    { app: "PVE", cipher_id: "c-pve", hosts: ["pve.example.com:8006"] },
   ];
-  assert.equal(accountFor(accounts, "https://npm.jbogaert.be/login"), "c-npm");
-  assert.equal(accountFor(accounts, "https://npm.jbogaert.be:8443/"), null);
-  assert.equal(accountFor(accounts, "https://pve.jbogaert.be:8006/"), "c-pve");
-  assert.equal(accountFor(accounts, "https://pve.jbogaert.be/"), null);
-  assert.equal(accountFor(accounts, "https://evil.example/npm.jbogaert.be"), null);
-  assert.equal(accountFor(null, "https://npm.jbogaert.be/"), null);
+  assert.equal(accountFor(accounts, "https://npm.example.com/login"), "c-npm");
+  assert.equal(accountFor(accounts, "https://npm.example.com:8443/"), null);
+  assert.equal(accountFor(accounts, "https://pve.example.com:8006/"), "c-pve");
+  assert.equal(accountFor(accounts, "https://pve.example.com/"), null);
+  assert.equal(accountFor(accounts, "https://evil.example/npm.example.com"), null);
+  assert.equal(accountFor(null, "https://npm.example.com/"), null);
 });

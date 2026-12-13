@@ -4,7 +4,7 @@ Na een netwerkwissel (zoals de VLAN-wissel van 19 oktober, 192.168.0.x naar 192.
 de proxy hosts, locations en streams in NPM nog naar de oude adressen. De assistent:
 
 1. zoekt in NPM elk forward-adres in het oude subnet en rekent het nieuwe uit (de host-bits blijven:
-   192.168.0.12 wordt 192.168.10.12);
+   192.168.0.12 wordt 192.168.1.12);
 2. toont dat als voorbeeld, zonder iets te schrijven;
 3. voert elke gekozen wijziging uit via NPM beheren: één host tegelijk, met journaal, controle
    achteraf en automatisch terugzetten. Bij de eerste die niet lukt, stopt hij.

@@ -7,9 +7,9 @@ een back-up controleren en terugzetten. De details staan in de gelinkte document
 
 | Wat | Waar |
 |---|---|
-| Nodes | `vaultx`, `vaultx2`, `vaultx3` op 192.168.115.157, .158, .159 |
-| VIP (upstream in NPM) | 192.168.115.160, poort 80 |
-| PostgreSQL (gedeeld) | 192.168.115.161:5432, op node 157 |
+| Nodes | `vaultx`, `vaultx2`, `vaultx3` op 192.168.1.157, .158, .159 |
+| VIP (upstream in NPM) | 192.168.1.160, poort 80 |
+| PostgreSQL (gedeeld) | 192.168.1.161:5432, op node 157 |
 | Dienst op elke node | `cf-vaultx.service` (`vaultx.service` staat uit, dat is normaal) |
 | Nachtelijke back-up | node 157, `/var/backups/vaultx` (rond 03:15) |
 
@@ -72,7 +72,7 @@ alias vx='/opt/vaultx/venv/bin/python -m app.cli'
 
    ```bash
    vx doctor
-   curl -fsS http://192.168.115.157/health/ready; curl -fsS http://192.168.115.158/health/ready; curl -fsS http://192.168.115.159/health/ready
+   curl -fsS http://192.168.1.157/health/ready; curl -fsS http://192.168.1.158/health/ready; curl -fsS http://192.168.1.159/health/ready
    ```
 
    Verwacht overal `OK` en `"migrations": "ok"`. De controle `nodes` zegt of elke node dezelfde
@@ -180,7 +180,7 @@ VaultX-bundel is).
 git -C /pad/naar/vaultx archive <commit> CHANGELOG.md backend/requirements.txt backend/app/__init__.py \
     backend/alembic/versions | gzip > /tmp/preflight.tar.gz
 curl -fsS -X POST -H "Authorization: Bearer vxk_..." -H "Content-Type: application/gzip" \
-    --data-binary @/tmp/preflight.tar.gz https://vaultx.jbogaert.be/api/v1/health/preflight \
+    --data-binary @/tmp/preflight.tar.gz https://vaultx.example.com/api/v1/health/preflight \
   | jq '{pip_install, downgrade, migraties: [.migrations.added[].id], database, notes,
          bij_de_update: [.changelog.added[]? | select(.action) | {pr, title, kind, on_update}]}'
 ```
@@ -230,7 +230,7 @@ lukt.
 ClusterForge zet in `/etc/vaultx/vaultx.env` van elke node (zie [ntfy.md](ntfy.md)):
 
 ```bash
-NTFY_URL=http://192.168.109.10
+NTFY_URL=http://192.168.1.109
 NTFY_TOKEN=<schrijf-token van app-vaultx, enkel in ClusterForge>
 NTFY_TOPIC=vaultx
 ```
@@ -298,10 +298,10 @@ instantiebeheerder.
 instantiebeheerder) en laat ClusterForge na elke wijziging, of elk uur, de volledige lijst sturen:
 
 ```bash
-curl -fsS -X PUT https://vaultx.jbogaert.be/api/v1/inventory/clusterforge \
+curl -fsS -X PUT https://vaultx.example.com/api/v1/inventory/clusterforge \
   -H "Authorization: Bearer vxk_..." -H "Content-Type: application/json" \
-  -d '{"apps": [{"id": "grafana", "name": "Grafana", "url": "https://grafana.jbogaert.be", "group": "monitoring", "login": "app"},
-                {"id": "homepage", "name": "Homepage", "url": "https://home.jbogaert.be", "login": "none"}]}'
+  -d '{"apps": [{"id": "grafana", "name": "Grafana", "url": "https://grafana.example.com", "group": "monitoring", "login": "app"},
+                {"id": "homepage", "name": "Homepage", "url": "https://home.example.com", "login": "none"}]}'
 ```
 
 Het antwoord telt wat erbij kwam, veranderde en verdween (`added`, `updated`, `removed`). Wat niet

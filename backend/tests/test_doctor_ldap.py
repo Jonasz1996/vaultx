@@ -89,11 +89,11 @@ async def test_outpost_from_sso_page_bind_search_and_health(admin, fake_authenti
     # De outpost antwoordt, maar Authentik ziet geen draaiende instantie (de fake meldt er nog geen).
     found = await _ldap(fake_authentik, fake_ldap.factory)
     [bound, health] = found
-    assert bound.level == OK and "ldaps://192.168.115.162:636" in bound.message
-    assert "2 gebruikers" in bound.message and "dc=jbogaert,dc=be" in bound.message
+    assert bound.level == OK and "ldaps://192.168.1.162:636" in bound.message
+    assert "2 gebruikers" in bound.message and "dc=example,dc=com" in bound.message
     assert health.level == WARN and "geen draaiende instantie" in health.message
     assert "VaultX LDAP-outpost" in health.message and "runbook-ldap-login.md" in health.message
-    assert fake_ldap.calls[-1] == ("ldaps://192.168.115.162:636", bind_dn)
+    assert fake_ldap.calls[-1] == ("ldaps://192.168.1.162:636", bind_dn)
 
     # Gezond: één instantie, net gemeld, juiste versie.
     fake_authentik.outpost_states[pk] = [_state()]
@@ -146,13 +146,13 @@ async def test_secret_never_in_output(admin, fake_authentik, fake_ldap):
 
 async def test_plain_ldap_and_unchecked_certificate(admin, fake_authentik, fake_ldap):
     _, base, _ = await _setup(admin, fake_authentik, fake_ldap)
-    r = await admin.patch_json(base, {"ldap_url": "ldap://192.168.115.162:389", "verify_tls": True})
+    r = await admin.patch_json(base, {"ldap_url": "ldap://192.168.1.162:389", "verify_tls": True})
     assert r.status_code == 200, r.text
     assert (await admin.post_json(f"{base}/test", {})).json()["ok"]
     found = await _ldap(fake_authentik, fake_ldap.factory)
     assert any(f.level == INFO and "ldap:// zonder TLS" in f.message for f in found), _levels(found)
 
-    r = await admin.patch_json(base, {"ldap_url": "ldaps://192.168.115.162:636", "verify_tls": False})
+    r = await admin.patch_json(base, {"ldap_url": "ldaps://192.168.1.162:636", "verify_tls": False})
     assert r.status_code == 200, r.text
     assert (await admin.post_json(f"{base}/test", {})).json()["ok"]  # een nieuw adres wist de test
     found = await _ldap(fake_authentik, fake_ldap.factory)
@@ -172,7 +172,7 @@ async def test_bind_password_that_cannot_be_decrypted(admin, fake_authentik, fak
 async def test_url_from_settings_without_bind_account(fake_authentik, fake_ldap, monkeypatch):
     s = get_settings()
     monkeypatch.setattr(s, "ldap_url", "ldaps://ldap.lan:636")
-    monkeypatch.setattr(s, "ldap_base_dn", "dc=jbogaert,dc=be")
+    monkeypatch.setattr(s, "ldap_base_dn", "dc=example,dc=com")
     found = await _ldap(fake_authentik, fake_ldap.factory)
     assert (found[0].level, found[0].message) == (OK, "LDAP-outpost antwoordt op ldaps://ldap.lan:636")
     assert found[1].level == INFO and "enkel met de gebruikersnaam" in found[1].message

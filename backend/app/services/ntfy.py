@@ -2,8 +2,9 @@
 
 Waarheen: NTFY_URL, NTFY_TOKEN en NTFY_TOPIC (zoals ClusterForge ze zet), VAULTX_NTFY_* of
 Instellingen > Integraties > Meldingen (ntfy). Zonder token en zonder eigen topic-URL staat melden
-uit. Standaard gaat alles naar de centrale ntfy van ClusterForge (``http://192.168.109.10``), topic
-``vaultx``; het app-account ``app-vaultx`` mag enkel schrijven op ``vaultx`` en ``vaultx-*``.
+uit, en zonder server ook (er is geen vaste server). Onder ClusterForge zet die NTFY_URL naar de
+centrale ntfy; topic standaard ``vaultx``; het app-account ``app-vaultx`` mag enkel schrijven op
+``vaultx`` en ``vaultx-*``.
 
 Regels uit de ntfy-handleiding (8/12), voor elke melding:
 
@@ -55,7 +56,8 @@ from app.core.config import Settings
 log = logging.getLogger(__name__)
 
 PLUGIN = "ntfy"
-DEFAULT_URL = "http://192.168.109.10"
+# Geen vaste server meer (publieke release): zonder NTFY_URL of Integraties > Meldingen staat melden uit.
+DEFAULT_URL = ""
 DEFAULT_TOPIC = "vaultx"
 TIMEOUT = 5.0
 REPEAT = timedelta(hours=1)
@@ -130,6 +132,8 @@ def resolve_target(
         token = settings.ntfy_token.get_secret_value() if settings.ntfy_token else ""
     token = (token or "").strip()
     chosen = ((topic if topic is not None else settings.ntfy_topic) or "").strip()
+    if not raw and not DEFAULT_URL:
+        raise NtfyError("Melden staat uit: geen server (NTFY_URL of Integraties > Meldingen)")
     parts = urlsplit(raw or DEFAULT_URL)
     if parts.scheme not in ("http", "https") or not parts.netloc:
         raise NtfyError("Ongeldige ntfy-URL: gebruik een adres dat met http:// of https:// begint")

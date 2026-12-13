@@ -130,7 +130,7 @@ describe("onveilige websites (backlog 238)", () => {
   });
 
   it("herkent adressen op je eigen netwerk", () => {
-    for (const h of ["192.168.10.1", "10.0.0.5", "172.16.3.4", "172.31.255.1", "127.0.0.1", "169.254.1.1", "100.64.0.1",
+    for (const h of ["192.168.1.1", "10.0.0.5", "172.16.3.4", "172.31.255.1", "127.0.0.1", "169.254.1.1", "100.64.0.1",
       "localhost", "nas", "router.lan", "printer.local", "pve.home.arpa", "db.internal", "[::1]", "fd12:3456::1", "fe80::1"])
       expect(isLocalHost(h), h).toBe(true);
     for (const h of ["example.com", "8.8.8.8", "172.32.0.1", "192.169.0.1", "100.128.0.1", "2001:db8::1", "lan.example.com"])

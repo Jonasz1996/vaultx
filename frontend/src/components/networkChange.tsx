@@ -71,7 +71,7 @@ export function NetworkChangeCard({ base, onDone }: { base: string; onDone: () =
     <div className="form">
       <p className="small muted">
         Verhuisden je apps naar een ander subnet? VaultX zoekt elk forward-adres in NPM in het oude subnet en zet het op
-        hetzelfde adres in het nieuwe (192.168.0.12 wordt 192.168.10.12). Eerst zie je een voorbeeld. Daarna gaat het
+        hetzelfde adres in het nieuwe (192.168.0.12 wordt 192.168.1.12). Eerst zie je een voorbeeld. Daarna gaat het
         één host tegelijk, met journaal en automatisch terugzetten.
       </p>
       <div className="row wrap">
@@ -81,7 +81,7 @@ export function NetworkChangeCard({ base, onDone }: { base: string; onDone: () =
         </label>
         <label className="field">
           <span>Nieuw subnet</span>
-          <input value={newNet} onChange={(e) => setNewNet(e.target.value)} placeholder="192.168.10.0/24" />
+          <input value={newNet} onChange={(e) => setNewNet(e.target.value)} placeholder="192.168.1.0/24" />
         </label>
         <button className="btn" disabled={!oldNet || !newNet || preview.isPending} onClick={() => preview.mutate()}>
           {preview.isPending ? "Bezig…" : "Voorbeeld"}

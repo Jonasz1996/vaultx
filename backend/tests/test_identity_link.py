@@ -44,10 +44,10 @@ async def _me(c) -> dict:
 
 async def test_first_user_is_created_then_unknown_identities_wait(make_client):
     jonas = await make_client()
-    r = await _flow(jonas, "jonas", email="jonas@jbogaert.be")
+    r = await _flow(jonas, "jonas", email="jonas@example.com")
     assert r.headers["location"] == "/vault"  # lege VaultX: de eerste gebruiker meteen
     me = await _me(jonas)
-    assert me["email"] == "jonas@jbogaert.be"
+    assert me["email"] == "jonas@example.com"
 
     other = await make_client()
     r = await _flow(other, "akadmin", email="admin@example.org")
@@ -71,14 +71,14 @@ async def test_first_user_is_created_then_unknown_identities_wait(make_client):
 
 async def test_link_after_logging_in_with_existing_account(make_client):
     jonas = await make_client()
-    await _flow(jonas, "jonas", email="jonas@jbogaert.be")
+    await _flow(jonas, "jonas", email="jonas@example.com")
     jonas_id = (await _me(jonas))["id"]
 
     c = await make_client()
     r = await _flow(c, "akadmin", email="admin@example.org")
     assert r.headers["location"].startswith("/login/nieuw")
     # Koppelen: eerst aanmelden met het bestaande account, dan de wachtende identiteit koppelen.
-    await _flow(c, "jonas", email="jonas@jbogaert.be")
+    await _flow(c, "jonas", email="jonas@example.com")
     r = await c.post("/auth/pending/link", headers=c.mutating_headers())
     assert r.status_code == 200 and r.json() == {"linked": "akadmin"}
 
@@ -87,7 +87,7 @@ async def test_link_after_logging_in_with_existing_account(make_client):
     r = await _flow(later, "akadmin", email="admin@example.org")
     assert r.headers["location"] == "/vault"
     me = await _me(later)
-    assert me["id"] == jonas_id and me["email"] == "jonas@jbogaert.be" and me["is_admin"]
+    assert me["id"] == jonas_id and me["email"] == "jonas@example.com" and me["is_admin"]
     ids = (await later.get("/api/v1/me/identities")).json()
     assert ids["primary"]["username"] == "jonas"
     [linked] = ids["linked"]
@@ -106,7 +106,7 @@ async def test_link_after_logging_in_with_existing_account(make_client):
 
 async def test_link_from_settings_moves_an_empty_account(make_client):
     jonas = await make_client()
-    await _flow(jonas, "jonas", email="jonas@jbogaert.be")
+    await _flow(jonas, "jonas", email="jonas@example.com")
     users_before = len((await jonas.get("/api/v1/users")).json()["items"])
 
     # Het lege account van vroeger (zoals akadmin na 0741114).
@@ -120,9 +120,9 @@ async def test_link_from_settings_moves_an_empty_account(make_client):
     assert r.headers["location"] == "/vault?gekoppeld=1"
     assert jonas.fake.prompts[-1] == "login"  # Authentik vraagt opnieuw welk account
     # Per ongeluk weer als jonas zelf: niets gekoppeld, wel een duidelijke melding.
-    r = await _flow(jonas, "jonas", email="jonas@jbogaert.be", link="1")
+    r = await _flow(jonas, "jonas", email="jonas@example.com", link="1")
     assert r.headers["location"] == "/vault?gekoppeld=eigen"
-    assert (await _me(jonas))["email"] == "jonas@jbogaert.be"
+    assert (await _me(jonas))["email"] == "jonas@example.com"
     # Het lege account blijft staan (nooit zelf verwijderen), gedeactiveerd en zonder identiteit.
     users = (await jonas.get("/api/v1/users")).json()["items"]
     assert len(users) == users_before + 1
@@ -166,7 +166,7 @@ async def test_cli_deletes_only_an_empty_account(make_client):
     from app.core.errors import VaultXError
 
     jonas = await make_client()
-    await _flow(jonas, "jonas", email="jonas@jbogaert.be")
+    await _flow(jonas, "jonas", email="jonas@example.com")
     for sub in ("akadmin", "bob"):
         c = await make_client()
         await _flow(c, sub)
@@ -180,7 +180,7 @@ async def test_cli_deletes_only_an_empty_account(make_client):
         await cli.delete_empty_user("niemand@example.com")
     assert await cli.delete_empty_user("AKADMIN@example.com") == "akadmin@example.com"
     users = (await jonas.get("/api/v1/users")).json()["items"]
-    assert {u["email"] for u in users} == {"jonas@jbogaert.be", "bob@example.com"}
+    assert {u["email"] for u in users} == {"jonas@example.com", "bob@example.com"}
 
 
 async def test_no_new_accounts_via_authentik_by_default(make_client, monkeypatch):
@@ -188,7 +188,7 @@ async def test_no_new_accounts_via_authentik_by_default(make_client, monkeypatch
     monkeypatch.setattr(get_settings(), "oidc_new_accounts", False)
     monkeypatch.setattr(get_settings(), "oidc_auto_create", True)  # doet zonder new_accounts niets
     jonas = await make_client()
-    await _flow(jonas, "jonas", email="jonas@jbogaert.be")  # lege VaultX: de eerste gebruiker wel
+    await _flow(jonas, "jonas", email="jonas@example.com")  # lege VaultX: de eerste gebruiker wel
     users_before = len((await jonas.get("/api/v1/users")).json()["items"])
 
     c = await make_client()
@@ -200,5 +200,5 @@ async def test_no_new_accounts_via_authentik_by_default(make_client, monkeypatch
     assert len((await jonas.get("/api/v1/users")).json()["items"]) == users_before
 
     # Koppelen kan wel.
-    await _flow(c, "jonas", email="jonas@jbogaert.be")
+    await _flow(c, "jonas", email="jonas@example.com")
     assert (await c.post("/auth/pending/link", headers=c.mutating_headers())).status_code == 200

@@ -23,7 +23,7 @@ class SetupStatusOut(BaseModel):
 
 
 class NpmQuickSetup(BaseModel):
-    base_url: str = Field(max_length=2048, examples=["http://192.168.10.5:81"])
+    base_url: str = Field(max_length=2048, examples=["http://192.168.1.5:81"])
     identity: str = Field(min_length=1, max_length=320, description="E-mailadres van het NPM-account")
     secret: str = Field(min_length=1, max_length=1024, description="Wachtwoord; wordt nooit teruggegeven")
     verify_tls: bool = True

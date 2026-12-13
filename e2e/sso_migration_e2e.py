@@ -129,10 +129,10 @@ def main() -> None:
             assert r.ok, r.text()
             org = r.json()["id"]
             for name, url, app_type in (
-                ("Proxmox", "https://pve.jbogaert.be", "proxmox"),
-                ("OPNsense", "https://fw.jbogaert.be", "opnsense"),
-                ("Uptime Kuma", "https://status.jbogaert.be", "uptime-kuma"),
-                ("Pentest-dashboard", "https://pentest.jbogaert.be", None),
+                ("Proxmox", "https://pve.example.com", "proxmox"),
+                ("OPNsense", "https://fw.example.com", "opnsense"),
+                ("Uptime Kuma", "https://status.example.com", "uptime-kuma"),
+                ("Pentest-dashboard", "https://pentest.example.com", None),
             ):
                 body = {"name": name, "url": url, "app_type": app_type}
                 r = page.request.post(
@@ -161,7 +161,7 @@ def main() -> None:
             pve.get_by_role("button", name="Openen").click()
             dialog = page.locator("dialog[open]")
             expect(dialog.get_by_role("heading", name="SSO-migratie: Proxmox")).to_be_visible()
-            expect(dialog.locator("textarea")).to_have_value("https://pve.jbogaert.be")
+            expect(dialog.locator("textarea")).to_have_value("https://pve.example.com")
             expect(dialog.get_by_label("Gebruikersnaam in de app")).to_have_value("breakglass@pve")
             dialog.get_by_role("button", name="Dry-run").click()
             expect(dialog.locator(".check-block").first).to_be_visible()

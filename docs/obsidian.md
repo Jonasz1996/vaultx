@@ -24,8 +24,8 @@ een Obsidian-kluis met de notities in VaultX, op desktop en mobiel.
    staat op `/obsidian/vaultx-sync/`. Zelf bouwen kan ook: `cd obsidian-plugin && npm ci && npm run build`.
 2. Zet `main.js` en `manifest.json` in `<je kluis>/.obsidian/plugins/vaultx-sync/`.
 3. Obsidian > Instellingen > Community-plugins > *VaultX Sync* aanzetten.
-4. Instellingen van VaultX Sync: server (bv. `https://vaultx.jbogaert.be`, of thuis
-   `https://192.168.115.160`) en je e-mailadres.
+4. Instellingen van VaultX Sync: server (bv. `https://vaultx.example.com`, of thuis
+   `https://192.168.1.160`) en je e-mailadres.
 5. Ontgrendelen met je master password (en de code van je authenticator-app als je kluis
    tweestapsverificatie heeft; het toestel wordt daarna 30 dagen onthouden).
 
@@ -51,7 +51,7 @@ regels als de plugin; het hoort bij de plugin *Obsidian (VaultX Sync)* van Vault
 1. Download `vaultx-notes.mjs`: *Notities* > ⋯ > *Obsidian (VaultX Sync)…* (staat op
    `/obsidian/vaultx-sync/vaultx-notes.mjs`), of bouw het: `cd obsidian-plugin && npm ci && npm run build`.
    Nodig: Node.js 20 of nieuwer.
-2. `node vaultx-notes.mjs sync ~/Notities --server https://vaultx.jbogaert.be --email <jij>`.
+2. `node vaultx-notes.mjs sync ~/Notities --server https://vaultx.example.com --email <jij>`.
    De map wordt gemaakt als ze nog niet bestaat. Het vraagt je master password (en de code van
    je authenticator-app; daarna onthoudt VaultX het toestel 30 dagen).
 3. Daarna volstaat `node vaultx-notes.mjs sync ~/Notities`: server, e-mailadres en de syncstand

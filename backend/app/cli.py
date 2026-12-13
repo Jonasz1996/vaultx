@@ -876,7 +876,7 @@ def main(argv: list[str] | None = None) -> int:
     src = li.add_mutually_exclusive_group(required=True)
     src.add_argument(
         "--dsn",
-        help="Linkwarden-database, bv. postgresql://linkwarden@192.168.10.193:5433/linkwarden "
+        help="Linkwarden-database, bv. postgresql://linkwarden@192.168.1.193:5433/linkwarden "
         "(wachtwoord via PGPASSWORD of ~/.pgpass)",
     )
     src.add_argument("--file", help="Linkwarden-export (.json) of browserbladwijzers (.html)")

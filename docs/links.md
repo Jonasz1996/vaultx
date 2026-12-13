@@ -266,7 +266,7 @@ Op de VaultX-server, als root:
 ```sh
 set -a; . /etc/vaultx/vaultx.env; set +a; cd /opt/vaultx/backend
 export PGPASSWORD='wachtwoord-van-de-linkwarden-db'
-DSN=postgresql://linkwarden@192.168.10.193:5433/linkwarden
+DSN=postgresql://linkwarden@192.168.1.193:5433/linkwarden
 
 # Welke Linkwarden-gebruikers zijn er?
 /opt/vaultx/venv/bin/python -m app.cli import-linkwarden --dsn $DSN --list-users

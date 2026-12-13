@@ -67,7 +67,7 @@ KEYWORDS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("pbs", ("pbs", "proxmox-backup", "proxmoxbackup", "backup-server")),
     ("proxmox", ("proxmox", "pve")),
     ("opnsense", ("opnsense",)),
-    # "nas" als los woord (nas.jbogaert.be, "NAS"): in een homelab vrijwel altijd TrueNAS.
+    # "nas" als los woord (nas.example.com, "NAS"): in een homelab vrijwel altijd TrueNAS.
     ("truenas", ("truenas", "freenas", "nas")),
     ("nginx-proxy-manager", ("nginx-proxy-manager", "nginxproxymanager", "npm")),
     ("uptime-kuma", ("uptime-kuma", "uptimekuma", "uptime", "kuma")),

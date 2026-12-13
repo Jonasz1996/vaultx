@@ -17,7 +17,7 @@ VaultX werkt met de officiële Bitwarden-apps, -extensies en -CLI.
 
 1. Installeer de extensie (Edge, Chrome, Firefox) of de app.
 2. Kies bij het aanmelden **Zelf gehost** en vul de server-URL in die op
-   *Apps, apparaten en beveiliging* staat (bv. `https://vaultx.jbogaert.be`).
+   *Apps, apparaten en beveiliging* staat (bv. `https://vaultx.example.com`).
 3. Log in met je e-mailadres en master password.
 
 Het apparaat verschijnt in de lijst op dat tabblad; je kan het daar ook afmelden. Een nieuw

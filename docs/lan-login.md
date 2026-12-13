@@ -10,7 +10,7 @@ extensie, als Authentik of de LDAP-cluster plat ligt, en ook van buitenaf (op af
   opent het formulier voor je VaultX-wachtwoord. Met `/login?lokaal=1`, op een adres waar
   Authentik niet kan (het LAN-IP) of na een fout (bv. *Authentik is momenteel niet bereikbaar*)
   staat het formulier meteen open.
-- **Van buitenaf** (een domeinnaam zoals `https://vaultx.jbogaert.be`, via NPM):
+- **Van buitenaf** (een domeinnaam zoals `https://vaultx.example.com`, via NPM):
   - **Tweede stap verplicht**: na je wachtwoord altijd een code uit je authenticator-app of je
     beveiligingssleutel (of de herstelcode). Zonder tweede stap weigert VaultX met de uitleg hoe
     je er een instelt (thuis, of na een login via Authentik, op je accountpagina).
@@ -25,7 +25,7 @@ extensie, als Authentik of de LDAP-cluster plat ligt, en ook van buitenaf (op af
   - **LDAP-login en een tijdelijk wachtwoord** (accountherstel) kunnen enkel thuis.
   - Een wachtwoordsessie zonder tweede stap (thuis gestart) werkt van buitenaf niet: daar log
     je opnieuw in.
-- **Op het thuisnetwerk** (bv. `https://192.168.115.160`): alles zoals voorheen, ook zonder
+- **Op het thuisnetwerk** (bv. `https://192.168.1.160`): alles zoals voorheen, ook zonder
   tweede stap en via *Authentik (LDAP)*.
 - **Niet geraakt:** de Bitwarden-clients (extensie, app) met je master password, de kluis zelf
   en de dashboard-API met een API-sleutel.
@@ -42,13 +42,13 @@ buitenaf niet. Let op: ligt Authentik dan plat, dan kan je van buitenaf niet in 
 ## Standalone: nooit doorsturen naar de domeinnaam
 
 VaultX werkt op elk adres op zichzelf, ook als Authentik, NPM of de domeinnaam plat ligt.
-Op een IP-adres of LAN-naam (`https://192.168.115.160`, `http://192.168.115.157`, `vaultx.lan`):
+Op een IP-adres of LAN-naam (`https://192.168.1.160`, `http://192.168.1.157`, `vaultx.lan`):
 
 - stuurt de loginpagina **nooit** door: niet naar `VAULTX_PUBLIC_URL`, niet naar Authentik, ook
   niet stil. Je krijgt altijd het formulier voor e-mail + hoofdwachtwoord (+ tweede stap);
 - blijft `?lokaal=1` gelden tot je het tabblad sluit: ook als je sessie verloopt en de webapp je
   terug naar de loginpagina stuurt, gaat ze niet naar Authentik;
-- de knop *Inloggen via Authentik (op vaultx.jbogaert.be)* blijft een gewone link die je zelf
+- de knop *Inloggen via Authentik (op vaultx.example.com)* blijft een gewone link die je zelf
   aanklikt.
 
 Het vroegere doorsturen van plain http op een IP-adres naar https (#69, `VAULTX_HTTP_REDIRECT`) is
@@ -64,7 +64,7 @@ geschrapt: de variabele doet niets meer. Wil je geen wachtwoord over plain http 
    de privé-netwerken). Zonder `VAULTX_TRUSTED_PROXIES` is een domeinnaam altijd "van buitenaf":
    achter NPM ziet VaultX anders het IP van NPM, en dat staat zelf op het LAN.
 
-Wil je dat VaultX op `vaultx.jbogaert.be` vanuit huis (split DNS) als thuisnetwerk telt (geen
+Wil je dat VaultX op `vaultx.example.com` vanuit huis (split DNS) als thuisnetwerk telt (geen
 verplichte tweede stap, geen ntfy-melding), zet dan
 `VAULTX_TRUSTED_PROXIES=<IP van NPM>`. De standaard nginx-config van VaultX
 (`deploy/debian/nginx-vaultx.conf` met `nginx-realip.conf`) haalt het echte client-IP al uit

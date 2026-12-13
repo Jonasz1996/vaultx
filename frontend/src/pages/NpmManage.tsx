@@ -1274,7 +1274,7 @@ function KindForm({
       data={data}
       set={set}
       rows={2}
-      placeholder="app.jbogaert.be"
+      placeholder="app.example.com"
       hint="Eén per regel (of gescheiden door komma's)."
     />
   );
@@ -1295,7 +1295,7 @@ function KindForm({
               ["https", "https"],
             ]}
           />
-          <Text label="Doelhost of IP" name="forward_host" data={data} set={set} placeholder="192.168.10.20" />
+          <Text label="Doelhost of IP" name="forward_host" data={data} set={set} placeholder="192.168.1.20" />
           <Text label="Poort" name="forward_port" data={data} set={set} type="number" placeholder="8080" />
         </div>
         <div className="row wrap">
@@ -1348,7 +1348,7 @@ function KindForm({
             ]}
           />
         </div>
-        <Text label="Doeldomein" name="forward_domain_name" data={data} set={set} placeholder="nieuw.jbogaert.be" />
+        <Text label="Doeldomein" name="forward_domain_name" data={data} set={set} placeholder="nieuw.example.com" />
         <div className="row wrap">
           <Toggle label="Pad behouden" name="preserve_path" data={data} set={set} />
           <Toggle label="Block common exploits" name="block_exploits" data={data} set={set} />
@@ -1372,7 +1372,7 @@ function KindForm({
           <Text label="Inkomende poort" name="incoming_port" data={data} set={set} type="number" placeholder="2222" />
           <Text label="Doelpoort" name="forwarding_port" data={data} set={set} type="number" placeholder="22" />
         </div>
-        <Text label="Doelhost of IP" name="forwarding_host" data={data} set={set} placeholder="192.168.10.30" />
+        <Text label="Doelhost of IP" name="forwarding_host" data={data} set={set} placeholder="192.168.1.30" />
         <div className="row wrap">
           <Toggle label="TCP" name="tcp_forwarding" data={data} set={set} />
           <Toggle label="UDP" name="udp_forwarding" data={data} set={set} />
@@ -1447,7 +1447,7 @@ function AccessListForm({ data, set, editing }: { data: Data; set: Setter; editi
             </select>
             <input
               value={String(cl.address ?? "")}
-              placeholder="192.168.10.0/24 of all"
+              placeholder="192.168.1.0/24 of all"
               onChange={(e) => setClient(i, { address: e.target.value })}
             />
             <button
@@ -1512,8 +1512,8 @@ function CertificateForm({ action, data, set, mbase }: { action: Action; data: D
             data={data}
             set={set}
             rows={2}
-            placeholder="app.jbogaert.be"
-            hint="Eén per regel. Een wildcard (*.jbogaert.be) kan enkel met een DNS-challenge."
+            placeholder="app.example.com"
+            hint="Eén per regel. Een wildcard (*.example.com) kan enkel met een DNS-challenge."
           />
           <Text label="Naam (optioneel)" name="nice_name" data={data} set={set} />
           <Select
@@ -1565,7 +1565,7 @@ function CertificateForm({ action, data, set, mbase }: { action: Action; data: D
         </>
       ) : (
         <>
-          <Text label="Naam" name="nice_name" data={data} set={set} placeholder="jbogaert.be wildcard" />
+          <Text label="Naam" name="nice_name" data={data} set={set} placeholder="example.com wildcard" />
           {pem}
         </>
       )}

@@ -1,6 +1,6 @@
 # Runbook: Authentik ligt plat
 
-Voor als `https://authentik.jbogaert.be` niet antwoordt (server, worker of database
+Voor als `https://authentik.example.com` niet antwoordt (server, worker of database
 weg, of een netwerkwissel). Alles hieronder werkt zonder Authentik. Volg de stappen in volgorde.
 
 Antwoordt Authentik wel, maar lukt enkel inloggen via LDAP niet? Zie
@@ -15,7 +15,7 @@ Authentik zelf nog antwoordt.
 | Waar | Hoe |
 |---|---|
 | Op het LAN | `https://<VIP of node-IP>/login?lokaal=1`, tab **VaultX-account**, met je VaultX-wachtwoord (en 2FA). Het automatisch doorsturen staat daar uit. |
-| Van buitenaf | `https://vaultx.jbogaert.be/login?lokaal=1` (of *Inloggen zonder Authentik*), met je VaultX-wachtwoord **en** je tweede stap (authenticator-app of sleutel). Je krijgt een ntfy-melding. Enkel in de strenge modus (`VAULTX_PASSWORD_LOGIN_LAN_ONLY=true`) gaat dit niet; gebruik dan VPN. |
+| Van buitenaf | `https://vaultx.example.com/login?lokaal=1` (of *Inloggen zonder Authentik*), met je VaultX-wachtwoord **en** je tweede stap (authenticator-app of sleutel). Je krijgt een ntfy-melding. Enkel in de strenge modus (`VAULTX_PASSWORD_LOGIN_LAN_ONLY=true`) gaat dit niet; gebruik dan VPN. |
 | Tab "Authentik (LDAP)" | Werkt niet als de outpost Authentik niet bereikt. De loginpagina zegt dan "Log in met je VaultX-wachtwoord". |
 
 Een sessie die al open was via Authentik blijft geldig tot ze verloopt.
@@ -49,7 +49,7 @@ Enkel nodig als Authentik langer wegblijft en je een app via haar domein nodig h
 
 ## 5. Als Authentik terug is
 
-1. Inloggen via Authentik op `https://vaultx.jbogaert.be` lukt weer.
+1. Inloggen via Authentik op `https://vaultx.example.com` lukt weer.
 2. Heb je in stap 4 een app losgemaakt: zet hem opnieuw om via *SSO-migratie* (dry-run, dan
    **Omzetten**). Het break-glass account blijft geldig.
 3. Op *LDAP-outpost* > **Uitrollen en status**: de outpost moet weer "verbonden" tonen, en de knop

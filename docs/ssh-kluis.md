@@ -58,7 +58,7 @@ geheugen. Het is één bestand voor Node.js 20 of nieuwer, zonder installatie.
 
 1. Download `vaultx-ssh-agent.mjs`: *Mijn kluis* > *Apps, apparaten en beveiliging* > **SSH-agent**
    (staat op `/ssh/vaultx-ssh-agent.mjs`), of bouw het: `cd obsidian-plugin && npm ci && npm run build`.
-2. `node vaultx-ssh-agent.mjs start --server https://vaultx.jbogaert.be --email <jij>`. Het vraagt
+2. `node vaultx-ssh-agent.mjs start --server https://vaultx.example.com --email <jij>`. Het vraagt
    je master password (en de code van je authenticator-app; daarna onthoudt VaultX het toestel 30
    dagen) en toont de sleutels:
 

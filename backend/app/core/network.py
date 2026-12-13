@@ -1,12 +1,12 @@
 """Thuisnetwerk of van buitenaf? (SSO stap 4)
 
-Van buitenaf komt VaultX enkel binnen via NPM op een domeinnaam (vaultx.jbogaert.be). Daar vraagt
+Van buitenaf komt VaultX enkel binnen via NPM op een domeinnaam (vaultx.example.com). Daar vraagt
 een wachtwoordlogin altijd een tweede stap; LDAP-login kan alleen op het thuisnetwerk. In de
 strenge modus (VAULTX_PASSWORD_LOGIN_LAN_ONLY=true) kan je van buitenaf enkel via Authentik in.
 
 Een request geldt als thuisnetwerk als:
 
-1. het adres een privé-IP of loopback is (bv. https://192.168.115.160), of een naam zonder punt
+1. het adres een privé-IP of loopback is (bv. https://192.168.1.160), of een naam zonder punt
    of op .lan/.local/.home.arpa/.internal: die zijn van buitenaf niet bereikbaar;
 2. of, op een domeinnaam, het echte IP van de client (X-Forwarded-For, enkel achter
    VAULTX_TRUSTED_PROXIES) in VAULTX_LAN_NETWORKS ligt.
