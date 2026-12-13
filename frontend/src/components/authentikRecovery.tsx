@@ -2,9 +2,10 @@
 // een nieuw wachtwoord of een nieuwe tweede factor instelt (bv. gsm kwijt). Enkel voor
 // instantiebeheerders. De link staat enkel in het geheugen van deze pagina: VaultX bewaart of logt hem nooit.
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api } from "../api/client";
 import type { AuthentikRecovery, AuthentikRecoveryLink, AuthentikRecoveryUser } from "../api/types";
+import { focusHeading, moveFocus } from "../focus";
 import { formatDate, relative } from "../format";
 import { Badge, Card, Empty, ErrorBox, Loading } from "./ui";
 
@@ -39,6 +40,8 @@ function RecoveryBody() {
   const [made, setMade] = useState<AuthentikRecoveryLink | null>(null);
   const [copied, setCopied] = useState<"ja" | "zelf" | null>(null);
   const field = useRef<HTMLInputElement>(null);
+  // De knop "Herstellink maken" waarop je drukte: Verbergen zet de focus daar terug (backlog 230).
+  const origin = useRef<HTMLElement | null>(null);
   const users = useQuery({
     queryKey: ["authentik-recovery", "users", term],
     queryFn: () => api.get<AuthentikRecoveryUser[]>(`${RECOVERY}/users`, { search: term }),
@@ -53,6 +56,11 @@ function RecoveryBody() {
       setCopied(null);
     },
   });
+
+  // Een nieuwe link: meteen in het veld en geselecteerd, klaar om te kopiëren (backlog 230).
+  useEffect(() => {
+    if (made) moveFocus(field.current, origin.current?.closest("section.card"));
+  }, [made]);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -108,7 +116,15 @@ function RecoveryBody() {
             <button className="btn" type="button" onClick={() => void copy()}>
               {copied === "ja" ? "Gekopieerd" : "Kopiëren"}
             </button>
-            <button className="btn btn-ghost" type="button" onClick={() => setMade(null)}>
+            <button
+              className="btn btn-ghost"
+              type="button"
+              onClick={(e) => {
+                // Het veld en deze knop verdwijnen: terug naar de knop van die gebruiker, anders de kop.
+                if (!moveFocus(origin.current, e.currentTarget)) focusHeading(e.currentTarget);
+                setMade(null);
+              }}
+            >
               Verbergen
             </button>
           </div>
@@ -148,7 +164,10 @@ function RecoveryBody() {
                       className="btn small"
                       disabled={create.isPending}
                       aria-label={`Herstellink maken: ${u.username}`}
-                      onClick={() => create.mutate(u)}
+                      onClick={(e) => {
+                        origin.current = e.currentTarget;
+                        create.mutate(u);
+                      }}
                     >
                       Herstellink maken
                     </button>

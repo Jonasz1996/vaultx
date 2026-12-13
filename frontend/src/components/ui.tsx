@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 import { ApiError } from "../api/client";
 
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: ReactNode; actions?: ReactNode }) {
@@ -92,6 +92,9 @@ export function Modal({
   wide?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  // De titel geeft de dialoog haar naam: een schermlezer zegt bij openen "Dagnotitie instellen,
+  // dialoog" in plaats van enkel "dialoog", en tests vinden haar met getByRole("dialog", {name}).
+  const titleId = useId();
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
@@ -106,6 +109,7 @@ export function Modal({
     <dialog
       ref={ref}
       className={wide ? "modal modal-wide" : "modal"}
+      aria-labelledby={titleId}
       // Het close-event komt een taak later. Ging de dialoog intussen weer open (Ctrl+O vlak na
       // Enter in de snelkiezer), dan hoort het bij de vorige keer en mag het de nieuwe niet sluiten.
       onClose={() => {
@@ -113,7 +117,7 @@ export function Modal({
       }}
     >
       <div className="modal-head">
-        <h2>{title}</h2>
+        <h2 id={titleId}>{title}</h2>
         <button className="btn-icon" onClick={onClose} aria-label="Sluiten">
           ×
         </button>

@@ -641,14 +641,18 @@ def main() -> None:
             a11y += a11y_problems(page, "/toegang (sessies)")
             if shots:
                 page.screenshot(path=str(shots / "toegang-sessies.png"), full_page=True)
-            # Afmelden vraagt eerst "Zeker?"; pas de tweede klik beëindigt de sessie.
-            card.get_by_role("button", name=re.compile(r"^Afmelden\s*: bob, Firefox 133")).click()
+            # Afmelden vraagt eerst "Zeker?"; pas de tweede klik beëindigt de sessie. Met het toetsenbord:
+            # Enter, dan nog eens Enter op dezelfde knop.
+            card.get_by_role("button", name=re.compile(r"^Afmelden\s*: bob, Firefox 133")).press("Enter")
             sure = card.get_by_role("button", name=re.compile(r"^Zeker\? Afmelden\s*: bob"))
             expect(sure).to_be_visible()
+            expect(sure).to_be_focused()
             assert [c for c in sess["calls"] if c[0] != "GET"] == [], sess["calls"]
-            sure.click()
+            page.keyboard.press("Enter")
             expect(card.get_by_role("status")).to_have_text("Sessie van bob afgemeld.")
             expect(card).to_contain_text("2 sessies in Authentik, van 1 gebruiker")
+            # De rij is weg: de focus staat op de kop van de kaart, niet op <body> (backlog 230).
+            expect(card.get_by_role("heading", name="Sessies in Authentik")).to_be_focused()
             assert ("DELETE", "/33333333-3333-4333-8333-333333333333") in sess["calls"], sess["calls"]
             # Alles van één gebruiker (bv. een verloren laptop).
             card.get_by_role("button", name=re.compile(r"^Alles afmelden\s*: akadmin")).click()
@@ -801,15 +805,18 @@ def main() -> None:
             card.get_by_role("button", name="Zoeken").click()
             expect(card.locator("tr", has_text="An Peeters")).to_contain_text("an@example.org", timeout=30_000)
             assert ("POST", "/users/5") not in rec["calls"], rec["calls"]  # zoeken maakt nog niets
-            card.get_by_role("button", name="Herstellink maken: an").click()
+            card.get_by_role("button", name="Herstellink maken: an").press("Enter")
             expect(card.get_by_label("Herstellink voor an")).to_have_value(once)
+            # Meteen in het veld en geselecteerd, klaar om te kopiëren (backlog 230).
+            expect(card.get_by_label("Herstellink voor an")).to_be_focused()
             expect(card.get_by_role("status")).to_contain_text("Werkt één keer")
             assert ("POST", "/users/5") in rec["calls"], rec["calls"]
             a11y += a11y_problems(page, "/toegang (herstellink)")
             if shots:
                 card.screenshot(path=str(shots / "toegang-herstellink.png"))
-            card.get_by_role("button", name="Verbergen").click()
+            card.get_by_role("button", name="Verbergen").press("Enter")
             expect(card.get_by_label("Herstellink voor an")).to_have_count(0)
+            expect(card.get_by_role("button", name="Herstellink maken: an")).to_be_focused()  # waar je vandaan kwam
             # Zonder herstelflow in Authentik: geen zoekveld, wel wat er ontbreekt.
             rec["status"] = {
                 "authentik": True,
@@ -873,7 +880,12 @@ def main() -> None:
                 "counts": {"none": 3, "required": 1},
             }
 
+            held: list = []  # verzoeken die de test even vasthoudt (knop uit tijdens het verzoek)
+
             def fake_apps_mfa(route) -> None:
+                if held == ["vasthouden"]:
+                    held.append(route)
+                    return
                 route.fulfill(status=200, content_type="application/json", body=json.dumps(apps_mfa))
 
             page.route("**/api/v1/authentik-mfa/apps", fake_apps_mfa)
@@ -891,7 +903,24 @@ def main() -> None:
             expect(card.locator("tr", has_text="Wiki").get_by_role("link")).to_have_attribute(
                 "href", "https://authentik.example.org/if/admin/#/core/applications/wiki"
             )
-            expect(card.get_by_role("button", name="Opnieuw nakijken: tweede factor per app")).to_be_enabled()
+            recheck = card.get_by_role("button", name="Opnieuw nakijken: tweede factor per app")
+            expect(recheck).to_be_enabled()
+            # Opnieuw nakijken met Enter: tijdens het verzoek is de knop uit (Chromium haalt er dan de focus
+            # af), daarna staat de focus er weer op (backlog 230).
+            held.append("vasthouden")
+            recheck.press("Enter")
+            expect(recheck).to_be_disabled()
+            for _ in range(100):
+                if len(held) > 1:
+                    break
+                page.wait_for_timeout(100)
+            assert len(held) == 2, "Opnieuw nakijken vroeg niets op"
+            lost = page.evaluate("() => document.activeElement === document.body")
+            print("    focus tijdens het verzoek:", "kwijt" if lost else "op de knop")
+            held.pop().fulfill(status=200, content_type="application/json", body=json.dumps(apps_mfa))
+            held.clear()
+            expect(recheck).to_be_enabled()
+            expect(recheck).to_be_focused()
             a11y += a11y_problems(page, "/toegang (tweede factor per app)")
             if shots:
                 card.screenshot(path=str(shots / "toegang-tweede-factor-per-app.png"))

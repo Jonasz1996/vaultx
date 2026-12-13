@@ -356,7 +356,7 @@ export function LinksPage() {
         </div>
       </aside>
 
-      <section className="links-main">
+      <section className="links-main" data-focus-box>
         <header className="page-header">
           <div>
             <h1>{title}</h1>
@@ -521,7 +521,9 @@ export function LinksPage() {
                           ),
                         )}
                         {archiveOn && !kinds.includes("readable") && <SaveCopyChip link={l} onSaved={refresh} />}
-                        {checkOn && l.check_status === "kapot" && <BrokenChip link={l} onChecked={refresh} />}
+                        {checkOn && l.check_status === "kapot" && (
+                          <BrokenChip link={l} onChecked={refresh} inBrokenList={view === "broken"} />
+                        )}
                       </div>
                     </div>
                     <div className="link-actions">

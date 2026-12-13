@@ -2,9 +2,10 @@
 // IP-adres, toestel, vervalt), met Afmelden per sessie of alles van die gebruiker. Enkel voor
 // instantiebeheerders; elke afmelding komt in de auditlog.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { api } from "../api/client";
 import type { AuthentikSession, AuthentikSessionUser, AuthentikSessions, SessionsEnded } from "../api/types";
+import { focusHeading } from "../focus";
 import { formatDate, relative } from "../format";
 import { Badge, Card, Empty, ErrorBox, Loading } from "./ui";
 
@@ -32,6 +33,8 @@ export function AuthentikSessionsCard() {
   });
   const [confirm, setConfirm] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  // De knop waarmee je afmeldde: zijn rij verdwijnt straks (backlog 230).
+  const origin = useRef<HTMLElement | null>(null);
   const end = useMutation({
     mutationFn: async (t: Target): Promise<number> => {
       if (t.kind === "session") {
@@ -49,11 +52,22 @@ export function AuthentikSessionsCard() {
             ? `${sessions(n)} van ${t.user.username} afgemeld.`
             : `${t.user.username} had geen sessies meer.`,
       );
+      // De rij (of alle rijen van die gebruiker) verdwijnt: de focus naar de kop van de kaart; de
+      // melding eronder leest een schermlezer voor (backlog 230).
+      focusHeading(origin.current);
       void qc.invalidateQueries({ queryKey: KEY });
     },
     onSettled: () => setConfirm(null),
   });
-  const ask = (key: string, t: Target) => (confirm === key ? end.mutate(t) : setConfirm(key));
+  // Eerste klik: "Zeker?"; tweede klik op dezelfde knop meldt af.
+  const ask = (key: string, t: Target, el: HTMLElement) => {
+    if (confirm !== key) {
+      setConfirm(key);
+      return;
+    }
+    origin.current = el;
+    end.mutate(t);
+  };
   return (
     <Card
       title="Sessies in Authentik"
@@ -84,7 +98,7 @@ function SessionsBody({
   d: AuthentikSessions;
   confirm: string | null;
   busy: boolean;
-  ask: (key: string, t: Target) => void;
+  ask: (key: string, t: Target, el: HTMLElement) => void;
 }) {
   if (d.missing_rights.length > 0)
     return (
@@ -150,7 +164,7 @@ function UserRows({
   u: AuthentikSessionUser;
   confirm: string | null;
   busy: boolean;
-  ask: (key: string, t: Target) => void;
+  ask: (key: string, t: Target, el: HTMLElement) => void;
 }) {
   const userKey = `u:${u.pk}`;
   return (
@@ -170,7 +184,7 @@ function UserRows({
                     <button
                       className={confirm === userKey ? "btn small btn-danger" : "btn small"}
                       disabled={busy}
-                      onClick={() => ask(userKey, { kind: "user", user: u })}
+                      onClick={(e) => ask(userKey, { kind: "user", user: u }, e.currentTarget)}
                     >
                       {confirm === userKey ? `Zeker? Alle ${u.sessions.length} afmelden` : "Alles afmelden"}
                       <span className="sr-only">: {u.username}</span>
@@ -197,7 +211,7 @@ function UserRows({
               <button
                 className={confirm === key ? "btn small btn-danger" : "btn btn-ghost small"}
                 disabled={busy}
-                onClick={() => ask(key, { kind: "session", user: u, session: s })}
+                onClick={(e) => ask(key, { kind: "session", user: u, session: s }, e.currentTarget)}
               >
                 {confirm === key ? "Zeker? Afmelden" : "Afmelden"}
                 <span className="sr-only">
