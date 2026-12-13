@@ -561,7 +561,8 @@ class LinkFeeds:
         except Exception:  # noqa: BLE001 - zie hierboven
             log.exception("RSS-feed %s (%s): onverwachte fout", feed.id, _host(feed.url))
             return self._failed(feed, "onverwachte fout bij het ophalen")
-        added = await self._ingest(feed, parsed, first=False, now=now)
+        # Nog nooit gelukt (bv. net uit een OPML-bestand, backlog 272): enkel de 5 nieuwste, zoals bij Volgen.
+        added = await self._ingest(feed, parsed, first=feed.last_ok_at is None, now=now)
         feed.last_ok_at = now
         feed.last_error = None
         feed.fail_count = 0
