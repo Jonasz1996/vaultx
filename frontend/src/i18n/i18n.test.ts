@@ -1,7 +1,9 @@
-import { describe, expect, it } from "vitest";
-import { LOCALES, SOURCE, available, keys, supported, translate } from "./index";
+import { beforeAll, describe, expect, it } from "vitest";
+import { LOCALES, SOURCE, available, keys, loadAll, loadLocale, locale, setLocale, supported, translate } from "./index";
 
 describe("i18n", () => {
+  beforeAll(loadAll);
+
   it("has English and Dutch, English is the source", () => {
     expect(available().map((l) => l.code).sort()).toEqual(expect.arrayContaining(["en", "nl"]));
     expect(SOURCE).toBe("en");
@@ -42,5 +44,17 @@ describe("i18n", () => {
   it("the coffee text is modest and present in both languages", () => {
     expect(translate("en", "about.coffee.text")).toMatch(/patches, new features and new projects/);
     expect(translate("nl", "about.coffee.text")).toMatch(/patches, nieuwe functies en nieuwe projecten/);
+  });
+
+  it("loads only English up front; another language loads when chosen", async () => {
+    expect(Object.keys(LOCALES).length).toBeGreaterThan(1); // na loadAll
+    await loadLocale("xx"); // onbekend: niets, geen fout
+    expect(LOCALES.xx).toBeUndefined();
+    setLocale("nl");
+    await loadLocale("nl");
+    await Promise.resolve();
+    expect(locale()).toBe("nl");
+    setLocale(null, "en");
+    expect(locale()).toBe("en");
   });
 });
