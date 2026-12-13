@@ -315,18 +315,19 @@ def main() -> None:
 
             step("Wachtwoord wijzigen met de generator")
             detail.get_by_role("button", name="Bewerken").click()
-            page.get_by_role("button", name="Genereren").click()
+            # exact: naast de gebruikersnaam staat ook een knop "Gebruikersnaam genereren" (backlog 277).
+            page.get_by_role("button", name="Genereren", exact=True).click()
             new_pw = page.get_by_label("Wachtwoord", exact=True).input_value()
             assert len(new_pw) == 20, new_pw
             # Wachtzin uit de EFF-lijst, daarna terug naar een wachtwoord (de keuze blijft bewaard).
             page.get_by_role("button", name="Instellingen van de generator").click()
-            page.get_by_label("Soort").select_option("passphrase")
+            page.get_by_label("Soort", exact=True).select_option("passphrase")
             # De woordenlijst laadt pas bij de eerste wachtzin (backlog 267): wachten op de nieuwe waarde.
             expect(page.get_by_label("Wachtwoord", exact=True)).to_have_value(
                 re.compile(r"^([A-Z][a-z-]+\d?-){4}[A-Z][a-z-]+\d?$")
             )
             phrase = page.get_by_label("Wachtwoord", exact=True).input_value()
-            page.get_by_label("Soort").select_option("password")
+            page.get_by_label("Soort", exact=True).select_option("password")
             new_pw = page.get_by_label("Wachtwoord", exact=True).input_value()
             assert len(new_pw) == 20, new_pw
             shot(page, "02-bewerken")
@@ -345,6 +346,57 @@ def main() -> None:
             assert {k: client.dec(creds[0][k], key) for k in PASSKEY} == PASSKEY, creds
             assert creds[0]["creationDate"].startswith("2026-12-01T10:00:00")
             assert c["favorite"] is True
+
+            step("Gebruikersnaam genereren: woord, plus-adres en catch-all (backlog 277, plugin gebruikersnamen)")
+            detail.get_by_role("button", name="Bewerken").click()
+            editor = page.locator(".wv-editor")
+            user = editor.get_by_label("Gebruikersnaam", exact=True)
+            expect(user).to_have_value("admin")
+            editor.get_by_role("button", name="Gebruikersnaam genereren").click()
+            # Standaard een woord uit de EFF-lijst met vier cijfers (de lijst laadt pas nu).
+            expect(user).to_have_value(re.compile(r"^[a-z-]+\d{4}$"))
+            editor.get_by_role("button", name="Instellingen voor gebruikersnamen").click()
+            editor.get_by_label("Soort gebruikersnaam").select_option("plus")
+            # Leeg e-mailadres = het e-mailadres van de kluis.
+            expect(user).to_have_value(re.compile(r"^jonas\+[a-z0-9]{8}@example\.com$"))
+            editor.get_by_label("In het adres").select_option("website")
+            expect(user).to_have_value("jonas+grafana.example.com@example.com")
+            # Catch-all zonder domein: het veld blijft staan; Genereren zegt wat ontbreekt.
+            editor.get_by_label("Soort gebruikersnaam").select_option("catchall")
+            expect(user).to_have_value("jonas+grafana.example.com@example.com")
+            editor.get_by_role("button", name="Gebruikersnaam genereren").click()
+            expect(editor.get_by_role("alert")).to_have_text("Vul eerst je domein in, zoals example.com.")
+            editor.get_by_label("Domein", exact=True).fill("@Example.ORG")
+            editor.get_by_label("Domein", exact=True).press("Tab")
+            expect(user).to_have_value("grafana.example.com@example.org")
+            expect(editor.get_by_role("alert")).to_have_count(0)
+            editor.get_by_label("In het adres").select_option("random")
+            expect(user).to_have_value(re.compile(r"^[a-z0-9]{8}@example\.org$"))
+            a11y_check(page, "webkluis: gebruikersnaam genereren")
+            shot(page, "02-gebruikersnaam")
+            editor.get_by_role("button", name="Annuleren").click()
+            expect(detail.get_by_role("button", name="Bewerken")).to_be_visible(timeout=30_000)
+            c, key = client.by_name("Grafana")
+            assert client.dec(c["login"]["username"], key) == "admin"
+            # Plugin uit: een gewoon veld, zonder knoppen.
+            r = page.request.put(
+                f"{ui}/api/v1/plugins", headers={"X-VaultX-CSRF": "1"}, data={"changes": {"gebruikersnamen": False}}
+            )
+            assert r.ok, r.text()
+            page.reload()
+            page.get_by_label(re.compile("Master password voor")).fill(PASSWORD)
+            page.get_by_role("button", name="Ontgrendelen").click()
+            page.locator(".wv-items button", has_text="Grafana").click()
+            detail.get_by_role("button", name="Bewerken").click()
+            expect(editor.get_by_label("Gebruikersnaam", exact=True)).to_have_value("admin")
+            expect(editor.get_by_role("button", name="Gebruikersnaam genereren")).to_have_count(0)
+            expect(editor.get_by_role("button", name="Genereren", exact=True)).to_have_count(1)
+            editor.get_by_role("button", name="Annuleren").click()
+            r = page.request.put(
+                f"{ui}/api/v1/plugins", headers={"X-VaultX-CSRF": "1"}, data={"changes": {"gebruikersnamen": True}}
+            )
+            assert r.ok, r.text()
+            expect(detail.get_by_role("button", name="Klonen")).to_be_visible(timeout=30_000)
 
             step("Klonen: nieuw item met dezelfde inhoud, zonder passkey en wachtwoordgeschiedenis")
             detail.get_by_role("button", name="Klonen").click()

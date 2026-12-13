@@ -224,6 +224,16 @@ PLUGINS: tuple[Plugin, ...] = (
         "kluis",
     ),
     Plugin(
+        "gebruikersnamen",
+        "Gebruikersnamen genereren",
+        "In de editor van de webkluis staat naast Gebruikersnaam een knop Genereren, zoals de "
+        "gebruikersnaamgenerator van Bitwarden: een willekeurig woord (met cijfers), een e-mail met "
+        "plus-adres (jij+k3x9q2ma@domein) of een catch-all-adres (k3x9q2ma@jouwdomein), met 8 willekeurige "
+        "tekens of de website van het item erin. Alles gebeurt in de browser; VaultX stuurt niets naar "
+        "buiten en enkel je keuze blijft in deze browser bewaard. Uit = een gewoon veld Gebruikersnaam.",
+        "kluis",
+    ),
+    Plugin(
         "domeinen",
         "Equivalente domeinen",
         "Eigen groepen domeinen of IP-adressen die bij het invullen als één site gelden, zoals de "
