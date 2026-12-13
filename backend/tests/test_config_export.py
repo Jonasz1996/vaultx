@@ -69,6 +69,7 @@ async def test_export_npm_and_authentik_without_secrets(admin, fake_npm, fake_au
     assert sorted(data["vaultx"]["plugins"]["disabled"]) == [
         "bitwarden-sso",
         "inloggen-met-apparaat",
+        "kluis-passkey",
         "links-archief",
         "links-controle",
         "links-delen",

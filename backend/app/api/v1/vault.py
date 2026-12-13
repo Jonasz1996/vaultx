@@ -21,6 +21,7 @@ from app.schemas.vault import (
     TwoFactorEnableOut,
     TwoFactorSetup,
     TwoFactorSetupOut,
+    UnlockPasskeyOut,
     VaultDeviceOut,
     VaultEnroll,
     VaultPasswordChange,
@@ -30,6 +31,8 @@ from app.schemas.vault import (
     VaultUnlockOut,
 )
 from app.services import ntfy, push_relay
+from app.services.passkey_unlock import PLUGIN as PASSKEY_PLUGIN
+from app.services.passkey_unlock import PasskeyUnlockService
 from app.services.principal import Actor
 from app.services.vault import VaultService
 from app.services.vault_auth import device_type_name
@@ -61,6 +64,11 @@ async def _status(p: CurrentPrincipal, db: DbSession, settings: SettingsDep) -> 
     st = await svc.status(p)
     a = st.account
     keys = await svc.security_keys(p.user.id, settings) if a else []
+    unlock_keys = (
+        await PasskeyUnlockService(db, settings).passkeys(p.user.id)
+        if a and plugins.is_enabled(PASSKEY_PLUGIN, settings)
+        else []
+    )
     return VaultStatusOut(
         enrolled=a is not None,
         email=st.email,
@@ -83,6 +91,7 @@ async def _status(p: CurrentPrincipal, db: DbSession, settings: SettingsDep) -> 
         security_keys=[SecurityKeyOut.model_validate(k) for k in keys],
         security_keys_available=rp_id(settings) is not None,
         security_keys_rp_id=rp_id(settings),
+        unlock_passkeys=[UnlockPasskeyOut.model_validate(k) for k in unlock_keys],
         devices=[_device_out(d) for d in st.devices],
     )
 

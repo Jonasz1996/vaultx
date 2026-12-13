@@ -85,6 +85,24 @@ describe("describeAudit", () => {
     );
   });
 
+  it("describes unlocking with a passkey (backlog 264)", () => {
+    expect(describeAudit(entry("vault.login", { via: "passkey", passkey: "Telefoon", client: "Chrome" }))).toBe(
+      "Kluis ontgrendelen met een passkey: Telefoon, via Chrome",
+    );
+    expect(describeAudit(entry("vault.unlock", { via: "passkey", passkey: "YubiKey" }))).toBe(
+      "Kluis ontgrendelen met een passkey: YubiKey",
+    );
+    expect(
+      describeAudit(entry("vault.unlock", { via: "passkey", reason: "passkey niet aanvaard" }, "failure")),
+    ).toBe("Kluis ontgrendelen met een passkey: passkey niet aanvaard");
+    expect(describeAudit(entry("vault.passkey_unlock.add", { name: "Telefoon", passkey: true }))).toBe(
+      "Passkey koppelen om de kluis te ontgrendelen: Telefoon",
+    );
+    expect(describeAudit(entry("vault.passkey_unlock.remove", { name: "Telefoon" }))).toBe(
+      "Passkey om de kluis te ontgrendelen weghalen: Telefoon",
+    );
+  });
+
   it("describes the maintenance page (backlog 259)", () => {
     expect(
       describeAudit(entry("npm_host.maintenance", { domain: "wiki.example.com", enabled: true, lan: true, status: "applied" })),

@@ -739,5 +739,39 @@
     "error": "De pagina kon niet geladen worden. Probeer het later opnieuw.",
     "updated": "Laatst bijgewerkt op {date}",
     "footer": "Gepubliceerd met VaultX. Zoekmachines nemen deze pagina niet op."
+  },
+  "vault": {
+    "passkeyUnlock": {
+      "title": "Ontgrendelen met een passkey",
+      "count": {
+        "one": "{count} passkey",
+        "other": "{count} passkeys"
+      },
+      "intro": "Zoals \"Log in with passkey\" in Bitwarden: een passkey met de uitbreiding PRF opent de webkluis, Notities en de Configs-kluis zonder master password. Je browser pakt de sleutel van de kluis in met een geheim dat enkel de passkey kent; VaultX kan hem niet openen. Ontgrendelen vraagt je VaultX-sessie en de passkey met zijn pincode of biometrie. Je master password blijft werken.",
+      "onlyDomain": "Werkt enkel op {domain}, niet als je VaultX via een IP-adres opent.",
+      "noDomain": "VaultX heeft geen domeinnaam (VAULTX_PUBLIC_URL is een IP-adres), dus passkeys kunnen hier niet.",
+      "removedWhen": "Je master password wijzigen, de sleutel van de kluis vervangen of de kluis leegmaken haalt deze passkeys weg.",
+      "empty": "Nog geen passkey.",
+      "colName": "Naam",
+      "colAdded": "Gekoppeld",
+      "colUsed": "Laatst gebruikt",
+      "colActions": "Acties",
+      "synced": "gesynchroniseerd",
+      "syncedHint": "Deze passkey synchroniseert tussen je toestellen (bijvoorbeeld via iCloud of Google).",
+      "notYet": "nog niet",
+      "remove": "Weghalen",
+      "add": "Passkey koppelen",
+      "name": "Naam (om de passkey later te herkennen)",
+      "defaultName": "Passkey",
+      "masterPassword": "Master password",
+      "code": "Code uit je authenticator-app of herstelcode",
+      "codeOrKey": "Tweestapsverificatie staat aan. Laat dit leeg om in de plaats met een gekoppelde beveiligingssleutel te bevestigen.",
+      "codeNeeded": "Tweestapsverificatie staat aan: anders zou een nieuwe passkey die stap overslaan.",
+      "touches": "Na \"Koppelen\" vraagt je browser om de passkey. Sommige passkeys vragen het twee keer: één keer om hem te maken en één keer om zijn sleutel te lezen.",
+      "submit": "Koppelen",
+      "waiting": "Wachten op je passkey…",
+      "unsupported": "Deze browser ondersteunt geen passkeys.",
+      "noPrf": "Deze passkey kan je kluis niet ontgrendelen: hij of je browser ondersteunt de uitbreiding PRF niet. Een YubiKey 5, Google Wachtwoordmanager (Android), de iCloud-sleutelhanger en Windows Hello (Windows 11) kunnen het meestal wel. Je browser of wachtwoordmanager bewaart van deze poging misschien toch een passkey voor VaultX; die mag je daar weghalen."
+    }
   }
 }

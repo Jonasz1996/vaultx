@@ -755,6 +755,8 @@ export interface VaultStatus {
   /** False als VaultX geen domeinnaam heeft (enkel een IP-adres). */
   security_keys_available: boolean;
   security_keys_rp_id: string | null;
+  /** Passkeys die de kluis ontgrendelen (plugin kluis-passkey, backlog 264); leeg als de plugin uit staat. */
+  unlock_passkeys?: SecurityKey[];
   devices: VaultDevice[];
 }
 

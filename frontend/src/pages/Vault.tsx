@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import qrcode from "qrcode-generator";
-import { useEffect, useState, type FormEvent } from "react";
+import { Suspense, lazy, useEffect, useState, type FormEvent } from "react";
 import { NavLink } from "react-router";
 import { api } from "../api/client";
 import type { VaultStatus, WebAuthnOptions } from "../api/types";
@@ -34,6 +34,8 @@ import {
 } from "../vault/keyRotationUi";
 
 const BASE = "/api/v1/me/vault";
+// Backlog 264: de plugin kluis-passkey staat standaard uit; de kaart laadt enkel als ze aan staat.
+const PasskeyUnlockCard = lazy(() => import("../vault/passkeyUnlockCard").then((m) => ({ default: m.PasskeyUnlockCard })));
 
 export function VaultPage({ tab = "items" }: { tab?: "items" | "settings" }) {
   const qc = useQueryClient();
@@ -155,6 +157,8 @@ function Enrolled({ s, onChange }: { s: VaultStatus; onChange: () => void }) {
   const sshOn = usePluginOn("ssh-kluis");
   const domainsOn = usePluginOn("domeinen");
   const rotationOn = usePluginOn("sleutelrotatie");
+  const passkeyUnlockOn = usePluginOn("kluis-passkey");
+  const proof = useProof(s);
   const [showRevoked, setShowRevoked] = useState(false);
   const revoke = useMutation({
     mutationFn: (id: string) => api.post(`${BASE}/devices/${id}/revoke`),
@@ -249,6 +253,14 @@ function Enrolled({ s, onChange }: { s: VaultStatus; onChange: () => void }) {
                           </Badge>
                         </>
                       )}
+                      {d.login_via === "passkey" && (
+                        <>
+                          {" "}
+                          <Badge title="Deze webkluis werd de laatste keer ontgrendeld met een passkey (plugin Kluis ontgrendelen met een passkey).">
+                            via passkey
+                          </Badge>
+                        </>
+                      )}
                       {d.push && !d.revoked_at && (
                         <>
                           {" "}
@@ -298,6 +310,11 @@ function Enrolled({ s, onChange }: { s: VaultStatus; onChange: () => void }) {
         )}
       </Card>
       <DeviceUnlockCard />
+      {passkeyUnlockOn && (
+        <Suspense fallback={null}>
+          <PasskeyUnlockCard s={s} params={() => unlockParams(s)} proof={proof} onChange={onChange} />
+        </Suspense>
+      )}
       <LogoutEverywhereCard />
       <ApiKeyCard s={s} />
       {sshOn && <SshAgentCard s={s} />}

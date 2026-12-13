@@ -548,6 +548,54 @@ Advanced moet ook `/notifications/anonymous-hub` de upgrade krijgen: *Systeemsta
 `live-sync`) en **Herstellen** zet het blok `vaultx:websockets` met beide paden. De gsm-apps vragen het
 antwoord zelf op en hebben dat niet nodig.
 
+## Ontgrendelen met een passkey (plugin `kluis-passkey`)
+
+Met de plugin **Kluis ontgrendelen met een passkey** (*Instellingen > Plugins*, standaard uit) opent een
+passkey de webkluis, *Notities* en de *Configs-kluis* zonder dat je je master password typt. Zoals
+*Log in with passkey* van Bitwarden. Je master password blijft altijd werken.
+
+**Welke passkey.** Een passkey met de WebAuthn-uitbreiding **PRF**: een YubiKey 5 (firmware 5.2 of
+nieuwer), Google Wachtwoordmanager op Android, de iCloud-sleutelhanger (iOS en macOS 18 of nieuwer),
+Windows Hello op Windows 11, of een wachtwoordmanager die PRF doorgeeft. Kan de passkey het niet, dan
+zegt VaultX dat bij het koppelen en bewaart het niets. Net als bij de tweede stap werkt een passkey
+enkel op de domeinnaam van VaultX, niet via een IP-adres.
+
+**Koppelen.** *Mijn kluis* > *Apps, apparaten en beveiliging* > kaart **Ontgrendelen met een passkey** >
+**Passkey koppelen**: een naam, je master password en, als tweestapsverificatie aan staat, een code uit de
+app of je herstelcode (leeg laten = bevestigen met een gekoppelde beveiligingssleutel). Daarna vraagt je
+browser om de passkey, soms twee keer: één keer om hem te maken en één keer om zijn sleutel te lezen.
+
+**Ontgrendelen.** Op *Items*, *Notities* of de *Configs-kluis* staat naast **Ontgrendelen** de knop
+**Ontgrendelen met een passkey**. De passkey vraagt zijn pincode, vingerafdruk of gezicht; de tweede stap
+van de kluis komt er niet bij (de passkey en je VaultX-sessie zijn er al twee, zoals bij Bitwarden).
+*Apparaten* toont bij die webkluis **via passkey**; de auditlog schrijft `vault.login` of `vault.unlock`
+met `via: passkey` en de naam van de passkey.
+
+**Hoe het werkt.** Een passkey met PRF geeft voor dezelfde invoer altijd dezelfde 32 geheime bytes. Je
+browser rekt die uit (HKDF-Expand, zoals een master key) en pakt er je user key mee in (EncString type
+2). VaultX bewaart enkel dat ingepakte resultaat bij de passkey en ziet de 32 bytes nooit: de browser
+stuurt geen uitbreidingsresultaten mee, en de server gooit ze weg als een client het toch doet.
+
+| Wie heeft | Kan |
+|---|---|
+| een dump van de database | niets: de ingepakte sleutel vraagt de passkey |
+| je VaultX-sessie | niets: de passkey met pincode of biometrie ontbreekt |
+| je VaultX-sessie en je master password | geen passkey koppelen zonder ook je tweede stap |
+| je passkey, zonder VaultX-sessie | niets: enkel een sessie krijgt een challenge |
+
+**Regels**
+
+- Koppelen vraagt het master password (de browser heeft je user key nodig) en, als die aan staat, de
+  tweede stap: anders zou een nieuwe passkey die omzeilen. Een fout telt mee voor de tijdelijke
+  vergrendeling van de kluis, net als een passkey die niet aanvaard wordt.
+- Gebruikersverificatie (pincode of biometrie) is verplicht, bij koppelen en ontgrendelen. Hoogstens 10
+  passkeys per kluis.
+- **Master password wijzigen**, de sleutel van de kluis vervangen, noodtoegang overnemen of de kluis
+  leegmaken haalt alle passkeys om te ontgrendelen weg: koppel ze daarna opnieuw.
+- Een passkey weghalen kan altijd, zonder master password: dat sluit enkel een weg naar binnen.
+- Enkel voor de webinterface van VaultX. De Bitwarden-apps kennen dit niet (`grant_type=webauthn` met
+  een andere `client_id` dan `web` weigert VaultX).
+
 ## API-sleutel voor de CLI (`bw login --apikey`)
 
 Voor scripts op een server, zonder master password in de shellgeschiedenis bij het inloggen.
@@ -870,7 +918,7 @@ ondertekend met `VAULTX_SECRET_KEY`, geldt 5 minuten en werkt maar één keer.
 
 Op **Mijn kluis → Master password wijzigen**. Je browser pakt je sleutel opnieuw in
 met het nieuwe wachtwoord; je items, mappen, bijlagen en notities blijven gewoon
-leesbaar. Je kan er ook overstappen van PBKDF2 naar **Argon2id** (3 iteraties,
+leesbaar. Passkeys om te ontgrendelen (plugin *kluis-passkey*) gaan weg; koppel ze opnieuw. Je kan er ook overstappen van PBKDF2 naar **Argon2id** (3 iteraties,
 64 MiB, 4 threads, zoals de Bitwarden-standaard), wat kraken van een gelekte hash
 veel duurder maakt. Na de wijziging worden alle apparaten afgemeld; log daar
 opnieuw in met het nieuwe wachtwoord.
@@ -987,8 +1035,9 @@ de samenvatting van de run een link om de PR zelf te openen.
 
 `/identity/accounts/prelogin/password` (en het oude `/prelogin`),
 `/identity/connect/token` (`password`, ook met `authRequest` voor *Inloggen met apparaat*, `refresh_token`,
-`client_credentials`, `send_access` en, met de plugin *Bitwarden-apps via Authentik*,
-`authorization_code`), `/identity/sso/prevalidate`,
+`client_credentials`, `send_access`, met de plugin *Bitwarden-apps via Authentik*
+`authorization_code` en, voor de webkluis van VaultX met de plugin *Kluis ontgrendelen met een passkey*,
+`webauthn`), `/identity/sso/prevalidate`,
 `/identity/connect/authorize` en `/api/organizations/domain/sso/verified` (zelfde plugin),
 `/api/config`, `/api/sync`, `/api/settings/domains` (equivalente domeinen), `/api/accounts/profile`, `/api/accounts/revision-date`,
 `/api/accounts/key-management/user-key-id`, `/api/accounts/verify-password` (oudere apps, bv. bij
@@ -1034,6 +1083,8 @@ VaultX-eigen API voor de webinterface: `GET/POST /api/v1/me/vault`,
 `POST /api/v1/me/vault/reset` (kluis verwijderen: master password, of zonder als je
 binnen 10 minuten opnieuw bent ingelogd), `POST /api/v1/me/vault/unlock`, `POST /api/v1/me/vault/password`,
 `POST /api/v1/me/vault/2fa/{setup,enable,disable}`, `GET/PUT /api/v1/me/vault/domains` (equivalente domeinen),
+`GET/POST /api/v1/me/vault/unlock-passkeys`, `POST .../options`, `POST .../challenge`, `POST .../unlock` en
+`DELETE .../{id}` (plugin *Kluis ontgrendelen met een passkey*, enkel met een VaultX-sessie),
 `POST /api/v1/me/vault/devices/{id}/revoke` en (beheerder)
 `DELETE /api/v1/users/{id}/vault-2fa`.
 

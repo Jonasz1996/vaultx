@@ -6,7 +6,10 @@ Chromium krijgt een virtuele FIDO2-sleutel (DevTools-protocol, zoals een YubiKey
 2. een Bitwarden-client logt in met die sleutel via de connectorpagina die de Bitwarden-
    extensie opent (webauthn-fallback-connector.html), met precies de parameters van de extensie;
 3. de webkluis ontgrendelen met master password + sleutel;
-4. een sleutel voor het VaultX-wachtwoordlogin koppelen en daarmee inloggen.
+4. een sleutel voor het VaultX-wachtwoordlogin koppelen en daarmee inloggen;
+5. backlog 264 (plugin kluis-passkey): een passkey met PRF koppelen (master password + code als tweede
+   stap) en daarmee de webkluis en Notities ontgrendelen zonder master password. Chromium heeft
+   dan een virtuele "platform"-passkey met pincode/biometrie en PRF (zoals Windows Hello).
 
 WebAuthn wil een veilige context, dus de browser opent VaultX als http://localhost.
 
@@ -23,17 +26,19 @@ import os
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 from urllib.parse import quote, urlencode
 
 import httpx
-from playwright.sync_api import BrowserContext, Page, expect, sync_playwright
+from playwright.sync_api import BrowserContext, CDPSession, Page, expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "e2e"))
 
 from notes_e2e import BACKEND, DB, FRONTEND, free_port, step, wait_http  # noqa: E402
 
+from app.services import totp  # noqa: E402
 from tests.bw_crypto import master_key, master_password_hash  # noqa: E402
 from tests.fake_oidc import FakeOIDCProvider  # noqa: E402
 
@@ -43,11 +48,11 @@ CAROL_PW = "carol-haar-wachtwoord"
 CSRF = {"X-VaultX-CSRF": "1"}
 
 
-def virtual_key(ctx: BrowserContext, page: Page) -> None:
+def virtual_key(ctx: BrowserContext, page: Page) -> tuple[CDPSession, str]:
     """Virtuele USB-sleutel zonder pincode die elke vraag meteen bevestigt."""
     cdp = ctx.new_cdp_session(page)
     cdp.send("WebAuthn.enable")
-    cdp.send(
+    added = cdp.send(
         "WebAuthn.addVirtualAuthenticator",
         {
             "options": {
@@ -59,6 +64,26 @@ def virtual_key(ctx: BrowserContext, page: Page) -> None:
             }
         },
     )
+    return cdp, added["authenticatorId"]
+
+
+def prf_passkey(cdp: CDPSession) -> str:
+    """Virtuele passkey op het toestel zelf, met pincode/biometrie (UV) en PRF, zoals Windows Hello."""
+    added = cdp.send(
+        "WebAuthn.addVirtualAuthenticator",
+        {
+            "options": {
+                "protocol": "ctap2",
+                "transport": "internal",
+                "hasResidentKey": True,
+                "hasUserVerification": True,
+                "isUserVerified": True,
+                "hasPrf": True,
+                "automaticPresenceSimulation": True,
+            }
+        },
+    )
+    return added["authenticatorId"]
 
 
 def b64_like_extension(text: str) -> str:
@@ -129,6 +154,7 @@ def main() -> None:
             # localhost altijd naar 127.0.0.1 (vite luistert enkel op IPv4).
             browser = pw.chromium.launch(args=["--host-resolver-rules=MAP localhost 127.0.0.1"])
             errors: list[str] = []
+            usb_keys: dict[int, tuple[CDPSession, str]] = {}
 
             def new_page() -> tuple[BrowserContext, Page]:
                 ctx = browser.new_context(viewport={"width": 1280, "height": 900}, locale="nl-BE")
@@ -139,7 +165,7 @@ def main() -> None:
                     lambda m: errors.append(m.text) if "Content Security Policy" in m.text else None,
                 )
                 page.on("dialog", lambda d: d.accept())
-                virtual_key(ctx, page)
+                usb_keys[id(page)] = virtual_key(ctx, page)
                 return ctx, page
 
             step("Inloggen via (nep-)Authentik en kluis activeren")
@@ -233,6 +259,60 @@ def main() -> None:
             button.click()
             expect(page.get_by_role("button", name="Vergrendelen")).to_be_visible(timeout=60_000)
 
+            step("Backlog 264: passkey met PRF koppelen om de kluis te ontgrendelen")
+            r = page.request.put(f"{ui}/api/v1/plugins", data={"changes": {"kluis-passkey": True}}, headers=CSRF)
+            assert r.ok, r.text()
+            # Een authenticator-app erbij, zodat de tweede stap bij het koppelen een code kan zijn: Chromium
+            # kiest met twee virtuele sleutels niet zelf, dus de YubiKey gaat zo weg.
+            login_hash = master_password_hash(mkey, MASTER)
+            r = page.request.post(
+                f"{ui}/api/v1/me/vault/2fa/setup", data={"master_password_hash": login_hash}, headers=CSRF
+            )
+            assert r.ok, r.text()
+            secret = r.json()["secret"]
+            r = page.request.post(
+                f"{ui}/api/v1/me/vault/2fa/enable", data={"code": totp.code_at(secret)}, headers=CSRF
+            )
+            assert r.ok, r.text()
+            cdp, usb_id = usb_keys[id(page)]
+            cdp.send("WebAuthn.removeVirtualAuthenticator", {"authenticatorId": usb_id})
+            passkey_id = prf_passkey(cdp)
+            page.goto(f"{ui}/vault/settings")
+            card = page.locator(".card", has=page.get_by_role("heading", name="Ontgrendelen met een passkey"))
+            expect(card.get_by_text("Nog geen passkey.")).to_be_visible(timeout=30_000)
+            card.get_by_role("button", name="Passkey koppelen").click()
+            card.get_by_label("Naam (om de passkey later te herkennen)").fill("Windows Hello")
+            card.get_by_label("Master password").fill(MASTER)
+            # Een volgende code: de vorige ging net op aan het aanzetten van de app.
+            card.get_by_label("Code uit je authenticator-app of herstelcode").fill(
+                totp.code_at(secret, time.time() + 30)
+            )
+            card.get_by_role("button", name="Koppelen").click()
+            expect(card.get_by_role("cell", name="Windows Hello")).to_be_visible(timeout=60_000)
+            shot(page, "05-passkey-om-te-ontgrendelen", card)
+            stored = cdp.send("WebAuthn.getCredentials", {"authenticatorId": passkey_id})["credentials"]
+            assert len(stored) == 1 and stored[0]["isResidentCredential"], stored
+            listed = page.request.get(f"{ui}/api/v1/me/vault/unlock-passkeys").json()
+            assert [k["name"] for k in listed] == ["Windows Hello"], listed
+
+            step("Webkluis opnieuw laden (vergrendeld) en met de passkey ontgrendelen")
+            page.goto(f"{ui}/vault")
+            passkey_button = page.get_by_role("button", name="Ontgrendelen met een passkey")
+            expect(passkey_button).to_be_visible(timeout=30_000)
+            shot(page, "06-webkluis-passkey")
+            passkey_button.click()
+            expect(page.get_by_role("button", name="Vergrendelen")).to_be_visible(timeout=60_000)
+            page.get_by_role("link", name="Apps, apparaten en beveiliging").click()
+            expect(page.get_by_text("via passkey")).to_be_visible(timeout=30_000)
+
+            step("Notities ontgrendelen met de passkey")
+            page.goto(f"{ui}/notes")
+            expect(page.get_by_role("heading", name="Kluis ontgrendelen")).to_be_visible(timeout=30_000)
+            page.get_by_role("button", name="Ontgrendelen met een passkey").click()
+            expect(page.get_by_text("Nog geen notities")).to_be_visible(timeout=30_000)
+            audit = page.request.get(f"{ui}/api/v1/audit", params={"action": "vault.unlock"}).json()["items"]
+            assert audit[0]["details"] == {"via": "passkey", "passkey": "Windows Hello"}, audit[0]
+
             step("Gewoon account met wachtwoord, sleutel voor het wachtwoordlogin koppelen")
             r = page.request.post(
                 f"{ui}/api/v1/users",
@@ -273,7 +353,10 @@ def main() -> None:
 
             assert not errors, errors
             browser.close()
-        step("OK: beveiligingssleutels werken voor de kluis, de Bitwarden-connector en het wachtwoordlogin")
+        step(
+            "OK: beveiligingssleutels werken voor de kluis, de Bitwarden-connector en het wachtwoordlogin; "
+            "een passkey met PRF ontgrendelt de webkluis en Notities"
+        )
     finally:
         backend.terminate()
         vite.terminate()

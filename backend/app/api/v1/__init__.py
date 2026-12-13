@@ -48,6 +48,7 @@ from app.api.v1 import (
     npm_maintenance,
     npm_manage,
     organizations,
+    passkey_unlock,
     password_health,
     plugins,
     rotation,
@@ -77,6 +78,7 @@ api_router.include_router(plugins.router)
 api_router.include_router(media_sync.router, dependencies=[Depends(_plugins.require("media-sync"))])
 api_router.include_router(key_rotation.router, dependencies=[Depends(_plugins.require("sleutelrotatie"))])
 api_router.include_router(vault.router)
+api_router.include_router(passkey_unlock.router, dependencies=[Depends(_plugins.require("kluis-passkey"))])
 api_router.include_router(vault_orgs.router, dependencies=[Depends(_plugins.require("gedeelde-kluizen"))])
 api_router.include_router(device_unlock.router, dependencies=[Depends(_plugins.require("invuller"))])
 api_router.include_router(fill_insights.router, dependencies=[Depends(_plugins.require("invuller"))])

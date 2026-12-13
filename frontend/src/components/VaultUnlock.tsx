@@ -5,6 +5,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "react-router";
 import type { VaultStatus } from "../api/types";
 import { AUTO_LOCK_MINUTES, useVaultKey } from "../notes/session";
+import { webAuthnSupported } from "../webauthn";
 import { Card, ErrorBox, PageHeader } from "./ui";
 
 /** Uitleg als de kluis nog niet actief is. */
@@ -22,22 +23,27 @@ export function VaultNotEnrolled({ title, subtitle, what }: { title: string; sub
 }
 
 export function VaultUnlock({ status, title, subtitle, intro }: { status: VaultStatus; title: string; subtitle: string; intro: ReactNode }) {
-  const { unlock } = useVaultKey();
+  const { unlock, unlockWithPasskey } = useVaultKey();
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
+  // Backlog 264 (plugin kluis-passkey): de lijst is leeg als de plugin uit staat.
+  const passkeys = webAuthnSupported() ? (status.unlock_passkeys ?? []) : [];
+  const run = async (open: () => Promise<void>) => {
     setBusy(true);
     setError(null);
     try {
-      await unlock(status, password);
+      await open();
       setPassword("");
     } catch (err) {
       setError(err);
     } finally {
       setBusy(false);
     }
+  };
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    await run(() => unlock(status, password));
   };
   return (
     <>
@@ -63,6 +69,17 @@ export function VaultUnlock({ status, title, subtitle, intro }: { status: VaultS
             <button className="btn btn-primary" disabled={busy || !password}>
               {busy ? "Sleutel afleiden…" : "Ontgrendelen"}
             </button>
+            {passkeys.length > 0 && (
+              <button
+                type="button"
+                className="btn"
+                disabled={busy}
+                onClick={() => void run(unlockWithPasskey)}
+                title={`Gekoppeld: ${passkeys.map((k) => k.name).join(", ")}`}
+              >
+                Ontgrendelen met een passkey
+              </button>
+            )}
           </div>
         </form>
       </Card>

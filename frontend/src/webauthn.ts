@@ -2,13 +2,13 @@
 // base64url-velden (zoals de Bitwarden-server); hier worden dat bytes voor de browser, en het
 // antwoord van de sleutel weer JSON met base64url voor de server.
 
-type Json = Record<string, unknown>;
+export type Json = Record<string, unknown>;
 
 export function webAuthnSupported(): boolean {
   return typeof window !== "undefined" && "PublicKeyCredential" in window && !!navigator.credentials;
 }
 
-function fromB64url(value: string): ArrayBuffer {
+export function fromB64url(value: string): ArrayBuffer {
   const b64 = value.replace(/-/g, "+").replace(/_/g, "/");
   const bin = atob(b64 + "=".repeat((4 - (b64.length % 4)) % 4));
   const out = new Uint8Array(bin.length);
@@ -16,7 +16,7 @@ function fromB64url(value: string): ArrayBuffer {
   return out.buffer;
 }
 
-function toB64url(buf: ArrayBuffer | null): string | undefined {
+export function toB64url(buf: ArrayBuffer | null): string | undefined {
   if (!buf) return undefined;
   const bytes = new Uint8Array(buf);
   let bin = "";
@@ -24,7 +24,7 @@ function toB64url(buf: ArrayBuffer | null): string | undefined {
   return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-function descriptors(list: unknown): PublicKeyCredentialDescriptor[] {
+export function descriptors(list: unknown): PublicKeyCredentialDescriptor[] {
   return ((list as { id: string; type: string; transports?: string[] }[] | undefined) ?? []).map((c) => ({
     type: "public-key",
     id: fromB64url(c.id),
@@ -33,7 +33,7 @@ function descriptors(list: unknown): PublicKeyCredentialDescriptor[] {
 }
 
 /** Uitleg in het Nederlands voor de fouten die de browser geeft. */
-function explain(err: unknown): Error {
+export function explain(err: unknown): Error {
   const name = (err as { name?: string })?.name;
   if (name === "NotAllowedError")
     return new Error("Geannuleerd of te lang gewacht. Probeer opnieuw en raak je sleutel aan als hij knippert.");
@@ -85,6 +85,11 @@ export async function getAssertion(options: Json): Promise<Json> {
   } catch (err) {
     throw explain(err);
   }
+  return assertionJson(cred);
+}
+
+/** Het antwoord van navigator.credentials.get als JSON voor de server (zonder uitbreidingen). */
+export function assertionJson(cred: PublicKeyCredential): Json {
   const response = cred.response as AuthenticatorAssertionResponse;
   return {
     id: cred.id,

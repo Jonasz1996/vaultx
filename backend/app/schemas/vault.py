@@ -119,8 +119,22 @@ class VaultDeviceOut(ORMModel):
     tested_version: str | None = None
     # Krijgt pushmeldingen via de relay van Bitwarden (plugin push, backlog 176).
     push: bool = False
-    # Hoe de app de laatste keer aanmeldde (backlog 177): wachtwoord, api-sleutel of authentik.
+    # Hoe de app de laatste keer aanmeldde (backlog 177): wachtwoord, api-sleutel, authentik ... of
+    # passkey (de webkluis, backlog 264).
     login_via: str | None = None
+
+
+class UnlockPasskeyOut(BaseModel):
+    """Passkey die de kluis ontgrendelt (backlog 264). Nooit de ingepakte sleutel zelf."""
+
+    model_config = {"from_attributes": True}
+
+    id: UUID
+    name: str
+    created_at: datetime
+    last_used_at: datetime | None = None
+    # Passkey die tussen apparaten synchroniseert (iCloud, Google, Bitwarden ...).
+    backed_up: bool = False
 
 
 class VaultStatusOut(BaseModel):
@@ -151,6 +165,8 @@ class VaultStatusOut(BaseModel):
     # False als VaultX geen domeinnaam heeft (VAULTX_PUBLIC_URL op een IP-adres).
     security_keys_available: bool = False
     security_keys_rp_id: str | None = None
+    # Passkeys die de kluis ontgrendelen (plugin kluis-passkey, backlog 264); leeg als de plugin uit staat.
+    unlock_passkeys: list[UnlockPasskeyOut] = []
     devices: list[VaultDeviceOut] = []
 
 
@@ -281,6 +297,54 @@ class SecurityKeyAdd(BaseModel):
 class SecurityKeyAdded(BaseModel):
     key: SecurityKeyOut
     recovery_code: str | None = None
+
+
+class UnlockPasskeyStart(BaseModel):
+    """Stap 1 van koppelen: het master password en, als tweestapsverificatie aan staat, de tweede stap
+    (een code uit de app, de herstelcode of een antwoord van een gekoppelde beveiligingssleutel)."""
+
+    master_password_hash: str = Field(max_length=128)
+    code: str | None = Field(default=None, min_length=6, max_length=64)
+    security_key: dict[str, Any] | None = Field(
+        default=None, description="PublicKeyCredential (JSON) van navigator.credentials.get"
+    )
+
+
+class UnlockPasskeyOptions(BaseModel):
+    # Opties voor navigator.credentials.create (base64url-velden), met extensions.prf.
+    options: dict[str, Any]
+    # Invoer voor PRF (base64url): de browser vraagt er meteen na het koppelen de sleutel mee op.
+    prf_salt: str
+    # De user key, versleuteld met de master key (zoals /me/vault/unlock): de browser pakt hem uit met het
+    # master password en pakt hem opnieuw in met de sleutel uit de passkey.
+    user_key: str
+
+
+class UnlockPasskeyAdd(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    credential: dict[str, Any] = Field(
+        description="PublicKeyCredential (JSON) van navigator.credentials.create, zonder PRF-uitvoer"
+    )
+    wrapped_user_key: str = Field(
+        max_length=1024, description="De user key, versleuteld met HKDF van de PRF-uitvoer (EncString type 2)"
+    )
+
+
+class UnlockPasskeyChallenge(BaseModel):
+    # Opties voor navigator.credentials.get, met extensions.prf.eval.first.
+    options: dict[str, Any]
+
+
+class UnlockPasskeyOpen(BaseModel):
+    credential: dict[str, Any] = Field(
+        description="PublicKeyCredential (JSON) van navigator.credentials.get, zonder PRF-uitvoer"
+    )
+
+
+class UnlockPasskeyOpened(BaseModel):
+    # De user key, versleuteld met de sleutel uit de passkey: de browser pakt hem zelf uit.
+    wrapped_user_key: str
+    key_generation: int = 1
 
 
 class VaultReset(BaseModel):

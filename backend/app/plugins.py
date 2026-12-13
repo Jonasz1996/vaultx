@@ -283,6 +283,20 @@ PLUGINS: tuple[Plugin, ...] = (
         default_enabled=False,
     ),
     Plugin(
+        "kluis-passkey",
+        "Kluis ontgrendelen met een passkey",
+        "Zoals Log in with passkey in Bitwarden: een passkey met PRF (een YubiKey 5, Google "
+        "Wachtwoordmanager op Android, de iCloud-sleutelhanger, Windows Hello op Windows 11) "
+        "ontgrendelt de webkluis, Notities en de Configs-kluis zonder master password. Koppelen vraagt "
+        "je master password en, als die aan staat, de tweede stap van de kluis; ontgrendelen vraagt je "
+        "VaultX-sessie en de passkey met pincode of biometrie. De browser pakt de sleutel van de kluis "
+        "in met een geheim dat enkel de passkey kent; VaultX kan hem niet openen. Werkt enkel op de "
+        "domeinnaam van VaultX. Master password wijzigen haalt de passkeys weg. Standaard uit. Uit = "
+        "enkel het master password, zoals voorheen (dat blijft altijd werken).",
+        "kluis",
+        default_enabled=False,
+    ),
+    Plugin(
         "gedeelde-kluizen",
         "Gedeelde kluizen",
         "Kluizen delen met je organisatie zoals Bitwarden-organisaties (collecties, rechten per persoon "

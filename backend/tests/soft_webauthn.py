@@ -23,12 +23,19 @@ def unb64url(text: str) -> bytes:
 
 
 class SoftKey:
-    def __init__(self, origin: str = "http://testserver", rp_id: str = "testserver") -> None:
+    def __init__(
+        self, origin: str = "http://testserver", rp_id: str = "testserver", *, uv: bool = False
+    ) -> None:
         self.origin = origin
         self.rp_id = rp_id
         self.key = ec.generate_private_key(ec.SECP256R1())
         self.credential_id = os.urandom(32)
         self.counter = 0
+        # Gebruikersverificatie (pincode, vingerafdruk): vlag UV in authenticatorData.
+        self.uv = uv
+
+    def _flags(self, base: int) -> bytes:
+        return bytes([base | (0x04 if self.uv else 0)])
 
     def _cose_key(self) -> bytes:
         nums = self.key.public_key().public_numbers()
@@ -41,14 +48,16 @@ class SoftKey:
             {"type": kind, "challenge": challenge, "origin": origin or self.origin, "crossOrigin": False}
         ).encode()
 
-    def create(self, options: dict, origin: str | None = None) -> dict:
+    def create(
+        self, options: dict, origin: str | None = None, *, extension_results: dict | None = None
+    ) -> dict:
         """navigator.credentials.create(), als JSON zoals de VaultX-webinterface het stuurt."""
         assert options["rp"]["id"] == self.rp_id
         rp_hash = hashlib.sha256(self.rp_id.encode()).digest()
         attested = (
             bytes(16) + struct.pack(">H", len(self.credential_id)) + self.credential_id + self._cose_key()
         )
-        auth_data = rp_hash + bytes([0x41]) + struct.pack(">I", self.counter) + attested
+        auth_data = rp_hash + self._flags(0x41) + struct.pack(">I", self.counter) + attested
         attestation = cbor2.dumps({"fmt": "none", "attStmt": {}, "authData": auth_data})
         client_data = self._client_data("webauthn.create", options["challenge"], origin)
         return {
@@ -60,7 +69,7 @@ class SoftKey:
                 "attestationObject": b64url(attestation),
                 "transports": ["usb", "nfc"],
             },
-            "clientExtensionResults": {},
+            "clientExtensionResults": extension_results or {},
         }
 
     def get(self, options: dict, origin: str | None = None, *, bitwarden: bool = False) -> dict:
@@ -71,7 +80,7 @@ class SoftKey:
         assert b64url(self.credential_id) in allowed
         self.counter += 1
         rp_hash = hashlib.sha256(self.rp_id.encode()).digest()
-        auth_data = rp_hash + bytes([0x01]) + struct.pack(">I", self.counter)
+        auth_data = rp_hash + self._flags(0x01) + struct.pack(">I", self.counter)
         client_data = self._client_data("webauthn.get", options["challenge"], origin)
         signature = self.key.sign(auth_data + hashlib.sha256(client_data).digest(), ec.ECDSA(hashes.SHA256()))
         data_key = "clientDataJson" if bitwarden else "clientDataJSON"

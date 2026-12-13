@@ -5,13 +5,15 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { api, setKeyGeneration } from "../api/client";
 import type { VaultStatus } from "../api/types";
-import { deriveLogin, openUserKey, type UserKey } from "../vault/crypto";
+import { deriveLogin, openUserKey, openUserKeyWithPrf, type UserKey } from "../vault/crypto";
 
 export const AUTO_LOCK_MINUTES = 15;
 
 interface VaultKeyState {
   key: UserKey | null;
   unlock: (status: VaultStatus, masterPassword: string) => Promise<void>;
+  /** Ontgrendelen met een passkey (plugin kluis-passkey, backlog 264). */
+  unlockWithPasskey: () => Promise<void>;
   lock: () => void;
 }
 
@@ -53,6 +55,24 @@ export function VaultKeyProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const unlockWithPasskey = useCallback(async () => {
+    // Pas laden als iemand het gebruikt: houdt de eerste download klein.
+    const { askUnlockPasskey, PASSKEY_UNLOCK_BASE } = await import("../vault/passkeyUnlock");
+    const { assertion, prf } = await askUnlockPasskey();
+    try {
+      const res = await api.post<{ wrapped_user_key: string; key_generation?: number }>(
+        `${PASSKEY_UNLOCK_BASE}/unlock`,
+        { credential: assertion },
+      );
+      lastActivity.current = Date.now();
+      const opened = await openUserKeyWithPrf(res.wrapped_user_key, prf);
+      setKeyGeneration(res.key_generation ?? null);
+      setKey(opened);
+    } finally {
+      prf.fill(0);
+    }
+  }, []);
+
   useEffect(() => {
     if (!key) return;
     const touch = () => (lastActivity.current = Date.now());
@@ -72,7 +92,7 @@ export function VaultKeyProvider({ children }: { children: ReactNode }) {
     };
   }, [key, forget]);
 
-  return <VaultKeyContext.Provider value={{ key, unlock, lock }}>{children}</VaultKeyContext.Provider>;
+  return <VaultKeyContext.Provider value={{ key, unlock, unlockWithPasskey, lock }}>{children}</VaultKeyContext.Provider>;
 }
 
 export function useVaultKey(): VaultKeyState {
