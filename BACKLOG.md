@@ -20,7 +20,7 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
      zonder master password komt bij de beveiligingsmeldingen bovenaan *Mijn kluis* (naam, IP, en of hij intussen weer
      weg is) en via ntfy als waarschuwing, zonder de naam van de passkey of van wie. Met tests dat een nieuwe sleutel
      voor de kluis en noodtoegang overnemen de passkeys weghalen.
-266. [ ] **Kluis: vergrendeltijd zelf kiezen** (Bitwarden): per browser kiezen na hoeveel minuten zonder gebruik de
+266. [x] (#413) **Kluis: vergrendeltijd zelf kiezen** (Bitwarden): per browser kiezen na hoeveel minuten zonder gebruik de
      webkluis, *Notities* en de *Configs-kluis* weer vergrendelen (1, 5, 15, 30, 60 of 240 minuten; standaard 15, zoals
      nu).
 267. [ ] **Snelheid: Mijn kluis kleiner** (snelheid): zelden gebruikte kaarten en vensters laden pas als je ze opent,

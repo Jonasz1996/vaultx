@@ -7,9 +7,9 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import type { VaultStatus } from "../api/types";
-import { AUTO_LOCK_MINUTES } from "../notes/session";
 import { deriveLogin, openUserKey, openUserKeyWithPrf, wrapUserKeyFor, type UnlockParams, type UserKey } from "./crypto";
 import { forgetOrgKeys } from "./items";
+import { lockDurationNl, lockMinutes } from "./lockTimeout";
 
 export class VaultApiError extends Error {
   constructor(
@@ -373,8 +373,9 @@ export function WebVaultProvider({ children }: { children: ReactNode }) {
     const events = ["keydown", "pointerdown", "wheel"] as const;
     events.forEach((e) => window.addEventListener(e, touch, { passive: true }));
     const check = () => {
-      if (Date.now() - lastActivity.current > AUTO_LOCK_MINUTES * 60_000)
-        lock(`Na ${AUTO_LOCK_MINUTES} minuten zonder activiteit werd de kluis vergrendeld.`);
+      const minutes = lockMinutes();
+      if (Date.now() - lastActivity.current > minutes * 60_000)
+        lock(`Na ${lockDurationNl(minutes)} zonder activiteit werd de kluis vergrendeld.`);
     };
     const onVisible = () => document.visibilityState === "visible" && check();
     document.addEventListener("visibilitychange", onVisible);

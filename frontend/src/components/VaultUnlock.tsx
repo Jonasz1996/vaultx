@@ -4,7 +4,8 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "react-router";
 import type { VaultStatus } from "../api/types";
-import { AUTO_LOCK_MINUTES, useVaultKey } from "../notes/session";
+import { useVaultKey } from "../notes/session";
+import { lockDurationNl, useLockMinutes } from "../vault/lockTimeout";
 import { webAuthnSupported } from "../webauthn";
 import { Card, ErrorBox, PageHeader } from "./ui";
 
@@ -24,6 +25,7 @@ export function VaultNotEnrolled({ title, subtitle, what }: { title: string; sub
 
 export function VaultUnlock({ status, title, subtitle, intro }: { status: VaultStatus; title: string; subtitle: string; intro: ReactNode }) {
   const { unlock, unlockWithPasskey } = useVaultKey();
+  const minutes = useLockMinutes();
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -51,7 +53,8 @@ export function VaultUnlock({ status, title, subtitle, intro }: { status: VaultS
       <Card title="Kluis ontgrendelen">
         <form className="form" style={{ maxWidth: 460 }} onSubmit={submit}>
           <p className="muted small" style={{ margin: 0 }}>
-            {intro} Na {AUTO_LOCK_MINUTES} minuten zonder activiteit vergrendelt de kluis vanzelf.
+            {intro} Na {lockDurationNl(minutes)} zonder activiteit vergrendelt de kluis vanzelf (
+            <Link to="/vault/settings">wijzigen</Link>).
           </p>
           <label className="field">
             <span>Master password voor {status.email}</span>
