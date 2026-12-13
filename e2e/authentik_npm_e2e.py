@@ -25,8 +25,9 @@ Wat het doet:
     cd backend && python ../e2e/authentik_npm_e2e.py http://localhost:81 admin@example.com wachtwoord \\
         --authentik http://localhost:9000 --authentik-token <beheertoken> --browser
 
-NPM moet poort 80 aanbieden op --proxy (de browser gebruikt gewone http-URL's)
-en de Authentik-server bereiken op --outpost-url. Zie e2e/README.md.
+NPM moet http aanbieden op --proxy (de browser gebruikt gewone http-URL's; standaard
+poort 80, een andere met --http-port, zoals 8080 in CI) en de Authentik-server bereiken
+op --outpost-url. Zie e2e/README.md.
 """
 
 from __future__ import annotations
@@ -239,12 +240,22 @@ def visit(proxy: str, port: int, domain: str, want: int | None = None) -> httpx.
     return r
 
 
-def browser_check(proxy: str, shots: Path | None) -> None:
+def resolver_rules(suffix: str, proxy: str, http_port: int = 80, https_port: int = 443) -> str:
+    """Chromium-vlag: elk domein op ``suffix`` gaat naar NPM op ``proxy``, en poort 80 en 443 van de URL
+    naar de poorten waarop NPM ze aanbiedt. In CI is dat 8080 en 8443, want 80 en 443 van de runner zijn
+    soms bezet (backlog 235). De URL's en de Host-header blijven zonder poort, zoals bij een echte app."""
+    return (
+        f"--host-resolver-rules=MAP *{suffix}:80 {proxy}:{http_port},"
+        f"MAP *{suffix}:443 {proxy}:{https_port},MAP *{suffix} {proxy}"
+    )
+
+
+def browser_check(proxy: str, http_port: int, shots: Path | None) -> None:
     """alice komt via de echte Authentik-aanmelding bij de app; eve wordt geweigerd."""
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as p:
-        browser = p.chromium.launch(args=[f"--host-resolver-rules=MAP *{SUFFIX} {proxy}"])
+        browser = p.chromium.launch(args=[resolver_rules(SUFFIX, proxy, http_port)])
         for user, allowed in (("alice-ak-e2e", True), ("eve-ak-e2e", False)):
             page = browser.new_context(ignore_https_errors=True).new_page()
             page.goto(f"http://app{SUFFIX}/")
@@ -304,7 +315,7 @@ def main() -> None:
     ap.add_argument("--authentik", default="http://localhost:9000", help="Authentik vanaf deze machine")
     ap.add_argument("--authentik-token", required=True, help="beheertoken (enkel voor de voorbereiding)")
     ap.add_argument("--proxy", default="127.0.0.1", help="adres waarop NPM poort 80 aanbiedt")
-    ap.add_argument("--http-port", type=int, default=80)
+    ap.add_argument("--http-port", type=int, default=80, help="poort van NPM voor http (CI: 8080)")
     ap.add_argument("--docker-host", default="172.17.0.1", help="hoe de NPM-container deze machine bereikt")
     ap.add_argument("--outpost-url", help="hoe nginx in NPM Authentik bereikt (standaard docker-host:9000)")
     ap.add_argument("--browser", action="store_true", help="ook aanmelden in Chromium (playwright)")
@@ -460,7 +471,7 @@ def main() -> None:
         )
         if args.browser:
             step("Browser: alice (lid van de organisatie) en eve (geen lid) melden zich aan")
-            browser_check(args.proxy, args.screenshots)
+            browser_check(args.proxy, args.http_port, args.screenshots)
 
         step("'open' beschermen, toegang voor iedereen: geen groepsbinding")
         change = protect("open", access="all")

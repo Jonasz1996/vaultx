@@ -24,7 +24,8 @@ Wat het doet:
     cd backend && python ../e2e/publish_e2e.py http://localhost:81 admin@example.com wachtwoord \\
         --authentik http://localhost:9000 --authentik-token <beheertoken> --browser
 
-NPM moet poort 80 en 443 aanbieden op --proxy en Authentik bereiken op
+NPM moet http en https aanbieden op --proxy (standaard poort 80 en 443; andere met
+--http-port en --https-port, zoals 8080 en 8443 in CI) en Authentik bereiken op
 --outpost-url. Zie e2e/README.md.
 """
 
@@ -47,7 +48,7 @@ BACKEND = ROOT / "backend"
 sys.path.insert(0, str(BACKEND))
 sys.path.insert(0, str(ROOT / "e2e"))
 
-from authentik_npm_e2e import PASSWORD, Authentik  # noqa: E402
+from authentik_npm_e2e import PASSWORD, Authentik, resolver_rules  # noqa: E402
 from bitwarden_e2e import free_port, login, step  # noqa: E402
 
 from tests.fake_oidc import FakeOIDCProvider  # noqa: E402
@@ -149,13 +150,13 @@ def visit(
     return r
 
 
-def browser_check(proxy: str, shots: Path | None) -> None:
+def browser_check(proxy: str, http_port: int, https_port: int, shots: Path | None) -> None:
     """alice komt via Authentik bij de app en ziet het thema; eve wordt geweigerd."""
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as p:
         browser = p.chromium.launch(
-            args=[f"--host-resolver-rules=MAP *{SUFFIX} {proxy}", "--no-proxy-server"]
+            args=[resolver_rules(SUFFIX, proxy, http_port, https_port), "--no-proxy-server"]
         )
         for user, allowed in (("alice-ak-e2e", True), ("eve-ak-e2e", False)):
             ctx = browser.new_context(ignore_https_errors=True, locale="en-US")
@@ -200,8 +201,8 @@ def main() -> None:
     ap.add_argument("--authentik", default="http://localhost:9000", help="Authentik vanaf deze machine")
     ap.add_argument("--authentik-token", required=True, help="beheertoken (enkel voor de voorbereiding)")
     ap.add_argument("--proxy", default="127.0.0.1", help="adres waarop NPM poort 80/443 aanbiedt")
-    ap.add_argument("--http-port", type=int, default=80)
-    ap.add_argument("--https-port", type=int, default=443)
+    ap.add_argument("--http-port", type=int, default=80, help="poort van NPM voor http (CI: 8080)")
+    ap.add_argument("--https-port", type=int, default=443, help="poort van NPM voor https (CI: 8443)")
     ap.add_argument("--docker-host", default="172.17.0.1", help="hoe de NPM-container deze machine bereikt")
     ap.add_argument("--outpost-url", help="hoe nginx in NPM Authentik bereikt (standaard docker-host:9000)")
     ap.add_argument("--browser", action="store_true", help="ook aanmelden in Chromium (playwright)")
@@ -354,7 +355,7 @@ def main() -> None:
         print(f"    catalogus: '{item['name']}' ({item['status']}), {item['url']}")
         if args.browser:
             step("Browser: alice komt binnen en ziet het thema, eve wordt geweigerd")
-            browser_check(args.proxy, args.screenshots)
+            browser_check(args.proxy, args.http_port, args.https_port, args.screenshots)
 
         step("'open' publiceren zonder Authentik, over http")
         res = publish("open", protect=False)
