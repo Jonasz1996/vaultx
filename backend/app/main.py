@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app import __version__, plugins
-from app.api import auth, bitwarden, health
+from app.api import auth, bitwarden, health, linkwarden
 from app.api.v1 import api_router
 from app.core.compression import VaultGZipMiddleware
 from app.core.config import get_settings
@@ -148,6 +148,8 @@ def create_app() -> FastAPI:
     app.include_router(health.router)
     app.include_router(auth.router)
     app.include_router(api_router)
+    # Backlog 262: de Linkwarden-API voor de Linkwarden-extensie (/api/linkwarden/api/v1/...).
+    app.include_router(linkwarden.router)
     # Bitwarden-compatibele endpoints (/identity, /api/...) na de eigen API, zodat
     # /api/v1 altijd voorrang heeft.
     app.include_router(bitwarden.router)

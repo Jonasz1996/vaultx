@@ -85,6 +85,15 @@ describe("describeAudit", () => {
     );
   });
 
+  it("describes the maintenance page (backlog 259)", () => {
+    expect(
+      describeAudit(entry("npm_host.maintenance", { domain: "wiki.example.com", enabled: true, lan: true, status: "applied" })),
+    ).toBe("Onderhoudspagina zetten op een NPM-host: wiki.example.com, je LAN mag erdoor");
+    expect(
+      describeAudit(entry("npm_host.maintenance", { domain: "wiki.example.com", enabled: false, status: "rolled_back" })),
+    ).toBe("Onderhoudspagina weghalen van een NPM-host: wiki.example.com, mislukt, alles teruggezet");
+  });
+
   it("toont plugins, integraties en tweede stappen leesbaar", () => {
     expect(describeAudit(entry("plugin.updated", { ntfy: true, passkeys: false, sends: null }))).toBe(
       "Plugins wijzigen: ntfy aan, passkeys uit, sends standaard",
@@ -234,6 +243,44 @@ describe("describeAudit Links", () => {
     );
     expect(describeAudit(entry("links.collection.member_leave", { collection: "Homelab" }))).toBe(
       "Gedeelde linkcollectie verlaten: Homelab",
+    );
+  });
+});
+
+describe("describeAudit Authentik-uitnodigingen", () => {
+  it("toont de groep, hoe lang en voor wie, nooit de link", () => {
+    expect(
+      describeAudit(
+        entry("authentik_invite.create", {
+          uitnodiging: "vaultx-acme-ops-a1b2c3",
+          groep: "vaultx:acme/ops",
+          dagen: 7,
+          email: "kim@example.com",
+        }),
+      ),
+    ).toBe("Uitnodiging via Authentik maken: vaultx:acme/ops, 7 dagen geldig, kim@example.com");
+    expect(describeAudit(entry("authentik_invite.create", { groep: "vaultx:acme", dagen: 1 }))).toBe(
+      "Uitnodiging via Authentik maken: vaultx:acme, 1 dag geldig",
+    );
+    expect(describeAudit(entry("authentik_invite.revoke", { uitnodiging: "x", groep: "vaultx:acme/ops" }))).toBe(
+      "Uitnodiging via Authentik intrekken: vaultx:acme/ops",
+    );
+  });
+});
+
+describe("describeAudit Linkwarden-extensie", () => {
+  it("zegt langs waar een link binnenkwam en wat er bij opgeladen werd", () => {
+    expect(describeAudit(entry("links.link.create", { url: "https://example.com", via: "linkwarden" }))).toBe(
+      "Link toevoegen: https://example.com, via de Linkwarden-extensie",
+    );
+    expect(describeAudit(entry("links.link.create", { url: "https://example.com", via: "invuller" }))).toBe(
+      "Link toevoegen: https://example.com, via VaultX Invuller",
+    );
+    expect(describeAudit(entry("links.link.create", { url: "https://example.com" }))).toBe(
+      "Link toevoegen: https://example.com",
+    );
+    expect(describeAudit(entry("links.link.upload", { soort: "screenshot", grootte: 2048 }))).toBe(
+      "Screenshot bij een link opladen: 2 kB",
     );
   });
 });

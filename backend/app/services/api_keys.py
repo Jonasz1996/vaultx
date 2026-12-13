@@ -1,4 +1,5 @@
-"""Persoonlijke API-sleutels voor de lees-API (/api/v1/stats), bv. voor een dashboard."""
+"""Persoonlijke API-sleutels voor de lees-API (/api/v1/stats), bv. voor een dashboard, en (backlog 262,
+plugin links-linkwarden) voor de Linkwarden-extensie (/api/linkwarden/...)."""
 
 from __future__ import annotations
 
@@ -17,6 +18,9 @@ from app.services.audit import AuditService
 from app.services.principal import Principal
 
 TOKEN_PREFIX = "vxk_"
+# Backlog 262: een sleutel voor de Linkwarden-extensie begint anders. Zo werkt hij enkel op
+# /api/linkwarden/... en een dashboardsleutel enkel op /api/v1/stats; elke lijst toont één soort.
+LINKS_PREFIX = "vxl_"
 MAX_KEYS_PER_USER = 20
 # "Laatst gebruikt" hoeft niet bij elke request naar de database: een dashboard vraagt vaak.
 LAST_USED_RESOLUTION = timedelta(minutes=1)
@@ -54,15 +58,21 @@ class ApiKeyService:
         self.db = db
         self.audit = AuditService(db)
 
-    async def list(self, p: Principal) -> list[ApiKey]:
+    async def list(self, p: Principal, prefix: str = TOKEN_PREFIX) -> list[ApiKey]:
         rows = await self.db.scalars(
             select(ApiKey)
-            .where(ApiKey.user_id == p.user.id, ApiKey.revoked_at.is_(None))
+            .where(
+                ApiKey.user_id == p.user.id,
+                ApiKey.revoked_at.is_(None),
+                ApiKey.prefix.startswith(prefix, autoescape=True),
+            )
             .order_by(ApiKey.created_at.desc())
         )
         return list(rows)
 
-    async def create(self, p: Principal, name: str, expires_in_days: int) -> tuple[ApiKey, str]:
+    async def create(
+        self, p: Principal, name: str, expires_in_days: int, prefix: str = TOKEN_PREFIX
+    ) -> tuple[ApiKey, str]:
         if not 1 <= expires_in_days <= MAX_EXPIRES_DAYS:
             raise InvalidOperationError(f"Een sleutel verloopt na 1 tot {MAX_EXPIRES_DAYS} dagen")
         if p.auth_method == "api_key":
@@ -76,7 +86,7 @@ class ApiKeyService:
             raise InvalidOperationError(
                 f"Je hebt al {MAX_KEYS_PER_USER} sleutels; trek er eerst een in die je niet meer gebruikt"
             )
-        token = TOKEN_PREFIX + new_token(32)
+        token = prefix + new_token(32)
         key = ApiKey(
             user_id=p.user.id,
             name=name.strip(),
@@ -97,10 +107,13 @@ class ApiKeyService:
         await self.db.commit()
         return key, token
 
-    async def revoke(self, p: Principal, key_id: UUID) -> None:
+    async def revoke(self, p: Principal, key_id: UUID, prefix: str = TOKEN_PREFIX) -> None:
         key = await self.db.scalar(
             select(ApiKey).where(
-                ApiKey.id == key_id, ApiKey.user_id == p.user.id, ApiKey.revoked_at.is_(None)
+                ApiKey.id == key_id,
+                ApiKey.user_id == p.user.id,
+                ApiKey.revoked_at.is_(None),
+                ApiKey.prefix.startswith(prefix, autoescape=True),
             )
         )
         if key is None:
@@ -115,8 +128,10 @@ class ApiKeyService:
         )
         await self.db.commit()
 
-    async def authenticate(self, token: str, meta: RequestMeta) -> User:
+    async def authenticate(self, token: str, meta: RequestMeta, prefix: str = TOKEN_PREFIX) -> User:
         """Zoekt de gebruiker bij een sleutel en werkt "laatst gebruikt" bij."""
+        if not token.startswith(prefix):
+            raise AuthenticationError("Ongeldige of ingetrokken API-sleutel")
         key = await self.db.scalar(select(ApiKey).where(ApiKey.token_hash == hash_token(token)))
         now = utcnow()
         if key is None or key.revoked_at is not None:

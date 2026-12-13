@@ -325,15 +325,16 @@ beheerder (superuser) mag alles en heeft dit niet nodig; een serviceaccount met 
 veiliger.
 
 1. In Authentik als beheerder: open `/if/admin/#/blueprints/instances` (*Blueprints*) > **Import** >
-   *File upload* > `vaultx-rechten.yaml`. Dat maakt drie rollen, de groep `vaultx-serviceaccount` met
+   *File upload* > `vaultx-rechten.yaml`. Dat maakt vier rollen, de groep `vaultx-serviceaccount` met
    de rol **VaultX** en het serviceaccount `vaultx-serviceaccount` in die groep.
 2. *Directory* > *Tokens and App passwords* > **Create**: intent *API*, user `vaultx-serviceaccount`,
    met een vervaldatum naar keuze (het *Verloopoverzicht* waarschuwt op tijd). Kopieer de key.
 3. In VaultX: *Integraties* > *Authentik-API* > het token > *Verbinding testen* > *Opslaan*.
-4. Gebruik je een herstellink of de LDAP-outpost via VaultX: zet de rol **VaultX herstellink** of
-   **VaultX LDAP-outpost** erbij (*Directory* > *Groups* > `vaultx-serviceaccount` > *Roles*). Die rollen
-   geven het token zoveel macht als een beheerder (een herstellink voor elk account, ook dat van een
-   beheerder; of zelf rollen en gebruikers aanmaken), dus enkel als je die functie gebruikt.
+4. Gebruik je een herstellink, uitnodigingen of de LDAP-outpost via VaultX: zet de rol **VaultX
+   herstellink**, **VaultX uitnodigen** of **VaultX LDAP-outpost** erbij (*Directory* > *Groups* >
+   `vaultx-serviceaccount` > *Roles*). Die rollen geven het token veel macht (een herstellink voor elk
+   account, ook dat van een beheerder; nieuwe accounts laten aanmaken; of zelf rollen en gebruikers
+   aanmaken), dus enkel als je die functie gebruikt.
 
 Opnieuw importeren na een update van VaultX voegt nieuwe rechten toe aan de rollen; de groep en het
 serviceaccount laat de import zoals ze zijn, ook de rollen die je erbij zette. Authentik haalt bij een
@@ -358,6 +359,7 @@ superuser, dus zet geen rol met meer rechten op een groep die niemand nodig heef
 | Verloopoverzicht: certificaten ([verloopoverzicht.md](verloopoverzicht.md)) | VaultX | `authentik_crypto.view_certificatekeypair`, `authentik_brands.view_brand`, `authentik_providers_oauth2.view_oauth2provider`, `authentik_providers_saml.view_samlprovider`, `authentik_providers_ldap.view_ldapprovider`, `authentik_providers_proxy.view_proxyprovider` |
 | Config-back-up ([config-export.md](config-export.md)) en netwerkwissel ([netwerkwissel.md](netwerkwissel.md)) | VaultX | `authentik_core.view_application`, `authentik_providers_oauth2.view_oauth2provider`, `authentik_providers_proxy.view_proxyprovider`, `authentik_providers_ldap.view_ldapprovider`, `authentik_outposts.view_outpost`, `authentik_core.view_group`, `authentik_policies.view_policybinding` |
 | Toegang: herstellink voor een gebruiker | VaultX herstellink | `authentik_core.view_user`, `authentik_core.reset_user_password` |
+| Iemand uitnodigen in een team ([teams-authentik.md](teams-authentik.md#iemand-uitnodigen-plugin-uitnodigen)) | VaultX uitnodigen | `authentik_flows.view_flow`, `authentik_core.view_group`, `authentik_stages_invitation.view_invitation`, `authentik_stages_invitation.add_invitation`, `authentik_stages_invitation.delete_invitation` |
 | LDAP-outpost opzetten en weghalen ([ldap-outpost.md](ldap-outpost.md)) | VaultX LDAP-outpost | `authentik_providers_ldap.view_ldapprovider`, `authentik_providers_ldap.add_ldapprovider`, `authentik_providers_ldap.delete_ldapprovider`, `authentik_outposts.add_outpost`, `authentik_outposts.delete_outpost`, `authentik_outposts.view_outpostserviceconnection`, `authentik_core.view_user`, `authentik_core.add_user`, `authentik_core.delete_user`, `authentik_rbac.view_role`, `authentik_rbac.add_role`, `authentik_rbac.change_role`, `authentik_rbac.delete_role`, `authentik_rbac.assign_role_permissions`, `authentik_core.add_token`, `authentik_core.view_token`, `authentik_core.view_token_key` |
 | MFA op de LDAP-outpost ([ldap-outpost.md](ldap-outpost.md#mfa-op-de-ldap-outpost)) | VaultX LDAP-outpost | `authentik_providers_ldap.change_ldapprovider`, `authentik_flows.view_flow`, `authentik_flows.add_flow`, `authentik_flows.delete_flow`, `authentik_flows.view_flowstagebinding`, `authentik_flows.add_flowstagebinding`, `authentik_stages_identification.add_identificationstage`, `authentik_stages_identification.delete_identificationstage`, `authentik_stages_password.add_passwordstage`, `authentik_stages_password.delete_passwordstage`, `authentik_stages_authenticator_validate.view_authenticatorvalidatestage`, `authentik_stages_authenticator_validate.add_authenticatorvalidatestage`, `authentik_stages_authenticator_validate.delete_authenticatorvalidatestage`, `authentik_stages_user_login.add_userloginstage`, `authentik_stages_user_login.delete_userloginstage`, `authentik_policies_expression.add_expressionpolicy`, `authentik_policies_expression.delete_expressionpolicy`, `authentik_policies.add_policybinding` |
 

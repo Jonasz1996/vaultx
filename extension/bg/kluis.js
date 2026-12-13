@@ -1,6 +1,7 @@
 // VaultX Invuller: de volledige kluis voor het popupvenster, zoals de Bitwarden-extensie: lijst
 // met zoeken en filters, items bekijken, aanmaken, bewerken, delen, verwijderen en terugzetten,
-// mappen, bijlagen, de geschiedenis van de generator en het klembord leegmaken.
+// mappen, bijlagen, de geschiedenis van de generator, het klembord leegmaken en "Alles kopiëren"
+// (gebruikersnaam, wachtwoord en verificatiecode na elkaar plakken).
 //
 // Geladen na background.js, in dezelfde globale scope (Chrome: importScripts, Firefox:
 // background.scripts); gebruikt dus local, session, api, userKey, ... van daar.
@@ -10,8 +11,9 @@
 // met het juiste master password. Alles wordt hier versleuteld voor het naar VaultX gaat, in
 // hetzelfde formaat als de webkluis en de Bitwarden-apps.
 
-/* global VXBw, VXVault, VXGenerator, t, ext, local, session, api, ApiError, userKey, accessToken, serverUrl,
-   orgKeysFor, vaultRev, lockHooks, handlers, POPUP_ONLY, settings, sync, localGen, vaultChanged */
+/* global VXBw, VXVault, VXGenerator, VXTotp, VXCopyQueue, t, nl, ext, local, session, api, ApiError, userKey,
+   accessToken, serverUrl, orgKeysFor, vaultRev, lockHooks, handlers, POPUP_ONLY, settings, sync, localGen,
+   vaultChanged */
 
 let vaultIndex = null; // { rev, items, folders, collections, orgs }: enkel in het geheugen
 let indexing = null;
@@ -468,12 +470,139 @@ async function scheduleClipboardClear() {
 }
 
 async function copyFromBackground(text) {
+  await stopCopyQueue(false);
   await writeClipboard(String(text || ""));
   await scheduleClipboardClear();
 }
 
+// ------------------------------------------------------------------ "Alles kopiëren"
+
+// De klembordrij (lib/copyqueue.js): gebruikersnaam, wachtwoord en verificatiecode van één login na
+// elkaar. Ze staat in storage.session (enkel in het geheugen van de browser, zoals de sleutel van
+// de kluis), zodat ze een herstart van de service worker overleeft. Weg na de laatste plak, na een
+// minuut zonder plakken, bij vergrendelen en afmelden, en zodra je iets anders kopieert (dan blijft
+// dat op het klembord staan).
+const COPY_QUEUE = "copyQueue";
+const COPY_QUEUE_SETTLE_MS = 150;
+const COPY_KIND_NAMES = { username: nl("gebruikersnaam"), password: nl("wachtwoord"), totp: nl("verificatiecode") };
+let copyQueueChain = Promise.resolve();
+let copyQueueTotpTimer = null;
+let copyQueueLive = false;
+
+/** Alles over de rij één voor één (twee keer vlak na elkaar plakken, de code die verloopt). */
+function serialCopyQueue(fn) {
+  const run = copyQueueChain.then(fn);
+  copyQueueChain = run.catch(() => undefined);
+  return run;
+}
+
+/** De stap die aan de beurt is op het klembord. Een verificatiecode pas nu, en opnieuw als ze verloopt. */
+async function showCopyStep(q) {
+  const step = VXCopyQueue.current(q);
+  clearTimeout(copyQueueTotpTimer);
+  let value = step.value;
+  if (step.kind === "totp") {
+    const code = await VXTotp.totpCode(step.secret);
+    value = code ? code.code : "";
+    if (code) {
+      copyQueueTotpTimer = setTimeout(() => {
+        serialCopyQueue(async () => {
+          const now = await session.get(COPY_QUEUE);
+          if (now && now.id === q.id && now.at === q.at && !VXCopyQueue.expired(now, Date.now())) await showCopyStep(now);
+        }).catch(() => undefined);
+      }, code.remaining * 1000 + 250);
+    }
+  }
+  copyQueueLive = true;
+  await writeClipboard(value);
+  const shown = VXCopyQueue.shown(q, value);
+  await session.set(COPY_QUEUE, shown);
+  // Een service worker kan na 30 s stoppen: de time-out gaat via een alarm.
+  ext.alarms.create("copy-queue", { when: shown.touched + VXCopyQueue.IDLE_MS + 1000 });
+  return shown;
+}
+
+/** De rij vergeten; clear: ook het klembord leegmaken (niet als je net zelf iets anders kopieerde). */
+function stopCopyQueue(clear) {
+  return serialCopyQueue(async () => {
+    clearTimeout(copyQueueTotpTimer);
+    const had = copyQueueLive || Boolean(await session.get(COPY_QUEUE));
+    copyQueueLive = false;
+    if (!had) return false;
+    await ext.alarms.clear("copy-queue");
+    await ext.storage.session.remove(COPY_QUEUE);
+    if (clear) await writeClipboard("").catch(() => undefined);
+    return true;
+  });
+}
+
+/** Popupvenster: "Alles kopiëren" voor een login (de stappen uit VXCopyQueue.stepsFor). */
+function startCopyQueue(m) {
+  return serialCopyQueue(async () => {
+    if (!(await session.get("unlock"))) throw lockedError();
+    const steps = (Array.isArray(m.steps) ? m.steps : []).filter((s) => s?.kind !== "totp" || VXTotp.parseTotp(s.secret));
+    const q = VXCopyQueue.start(steps, Date.now(), crypto.randomUUID());
+    if (!q) throw new Error(t("Niets om na elkaar te kopiëren"));
+    // De tijd van Instellingen > Klembord leegmaken geldt hier niet: de rij maakt het zelf leeg.
+    clearTimeout(clipboardTimer);
+    await ext.alarms.clear("clipboard");
+    await showCopyStep(q);
+    return { ok: true, kinds: q.steps.map((s) => s.kind) };
+  });
+}
+
+/** Een korte melding in de pagina waar je plakte: wat er nu klaarstaat, nooit iets van het item zelf. */
+function copyQueueToast(sender, text) {
+  if (sender?.tab?.id == null) return;
+  Promise.resolve(ext.tabs.sendMessage(sender.tab.id, { type: "vx-queue-toast", text }, { frameId: 0 })).catch(() => undefined);
+}
+
+/** Content script: er werd in een veld van een pagina geplakt (enkel hoeveel tekens, nooit wat). */
+function onPasted(m, sender) {
+  return serialCopyQueue(async () => {
+    const q = await session.get(COPY_QUEUE);
+    if (!q) return { ok: true };
+    const r = VXCopyQueue.pasted(q, Date.now(), Number(m.length));
+    if (r.queue && !r.counted) return { ok: true };
+    // De plak is al gebeurd als dit bericht aankomt; toch even wachten voor het klembord verandert.
+    await new Promise((res) => setTimeout(res, COPY_QUEUE_SETTLE_MS));
+    if (!r.queue) {
+      clearTimeout(copyQueueTotpTimer);
+      copyQueueLive = false;
+      await ext.alarms.clear("copy-queue");
+      await ext.storage.session.remove(COPY_QUEUE);
+      await writeClipboard("").catch(() => undefined);
+      if (r.done) copyQueueToast(sender, t("VaultX: alles geplakt, klembord leeggemaakt"));
+      return { ok: true };
+    }
+    const shown = await showCopyStep(r.queue);
+    const what = t(COPY_KIND_NAMES[VXCopyQueue.current(shown).kind]);
+    copyQueueToast(sender, t("VaultX: {what} klaar om te plakken ({n}/{total})", { what, n: shown.at + 1, total: shown.steps.length }));
+    return { ok: true };
+  });
+}
+
+// Vergrendeld of afgemeld (niet bij ontgrendelen: dan staat "unlock" er al): klembord leeg.
+lockHooks.push(() => {
+  session
+    .get("unlock")
+    .then((open) => (open ? false : stopCopyQueue(true)))
+    .catch(() => undefined);
+});
+
 ext.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === "clipboard") writeClipboard("").catch(() => undefined);
+  if (alarm.name === "copy-queue") {
+    session
+      .get(COPY_QUEUE)
+      .then((q) => {
+        if (!q) return undefined;
+        if (VXCopyQueue.expired(q, Date.now())) return stopCopyQueue(true);
+        ext.alarms.create("copy-queue", { when: q.touched + VXCopyQueue.IDLE_MS + 1000 });
+        return undefined;
+      })
+      .catch(() => undefined);
+  }
 });
 
 // ------------------------------------------------------------------ berichten
@@ -495,10 +624,14 @@ Object.assign(handlers, {
   "vx-gen-history": () => genHistory(),
   "vx-gen-history-add": (m) => addGenHistory(m),
   "vx-gen-history-clear": () => local.remove("genHistory").then(() => ({ ok: true })),
-  "vx-copied": () => scheduleClipboardClear().then(() => ({ ok: true })),
+  "vx-copied": () => stopCopyQueue(false).then(() => scheduleClipboardClear()).then(() => ({ ok: true })),
+  "vx-copy-queue": (m) => startCopyQueue(m),
+  // content script (elke pagina): geplakt in een veld, of iets anders gekopieerd
+  "vx-pasted": (m, sender) => onPasted(m, sender),
+  "vx-page-copy": () => stopCopyQueue(false).then(() => ({ ok: true })),
 });
 for (const type of [
   "vx-vault", "vx-item", "vx-item-save", "vx-item-share", "vx-item-favorite", "vx-item-delete", "vx-item-restore",
   "vx-folder-save", "vx-folder-delete", "vx-attachment-get", "vx-attachment-add", "vx-attachment-delete",
-  "vx-verify-password", "vx-gen-history", "vx-gen-history-add", "vx-gen-history-clear", "vx-copied",
+  "vx-verify-password", "vx-gen-history", "vx-gen-history-add", "vx-gen-history-clear", "vx-copied", "vx-copy-queue",
 ]) POPUP_ONLY.add(type);

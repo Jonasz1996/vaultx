@@ -60,7 +60,7 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         "npm",
         "Nginx Proxy Manager",
-        "NPM-koppelingen, proxy hosts uitlezen en beheren, catalogus, header-login en de "
+        "NPM-koppelingen, proxy hosts uitlezen en beheren, catalogus, header-login, onderhoudspagina en de "
         "netwerkwissel-assistent.",
         "integratie",
         pages=("/npm", "/catalog"),
@@ -92,6 +92,18 @@ PLUGINS: tuple[Plugin, ...] = (
             "authentik_invalidation_flow",
             "authentik_signing_key",
         ),
+    ),
+    Plugin(
+        "uitnodigen",
+        "Uitnodigen via Authentik",
+        "Iemand uitnodigen in een team of een organisatie: VaultX maakt in Authentik een uitnodiging "
+        "(één keer te gebruiken, met een vervaldatum). Wie de link opent, maakt zelf een Authentik-account "
+        "en zit meteen in de groep van het team. Nodig: de inschrijvingsflow van VaultX in Authentik (een "
+        "blueprint die je één keer importeert) en de rol VaultX uitnodigen voor het token. VaultX toont de "
+        "link één keer en bewaart, logt of meldt hem nooit.",
+        "integratie",
+        requires=("authentik",),
+        default_enabled=False,
     ),
     Plugin(
         "ldap",
@@ -552,6 +564,20 @@ PLUGINS: tuple[Plugin, ...] = (
         "wat gedeeld werd, ziet niemand nog (de leden blijven bewaard).",
         "kennis",
         requires=("links",),
+    ),
+    Plugin(
+        "links-linkwarden",
+        "Linkwarden-extensie",
+        "Bewaren in Links met de officiële browserextensie van Linkwarden (Chrome, Edge, Firefox, Safari): "
+        "kies in de extensie de methode API Key, met als adres je VaultX gevolgd door /api/linkwarden en "
+        "een sleutel die je maakt in Links > Linkwarden-extensie. VaultX spreekt het deel van de "
+        "Linkwarden-API dat de extensie gebruikt: collecties en tags kiezen, een pagina bewaren (ook alle "
+        "tabbladen of via het rechtermuismenu), zien of een pagina al bewaard is en een screenshot opladen. "
+        "Een sleutel werkt enkel daarvoor, verloopt en is in te trekken. Standaard uit: aan = een nieuwe "
+        "manier om met een sleutel in Links te schrijven.",
+        "kennis",
+        requires=("links",),
+        default_enabled=False,
     ),
     Plugin(
         "links-delen",

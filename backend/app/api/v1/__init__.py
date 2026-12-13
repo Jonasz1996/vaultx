@@ -10,6 +10,7 @@ from app.api.v1 import (
     authentik,
     authentik_events,
     authentik_groups,
+    authentik_invites,
     authentik_mfa,
     authentik_recovery,
     authentik_reputation,
@@ -33,6 +34,7 @@ from app.api.v1 import (
     link_feeds,
     link_files,
     link_highlights,
+    link_linkwarden,
     link_members,
     link_reading,
     link_shares,
@@ -43,6 +45,7 @@ from app.api.v1 import (
     note_publish,
     notes,
     npm,
+    npm_maintenance,
     npm_manage,
     organizations,
     password_health,
@@ -108,6 +111,9 @@ api_router.include_router(link_duplicates.router, dependencies=[Depends(_plugins
 api_router.include_router(link_files.router, dependencies=[Depends(_plugins.require("links-bestanden"))])
 api_router.include_router(link_reading.router, dependencies=[Depends(_plugins.require("links-leeslijst"))])
 api_router.include_router(link_members.router, dependencies=[Depends(_plugins.require("links-samenwerken"))])
+api_router.include_router(
+    link_linkwarden.router, dependencies=[Depends(_plugins.require("links-linkwarden"))]
+)
 api_router.include_router(links.router, dependencies=[Depends(_plugins.require("links"))])
 api_router.include_router(users.router)
 api_router.include_router(organizations.router)
@@ -131,8 +137,10 @@ api_router.include_router(authentik_mfa.router, dependencies=[Depends(_plugins.r
 api_router.include_router(authentik_sessions.router, dependencies=[Depends(_plugins.require("authentik"))])
 api_router.include_router(authentik_tokens.router, dependencies=[Depends(_plugins.require("authentik"))])
 api_router.include_router(authentik_recovery.router, dependencies=[Depends(_plugins.require("authentik"))])
+api_router.include_router(authentik_invites.router, dependencies=[Depends(_plugins.require("uitnodigen"))])
 api_router.include_router(authentik_reputation.router, dependencies=[Depends(_plugins.require("authentik"))])
 api_router.include_router(header_login.router, dependencies=[Depends(_plugins.require("npm"))])
+api_router.include_router(npm_maintenance.router, dependencies=[Depends(_plugins.require("npm"))])
 api_router.include_router(audit.router)
 api_router.include_router(stats.router, dependencies=[Depends(_plugins.require("dashboard-api"))])
 api_router.include_router(verloop.router, dependencies=[Depends(_plugins.require("verloopoverzicht"))])

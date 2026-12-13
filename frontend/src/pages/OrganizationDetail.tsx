@@ -2,17 +2,19 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { api } from "../api/client";
-import { canManageOrg, isOrgOwner, useMe } from "../api/hooks";
+import { canManageOrg, isOrgOwner, useMe, usePluginOn } from "../api/hooks";
 import type { AuditPage, AuditVerify, Organization, Team } from "../api/types";
 import { AuditTable } from "../components/AuditTable";
 import { EntityForm, type EntityValues } from "../components/EntityForm";
 import { Members } from "../components/Members";
 import { Badge, Card, Empty, ErrorBox, Loading, Modal, PageHeader } from "../components/ui";
 import { AuthentikGroupCard } from "../components/authentikGroup";
+import { InviteCard } from "../components/authentikInvites";
 
 export function OrganizationDetailPage() {
   const { orgId = "" } = useParams();
   const { data: me } = useMe();
+  const invitesOn = usePluginOn("uitnodigen");
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [editing, setEditing] = useState(false);
@@ -116,6 +118,7 @@ export function OrganizationDetailPage() {
         </Card>
       </div>
       {manage && <AuthentikGroupCard orgId={orgId} />}
+      {manage && invitesOn && <InviteCard orgId={orgId} />}
       {manage && (
         <Card
           title="Auditlog van deze organisatie"

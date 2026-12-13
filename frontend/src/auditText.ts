@@ -34,6 +34,12 @@ function sum(base: string, ...parts: Part[]): string {
   return rest.length ? `${base}: ${rest.join(", ")}` : base;
 }
 
+/** Langs waar een link binnenkwam (backlog 211: VaultX Invuller, 262: de Linkwarden-extensie). */
+const LINK_VIA: Record<string, string> = {
+  invuller: "via VaultX Invuller",
+  linkwarden: "via de Linkwarden-extensie",
+};
+
 /** Backlog 247: wie een beschermde host mag openen ("organization", "team:ops", "all"). */
 function accessText(v: unknown): string | null {
   const s = str(v);
@@ -113,6 +119,8 @@ const NPM_ACTIONS: Record<string, string> = {
   journal: "journaal bekijken",
   header_login_view: "aanmelden via headers bekijken",
   header_login_preview: "voorbeeld van aanmelden via headers bekijken",
+  maintenance_view: "onderhoudspagina bekijken",
+  maintenance_preview: "voorbeeld van een onderhoudspagina bekijken",
   network_preview: "voorbeeld van een netwerkwijziging bekijken",
   websockets_preview: "voorbeeld van het websocketherstel bekijken",
   websockets_apply: "websockets voor de live sync herstellen",
@@ -348,7 +356,10 @@ const ACTIONS: Record<string, Phrase> = {
     ),
 
   // Links
-  "links.link.create": (d) => sum("Link toevoegen", str(d.url)),
+  "links.link.create": (d) =>
+    sum("Link toevoegen", str(d.url), str(d.via) && (LINK_VIA[str(d.via) ?? ""] ?? `via ${str(d.via)}`)),
+  "links.link.upload": (d) =>
+    sum(str(d.soort) === "pdf" ? "Pdf bij een link opladen" : "Screenshot bij een link opladen", bytes(d.grootte)),
   "links.link.delete": (d) => sum("Link verwijderen", str(d.url)),
   "links.bulk": (d) =>
     sum(
@@ -542,6 +553,15 @@ const ACTIONS: Record<string, Phrase> = {
   "npm_host.protect": (d) => sum("NPM-host beschermen met Authentik", str(d.domain)),
   "npm_host.unprotect": (d) => sum("Authentik-bescherming van een NPM-host weghalen", str(d.domain)),
   "npm_host.header_login": "Aanmelden via headers instellen op een NPM-host",
+  // Backlog 259: de onderhoudspagina (503 met Retry-After) op een proxy host.
+  "npm_host.maintenance": (d) =>
+    sum(
+      d.enabled === false ? "Onderhoudspagina weghalen van een NPM-host" : "Onderhoudspagina zetten op een NPM-host",
+      str(d.domain),
+      d.lan === true ? "je LAN mag erdoor" : null,
+      d.status === "rolled_back" ? "mislukt, alles teruggezet" : null,
+      d.status === "rollback_failed" ? "mislukt, kijk de host na in NPM" : null,
+    ),
   // Backlog 247: de toegang wijzigen zonder de bescherming weg te halen.
   "npm_host.access": (d) =>
     sum(
@@ -598,6 +618,15 @@ const ACTIONS: Record<string, Phrase> = {
       some(d.added, "lid toegevoegd", "leden toegevoegd"),
       some(d.removed, "lid weggehaald", "leden weggehaald"),
     ),
+  "authentik_invite.view": "Uitnodigingen via Authentik bekijken",
+  "authentik_invite.create": (d) =>
+    sum(
+      "Uitnodiging via Authentik maken",
+      str(d.groep),
+      amount(d.dagen, "dag geldig", "dagen geldig"),
+      str(d.email),
+    ),
+  "authentik_invite.revoke": (d) => sum("Uitnodiging via Authentik intrekken", str(d.groep)),
   "ldap.setup": "LDAP-outpost opzetten",
   "ldap.update": "LDAP-outpost wijzigen",
   "ldap.remove": "LDAP-outpost verwijderen",

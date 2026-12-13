@@ -1101,9 +1101,12 @@ function Workspace({ userKey }: { userKey: UserKey }) {
                 files={files.files}
                 usage={files.usage}
                 index={index}
+                allNotes={all}
+                unreadable={store.unreadable}
                 onInsert={current && mode !== "read" ? (f) => editor.current?.insert(`![[${f.name}]]`) : undefined}
                 onDownload={downloadFile}
                 onDelete={deleteFile}
+                onRemove={(f) => files.remove(f.id)}
                 onOpen={openNote}
               />
             )}

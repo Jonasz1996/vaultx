@@ -198,6 +198,11 @@ PYEOF
   log "systemd-unit en nginx-config"
   if ! cmp -s deploy/debian/vaultx.service "$UNIT"; then install -m 644 deploy/debian/vaultx.service "$UNIT"; fi
   if ! cmp -s deploy/debian/nginx-vaultx.conf "$NGINX_SITE"; then install -m 644 deploy/debian/nginx-vaultx.conf "$NGINX_SITE"; fi
+  # De TLS-snippet opnieuw schrijven zoals update.sh (bv. de doorsturing naar https van 13/12),
+  # enkel als er al https is; het certificaat blijft. Ook de vorige nginx-config werkt ermee.
+  if [ -e "${VAULTX_TLS_DIR:-/etc/vaultx/tls}/nginx-tls.conf" ] && [ -e deploy/debian/tls-cert.sh ]; then
+    VAULTX_TLS_NO_RELOAD=1 bash deploy/debian/tls-cert.sh >/dev/null
+  fi
   systemctl daemon-reload
   nginx -t
   systemctl reload nginx

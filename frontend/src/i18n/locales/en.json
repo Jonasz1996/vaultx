@@ -421,6 +421,35 @@
       "tags": "Tags (comma separated)",
       "save": "Save",
       "addSubmit": "Add"
+    },
+    "linkwarden": {
+      "button": "Linkwarden extension",
+      "title": "Linkwarden extension",
+      "intro": "Save to Links with the official Linkwarden browser extension: the save button, right-click menu, \"Save all tabs\" and the badge that shows a page is already saved all work against VaultX. Signing in with a username and password does not: the extension uses a key that only works for this.",
+      "step1": "Install the Linkwarden extension:",
+      "step2": "In its settings, choose the method API Key and enter this address:",
+      "address": "Address for the extension",
+      "step3": "Create a key below and paste it in the extension's API Key field.",
+      "step4": "Default collection: Unorganized saves without a collection; another name saves in your collection with that name (VaultX creates it if it does not exist yet).",
+      "name": "Name",
+      "defaultName": "Linkwarden extension",
+      "valid": "Valid for",
+      "days": {
+        "one": "{count} day",
+        "other": "{count} days"
+      },
+      "create": "Create key",
+      "made": "Key {name}",
+      "key": "Key for the extension",
+      "once": "You only see this key now: VaultX stores a hash of it. It only works for the Linkwarden extension, never for your vault or notes.",
+      "copySelf": "Copying did not work automatically: the key is selected, copy it with Ctrl+C (⌘C).",
+      "keys": "Keys",
+      "none": "No keys yet.",
+      "expires": "Expires",
+      "lastUsed": "Last used",
+      "never": "never",
+      "revoke": "Revoke",
+      "revokeLabel": "Revoke key {name}"
     }
   },
   "npm": {
@@ -503,6 +532,37 @@
       "blocked": "cannot",
       "noProbe": "no check: wildcard domains only",
       "steps": "Steps and config"
+    },
+    "maintenance": {
+      "dialogTitle": "Maintenance page: {host}",
+      "action": "Maintenance…",
+      "badge": "maintenance",
+      "badgeHint": "Visitors see the maintenance page (503 with Retry-After) instead of the app",
+      "intro": "Visitors get a simple page with your title and text instead of the app: status 503 with Retry-After, so search engines and apps try again later and forget nothing. The page sits in front of Authentik. Let's Encrypt can keep renewing the certificate.",
+      "activeNow": "This host shows the maintenance page now. Change the text or end the maintenance.",
+      "title": "Title",
+      "text": "Text",
+      "defaultTitle": "Maintenance in progress",
+      "defaultText": "We are working on this application. Please try again later.",
+      "duration": {
+        "label": "Expected duration (Retry-After)",
+        "hint": "Browsers, apps and search engines try again after this time. The page stays until you end the maintenance.",
+        "m15": "15 minutes",
+        "h1": "1 hour",
+        "h4": "4 hours",
+        "d1": "1 day"
+      },
+      "lan": "My own LAN may still reach the application",
+      "lanHint": "Networks from VAULTX_LAN_NETWORKS: {networks}. VaultX itself is on your LAN, so it cannot check the page from outside: look with your phone off Wi-Fi.",
+      "lanImpossible": "None of the networks in VAULTX_LAN_NETWORKS can be recognised by nginx here.",
+      "preview": "Preview",
+      "previewUpdate": "Preview update",
+      "end": "End maintenance…",
+      "expect": "After the change, VaultX checks that a visitor gets {expect}; otherwise it rolls back.",
+      "apply": "Apply",
+      "applyEnd": "End maintenance",
+      "checked": "Check afterwards: {result}",
+      "self": "This is VaultX itself. With a maintenance page in front of it, the Bitwarden extension, the apps and the web vault stop working, and you could no longer remove the page from here. Do maintenance on VaultX through ClusterForge or on the nodes."
     }
   },
   "notes": {
@@ -528,6 +588,51 @@
         "datetime": "Date & time",
         "tags": "Tags",
         "aliases": "Aliases"
+      }
+    },
+    "attachments": {
+      "usage": "{used} of {quota} used. Paste or drop a file into a note to add it.",
+      "none": "No attachments yet.",
+      "usedIn": "Used in this many notes",
+      "insert": "Insert",
+      "download": "Download",
+      "delete": "Delete",
+      "cleanup": "Clean up…",
+      "cleanupHint": "Tick and delete attachments that no note uses"
+    },
+    "cleanup": {
+      "title": "Unused attachments",
+      "intro": "No note mentions these attachments: not as a link or embed, not in properties, a Canvas or a drawing, not even in the trash. Images, audio and video are ticked; a PDF, document or archive is sometimes kept on its own, so tick those yourself. Other files and anything in a hidden folder never show up here.",
+      "none": "Every attachment is in use: nothing to clean up.",
+      "unreadable": {
+        "one": "{count} note could not be decrypted, so it is not certain which attachments are unused. Cleaning up is only possible when every note can be read.",
+        "other": "{count} notes could not be decrypted, so it is not certain which attachments are unused. Cleaning up is only possible when every note can be read."
+      },
+      "all": "Tick all",
+      "nothing": "Untick all",
+      "selected": "{count} ticked ({size})",
+      "delete": "Delete…",
+      "confirm": {
+        "one": "Delete {count} attachment ({size}) for good? With VaultX Sync it goes to the trash in Obsidian.",
+        "other": "Delete {count} attachments ({size}) for good? With VaultX Sync they go to the trash in Obsidian."
+      },
+      "confirmYes": {
+        "one": "Yes, delete {count} attachment",
+        "other": "Yes, delete {count} attachments"
+      },
+      "progress": "Deleting… {done} of {total}",
+      "done": {
+        "one": "{count} attachment deleted, {size} freed.",
+        "other": "{count} attachments deleted, {size} freed."
+      },
+      "error": "Stopped after {done} of {total}: {error}",
+      "kinds": {
+        "image": "Image",
+        "audio": "Audio",
+        "video": "Video",
+        "pdf": "PDF",
+        "office": "Document",
+        "archive": "Archive"
       }
     },
     "publish": {
@@ -595,6 +700,37 @@
       "listEmpty": "You have not published any notes.",
       "openNote": "Open note"
     }
+  },
+  "invites": {
+    "title": "Invite someone",
+    "intro": "Send someone a one-time link from Authentik: they create their own Authentik account and land straight in the group {group}, so they are a member here after their first sign-in. VaultX shows the link once and never stores or logs it.",
+    "groupExists": "group exists",
+    "groupMissing": "group missing",
+    "noGroup": "The group {group} does not exist in Authentik yet. Create it first with the Authentik group card on this page: whoever signs up lands in that group.",
+    "blueprint": "Download blueprint",
+    "recheck": "Check again",
+    "email": "Email (optional)",
+    "name": "Name (optional)",
+    "days": "Valid for",
+    "dayCount": {
+      "one": "{count} day",
+      "other": "{count} days"
+    },
+    "create": "Create invitation",
+    "made": "Invitation for {group}",
+    "linkLabel": "Invitation link",
+    "hide": "Hide",
+    "copySelf": "Copying did not work automatically: the link is selected, copy it with Ctrl+C (⌘C).",
+    "once": "Works once, until {date}. Whoever has the link can create an account in {group}: give it only to that person, through a safe channel.",
+    "open": "Open invitations",
+    "none": "No open invitations.",
+    "who": "For",
+    "anyone": "Anyone with the link",
+    "until": "Valid until",
+    "by": "Created by",
+    "expired": "expired",
+    "revoke": "Revoke",
+    "revokeLabel": "Revoke invitation {name}"
   },
   "published": {
     "incomplete": "This link is incomplete. Copy the whole link, including everything after the # sign.",
