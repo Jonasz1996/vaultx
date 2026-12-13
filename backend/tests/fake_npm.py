@@ -108,6 +108,9 @@ class FakeNPM:
         # Tijdens een PUT naar NPM laten mislukken (bv. om een mislukte rollback na te bootsen).
         self.fail_puts_after: int | None = None
         self.probe_down = False
+        # Onderhoudspagina (backlog 259): NPM laadt het blok niet / VaultX komt van je LAN.
+        self.ignore_maintenance = False
+        self.probe_from_lan = False
         # Fase 4: met een nep-Authentik antwoordt de outpost enkel voor domeinen die hij kent.
         self.authentik: Any = None
         # Fase 6: certificaten (zoals NPM ze geeft, met de sleutel in meta), nieuwe hosts, upstreams.
@@ -247,6 +250,12 @@ class FakeNPM:
         configs = [host.get("advanced_config") or ""] + [
             loc.get("advanced_config") or "" for loc in host.get("locations") or []
         ]
+        onderhoud = re.search(r"# >>> vaultx:onderhoud.*?# <<< vaultx:onderhoud", configs[0], re.S)
+        if onderhoud and not self.ignore_maintenance:
+            lan = "$remote_addr" in onderhoud.group(0)
+            retry = re.search(r"add_header Retry-After (\d+) always;", onderhoud.group(0))
+            if not (lan and self.probe_from_lan):
+                return ProbeResult(url=url, status=503, retry_after=retry.group(1) if retry else None)
         if not any(re.search(r"^\s*auth_request\s+/outpost", c, re.M) for c in configs):
             return ProbeResult(url=url, status=200)
         outpost = re.search(

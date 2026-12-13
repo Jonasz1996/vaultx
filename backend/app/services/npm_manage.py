@@ -42,7 +42,9 @@ from app.services.npm_manage_plan import (
     HOST_KINDS,
     KINDS,
     Inventory,
+    MaintenanceExpect,
     ManagePlan,
+    expect_maintenance,
     label_of,
     make_plan,
     managed_blocks,
@@ -254,6 +256,7 @@ class NpmManageService:
         npm_id: int | None,
         data: dict[str, Any],
         confirm_removals: bool = False,
+        maintenance: MaintenanceExpect | None = None,
     ) -> PreviewView:
         conn = await self._conn(p, org_id, conn_id, "preview")
         published, protected = await self._vaultx_sets(conn.id)
@@ -266,6 +269,8 @@ class NpmManageService:
                 plan = make_plan(
                     kind, action, inv, npm_id=npm_id, data=data, confirm_removals=confirm_removals
                 )
+                if maintenance is not None:
+                    expect_maintenance(plan, maintenance)
                 if kind == "certificate" and not plan.blocked and _needs_pem(action, data):
                     cert_check = await self._validate_pem(client, plan, data)
         except NPMError as exc:
@@ -333,6 +338,7 @@ class NpmManageService:
         expected_modified_on: str | None,
         confirm_removals: bool = False,
         verify: bool = True,
+        maintenance: MaintenanceExpect | None = None,
     ) -> NpmChange:
         conn = await self._conn(p, org_id, conn_id, action)
         if not conn.write_enabled:
@@ -387,6 +393,8 @@ class NpmManageService:
                 plan = make_plan(
                     kind, action, inv, npm_id=npm_id, data=data, confirm_removals=confirm_removals
                 )
+                if maintenance is not None:
+                    expect_maintenance(plan, maintenance)
                 outcome.label = plan.label
                 if expected_modified_on and plan.modified_on != expected_modified_on:
                     raise _Abort("Het object werd in NPM gewijzigd sinds het voorbeeld. Bekijk het opnieuw.")
@@ -699,6 +707,13 @@ def _judge(
     if after.error:
         return f"Na de wijziging is de host niet bereikbaar: {after.error}.", None
     if kind == "proxy_host":
+        m = plan.maintenance
+        if m is not None:
+            if after.maintenance_page and after.retry_after == str(m.retry_after):
+                return None, None
+            if m.strict:
+                return f"Verwacht: {plan.expect}. Gekregen: {after.summary()}.", None
+            # Je LAN gaat erdoor: VaultX ziet dan de app zelf, met het gewone oordeel.
         if after.server_error and not (before and before.server_error):
             if plan.action == "create":
                 return None, (

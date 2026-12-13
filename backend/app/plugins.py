@@ -60,7 +60,7 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         "npm",
         "Nginx Proxy Manager",
-        "NPM-koppelingen, proxy hosts uitlezen en beheren, catalogus, header-login en de "
+        "NPM-koppelingen, proxy hosts uitlezen en beheren, catalogus, header-login, onderhoudspagina en de "
         "netwerkwissel-assistent.",
         "integratie",
         pages=("/npm", "/catalog"),

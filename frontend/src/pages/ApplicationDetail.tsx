@@ -10,6 +10,8 @@ import { ApplicationForm, type ApplicationValues, AuthLabel, HostLink, StatusBad
 import { Badge, Card, Empty, ErrorBox, Loading, Modal, PageHeader } from "../components/ui";
 import { formatDate, relative, statusInfo } from "../format";
 import { HeaderLoginCard } from "../components/headerLogin";
+import { MaintenanceDialog } from "../components/npmMaintenance";
+import { useT } from "../i18n";
 
 export function ApplicationDetailPage() {
   const { orgId = "", appId = "" } = useParams();
@@ -17,6 +19,8 @@ export function ApplicationDetailPage() {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [editing, setEditing] = useState(false);
+  const [maintain, setMaintain] = useState<{ connId: string; npmId: number; label: string } | null>(null);
+  const t = useT();
   const base = `/api/v1/organizations/${orgId}/applications/${appId}`;
   const manage = canManageOrg(me, orgId);
 
@@ -174,6 +178,22 @@ export function ApplicationDetailPage() {
                   )}
                   {h.cert_expires_at && !h.removed_at && <CertExpiry name={h.cert_name} at={h.cert_expires_at} />}
                   {h.warnings.length > 0 && <Warnings items={h.warnings} />}
+                  {manage && !h.removed_at && h.npm_id != null && (
+                    <div className="row">
+                      <button
+                        className="btn btn-ghost small"
+                        onClick={() =>
+                          setMaintain({
+                            connId: h.connection_id,
+                            npmId: h.npm_id ?? 0,
+                            label: h.domain_names[0] ?? `#${String(h.npm_id)}`,
+                          })
+                        }
+                      >
+                        {t("npm.maintenance.action")}
+                      </button>
+                    </div>
+                  )}
                   {manage && h.forward_auth && h.vaultx_managed && !h.removed_at && h.npm_id != null && (
                     <HeaderLoginCard
                       base={`/api/v1/organizations/${orgId}/npm-connections/${h.connection_id}`}
@@ -191,6 +211,15 @@ export function ApplicationDetailPage() {
         <Card title="Geschiedenis">
           {audit.data?.items.length ? <AuditTable items={audit.data.items} /> : <Empty>Geen gebeurtenissen.</Empty>}
         </Card>
+      )}
+      {maintain && (
+        <MaintenanceDialog
+          base={`/api/v1/organizations/${orgId}/npm-connections/${maintain.connId}`}
+          npmId={maintain.npmId}
+          label={maintain.label}
+          onClose={() => setMaintain(null)}
+          onDone={() => void qc.invalidateQueries({ queryKey: ["app", appId] })}
+        />
       )}
       <Modal title="Applicatie bewerken" open={editing} onClose={() => setEditing(false)}>
         <ApplicationForm
