@@ -42,7 +42,7 @@ def _short(sha: str | None) -> str | None:
     return sha[:7] if sha else None
 
 
-def _why(r: httpx.Response) -> str:
+def why(r: httpx.Response) -> str:
     if r.status_code in (403, 429) and r.headers.get("x-ratelimit-remaining") == "0":
         return "GitHub laat even geen vragen meer toe (60 per uur zonder token); probeer het later opnieuw."
     if r.status_code == 404:
@@ -84,7 +84,7 @@ async def _fetch(repo: str, branch: str, now: datetime) -> dict[str, Any]:
         ) as client:
             r = await client.get(f"https://api.github.com/repos/{repo}/commits/{branch}")
             if r.status_code != 200:
-                return {**out, "message": _why(r)}
+                return {**out, "message": why(r)}
             data = r.json()
             sha = str(data["sha"])
             if not re.fullmatch(r"[0-9a-f]{40}", sha):
@@ -99,7 +99,7 @@ async def _fetch(repo: str, branch: str, now: datetime) -> dict[str, Any]:
                 return {**out, "status": "actueel"}
             r = await client.get(f"https://raw.githubusercontent.com/{repo}/{sha}/CHANGELOG.md")
             if r.status_code != 200:
-                return {**out, "message": f"De CHANGELOG.md van {sha[:7]}: {_why(r)}"}
+                return {**out, "message": f"De CHANGELOG.md van {sha[:7]}: {why(r)}"}
             if len(r.content) > MAX_CHANGELOG:
                 return {**out, "message": "De CHANGELOG.md op GitHub is te groot om te lezen."}
             rows = preflight.parse_changelog(r.text)

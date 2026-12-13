@@ -282,16 +282,58 @@ def main() -> None:
                 "**/api/v1/system/updates*",
                 lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps(newer)),
             )
+            # Backlog 270: Authentik en NPM, met hun versie en de nieuwste.
+            parts = {
+                "checked_at": "2026-12-08T18:00:00Z",
+                "how": "VaultX werkt dit niet bij: dat doe je waar het draait, na de release-notes.",
+                "cached": False,
+                "components": [
+                    {
+                        "key": "authentik",
+                        "name": "Authentik",
+                        "connection": None,
+                        "running": "2026.8.3",
+                        "latest": "2026.10.1",
+                        "status": "nieuwer",
+                        "source": "authentik",
+                        "message": None,
+                        "url": "https://docs.goauthentik.io/releases/2026.10",
+                    },
+                    {
+                        "key": "npm:1",
+                        "name": "Nginx Proxy Manager",
+                        "connection": "NPM",
+                        "running": "2.13.0",
+                        "latest": None,
+                        "status": "onbekend",
+                        "source": None,
+                        "message": "Nieuwste versie op GitHub: GitHub antwoordde 503.",
+                        "url": None,
+                    },
+                ],
+            }
+            page.route(
+                "**/api/v1/system/updates/components*",
+                lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps(parts)),
+            )
             page.goto(f"{ui}/systeem")
             card = page.locator(".card", has=page.get_by_role("heading", name="Nieuwere versie"))
             expect(card).to_contain_text("Op GitHub staat een nieuwere VaultX", timeout=30_000)
             expect(card.locator("code", has_text=main_sha)).to_be_visible()
             expect(card.get_by_role("link", name="#999", exact=True)).to_be_visible()
             expect(card).to_contain_text("Erbij: 1 PR nieuw, waarvan 1 iets vraagt bij de update")
+            ak_row = card.locator("tr", has_text="Authentik")
+            expect(ak_row).to_contain_text("2026.8.3")
+            expect(ak_row).to_contain_text("2026.10.1 · volgens Authentik")
+            expect(ak_row.get_by_role("link", name="Release-notes")).to_have_attribute(
+                "href", "https://docs.goauthentik.io/releases/2026.10"
+            )
+            expect(card.locator("tr", has_text="Nginx Proxy Manager (NPM)")).to_contain_text("GitHub antwoordde 503")
             a11y += a11y_problems(page, "/systeem (nieuwere versie)")
             if shots:
                 page.screenshot(path=str(shots / "systeem-nieuwere-versie.png"))
             page.unroute("**/api/v1/system/updates*")
+            page.unroute("**/api/v1/system/updates/components*")
             r = page.request.put(f"{ui}/api/v1/plugins", headers=CSRF, data={"changes": {"updates": None}})
             assert r.status == 200, r.text()
 

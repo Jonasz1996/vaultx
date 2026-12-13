@@ -83,6 +83,8 @@ class FakeAuthentik:
         self.old_icon_api = False
         # "METHODE /pad-prefix" -> (status, body): die request faalt.
         self.fail: dict[str, tuple[int, Any]] = {}
+        # Backlog 270: wat /admin/version/ geeft (Authentik zonder eigen updatecontrole: enkel de huidige).
+        self.version_info: dict[str, Any] = {"version_current": "2026.8.3"}
         self.down = False
         # SSO stap 2: LDAP-outposts, gebruikers, tokens en objectrechten.
         self.flows["default-authentication-flow"] = "0f4f8d0a-6c1b-4a4b-9d3c-5d4b1b1f0a01"
@@ -624,7 +626,7 @@ class FakeAuthentik:
             self.object_permissions.append({"role": mp.group(1), **self._json(request)})
             return httpx.Response(200, json=[])
         if path == "/admin/version/" and m == "GET":
-            return httpx.Response(200, json={"version_current": "2026.8.3"})
+            return httpx.Response(200, json=self.version_info)
         if path == "/outposts/instances/" and m == "GET":
             return httpx.Response(
                 200, json=_page([o for o in self.outposts.values() if o["type"] == q.get("type", o["type"])])

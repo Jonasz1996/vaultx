@@ -666,8 +666,10 @@ PLUGINS: tuple[Plugin, ...] = (
         "Nieuwere versie",
         "Op Systeemstatus: staat er op GitHub een nieuwere VaultX dan wat hier draait? Met de PR's die er "
         "bij komen (uit de CHANGELOG.md van GitHub), hun migraties en wat je bij de update moet doen, en de "
-        "commit om in ClusterForge te zetten. Enkel als een beheerder kijkt, een uur onthouden; GitHub plat "
-        "= niets mis. Standaard uit: aan = VaultX vraagt dan GitHub, zonder iets mee te sturen.",
+        "commit om in ClusterForge te zetten. Ook welke versie van Authentik en Nginx Proxy Manager draait "
+        "en of er een nieuwere is (Authentik zegt het zelf, anders de laatste release op GitHub). Enkel als "
+        "een beheerder kijkt, een uur onthouden; GitHub plat = niets mis. Standaard uit: aan = VaultX vraagt "
+        "dan GitHub, zonder iets mee te sturen.",
         "beheer",
         requires=("systeemstatus",),
         default_enabled=False,
