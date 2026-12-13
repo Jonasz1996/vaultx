@@ -55,8 +55,10 @@ import {
   knownLeaks,
   leakLabel,
   leakReport,
+  unsecuredSites,
   type FreshLeaks,
   type LeakState,
+  type Unsecured,
 } from "../vault/health";
 import { itemForApp } from "../vault/appCoverage";
 import { AppsDialog } from "../vault/appsDialog";
@@ -226,7 +228,7 @@ type Filter =
   | { kind: "totp" }
   | { kind: "type"; type: CipherType }
   | { kind: "folder"; id: string | null }
-  | { kind: "health"; which: "weak" | "reused" | "pwned" | "twofa" }
+  | { kind: "health"; which: "weak" | "reused" | "pwned" | "twofa" | "unsecured" }
   | { kind: "org"; id: string; collection: string | null };
 
 /** Collecties waar je in mag schrijven (beheerders: alle). */
@@ -360,6 +362,8 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
   const folders = useMemo(() => sync.data?.folders ?? [], [sync.data]);
   const orgs = useMemo(() => sync.data?.orgs ?? [], [sync.data]);
   const health = useMemo(() => analyze(items), [items]);
+  // Backlog 238: logins met een adres op http://, zoals "Unsecured websites" van Bitwarden.
+  const unsecured = useMemo(() => unsecuredSites(items), [items]);
   const [fresh, setFresh] = useState<FreshLeaks | null>(null);
   const [pwnedBusy, setPwnedBusy] = useState<string | null>(null);
   const [pwnedError, setPwnedError] = useState<unknown>(null);
@@ -432,13 +436,14 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
         if (filter.which === "reused" && !health.reused.has(i.id)) return false;
         if (filter.which === "pwned" && !pwned?.has(i.id)) return false;
         if (filter.which === "twofa" && !twofa?.has(i.id)) return false;
+        if (filter.which === "unsecured" && !unsecured.has(i.id)) return false;
       }
       if (!q) return true;
       return [i.name, i.login.username, subtitle(i), ...i.login.uris.map((u) => u.uri)].some((s) =>
         s.toLowerCase().includes(q),
       );
     });
-  }, [items, filter, search, health, pwned, twofa, totpIds]);
+  }, [items, filter, search, health, pwned, twofa, unsecured, totpIds]);
   const selected = items.find((i) => i.id === selectedId) ?? null;
   const counts = useMemo(() => {
     const live = items.filter((i) => !i.deletedDate && !i.archivedDate);
@@ -718,6 +723,7 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
               {nav({ kind: "health", which: "weak" }, "Zwakke wachtwoorden", health.weak.size)}
               {nav({ kind: "health", which: "reused" }, "Dubbele wachtwoorden", health.reused.size)}
               {nav({ kind: "health", which: "pwned" }, "Gelekte wachtwoorden", pwned?.size)}
+              {nav({ kind: "health", which: "unsecured" }, "Onveilige websites", unsecured.size)}
             </>
           )}
           {twofaOn && nav({ kind: "health", which: "twofa" }, "Tweestap mogelijk", twofa?.size)}
@@ -832,6 +838,16 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
                 <ErrorBox error={pwnedError} />
               </>
             )}
+            {filter.which === "unsecured" && (
+              <p className="muted">
+                Deze logins hebben een adres op <code>http://</code>: wie daar aanmeldt, stuurt het wachtwoord
+                leesbaar over het netwerk. Kies een item en probeer het adres met <code>https://</code>; werkt dat,
+                pas dan het adres aan (Bewerken &gt; Website).
+                {[...unsecured.values()].some((u) => u.local) &&
+                  " Adressen op je eigen netwerk (LAN) krijgen https via NPM met een eigen certificaat; vertrouw je dat netwerk, dan mag het ook zo blijven."}{" "}
+                Alles gebeurt in je browser.
+              </p>
+            )}
             {filter.which === "twofa" && (
               <>
                 <p className="muted">
@@ -938,6 +954,10 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
                       {filter.kind === "health" && health.reused.has(i.id) && ` · ${health.reused.get(i.id)}× gebruikt`}
                       {filter.kind === "health" && pwned?.has(i.id) && ` · ${leakLabel(pwned.get(i.id))}`}
                       {filter.kind === "health" && filter.which === "twofa" && twofa?.has(i.id) && ` · ${twofa.get(i.id)!.domain}`}
+                      {filter.kind === "health" &&
+                        filter.which === "unsecured" &&
+                        unsecured.has(i.id) &&
+                        ` · http://${unsecured.get(i.id)!.host}${unsecured.get(i.id)!.local ? " (LAN)" : ""}`}
                     </span>
                   </span>
                 </button>
@@ -1022,6 +1042,7 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
             key={selected.id}
             item={selected}
             twofa={twofa?.get(selected.id) ?? null}
+            unsecured={healthOn ? (unsecured.get(selected.id) ?? null) : null}
             folders={folders}
             orgs={orgs}
             items={items}
@@ -1728,6 +1749,7 @@ function ItemDetail({
   onGone,
   onOpen,
   twofa = null,
+  unsecured = null,
 }: {
   item: ItemView;
   folders: FolderView[];
@@ -1742,6 +1764,8 @@ function ItemDetail({
   onOpen: (id: string) => void;
   /** Backlog 225: de site biedt tweestapsverificatie aan en het item heeft nog geen TOTP-sleutel. */
   twofa?: TwofaMatch | null;
+  /** Backlog 238: het item heeft een adres op http:// (plugin wachtwoordgezondheid). */
+  unsecured?: Unsecured | null;
 }) {
   const rotateOn = usePluginOn("rotatie");
   const sshOn = usePluginOn("ssh-kluis");
@@ -1928,6 +1952,19 @@ function ItemDetail({
                         Hoe zet je het aan?
                       </a>
                     )}
+                  </p>
+                </div>
+              )}
+              {unsecured && (
+                <div className="wv-field">
+                  <div className="wv-field-label muted small">Onveilig adres</div>
+                  <p className="small wv-unsecured-hint">
+                    <code>{unsecured.uri}</code> gebruikt geen https: het wachtwoord gaat leesbaar over het netwerk.{" "}
+                    <a href={unsecured.https} target="_blank" rel="noopener noreferrer">
+                      Probeer {unsecured.https.replace(/\/$/, "")}
+                    </a>
+                    ; werkt dat, pas dan het adres aan (Bewerken &gt; Website).
+                    {unsecured.local && " Op je eigen netwerk geeft NPM https met een eigen certificaat."}
                   </p>
                 </div>
               )}
