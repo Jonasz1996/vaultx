@@ -38,8 +38,9 @@ VaultX zelf in te stellen, niet enkel via ClusterForge of het env-bestand.
 261. [ ] **Toegang: iemand uitnodigen via Authentik**: een uitnodigingslink (eenmalig, met vervaldatum) waarmee iemand zelf
      een Authentik-account maakt en meteen in het gekozen team zit. VaultX zet de inschrijvingsflow één keer klaar; de link
      wordt nooit bewaard, gelogd of via ntfy gestuurd.
-262. [ ] **Links: bewaren met de officiële Linkwarden-extensie en -app** (Linkwarden): VaultX spreekt het deel van de
-     Linkwarden-API dat de browserextensie en de gsm-app gebruiken, met een eigen API-sleutel. Nieuwe plugin, standaard uit.
+262. [x] **Links: bewaren met de officiële Linkwarden-extensie** (#408, Linkwarden): VaultX spreekt het deel van de
+     Linkwarden-API dat de browserextensie gebruikt (onder `/api/linkwarden`), met een eigen sleutel (`vxl_…`). Plugin
+     `links-linkwarden`, standaard uit. De gsm-app van Linkwarden gebruikt veel meer van de API: apart item als het nodig is.
 263. [ ] **Notities: een notitie publiceren** (zoals Obsidian Publish): een notitie als alleen-lezen pagina via een geheime
      link; je browser zet de leesbare versie op de server (de rest blijft versleuteld), met *Bijwerken* en *Niet meer
      publiceren*. Nieuwe plugin, standaard uit.

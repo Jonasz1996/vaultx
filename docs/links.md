@@ -423,6 +423,42 @@ link), of in het popupvenster *Tab* > *Bewaren in Links*. Met collectie, tags en
 tekst als beschrijving; staat het adres er al, dan zegt de Invuller dat en werk je die link bij. Zie
 [invuller.md](invuller.md#bewaren-in-links-095-plugin-links).
 
+### Met de Linkwarden-extensie (plugin `links-linkwarden`)
+
+Gebruik je liever de officiële browserextensie van Linkwarden (Chrome, Edge, Firefox, Safari), dan
+bewaart die ook in VaultX. De plugin staat **standaard uit** (aan = een nieuwe manier om met een
+sleutel in Links te schrijven); zet hem aan bij *Instellingen > Plugins*. Dan staat in de zijbalk van
+Links **Linkwarden-extensie**:
+
+1. Installeer de extensie ([Chrome Web Store](https://chromewebstore.google.com/detail/linkwarden/pnidmkljnhbjfffciajlcpeldoljnidn),
+   [Firefox](https://addons.mozilla.org/firefox/addon/linkwarden/)).
+2. Kies in de instellingen van de extensie de methode **API Key** en vul als adres je VaultX in,
+   gevolgd door `/api/linkwarden` (bv. `https://vaultx.example.com/api/linkwarden`; het venster
+   toont het juiste adres om te kopiëren).
+3. Maak in het venster een **sleutel** (`vxl_…`, 30 dagen tot een jaar geldig) en plak hem in het
+   veld *API Key*. Je ziet hem één keer; VaultX bewaart enkel een hash.
+
+Wat werkt: een pagina bewaren met naam, beschrijving, collectie en tags (bestaande tags kiezen of
+nieuwe typen), het rechtermuismenu (*Add link to Linkwarden*, *Save all tabs to Linkwarden*), het
+teken op de knop als een pagina al in Links staat, en *Upload image from browser* (een screenshot van
+de pagina, PNG, tot 10 MB; komt bij de link als screenshot). De standaardcollectie *Unorganized*
+bewaart zonder collectie; een andere naam bewaart in je collectie met die naam op het hoogste niveau,
+en die maakt VaultX als ze nog niet bestaat (zoals Linkwarden).
+
+Wat niet werkt: aanmelden met gebruikersnaam en wachtwoord (de extensie zegt dan *Invalid
+credentials*); de sleutel is de enige manier, en hij werkt enkel voor deze routes, nooit voor je
+kluis, notities of `/api/v1`. Afmelden in de extensie laat de sleutel geldig: intrekken doe je in
+VaultX, in hetzelfde venster. De gsm-app van Linkwarden gebruikt veel meer van de Linkwarden-API
+(overzicht, lezen, archieven): die werkt nog niet met VaultX; bewaren vanaf je gsm gaat via VaultX als
+app (hieronder).
+
+Linkwarden telt met getallen, VaultX met UUID's: het getal van een collectie, tag of link in de
+extensie zijn de eerste 6 bytes van de UUID. In de auditlog staat een link die zo binnenkwam als
+*Link toevoegen: …, via de Linkwarden-extensie*, en een screenshot als *Screenshot bij een link
+opladen*. Op de nodes laat nginx voor dat opladen 12 MB door (`deploy/debian/nginx-vaultx.conf`,
+route `/api/linkwarden/api/v1/archives/<n>`); zonder die regel geeft een screenshot boven 1 MB een
+fout, maar de link zelf is dan wel bewaard.
+
 ## Bewaren vanaf je gsm
 
 Installeer VaultX als app (plugin `app-installeren`, zie [app.md](app.md)); op Android staat VaultX
@@ -465,6 +501,13 @@ plugin `links-markeringen`: `GET /markeringen` (zoeken: `q`, `color` = `geel`, `
 `PATCH /markeringen/{id}` (`color`, `note`) en `DELETE /markeringen/{id}`; een link heeft dan
 `highlight_count`, en bij een zoekterm (`GET /links?q=`) die in een markering staat `highlight_match`
 (`id`, `color`, `in_note` en `parts` zoals bij `snippet`). Zie `/api/docs`.
+
+Met de plugin `links-linkwarden`: `GET/POST /linkwarden/keys` (`name`, `expires_in_days`; geeft `key`
+en enkel dan `token`) en `DELETE /linkwarden/keys/{id}`; met zo'n sleutel (`Authorization: Bearer
+vxl_…`) onder `/api/linkwarden/api/v1`: `GET /collections`, `GET /tags`, `GET /search`
+(`searchQueryString`, ook `url:<adres>`), `POST /links`, `PUT/DELETE /links/{n}`, `POST
+/archives/{n}?format=0|1|2` (multipart `file`), `GET /users/me`, `GET /config`, in de vorm van
+Linkwarden (`{"response": …}`, ook bij een fout).
 
 Voor VaultX Invuller (met het kluis-token van de extensie, niet de sessie): `POST
 /api/vaultx/links/lookup` (`url`; geeft de links met dat adres, hoogstens 5, met `exact`, plus je

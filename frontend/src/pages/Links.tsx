@@ -50,6 +50,7 @@ const FeedManager = lazy(() => import("../links/feeds").then((m) => ({ default: 
 const HighlightSearch = lazy(() => import("../links/highlightSearch").then((m) => ({ default: m.HighlightSearch })));
 const LinkBulkBar = lazy(() => import("../links/bulk").then((m) => ({ default: m.LinkBulkBar })));
 const ShareManager = lazy(() => import("../links/shareManager").then((m) => ({ default: m.ShareManager })));
+const LinkwardenKeys = lazy(() => import("../links/linkwarden").then((m) => ({ default: m.LinkwardenKeys })));
 const COLORS = ["#0ea5e9", "#22c55e", "#eab308", "#f97316", "#ef4444", "#a855f7", "#64748b"];
 
 const archiveLabels: Record<LinkArchiveKind, string> = {
@@ -147,6 +148,7 @@ export function LinksPage() {
   const archiveOn = usePluginOn("links-archief");
   const checkOn = usePluginOn("links-controle");
   const shareOn = usePluginOn("links-delen");
+  const linkwardenOn = usePluginOn("links-linkwarden");
   const marksOn = usePluginOn("links-markeringen");
   const marking = marksOn && view === "markeringen";
   const dupesOn = usePluginOn("links-dubbels");
@@ -164,6 +166,7 @@ export function LinksPage() {
   // De markering die getoond moet worden als de kopie opengaat (vanuit Links > Markeringen).
   const [focusMark, setFocusMark] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
+  const [linkwardenOpen, setLinkwardenOpen] = useState(false);
   const checks = useCheckSummary(checkOn);
   const [managingArchive, setManagingArchive] = useState(false);
   const [reading, setReading] = useState<LinkItem | null>(null);
@@ -200,6 +203,7 @@ export function LinksPage() {
     managingFeeds ||
     managingArchive ||
     sharing ||
+    linkwardenOpen ||
     reading !== null ||
     shot !== null;
   const onKey = useRef<(e: KeyboardEvent) => void>(() => {});
@@ -454,6 +458,11 @@ export function LinksPage() {
           {shareOn && (
             <button className="btn btn-ghost" onClick={() => setSharing(true)}>
               Gedeelde links
+            </button>
+          )}
+          {linkwardenOn && (
+            <button className="btn btn-ghost" onClick={() => setLinkwardenOpen(true)}>
+              {t("links.linkwarden.button")}
             </button>
           )}
         </div>
@@ -858,6 +867,13 @@ export function LinksPage() {
         {sharing && (
           <Suspense fallback={<Loading />}>
             <ShareManager collections={tree} defaultCollection={current?.id ?? null} />
+          </Suspense>
+        )}
+      </Modal>
+      <Modal title={t("links.linkwarden.title")} open={linkwardenOpen} onClose={() => setLinkwardenOpen(false)} wide>
+        {linkwardenOpen && (
+          <Suspense fallback={<Loading />}>
+            <LinkwardenKeys />
           </Suspense>
         )}
       </Modal>

@@ -332,6 +332,35 @@
       "proxyTooLarge": "Een proxy tussen je browser en VaultX weigert zulke grote stukken (HTTP 413). Laat daar minstens 1 MB per verzoek toe.",
       "download": "Downloaden",
       "urlOptional": "Adres (optioneel; leeg = enkel het bestand)"
+    },
+    "linkwarden": {
+      "button": "Linkwarden-extensie",
+      "title": "Linkwarden-extensie",
+      "intro": "Bewaren in Links met de officiële browserextensie van Linkwarden: de knop om te bewaren, het rechtermuismenu, \"Alle tabbladen bewaren\" en het teken dat een pagina al bewaard is, werken allemaal tegen VaultX. Aanmelden met gebruikersnaam en wachtwoord niet: de extensie gebruikt een sleutel die enkel hiervoor werkt.",
+      "step1": "Installeer de Linkwarden-extensie:",
+      "step2": "Kies in de instellingen ervan de methode API Key en vul dit adres in:",
+      "address": "Adres voor de extensie",
+      "step3": "Maak hieronder een sleutel en plak hem in het veld API Key van de extensie.",
+      "step4": "Standaardcollectie: Unorganized bewaart zonder collectie; een andere naam bewaart in je collectie met die naam (VaultX maakt ze als ze nog niet bestaat).",
+      "name": "Naam",
+      "defaultName": "Linkwarden-extensie",
+      "valid": "Geldig",
+      "days": {
+        "one": "{count} dag",
+        "other": "{count} dagen"
+      },
+      "create": "Sleutel maken",
+      "made": "Sleutel {name}",
+      "key": "Sleutel voor de extensie",
+      "once": "Deze sleutel zie je enkel nu: VaultX bewaart er een hash van. Hij werkt enkel voor de Linkwarden-extensie, nooit voor je kluis of notities.",
+      "copySelf": "Kopiëren lukte niet vanzelf: de sleutel is geselecteerd, kopieer hem met Ctrl+C (⌘C).",
+      "keys": "Sleutels",
+      "none": "Nog geen sleutels.",
+      "expires": "Verloopt",
+      "lastUsed": "Laatst gebruikt",
+      "never": "nooit",
+      "revoke": "Intrekken",
+      "revokeLabel": "Sleutel {name} intrekken"
     }
   },
   "npm": {
