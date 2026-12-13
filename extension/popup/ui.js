@@ -3,7 +3,7 @@
 (function () {
   "use strict";
   const ext = globalThis.browser ?? globalThis.chrome;
-  const { t, tn } = VXI18n;
+  const { t, tn, nl } = VXI18n;
   const VXP = (window.VXP = window.VXP || { views: {} });
 
   /** Bericht naar de achtergrond; een fout komt terug als Error (met status). */
@@ -45,6 +45,7 @@
     search: "M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13z M15.2 15.2 20 20",
     star: "M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z",
     copy: "M9 9h11v11H9z M5 15H4V4h11v1",
+    copyall: "M9 9h11v11H9z M5 15H4V4h11v1 M12 12.5h5 M12 16.5h5",
     eye: "M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",
     eyeoff: "M3 3l18 18 M10.6 5.6A9.9 9.9 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-3 3.7 M6.4 7.4A16.8 16.8 0 0 0 2.5 12S6 18.5 12 18.5a9.6 9.6 0 0 0 4.3-1 M9.9 9.9a3 3 0 0 0 4.2 4.2",
     external: "M14 4h6v6 M20 4l-8 8 M18 13v7H4V6h7",
@@ -143,6 +144,43 @@
     }
     call("vx-copied").catch(() => undefined);
     toast(what ? t("{what} gekopieerd", { what }) : t("Gekopieerd"));
+  }
+
+  /** Eén veld van een login kopiëren (lijst, Tab). Een verificatiecode pas op het moment zelf. */
+  async function copyField(id, which) {
+    const item = await loadItem(id);
+    if (!item) return undefined;
+    if (which === "username") return copy(item.login.username, t("Gebruikersnaam"));
+    if (which === "password") return copy(item.login.password, t("Wachtwoord"));
+    const code = await VXTotp.totpCode(item.login.totp);
+    if (code) return copy(code.code, t("Verificatiecode"));
+    return undefined;
+  }
+
+  const COPY_KIND_NAMES = { username: nl("gebruikersnaam"), password: nl("wachtwoord"), totp: nl("verificatiecode") };
+
+  /** "Alles kopiëren" heeft zin vanaf twee van gebruikersnaam, wachtwoord en verificatiecode. */
+  const canCopyAll = (i) => [i.username, i.hasPassword, i.hasTotp].filter(Boolean).length >= 2;
+
+  /**
+   * "Alles kopiëren": gebruikersnaam, wachtwoord en verificatiecode na elkaar op het klembord
+   * (lib/copyqueue.js, bg/kluis.js). De eerste staat er meteen; elke plak in een veld van een
+   * webpagina zet de volgende klaar. Na de laatste, of na een minuut, is het klembord weer leeg.
+   */
+  async function copyAll(id, opened = null) {
+    const item = opened || (await loadItem(id));
+    if (!item || item.type !== 1) return;
+    if (!item.viewPassword) {
+      toast(t("Je mag het wachtwoord van dit item niet zien (gedeelde kluis), wel invullen."), "err");
+      return;
+    }
+    try {
+      const r = await call("vx-copy-queue", { steps: VXCopyQueue.stepsFor(item.login) });
+      const list = r.kinds.map((k) => t(COPY_KIND_NAMES[k])).join(", ");
+      toast(t("Plak {n}× na elkaar in de pagina: {list}", { n: r.kinds.length, list }));
+    } catch (err) {
+      toast(err.message || String(err), "err");
+    }
   }
 
   // ---------------------------------------------------------------- datums
@@ -359,6 +397,9 @@
     errorBox,
     showError,
     copy,
+    copyField,
+    canCopyAll,
+    copyAll,
     fmtDate,
     ago,
     modal,
