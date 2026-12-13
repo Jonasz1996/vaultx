@@ -518,6 +518,17 @@ PLUGINS: tuple[Plugin, ...] = (
         requires=("links",),
     ),
     Plugin(
+        "links-leeslijst",
+        "Leeslijst in Links",
+        "Links op Later lezen zetten, zoals Pocket en Wallabag: Leeslijst in de zijbalk van Links toont wat "
+        "je nog niet las (wat je het laatst erop zette eerst), en Gelezen wat je al las. Een link is ook "
+        "vanzelf gelezen als je zijn leesbare kopie tot het einde leest. Ook in Selecteren, bij Link "
+        "toevoegen en in Exporteren. Alles blijft in VaultX. Uit = geen leeslijst (wat erop staat, blijft "
+        "bewaard).",
+        "kennis",
+        requires=("links",),
+    ),
+    Plugin(
         "links-delen",
         "Collecties delen in Links",
         "Een collectie delen via een geheime link, zoals de publieke collecties van Linkwarden: wie de link "

@@ -20,6 +20,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -1011,6 +1012,84 @@ def main() -> None:
             expect(factuur).to_be_visible()
             r = page.request.put(f"{ui}/api/v1/plugins", headers=csrf, data={"changes": {"links-bestanden": None}})
             assert r.ok, r.text()
+
+            step("Leeslijst (backlog 258, plugin links-leeslijst): Later lezen, tot het einde lezen, Gelezen")
+            page.reload()
+            side.get_by_text("Alle links").click()
+            portainer = page.locator(".link-row", has_text="Portainer")  # met de leesbare kopie uit Linkwarden
+            grafana = page.locator(".link-row", has_text="Grafana documentatie")
+            # Op de titel: de Linkwarden-import heeft ook een collectie Leeslijst.
+            reading_list = side.get_by_title("Wat je op Later lezen zette en nog niet las")
+            portainer.get_by_role("button", name="Later lezen").click()
+            expect(portainer.get_by_role("button", name="Later lezen")).to_have_attribute("aria-pressed", "true")
+            grafana.get_by_role("button", name="Later lezen").click()
+            expect(reading_list.locator(".count")).to_have_text("2")
+            reading_list.click()
+            expect(page.get_by_role("heading", name="Leeslijst", level=1)).to_be_visible()
+            expect(page.locator(".link-row")).to_have_count(2)
+            expect(page.locator(".link-row").first).to_contain_text("Grafana documentatie")  # het laatst erop gezet
+            a11y_check(page, "Links > Leeslijst")
+            shot(page, "20-leeslijst")
+            # De leesbare kopie tot het einde lezen: vanzelf gelezen. Een lange kopie bij Grafana (rechtstreeks in
+            # de database, zoals uit een Linkwarden-import): het einde staat niet meteen in beeld, en openen is nog
+            # geen lezen.
+            long_copy = json.dumps(
+                {"title": "Grafana", "content": "<h2>Dashboards</h2>" + "<p>Een paneel per meting.</p>" * 60}
+            ).encode()
+            found_links = page.request.get(f"{ui}/api/v1/links", params={"q": "Grafana documentatie"}).json()
+            with psycopg.connect(plain, autocommit=True) as conn:
+                conn.execute(
+                    "INSERT INTO link_archives (id, link_id, kind, media_type, size, data, created_at) "
+                    "VALUES (%s, %s, 'readable', 'application/json', %s, %s, now())",
+                    (str(uuid.uuid4()), found_links["items"][0]["id"], len(long_copy), long_copy),
+                )
+            page.reload()
+            grafana.get_by_role("button", name="Leesbaar").click()
+            reader = page.locator("dialog[open]")
+            expect(reader.get_by_role("heading", name="Dashboards")).to_be_visible()
+            expect(reader.get_by_text("Op je leeslijst.")).to_be_visible()
+            page.wait_for_timeout(300)
+            expect(reader.get_by_text("Op je leeslijst.")).to_be_visible()  # nog niet tot het einde gelezen
+            reader.locator(".link-readable-end").scroll_into_view_if_needed()
+            expect(reader.get_by_text("Gelezen: je las tot het einde.")).to_be_visible()
+            reader.get_by_role("button", name="Sluiten").click()
+            expect(page.locator(".link-row")).to_have_count(1)
+            expect(reading_list.locator(".count")).to_have_text("1")
+            # Gelezen: wat je al las; Ongelezen zet het terug op de leeslijst.
+            tabs = page.get_by_role("group", name="Te lezen of gelezen")
+            tabs.get_by_role("button", name="Gelezen", exact=True).click()
+            expect(page.get_by_role("heading", name="Gelezen", level=1)).to_be_visible()
+            expect(page.locator(".link-row")).to_have_count(1)
+            read_button = grafana.get_by_role("button", name="Gelezen", exact=True)
+            expect(read_button).to_have_attribute("aria-pressed", "true")
+            read_button.click()
+            expect(page.locator(".link-row")).to_have_count(0)
+            expect(page.get_by_text("Nog niets gelezen.")).to_be_visible()
+            expect(reading_list.locator(".count")).to_have_text("2")
+            # Selecteren > Gelezen: de hele leeslijst in één keer.
+            tabs.get_by_role("button", name="Te lezen").click()
+            expect(page.locator(".link-row")).to_have_count(2)
+            page.get_by_role("button", name="Selecteren").click()
+            bulk = page.get_by_role("region", name="Bulkacties")
+            bulk.get_by_role("checkbox", name="Alles selecteren").check()
+            bulk.get_by_role("button", name="Gelezen", exact=True).click()
+            expect(bulk.get_by_role("status")).to_have_text("2 links gelezen.")
+            expect(page.get_by_text("Niets meer te lezen.")).to_be_visible()
+            expect(reading_list.locator(".count")).to_have_text("")
+            page.get_by_role("button", name="Selecteren").click()
+            # Plugin uit: geen leeslijst en geen knoppen; aan: alles is er nog.
+            r = page.request.put(f"{ui}/api/v1/plugins", headers=csrf, data={"changes": {"links-leeslijst": False}})
+            assert r.ok, r.text()
+            page.reload()
+            side.get_by_text("Alle links").click()
+            expect(portainer).to_be_visible()
+            expect(reading_list).to_have_count(0)
+            expect(page.get_by_role("button", name="Later lezen")).to_have_count(0)
+            r = page.request.put(f"{ui}/api/v1/plugins", headers=csrf, data={"changes": {"links-leeslijst": None}})
+            assert r.ok, r.text()
+            page.reload()
+            side.get_by_text("Alle links").click()
+            expect(portainer.get_by_role("button", name="Gelezen", exact=True)).to_have_attribute("aria-pressed", "true")
 
             assert not errors, errors
             browser.close()

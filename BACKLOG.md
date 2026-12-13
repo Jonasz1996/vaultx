@@ -37,8 +37,8 @@ het klembord zet (elke plak in een pagina zet het volgende klaar; daarna, of na 
 257. [x] (#403) **Notities: ongebruikte bijlagen opruimen** (Obsidian): onder *Bijlagen* **Opruimen…** met de bijlagen
      waar geen enkele notitie naar verwijst (ook niet vanuit Canvas, Excalidraw of de frontmatter), met de grootte,
      aanvinken en *Verwijderen*. Alles in de browser; de server ziet geen namen.
-258. [ ] **Links: leeslijst** (zoals Pocket en Wallabag): een link op *Later lezen* zetten, een weergave *Leeslijst* met wat
-     je nog niet las, en *Gelezen* (ook vanzelf als je de leesbare kopie tot het einde leest). Nieuwe plugin.
+258. [x] (#404) **Links: leeslijst** (zoals Pocket en Wallabag): een link op *Later lezen* zetten, een weergave *Leeslijst*
+     met wat je nog niet las, en *Gelezen* (ook vanzelf als je de leesbare kopie tot het einde leest). Nieuwe plugin.
 259. [ ] **NPM: onderhoudspagina voor een host**: *Onderhoud* zet een host tijdelijk op een eenvoudige pagina (503 met
      *Retry-After*) met je eigen tekst, via een beheerd blok met voorbeeld en terugzetten zoals de rest van *NPM beheren*;
      optioneel mag je eigen LAN er wel door.

@@ -842,6 +842,14 @@ details.callout summary { color: inherit; }
 .file-progress { width: 100%; height: 10px; accent-color: var(--primary); }
 .link-kind { margin-bottom: 12px; }
 .btn-icon.pinned { color: #eab308; }
+/* Backlog 258: leeslijst (plugin links-leeslijst): een bladwijzer en een vinkje, gevuld als ze aan staan. */
+.reading-icon svg { width: 18px; height: 18px; display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.btn-icon.reading-later { color: var(--primary); }
+.btn-icon.reading-later svg { fill: currentColor; }
+.btn-icon.reading-read { color: var(--good-fg); }
+.btn-icon.reading-read svg { stroke-width: 3; }
+.reading-status { align-items: center; gap: 10px; }
+.link-readable-end { height: 1px; }
 .color-swatch { all: unset; cursor: pointer; width: 20px; height: 20px; border-radius: 999px; border: 2px solid transparent; display: inline-flex; }
 .color-swatch svg { width: 100%; height: 100%; }
 .color-swatch.active { border-color: var(--text); }

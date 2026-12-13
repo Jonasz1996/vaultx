@@ -1,4 +1,4 @@
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
 from sqlalchemy import (
@@ -38,6 +38,22 @@ HEADLINE_OPTIONS = (
 SNIPPET_EDGE = 400
 # Zoveel woorden per zoekterm in de tekst, hoogstens ("a-b-c" geeft a, b, c en a-b-c).
 MAX_LEXEMES = 16
+
+# Plugin links-leeslijst (backlog 258): de leeslijst (op Later lezen gezet en nog niet gelezen) of gelezen.
+ReadingView = Literal["later", "read"]
+
+
+def reading_where(view: ReadingView) -> ColumnElement[bool]:
+    """De voorwaarde voor een weergave: ``later`` = de leeslijst, ``read`` = gelezen."""
+    if view == "later":
+        return Link.read_later_at.is_not(None) & Link.read_at.is_(None)
+    return Link.read_at.is_not(None)
+
+
+def reading_order(view: ReadingView) -> Any:
+    """Waarop Nieuwste en Oudste eerst sorteren in een weergave: wanneer de link op de leeslijst kwam, of
+    wanneer je hem las."""
+    return Link.read_later_at if view == "later" else Link.read_at
 
 
 class LinkCollectionRepository(Repository[LinkCollection]):
@@ -245,6 +261,7 @@ class LinkRepository(Repository[Link]):
         tag: str | None = None,
         pinned: bool | None = None,
         broken: bool = False,
+        reading: ReadingView | None = None,
         sort: str = "newest",
         text_queries: dict[str, str] | None = None,
         highlights: bool = False,
@@ -252,7 +269,9 @@ class LinkRepository(Repository[Link]):
         """Elk woord van ``q`` moet ergens staan: in de titel, het adres, de beschrijving of een tag
         (een stuk van een woord volstaat), of in de tekst van de pagina (``text_queries``: de tsquery
         per woord, uit text_terms; daar telt het begin van een woord, backlog 206). Met ``highlights``
-        (plugin links-markeringen aan, backlog 244) telt ook de tekst of notitie van een markering."""
+        (plugin links-markeringen aan, backlog 244) telt ook de tekst of notitie van een markering.
+        ``reading`` (plugin links-leeslijst, backlog 258): enkel de leeslijst (``later``) of wat je las
+        (``read``); Nieuwste en Oudste eerst gaan dan op wanneer je hem erop zette of las."""
         stmt = select(Link).where(Link.user_id == user_id)
         if collection_id is not None:
             stmt = stmt.where(Link.collection_id == collection_id)
@@ -262,6 +281,8 @@ class LinkRepository(Repository[Link]):
             stmt = stmt.where(Link.pinned.is_(pinned))
         if broken:  # backlog 215: plugin links-controle
             stmt = stmt.where(Link.id.in_(select(LinkCheck.link_id).where(LinkCheck.status == "kapot")))
+        if reading is not None:
+            stmt = stmt.where(reading_where(reading))
         if tag:
             stmt = stmt.where(
                 Link.id.in_(
@@ -295,9 +316,10 @@ class LinkRepository(Repository[Link]):
                     )
                 )
             stmt = stmt.where(or_(*where))
+        when = Link.created_at if reading is None else reading_order(reading)
         order = {
-            "newest": (Link.created_at.desc(), Link.id),
-            "oldest": (Link.created_at.asc(), Link.id),
+            "newest": (when.desc(), Link.id),
+            "oldest": (when.asc(), Link.id),
             "name": (func.lower(Link.name).asc(), Link.id),
             "name_desc": (func.lower(Link.name).desc(), Link.id),
         }[sort]
@@ -349,6 +371,8 @@ class LinkRepository(Repository[Link]):
                     Link.collection_id,
                     Link.pinned,
                     Link.created_at,
+                    Link.read_later_at,
+                    Link.read_at,
                 )
                 .where(Link.user_id == user_id)
                 .order_by(Link.created_at, Link.id)

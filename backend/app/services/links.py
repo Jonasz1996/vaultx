@@ -27,7 +27,7 @@ from app.repositories.links import (
     tsquery_any,
 )
 from app.schemas.links import MAX_TAGS, CollectionIn, CollectionUpdate, LinkBulk, LinkIn, LinkUpdate
-from app.services import link_archive, link_check, link_highlights
+from app.services import link_archive, link_check, link_highlights, link_reading
 from app.services.audit import AuditService
 from app.services.principal import Actor, Principal
 
@@ -44,6 +44,13 @@ INVULLER_TAGS = 500
 SNIPPET_MAX = 320
 _MARKS = re.compile(f"([{SNIPPET_START}{SNIPPET_STOP}])")
 _SPACE = re.compile(r"\s+")
+
+
+def _reading_export(link: dict[str, Any], on: bool) -> dict[str, str]:
+    """De leesstand van een link in de export (plugin links-leeslijst, backlog 258): enkel wat gezet is."""
+    if not on:
+        return {}
+    return {key: link[key].isoformat() for key in ("read_later_at", "read_at") if link[key] is not None}
 
 
 def _host(url: str) -> str:
@@ -325,6 +332,8 @@ class LinksService:
                 source="manual",
                 created_at=now,
                 updated_at=now,
+                # Plugin links-leeslijst (backlog 258): Link toevoegen > Later lezen.
+                read_later_at=now if data.read_later and link_reading.active() else None,
                 tags=tags,
                 archives=[],
             )
@@ -410,6 +419,15 @@ class LinksService:
                     link.pinned = want
                     link.updated_at = now
                     changed += 1
+        elif data.action in ("later", "read"):
+            # Plugin links-leeslijst (backlog 258).
+            if not link_reading.active():
+                raise InvalidOperationError("De leeslijst staat uit (Instellingen > Plugins)")
+            later = True if data.action == "later" else None
+            read = True if data.action == "read" else None
+            for link in links:
+                if link_reading.apply(link, later=later, read=read, now=now):
+                    changed += 1
         else:  # delete
             hosts = sorted({_host(link.url) for link in links})
             details["hosts"] = hosts[:BULK_AUDIT_HOSTS]
@@ -438,6 +456,7 @@ class LinksService:
         cols = await self.collections_repo.for_user(p.user.id)
         links = await self.links.export_rows(p.user.id)
         marks = await self._export_highlights(p.user.id)
+        reading = link_reading.active()  # plugin links-leeslijst (backlog 258)
         return {
             "format": "vaultx-links",
             "version": 1,
@@ -462,6 +481,7 @@ class LinksService:
                     "tags": link["tags"],
                     "pinned": link["pinned"],
                     "created_at": link["created_at"].isoformat(),
+                    **_reading_export(link, reading),
                     **({"highlights": marks[link["id"]]} if link["id"] in marks else {}),
                 }
                 for link in links

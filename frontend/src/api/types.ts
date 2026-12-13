@@ -943,6 +943,16 @@ export interface LinkItem {
   highlight_count?: number;
   // Backlog 244: bij een zoekterm die in een markering staat, die markering.
   highlight_match?: LinkHighlightMatch | null;
+  /** Plugin links-leeslijst (backlog 258): wanneer op Later lezen gezet (leeg = niet op de leeslijst). */
+  read_later_at?: string | null;
+  /** Wanneer gelezen (leeg = nog niet). */
+  read_at?: string | null;
+}
+
+/** Backlog 258: hoeveel links op de leeslijst staan en hoeveel je al las. */
+export interface LinkReadingSummary {
+  later: number;
+  read: number;
 }
 
 /** Backlog 240 (plugin links-markeringen): de kleuren van de markeerstift. */

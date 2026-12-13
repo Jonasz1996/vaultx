@@ -101,6 +101,10 @@ class Link(TimestampMixin, Base):
     # Waar de link vandaan komt: manual | linkwarden | bookmarks.
     source: Mapped[str] = mapped_column(String(32), default="manual")
     imported_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Leeslijst (backlog 258, plugin links-leeslijst): wanneer je de link op Later lezen zette (leeg = niet op
+    # de leeslijst) en wanneer je hem las (leeg = nog niet gelezen).
+    read_later_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     tags: Mapped[list[LinkTag]] = relationship(secondary=link_tag_map, lazy="selectin", order_by=LinkTag.name)
     archives: Mapped[list["LinkArchive"]] = relationship(
