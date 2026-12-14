@@ -26,7 +26,14 @@ from app.services.npm_client import NPMError, normalize_base_url
 from app.services.principal import Principal
 from app.services.tenancy import TenancyService
 
-DEFAULT_ORG = OrganizationCreate(slug="thuis", name="Thuis")
+# De eerste organisatie heet zoals in de taal van wie NPM koppelt (anders de standaardtaal van de installatie).
+DEFAULT_ORGS = {"nl": OrganizationCreate(slug="thuis", name="Thuis")}
+DEFAULT_ORG = OrganizationCreate(slug="home", name="Home")
+
+
+def default_org(settings: Settings, p: Principal) -> OrganizationCreate:
+    language = ((p.user.locale if p.user else None) or settings.default_locale or "en").split("-")[0]
+    return DEFAULT_ORGS.get(language, DEFAULT_ORG)
 DEFAULT_NAME = "NPM"
 
 
@@ -43,6 +50,7 @@ class SetupResult:
     organization_created: bool
     connection_id: UUID
     sync: SyncResult
+    organization_name: str = ""
 
 
 async def setup_status(db: AsyncSession) -> SetupStatus:
@@ -79,12 +87,14 @@ async def connect_npm(
         raise InvalidOperationError(f"NPM op {url} aanvaardt dit niet: {exc.message}") from exc
 
     created = False
+    org_name = ""
     if organization_id is None:
         org = await db.scalar(select(Organization).order_by(Organization.created_at).limit(1))
         if org is None:
-            org = await TenancyService(db).create_org(p, DEFAULT_ORG)
+            org = await TenancyService(db).create_org(p, default_org(settings, p))
             created = True
         organization_id = org.id
+        org_name = org.name
 
     svc = NpmService(db, settings, factory)
     existing = await svc.connections.by_name(organization_id, DEFAULT_NAME)
@@ -100,4 +110,4 @@ async def connect_npm(
         ),
     )
     result = await svc.sync(conn.id, p.actor)
-    return SetupResult(organization_id, created, conn.id, result)
+    return SetupResult(organization_id, created, conn.id, result, org_name)

@@ -27,12 +27,15 @@ class NpmQuickSetup(BaseModel):
     identity: str = Field(min_length=1, max_length=320, description="E-mailadres van het NPM-account")
     secret: str = Field(min_length=1, max_length=1024, description="Wachtwoord; wordt nooit teruggegeven")
     verify_tls: bool = True
-    organization_id: UUID | None = Field(None, description="Leeg = de eerste organisatie, of 'Thuis' maken")
+    organization_id: UUID | None = Field(
+        None, description="Leeg = de eerste organisatie, of er een maken ('Home', of 'Thuis' in het Nederlands)"
+    )
 
 
 class NpmQuickSetupOut(BaseModel):
     organization_id: UUID
     organization_created: bool
+    organization_name: str = Field("", description="Naam van de organisatie als VaultX ze koos of maakte")
     connection_id: UUID
     sync: SyncResultOut
 
@@ -72,6 +75,7 @@ async def quick_npm(
     return NpmQuickSetupOut(
         organization_id=r.organization_id,
         organization_created=r.organization_created,
+        organization_name=r.organization_name,
         connection_id=r.connection_id,
         sync=SyncResultOut(**{f: getattr(r.sync, f) for f in SyncResultOut.model_fields}),
     )

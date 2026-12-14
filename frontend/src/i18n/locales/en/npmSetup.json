@@ -1,0 +1,35 @@
+{
+  "npmAccountHint": {
+    "useASeparateNpm": "Use a separate NPM account for VaultX",
+    "withoutTwoStepVerification": ", without two-step verification (VaultX signs in without a code). In NPM:",
+    "eG": ", e.g.",
+    "notAnAdministratorTo": ", not an administrator. To only fill the catalog, it is enough to set under",
+    "visibility": ": visibility",
+    "and": "and",
+    "forProxyHostsRead": "for Proxy Hosts (read-only). For Protect with Authentik, Publish app and Manage NPM, that account needs",
+    "onThePartsYou": "on the parts you let VaultX change."
+  },
+  "quickNpmSetup": {
+    "catalogFilled": "Catalog filled",
+    "vaultxReadProxyHosts": "VaultX read {hosts_total} proxy hosts from NPM",
+    "version": " (version {npm_version})",
+    "andMade": "and made",
+    "apps": "{applications_created} apps",
+    "outOfThem": "out of them",
+    "inTheNewOrganization": ", in the new organization \"{organization_name}\"",
+    "fromNowOnVaultx": ". From now on VaultX updates the catalog itself at every sync.",
+    "nextStepThe": "Next step: the",
+    "ssoMigrationPage": "SSO migration page",
+    "showsPerAppHow": "shows per app how you log in to it now.",
+    "fillTheCatalogFrom": "Fill the catalog from Nginx Proxy Manager",
+    "theCatalogIsEmpty": "The catalog is empty because VaultX isn't connected to NPM yet. Fill in the NPM admin URL and an NPM account; VaultX then reads all proxy hosts and turns them into apps. Nothing is changed in NPM.",
+    "thereIsNoOrganization": " There is no organization yet: VaultX creates \"Home\".",
+    "npmAdminUrlE": "NPM admin URL (e.g. http://192.168.1.5:81)",
+    "eMailAddressOf": "E-mail address of the NPM account",
+    "passwordOfThatAccount": "Password of that account",
+    "verifyTheNpmCertificate": "Verify the NPM certificate (switch off for a self-signed certificate)",
+    "testConnection": "Test connection",
+    "readingNpm": "Reading NPM…",
+    "connectAndFillThe": "Connect and fill the catalog"
+  }
+}

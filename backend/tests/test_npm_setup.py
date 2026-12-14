@@ -24,6 +24,8 @@ async def test_quick_setup_fills_the_empty_catalog(admin, make_client, fake_npm)
     assert r.status_code == 201, r.text
     out = r.json()
     assert out["organization_created"] is True
+    # De nieuwe organisatie heet zoals in de taal van de beheerder (standaard Engels).
+    assert out["organization_name"] == "Home"
     assert out["sync"]["hosts_total"] == 2 and out["sync"]["applications_created"] == 2
     s = (await admin.get("/api/v1/setup/status")).json()
     assert s == {"organizations": 1, "npm_connections": 1, "applications": 2, "can_setup": True}
