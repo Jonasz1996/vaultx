@@ -1,6 +1,7 @@
-// Laat Node (--experimental-transform-types) TypeScript-imports zonder extensie vinden, zoals Vite dat doet:
-// "./crypto" wordt "./crypto.ts". Enkel voor de e2e-helpers die code van de webkluis in Node draaien
-// (backlog 217: e2e/vault_rotate.mts gebruikt frontend/src/vault/keyRotation.ts zoals het is).
+// Laat Node (--experimental-strip-types of --experimental-transform-types) TypeScript-imports zonder extensie
+// vinden, zoals Vite dat doet: "./crypto" wordt "./crypto.ts". Enkel voor de e2e-helpers die code van de
+// webkluis in Node draaien (backlog 217: e2e/vault_rotate.mts gebruikt frontend/src/vault/keyRotation.ts zoals
+// het is; vault/crypto.ts importeert ../i18n/core voor zijn meldingen). Elke node-aanroep van zo'n helper:
 //   node --experimental-transform-types --import ./e2e/ts_resolve.mjs e2e/vault_rotate.mts
 import { register } from "node:module";
 

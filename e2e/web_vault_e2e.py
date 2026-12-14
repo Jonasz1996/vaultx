@@ -1195,6 +1195,71 @@ def main() -> None:
             if shots:
                 dialog.screenshot(path=str(shots / "delen-via-link-engels.png"))
             dialog.get_by_role("button", name="Close").first.click()
+
+            step("Exporteren, importeren en noodkit in het Engels: vensters, README.txt, CSV-map en afdrukblad")
+            weak.get_by_role("button", name="Export…").click()
+            dialog = weak.locator("dialog[open]")
+            expect(dialog.get_by_role("heading", name="Export vault")).to_be_visible(timeout=30_000)
+            expect(dialog).to_contain_text(re.compile(r"Your personal items \(\d+, without the trash and shared vaults\)"))
+            expect(dialog).to_contain_text(re.compile(r"\.zip with attachments \(\d+ attachments?"))
+            dialog.get_by_label("Encrypt with a password (recommended)").uncheck()
+            expect(dialog.get_by_role("note")).to_contain_text("everything in the file is readable")
+            dialog.get_by_label("Master password (to confirm)").fill(weak_pw)
+            with weak.expect_download() as dl:
+                dialog.get_by_role("button", name="Export", exact=True).click()
+            expect(dialog).to_contain_text(re.compile(r"Done: \d+ items? and \d+ attachments? saved in"), timeout=30_000)
+            expect(dialog).to_contain_text(", not encrypted.")
+            for dutch in ("Klaar", "bijlage", "versleuteld"):
+                expect(dialog).not_to_contain_text(dutch)
+            with zipfile.ZipFile(dl.value.path()) as z:
+                names = z.namelist()
+                assert "README.txt" in names and "LEESMIJ.txt" not in names, names
+                readme = z.read("README.txt").decode()
+            assert "NO PASSWORD: everything in this zip is readable" in readme, readme
+            assert re.search(r"data\.json +\d+ items? in Bitwarden's JSON format", readme), readme
+            dialog.locator(".form-actions").get_by_role("button", name="Close").click()
+
+            with tempfile.TemporaryDirectory() as tmp:
+                csv_path = Path(tmp) / "Microsoft Edge Passwords.csv"
+                csv_path.write_text(
+                    "name,url,username,password,note\r\nSwitch,https://switch.example.com/,admin,switch-geheim,\r\n",
+                    encoding="utf-8",
+                )
+                weak.get_by_role("button", name="Import…").click()
+                dialog = weak.locator("dialog[open]")
+                expect(dialog.get_by_role("heading", name="Import into your vault")).to_be_visible(timeout=30_000)
+                expect(dialog).to_contain_text("An export from VaultX or Bitwarden:")
+                dialog.get_by_label("File (.json, .zip or .csv)").set_input_files(str(csv_path))
+                summary = dialog.get_by_role("status")
+                expect(summary).to_contain_text("CSV from Edge, Chrome or another Chromium browser.", timeout=30_000)
+                expect(summary).to_contain_text("In this file: 1 item,")
+                expect(dialog.get_by_label('Put what has no folder in the folder "From Edge or Chrome"')).to_be_checked()
+                dialog.get_by_role("button", name="Import", exact=True).click()
+                expect(dialog).to_contain_text("Done: imported 1 item, 1 new folder and 0 attachments.", timeout=60_000)
+                expect(dialog.get_by_role("note")).to_contain_text("Delete the CSV file now")
+                if shots:
+                    dialog.screenshot(path=str(shots / "importeren-csv-engels.png"))
+                dialog.locator(".form-actions").get_by_role("button", name="Close").click()
+            expect(weak.locator(".wv-nav button", has_text="From Edge or Chrome")).to_be_visible(timeout=30_000)
+
+            weak.get_by_role("button", name="Emergency kit…").click()
+            dialog = weak.locator("dialog[open]")
+            expect(dialog.get_by_role("heading", name="Create emergency kit")).to_be_visible(timeout=30_000)
+            dialog.get_by_label("Master password (to confirm)").fill(weak_pw)
+            dialog.get_by_label("Password for the export").fill("kit-e2e-ww")
+            dialog.get_by_label("Repeat", exact=True).fill("kit-e2e-ww")
+            with weak.expect_event("download", predicate=lambda d: d.suggested_filename.endswith(".html")) as sheet_dl:
+                dialog.get_by_role("button", name="Create emergency kit").click()
+            assert re.fullmatch(r"vaultx-emergency-kit-sheet-\d{4}-\d\d-\d\d\.html", sheet_dl.value.suggested_filename)
+            sheet = Path(sheet_dl.value.path()).read_text(encoding="utf-8")
+            assert '<html lang="en">' in sheet and "<h1>VaultX emergency kit</h1>" in sheet, sheet[:500]
+            assert "PBKDF2-SHA256 with 600,000 iterations" in sheet, sheet
+            assert "Tools &#62; Import data &#62; &#34;Bitwarden (json)&#34;" in sheet, sheet
+            assert "bw import bitwardenjson vaultx-emergency-kit-" in sheet, sheet
+            for dutch in ("Terugzetten", "wachtwoord", "Noodkit", "iteraties"):
+                assert dutch not in sheet, (dutch, sheet)
+            expect(dialog).to_contain_text("Done:", timeout=30_000)
+            dialog.get_by_role("button", name="Close").first.click()
             r = weak.request.put(f"{ui}/api/v1/me/locale", data={"locale": None}, headers=csrf)
             assert r.ok, r.text()
             weak_ctx.close()

@@ -7,50 +7,35 @@
 // kennen: Edge en Chrome, Firefox, Safari en Wachtwoorden (Apple), Bitwarden, KeePassXC, KeePass 1,
 // 1Password, LastPass en Proton Pass.
 
+import { labels, t } from "../i18n";
 import type { ItemView } from "./items";
 import type { ImportPlan } from "./transfer";
 
 type Json = Record<string, unknown>;
 type Row = Record<string, string>;
 
-export type CsvFormat =
-  | "chromium"
-  | "firefox"
-  | "safari"
-  | "bitwarden"
-  | "keepassxc"
-  | "keepass"
-  | "onepassword"
-  | "lastpass"
-  | "protonpass";
+export const CSV_FORMATS = [
+  "chromium",
+  "firefox",
+  "safari",
+  "bitwarden",
+  "keepassxc",
+  "keepass",
+  "onepassword",
+  "lastpass",
+  "protonpass",
+] as const;
 
-export const CSV_LABELS: Record<CsvFormat, string> = {
-  chromium: "Edge, Chrome of een andere Chromium-browser",
-  firefox: "Firefox",
-  safari: "Safari of Wachtwoorden (Apple)",
-  bitwarden: "Bitwarden",
-  keepassxc: "KeePassXC",
-  keepass: "KeePass",
-  onepassword: "1Password",
-  lastpass: "LastPass",
-  protonpass: "Proton Pass",
-};
+export type CsvFormat = (typeof CSV_FORMATS)[number];
+
+/** Waar de CSV vandaan komt, in de taal van de gebruiker (bv. "Edge, Chrome of een andere Chromium-browser"). */
+export const CSV_LABELS = labels("transfer.csv.labels", CSV_FORMATS) as Record<CsvFormat, string>;
 
 /** Formaten zonder mappen: de items van een browser komen standaard samen in één map. */
 export const BROWSER_FORMATS: ReadonlySet<CsvFormat> = new Set(["chromium", "firefox", "safari"]);
 
-/** Naam van de map voor wat zonder eigen map binnenkomt. */
-export const FOLDER_NAMES: Record<CsvFormat, string> = {
-  chromium: "Uit Edge of Chrome",
-  firefox: "Uit Firefox",
-  safari: "Uit Safari",
-  bitwarden: "Uit Bitwarden",
-  keepassxc: "Uit KeePassXC",
-  keepass: "Uit KeePass",
-  onepassword: "Uit 1Password",
-  lastpass: "Uit LastPass",
-  protonpass: "Uit Proton Pass",
-};
+/** Naam van de map voor wat zonder eigen map binnenkomt ("Uit Edge of Chrome"), in de taal van de gebruiker. */
+export const FOLDER_NAMES = labels("transfer.csv.folders", CSV_FORMATS) as Record<CsvFormat, string>;
 
 /** Grootste CSV die de browser leest (een export van tienduizenden wachtwoorden is een paar MB). */
 export const MAX_CSV_BYTES = 50 * 1024 * 1024;
@@ -61,7 +46,7 @@ export class CsvImportError extends Error {}
 
 /** Een bestand als tekst: UTF-8, of Windows-1252 als het geen geldige UTF-8 is (een CSV uit Excel). */
 export function decodeCsv(bytes: Uint8Array): string {
-  if (bytes.length > MAX_CSV_BYTES) throw new CsvImportError("Deze CSV is groter dan 50 MB.");
+  if (bytes.length > MAX_CSV_BYTES) throw new CsvImportError(t("transfer.csv.tooLarge"));
   let text: string;
   try {
     text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
@@ -241,7 +226,7 @@ function convert(format: CsvFormat, r: Row): Converted | null {
   if (!name && !password && !username && !notes && !fixed.length) return null;
   const item: Json = {
     type: isNote ? 2 : 1,
-    name: name || "Naamloos",
+    name: name || t("vault.item.untitled"),
     notes,
     favorite: format === "bitwarden" ? get("favorite") !== "" && get("favorite") !== "0" : yes(get("favorite", "fav")),
     reprompt: format === "bitwarden" && get("reprompt") === "1" ? 1 : 0,
@@ -265,14 +250,11 @@ export interface CsvImport {
 /** Een CSV lezen en omzetten. `folder`: één map voor alles zonder eigen map (bv. "Uit Edge"). */
 export function readCsv(text: string, folder = ""): CsvImport {
   const rows = parseCsv(text);
-  if (rows.length === 0) throw new CsvImportError("Deze CSV is leeg.");
+  if (rows.length === 0) throw new CsvImportError(t("transfer.csv.empty"));
   const [header, ...data] = rows;
   const format = detectFormat(header);
   if (!format)
-    throw new CsvImportError(
-      `VaultX kent de kolommen van deze CSV niet (${header.slice(0, 6).join(", ")}). Exporteer ` +
-        "uit Edge, Chrome, Firefox, Safari, Bitwarden, KeePassXC, KeePass, 1Password, LastPass of Proton Pass.",
-    );
+    throw new CsvImportError(t("transfer.csv.unknownColumns", { columns: header.slice(0, 6).join(", ") }));
   const names = header.map(key);
   const folders = new Map<string, string>();
   const folderId = (name: string) => {

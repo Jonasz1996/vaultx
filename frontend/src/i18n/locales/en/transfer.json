@@ -1,0 +1,179 @@
+{
+  "exportTitle": "Export vault",
+  "importTitle": "Import into your vault",
+  "progress": "{label} {done} of {total}…",
+  "progressLabel": "Progress",
+  "n": {
+    "items": {
+      "one": "{n} item",
+      "other": "{n} items"
+    },
+    "attachments": {
+      "one": "{n} attachment",
+      "other": "{n} attachments"
+    },
+    "folders": {
+      "one": "{n} folder",
+      "other": "{n} folders"
+    },
+    "newFolders": {
+      "one": "{n} new folder",
+      "other": "{n} new folders"
+    },
+    "notes": {
+      "one": "{n} note",
+      "other": "{n} notes"
+    }
+  },
+  "export": {
+    "mismatch": "The two export passwords differ.",
+    "notMaster": "Choose a different password for the export than your master password.",
+    "wrongMaster": "Wrong master password.",
+    "done": "Done: {items} saved in",
+    "doneWithFiles": "Done: {items} and {attachments} saved in",
+    "encrypted": ", encrypted with your export password.",
+    "notEncrypted": ", not encrypted.",
+    "failed": "Failed, so not in the export:",
+    "keepApart": "Keep the password apart from the file. You can import it in VaultX (Import…) or as data.json in Bitwarden.",
+    "readable": "Anyone who has this file can read all your passwords. Delete it from your Downloads folder as soon as you no longer need it.",
+    "intro": "Your personal items ({n}, without the trash and shared vaults) in Bitwarden's format. Everything happens in this browser; the server sees nothing unencrypted.",
+    "format": "Format",
+    "zip": ".zip with attachments ({attachments}{size})",
+    "json": ".json, items only",
+    "protect": "Encrypt with a password (recommended)",
+    "password": "Password for the export",
+    "again": "Repeat",
+    "plainWarning": "Without a password, everything in the file is readable: passwords, notes and attachments. Only choose this to import somewhere else right away, and delete the file afterwards.",
+    "master": "Master password (to confirm)",
+    "fetching": "Fetching attachments:",
+    "submit": "Export"
+  },
+  "import": {
+    "done": "Done: imported {items} and {attachments}.",
+    "doneWithFolders": "Done: imported {items}, {folders} and {attachments}.",
+    "deleteCsv": "Delete the CSV file now: all passwords are readable in it.",
+    "browserCleanup": "Then remove them from your browser as well and turn off saving passwords there; from now on VaultX Invuller or the Bitwarden extension fills them in.",
+    "failed": "Failed:",
+    "uncertain": "Attachments were matched by name for items with the same name; check them after the import: {names}.",
+    "orphans": {
+      "one": "{n} attachment belongs to no item; it goes into the note \"{note}\".",
+      "other": "{n} attachments belong to no item; they go together into the note \"{note}\"."
+    },
+    "unknownKind": {
+      "one": "{n} item of an unknown type is skipped.",
+      "other": "{n} items of an unknown type are skipped."
+    },
+    "missing": {
+      "one": "{n} attachment is listed in data.json but not in the zip.",
+      "other": "{n} attachments are listed in data.json but not in the zip."
+    },
+    "emptyRows": {
+      "one": "{n} row without a login or note is skipped.",
+      "other": "{n} rows without a login or note are skipped."
+    },
+    "duplicates": {
+      "one": "{n} item is already in your vault or twice in the file (same site, username and password): skip it",
+      "other": "{n} items are already in your vault or twice in the file (same site, username and password): skip them"
+    },
+    "introExport": "An export from VaultX or Bitwarden:",
+    "introJson": "(with or without a password) or",
+    "introZip": "with attachments. Or a",
+    "introCsv": "with passwords from Edge, Chrome, Firefox, Safari, Bitwarden, KeePassXC, KeePass, 1Password, LastPass or Proton Pass: everything happens in your browser. The items are added to your personal vault; existing items stay.",
+    "file": "File (.json, .zip or .csv)",
+    "password": "Password of the export",
+    "opening": "Opening…",
+    "open": "Open",
+    "csvFrom": "CSV from {source}.",
+    "contents": "In this file: {items}, {folders}.",
+    "contentsWithFiles": "In this file: {items}, {folders} and {attachments}.",
+    "added": "{items} will be added.",
+    "ownFolder": "Put what has no folder in the folder \"{folder}\"",
+    "importing": "Importing:",
+    "submit": "Import"
+  },
+  "readme": {
+    "fileName": "README.txt",
+    "titleEncrypted": "VaultX export of {date}, with a password",
+    "title": "VaultX export of {date}",
+    "dataEncrypted": "{items} in Bitwarden's \"JSON (password protected)\" format",
+    "data": "{items} in Bitwarden's JSON format",
+    "filesEncrypted": "{attachments}, encrypted; their names and keys are in data.json",
+    "files": "{attachments}, one folder per item, named after the item",
+    "plainWarning": "NO PASSWORD: everything in this zip is readable, including your passwords. Keep it safe\nand delete it as soon as you no longer need it.",
+    "restore": "Restoring:",
+    "vaultxEncrypted": "- In VaultX: My vault > Import..., choose this zip and enter the password of the export.\n  Items and attachments come back.",
+    "bitwardenEncrypted": "- In Bitwarden or Vaultwarden: import data.json as \"Bitwarden (json)\" with the same\n  password. Only VaultX can open the attachments.",
+    "vaultx": "- In VaultX: My vault > Import..., choose this zip. Items and attachments come back.",
+    "bitwarden": "- In Bitwarden or Vaultwarden: import data.json as \"Bitwarden (json)\" and add the\n  attachments there by hand."
+  },
+  "fallbackFile": "attachment",
+  "checkFailed": "Checking the export failed.",
+  "errors": {
+    "accountOnly": "This export only opens with the account that made it (\"account restricted\" in Bitwarden). Make an export in Bitwarden with a password or without encryption, and import that.",
+    "notJson": "This is not an export from VaultX or Bitwarden (not valid JSON).",
+    "noItems": "This is not an export from VaultX or Bitwarden: it contains no items.",
+    "tooManyFiles": "This zip contains too many files.",
+    "tooLarge": "Unpacked, this zip is larger than 1 GiB.",
+    "notZip": "This is not a valid zip.",
+    "noDataJson": "This zip has no data.json: is it an export from VaultX or Bitwarden?",
+    "itemTooLarge": "Item is too large (max. 256 KiB)",
+    "fileMissing": "File missing from the zip"
+  },
+  "orphanNote": {
+    "title": "Attachments without an item",
+    "text": "These attachments were in the import, but it was not clear which item they belong to:"
+  },
+  "csv": {
+    "labels": {
+      "chromium": "Edge, Chrome or another Chromium browser",
+      "firefox": "Firefox",
+      "safari": "Safari or Passwords (Apple)",
+      "bitwarden": "Bitwarden",
+      "keepassxc": "KeePassXC",
+      "keepass": "KeePass",
+      "onepassword": "1Password",
+      "lastpass": "LastPass",
+      "protonpass": "Proton Pass"
+    },
+    "folders": {
+      "chromium": "From Edge or Chrome",
+      "firefox": "From Firefox",
+      "safari": "From Safari",
+      "bitwarden": "From Bitwarden",
+      "keepassxc": "From KeePassXC",
+      "keepass": "From KeePass",
+      "onepassword": "From 1Password",
+      "lastpass": "From LastPass",
+      "protonpass": "From Proton Pass"
+    },
+    "tooLarge": "This CSV is larger than 50 MB.",
+    "empty": "This CSV is empty.",
+    "unknownColumns": "VaultX does not know the columns of this CSV ({columns}). Export from Edge, Chrome, Firefox, Safari, Bitwarden, KeePassXC, KeePass, 1Password, LastPass or Proton Pass."
+  },
+  "kit": {
+    "fileName": "vaultx-emergency-kit-{date}.json",
+    "sheetFileName": "vaultx-emergency-kit-sheet-{date}.html",
+    "notesFolder": "Notes (VaultX)",
+    "untitledNote": "Untitled",
+    "part": "{name} (part {n}/{total})",
+    "title": "VaultX emergency kit {date}",
+    "heading": "VaultX emergency kit",
+    "made": "Made on {date}. Keep this sheet and the USB stick in a safe place, not together with your computer.",
+    "account": "Account",
+    "fileOnUsb": "File on the USB stick",
+    "contents": "Contents",
+    "contentsNotes": "{items} and {notes} (folder \"{folder}\")",
+    "withoutFiles": "(without {attachments}: keep those separately)",
+    "sha": "SHA-256 of the file",
+    "fillPassword": "Password of this export file (fill in by hand):",
+    "fillMaster": "Master password of the vault (optional, by hand):",
+    "fillRecovery": "Recovery code for two-step verification (optional):",
+    "restore": "Restoring",
+    "inVaultX": "In VaultX:",
+    "inVaultXText": "in the Bitwarden extension or desktop app connected to VaultX: Import > \"Bitwarden (json)\", choose the file and enter the export password. Or with the CLI: {cmd}.",
+    "withoutVaultX": "Without VaultX:",
+    "withoutVaultXText": "in the Bitwarden app or at vault.bitwarden.com (or a Vaultwarden): Tools > Import data > \"Bitwarden (json)\", the same file and password.",
+    "checkSha": "Then check the SHA-256 above if you are not sure the file is still the right one ({cmd}).",
+    "footer": "The file is encrypted (AES-256, PBKDF2-SHA256 with {iterations} iterations). Without the export password it is useless; with the password someone has all your passwords. Make a new emergency kit every six months and destroy the old one."
+  }
+}

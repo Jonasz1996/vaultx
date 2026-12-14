@@ -367,7 +367,9 @@
     "none": "Geen bijlagen.",
     "download": "Downloaden",
     "confirmDelete": "Bijlage \"{fileName}\" verwijderen?",
-    "delete": "Verwijderen"
+    "delete": "Verwijderen",
+    "downloadFailed": "Bijlage downloaden mislukt",
+    "uploadFailed": "Uploaden mislukt"
   },
   "passwordInput": {
     "wordsFailed": "De woordenlijst voor een wachtzin laadde niet. Probeer het opnieuw.",

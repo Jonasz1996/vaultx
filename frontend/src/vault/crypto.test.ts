@@ -85,7 +85,7 @@ describe("crypto", () => {
   });
 
   it("weigert te weinig iteraties van een (kwaadwillige) server", async () => {
-    await expect(deriveLogin({ salt: "x", kdf: 0, iterations: 1 }, "pw")).rejects.toThrow(/iteraties/);
+    await expect(deriveLogin({ salt: "x", kdf: 0, iterations: 1 }, "pw")).rejects.toThrow(/too few PBKDF2 iterations/);
   });
 
   it("noodkit: export met wachtwoord gaat enkel met het juiste wachtwoord open", async () => {

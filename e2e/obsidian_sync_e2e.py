@@ -107,6 +107,8 @@ def main() -> None:
             [
                 "node",
                 "--experimental-strip-types",
+                "--import",
+                (ROOT / "e2e" / "ts_resolve.mjs").as_uri(),
                 str(ROOT / "e2e" / "vault_enroll.mts"),
                 EMAIL,
                 PASSWORD,

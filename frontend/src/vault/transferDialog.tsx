@@ -5,6 +5,8 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { api } from "../api/client";
 import { ErrorBox, Modal } from "../components/ui";
+import { formatNumber } from "../format";
+import { useT, type Vars } from "../i18n";
 import { fetchAttachment, uploadAttachment } from "./attachmentFiles";
 import type { UserKey } from "./crypto";
 import {
@@ -38,12 +40,16 @@ import { useWebVault } from "./webSession";
 const today = () => new Date().toISOString().slice(0, 10);
 
 function sizeText(bytes: number): string {
-  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
-  if (bytes < 1024 * 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1).replace(".", ",")} MB`;
-  return `${(bytes / 1024 / 1024 / 1024).toFixed(1).replace(".", ",")} GB`;
+  if (bytes < 1024 * 1024) return `${formatNumber(Math.max(1, Math.round(bytes / 1024)))} KB`;
+  if (bytes < 1024 * 1024 * 1024) return `${formatNumber(Math.round(bytes / 1024 / 102.4) / 10)} MB`;
+  return `${formatNumber(Math.round(bytes / 1024 / 1024 / 102.4) / 10)} GB`;
 }
 
-const plural = (n: number, one: string, many: string) => `${n.toLocaleString("nl-BE")} ${n === 1 ? one : many}`;
+type Translate = (key: string, vars?: Vars) => string;
+
+/** "3 items", "1 bijlage": het getal in de notatie van de taal, het woord in enkel- of meervoud. */
+const counted = (t: Translate, what: "items" | "attachments" | "folders" | "newFolders", n: number) =>
+  t(`transfer.n.${what}`, { count: n, n: formatNumber(n) });
 
 interface Progress {
   done: number;
@@ -51,13 +57,12 @@ interface Progress {
 }
 
 function ProgressView({ label, p }: { label: string; p: Progress | null }) {
+  const t = useT();
   if (!p) return null;
   return (
     <div className="info-box small" role="status">
-      <div>
-        {label} {p.done.toLocaleString("nl-BE")} van {p.total.toLocaleString("nl-BE")}…
-      </div>
-      <progress value={p.done} max={p.total || 1} aria-label="Voortgang" style={{ width: "100%" }} />
+      <div>{t("transfer.progress", { label, done: formatNumber(p.done), total: formatNumber(p.total) })}</div>
+      <progress value={p.done} max={p.total || 1} aria-label={t("transfer.progressLabel")} style={{ width: "100%" }} />
     </div>
   );
 }
@@ -77,12 +82,13 @@ export default function TransferDialog({
   onClose: () => void;
   onImported: () => void;
 }) {
+  const t = useT();
   return mode === "export" ? (
-    <Modal title="Kluis exporteren" open onClose={onClose}>
+    <Modal title={t("transfer.exportTitle")} open onClose={onClose}>
       <ExportForm items={items} folders={folders} userKey={userKey} onClose={onClose} />
     </Modal>
   ) : (
-    <Modal title="Importeren in je kluis" open onClose={onClose}>
+    <Modal title={t("transfer.importTitle")} open onClose={onClose}>
       <ImportForm items={items} folders={folders} userKey={userKey} onClose={onClose} onImported={onImported} />
     </Modal>
   );
@@ -99,6 +105,7 @@ function ExportForm({
   userKey: UserKey;
   onClose: () => void;
 }) {
+  const t = useT();
   const vault = useWebVault();
   const live = useMemo(() => exportableItems(items), [items]);
   const stats = useMemo(() => attachmentStats(live), [live]);
@@ -115,11 +122,11 @@ function ExportForm({
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
-    if (protect && pw !== pw2) return setError(new Error("De twee exportwachtwoorden verschillen."));
-    if (protect && pw === master) return setError(new Error("Kies voor de export een ander wachtwoord dan je master password."));
+    if (protect && pw !== pw2) return setError(new Error(t("transfer.export.mismatch")));
+    if (protect && pw === master) return setError(new Error(t("transfer.export.notMaster")));
     setBusy(true);
     try {
-      if (!(await vault.verifyMasterPassword(master))) throw new Error("Verkeerd master password.");
+      if (!(await vault.verifyMasterPassword(master))) throw new Error(t("transfer.export.wrongMaster"));
       const res = await buildExport(items, folders, {
         format,
         password: protect ? pw : "",
@@ -149,13 +156,16 @@ function ExportForm({
     return (
       <div className="form">
         <p>
-          Klaar: {plural(result.items, "item", "items")}
-          {format === "zip" && <> en {plural(result.attachments, "bijlage", "bijlagen")}</>} in <code>{result.fileName}</code>
-          {result.encrypted ? ", versleuteld met je exportwachtwoord." : ", niet versleuteld."}
+          {t(format === "zip" ? "transfer.export.doneWithFiles" : "transfer.export.done", {
+            items: counted(t, "items", result.items),
+            attachments: counted(t, "attachments", result.attachments),
+          })}{" "}
+          <code>{result.fileName}</code>
+          {result.encrypted ? t("transfer.export.encrypted") : t("transfer.export.notEncrypted")}
         </p>
         {result.failed.length > 0 && (
           <div className="warn-box">
-            Niet gelukt, dus niet in de export:
+            {t("transfer.export.failed")}
             <ul className="warnings">
               {result.failed.map((f, i) => (
                 <li key={i}>
@@ -166,13 +176,11 @@ function ExportForm({
           </div>
         )}
         <p className="small muted">
-          {result.encrypted
-            ? "Bewaar het wachtwoord apart van het bestand. Importeren kan in VaultX (Importeren…) of als data.json in Bitwarden."
-            : "Iedereen die dit bestand heeft, kan al je wachtwoorden lezen. Verwijder het uit je map Downloads zodra je het niet meer nodig hebt."}
+          {result.encrypted ? t("transfer.export.keepApart") : t("transfer.export.readable")}
         </p>
         <div className="form-actions row">
           <button className="btn btn-primary" onClick={onClose}>
-            Sluiten
+            {t("common.close")}
           </button>
         </div>
       </div>
@@ -180,55 +188,52 @@ function ExportForm({
 
   return (
     <form className="form" onSubmit={(e) => void submit(e)}>
-      <p className="small muted">
-        Je persoonlijke items ({live.length.toLocaleString("nl-BE")}, zonder prullenbak en gedeelde kluizen) in het formaat
-        van Bitwarden. Alles gebeurt in deze browser; de server ziet niets onversleuteld.
-      </p>
+      <p className="small muted">{t("transfer.export.intro", { n: formatNumber(live.length) })}</p>
       <fieldset className="stack">
-        <legend>Formaat</legend>
+        <legend>{t("transfer.export.format")}</legend>
         <label className="check">
-          <input type="radio" name="export-format" checked={format === "zip"} onChange={() => setFormat("zip")} /> .zip met
-          bijlagen ({plural(stats.count, "bijlage", "bijlagen")}
-          {stats.bytes > 0 && `, ${sizeText(stats.bytes)}`})
+          <input type="radio" name="export-format" checked={format === "zip"} onChange={() => setFormat("zip")} />{" "}
+          {t("transfer.export.zip", {
+            attachments: counted(t, "attachments", stats.count),
+            size: stats.bytes > 0 ? `, ${sizeText(stats.bytes)}` : "",
+          })}
         </label>
         <label className="check">
-          <input type="radio" name="export-format" checked={format === "json"} onChange={() => setFormat("json")} /> .json,
-          enkel de items
+          <input type="radio" name="export-format" checked={format === "json"} onChange={() => setFormat("json")} />{" "}
+          {t("transfer.export.json")}
         </label>
       </fieldset>
       <label className="check">
-        <input type="checkbox" checked={protect} onChange={(e) => setProtect(e.target.checked)} /> Met een wachtwoord
-        versleutelen (aangeraden)
+        <input type="checkbox" checked={protect} onChange={(e) => setProtect(e.target.checked)} /> {t("transfer.export.protect")}
       </label>
       {protect ? (
         <>
           <label>
-            Wachtwoord voor de export
+            {t("transfer.export.password")}
             <input type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} required />
           </label>
           <label>
-            Nog eens
+            {t("transfer.export.again")}
             <input type="password" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} required />
           </label>
         </>
       ) : (
         <div className="warn-box" role="note">
-          Zonder wachtwoord staat alles leesbaar in het bestand: wachtwoorden, notities en bijlagen. Kies dit enkel om
-          meteen ergens anders te importeren, en verwijder het bestand daarna.
+          {t("transfer.export.plainWarning")}
         </div>
       )}
       <label>
-        Master password (ter bevestiging)
+        {t("transfer.export.master")}
         <input type="password" autoComplete="current-password" value={master} onChange={(e) => setMaster(e.target.value)} required />
       </label>
-      <ProgressView label="Bijlagen ophalen:" p={progress} />
+      <ProgressView label={t("transfer.export.fetching")} p={progress} />
       <ErrorBox error={error} />
       <div className="form-actions row">
         <button type="button" className="btn" onClick={onClose}>
-          Annuleren
+          {t("common.cancel")}
         </button>
         <button className="btn btn-primary" disabled={busy || !master || (protect && !pw)}>
-          {busy ? "Bezig…" : "Exporteren"}
+          {busy ? t("common.busy") : t("transfer.export.submit")}
         </button>
       </div>
     </form>
@@ -254,6 +259,7 @@ function ImportForm({
   onClose: () => void;
   onImported: () => void;
 }) {
+  const t = useT();
   const vault = useWebVault();
   const [file, setFile] = useState<ImportFile | null>(null);
   const [pw, setPw] = useState("");
@@ -358,20 +364,21 @@ function ImportForm({
     return (
       <div className="form">
         <p>
-          Klaar: {plural(report.items, "item", "items")}
-          {report.folders > 0 && <>, {plural(report.folders, "nieuwe map", "nieuwe mappen")}</>} en{" "}
-          {plural(report.attachments, "bijlage", "bijlagen")} geïmporteerd.
+          {t(report.folders > 0 ? "transfer.import.doneWithFolders" : "transfer.import.done", {
+            items: counted(t, "items", report.items),
+            folders: counted(t, "newFolders", report.folders),
+            attachments: counted(t, "attachments", report.attachments),
+          })}
         </p>
         {csv && (
           <div className="warn-box" role="note">
-            Verwijder het CSV-bestand nu: alle wachtwoorden staan er leesbaar in.
-            {BROWSER_FORMATS.has(csv.format) &&
-              " Haal ze daarna ook uit je browser weg en zet het opslaan van wachtwoorden daar uit; VaultX Invuller of de Bitwarden-extensie vult voortaan in."}
+            {t("transfer.import.deleteCsv")}
+            {BROWSER_FORMATS.has(csv.format) && ` ${t("transfer.import.browserCleanup")}`}
           </div>
         )}
         {report.failed.length > 0 && (
           <div className="warn-box">
-            Niet gelukt:
+            {t("transfer.import.failed")}
             <ul className="warnings">
               {report.failed.map((f, i) => (
                 <li key={i}>
@@ -383,37 +390,31 @@ function ImportForm({
         )}
         <div className="form-actions row">
           <button className="btn btn-primary" onClick={onClose}>
-            Sluiten
+            {t("common.close")}
           </button>
         </div>
       </div>
     );
 
   const files = plan ? plan.entries.reduce((n, e) => n + e.files.length, 0) : 0;
+  const many = (key: string, n: number, vars: Vars = {}) => t(key, { ...vars, count: n, n: formatNumber(n) });
   const notes = plan
     ? [
-        plan.uncertain.length > 0 &&
-          `Bijlagen gekozen op naam bij items die even heten; controleer ze na de import: ${plan.uncertain.join(", ")}.`,
-        plan.orphans.length > 0 &&
-          `${plural(plan.orphans.length, "bijlage hoort", "bijlagen horen")} bij geen item; ze komen samen in de notitie "Bijlagen zonder item".`,
-        plan.skipped > 0 &&
-          `${plural(plan.skipped, "item van een onbekend soort wordt", "items van een onbekend soort worden")} overgeslagen.`,
-        plan.missing > 0 && `${plural(plan.missing, "bijlage staat", "bijlagen staan")} in data.json maar niet in de zip.`,
-        csvRead !== null &&
-          csvRead.skipped > 0 &&
-          `${plural(csvRead.skipped, "regel zonder login of notitie wordt", "regels zonder login of notitie worden")} overgeslagen.`,
+        plan.uncertain.length > 0 && t("transfer.import.uncertain", { names: plan.uncertain.join(", ") }),
+        plan.orphans.length > 0 && many("transfer.import.orphans", plan.orphans.length, { note: t("transfer.orphanNote.title") }),
+        plan.skipped > 0 && many("transfer.import.unknownKind", plan.skipped),
+        plan.missing > 0 && many("transfer.import.missing", plan.missing),
+        csvRead !== null && csvRead.skipped > 0 && many("transfer.import.emptyRows", csvRead.skipped),
       ].filter((n): n is string => Boolean(n))
     : [];
   return (
     <div className="form">
       <p className="small muted">
-        Een export van VaultX of Bitwarden: <code>.json</code> (met of zonder wachtwoord) of <code>.zip</code> met
-        bijlagen. Of een <code>.csv</code> met wachtwoorden uit Edge, Chrome, Firefox, Safari, Bitwarden, KeePassXC,
-        KeePass, 1Password, LastPass of Proton Pass: alles gebeurt in je browser. De items komen erbij in je persoonlijke
-        kluis; bestaande items blijven staan.
+        {t("transfer.import.introExport")} <code>.json</code> {t("transfer.import.introJson")} <code>.zip</code>{" "}
+        {t("transfer.import.introZip")} <code>.csv</code> {t("transfer.import.introCsv")}
       </p>
       <label>
-        Bestand (.json, .zip of .csv)
+        {t("transfer.import.file")}
         <input
           type="file"
           accept=".json,.zip,.csv,application/json,application/zip,text/csv"
@@ -424,24 +425,26 @@ function ImportForm({
       {file?.kind === "password" && !plan && (
         <form className="form" onSubmit={(e) => void unlock(e)}>
           <label>
-            Wachtwoord van de export
+            {t("transfer.import.password")}
             <input type="password" autoComplete="off" autoFocus value={pw} onChange={(e) => setPw(e.target.value)} required />
           </label>
           <div className="form-actions row">
             <button className="btn" disabled={busy || !pw}>
-              {busy ? "Openen…" : "Openen"}
+              {busy ? t("transfer.import.opening") : t("transfer.import.open")}
             </button>
           </div>
         </form>
       )}
       {plan && fullPlan && (
         <div className="info-box small" role="status">
-          {csv && <div>CSV van {CSV_LABELS[csv.format]}.</div>}
+          {csv && <div>{t("transfer.import.csvFrom", { source: CSV_LABELS[csv.format] })}</div>}
           <div>
-            In dit bestand: {plural(fullPlan.entries.length, "item", "items")},{" "}
-            {plural(fullPlan.folders.length, "map", "mappen")}
-            {csv ? "" : <> en {plural(files + plan.orphans.length, "bijlage", "bijlagen")}</>}.
-            {plan !== fullPlan && <> Er komen {plural(plan.entries.length, "item", "items")} bij.</>}
+            {t(csv ? "transfer.import.contents" : "transfer.import.contentsWithFiles", {
+              items: counted(t, "items", fullPlan.entries.length),
+              folders: counted(t, "folders", fullPlan.folders.length),
+              attachments: counted(t, "attachments", files + plan.orphans.length),
+            })}
+            {plan !== fullPlan && ` ${t("transfer.import.added", { items: counted(t, "items", plan.entries.length) })}`}
           </div>
           {notes.length > 0 && (
             <ul className="warnings">
@@ -455,24 +458,23 @@ function ImportForm({
       {fullPlan && dupes.size > 0 && (
         <label className="check">
           <input type="checkbox" checked={skipDupes} disabled={busy} onChange={(e) => setSkipDupes(e.target.checked)} />{" "}
-          {plural(dupes.size, "item staat", "items staan")} al in je kluis of twee keer in het bestand (zelfde site,
-          gebruikersnaam en wachtwoord): overslaan
+          {many("transfer.import.duplicates", dupes.size)}
         </label>
       )}
       {csv && (
         <label className="check">
           <input type="checkbox" checked={ownFolder} disabled={busy} onChange={(e) => setOwnFolder(e.target.checked)} />{" "}
-          Wat geen map heeft, in de map &quot;{FOLDER_NAMES[csv.format]}&quot; zetten
+          {t("transfer.import.ownFolder", { folder: FOLDER_NAMES[csv.format] })}
         </label>
       )}
-      <ProgressView label="Importeren:" p={progress} />
+      <ProgressView label={t("transfer.import.importing")} p={progress} />
       <ErrorBox error={error} />
       <div className="form-actions row">
         <button type="button" className="btn" onClick={onClose}>
-          Annuleren
+          {t("common.cancel")}
         </button>
         <button className="btn btn-primary" disabled={busy || !plan || !plan.entries.length} onClick={() => void start()}>
-          {busy && progress ? "Bezig…" : "Importeren"}
+          {busy && progress ? t("common.busy") : t("transfer.import.submit")}
         </button>
       </div>
     </div>

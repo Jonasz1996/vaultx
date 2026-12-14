@@ -1,5 +1,6 @@
 import { strToU8, strFromU8, unzipSync, zipSync } from "fflate";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { loadAll, setLocale } from "../i18n";
 import { ExportPasswordError, decryptText, importSymmetricKey, type UserKey } from "./crypto";
 import { decryptCipher, emptyItem, type AttachmentView, type ItemView, type RawCipher } from "./items";
 import {
@@ -19,7 +20,11 @@ import {
 let userKey: UserKey;
 beforeAll(async () => {
   userKey = await importSymmetricKey(globalThis.crypto.getRandomValues(new Uint8Array(64)));
+  // De teksten hieronder zijn Nederlands; het Engels staat in "in het Engels" onderaan.
+  await loadAll();
+  setLocale("nl");
 });
+afterAll(() => setLocale("en"));
 
 const TODAY = "2026-12-09";
 
@@ -412,5 +417,42 @@ describe("items uit een export", () => {
     const api2 = fakeApi({ failCreate: "Kapot" });
     const report2 = await runImport(planImport(file.json, file.files), { api: api2, userKey, existingFolders: [], files: file.files, today: TODAY });
     expect(report2).toEqual({ items: 1, folders: 1, attachments: 1, failed: [{ name: "Kapot", reason: "Serverfout" }] });
+  });
+});
+
+describe("in het Engels", () => {
+  beforeAll(() => setLocale("en"));
+  afterAll(() => setLocale("nl"));
+
+  it("zet README.txt in het Engels in de zip", async () => {
+    const { items, folders } = vault();
+    const res = await buildExport(items, folders, { format: "zip", password: "", today: TODAY, fetchFile });
+    const zip = unzipSync(res.data as Uint8Array);
+    expect(Object.keys(zip)).toContain("README.txt");
+    expect(Object.keys(zip)).not.toContain("LEESMIJ.txt");
+    const text = strFromU8(zip["README.txt"]);
+    expect(text).toContain(`VaultX export of ${TODAY}`);
+    expect(text).toContain("data.json      4 items in Bitwarden's JSON format");
+    expect(text).toContain("attachments/   3 attachments, one folder per item");
+    expect(text).toContain("NO PASSWORD: everything in this zip is readable");
+    expect(text).toContain("- In VaultX: My vault > Import..., choose this zip.");
+    expect(text).not.toMatch(/bijlage|wachtwoord/i);
+  });
+
+  it("meldt fouten in het Engels", async () => {
+    expect(() => readImportFile(strToU8('{"hallo":1}'))).toThrow("This is not an export from VaultX or Bitwarden: it contains no items.");
+    expect(() => readImportFile(strToU8("PK\u0003\u0004kapot"))).toThrow("This is not a valid zip.");
+    const account = readImportFile(strToU8(JSON.stringify({ encrypted: true, encKeyValidation_DO_NOT_EDIT: "2.x|y|z", items: [] })));
+    await expect(openImport(account, "")).rejects.toThrow(/only opens with the account that made it/);
+  });
+
+  it("geeft de notitie met losse bijlagen een Engelse naam", async () => {
+    const zip = bitwardenZip([bw("Mail")], { "attachments/Weg/w.txt": "w" });
+    const file = readImportFile(zip);
+    const api = fakeApi({});
+    await runImport(planImport(file.json, file.files), { api, userKey, existingFolders: [], files: file.files, today: TODAY });
+    const orphans = await decryptCipher(asRaw(api.created[0]), userKey);
+    expect(orphans.name).toBe(`Attachments without an item (import ${TODAY})`);
+    expect(orphans.notes).toContain("These attachments were in the import");
   });
 });

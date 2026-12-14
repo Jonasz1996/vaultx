@@ -1,6 +1,7 @@
 // Bijlagen van kluisitems ophalen en uploaden, in de browser ont- en versleuteld. Gedeeld door het
 // item (Bijlagen) en de export/import met bijlagen (backlog 207).
 
+import { t } from "../i18n";
 import type { UserKey } from "./crypto";
 import { decryptAttachment, encryptAttachment, localPath, type AttachmentView, type ItemView } from "./items";
 
@@ -25,7 +26,7 @@ export async function fetchAttachment(
     const fresh = await http.request<{ url: string }>("GET", `/api/ciphers/${item.id}/attachment/${att.id}`);
     res = await http.fetchRaw(localPath(fresh.url));
   }
-  if (!res.ok) throw new Error("Bijlage downloaden mislukt");
+  if (!res.ok) throw new Error(t("items.attachments.downloadFailed"));
   return decryptAttachment(item, att, userKey, new Uint8Array(await res.arrayBuffer()));
 }
 
@@ -48,6 +49,6 @@ export async function uploadAttachment(
   const up = await http.fetchRaw(localPath(res.url), { method: "POST", body: form });
   if (!up.ok) {
     const body = await up.json().catch(() => ({}));
-    throw new Error((body as { message?: string }).message ?? "Uploaden mislukt");
+    throw new Error((body as { message?: string }).message ?? t("items.attachments.uploadFailed"));
   }
 }
