@@ -1728,6 +1728,13 @@ def main() -> None:
 
             step("Extensie instellen: adres, e-mail en master password (Bitwarden-API, client_id browser)")
             popup = open_popup(520)
+            # Invuller ronde 2 (14/12, punt 2): een http-adres (niet deze computer) weigert ze meteen,
+            # nog voor er iets over het netwerk gaat.
+            popup.get_by_label("Adres van VaultX").fill("http://192.0.2.10")
+            popup.get_by_label("E-mail").fill(EMAIL)
+            popup.get_by_label("Master password").fill(MASTER)
+            popup.get_by_role("button", name="Aanmelden").click()
+            expect(popup.get_by_text("VaultX moet via https bereikbaar zijn.", exact=False)).to_be_visible()
             popup.get_by_label("Adres van VaultX").fill(api)
             popup.get_by_label("E-mail").fill(EMAIL)
             popup.get_by_label("Master password").fill(MASTER)

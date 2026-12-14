@@ -1,7 +1,7 @@
 // Unittests voor de bibliotheken van de extensie: node --test extension/test/
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { uriMatches, matchingItems, domainGroups, autoPick, shouldSubmit } = require("../lib/match.js");
+const { uriMatches, matchingItems, domainGroups, autoPick, shouldSubmit, secureUrl } = require("../lib/match.js");
 const { totpCode, parseTotp } = require("../lib/totp.js");
 const bw = require("../lib/bw.js");
 globalThis.hashwasm = require("../lib/vendor/argon2.umd.min.js");
@@ -193,4 +193,30 @@ test("SSO-beheer: autofill-account per app op host (en poort)", () => {
   assert.equal(accountFor(accounts, "https://pve.example.com/"), null);
   assert.equal(accountFor(accounts, "https://evil.example/npm.example.com"), null);
   assert.equal(accountFor(null, "https://npm.example.com/"), null);
+});
+
+test("VaultX enkel via https; http enkel naar deze computer zelf (Invuller ronde 2, punt 2)", () => {
+  for (const ok of [
+    "https://vaultx.example.com",
+    "https://192.0.2.10:8443/vaultx",
+    "http://localhost:8000",
+    "http://127.0.0.1:8000",
+    "http://127.1.2.3",
+    "http://[::1]:8000",
+    "http://vaultx.localhost",
+    "HTTP://LOCALHOST.",
+  ])
+    assert.ok(secureUrl(ok), ok);
+  for (const bad of [
+    "http://vaultx.example.com",
+    "http://192.0.2.10",
+    "http://10.0.0.5:8080",
+    "http://localhost.example.com",
+    "http://127.0.0.1.example.com",
+    "http://[::2]",
+    "ftp://localhost",
+    "vaultx.example.com",
+    "",
+  ])
+    assert.ok(!secureUrl(bad), bad);
 });

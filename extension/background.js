@@ -94,9 +94,19 @@ function errorMessage(data, fallback) {
   return fallback;
 }
 
+// Invuller ronde 2 (14/12, punt 2): VaultX enkel via https. Over http gaan de loginhash, het token
+// en de (versleutelde) kluis onversleuteld over het netwerk. Enkel deze computer zelf mag zonder:
+// localhost, *.localhost, 127.0.0.0/8 en ::1 (een VaultX om te testen of achter een lokale tunnel).
+const HTTP_REFUSED = nl(
+  "VaultX moet via https bereikbaar zijn. Over http gaan je login en je token onversleuteld over het netwerk; enkel localhost en 127.0.0.1 mogen zonder.",
+);
+
 async function serverUrl() {
   const cfg = await local.get("cfg");
   if (!cfg?.server) throw new ApiError(0, t("Nog niet ingesteld"));
+  // Een http-adres van vóór 0.9.9: niets meer sturen, ook geen token. Afmelden en opnieuw
+  // aanmelden met https; ontgrendelen met het master password lukt intussen wel (lokaal).
+  if (!VXMatch.secureUrl(cfg.server)) throw new ApiError(0, t(HTTP_REFUSED));
   return cfg.server;
 }
 
@@ -204,7 +214,9 @@ function normalizeServer(raw) {
   let s = String(raw || "").trim().replace(/\/+$/, "");
   if (!/^https?:\/\//i.test(s)) s = "https://" + s;
   const u = new URL(s);
-  return `${u.protocol}//${u.host}${u.pathname.replace(/\/+$/, "")}`;
+  const server = `${u.protocol}//${u.host}${u.pathname.replace(/\/+$/, "")}`;
+  if (!VXMatch.secureUrl(server)) throw new ApiError(0, t(HTTP_REFUSED));
+  return server;
 }
 
 /** Eerste keer: aanmelden met e-mail + master password (+ tweestapscode) via de Bitwarden-API. */
@@ -775,12 +787,12 @@ async function connectHub() {
   } catch {
     return;
   }
-  const url = (await serverUrl()).replace(/^http/, "ws") + `/notifications/hub?access_token=${encodeURIComponent(token)}`;
   let ws;
   try {
+    const url = (await serverUrl()).replace(/^http/, "ws") + `/notifications/hub?access_token=${encodeURIComponent(token)}`;
     ws = new WebSocket(url);
   } catch {
-    return;
+    return; // geen (veilig) adres of geen WebSocket
   }
   hub = ws;
   ws.onopen = () => ws.send('{"protocol":"json","version":1}\x1e');
