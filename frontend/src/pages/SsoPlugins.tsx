@@ -10,6 +10,7 @@ import { usePluginOn } from "../api/hooks";
 import type { DetectedPlugin, SsoBeheer } from "./ssoBeheerModel";
 import { Badge, Card, Empty, ErrorBox, Loading, Modal, PageHeader } from "../components/ui";
 import { formatDate } from "../format";
+import { labels, useT } from "../i18n";
 
 interface PluginDef {
   key: string;
@@ -83,17 +84,32 @@ interface Overview {
   targets: Target[];
 }
 
-const STATUS: Record<Target["status"], { label: string; tone: "neutral" | "good" | "warn" | "bad" }> = {
-  nieuw: { label: "nog niet uitgerold", tone: "neutral" },
-  geinstalleerd: { label: "geïnstalleerd", tone: "good" },
-  verouderd: { label: "verouderd", tone: "warn" },
-  fout: { label: "fout", tone: "bad" },
-  verwijderd: { label: "verwijderd", tone: "neutral" },
+const STATUS_TONE: Record<Target["status"], "neutral" | "good" | "warn" | "bad"> = {
+  nieuw: "neutral",
+  geinstalleerd: "good",
+  verouderd: "warn",
+  fout: "bad",
+  verwijderd: "neutral",
 };
+const STATUS_LABEL = labels("ssoPlugins.statuses", Object.keys(STATUS_TONE));
+
+/** Naam, beschrijving, bron of uitrolnota van een plugin uit het register: vertaald als de
+ * webinterface de plugin kent (ssoPlugins.registry.<key>), anders de tekst van de server. */
+function registryText(
+  t: (key: string) => string,
+  key: string,
+  part: "name" | "description" | "source" | "deployNote",
+  fallback: string | null | undefined,
+): string {
+  const id = `ssoPlugins.registry.${key}.${part}`;
+  const text = t(id);
+  return text === id ? (fallback ?? "") : text;
+}
 
 const KEY = ["sso-plugins"];
 
 export function SsoPluginsPage() {
+  const t = useT();
   const q = useQuery({ queryKey: KEY, queryFn: () => api.get<Overview>("/api/v1/sso-plugins") });
   const [rollout, setRollout] = useState<{ target: Target; action: SshAction } | null>(null);
   const [edit, setEdit] = useState<Target | "new" | null>(null);
@@ -113,45 +129,47 @@ export function SsoPluginsPage() {
   return (
     <>
       <PageHeader
-        title="SSO-plugins"
-        subtitle="Eigen SSO-scripts per app bijhouden en via SSH uitrollen, of enkel controleren als ClusterForge ze uitrolt. Het SSH-wachtwoord of de private key geef je per uitrol in en wordt nooit bewaard. De gewone login van het toestel blijft altijd werken."
+        title={t("ssoPlugins.ssoPluginsPage.ssoPlugins")}
+        subtitle={t("ssoPlugins.ssoPluginsPage.keepYourOwnSso")}
         actions={
           <button className="btn btn-primary" onClick={() => setEdit("new")}>
-            Toestel toevoegen
+            {t("ssoPlugins.ssoPluginsPage.addDevice")}
           </button>
         }
       />
-      <Card title="Register">
+      <Card title={t("ssoPlugins.ssoPluginsPage.registry")}>
         <ul className="plugin-list">
           {plugins.map((p) => (
             <li key={p.key} className="plugin-row">
               <div className="row">
-                <strong>{p.name}</strong>
-                <Badge tone="info">versie {p.version}</Badge>
+                <strong>{registryText(t, p.key, "name", p.name)}</strong>
+                <Badge tone="info">{t("ssoPlugins.ssoPluginsPage.version", { version: p.version })}</Badge>
                 <span className="muted small">{p.platform}</span>
               </div>
-              <p className="muted small">{p.description}</p>
+              <p className="muted small">{registryText(t, p.key, "description", p.description)}</p>
               {p.deploy === "extern" ? (
                 <p className="muted small">
-                  Bron: {p.source} · Uitrol buiten VaultX: {p.deploy_note}
+                  {t("ssoPlugins.ssoPluginsPage.sourceRolledOutOutside", {
+                    source: registryText(t, p.key, "source", p.source),
+                    deploy_note: registryText(t, p.key, "deployNote", p.deploy_note),
+                  })}
                 </p>
               ) : (
                 <p className="muted small">
-                  Bron: {p.source} ·{" "}
+                  {t("ssoPlugins.ssoPluginsPage.source", { source: registryText(t, p.key, "source", p.source) })}{" "}
                   <a href={`/api/v1/sso-plugins/${encodeURIComponent(p.key)}/bundle`} download>
-                    Bundel downloaden (tar.gz)
+                    {t("ssoPlugins.ssoPluginsPage.downloadBundleTarGz")}
                   </a>
                   {p.bundle_sha256 && (
                     <>
-                      {" "}
-                      · bundel <Sha value={p.bundle_sha256} />
+                      {" "}{t("ssoPlugins.ssoPluginsPage.bundle")}{" "}<Sha value={p.bundle_sha256} />
                     </>
                   )}
                 </p>
               )}
               {p.integrity.length > 0 && (
                 <p className="small save-error" role="alert">
-                  De bestanden kloppen niet met plugin.json ({p.integrity.join("; ")}). VaultX rolt deze bundel niet uit.
+                  {t("ssoPlugins.ssoPluginsPage.theFilesDoNot", { join: p.integrity.join("; ") })}
                 </p>
               )}
             </li>
@@ -159,18 +177,17 @@ export function SsoPluginsPage() {
         </ul>
       </Card>
       {detected.length > 0 && (
-        <Card title="Gevonden in Authentik">
+        <Card title={t("ssoPlugins.ssoPluginsPage.foundInAuthentik")}>
           <p className="muted small">
-            Deze toestellen hebben de plugin al (Authentik kent hun redirect URI), maar staan nog niet in de lijst.
-            Registreren installeert niets: VaultX controleert enkel de loginpagina en de SSO-knop.
+            {t("ssoPlugins.ssoPluginsPage.theseDevicesAlreadyHave")}
           </p>
           <ul>
             {detected.map((x) => (
               <li key={`${x.plugin_key}-${x.host}`} className="row wrap">
                 <span>
-                  {x.plugin_name} op <strong>{x.host}</strong>{" "}
+                  {t("ssoPlugins.ssoPluginsPage.on", { plugin_name: registryText(t, x.plugin_key, "name", x.plugin_name) })}{" "}<strong>{x.host}</strong>{" "}
                   <span className="muted small">
-                    (Authentik-app <span className="mono">{x.slug}</span>)
+                    {t("ssoPlugins.ssoPluginsPage.authentikApp")}{" "}<span className="mono">{x.slug}</span>)
                   </span>
                 </span>
                 <button
@@ -180,38 +197,38 @@ export function SsoPluginsPage() {
                     setEdit("new");
                   }}
                 >
-                  Registreren
+                  {t("ssoPlugins.ssoPluginsPage.registerButton")}
                 </button>
               </li>
             ))}
           </ul>
         </Card>
       )}
-      <Card title="Toestellen">
+      <Card title={t("ssoPlugins.ssoPluginsPage.devices")}>
         {targets.length === 0 ? (
-          <Empty>Nog geen toestellen. Voeg je firewall toe met “Toestel toevoegen”.</Empty>
+          <Empty>{t("ssoPlugins.ssoPluginsPage.noDevicesYetAdd")}</Empty>
         ) : (
           <div className="table-wrap">
           <table>
             <thead>
               <tr>
-                <th>Toestel</th>
-                <th>Plugin</th>
-                <th>Status</th>
-                <th>Versie</th>
-                <th>Laatst</th>
-                <th><span className="sr-only">Acties</span></th>
+                <th>{t("ssoPlugins.ssoPluginsPage.device")}</th>
+                <th>{t("ssoPlugins.ssoPluginsPage.plugin")}</th>
+                <th>{t("ssoPlugins.ssoPluginsPage.status")}</th>
+                <th>{t("ssoPlugins.ssoPluginsPage.version2")}</th>
+                <th>{t("ssoPlugins.ssoPluginsPage.last")}</th>
+                <th><span className="sr-only">{t("ssoPlugins.ssoPluginsPage.actions")}</span></th>
               </tr>
             </thead>
             <tbody>
-              {targets.map((t) => (
+              {targets.map((row) => (
                 <TargetRow
-                  key={t.id}
-                  t={t}
-                  plugin={plugins.find((p) => p.key === t.plugin_key)}
-                  onRollout={(action) => setRollout({ target: t, action })}
-                  onEdit={() => setEdit(t)}
-                  onLog={() => setLog(t)}
+                  key={row.id}
+                  target={row}
+                  plugin={plugins.find((p) => p.key === row.plugin_key)}
+                  onRollout={(action) => setRollout({ target: row, action })}
+                  onEdit={() => setEdit(row)}
+                  onLog={() => setLog(row)}
                 />
               ))}
             </tbody>
@@ -231,126 +248,127 @@ export function SsoPluginsPage() {
         />
       )}
       {rollout && <RolloutDialog {...rollout} onClose={() => setRollout(null)} />}
-      <Modal title={`Logboek: ${log?.name ?? ""}`} open={log !== null} onClose={() => setLog(null)} wide>
-        <pre className="sso-log" tabIndex={0}>{log?.last_log || "Nog niets uitgerold."}</pre>
+      <Modal title={t("ssoPlugins.ssoPluginsPage.log", { name: log?.name ?? "" })} open={log !== null} onClose={() => setLog(null)} wide>
+        <pre className="sso-log" tabIndex={0}>{log?.last_log || t("ssoPlugins.ssoPluginsPage.nothingRolledOutYet")}</pre>
       </Modal>
     </>
   );
 }
 
 function TargetRow({
-  t,
+  target,
   plugin,
   onRollout,
   onEdit,
   onLog,
 }: {
-  t: Target;
+  target: Target;
   plugin: PluginDef | undefined;
   onRollout: (a: SshAction) => void;
   onEdit: () => void;
   onLog: () => void;
 }) {
+  const t = useT();
   const qc = useQueryClient();
   const check = useMutation({
-    mutationFn: () => api.post(`/api/v1/sso-plugins/targets/${t.id}/check`),
+    mutationFn: () => api.post(`/api/v1/sso-plugins/targets/${target.id}/check`),
     onSettled: () => void qc.invalidateQueries({ queryKey: KEY }),
   });
   const remove = useMutation({
-    mutationFn: () => api.delete(`/api/v1/sso-plugins/targets/${t.id}`),
+    mutationFn: () => api.delete(`/api/v1/sso-plugins/targets/${target.id}`),
     onSuccess: () => void qc.invalidateQueries({ queryKey: KEY }),
   });
-  const s = STATUS[t.status] ?? STATUS.nieuw;
-  const installed = t.status === "geinstalleerd" || t.status === "verouderd";
+  const status = Object.hasOwn(STATUS_TONE, target.status) ? target.status : "nieuw";
+  const s = { label: STATUS_LABEL[status], tone: STATUS_TONE[status] };
+  const installed = target.status === "geinstalleerd" || target.status === "verouderd";
   const extern = plugin?.deploy === "extern";
-  const a = t.authentik;
+  const a = target.authentik;
   return (
     <tr>
       <td>
-        <strong>{t.name}</strong>
-        <div className="muted small">{extern ? t.web_url : `${t.ssh_user}@${t.host}:${t.ssh_port} · ${t.web_url}`}</div>
+        <strong>{target.name}</strong>
+        <div className="muted small">{extern ? target.web_url : `${target.ssh_user}@${target.host}:${target.ssh_port} · ${target.web_url}`}</div>
         {extern && a && (
           <div className="muted small">
-            Authentik: {a.client_type}, {a.grant_types.join(", ")}
-            {a.sub_mode === "hashed_user_id" ? ", subject = gehashte gebruikers-id" : a.sub_mode ? `, subject ${a.sub_mode}` : ""}, redirect URI
-            {a.redirect_matching === "strict" ? " (strikt)" : ""} <code>{a.redirect_uri}</code>
+            {t("ssoPlugins.targetRow.authentik", { client_type: a.client_type, join: a.grant_types.join(", ") })}
+            {a.sub_mode === "hashed_user_id" ? t("ssoPlugins.targetRow.subjectHashedUserId") : a.sub_mode ? t("ssoPlugins.targetRow.subject", { sub_mode: a.sub_mode }) : ""}{t("ssoPlugins.targetRow.redirectUri", { value: a.redirect_matching === "strict" ? t("ssoPlugins.targetRow.strict") : "" })}{" "}<code>{a.redirect_uri}</code>
             {a.slug ? (
               <>
-                , app <code>{a.slug}</code>
+                {t("ssoPlugins.targetRow.app")}{" "}<code>{a.slug}</code>
               </>
             ) : null}
             {a.group ? (
               <>
-                , groep <code>{a.group}</code>
+                {t("ssoPlugins.targetRow.group")}{" "}<code>{a.group}</code>
               </>
             ) : null}
           </div>
         )}
       </td>
       <td className="small">
-        {plugin?.name ?? t.plugin_key}
-        {extern && <div className="muted">uitrol buiten VaultX</div>}
+        {plugin ? registryText(t, plugin.key, "name", plugin.name) : target.plugin_key}
+        {extern && <div className="muted">{t("ssoPlugins.targetRow.rolledOutOutsideVaultx")}</div>}
       </td>
       <td>
         <Badge tone={s.tone}>{s.label}</Badge>
-        {t.last_error && <div className="small save-error">{t.last_error}</div>}
-        {!extern && <DeviceChanges t={t} />}
+        {target.last_error && <div className="small save-error">{target.last_error}</div>}
+        {!extern && <DeviceChanges target={target} />}
       </td>
       <td className="small">
-        {t.installed_version ?? "—"}
-        {t.status === "verouderd" && <span className="muted"> → {t.available_version}</span>}
+        {target.installed_version ?? "—"}
+        {target.status === "verouderd" && <span className="muted"> → {target.available_version}</span>}
         {!extern && installed && (
           <div className="muted">
-            {t.installed_sha256 ? (
+            {target.installed_sha256 ? (
               <>
-                bundel <Sha value={t.installed_sha256} />
-                {t.available_sha256 && t.available_sha256 !== t.installed_sha256 && (
+                {t("ssoPlugins.targetRow.bundle")}{" "}<Sha value={target.installed_sha256} />
+                {target.available_sha256 && target.available_sha256 !== target.installed_sha256 && (
                   <>
                     {" "}
-                    → <Sha value={t.available_sha256} />
+                    → <Sha value={target.available_sha256} />
                   </>
                 )}
               </>
             ) : (
-              "bundel onbekend"
+              t("ssoPlugins.targetRow.bundleUnknown")
             )}
           </div>
         )}
       </td>
-      <td className="small muted">{formatDate(t.last_checked_at ?? t.last_action_at)}</td>
+      <td className="small muted">{formatDate(target.last_checked_at ?? target.last_action_at)}</td>
       <td>
         <div className="row wrap">
           {!extern && (
             <button className="btn btn-primary" onClick={() => onRollout("install")}>
-              {t.status === "verouderd" ? "Bijwerken…" : installed ? "Opnieuw uitrollen…" : "Uitrollen…"}
+              {target.status === "verouderd" ? t("ssoPlugins.targetRow.update") : installed ? t("ssoPlugins.targetRow.rollOutAgain") : t("ssoPlugins.targetRow.rollOut")}
             </button>
           )}
           <button className="btn" onClick={() => check.mutate()} disabled={check.isPending}>
-            {check.isPending ? "Controleren…" : "Controleren"}
+            {check.isPending ? t("ssoPlugins.targetRow.checking") : t("ssoPlugins.targetRow.check")}
           </button>
-          {!extern && t.status !== "nieuw" && (
+          {!extern && target.status !== "nieuw" && (
             <button className="btn btn-ghost" onClick={() => onRollout("inspect")}>
-              Nakijken op het toestel…
+              {t("ssoPlugins.targetRow.inspectOnTheDevice")}
             </button>
           )}
           <button className="btn btn-ghost" onClick={onEdit}>
-            Instellingen
+            {t("ssoPlugins.targetRow.settings")}
           </button>
           <button className="btn btn-ghost" onClick={onLog}>
-            Logboek
+            {t("ssoPlugins.targetRow.log")}
           </button>
           {installed && !extern ? (
             <button className="btn btn-ghost" onClick={() => onRollout("uninstall")}>
-              Van toestel halen…
+              {t("ssoPlugins.targetRow.removeFromDevice")}
             </button>
           ) : (
             <button
               className="btn btn-ghost"
               onClick={() => {
-                if (window.confirm(`${t.name} uit de lijst halen? Op het toestel verandert niets.`)) remove.mutate();
+                if (window.confirm(t("ssoPlugins.targetRow.removeFromTheList", { name: target.name }))) remove.mutate();
               }}
             >
-              Uit de lijst
+              {t("ssoPlugins.targetRow.removeFromList")}
             </button>
           )}
         </div>
@@ -362,23 +380,24 @@ function TargetRow({
 
 /** Wat het toestel bij het laatste contact (Nakijken via SSH, een uitrol of het rapport van
  * deploy/sso-plugin-install.sh) zei over de bestanden van de plugin. */
-function DeviceChanges({ t }: { t: Pick<Target, "device_changes" | "device_checked_at"> }) {
-  if (!t.device_changes) return null;
-  if (t.device_changes.length === 0) {
-    return <div className="muted small">bestanden ongewijzigd ({formatDate(t.device_checked_at)})</div>;
+function DeviceChanges({ target }: { target: Pick<Target, "device_changes" | "device_checked_at"> }) {
+  const t = useT();
+  if (!target.device_changes) return null;
+  if (target.device_changes.length === 0) {
+    return <div className="muted small">{t("ssoPlugins.deviceChanges.filesUnchanged", { date: formatDate(target.device_checked_at) })}</div>;
   }
   return (
     <div className="small sso-device-changes">
-      <Badge tone="warn">gewijzigd op het toestel</Badge>
-      <ul aria-label="Gewijzigd op het toestel">
-        {t.device_changes.map((c) => (
+      <Badge tone="warn">{t("ssoPlugins.deviceChanges.changedOnTheDevice")}</Badge>
+      <ul aria-label={t("ssoPlugins.deviceChanges.changedOnTheDevice2")}>
+        {target.device_changes.map((c) => (
           <li key={c.path}>
             <code>{c.path}</code> {c.state}
           </li>
         ))}
       </ul>
       <span className="muted">
-        nagekeken {formatDate(t.device_checked_at)}; opnieuw uitrollen zet de bundel terug
+        {t("ssoPlugins.deviceChanges.inspectedRollingOutAgain", { date: formatDate(target.device_checked_at) })}
       </span>
     </div>
   );
@@ -386,8 +405,9 @@ function DeviceChanges({ t }: { t: Pick<Target, "device_changes" | "device_check
 
 /** Korte SHA-256 (12 tekens) met de volledige hash als tooltip, zoals git een commit toont. */
 function Sha({ value }: { value: string }) {
+  const t = useT();
   return (
-    <code className="mono" title={`sha256 ${value}`}>
+    <code className="mono" title={t("ssoPlugins.sha.sha256", { value })}>
       {value.slice(0, 12)}
     </code>
   );
@@ -410,6 +430,7 @@ function TargetForm({
   preset?: DetectedPlugin | null;
   onClose: () => void;
 }) {
+  const t = useT();
   const qc = useQueryClient();
   const [installed, setInstalled] = useState(preset !== null);
   // Standaard de eerste plugin die VaultX zelf uitrolt; een externe registreer je meestal via "Gevonden in Authentik".
@@ -480,21 +501,21 @@ function TargetForm({
     save.mutate();
   };
   return (
-    <Modal title={target ? `Instellingen: ${target.name}` : "Toestel toevoegen"} open onClose={onClose}>
+    <Modal title={target ? t("ssoPlugins.targetForm.settings", { name: target.name }) : t("ssoPlugins.targetForm.addDevice")} open onClose={onClose}>
       <form onSubmit={submit} className="sso-form">
         {!target && !extern && (
           <label className="row small">
             <input type="checkbox" checked={installed} onChange={(e) => setInstalled(e.target.checked)} />
-            De plugin staat al op dit toestel (enkel registreren en controleren, niets installeren)
+            {t("ssoPlugins.targetForm.thePluginIsAlready")}
           </label>
         )}
         {!target && (
           <label className="field">
-            Plugin
+            {t("ssoPlugins.targetForm.plugin")}
             <select value={f.plugin_key} onChange={(e) => choosePlugin(e.target.value)}>
               {plugins.map((p) => (
                 <option key={p.key} value={p.key}>
-                  {p.name}
+                  {registryText(t, p.key, "name", p.name)}
                 </option>
               ))}
             </select>
@@ -502,31 +523,31 @@ function TargetForm({
         )}
         {extern && plugin?.deploy_note && (
           <p className="callout callout-info small">
-            {plugin.deploy_note} Registreren installeert niets: VaultX controleert de lokale login en de integratie.
+            {t("ssoPlugins.targetForm.registeringInstallsNothingVaultx", { deploy_note: registryText(t, plugin.key, "deployNote", plugin.deploy_note) })}
           </p>
         )}
         <label className="field">
-          Naam
-          <input value={f.name} onChange={set("name")} placeholder={extern ? "Home Assistant" : "Firewall"} required />
+          {t("ssoPlugins.targetForm.name")}
+          <input value={f.name} onChange={set("name")} placeholder={extern ? t("ssoPlugins.targetForm.homeAssistant") : t("ssoPlugins.targetForm.firewall")} required />
         </label>
         {!extern && (
           <div className="row wrap">
             <label className="field">
-              Adres (SSH)
+              {t("ssoPlugins.targetForm.addressSsh")}
               <input value={f.host} onChange={set("host")} placeholder="192.168.1.1" required />
             </label>
             <label className="field">
-              Poort
+              {t("ssoPlugins.targetForm.port")}
               <input value={f.ssh_port} onChange={set("ssh_port")} inputMode="numeric" size={5} />
             </label>
             <label className="field">
-              Gebruiker
+              {t("ssoPlugins.targetForm.user")}
               <input value={f.ssh_user} onChange={set("ssh_user")} size={8} />
             </label>
           </div>
         )}
         <label className="field">
-          Webinterface
+          {t("ssoPlugins.targetForm.webInterface")}
           <input
             value={f.web_url}
             onChange={set("web_url")}
@@ -535,12 +556,12 @@ function TargetForm({
           />
           <small className="muted">
             {plugin?.domain_only
-              ? "Het domein (https://…), niet het IP-adres: de SSO-knop werkt enkel via het domein. Daar controleert VaultX de login."
-              : "Daar controleert VaultX de loginpagina en de SSO-knop."}
+              ? t("ssoPlugins.targetForm.theDomainHttpsNot")
+              : t("ssoPlugins.targetForm.vaultxChecksTheLogin")}
           </small>
         </label>
         <label className="field">
-          client_id (slug van de app in Authentik)
+          {t("ssoPlugins.targetForm.clientIdSlugOf")}
           <input
             value={f.client_id}
             onChange={set("client_id")}
@@ -549,38 +570,38 @@ function TargetForm({
           />
         </label>
         <label className="field">
-          {extern ? "Koppeling Authentik-gebruiker = gebruiker in de app (ter info)" : "Koppeling Authentik-gebruiker = lokale gebruiker"}
+          {extern ? t("ssoPlugins.targetForm.linkAuthentikUserUser") : t("ssoPlugins.targetForm.linkAuthentikUserLocal")}
           <input value={f.user_map} onChange={set("user_map")} placeholder={extern ? "jonas=jonas" : "jonas=root"} required={!extern} />
           <small className="muted">
             {extern
-              ? "De koppeling zelf staat in de app; hier enkel om te onthouden welk account je gebruikt."
-              : "Enkel deze gebruikers komen via Authentik binnen; er wordt nooit een gebruiker aangemaakt."}
+              ? t("ssoPlugins.targetForm.theLinkItselfLives")
+              : t("ssoPlugins.targetForm.onlyTheseUsersGet")}
           </small>
         </label>
         <label className="field">
-          Verplichte groep in Authentik
+          {t("ssoPlugins.targetForm.requiredGroupInAuthentik")}
           <input value={f.required_group} onChange={set("required_group")} />
         </label>
         {!extern && (
           <>
             <label className="field">
-              Issuer (leeg = Authentik uit Integraties)
+              {t("ssoPlugins.targetForm.issuerEmptyAuthentikFrom")}
               <input value={f.issuer} onChange={set("issuer")} placeholder="https://authentik.voorbeeld/application/o/opnsense-fw/" />
             </label>
             <label className="field">
-              Vaste adressen (optioneel)
+              {t("ssoPlugins.targetForm.fixedAddressesOptional")}
               <input value={f.resolve} onChange={set("resolve")} placeholder="authentik.voorbeeld:443:192.0.2.10" />
-              <small className="muted">Enkel als de DNS van het toestel Authentik verkeerd oplost: host:poort:ip.</small>
+              <small className="muted">{t("ssoPlugins.targetForm.onlyIfTheDevices")}</small>
             </label>
           </>
         )}
         {save.error && <ErrorBox error={save.error} />}
         <div className="row">
           <button className="btn btn-primary" disabled={save.isPending}>
-            {extern && !target ? "Registreren" : "Bewaren"}
+            {extern && !target ? t("ssoPlugins.targetForm.registerButton") : t("ssoPlugins.targetForm.save")}
           </button>
           <button type="button" className="btn btn-ghost" onClick={onClose}>
-            Annuleren
+            {t("common.cancel")}
           </button>
         </div>
       </form>
@@ -595,6 +616,7 @@ interface RolloutResult {
 }
 
 function RolloutDialog({ target, action, onClose }: { target: Target; action: SshAction; onClose: () => void }) {
+  const t = useT();
   const qc = useQueryClient();
   const [method, setMethod] = useState<"password" | "key">("password");
   const [password, setPassword] = useState("");
@@ -636,48 +658,47 @@ function RolloutDialog({ target, action, onClose }: { target: Target; action: Ss
   const a = target.authentik;
   const title =
     action === "install"
-      ? `Uitrollen naar ${target.name}`
+      ? t("ssoPlugins.rolloutDialog.rollOutTo", { name: target.name })
       : action === "inspect"
-        ? `Nakijken op ${target.name}`
-        : `Van ${target.name} halen`;
+        ? t("ssoPlugins.rolloutDialog.inspect", { name: target.name })
+        : t("ssoPlugins.rolloutDialog.removeFrom", { name: target.name });
   return (
     <Modal title={title} open onClose={onClose} wide>
       <div className="sso-rollout">
         {action === "inspect" && (
           <p className="small">
-            VaultX kopieert de bundel naar <code>/root/vaultx-sso/</code> en draait{" "}
-            <code>vaultx-install.sh status</code>: welke versie en bundel er staat en welke bestanden van de plugin niet
-            meer kloppen met de bundel. Er wordt niets geïnstalleerd.
+            {t("ssoPlugins.rolloutDialog.vaultxCopiesTheBundle")}{" "}<code>{t("ssoPlugins.rolloutDialog.rootVaultxSso")}</code>{" "}{t("ssoPlugins.rolloutDialog.andRuns")}{" "}
+            <code>{t("ssoPlugins.rolloutDialog.vaultxInstallShStatus")}</code>{t("ssoPlugins.rolloutDialog.whichVersionAndBundle")}
           </p>
         )}
         <section>
-          <h3>1. Host key</h3>
+          <h3>{t("ssoPlugins.rolloutDialog.1HostKey")}</h3>
           {fp ? (
             <p className="small">
-              Bevestigd: <code>{fp}</code>{" "}
+              {t("ssoPlugins.rolloutDialog.confirmed")}{" "}<code>{fp}</code>{" "}
               <button className="btn btn-ghost" onClick={() => scan.mutate()} disabled={scan.isPending}>
-                Opnieuw ophalen
+                {t("ssoPlugins.rolloutDialog.fetchAgain")}
               </button>
             </p>
           ) : (
             <p className="small">
-              Nog niet bevestigd.{" "}
+              {t("ssoPlugins.rolloutDialog.notConfirmedYet")}{" "}
               <button className="btn" onClick={() => scan.mutate()} disabled={scan.isPending}>
-                {scan.isPending ? "Ophalen…" : "Host key ophalen"}
+                {scan.isPending ? t("ssoPlugins.rolloutDialog.fetching") : t("ssoPlugins.rolloutDialog.fetchHostKey")}
               </button>
             </p>
           )}
           {scanned && (
             <div className="callout callout-info">
               <p className="small">
-                Vingerafdruk van {target.host}: <code>{scanned.fingerprint}</code>
-                {scanned.known ? " (dezelfde als bevestigd)" : ""}
+                {t("ssoPlugins.rolloutDialog.fingerprintOf", { host: target.host })}{" "}<code>{scanned.fingerprint}</code>
+                {scanned.known ? t("ssoPlugins.rolloutDialog.sameAsConfirmed") : ""}
               </p>
               <p className="small muted">
-                Vergelijk met de console van het toestel (<code>ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub</code>).
+                {t("ssoPlugins.rolloutDialog.compareWithTheDevices")}<code>{t("ssoPlugins.rolloutDialog.sshKeygenLfEtc")}</code>).
               </p>
               <button className="btn btn-primary" onClick={() => confirm.mutate(scanned.host_key)} disabled={confirm.isPending}>
-                Klopt, bevestigen
+                {t("ssoPlugins.rolloutDialog.correctConfirm")}
               </button>
             </div>
           )}
@@ -685,14 +706,13 @@ function RolloutDialog({ target, action, onClose }: { target: Target; action: Ss
         </section>
         {action === "install" && a && (
           <section>
-            <h3>2. Authentik</h3>
+            <h3>{t("ssoPlugins.rolloutDialog.2Authentik")}</h3>
             <p className="small">
-              Provider (OAuth2/OpenID): client type <strong>{a.client_type}</strong>, grant type{" "}
-              <strong>{a.grant_types.join(", ")}</strong>, redirect URI <code>{a.redirect_uri}</code>, scopes{" "}
-              {a.scopes.join(" ")}. Applicatie met slug <code>{a.slug}</code>
+              {t("ssoPlugins.rolloutDialog.providerOauth2OpenidClient")}{" "}<strong>{a.client_type}</strong>{t("ssoPlugins.rolloutDialog.grantType")}{" "}
+              <strong>{a.grant_types.join(", ")}</strong>{t("ssoPlugins.rolloutDialog.redirectUri")}{" "}<code>{a.redirect_uri}</code>{t("ssoPlugins.rolloutDialog.scopesApplicationWithSlug", { join: a.scopes.join(" ") })}{" "}<code>{a.slug}</code>
               {a.group ? (
                 <>
-                  , binding op groep <code>{a.group}</code>
+                  {t("ssoPlugins.rolloutDialog.bindingToGroup")}{" "}<code>{a.group}</code>
                 </>
               ) : null}
               .
@@ -705,20 +725,20 @@ function RolloutDialog({ target, action, onClose }: { target: Target; action: Ss
             run.mutate();
           }}
         >
-          <h3>{action === "install" ? "3." : "2."} SSH-login</h3>
-          <div className="row small" role="radiogroup" aria-label="SSH-login met">
+          <h3>{t("ssoPlugins.rolloutDialog.sshLogin", { value: action === "install" ? "3." : "2." })}</h3>
+          <div className="row small" role="radiogroup" aria-label={t("ssoPlugins.rolloutDialog.sshLoginWith")}>
             <label className="row">
               <input type="radio" name="ssh-method" checked={method === "password"} onChange={() => setMethod("password")} />
-              Wachtwoord
+              {t("ssoPlugins.rolloutDialog.password")}
             </label>
             <label className="row">
               <input type="radio" name="ssh-method" checked={method === "key"} onChange={() => setMethod("key")} />
-              Private key
+              {t("ssoPlugins.rolloutDialog.privateKey")}
             </label>
           </div>
           {method === "password" ? (
             <label className="field">
-              Wachtwoord van {target.ssh_user}@{target.host}
+              {t("ssoPlugins.rolloutDialog.passwordOf", { ssh_user: target.ssh_user, host: target.host })}
               <input
                 type="password"
                 autoComplete="off"
@@ -726,12 +746,12 @@ function RolloutDialog({ target, action, onClose }: { target: Target; action: Ss
                 onChange={(e) => setPassword(e.target.value)}
                 required
               />
-              <small className="muted">Enkel voor deze aanvraag; VaultX bewaart het nergens.</small>
+              <small className="muted">{t("ssoPlugins.rolloutDialog.onlyForThisRequest")}</small>
             </label>
           ) : (
             <>
               <label className="field">
-                Private key voor {target.ssh_user}@{target.host}
+                {t("ssoPlugins.rolloutDialog.privateKeyFor", { ssh_user: target.ssh_user, host: target.host })}
                 <textarea
                   className="mono"
                   rows={6}
@@ -743,11 +763,11 @@ function RolloutDialog({ target, action, onClose }: { target: Target; action: Ss
                   required
                 />
                 <small className="muted">
-                  Plak de sleutel (OpenSSH- of PEM-formaat). Enkel voor deze aanvraag; VaultX bewaart hem nergens.
+                  {t("ssoPlugins.rolloutDialog.pasteTheKeyOpenssh")}
                 </small>
               </label>
               <label className="field">
-                Passphrase (als de sleutel versleuteld is)
+                {t("ssoPlugins.rolloutDialog.passphraseIfTheKey")}
                 <input type="password" autoComplete="off" value={passphrase} onChange={(e) => setPassphrase(e.target.value)} />
               </label>
             </>
@@ -755,18 +775,18 @@ function RolloutDialog({ target, action, onClose }: { target: Target; action: Ss
           {action === "install" && (
             <label className="row small">
               <input type="checkbox" checked={breakglass} onChange={(e) => setBreakglass(e.target.checked)} />
-              Ik kom met een lokaal (break-glass) account op dit toestel binnen. Het gewone loginformulier blijft staan.
+              {t("ssoPlugins.rolloutDialog.iCanGetInto")}
             </label>
           )}
           <div className="row">
             <button className="btn btn-primary" disabled={!fp || !(method === "password" ? password : privateKey.trim()) || run.isPending}>
               {run.isPending
-                ? "Bezig…"
+                ? t("common.busy")
                 : action === "install"
-                  ? "Uitrollen"
+                  ? t("ssoPlugins.rolloutDialog.rollOut")
                   : action === "inspect"
-                    ? "Nakijken"
-                    : "Van toestel halen"}
+                    ? t("ssoPlugins.rolloutDialog.inspect2")
+                    : t("ssoPlugins.rolloutDialog.removeFromDevice")}
             </button>
           </div>
         </form>
@@ -775,20 +795,20 @@ function RolloutDialog({ target, action, onClose }: { target: Target; action: Ss
           <section>
             <p>
               {run.data.ok ? (
-                <Badge tone="good">gelukt</Badge>
+                <Badge tone="good">{t("ssoPlugins.rolloutDialog.succeeded")}</Badge>
               ) : (
-                <Badge tone="bad">niet gelukt</Badge>
+                <Badge tone="bad">{t("ssoPlugins.rolloutDialog.failed")}</Badge>
               )}{" "}
               {run.data.error ?? run.data.target.last_error ?? ""}
             </p>
             {action === "inspect" && run.data.ok && (
-              <DeviceChanges t={run.data.target} />
+              <DeviceChanges target={run.data.target} />
             )}
             {action === "inspect" && run.data.ok && !run.data.target.device_changes && (
               <p className="muted small">
                 {run.data.target.installed_version
-                  ? "Niet na te kijken: de plugin staat er van vóór deze VaultX. Rol hem eenmaal opnieuw uit."
-                  : "De plugin staat niet op het toestel."}
+                  ? t("ssoPlugins.rolloutDialog.cannotBeInspectedThe")
+                  : t("ssoPlugins.rolloutDialog.thePluginIsNot")}
               </p>
             )}
             <pre className="sso-log" tabIndex={0}>{run.data.target.last_log}</pre>

@@ -1,0 +1,306 @@
+{
+  "accessText": {
+    "allAuthentikUsers": "all Authentik users"
+  },
+  "planView": {
+    "whatVaultxDoes": "What VaultX does"
+  },
+  "setupDialog": {
+    "setUpAutomaticLogin": "Set up automatic login",
+    "theAppSignsIn": "The app signs in by itself through Authentik (OpenID Connect). Anyone already signed in to Authentik gets in right away, without a second login and without a password for the app. VaultX sets up Authentik; you then fill in the issuer, client ID and secret in the app yourself.",
+    "urlOfTheApp": "URL of the app",
+    "redirectUrisOfThe": "Redirect URIs of the app (one per line)",
+    "foundInTheApps": "Found in the app's documentation, under OpenID Connect or OAuth. Authentik only accepts exactly these URIs.",
+    "whoMaySignIn": "Who may sign in to the app through Authentik?",
+    "viewPreview": "View preview",
+    "workingOneMoment": "Working, one moment…",
+    "setUp": "Set up"
+  },
+  "configDialog": {
+    "settingsForTheApp": "Settings for the app",
+    "containsTheClientSecret": "Contains the client secret. Viewing it is recorded in the audit log; don't put the secret in Git.",
+    "fillThisInUnder": "Fill this in under the OpenID Connect or OAuth settings of the app. Usually the discovery URL (or issuer), client ID and secret are enough. Then sign in to the app to test.",
+    "config": "Config",
+    "unlockYourVaultFirst": "Unlock your vault first.",
+    "ldapBindAccountAuthentik": "LDAP bind account (Authentik)",
+    "ldapSettingsForApps": "LDAP settings for apps",
+    "containsTheBindPassword": "Contains the bind password. Viewing it is recorded in the audit log.",
+    "settings": "Settings",
+    "savedInYourVault": "Saved in your vault",
+    "saveInMyVault": "Save in my vault",
+    "vaultLocked": "Vault locked"
+  },
+  "removeDialog": {
+    "removeAutomaticLogin": "Remove automatic login",
+    "vaultxDeletesInAuthentik": "VaultX deletes in Authentik the application",
+    "andProviderThenAlso": "and provider '{provider_name}'. Then also switch off the login in the app itself: the app can no longer sign in through Authentik.",
+    "remove": "Remove"
+  },
+  "autoLoginCard": {
+    "theAuthentikApiIs": "The Authentik API is not set up. Set the URL and the token under",
+    "integrationsAuthentikApi": "Integrations > Authentik API",
+    "notSetUpYet": "Not set up yet. Let {name} sign in through Authentik itself: anyone already signed in to Authentik gets in right away. The app must support OpenID Connect.",
+    "setUpAutomaticLogin": "Set up automatic login",
+    "cleaningUpInAuthentik": "Cleaning up in Authentik failed: {cleanup_error}. Try again or delete it by hand.",
+    "app": "App",
+    "redirectUri": "Redirect URI",
+    "authentik": "Authentik",
+    "providerApplication": "provider '{provider_name}', application",
+    "client": "client {client_id}",
+    "allowedToSignIn": "Allowed to sign in",
+    "theAppItselfDoesnt": "The app itself doesn't configure VaultX: fill in the settings in the app (Show settings) and then sign in to test.",
+    "anAdministratorFillsIn": "An administrator fills in the settings in the app. Then you sign in through Authentik.",
+    "showSettings": "Show settings",
+    "remove": "Remove",
+    "automaticLogin": "Automatic login"
+  },
+  "checks": {
+    "dryRunWhatVaultx": "Dry run: what VaultX does in Authentik"
+  },
+  "setupForm": {
+    "forAppsWithoutOidc": "For apps without OIDC (OPNsense, TrueNAS). They bind to the Authentik LDAP outpost, so your LDAP account is your Authentik account. VaultX creates an LDAP provider, an application, a bind account with search rights only, and the outpost.",
+    "baseDn": "Base DN",
+    "addressOfTheOutpost": "Address of the outpost (for the apps and the test button)",
+    "youCanFillThis": "You can fill this in later, once the outpost runs.",
+    "deploy": "Deploy",
+    "yourselfDockerComposeSnippet": "Yourself (docker compose snippet with token)",
+    "byAuthentikThrough": "By Authentik through {name}",
+    "verifyTheTlsCertificate": "Verify the TLS certificate (ldaps)",
+    "whoMayBindOver": "Who may bind over LDAP?",
+    "dryRun": "Dry run",
+    "again": "Again",
+    "workingOneMoment": "Working, one moment…",
+    "setUpLdapOutpost": "Set up LDAP outpost"
+  },
+  "deploymentDialog": {
+    "deployLdapOutpost": "Deploy LDAP outpost",
+    "status": "Status",
+    "notConnectedYet": "not connected yet",
+    "containsTheOutpostsToken": "Contains the outpost's token. Viewing it is recorded in the audit log.",
+    "startThisOnA": "Start this on a host on the LAN (e.g. next to Authentik). Then fill in the address (ldaps://host:636) and test the bind.",
+    "authentikDeploysTheOutpost": "Authentik deploys the outpost itself through the chosen service connection."
+  },
+  "testBox": {
+    "alsoTestAUser": "Also test a user (optional)",
+    "yourAuthentikUsername": "your Authentik username",
+    "passwordOfThatUser": "Password of that user",
+    "withTotpPassword123456": "With TOTP: password;123456. Not stored.",
+    "testBind": "Test bind",
+    "users": "Users: {join}",
+    "groups": "Groups: {join}"
+  },
+  "addressForm": {
+    "addressOfTheOutpost": "Address of the outpost",
+    "verifyTls": "Verify TLS",
+    "saveAddress": "Save address"
+  },
+  "mfaBox": {
+    "codeAfterThePassword": "code after the password",
+    "duoPush": "Duo push",
+    "secondFactorForLdap": "Second factor for LDAP login",
+    "vaultxFlow": "VaultX flow",
+    "withACodePassword": "With a code: password, semicolon and the 6 digits from your app (",
+    "withDuoOnlyThe": "). With Duo: only the password, then approve the push.",
+    "dryRunWhatVaultx": "Dry run: what VaultX does in Authentik",
+    "restoreThePreviousFlow": "Restore the previous flow",
+    "cleanUpTheVaultx": "Clean up the VaultX flow",
+    "yesMakeMfaRequired": "Yes, make MFA required",
+    "makeMfaRequired": "Make MFA required…"
+  },
+  "ldapOutpostCard": {
+    "theAuthentikApiIs": "The Authentik API is not set up. Set the URL and the token under",
+    "integrationsAuthentikApi": "Integrations > Authentik API",
+    "authentik": "Authentik: {error}",
+    "cleaningUpInAuthentik": "Cleaning up in Authentik failed: {cleanup_error}",
+    "authentik2": "Authentik",
+    "providerOutpost": "provider '{provider_name}', outpost '{outpost_name}'",
+    "bind": "bind: {join}",
+    "bindDn": "Bind DN",
+    "baseDn": "Base DN",
+    "address": "Address",
+    "lastTest": "Last test",
+    "notTestedYet": "not tested yet",
+    "monitoring": "Monitoring",
+    "vaultxBindsEvery10": "VaultX binds every 10 minutes by itself; no check done yet.",
+    "startsOnceTheAddress": "Starts once the address is filled in.",
+    "doesntAnswer": "doesn't answer",
+    "since": "since {date} · ",
+    "last": "last {date}{value}",
+    "deploymentAndStatus": "Deployment and status",
+    "showLdapSettings": "Show LDAP settings",
+    "remove": "Remove",
+    "authentikLdapOutpost": "Authentik LDAP outpost{value}",
+    "removeLdapOutpost": "Remove LDAP outpost",
+    "vaultxDeletesInAuthentik": "VaultX deletes in Authentik the outpost, the LDAP provider, the application and the bind account. Apps that bind over LDAP can then no longer sign in: put them back on their break-glass account first."
+  },
+  "breakglassBadge": {
+    "missing": "missing",
+    "vaultItemGone": "vault item gone",
+    "notTested": "not tested",
+    "testedOn": "Tested on {date}",
+    "tested": "tested"
+  },
+  "breakglassStep": {
+    "unlockYourVaultFirst": "Unlock your vault first.",
+    "breakGlass": "Break-glass: {name}",
+    "localEmergencyAccountFor": "Local emergency account for {name}, created by the VaultX SSO migration on ",
+    "onlyUseItWhen": "{toLocaleString}. Only use it when signing in through Authentik doesn't work.",
+    "1BreakGlassAccount": "1. Break-glass account",
+    "account": "Account",
+    "password": "Password",
+    "inYourVault": "In your vault:",
+    "tested": "Tested",
+    "notYet": "not yet",
+    "theVaultItemOf": "The vault item of the previous break-glass account is no longer in the vault.",
+    "aLocalAccountIn": "A local account in {name} itself, for when Authentik doesn't work. VaultX creates a strong password and stores it encrypted in your vault; the server never sees it.",
+    "usernameInTheApp": "Username in the app",
+    "yourVaultIsLocked": "Your vault is locked in this tab.",
+    "unlockItOnMy": "Unlock it on My vault",
+    "andComeBackAfterwards": "and come back afterwards.",
+    "createAPasswordAnd": "Create a password and save it in the vault",
+    "setThisPasswordIn": "Set this password in {name} now for",
+    "youllFindItIn": ". You'll find it in your vault later.",
+    "imSignedInTo": "I'm signed in to {name} with this account",
+    "newBreakGlassAccount": "New break-glass account"
+  },
+  "targetStep": {
+    "targetMethod": "Target method",
+    "recommended": "Recommended: {value}"
+  },
+  "migrateStep": {
+    "2Convert": "2. Convert",
+    "authentikIsAlreadyIn": "Authentik is already in front of the proxy host (forward-auth). That only protects access; the app itself still signs in locally. Convert it to {value} so it signs in through Authentik itself.",
+    "converted": "Converted",
+    "to": " to {value}",
+    "on": " on {date}",
+    "showSettings": "Show settings",
+    "thisAppDeliberatelyStays": "This app deliberately stays local.",
+    "redirectUrisOfThe": "Redirect URIs of the app (one per line)",
+    "authentikOnlyAcceptsExactly": "Authentik only accepts exactly these URIs.",
+    "vaultxPutsAuthentikIn": "VaultX puts Authentik in front of",
+    "theProxyHost": "the proxy host",
+    "inNpmWithA": "in NPM, with a check and an automatic rollback if the host doesn't work afterwards.",
+    "ldapGoesThroughThe": "LDAP goes through the LDAP outpost of this organization (at the top of the page). VaultX checks that it is set up and tested; then you configure the app with the steps below and VaultX marks it as converted.",
+    "whoMaySignIn": "Who may sign in through Authentik?",
+    "dryRunWhatVaultx": "Dry run: what VaultX does",
+    "dryRun": "Dry run",
+    "again": "Again",
+    "workingOneMoment": "Working, one moment…",
+    "convert": "Convert"
+  },
+  "statusStep": {
+    "3SwitchOffLocal": "3. Switch off local login",
+    "markLocalLoginAs": "Mark local login as switched off",
+    "localLoginIsOn": "Local login is on again",
+    "ssoAlreadyWorksSet": "SSO already works (set up outside VaultX)",
+    "rollBackSso": "Roll back SSO…",
+    "rollingBackFirstShows": "Rolling back first shows what VaultX removes (the provider in Authentik or the forward-auth in NPM) and then sets the status to local. The break-glass account stays.",
+    "rollBackToLocal": "Roll back to local ({value})",
+    "workingOneMoment": "Working, one moment…",
+    "rollBack": "Roll back"
+  },
+  "detailDialog": {
+    "ssoMigration": "SSO migration: {name}",
+    "now": "Now",
+    "status": "Status",
+    "url": "URL",
+    "doubleLogin": "Double login.",
+    "signsInThroughAuthentik": "{name} signs in through Authentik itself, but {join} also still has forward-auth in NPM. You then sign in twice. Remove the forward-auth: for a host VaultX protected, with",
+    "removeProtection": "Remove protection",
+    "onTheNpmPage": "on the NPM page, otherwise in",
+    "manageNpm": "Manage NPM",
+    "theHost": "> the host >",
+    "vaultxAsksForConfirmation": "(VaultX asks for confirmation and shows a preview first). The app's own login keeps going through Authentik.",
+    "inItself": "In {name} itself"
+  },
+  "ssoMigrationPage": {
+    "ssoMigration": "SSO migration",
+    "perAppFromLocal": "Per app from local accounts to Authentik, with a break-glass account in your vault. OPNsense goes last.",
+    "apps": "Apps",
+    "theAuthentikApiIs": "The Authentik API is not set up. Set the URL and the token under",
+    "integrationsAuthentikApi": "Integrations > Authentik API",
+    "youCanAlreadyPrepare": ". You can already prepare break-glass accounts; converting needs the token.",
+    "allOrganizations": "All organizations",
+    "noAppsInThe": "No apps in the catalog yet. Connect NPM below or add an app in the catalog.",
+    "noAppsInOrganizations": "No apps in organizations you manage.",
+    "app": "App",
+    "now": "Now",
+    "target": "Target",
+    "breakGlass": "Break-glass",
+    "status": "Status",
+    "actions": "Actions",
+    "alwaysConvertLast": "Always convert last",
+    "last": "last",
+    "alsoForwardAuthOn": "Also forward-auth on {join}: signing in twice",
+    "doubleLogin": "double login",
+    "since": " since {date}",
+    "stale": "stale",
+    "nodesOfTheSame": "Nodes of the same Proxmox cluster: one realm and one break-glass account for all of them",
+    "clusterNodes": "cluster · {length} nodes",
+    "also": "Also: {join}",
+    "recommended": "recommended: {value}",
+    "readyToConvert": "Ready to convert",
+    "ready": "ready",
+    "open": "Open",
+    "showStaleAppsThey": "Show stale apps ({staleCount}): they are no longer in NPM and don't count."
+  },
+  "methods": {
+    "oidc": "OIDC",
+    "ldap": "LDAP",
+    "forward_auth": "forward-auth",
+    "keep_local": "keep local"
+  },
+  "statuses": {
+    "local": "local",
+    "sso_active": "SSO active",
+    "local_disabled": "local switched off"
+  },
+  "current": {
+    "local": "local",
+    "oidc": "OIDC",
+    "ldap": "LDAP",
+    "forward_auth": "forward-auth"
+  },
+  "ssoInventory": {
+    "title": "SSO inventory",
+    "hide": "Hide",
+    "showAll": "Show all apps",
+    "downloadCsv": "Download CSV",
+    "fileName": "sso-inventory",
+    "intro": "For every app in the catalog: OIDC where the app supports it, otherwise the LDAP outpost, otherwise forward-auth through NPM (also for apps without their own login). Apps that support SAML are listed too; VaultX does not create SAML providers itself.",
+    "unknown": "VaultX does not recognise {unknown} app(s): they get forward-auth. Set a label # vaultx.type = <app> in NPM or choose a target yourself.",
+    "todo": "{todo} to do",
+    "unknownKind": "unknown",
+    "ownLoginOnly": "own login only",
+    "chosen": "(chosen by you)",
+    "targets": {
+      "oidc": {
+        "label": "OIDC",
+        "hint": "The app signs in through Authentik itself"
+      },
+      "ldap": {
+        "label": "LDAP outpost",
+        "hint": "The app binds to the Authentik LDAP outpost"
+      },
+      "forward_auth": {
+        "label": "forward-auth",
+        "hint": "Authentik in front of the proxy host in NPM"
+      },
+      "keep_local": {
+        "label": "keep local",
+        "hint": "Deliberately not converted"
+      }
+    },
+    "csv": {
+      "app": "App",
+      "url": "URL",
+      "kind": "Recognised as",
+      "capabilities": "Supports",
+      "current": "Now",
+      "recommended": "Recommended",
+      "target": "Target",
+      "status": "Status",
+      "reason": "Reason"
+    }
+  }
+}

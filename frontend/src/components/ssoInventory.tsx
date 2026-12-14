@@ -3,27 +3,34 @@
 
 import { useState } from "react";
 import type { SsoMethod, SsoMigration } from "../api/types";
+import { t as translate } from "../i18n/core";
+import { useT } from "../i18n";
 import { Badge, Card } from "./ui";
 
-const TARGETS: { method: SsoMethod; label: string; hint: string }[] = [
-  { method: "oidc", label: "OIDC", hint: "De app meldt zelf aan via Authentik" },
-  { method: "ldap", label: "LDAP-outpost", hint: "De app bindt op de LDAP-outpost van Authentik" },
-  { method: "forward_auth", label: "forward-auth", hint: "Authentik voor de proxy host in NPM" },
-  { method: "keep_local", label: "lokaal laten", hint: "Bewust niet omzetten" },
-];
+const TARGETS: SsoMethod[] = ["oidc", "ldap", "forward_auth", "keep_local"];
+
+/** Hoe de app nu binnenkomt (lokaal, OIDC, ...), in de taal van de gebruiker; de server geeft
+ * het Nederlands mee als current_label. */
+export function currentLabel(r: Pick<SsoMigration, "current_method" | "current_label">): string {
+  const key = `ssoMigration.current.${r.current_method}`;
+  const text = translate(key);
+  return text === key ? r.current_label : text;
+}
 
 function csvCell(v: string) {
   return /[",;\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
 }
 
 export function inventoryCsv(items: SsoMigration[]): string {
-  const head = ["App", "URL", "Herkend als", "Kent", "Nu", "Aanbevolen", "Doel", "Status", "Reden"];
+  const head = ["app", "url", "kind", "capabilities", "current", "recommended", "target", "status", "reason"].map((c) =>
+    translate(`ssoMigration.ssoInventory.csv.${c}`),
+  );
   const rows = items.map((r) => [
     r.name,
     r.url ?? "",
     r.kind_label ?? r.kind ?? "",
     r.capabilities.join(" "),
-    r.current_label,
+    currentLabel(r),
     r.recommended_method,
     r.target_method,
     r.status,
@@ -33,48 +40,52 @@ export function inventoryCsv(items: SsoMigration[]): string {
 }
 
 export function SsoInventory({ items }: { items: SsoMigration[] }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   if (!items.length) return null;
   const count = (m: SsoMethod) => items.filter((r) => r.target_method === m).length;
   const todo = (m: SsoMethod) => items.filter((r) => r.target_method === m && r.status === "local").length;
   const unknown = items.filter((r) => !r.kind_label).length;
+  const label = (m: string) => {
+    const key = `ssoMigration.ssoInventory.targets.${m}.label`;
+    const text = t(key);
+    return text === key ? m : text;
+  };
 
   const download = () => {
     const blob = new Blob([inventoryCsv(items)], { type: "text/csv;charset=utf-8" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `sso-inventaris-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `${t("ssoMigration.ssoInventory.fileName")}-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(a.href);
   };
 
   return (
     <Card
-      title="SSO-inventaris"
+      title={t("ssoMigration.ssoInventory.title")}
       actions={
         <>
           <button className="btn btn-ghost" onClick={() => setOpen(!open)}>
-            {open ? "Verbergen" : "Alle apps tonen"}
+            {open ? t("ssoMigration.ssoInventory.hide") : t("ssoMigration.ssoInventory.showAll")}
           </button>
           <button className="btn" onClick={download}>
-            CSV downloaden
+            {t("ssoMigration.ssoInventory.downloadCsv")}
           </button>
         </>
       }
     >
       <p className="muted small" style={{ marginTop: 0 }}>
-        Voor elke app in de catalogus: OIDC waar de app het kent, anders de LDAP-outpost, anders forward-auth via NPM
-        (ook voor apps zonder eigen login). Apps die SAML kennen, staan erbij; VaultX maakt zelf geen SAML-providers.
-        {unknown > 0 &&
-          ` ${unknown} app(s) herkent VaultX niet: die krijgen forward-auth. Zet een label # vaultx.type = <app> in NPM of kies zelf een doel.`}
+        {t("ssoMigration.ssoInventory.intro")}
+        {unknown > 0 && ` ${t("ssoMigration.ssoInventory.unknown", { unknown })}`}
       </p>
       <div className="stats">
-        {TARGETS.map((t) => (
-          <div key={t.method} className="stat" title={t.hint}>
-            <div className="stat-value">{count(t.method)}</div>
+        {TARGETS.map((m) => (
+          <div key={m} className="stat" title={t(`ssoMigration.ssoInventory.targets.${m}.hint`)}>
+            <div className="stat-value">{count(m)}</div>
             <div className="stat-label">
-              {t.label}
-              {todo(t.method) > 0 && t.method !== "keep_local" ? ` · ${todo(t.method)} te doen` : ""}
+              {label(m)}
+              {todo(m) > 0 && m !== "keep_local" ? ` · ${t("ssoMigration.ssoInventory.todo", { todo: todo(m) })}` : ""}
             </div>
           </div>
         ))}
@@ -84,11 +95,11 @@ export function SsoInventory({ items }: { items: SsoMigration[] }) {
           <table>
             <thead>
               <tr>
-                <th>App</th>
-                <th>Herkend als</th>
-                <th>Kent</th>
-                <th>Nu</th>
-                <th>Doel</th>
+                <th>{t("ssoMigration.ssoInventory.csv.app")}</th>
+                <th>{t("ssoMigration.ssoInventory.csv.kind")}</th>
+                <th>{t("ssoMigration.ssoInventory.csv.capabilities")}</th>
+                <th>{t("ssoMigration.ssoInventory.csv.current")}</th>
+                <th>{t("ssoMigration.ssoInventory.csv.target")}</th>
               </tr>
             </thead>
             <tbody>
@@ -98,18 +109,18 @@ export function SsoInventory({ items }: { items: SsoMigration[] }) {
                     <strong>{r.name}</strong>
                     {r.url && <div className="mono small muted">{r.url}</div>}
                   </td>
-                  <td>{r.kind_label ?? <span className="muted">onbekend</span>}</td>
+                  <td>{r.kind_label ?? <span className="muted">{t("ssoMigration.ssoInventory.unknownKind")}</span>}</td>
                   <td>
                     {r.capabilities.length ? (
                       r.capabilities.map((c) => <Badge key={c}>{c}</Badge>)
                     ) : (
-                      <span className="muted">enkel eigen login</span>
+                      <span className="muted">{t("ssoMigration.ssoInventory.ownLoginOnly")}</span>
                     )}
                   </td>
-                  <td>{r.current_label}</td>
+                  <td>{currentLabel(r)}</td>
                   <td title={r.recommended_reason}>
-                    {TARGETS.find((t) => t.method === r.target_method)?.label ?? r.target_method}
-                    {r.target_overridden && <span className="muted small"> (zelf gekozen)</span>}
+                    {label(r.target_method)}
+                    {r.target_overridden && <span className="muted small"> {t("ssoMigration.ssoInventory.chosen")}</span>}
                   </td>
                 </tr>
               ))}
