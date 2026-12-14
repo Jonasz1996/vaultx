@@ -6,6 +6,7 @@ import { type ChangeEvent, type ReactNode, useEffect, useState } from "react";
 import { api } from "../api/client";
 import { useMe } from "../api/hooks";
 import type { BrowserExtensionsOut, InvullerPackages, VaultStatus } from "../api/types";
+import { Checksums } from "../components/downloads";
 import { Badge, Card, Empty, ErrorBox, Loading, PageHeader } from "../components/ui";
 import { formatDate } from "../format";
 import { type BrowserInfo, detectBrowser, installState, invullerDevices } from "./browserExtensionsModel";
@@ -67,6 +68,7 @@ function ChromiumSteps({ pkg, browser }: { pkg: InvullerPackages; browser?: Brow
           Download voor Chrome, Edge en Chromium ({pkg.version})
         </a>
       </p>
+      <Checksums entries={[{ file: pkg.files.chromium, sha256: pkg.sha256.chromium }]} />
       <ol className="steps small">
         <li>
           Pak de zip uit naar een vaste plaats, bv. <Code>Documenten/vaultx-invuller</Code>. Laat die map staan: de
@@ -99,6 +101,7 @@ function FirefoxSteps({ pkg, signed }: { pkg: InvullerPackages; signed: BrowserE
               Installeren in Firefox, LibreWolf of Zen ({signed.version}, ondertekend door Mozilla)
             </a>
           </p>
+          <Checksums entries={[{ file: `vaultx-invuller-${signed.version}-firefox.xpi`, sha256: signed.sha256 }]} />
           <p className="small muted">
             Eén klik: Firefox vraagt eerst of deze site extensies mag installeren (Toestaan) en toont dan wat de
             extensie mag. Bijwerken gaat op dezelfde manier.
@@ -119,6 +122,7 @@ function FirefoxSteps({ pkg, signed }: { pkg: InvullerPackages; signed: BrowserE
               Download voor Firefox ({pkg.version}, niet ondertekend)
             </a>
           </p>
+          <Checksums entries={[{ file: pkg.files.firefox, sha256: pkg.sha256.firefox }]} />
           <ul className="steps small">
             <li>
               <strong>Even testen</strong> (elke Firefox, ook Zen): open{" "}

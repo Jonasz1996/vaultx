@@ -45,7 +45,7 @@ Client-apps 14/12 (Jonas, testronde 14/12): enkel fixen, lokaal testen, mergen z
      (Firefox, ondertekend), en een melding in de extensie als er een nieuwere versie is.
 294. [ ] **Firefox-ondertekening (AMO unlisted) klaarzetten**: een workflow die Jonas draait zodra het AMO-account en de
      sleutels er zijn.
-295. [ ] **sha256 bij elke losse download** (vaultx-notes, vaultx-ssh-agent, Obsidian-plugin, extensie) in de webinterface,
+295. [x] **sha256 bij elke losse download** (#438) (vaultx-notes, vaultx-ssh-agent, Obsidian-plugin, extensie) in de webinterface,
      en `--version` en een updatecheck in de CLI's.
 296. [x] **vaultx-ssh-agent: sleutels met een wachtzin** (#437) vragen de wachtzin in plaats van stil overgeslagen te worden;
      PuTTY-sleutels (.ppk) omzetten of een duidelijke fout.

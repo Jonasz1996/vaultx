@@ -29,6 +29,7 @@ import {
   saveConfig,
 } from "./nodefs";
 import { ask, cleanServer, deviceType, nodeHttp, readMasterPassword, say, warnPlainHttp } from "./nodecli";
+import { latestRelease, updateNotice, versionReport } from "./updatecheck";
 
 export { cleanServer };
 
@@ -51,11 +52,12 @@ Opties:
   --passwordfile <pad>    master password uit dit bestand
   --max-mb <n>            grootste bijlage in MB, standaard 25
   -h, --help              deze uitleg
-  -v, --version           versie
+  -v, --version           versie (met --server ook of je VaultX een nieuwere heeft)
 
 Wat er gebeurt: .md en .canvas worden VaultX-notities (titel = bestandsnaam, map = pad), andere
 bestanden bijlagen. Een conflict wordt een kopie "<naam> (conflict <datum>).md"; verwijderen gaat
-naar .trash/ in de map. De map zelf is niet versleuteld: gebruik schijfversleuteling.
+naar .trash/ in de map. De map zelf is niet versleuteld: gebruik schijfversleuteling. Heeft je
+VaultX een nieuwere vaultx-notes, dan zegt het dat na het synchroniseren (met de sha256).
 Uitleg: docs/obsidian.md in de repo van VaultX.`;
 
 export interface CliOptions {
@@ -196,6 +198,21 @@ async function syncFolder(folder: string, cfg: FolderConfig, o: CliOptions, rele
     pluginDir: ".obsidian/plugins/vaultx-sync",
   };
 
+  // Client-apps 14/12, punt 3: een nieuwere vaultx-notes op deze server melden (nooit een fout).
+  const DAY = 86_400_000;
+  let checkedAt = 0;
+  let told = "";
+  const checkUpdate = async (pending = latestRelease(http, cfg.server, "vaultx-notes")) => {
+    checkedAt = Date.now();
+    const latest = await pending;
+    const notice = updateNotice("vaultx-notes", VERSION, cfg.server, latest);
+    if (notice && latest && latest.version !== told) {
+      told = latest.version;
+      say(notice);
+    }
+  };
+  const firstCheck = latestRelease(http, cfg.server, "vaultx-notes");
+
   const once = async () => {
     const fs = new NodeFs(folder, cfg.syncConfig);
     const paths = (await fs.list()).filter((p) => syncable(p, opt));
@@ -213,6 +230,7 @@ async function syncFolder(folder: string, cfg: FolderConfig, o: CliOptions, rele
 
   if (!o.watch) {
     await once();
+    await checkUpdate(firstCheck);
     return false;
   }
 
@@ -228,6 +246,7 @@ async function syncFolder(folder: string, cfg: FolderConfig, o: CliOptions, rele
     running = true;
     try {
       await once();
+      if (Date.now() - checkedAt >= DAY) await checkUpdate();
     } catch (err) {
       process.stderr.write(`VaultX: ${err instanceof Error ? err.message : String(err)}\n`);
       if ((err as { status?: number }).status === 401) {
@@ -253,6 +272,7 @@ async function syncFolder(folder: string, cfg: FolderConfig, o: CliOptions, rele
   process.on("SIGINT", () => void stop());
   process.on("SIGTERM", () => void stop());
   await once(); // een fout in de eerste ronde stopt meteen (fout wachtwoord, server, ...)
+  await checkUpdate(firstCheck);
   setInterval(() => void round(), o.interval * 60_000);
   try {
     watch(folder, { recursive: true }, (_event, name) => {
@@ -291,7 +311,15 @@ export async function main(argv: string[]): Promise<number> {
     return 0;
   }
   if (o.command === "version") {
-    say(VERSION);
+    let server: string | null = null;
+    try {
+      server = o.server ? cleanServer(o.server) : null;
+    } catch (err) {
+      process.stderr.write(`${err instanceof Error ? err.message : String(err)}\n`);
+      return 2;
+    }
+    const latest = server ? await latestRelease(http, server, "vaultx-notes") : null;
+    say(versionReport("vaultx-notes", VERSION, server, latest));
     return 0;
   }
   try {

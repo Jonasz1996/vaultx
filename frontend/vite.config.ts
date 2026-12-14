@@ -1,9 +1,10 @@
 import { existsSync } from "node:fs";
-import { copyFile, mkdir, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { dirname, relative, resolve } from "node:path";
 import { type Plugin, build, defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import { writeReleaseInfo } from "./scripts/release-info.mjs";
 import { securityTxt } from "./scripts/security-txt.mjs";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
@@ -86,6 +87,17 @@ function obsidianPlugin(): Plugin {
           },
         },
       });
+      // versie.json met de sha256 van elke download (client-apps 14/12, punt 3): de webinterface toont
+      // ze bij de knoppen, de commando's melden er een nieuwere versie mee.
+      const json = async (file: string) => JSON.parse(await readFile(resolve(src, file), "utf8")) as { version: string };
+      await writeReleaseInfo(out, "VaultX Sync", (await json("manifest.json")).version, [
+        "main.js",
+        "manifest.json",
+        "vaultx-notes.mjs",
+      ]);
+      await writeReleaseInfo(resolve(outDir, "ssh"), "vaultx-ssh-agent", (await json("ssh-agent.json")).version, [
+        "vaultx-ssh-agent.mjs",
+      ]);
     },
   };
 }

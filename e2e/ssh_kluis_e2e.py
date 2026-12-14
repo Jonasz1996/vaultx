@@ -489,6 +489,12 @@ def agent_steps(page, ctx, client: PyClient, ui: str, shots: Path | None) -> Non
     agent_file = work / "vaultx-ssh-agent.mjs"
     agent_file.write_bytes(r.body())
     assert agent_file.read_text().startswith("#!/usr/bin/env node")
+    # Client-apps 14/12, punt 3: versie en sha256 bij de download, gelijk aan versie.json.
+    agent_sha = hashlib.sha256(r.body()).hexdigest()
+    release = ctx.request.get(f"{ui}/ssh/versie.json").json()
+    assert release["files"]["vaultx-ssh-agent.mjs"]["sha256"] == agent_sha, release
+    expect(card).to_contain_text(agent_sha)
+    expect(card).to_contain_text(f"versie {release['version']}")
 
     step("Nog drie SSH-items via een Bitwarden-client: RSA, P-256 en een met wachtzin")
     sshd = os.environ.get("VAULTX_E2E_SSHD")
@@ -772,6 +778,29 @@ def agent_steps(page, ctx, client: PyClient, ui: str, shots: Path | None) -> Non
         f"{client.api}/api/ciphers/{putty_id}/delete", headers=client.headers
     )
     assert r7.status_code in (200, 204), r7.text
+
+    step("--version met de onthouden server: nieuwste versie, en een nieuwere melden")
+    same = subprocess.run(
+        [*node, "--version"], env=env, capture_output=True, text=True, timeout=60, check=True
+    )
+    assert same.stdout.splitlines() == [
+        release["version"],
+        f"Dit is de nieuwste versie op {ui}.",
+    ], same.stdout
+    # Zoals na een update van VaultX met een nieuwere agent: versie.json zegt 9.9.9.
+    versie = FRONTEND / "dist" / "ssh" / "versie.json"
+    original = versie.read_text()
+    try:
+        versie.write_text(json.dumps({**release, "version": "9.9.9"}))
+        newer = subprocess.run(
+            [*node, "--version"], env=env, capture_output=True, text=True, timeout=60, check=True
+        )
+    finally:
+        versie.write_text(original)
+    assert newer.stdout.splitlines()[1] == (
+        f"Nieuwe versie 9.9.9 van vaultx-ssh-agent (je hebt {release['version']}): download "
+        f"{ui}/ssh/vaultx-ssh-agent.mjs (sha256 {agent_sha}) en start opnieuw."
+    ), newer.stdout
 
     step("logout: configmap leeg")
     r6 = subprocess.run(

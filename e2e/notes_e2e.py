@@ -16,6 +16,7 @@ klare tekst van de notities staat.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -544,6 +545,9 @@ def main() -> None:
                 dialog.get_by_role("link", name="main.js", exact=True).click()
             assert dl.value.suggested_filename == "main.js"
             assert "module.exports" in Path(dl.value.path()).read_text()
+            # Client-apps 14/12, punt 3: de sha256 van elke download staat erbij en klopt.
+            main_sha = hashlib.sha256(Path(dl.value.path()).read_bytes()).hexdigest()
+            expect(dialog.get_by_role("list", name="SHA-256 van de downloads").first).to_contain_text(main_sha)
             manifest = page.request.get(f"{ui}/obsidian/vaultx-sync/manifest.json").json()
             assert manifest["id"] == "vaultx-sync", manifest
             # Zonder plugin: het commando vaultx-notes voor een gewone map (backlog 115).
@@ -554,6 +558,12 @@ def main() -> None:
             assert cli.read_text().startswith("#!/usr/bin/env node"), cli.read_text()[:80]
             version = subprocess.run(["node", str(cli), "--version"], capture_output=True, text=True, check=True)
             assert version.stdout.strip() == manifest["version"], version
+            expect(dialog).to_contain_text(hashlib.sha256(cli.read_bytes()).hexdigest())
+            # Met --server ook de update-check: deze VaultX heeft dezelfde versie.
+            checked = subprocess.run(
+                ["node", str(cli), "--version", "--server", ui], capture_output=True, text=True, check=True
+            )
+            assert checked.stdout.splitlines() == [manifest["version"], f"Dit is de nieuwste versie op {ui}."], checked
             a11y_check(page, "notities (Obsidian-dialoog)")
             shot(page, "06b-obsidian")
             page.keyboard.press("Escape")

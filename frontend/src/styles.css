@@ -1125,3 +1125,7 @@ th.pick, td.pick { width: 1%; padding-right: 0; }
 pre.log { max-height: 260px; overflow: auto; font-size: 12px; white-space: pre-wrap; }
 .coffee { margin-top: 14px; }
 .locale-select { margin: 6px 0; max-width: 100%; }
+.checksums ul { list-style: none; padding: 0; margin: 4px 0; }
+.checksums li { margin: 2px 0; }
+.checksums code { word-break: break-all; }
+.checksums p { margin: 4px 0; }

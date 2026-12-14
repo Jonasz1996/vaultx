@@ -2,11 +2,16 @@
 // wordt mee gebouwd met de webinterface (vite.config.ts) en staat op /ssh/vaultx-ssh-agent.mjs.
 
 import type { VaultStatus } from "../api/types";
+import { Checksums, releaseFiles, useRelease } from "../components/downloads";
 import { Card } from "../components/ui";
+import { useT } from "../i18n";
 
-const FILE = "/ssh/vaultx-ssh-agent.mjs";
+const DIR = "/ssh";
+const FILE = `${DIR}/vaultx-ssh-agent.mjs`;
 
 export function SshAgentCard({ s }: { s: VaultStatus }) {
+  const t = useT();
+  const release = useRelease(DIR);
   return (
     <Card title="SSH-agent">
       <p className="small">
@@ -19,7 +24,9 @@ export function SshAgentCard({ s }: { s: VaultStatus }) {
         <a className="btn" href={FILE} download="vaultx-ssh-agent.mjs">
           vaultx-ssh-agent.mjs
         </a>
+        {release.data && <span className="muted small">{t("common.download.version", { version: release.data.version })}</span>}
       </p>
+      <Checksums entries={releaseFiles(release.data, ["vaultx-ssh-agent.mjs"])} />
       <pre className="command small mono">
         node vaultx-ssh-agent.mjs start --server {s.server_url} --email {s.email}
       </pre>
@@ -39,8 +46,9 @@ export function SshAgentCard({ s }: { s: VaultStatus }) {
         </li>
       </ol>
       <p className="muted small">
-        Een sleutel met wachtzin slaat de agent over. Wijzigingen in je kluis komen vanzelf binnen. Stoppen met dit
-        toestel: <code>node vaultx-ssh-agent.mjs logout</code> en het toestel afmelden bij Apparaten.
+        Heeft een sleutel een wachtzin, dan vraagt de agent die bij het starten; PuTTY-sleutels (.ppk) zet hij zelf
+        om. Wijzigingen in je kluis komen vanzelf binnen, en een nieuwere versie van de agent meldt hij. Stoppen met
+        dit toestel: <code>node vaultx-ssh-agent.mjs logout</code> en het toestel afmelden bij Apparaten.
       </p>
     </Card>
   );
