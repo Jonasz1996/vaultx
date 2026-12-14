@@ -48,16 +48,27 @@ cd /opt/vaultx && sudo docker compose exec backend python -m app.cli create-user
 
 ## Vereisten
 
-| | Minimum | Aanbevolen |
+| | Zonder optionele onderdelen (minimum) | Met alles (aanbevolen) |
 |---|---|---|
+| Wat je ermee kan | De kluis voor de Bitwarden-apps en VaultX Invuller, de webkluis, lokaal aanmelden met een tweede stap; alle plugins uit | Alle plugins aan, met echte gegevens: Links (leesbare kopieën, bestanden, RSS), notities met bijlagen, Send met bestanden, automatisering van Authentik en NPM, de nachtelijke controle van de back-up |
 | CPU | 1 kern, 64-bit: amd64 (x86-64) of arm64 | 2 kernen |
 | Geheugen (RAM) | 1 GB; Windows met Docker Desktop: 4 GB | 2 GB; Windows: 8 GB |
-| Vrije schijfruimte | 2 GB | 10 GB (bijlagen en back-ups) |
+| Vrije schijfruimte | 2 GB | 10 GB, en meer naarmate bijlagen, bestanden in Links en back-ups groeien |
 | Software, Linux | Docker Engine met Docker Compose v2 (het script kan Docker installeren) | de huidige Docker Engine |
 | Software, Windows | Windows 10 of 11 (64-bit) met Docker Desktop (het script biedt het aan via winget) | Docker Desktop met de WSL 2-backend |
 
-Onder het minimum stopt het script, onder de aanbevolen waarden waarschuwt het. Toch installeren:
-zet `VAULTX_SKIP_CHECKS=1`, bijvoorbeeld
+VaultX heeft geen optionele containers: plugins draaien in de backend, dus "met alles" vraagt
+vooral meer schijfruimte, en wat meer geheugen en CPU voor de taken op de achtergrond.
+
+- **Eerste installatie uit de broncode** (als de images niet te downloaden zijn): VaultX bouwen
+  vraagt tijdelijk ongeveer 2 GB vrij geheugen en 6 GB vrije schijfruimte.
+- **Cluster** (ClusterForge, 3 nodes): per node ongeveer hetzelfde als op één machine, plus 150 tot
+  250 MB voor PostgreSQL met Patroni.
+
+Dit zijn schattingen; na de eerste publieke release komen er gemeten waarden.
+
+Onder de linkerkolom (het minimum) stopt het script, onder de rechterkolom (met alles) waarschuwt
+het. Toch installeren: zet `VAULTX_SKIP_CHECKS=1`, bijvoorbeeld
 `curl -fsSL https://docs.jbogaert.be/vaultx/install.sh | VAULTX_SKIP_CHECKS=1 bash`.
 
 ## Opties
@@ -84,7 +95,7 @@ In PowerShell: `$env:VAULTX_HTTP_PORT = "8081"; irm https://docs.jbogaert.be/vau
 Zijn de images niet te downloaden (vóór de eerste gepubliceerde release, of zonder toegang tot
 `ghcr.io`), dan bouwt het script ze op je machine uit de broncode op GitHub: de release-tag van
 `VAULTX_VERSION`, of de branch `main` voor `latest`. Dat duurt enkele minuten en vraagt ongeveer
-2 GB geheugen, 6 GB vrije schijfruimte en Docker Buildx (zit in Docker Desktop en in de pakketten
+2 GB vrij geheugen, 6 GB vrije schijfruimte en Docker Buildx (zit in Docker Desktop en in de pakketten
 van get.docker.com). De installatieopdracht opnieuw uitvoeren bouwt opnieuw de nieuwste versie;
 zodra de images te downloaden zijn, gebruikt het die.
 

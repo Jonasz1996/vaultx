@@ -26,13 +26,24 @@ ways to install (Docker Compose by hand, Debian/LXC without Docker):
 
 ## Requirements
 
-| | Minimum | Recommended |
+| | Without optional parts (minimum) | With everything (recommended) |
 |---|---|---|
+| What you can do | The vault for the Bitwarden apps and VaultX Invuller, the web vault, local login with a second factor; every plugin off | Every plugin on, with real data: Links (readable copies, files, RSS), notes with attachments, Send with files, Authentik and NPM automation, the nightly backup check |
 | CPU | 1 core, 64-bit: amd64 (x86-64) or arm64 | 2 cores |
 | Memory (RAM) | 1 GB; Windows with Docker Desktop: 4 GB | 2 GB; Windows: 8 GB |
-| Free disk space | 2 GB | 10 GB (attachments and backups) |
+| Free disk space | 2 GB | 10 GB, and more as attachments, Links files and backups grow |
 | Software, Linux | Docker Engine with Docker Compose v2 (the installer can install Docker) | the current Docker Engine |
 | Software, Windows | Windows 10 or 11 (64-bit) with Docker Desktop (the installer offers it via winget) | Docker Desktop with the WSL 2 backend |
+
+VaultX has no optional containers: plugins run in the backend, so "with everything" mainly needs
+more disk space, and a bit more memory and CPU for the background jobs.
+
+- **First installation from the source code** (when the images cannot be downloaded): building
+  VaultX temporarily needs about 2 GB of free memory and 6 GB of free disk space.
+- **Cluster** (ClusterForge, 3 nodes): per node about the same as one machine, plus 150 to 250 MB
+  for PostgreSQL with Patroni.
+
+These values are estimates; measured values follow after the first public release.
 
 The Bitwarden apps and passkeys need HTTPS: put VaultX behind a reverse proxy with a certificate.
 
