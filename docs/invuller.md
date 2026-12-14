@@ -85,8 +85,8 @@ sleutelrotatie nog met de vorige sleutel.
   kluis blijft versleuteld opgeslagen in de extensie.
 - **Ontgrendeld** blijft de kluis tot je de browser sluit, op
   **Vergrendelen** klikt, of na de tijd in *Instellingen > Beveiliging > Vergrendelen na*
-  zonder activiteit (standaard 12 uur; ook "als de computer vergrendelt" of "als de browser
-  sluit"). Daarna vraagt de extensie je master password (of meldt ze je af, als je dat koos).
+  zonder activiteit (standaard 1 uur, tot 0.9.7 was dat 12 uur; ook "als de computer vergrendelt" of
+  "als de browser sluit"). Daarna vraagt de extensie je master password (of meldt ze je af, als je dat koos).
   Ontgrendelen kan ook als VaultX onbereikbaar is: de versleutelde kluis staat lokaal.
 - **Ontgrendelen met Authentik**: ben je via Authentik (met MFA) bij VaultX
   aangemeld, dan gaat de kluis vanzelf open, zonder master password. Na de
@@ -175,15 +175,19 @@ komen, blijven in het Nederlands.
 
 | Instelling | Standaard | |
 |---|---|---|
-| Vergrendelen na | 12 uur | 1, 5, 15 of 30 minuten, 1, 4 of 12 uur zonder activiteit, als de computer vergrendelt, of als de browser sluit |
+| Vergrendelen na | 1 uur | 1, 5, 15 of 30 minuten, 1, 4 of 12 uur zonder activiteit, als de computer vergrendelt, of als de browser sluit |
 | Na de time-out | Vergrendelen | of *Afmelden* (dan opnieuw aanmelden met je master password) |
-| Klembord leegmaken | Nooit | na 10 s tot 5 minuten, voor wat je met de extensie kopieerde |
+| Klembord leegmaken | na 30 seconden | nooit, of na 10 s tot 5 minuten, voor wat je met de extensie kopieerde |
 | Taal | Automatisch | Nederlands, English |
 | Thema | Systeem | Licht, Donker |
 | Website-iconen tonen | aan | iconen komen van je eigen VaultX (`/icons/<host>/icon.png`), nooit van een externe dienst |
 | Kaarten en identiteiten op *Tab* | aan | |
 
 Ook deze instellingen kunnen via een policy vastgezet worden (`managed_schema.json`).
+
+Sinds 0.9.8 (Invuller ronde 2, 14/12) vergrendelt de extensie standaard na 1 uur zonder activiteit
+(was 12 uur) en maakt ze het klembord na 30 seconden leeg (was nooit). Wie die instelling al zelf
+koos, houdt zijn keuze; enkel de standaard veranderde.
 
 ### Toestemmingen
 

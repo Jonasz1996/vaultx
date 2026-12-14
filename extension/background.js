@@ -864,8 +864,10 @@ function pageKey(sender, stage) {
 //   profileSync           VaultX-profiel (bladwijzers en instellingen syncen), per browser
 //   language, theme       taal (auto = die van de browser) en kleuren
 //   lockAfter, lockAction vergrendelen na zoveel minuten zonder activiteit (-1 = als de browser sluit,
-//                         -2 = als de computer vergrendelt), en dan vergrendelen of afmelden
-//   clearClipboard        klembord leegmaken na zoveel seconden (0 = nooit)
+//                         -2 = als de computer vergrendelt), en dan vergrendelen of afmelden.
+//                         Standaard 1 uur (tot 0.9.7: 12 uur; Invuller ronde 2, 14/12)
+//   clearClipboard        klembord leegmaken na zoveel seconden (0 = nooit). Standaard 30 s (tot 0.9.7:
+//                         nooit; Invuller ronde 2, 14/12)
 //   showIcons             website-iconen (van je eigen VaultX) in de lijst
 //   showCardsOnTab, showIdentitiesOnTab   kaarten en identiteiten op het tabblad Tab
 //   askAdd, askUpdate     na een login die je zelf typte: voorstellen om ze op te slaan, of het
@@ -884,9 +886,9 @@ const SETTINGS = {
   profileSync: { type: "bool", def: false },
   language: { type: ["auto", "nl", "en"], def: "auto", sync: true },
   theme: { type: ["system", "light", "dark"], def: "system", sync: true },
-  lockAfter: { type: [1, 5, 15, 30, 60, 240, 720, -1, -2], def: 720 },
+  lockAfter: { type: [1, 5, 15, 30, 60, 240, 720, -1, -2], def: 60 },
   lockAction: { type: ["lock", "logout"], def: "lock" },
-  clearClipboard: { type: [0, 10, 20, 30, 60, 120, 300], def: 0, sync: true },
+  clearClipboard: { type: [0, 10, 20, 30, 60, 120, 300], def: 30, sync: true },
   showIcons: { type: "bool", def: true, sync: true },
   showCardsOnTab: { type: "bool", def: true, sync: true },
   showIdentitiesOnTab: { type: "bool", def: true, sync: true },

@@ -1739,6 +1739,8 @@ def main() -> None:
             expect(popup.get_by_text("10 items ·")).to_be_visible()
             shot(popup, "02-ontgrendeld")
             popup.close()
+            # Invuller ronde 2 (14/12): na 1 uur zonder activiteit vergrendelen, klembord na 30 s leeg.
+            assert worker.evaluate("settings().then((s) => [s.lockAfter, s.clearClipboard])") == [60, 30]
 
             def visit(url: str) -> Page:
                 p = ctx.new_page()
