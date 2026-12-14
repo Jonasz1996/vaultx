@@ -48,7 +48,7 @@
     },
     "lockAfter": {
       "title": "Vergrendelen na (minuten zonder activiteit)",
-      "description": "1, 5, 15, 30, 60, 240 of 720; -2 = als de computer vergrendelt, -1 = als de browser sluit.",
+      "description": "1, 5, 15, 30, 60, 240 of 720; -2 = als de computer vergrendelt, -1 = als de browser sluit. Standaard 60.",
       "type": "integer",
       "enum": [
         1,
@@ -72,7 +72,7 @@
     },
     "clearClipboard": {
       "title": "Klembord leegmaken na (seconden)",
-      "description": "0 = nooit.",
+      "description": "0 = nooit. Standaard 30.",
       "type": "integer",
       "enum": [
         0,

@@ -65,6 +65,26 @@ Testinstallatie 14/12, ronde 2 (Jonas, verse Debian 13 LXC volgens de README):
      images op GHCR nog niet publiek zijn; nu bouwt het script ze uit de broncode (`build:` in `compose.yaml`).
      Het commando uit de README (docs.jbogaert.be, org jbogaert-labs) werkt pas na de publicatie.
 
+Invuller ronde 2 (Jonas 14/12, testronde van 0.9.7): elk punt een eigen PR met een korte testlijst, enkel in de
+bestaande extensie. Eerst de bugfixes (299-304), dan de nieuwe functies (305-310), punt 13 enkel als ontwerp (311).
+
+299. [x] **Standaardinstellingen** (#450, punt 5): klembord na 30 s leegmaken, vergrendelen na 1 uur in plaats van 12 uur.
+300. [ ] **Per site automatisch invullen of pas na een klik** (punt 1): nieuwe sites standaard na een klik, met een
+     VaultX-icoon in het veld.
+301. [ ] **Een serveradres met http:// weigeren** (punt 2), behalve localhost en 127.0.0.1.
+302. [ ] **Ontgrendelen met Authentik: de toestelhelft versleuteld** (punt 3) in het browserprofiel.
+303. [ ] **Pincode die een herstart overleeft** (punt 4): minstens 6 cijfers, Argon2id, een maximum aantal pogingen.
+304. [ ] **Kleine punten** (punt 6): het 2FA-onthoudtoken wissen bij afmelden, bladwijzers als optionele toestemming,
+     clickjacking-bescherming in Firefox, `strict_min_version` voor Firefox voor Android.
+305. [ ] **Zwakke, hergebruikte en gelekte wachtwoorden** (punt 7), met de lekcheck van de eigen VaultX (k-anonimiteit).
+306. [ ] **Passkeys aanmaken** (punt 8), niet enkel gebruiken.
+307. [ ] **Zoeken vanuit de adresbalk en een zijpaneel** (punt 9): omnibox `vx …`.
+308. [ ] **TOTP-code klaarzetten na het invullen en een waarschuwing bij invullen op http** (punt 10).
+309. [ ] **Firefox voor Android** (punt 11).
+310. [ ] **Inzicht kunnen uitzetten** (punt 12): welke site wanneer ingevuld.
+311. [ ] **Ontwerpvoorstel modules** (punt 13): *Stuur naar media*, *Webarchief* en *Jarvis*, standaard uit, met eigen
+     optionele toestemmingen en zonder toegang tot de kluis. Enkel het voorstel, nog niet bouwen.
+
 ## Ronde 27 (13/12, zelf opgesteld na ronde 26: beveiliging, kluis, Authentik, cluster, Links, snelheid, vertalen)
 
 275. [x] (#422) **Sessies: één sessie afmelden, of alle andere** (beveiliging): bij je sessies (en als beheerder bij die van
