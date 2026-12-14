@@ -1,6 +1,7 @@
 // F3: "Mijn apps": enkel de apps waar Authentik je binnenlaat, plus apps met een eigen login. Teksten in
 // de namespace apps (ook voor components/accessRequests).
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { Link } from "react-router";
 import { api } from "../api/client";
 import { RequestAccess, type Requestable } from "../components/accessRequests";
@@ -34,13 +35,34 @@ const LOGIN = described<"good" | "neutral" | "warn">("apps.myApps.login", {
   unknown: "warn",
 });
 
+/** Het pictogram van de website; lukt dat niet (bv. de app staat achter forward-auth), dan de eerste letter. */
+function AppIcon({ app }: { app: MyApp }) {
+  const [failed, setFailed] = useState(false);
+  if (app.domain && !failed)
+    return (
+      <img
+        className="app-icon"
+        src={`/icons/${encodeURIComponent(app.domain)}/icon.png`}
+        alt=""
+        width={32}
+        height={32}
+        onError={() => setFailed(true)}
+      />
+    );
+  return (
+    <span className="app-icon app-icon-letter" aria-hidden>
+      {Array.from(app.name.trim())[0]?.toUpperCase() ?? "?"}
+    </span>
+  );
+}
+
 function Tile({ app }: { app: MyApp }) {
   const t = useT();
   const login = LOGIN[app.login];
   const body = (
     <>
       <div className="row">
-        {app.domain && <img src={`/icons/${encodeURIComponent(app.domain)}/icon.png`} alt="" width={32} height={32} />}
+        <AppIcon app={app} />
         <strong>{app.name}</strong>
       </div>
       <div className="small muted">{app.domain ?? app.organization_name}</div>
