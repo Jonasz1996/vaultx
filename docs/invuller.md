@@ -24,6 +24,7 @@ gebouwd met de webinterface naar `/extensies/`):
 |--------|------|--------------------------|
 | `vaultx-invuller-<versie>-chromium.zip` | Chrome, Edge, Chromium, Brave, Opera, Vivaldi | `background.service_worker`, beheerde instellingen (`managed_schema.json`) |
 | `vaultx-invuller-<versie>-firefox.xpi` | Firefox, LibreWolf, Zen (140 of nieuwer) | `background.scripts`, gecko-id `vaultx-invuller@vaultx.local`, `data_collection_permissions` |
+| `vaultx-invuller-<versie>-store.zip` | Chrome Web Store en Edge Add-ons (beheerder, [invuller-store.md](invuller-store.md)) | zoals de Chromium-zip, met `manifest.json` bovenaan in de zip |
 
 **Chrome, Edge en Chromium**
 
@@ -32,7 +33,9 @@ gebouwd met de webinterface naar `/extensies/`):
 3. **Uitgepakte extensie laden** en kies de map `vaultx-invuller`.
 4. Maak de extensie vast in de werkbalk (puzzelstukje → punaise).
 
-Bijwerken: de nieuwe zip uitpakken over dezelfde map en op ↻ klikken; je blijft aangemeld.
+Bijwerken: de nieuwe zip uitpakken over dezelfde map en op ↻ klikken; je blijft aangemeld. De
+extensie meldt zelf wanneer er een nieuwere is ([updatekanaal en melding](#bijwerken-updatekanaal-en-melding-097));
+uit de Chrome Web Store of Edge Add-ons werkt ze zichzelf bij ([invuller-store.md](invuller-store.md)).
 
 **Firefox, LibreWolf en Zen**
 
@@ -49,7 +52,9 @@ op addons.mozilla.org (Tools → Manage API Keys) en zet hem als repository-secr
 (of draai `npx web-ext sign --channel=unlisted` in de uitgepakte Firefox-map). Laad het
 ondertekende .xpi op in VaultX (Browserextensies → Ondertekende Firefox-versie, beheerder). VaultX
 controleert dat het VaultX Invuller is en dat Mozilla tekende, en levert het openbaar uit op
-`/api/v1/browser-extensions/firefox.xpi` (ook voor een Firefox-policy `ExtensionSettings`).
+`/api/v1/browser-extensions/firefox.xpi` (ook voor een Firefox-policy `ExtensionSettings`). Geef de
+workflow het adres van het updatekanaal mee, dan werkt Firefox de Invuller daarna zelf bij
+([updatekanaal en melding](#bijwerken-updatekanaal-en-melding-097)).
 
 ## Instellen
 
@@ -442,6 +447,44 @@ wachtwoord en de verificatiecode na elkaar klaar. Je plakt gewoon drie keer:
 
 Geen nieuwe (`clipboardWrite` en `offscreen` waren er al).
 
+## Bijwerken: updatekanaal en melding (0.9.7)
+
+**De extensie meldt een nieuwere versie.** Na elke sync en elke 6 uur (ook als je niet aangemeld
+bent) vraagt de Invuller VaultX welke versie het aanbiedt (`/extensies/versie.json`). Is die
+nieuwer, dan:
+
+- staat er een oranje **↑** op het pictogram, tenzij er al iets anders staat (zoals het aantal
+  logins voor de site);
+- staat bovenaan in het venster *Nieuwe versie X beschikbaar (je hebt Y)*, met een link naar
+  **Browserextensies** in VaultX.
+
+**Firefox werkt zichzelf bij.** Staat er in de ondertekende XPI een updatekanaal, dan vraagt Firefox
+elke dag `https://<je-vaultx>/api/v1/browser-extensions/updates.json` en installeert hij zelf de
+nieuwste ondertekende versie die in VaultX opgeladen is:
+
+1. **Browserextensies** (beheerder) toont het adres van het updatekanaal.
+2. Start de workflow **Invuller ondertekenen voor Firefox** met dat adres als `update_url`, of zet
+   het één keer als repository-variabele `INVULLER_UPDATE_URL`. `extension/build.mjs --update-url`
+   zet het in `browser_specific_settings.gecko.update_url` van de Firefox-manifest (enkel https;
+   het adres staat niet in de repo).
+3. Laad het ondertekende .xpi op in VaultX. De kaart toont *Werkt zichzelf bij: ja*.
+4. Installeer die versie één keer met de knop op Browserextensies. Daarna werkt Firefox ze zelf bij
+   (meteen nakijken: `about:addons` → tandwiel → *Controleren op updates*).
+
+Een versie die zonder updatekanaal ondertekend is, werkt zichzelf niet bij (de kaart zegt het):
+installeer de volgende dan één keer met de hand. `updates.json` is openbaar, zoals de XPI zelf, en
+bevat enkel de versie, de link naar de XPI en zijn sha256. Elke versie kan Mozilla maar één keer
+ondertekenen: verhoog `version` in `extension/manifest.json` voor de volgende.
+
+**Chrome en Edge: via de winkel.** Een uitgepakte extensie werkt zichzelf nooit bij, en een eigen
+updatekanaal (`update.xml`) gebruiken Chrome en Edge enkel via een beheerbeleid op toestellen in een
+domein of onder MDM. Daarom is de Invuller store-klaar: [invuller-store.md](invuller-store.md). Tot
+hij in een winkel staat: de melding hierboven, dan de nieuwe zip uitpakken over dezelfde map en ↻.
+
+### Toestemmingen (0.9.7)
+
+Geen nieuwe (`alarms` was er al).
+
 ## LDAP-apps: één login voor allemaal (ESSO)
 
 Apps die via de LDAP-outpost van Authentik aanmelden (OPNsense, TrueNAS, Jellyfin, … zie
@@ -481,7 +524,8 @@ het popupvenster (**VaultX-profiel**), met vorige versies om terug te zetten. Zi
 
 De extensie meldt bij het aanmelden haar naam en versie (`Bitwarden-Client-Name:
 vaultx-invuller`, `Bitwarden-Client-Version`); Mijn kluis toont ze per apparaat. Biedt VaultX
-een nieuwere versie aan (`/extensies/versie.json`), dan zegt het popupvenster dat. Bij elke
+een nieuwere versie aan (`/extensies/versie.json`), dan zegt het popupvenster dat
+([updatekanaal en melding](#bijwerken-updatekanaal-en-melding-097)). Bij elke
 download op *Browserextensies* staat de **SHA-256** (ook van de ondertekende Firefox-versie), om na
 te kijken met `sha256sum` (macOS `shasum -a 256`, Windows `Get-FileHash`).
 

@@ -121,13 +121,6 @@
     const nodes = [];
     if (tab && page) nodes.push(await proposalCard(tab));
 
-    if (status.latestVersion) {
-      nodes.push(
-        h("p", { class: "warn small" }, t("Nieuwe versie {latest} beschikbaar (je hebt {version}).", { latest: status.latestVersion, version: status.version }), " ",
-          h("a", { href: `${status.server}/browserextensies`, target: "_blank", rel: "noopener" }, t("Naar Browserextensies in VaultX"))),
-      );
-    }
-
     const loginRows = logins.map((i) =>
       h(
         "li",

@@ -41,6 +41,8 @@ const { t, nl } = VXI18n;
 // van de server (Nederlands) blijven zoals ze zijn.
 const known = (s) => (s && Object.prototype.hasOwnProperty.call(VXI18n.EN, s) ? t(s) : s);
 const SYNC_MINUTES = 5;
+/** Om de zoveel minuten kijken of VaultX een nieuwere Invuller aanbiedt, ook zonder aanmelding. */
+const VERSION_MINUTES = 360;
 const SUBMIT_PAUSE_MS = 30 * 1000;
 const DEVICE_TYPES = { chrome: 2, firefox: 3, edge: 5, opera: 4 };
 
@@ -667,15 +669,28 @@ async function refreshPlugins() {
   if (JSON.stringify((await local.get("plugins")) || []) !== before && typeof scheduleMenus === "function") scheduleMenus();
 }
 
-/** Browserextensies: de versie die VaultX aanbiedt (/extensies/versie.json, openbaar). */
+/**
+ * Browserextensies: de versie die VaultX aanbiedt (/extensies/versie.json, openbaar). Bij elke
+ * synchronisatie, bij het starten en om de 6 uur (ook vergrendeld of afgemeld, client-apps 14/12,
+ * punt 1); een nieuwere geeft "↑" op het icoon en een melding bovenaan het popupvenster.
+ */
 async function refreshLatestVersion() {
   try {
     const res = await fetch(`${await serverUrl()}/extensies/versie.json`, { credentials: "omit", cache: "no-store" });
     const data = res.ok ? await res.json() : null;
-    if (data && /^\d+\.\d+\.\d+$/.test(data.version || "")) await local.set("latestVersion", data.version);
+    if (data && /^\d+\.\d+\.\d+$/.test(data.version || "") && data.version !== (await local.get("latestVersion"))) {
+      await local.set("latestVersion", data.version);
+      if (typeof refreshActiveBadges === "function") await refreshActiveBadges();
+    }
   } catch {
-    /* oudere VaultX zonder downloads: geen melding */
+    /* nog niet ingesteld, of een oudere VaultX zonder downloads: geen melding */
   }
+}
+
+/** De nieuwere versie die VaultX aanbiedt, of null (ook na het bijwerken zelf). */
+async function updateAvailable() {
+  const latest = (await local.get("latestVersion")) || "";
+  return newer(latest, ext.runtime.getManifest().version) ? latest : null;
 }
 
 /** SSO-beheer: per app het kluisitem dat je in VaultX koos (enkel hosts en ids). */
@@ -1159,7 +1174,7 @@ async function status() {
     // Plugin links aan in VaultX: de knop "Bewaren in Links" op Tab (popup/links.js).
     links: ((await local.get("plugins")) || []).includes("links"),
     version: ext.runtime.getManifest().version,
-    latestVersion: newer((await local.get("latestVersion")) || "", ext.runtime.getManifest().version) ? await local.get("latestVersion") : null,
+    latestVersion: await updateAvailable(),
   };
 }
 
@@ -1534,6 +1549,7 @@ ext.alarms.onAlarm.addListener(async (alarm) => {
     flushFills().catch(() => undefined);
   }
   if (alarm.name === "hub") connectHub();
+  if (alarm.name === "version") refreshLatestVersion().catch(() => undefined);
 });
 
 // Instellingen > Vergrendelen "als de computer vergrendelt".
@@ -1541,11 +1557,33 @@ ext.idle?.onStateChanged?.addListener(async (state) => {
   if (state === "locked" && (await settings()).lockAfter === LOCK_ON_SYSTEM_LOCK && (await session.get("unlock"))) await timeoutLock();
 });
 
-ext.alarms.create("sync", { periodInMinutes: SYNC_MINUTES });
+/**
+ * Een herhalend alarm, enkel als het er nog niet zo is. Opnieuw aanmaken zet de teller terug, en de
+ * service worker start vaak opnieuw (bij elke tab of melding): dan zou het alarm van 6 uur nooit
+ * afgaan (client-apps 14/12, punt 1).
+ */
+async function ensureAlarm(name, minutes) {
+  try {
+    const current = await ext.alarms.get(name);
+    if (current && current.periodInMinutes === minutes) return;
+  } catch {
+    /* oudere browser zonder alarms.get als promise: gewoon aanmaken */
+  }
+  ext.alarms.create(name, { periodInMinutes: minutes });
+}
+ensureAlarm("sync", SYNC_MINUTES);
+ensureAlarm("version", VERSION_MINUTES);
 ext.runtime.onStartup?.addListener(() => {
   unlockWithAuthentik({ force: true }).catch(() => undefined);
   sync().catch(() => undefined);
+  refreshLatestVersion().catch(() => undefined);
   connectHub();
+});
+// Net bijgewerkt (of geïnstalleerd): de melding en "↑" verdwijnen als dit de nieuwste is.
+ext.runtime.onInstalled?.addListener(() => {
+  refreshLatestVersion()
+    .then(() => (typeof refreshActiveBadges === "function" ? refreshActiveBadges() : undefined))
+    .catch(() => undefined);
 });
 connectHub();
 

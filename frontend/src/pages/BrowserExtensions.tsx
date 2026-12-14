@@ -1,6 +1,8 @@
 // Menu Browserextensies: VaultX Invuller installeren of bijwerken, met de juiste download voor deze
 // browser (Chromium-zip of Firefox-XPI uit /extensies/, of de door Mozilla ondertekende XPI), de
-// versie die in deze browser staat en welke van je browsers een update nodig hebben.
+// versie die in deze browser staat en welke van je browsers een update nodig hebben. Voor
+// beheerders: het updatekanaal voor Firefox (updates.json) en het pakket voor de Chrome Web Store
+// en Edge Add-ons (client-apps 14/12, punt 1 en 2).
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ChangeEvent, type ReactNode, useEffect, useState } from "react";
 import { api } from "../api/client";
@@ -9,6 +11,7 @@ import type { BrowserExtensionsOut, InvullerPackages, VaultStatus } from "../api
 import { Checksums } from "../components/downloads";
 import { Badge, Card, Empty, ErrorBox, Loading, PageHeader } from "../components/ui";
 import { formatDate } from "../format";
+import { useT } from "../i18n";
 import { type BrowserInfo, detectBrowser, installState, invullerDevices } from "./browserExtensionsModel";
 
 const SIGNED_XPI = "/api/v1/browser-extensions/firefox.xpi";
@@ -162,6 +165,7 @@ function StateBadge({ state, available }: { state: ReturnType<typeof installStat
 }
 
 function SignedXpiCard({ data }: { data: BrowserExtensionsOut }) {
+  const t = useT();
   const qc = useQueryClient();
   const [error, setError] = useState<unknown>(null);
   const upload = useMutation({
@@ -198,10 +202,23 @@ function SignedXpiCard({ data }: { data: BrowserExtensionsOut }) {
           <dd>
             <code>{s.sha256}</code>
           </dd>
+          <dt>{t("extensions.signed.autoUpdate")}</dt>
+          <dd>
+            {s.update_url ? (
+              <>
+                <Badge tone="good">{t("extensions.signed.autoUpdateOn")}</Badge> <code>{s.update_url}</code>
+              </>
+            ) : (
+              <Badge tone="warn">{t("extensions.signed.autoUpdateOff")}</Badge>
+            )}
+          </dd>
         </dl>
       ) : (
         <Empty>Nog geen ondertekende versie.</Empty>
       )}
+      <p className="small">
+        {t("extensions.signed.channel")} <Code>{data.updates_url}</Code>
+      </p>
       <p className="small muted">
         Mozilla ondertekent gratis en zonder dat de extensie openbaar wordt ("unlisted"). Maak een API-sleutel op
         addons.mozilla.org (Tools, Manage API Keys) en draai in een map met de uitgepakte Firefox-XPI{" "}
@@ -227,6 +244,26 @@ function SignedXpiCard({ data }: { data: BrowserExtensionsOut }) {
         )}
       </div>
       <ErrorBox error={error} />
+    </Card>
+  );
+}
+
+/** Het pakket voor de Chrome Web Store en Edge Add-ons: daar werken Chrome en Edge de extensie zelf bij. */
+function StoreCard({ pkg }: { pkg: InvullerPackages }) {
+  const t = useT();
+  const file = pkg.files.store;
+  const sha256 = pkg.sha256.store;
+  if (!file) return null;
+  return (
+    <Card title={t("extensions.store.title")}>
+      <p className="small">{t("extensions.store.intro")}</p>
+      <p>
+        <a className="btn" href={`/extensies/${file}`} download>
+          {t("extensions.store.download", { version: pkg.version })}
+        </a>
+      </p>
+      {sha256 && <Checksums entries={[{ file, sha256 }]} />}
+      <p className="small muted">{t("extensions.store.notice")}</p>
     </Card>
   );
 }
@@ -338,6 +375,7 @@ export function BrowserExtensionsPage() {
         </p>
       </Card>
       {me?.is_admin && signed.data && <SignedXpiCard data={signed.data} />}
+      {me?.is_admin && pkg.data && <StoreCard pkg={pkg.data} />}
       <Card title="Automatisch installeren (beheerders)">
         <p className="small">
           Voor browsers die je zelf uitrolt, zoals straks de media-plugin Browser. Firefox (policies.json), met de

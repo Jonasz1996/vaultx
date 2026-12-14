@@ -22,6 +22,8 @@ machine). Gecontroleerd:
   met wachtwoordgeschiedenis, bijlage, map, prullenbak, generator, vergrendelen en Engels;
 - "Alles kopiëren" (0.9.6): gebruikersnaam, wachtwoord en verificatiecode na elkaar plakken in een
   gewone pagina (elke plak zet het volgende klaar), daarna een leeg klembord;
+- een nieuwere versie op VaultX (0.9.7): "↑" op het icoon en een balk bovenaan het venster met
+  een link naar Browserextensies, weg zodra de extensie de nieuwste is;
 - en verder zoals de Bitwarden-extensie: een zelf getypte login opslaan (badge "+", kaart op Tab,
   en na de login de vraag "Opslaan in VaultX?" in de pagina: Opslaan, Niet nu, Nooit voor deze
   site; geen vraag na een mislukte login; ook in een app zonder nieuwe pagina) en daarna invullen,
@@ -1968,6 +1970,40 @@ def main() -> None:
             p.goto(sites.url("plain", "/geen-formulier"))  # andere site: geen antwoord
             assert p.evaluate(ping) is None
             p.close()
+
+            step("Nieuwere versie op VaultX: '↑' op het icoon en een balk bovenaan het venster, weg na het bijwerken")
+
+            def badge_now(url: str):
+                return worker.evaluate(
+                    """async (url) => {
+                        const t = (await chrome.tabs.query({})).find((x) => (x.url || '').startsWith(url));
+                        await updateBadge(t.id);
+                        return chrome.action.getBadgeText({ tabId: t.id });
+                    }""",
+                    url,
+                )
+
+            p = visit(sites.url("plakken"))  # geen login voor deze site: anders staat het aantal op het icoon
+            assert badge_now(sites.url("plakken")) == ""
+            worker.evaluate("local.set('latestVersion', '9.9.9')")
+            assert badge_now(sites.url("plakken")) == "↑"
+            popup = open_popup()
+            bar = popup.get_by_role("status").filter(has_text="Nieuwe versie")
+            expect(bar).to_contain_text(f"Nieuwe versie 9.9.9 beschikbaar (je hebt {version}).", timeout=15000)
+            expect(bar.get_by_role("link", name="Naar Browserextensies in VaultX")).to_have_attribute(
+                "href", f"{api}/browserextensies"
+            )
+            shot(popup, "07b-nieuwe-versie")
+            popup.close()
+            worker.evaluate(f"local.set('latestVersion', '{version}')")  # bijgewerkt: niets meer
+            assert badge_now(sites.url("plakken")) == ""
+            popup = open_popup()
+            expect(popup.get_by_role("navigation")).to_be_visible(timeout=15000)
+            expect(popup.get_by_text("Nieuwe versie")).to_have_count(0)
+            popup.close()
+            p.close()
+            # De echte bron is /extensies/versie.json van de webinterface; die is er hier niet: geen melding.
+            assert worker.evaluate("refreshLatestVersion().then(() => updateAvailable())") is None
 
             step("VaultX-profiel: bladwijzers versleuteld naar VaultX, weg, en een versie terugzetten")
             worker.evaluate(

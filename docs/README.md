@@ -11,6 +11,7 @@ Nieuw? Begin met [aan-de-slag.md](aan-de-slag.md). Wat elke versie bracht: [../C
 | [bitwarden-gsm.md](bitwarden-gsm.md) | De Bitwarden-app op je gsm: inloggen, tweede stap, passkeys, synchroniseren, pushmeldingen (plugin `push`), inloggen via Authentik (plugin `bitwarden-sso`) |
 | [sleutelrotatie.md](sleutelrotatie.md) | De sleutel van je kluis vervangen (plugin `sleutelrotatie`): wat er gebeurt, back-up en ongedaan maken |
 | [invuller.md](invuller.md) | VaultX Invuller: de eigen browserextensie die overal invult |
+| [invuller-store.md](invuller-store.md) | De Invuller in de Chrome Web Store en Edge Add-ons zetten, zodat Chrome en Edge hem zelf bijwerken |
 | [ssh-kluis.md](ssh-kluis.md) | SSH-sleutels in de kluis: maken, plakken, koppelen aan de login van de server |
 | [vaultx-profiel.md](vaultx-profiel.md) | VaultX-profiel: bladwijzers en instellingen van de Invuller syncen tussen browsers, policies |
 | [notes.md](notes.md) | Versleutelde notities, zoals Obsidian |

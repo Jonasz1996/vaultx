@@ -17,11 +17,13 @@ test falen. ``E2E_AXE_REPORT=1`` toont alle overtredingen zonder te falen.
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import os
 import re
 import subprocess
 import sys
+import zipfile
 from pathlib import Path
 from urllib.parse import parse_qsl, urlsplit
 
@@ -216,6 +218,20 @@ def main() -> None:
             sums = page.get_by_role("list", name="SHA-256 van de downloads")
             expect(sums.first).to_contain_text(digest, timeout=30_000)
             expect(page.locator(".checksums").first).to_contain_text(f"sha256sum {pkg['files']['chromium']}")
+
+            step("Browserextensies: store-pakket voor Chrome en Edge en het updatekanaal voor Firefox (client-apps 14/12, punt 1)")
+            where["url"] = "/browserextensies (updates)"
+            store = page.request.get(f"{ui}/extensies/{pkg['files']['store']}").body()
+            assert hashlib.sha256(store).hexdigest() == pkg["sha256"]["store"], pkg
+            with zipfile.ZipFile(io.BytesIO(store)) as z:
+                assert "manifest.json" in z.namelist(), z.namelist()[:5]  # bovenaan, zoals de winkels het willen
+            expect(page.get_by_role("link", name=f"Store-pakket downloaden ({pkg['version']})")).to_have_attribute(
+                "href", f"/extensies/{pkg['files']['store']}"
+            )
+            expect(page.locator("code", has_text="/api/v1/browser-extensions/updates.json")).to_be_visible()
+            updates = page.request.get(f"{ui}/api/v1/browser-extensions/updates.json").json()
+            assert updates == {"addons": {"vaultx-invuller@vaultx.local": {"updates": []}}}, updates
+            a11y += a11y_problems(page, "/browserextensies (beheerder)")
 
             step("SSO-plugins: uitrolvenster met wachtwoord en met private key (axe)")
             where["url"] = "/sso/plugins (uitrollen)"
