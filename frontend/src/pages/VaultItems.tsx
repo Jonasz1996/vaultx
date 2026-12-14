@@ -5,9 +5,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { VaultStatus } from "../api/types";
 import { Badge, Card, Empty, ErrorBox, Loading, Modal } from "../components/ui";
-import { formatDate } from "../format";
+import { formatDate, formatNumber } from "../format";
 import { decryptText, encryptText, openOrgKey, openPrivateKey, type UserKey } from "../vault/crypto";
-import { lockDurationNl, useLockMinutes } from "../vault/lockTimeout";
+import { lockLabel, useLockMinutes } from "../vault/lockTimeout";
 import {
   GENERATOR_DEFAULTS,
   currentTotp,
@@ -25,7 +25,8 @@ import {
 import {
   CIPHER_TYPES,
   FIELD_TYPES,
-  IDENTITY_FIELDS,
+  IDENTITY_KEYS,
+  IDENTITY_LABELS,
   attachmentsForOrg,
   cloneItem,
   decryptCipher,
@@ -46,7 +47,7 @@ import {
   type RawCipher,
   type SyncResponse,
 } from "../vault/items";
-import { download, type KitNote, kitSheet, makeKit } from "../vault/exportKit";
+import { download, type KitNote, kitSheet, makeKit, NOTES_FOLDER } from "../vault/exportKit";
 import { fetchAttachment, uploadAttachment } from "../vault/attachmentFiles";
 import {
   LEAKS_KEY,
@@ -82,6 +83,7 @@ import { addToHistory } from "../vault/generatorHistory";
 import { UsernameInput } from "../vault/usernameInput";
 import { prettyCode, useLiveCodes, type LiveCode } from "../vault/liveCodes";
 import { VirtualList, type VirtualListHandle } from "../vault/virtualList";
+import { t, useT } from "../i18n";
 
 // Exporteren met bijlagen en importeren (backlog 207): apart geladen, enkel als je het opent.
 const TransferDialog = lazy(() => import("../vault/transferDialog"));
@@ -102,6 +104,7 @@ export function WebVault({ status }: { status: VaultStatus }) {
 // --------------------------------------------------------------------------- ontgrendelen
 
 function WebUnlock({ status }: { status: VaultStatus }) {
+  const t = useT();
   const { unlock, unlockWithPasskey, lockReason } = useWebVault();
   // Backlog 264 (plugin kluis-passkey): de lijst is leeg als de plugin uit staat.
   const passkeys = webAuthnSupported() ? (status.unlock_passkeys ?? []) : [];
@@ -127,7 +130,7 @@ function WebUnlock({ status }: { status: VaultStatus }) {
     } catch (err) {
       if (err instanceof TwoFactorRequired) {
         // Eerste keer: vraag de tweede stap. Daarna: nieuwe challenge, en de fout tonen.
-        if (challenge) setError(new Error("Dat werd niet aanvaard. Probeer opnieuw."));
+        if (challenge) setError(new Error(t("items.webUnlock.notAccepted")));
         setChallenge(err);
       } else setError(err);
     } finally {
@@ -170,16 +173,14 @@ function WebUnlock({ status }: { status: VaultStatus }) {
   };
 
   return (
-    <Card title="Kluis ontgrendelen">
+    <Card title={t("items.webUnlock.title")}>
       <form className="form" style={{ maxWidth: 460 }} onSubmit={submit}>
         {lockReason && <div className="info-box small">{lockReason}</div>}
         <p className="muted small" style={{ margin: 0 }}>
-          Je browser leidt je sleutel af uit je master password en ontsleutelt de items zelf; VaultX ziet het
-          wachtwoord en de inhoud van je items nooit. Na {lockDurationNl(lockAfter)} zonder activiteit vergrendelt de
-          kluis vanzelf (in te stellen onder <em>Apps, apparaten en beveiliging</em>).
+          {t("items.webUnlock.introBefore", { lockLabel: lockLabel(t, lockAfter) })}{" "}<em>{t("items.webUnlock.settingsLink")}</em>).
         </p>
         <label className="field">
-          <span>Master password voor {status.email}</span>
+          <span>{t("items.webUnlock.masterFor", { email: status.email ?? "" })}</span>
           <input
             type="password"
             autoComplete="current-password"
@@ -191,18 +192,17 @@ function WebUnlock({ status }: { status: VaultStatus }) {
         </label>
         {challenge && !askCode && (
           <div className="info-box small">
-            Bevestig met je beveiligingssleutel of passkey: klik op de knop en raak je YubiKey aan als hij knippert.
+            {t("items.webUnlock.confirmKey")}
           </div>
         )}
         {challenge && !challenge.securityKey && status.security_keys.length > 0 && (
           <div className="info-box small">
-            Je beveiligingssleutel werkt enkel op {status.security_keys_rp_id ?? "de domeinnaam van VaultX"}. Hier
-            kan je de code uit je authenticator-app of je herstelcode gebruiken.
+            {t("items.webUnlock.keyOnlyOnBefore")}{" "}{status.security_keys_rp_id ?? t("items.webUnlock.vaultxDomain")}{t("items.webUnlock.keyOnlyOnAfter")}
           </div>
         )}
         {askCode && (
           <label className="field">
-            <span>{challenge.authenticator ? "Code uit je authenticator-app of herstelcode" : "Herstelcode"}</span>
+            <span>{challenge.authenticator ? t("items.webUnlock.codeLabel") : t("items.webUnlock.recoveryCode")}</span>
             <input
               autoComplete="one-time-code"
               autoFocus
@@ -215,7 +215,7 @@ function WebUnlock({ status }: { status: VaultStatus }) {
         {challenge && (
           <label className="check">
             <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
-            Deze browser 30 dagen onthouden
+            {t("items.webUnlock.remember")}
           </label>
         )}
         <ErrorBox error={error} />
@@ -223,15 +223,15 @@ function WebUnlock({ status }: { status: VaultStatus }) {
           <button className="btn btn-primary" disabled={busy || !password || (askCode && !code)}>
             {busy
               ? challenge
-                ? "Controleren…"
-                : "Sleutel afleiden…"
+                ? t("items.webUnlock.checking")
+                : t("items.webUnlock.deriving")
               : challenge && !askCode
-                ? "Beveiligingssleutel gebruiken"
-                : "Ontgrendelen"}
+                ? t("items.webUnlock.useKey")
+                : t("items.webUnlock.unlock")}
           </button>
           {keyPossible && (
             <button type="button" className="btn btn-ghost" onClick={() => setUseCode(!useCode)}>
-              {useCode ? "Toch met mijn sleutel" : "Code of herstelcode gebruiken"}
+              {useCode ? t("items.webUnlock.useKeyAnyway") : t("items.webUnlock.useCode")}
             </button>
           )}
           {passkeys.length > 0 && !challenge && (
@@ -240,9 +240,9 @@ function WebUnlock({ status }: { status: VaultStatus }) {
               className="btn"
               disabled={busy}
               onClick={() => void withPasskey()}
-              title={`Gekoppeld: ${passkeys.map((k) => k.name).join(", ")}`}
+              title={t("items.webUnlock.linkedPasskeys", { join: passkeys.map((k) => k.name).join(", ") })}
             >
-              Ontgrendelen met een passkey
+              {t("items.webUnlock.withPasskey")}
             </button>
           )}
         </div>
@@ -302,7 +302,7 @@ async function openOrgs(data: SyncResponse, userKey: UserKey): Promise<OrgView[]
         .filter((c) => c.organizationId === o.id)
         .map(async (c) => ({
           id: c.id,
-          name: await decryptText(c.name, key).catch(() => "(niet te ontsleutelen)"),
+          name: await decryptText(c.name, key).catch(() => t("vault.item.unreadable")),
           readOnly: c.readOnly,
         })),
     );
@@ -339,6 +339,7 @@ function sameFilter(a: Filter, b: Filter): boolean {
 }
 
 function VaultBrowser({ userKey }: { userKey: UserKey }) {
+  const t = useT();
   const healthOn = usePluginOn("wachtwoordgezondheid");
   const twofaOn = usePluginOn("tweestap-mogelijk");
   const inventoryOn = usePluginOn("app-inventaris");
@@ -387,8 +388,8 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
   // Recent telt pas als het item even open blijft: j/k door de lijst bewaart niet elk item.
   useEffect(() => {
     if (!selectedId) return;
-    const t = setTimeout(() => setRecent(recentItems.push(selectedId)), RECENT_AFTER_MS);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setRecent(recentItems.push(selectedId)), RECENT_AFTER_MS);
+    return () => clearTimeout(timer);
   }, [selectedId]);
 
   const items = useMemo(() => sync.data?.items ?? [], [sync.data]);
@@ -422,7 +423,7 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
     setPwnedError(null);
     setPwnedBusy("0");
     const at = new Date().toISOString();
-    checkPwned(items, undefined, (d, t) => setPwnedBusy(`${d}/${t}`))
+    checkPwned(items, undefined, (d, total) => setPwnedBusy(`${d}/${total}`))
       .then(async (found) => {
         setFresh({ at, found });
         // Enkel welke items gelekt zijn; de server meldt een nieuw lek via ntfy.
@@ -490,7 +491,7 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
       totp: live.filter((i) => totpIds.has(i.id)).length,
       trash: items.filter((i) => i.deletedDate).length,
       archive: items.filter((i) => !i.deletedDate && i.archivedDate).length,
-      type: (t: CipherType) => live.filter((i) => i.type === t).length,
+      type: (kind: CipherType) => live.filter((i) => i.type === kind).length,
       folder: (id: string | null) => live.filter((i) => i.folderId === id && !i.organizationId).length,
       org: (id: string, col: string | null) =>
         live.filter((i) => i.organizationId === id && (!col || i.collectionIds.includes(col))).length,
@@ -518,7 +519,7 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
   });
   const copyTotp = async (secret: string) => {
     const code = await currentTotp(secret);
-    if (code) await listCopy("Verificatiecode", code);
+    if (code) await listCopy(t("items.vaultBrowser.code"), code);
   };
   // Backlog 188: in *Verificatiecodes* staat de lopende code in elke rij (niet bij master password opnieuw).
   const codeSources = useMemo(
@@ -582,12 +583,12 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
         else return;
         break;
       case "copy-user":
-        if (sel?.type === 1 && sel.login.username) void listCopy("Gebruikersnaam", sel.login.username);
+        if (sel?.type === 1 && sel.login.username) void listCopy(t("items.vaultBrowser.username"), sel.login.username);
         else return;
         break;
       case "copy-password":
         // Met "master password opnieuw vragen" kopieer je enkel vanuit het item zelf.
-        if (sel?.type === 1 && sel.login.password && !sel.reprompt) void listCopy("Wachtwoord", sel.login.password);
+        if (sel?.type === 1 && sel.login.password && !sel.reprompt) void listCopy(t("items.vaultBrowser.password"), sel.login.password);
         else return;
         break;
       case "copy-totp":
@@ -656,10 +657,13 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
     if (!c) return;
     const parts: string[] = [];
     if (c.left.length) {
-      const list = c.left.length > 1 ? `${c.left.slice(0, -1).join(", ")} en ${c.left[c.left.length - 1]}` : c.left[0];
-      parts.push(`Niet mee gekopieerd: ${list} (die horen bij het origineel).`);
+      const list =
+        c.left.length > 1
+          ? t("items.vaultBrowser.listAnd", { list: c.left.slice(0, -1).join(", "), last: c.left[c.left.length - 1] })
+          : c.left[0];
+      parts.push(t("items.vaultBrowser.cloneLeft", { list }));
     }
-    if (c.personal) parts.push("Je mag niet bewerken in die gedeelde kluis: de kopie komt in je eigen kluis.");
+    if (c.personal) parts.push(t("items.vaultBrowser.clonePersonal"));
     setClone((cur) => ({ view: c.view, notice: parts.join(" ") || null, seq: (cur?.seq ?? 0) + 1 }));
     setEditing(c.view);
   };
@@ -696,39 +700,39 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
     <div className="wv">
       <aside className="wv-side">
         <div className="wv-nav">
-          {nav({ kind: "all" }, "Alle items", counts.all)}
-          {nav({ kind: "favorites" }, "Favorieten", counts.favorites)}
-          {((codesOn && counts.totp > 0) || filter.kind === "totp") && nav({ kind: "totp" }, "Verificatiecodes", counts.totp)}
+          {nav({ kind: "all" }, t("items.vaultBrowser.allItems"), counts.all)}
+          {nav({ kind: "favorites" }, t("items.vaultBrowser.favorites"), counts.favorites)}
+          {((codesOn && counts.totp > 0) || filter.kind === "totp") && nav({ kind: "totp" }, t("items.vaultBrowser.codes"), counts.totp)}
         </div>
         <div className="wv-nav">
-          <div className="wv-nav-head">Soort</div>
-          {(Object.keys(CIPHER_TYPES).map(Number) as CipherType[]).map((t) =>
-            nav({ kind: "type", type: t }, CIPHER_TYPES[t], counts.type(t)),
+          <div className="wv-nav-head">{t("items.vaultBrowser.types")}</div>
+          {(Object.keys(CIPHER_TYPES).map(Number) as CipherType[]).map((type) =>
+            nav({ kind: "type", type }, CIPHER_TYPES[type], counts.type(type)),
           )}
         </div>
         <div className="wv-nav">
           <div className="wv-nav-head">
-            Mappen
-            <button className="btn-link" onClick={() => setFolderDialog("new")} title="Nieuwe map">
-              + map
+            {t("items.vaultBrowser.folders")}
+            <button className="btn-link" onClick={() => setFolderDialog("new")} title={t("items.vaultBrowser.newFolder")}>
+              {t("items.vaultBrowser.addFolder")}
             </button>
           </div>
           {folders.map((f) => (
             <div key={f.id} className="wv-folder">
               {nav({ kind: "folder", id: f.id }, f.name, counts.folder(f.id))}
-              <button className="btn-link" onClick={() => setFolderDialog(f)} aria-label={`Map ${f.name} bewerken`}>
+              <button className="btn-link" onClick={() => setFolderDialog(f)} aria-label={t("items.vaultBrowser.editFolder", { name: f.name })}>
                 ✎
               </button>
             </div>
           ))}
-          {nav({ kind: "folder", id: null }, "Geen map", counts.folder(null))}
+          {nav({ kind: "folder", id: null }, t("items.vaultBrowser.noFolder"), counts.folder(null))}
         </div>
         {(orgs.length > 0 || hasOrgs) && (
           <div className="wv-nav">
             <div className="wv-nav-head">
-              Gedeelde kluizen
-              <button className="btn-link" onClick={() => setManageOrgs(true)} title="Gedeelde kluizen beheren">
-                beheren
+              {t("items.vaultBrowser.sharedVaults")}
+              <button className="btn-link" onClick={() => setManageOrgs(true)} title={t("items.vaultBrowser.manageShared")}>
+                {t("items.vaultBrowser.manage")}
               </button>
             </div>
             {orgs.map((o) => (
@@ -742,7 +746,7 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
                       { kind: "org", id: o.id, collection: c.id },
                       <>
                         {c.name}
-                        {c.readOnly && !o.manager && <span className="muted small"> (lezen)</span>}
+                        {c.readOnly && !o.manager && <span className="muted small">{" "}{t("items.vaultBrowser.readOnly")}</span>}
                       </>,
                       counts.org(o.id, c.id),
                     )}
@@ -754,46 +758,46 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
         )}
         {(healthOn || twofaOn) && (
         <div className="wv-nav">
-          <div className="wv-nav-head">Gezondheid</div>
+          <div className="wv-nav-head">{t("items.vaultBrowser.health")}</div>
           {healthOn && (
             <>
-              {nav({ kind: "health", which: "weak" }, "Zwakke wachtwoorden", health.weak.size)}
-              {nav({ kind: "health", which: "reused" }, "Dubbele wachtwoorden", health.reused.size)}
-              {nav({ kind: "health", which: "pwned" }, "Gelekte wachtwoorden", pwned?.size)}
-              {nav({ kind: "health", which: "unsecured" }, "Onveilige websites", unsecured.size)}
+              {nav({ kind: "health", which: "weak" }, t("items.vaultBrowser.weak"), health.weak.size)}
+              {nav({ kind: "health", which: "reused" }, t("items.vaultBrowser.reused"), health.reused.size)}
+              {nav({ kind: "health", which: "pwned" }, t("items.vaultBrowser.exposed"), pwned?.size)}
+              {nav({ kind: "health", which: "unsecured" }, t("items.vaultBrowser.unsecured"), unsecured.size)}
             </>
           )}
-          {twofaOn && nav({ kind: "health", which: "twofa" }, "Tweestap mogelijk", twofa?.size)}
+          {twofaOn && nav({ kind: "health", which: "twofa" }, t("items.vaultBrowser.twofa"), twofa?.size)}
         </div>
         )}
         <div className="wv-nav">
-          {(counts.archive > 0 || filter.kind === "archive") && nav({ kind: "archive" }, "Archief", counts.archive)}
-          {nav({ kind: "trash" }, "Prullenbak", counts.trash)}
+          {(counts.archive > 0 || filter.kind === "archive") && nav({ kind: "archive" }, t("items.vaultBrowser.archive"), counts.archive)}
+          {nav({ kind: "trash" }, t("items.vaultBrowser.trash"), counts.trash)}
         </div>
         <div className="wv-side-foot">
           <button className="btn btn-ghost" onClick={() => void refresh()} disabled={sync.isFetching}>
-            {sync.isFetching ? "Synchroniseren…" : "Synchroniseren"}
+            {sync.isFetching ? t("items.vaultBrowser.syncing") : t("items.vaultBrowser.sync")}
           </button>
           {inventoryOn && (
             <button className="btn btn-ghost" onClick={() => setAppsOpen(true)}>
-              Apps controleren…
+              {t("items.vaultBrowser.checkApps")}
             </button>
           )}
           <button className="btn btn-ghost" onClick={() => setKitOpen(true)}>
-            Noodkit…
+            {t("items.vaultBrowser.kit")}
           </button>
           {transferOn && (
             <>
               <button className="btn btn-ghost" onClick={() => setTransfer("export")}>
-                Exporteren…
+                {t("items.vaultBrowser.export")}
               </button>
               <button className="btn btn-ghost" onClick={() => setTransfer("import")}>
-                Importeren…
+                {t("items.vaultBrowser.import")}
               </button>
             </>
           )}
           <button className="btn btn-ghost" onClick={() => setHistoryOpen(true)}>
-            Generatorgeschiedenis…
+            {t("items.vaultBrowser.generatorHistory")}
           </button>
           {sendsOn && (
             <button className="btn btn-ghost" onClick={() => setSendsOpen(true)}>
@@ -802,11 +806,11 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
           )}
           {emergencyOn && (
             <button className="btn btn-ghost" onClick={() => setEmergencyOpen(true)}>
-              Noodtoegang…
+              {t("items.vaultBrowser.emergency")}
             </button>
           )}
           <button className="btn btn-ghost" onClick={() => lock()}>
-            Vergrendelen
+            {t("items.vaultBrowser.lock")}
           </button>
         </div>
       </aside>
@@ -816,8 +820,8 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
           <input
             ref={searchRef}
             type="search"
-            placeholder="Zoeken in de kluis  /"
-            aria-label="Zoeken in de kluis"
+            placeholder={t("items.vaultBrowser.searchPlaceholder")}
+            aria-label={t("items.vaultBrowser.searchLabel")}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -829,7 +833,7 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
               setPicked(new Set());
             }}
           >
-            Selecteren
+            {t("items.vaultBrowser.select")}
           </button>
           <NewItemMenu onPick={newItem} />
         </div>
@@ -850,60 +854,49 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
           <div className="wv-health small">
             {filter.which === "weak" && (
               <p className="muted">
-                Kort, voorspelbaar of een bekend woord. Dit is enkel een overzicht: VaultX weigert nooit een
-                wachtwoord.
+                {t("items.vaultBrowser.weakHint")}
               </p>
             )}
             {filter.which === "reused" && (
-              <p className="muted">Hetzelfde wachtwoord bij meer dan één item: lekt er één, dan zijn ze allemaal open.</p>
+              <p className="muted">{t("items.vaultBrowser.reusedHint")}</p>
             )}
             {filter.which === "pwned" && (
               <>
                 <p className="muted">
-                  Opzoeken bij Have I Been Pwned. Enkel de eerste 5 tekens van de SHA-1-hash gaan naar VaultX en
-                  HIBP; je wachtwoord en de volledige hash verlaten deze browser niet. Dat gebeurt vanzelf eens per dag
-                  als je kluis open is; VaultX onthoudt enkel welke items gelekt zijn en meldt een nieuw lek via ntfy.
-                  {leaks.data?.checked_at && <> Laatst gecontroleerd: {formatDate(leaks.data.checked_at)}.</>}
+                  {t("items.vaultBrowser.exposedHint")}
+                  {leaks.data?.checked_at && <>{" "}{t("items.vaultBrowser.lastChecked", { date: formatDate(leaks.data.checked_at) })}</>}
                 </p>
                 <button className="btn" disabled={pwnedBusy !== null} onClick={runPwned}>
                   {pwnedBusy !== null
-                    ? `Bezig… ${pwnedBusy}`
+                    ? t("items.vaultBrowser.busyProgress", { pwnedBusy })
                     : pwned
-                      ? `Opnieuw controleren (${health.checked} wachtwoorden)`
-                      : `Nu controleren (${health.checked} wachtwoorden)`}
+                      ? t("items.vaultBrowser.checkAgain", { count: health.checked })
+                      : t("items.vaultBrowser.checkNow", { count: health.checked })}
                 </button>
                 <LeakcheckNotice error={pwnedError} reason={leaks.data?.unreachable} />
               </>
             )}
             {filter.which === "unsecured" && (
               <p className="muted">
-                Deze logins hebben een adres op <code>http://</code>: wie daar aanmeldt, stuurt het wachtwoord
-                leesbaar over het netwerk. Kies een item en probeer het adres met <code>https://</code>; werkt dat,
-                pas dan het adres aan (Bewerken &gt; Website).
+                {t("items.vaultBrowser.unsecuredBefore")}{" "}<code>http://</code>{t("items.vaultBrowser.unsecuredMiddle")}{" "}<code>https://</code>{t("items.vaultBrowser.unsecuredAfter")}
                 {[...unsecured.values()].some((u) => u.local) &&
-                  " Adressen op je eigen netwerk (LAN) krijgen https via NPM met een eigen certificaat; vertrouw je dat netwerk, dan mag het ook zo blijven."}{" "}
-                Alles gebeurt in je browser.
+                  t("items.vaultBrowser.unsecuredLan")}{" "}{t("items.vaultBrowser.inBrowser")}
               </p>
             )}
             {filter.which === "twofa" && (
               <>
                 <p className="muted">
-                  Deze sites bieden tweestapsverificatie met een authenticator-app aan, en het item heeft nog geen
-                  TOTP-sleutel. Zet het aan op de site en bewaar de sleutel in het item (Bewerken &gt; TOTP-sleutel):
-                  dan vult VaultX ook de code in. Je browser vergelijkt de lijst met je kluis; VaultX ziet niet welke
-                  sites erin staan.
+                  {t("items.vaultBrowser.twofaHint")}
                   {directory.data?.fetched_at && (
                     <>
-                      {" "}
-                      Lijst van {formatDate(directory.data.fetched_at)} ({directory.data.count.toLocaleString("nl")}{" "}
-                      sites).
+                      {" "}{t("items.vaultBrowser.listOf", { date: formatDate(directory.data.fetched_at), number: formatNumber(directory.data.count) })}
                     </>
                   )}
                 </p>
                 {directory.data?.error && (
                   <p className="muted">
-                    De laatste poging om de lijst op te halen mislukte: {directory.data.error}.
-                    {directory.data.fetched_at ? " De vorige lijst blijft gebruikt." : ""}
+                    {t("items.vaultBrowser.fetchFailed", { error: directory.data.error })}
+                    {directory.data.fetched_at ? t("items.vaultBrowser.previousKept") : ""}
                   </p>
                 )}
                 {me.data?.is_admin && (
@@ -912,13 +905,12 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
                     disabled={refreshDirectory.isPending}
                     onClick={() => refreshDirectory.mutate()}
                   >
-                    {refreshDirectory.isPending ? "Bezig…" : "Lijst nu ophalen"}
+                    {refreshDirectory.isPending ? t("common.busy") : t("items.vaultBrowser.fetchNow")}
                   </button>
                 )}
                 <ErrorBox error={directory.error ?? refreshDirectory.error} />
                 <p className="muted small">
-                  Gegevens: <a href="https://2fa.directory" target="_blank" rel="noopener noreferrer">2FA Directory</a>{" "}
-                  door 2factorauth.
+                  {t("items.vaultBrowser.dataBy")}{" "}<a href="https://2fa.directory" target="_blank" rel="noopener noreferrer">2FA Directory</a>{" "}{t("items.vaultBrowser.by2fa")}
                 </p>
               </>
             )}
@@ -927,22 +919,22 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
         {!visible.length ? (
           <Empty>
             {filter.kind === "trash"
-              ? "De prullenbak is leeg."
+              ? t("items.vaultBrowser.trashEmpty")
               : filter.kind === "archive"
-                ? "Het archief is leeg."
+                ? t("items.vaultBrowser.archiveEmpty")
                 : filter.kind === "totp" && !search
-                ? "Geen items met een verificatiecode."
+                ? t("items.vaultBrowser.noCodes")
                 : filter.kind === "health"
                 ? filter.which === "pwned" && !pwned
-                  ? "Nog niet gecontroleerd."
+                  ? t("items.vaultBrowser.notChecked")
                   : filter.which === "twofa" && !twofa
                     ? directory.isLoading
-                      ? "De lijst van 2FA Directory laden…"
-                      : "VaultX heeft de lijst van 2FA Directory nog niet."
-                    : "Niets gevonden: goed zo."
+                      ? t("items.vaultBrowser.loadingDirectory")
+                      : t("items.vaultBrowser.noDirectory")
+                    : t("items.vaultBrowser.nothingGood")
                 : search
-                  ? "Niets gevonden."
-                  : "Nog geen items."}
+                  ? t("items.vaultBrowser.nothingFound")
+                  : t("items.vaultBrowser.noItems")}
           </Empty>
         ) : (
           <VirtualList
@@ -958,7 +950,7 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
                   <input
                     type="checkbox"
                     className="wv-pick"
-                    aria-label={`${i.name} selecteren`}
+                    aria-label={t("items.vaultBrowser.selectName", { name: i.name })}
                     checked={picked.has(i.id)}
                     onChange={(e) => {
                       const next = new Set(picked);
@@ -982,13 +974,13 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
                       {i.favorite && <span className="wv-star" aria-label="favoriet">★</span>}
                       {i.organizationId && (
                         <span className="wv-shared muted small" title={orgs.find((o) => o.id === i.organizationId)?.name}>
-                          gedeeld
+                          {t("items.vaultBrowser.shared")}
                         </span>
                       )}
                     </span>
                     <span className="muted small">
                       {subtitle(i)}
-                      {filter.kind === "health" && health.reused.has(i.id) && ` · ${health.reused.get(i.id)}× gebruikt`}
+                      {filter.kind === "health" && health.reused.has(i.id) && t("items.vaultBrowser.usedTimes", { times: health.reused.get(i.id) ?? 0 })}
                       {filter.kind === "health" && pwned?.has(i.id) && ` · ${leakLabel(pwned.get(i.id))}`}
                       {filter.kind === "health" && filter.which === "twofa" && twofa?.has(i.id) && ` · ${twofa.get(i.id)!.domain}`}
                       {filter.kind === "health" &&
@@ -1007,9 +999,9 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
                     {i.login.username && (
                       <button
                         className="btn btn-ghost"
-                        title="Gebruikersnaam kopiëren (u)"
-                        aria-label={`Gebruikersnaam van ${i.name} kopiëren`}
-                        onClick={() => void listCopy("Gebruikersnaam", i.login.username!)}
+                        title={t("items.vaultBrowser.copyUserKey")}
+                        aria-label={t("items.vaultBrowser.copyUserOf", { name: i.name })}
+                        onClick={() => void listCopy(t("items.vaultBrowser.username"), i.login.username!)}
                       >
                         👤
                       </button>
@@ -1017,9 +1009,9 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
                     {i.login.password && !i.reprompt && (
                       <button
                         className="btn btn-ghost"
-                        title="Wachtwoord kopiëren (p)"
-                        aria-label={`Wachtwoord van ${i.name} kopiëren`}
-                        onClick={() => void listCopy("Wachtwoord", i.login.password!)}
+                        title={t("items.vaultBrowser.copyPasswordKey")}
+                        aria-label={t("items.vaultBrowser.copyPasswordOf", { name: i.name })}
+                        onClick={() => void listCopy(t("items.vaultBrowser.password"), i.login.password!)}
                       >
                         🔑
                       </button>
@@ -1027,8 +1019,8 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
                     {totpIds.has(i.id) && !i.reprompt && filter.kind !== "totp" && (
                       <button
                         className="btn btn-ghost"
-                        title="Verificatiecode kopiëren (t)"
-                        aria-label={`Verificatiecode van ${i.name} kopiëren`}
+                        title={t("items.vaultBrowser.copyCodeKey")}
+                        aria-label={t("items.vaultBrowser.copyCodeOf", { name: i.name })}
                         onClick={() => void copyTotp(i.login.totp)}
                       >
                         ⏱️
@@ -1038,7 +1030,7 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
                       <LiveCodeButton
                         name={i.name}
                         live={i.reprompt ? null : (liveCodes.get(i.id) ?? null)}
-                        onCopy={(code) => void listCopy("Verificatiecode", code)}
+                        onCopy={(code) => void listCopy(t("items.vaultBrowser.code"), code)}
                       />
                     )}
                   </span>
@@ -1049,10 +1041,10 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
         )}
         <div className="wv-keys muted small" role="status">
           {listCopied ? (
-            `${listCopied} gekopieerd (klembord wordt na 30 seconden leeggemaakt)`
+            t("items.vaultBrowser.listCopied", { listCopied })
           ) : (
-            <span title={SHORTCUT_HELP.map(([k, v]) => `${k}: ${v}`).join("\n")}>
-              Sneltoetsen: / zoeken · Ctrl+O openen · n nieuw · j/k volgende/vorige · u/p/t kopiëren · Esc
+            <span title={SHORTCUT_HELP.map(([k, name]) => `${k}: ${t(`items.shortcuts.${name}`)}`).join("\n")}>
+              {t("items.vaultBrowser.shortcutsLine")}
             </span>
           )}
         </div>
@@ -1090,7 +1082,7 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
             onOpen={(id) => setSelectedId(id)}
           />
         ) : (
-          <div className="wv-placeholder muted">Kies een item, of maak een nieuw item aan.</div>
+          <div className="wv-placeholder muted">{t("items.vaultBrowser.pickItem")}</div>
         )}
       </section>
 
@@ -1186,6 +1178,7 @@ function KitDialog({
   userKey: UserKey;
   onClose: () => void;
 }) {
+  const t = useT();
   const { email, verifyMasterPassword } = useWebVault();
   const notesOn = usePluginOn("notities");
   const [withNotes, setWithNotes] = useState(true);
@@ -1198,11 +1191,11 @@ function KitDialog({
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
-    if (pw !== pw2) return setError(new Error("De twee exportwachtwoorden verschillen."));
-    if (pw === master) return setError(new Error("Kies voor de export een ander wachtwoord dan je master password."));
+    if (pw !== pw2) return setError(new Error(t("items.kitDialog.mismatch")));
+    if (pw === master) return setError(new Error(t("items.kitDialog.notMaster")));
     setBusy(true);
     try {
-      if (!(await verifyMasterPassword(master))) throw new Error("Verkeerd master password.");
+      if (!(await verifyMasterPassword(master))) throw new Error(t("items.kitDialog.wrongMaster"));
       const today = new Date().toISOString().slice(0, 10);
       let notes: KitNote[] = [];
       let unreadable = 0;
@@ -1216,10 +1209,17 @@ function KitDialog({
       download(`vaultx-noodkit-blad-${today}.html`, sheet, "text/html");
       // Auditlog (backlog 136): enkel de aantallen. Een fout hier houdt de noodkit niet tegen.
       api.post("/api/v1/me/vault/report", { format: "noodkit", items: kit.items, notes: kit.notes }).catch(() => undefined);
+      const counted = t("items.kitDialog.nItems", { count: kit.items });
       setDone(
-        `${kit.items} items${kit.notes ? ` en ${kit.notes} notities` : ""} in ${kit.fileName}.` +
-          (kit.attachments ? ` Bijlagen (${kit.attachments}) zitten er niet in.` : "") +
-          (unreadable ? ` ${unreadable} notitie(s) kon deze browser niet openen; die zitten er niet in.` : ""),
+        [
+          kit.notes
+            ? t("items.kitDialog.doneWithNotes", { items: counted, notes: t("items.kitDialog.nNotes", { count: kit.notes }), file: kit.fileName })
+            : t("items.kitDialog.done", { items: counted, file: kit.fileName }),
+          kit.attachments ? t("items.kitDialog.noAttachments", { count: kit.attachments }) : "",
+          unreadable ? t("items.kitDialog.unreadable", { count: unreadable }) : "",
+        ]
+          .filter(Boolean)
+          .join(" "),
       );
     } catch (err) {
       setError(err);
@@ -1229,51 +1229,48 @@ function KitDialog({
     }
   };
   return (
-    <Modal title="Noodkit maken" open onClose={onClose}>
+    <Modal title={t("items.kitDialog.create")} open onClose={onClose}>
       {done ? (
         <div className="form">
           <p>
-            Klaar: {done} Zet het bestand op een USB-stick, open het blad <code>vaultx-noodkit-blad-….html</code> en druk
-            het af. Schrijf het exportwachtwoord met de hand op het blad. Verwijder daarna beide bestanden uit je
-            map Downloads.
+            {t("items.kitDialog.doneBefore", { done })}{" "}<code>vaultx-noodkit-blad-….html</code>{" "}{t("items.kitDialog.doneAfter")}
           </p>
           <div className="form-actions row">
             <button className="btn btn-primary" onClick={onClose}>
-              Sluiten
+              {t("common.close")}
             </button>
           </div>
         </div>
       ) : (
         <form className="form" onSubmit={(e) => void submit(e)}>
           <p className="small muted">
-            Een versleutelde export van je kluis in het formaat van Bitwarden ("JSON, met wachtwoord beveiligd"), plus een
-            blad om af te drukken met de stappen om terug te zetten, ook zonder VaultX. Alles gebeurt in deze browser.
+            {t("items.kitDialog.intro")}
           </p>
           <label>
-            Master password (ter bevestiging)
+            {t("items.kitDialog.masterConfirm")}
             <input type="password" autoComplete="current-password" value={master} onChange={(e) => setMaster(e.target.value)} required />
           </label>
           <label>
-            Wachtwoord voor de export
+            {t("items.kitDialog.exportPassword")}
             <input type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} required />
           </label>
           <label>
-            Nog eens
+            {t("items.kitDialog.again")}
             <input type="password" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} required />
           </label>
           {notesOn && (
             <label className="check">
-              <input type="checkbox" checked={withNotes} onChange={(e) => setWithNotes(e.target.checked)} /> Ook mijn
-              notities (als beveiligde notities in de map "Notities (VaultX)", met hetzelfde wachtwoord)
+              <input type="checkbox" checked={withNotes} onChange={(e) => setWithNotes(e.target.checked)} />{" "}
+              {t("items.kitDialog.withNotes", { folder: NOTES_FOLDER })}
             </label>
           )}
           <ErrorBox error={error} />
           <div className="form-actions row">
             <button type="button" className="btn" onClick={onClose}>
-              Annuleren
+              {t("common.cancel")}
             </button>
             <button className="btn btn-primary" disabled={busy || !master || !pw}>
-              {busy ? "Bezig…" : "Noodkit maken"}
+              {busy ? t("common.busy") : t("items.kitDialog.create")}
             </button>
           </div>
         </form>
@@ -1294,6 +1291,7 @@ function ShareDialog({
   userKey: UserKey;
   onClose: () => void;
 }) {
+  const t = useT();
   const { request } = useWebVault();
   const qc = useQueryClient();
   const [orgId, setOrgId] = useState(orgs[0]?.id ?? "");
@@ -1323,20 +1321,20 @@ function ShareDialog({
     },
     onSuccess: onClose,
   });
-  const title = items.length === 1 ? `"${items[0].name}" delen` : `${items.length} items delen`;
+  const title =
+    items.length === 1
+      ? t("items.shareDialog.titleOne", { name: items[0].name })
+      : t("items.shareDialog.titleMany", { count: items.length });
   return (
     <Modal title={title} open onClose={onClose}>
       <div className="form">
         <p className="small muted">
-          {items.length === 1 ? "Het item verhuist" : `De ${items.length} items verhuizen`} naar de gedeelde kluis:
-          iedereen met toegang tot de gekozen collecties ziet {items.length === 1 ? "het" : "ze"}, ook in de
-          Bitwarden-apps. Daarna {items.length === 1 ? "staat het" : "staan ze"} niet meer in je persoonlijke kluis (de
-          vorige versie blijft bewaard).
+          {t("items.shareDialog.intro", { count: items.length })}
         </p>
         <label className="field">
-          <span>Gedeelde kluis</span>
+          <span>{t("items.shareDialog.sharedVault")}</span>
           <select
-            aria-label="Gedeelde kluis"
+            aria-label={t("items.shareDialog.sharedVault")}
             value={orgId}
             onChange={(e) => {
               setOrgId(e.target.value);
@@ -1354,7 +1352,7 @@ function ShareDialog({
         </label>
         {org && (
           <fieldset className="field">
-            <span>Collecties</span>
+            <span>{t("items.shareDialog.collections")}</span>
             {writableCollections(org).map((c) => (
               <label key={c.id} className="check">
                 <input
@@ -1370,10 +1368,10 @@ function ShareDialog({
         <ErrorBox error={share.error} />
         <div className="row wrap">
           <button className="btn" onClick={onClose}>
-            Annuleren
+            {t("common.cancel")}
           </button>
           <button className="btn btn-primary" disabled={!cols.length || share.isPending} onClick={() => share.mutate()}>
-            {share.isPending ? (items.length > 1 ? `Bezig… ${done}/${items.length}` : "Bezig…") : "Delen"}
+            {share.isPending ? (items.length > 1 ? t("items.shareDialog.progress", { done, length: items.length }) : t("common.busy")) : t("items.shareDialog.share")}
           </button>
         </div>
       </div>
@@ -1401,6 +1399,7 @@ function BulkBar({
   onPickAll: (all: boolean) => void;
   onDone: () => void;
 }) {
+  const t = useT();
   const { request } = useWebVault();
   const qc = useQueryClient();
   const [folder, setFolder] = useState("");
@@ -1431,29 +1430,29 @@ function BulkBar({
   const all = allVisible.length > 0 && items.length === allVisible.length;
   const none = !ids.length || act.isPending;
   return (
-    <div className="wv-bulk" role="region" aria-label="Bulkacties">
+    <div className="wv-bulk" role="region" aria-label={t("items.bulkBar.label")}>
       <label className="check">
-        <input type="checkbox" checked={all} onChange={(e) => onPickAll(e.target.checked)} aria-label="Alles selecteren" />
-        <span role="status">{items.length ? `${items.length} geselecteerd` : "Niets geselecteerd"}</span>
+        <input type="checkbox" checked={all} onChange={(e) => onPickAll(e.target.checked)} aria-label={t("items.bulkBar.selectAll")} />
+        <span role="status">{items.length ? t("items.bulkBar.selected", { length: items.length }) : t("items.bulkBar.noneSelected")}</span>
       </label>
       {trash ? (
         <>
           <button className="btn" disabled={none || !editable.length} onClick={() => act.mutate("restore")}>
-            Terugzetten
+            {t("items.bulkBar.restore")}
           </button>
           <button
             className={confirmDelete ? "btn btn-danger" : "btn"}
             disabled={none || !editable.length}
             onClick={() => (confirmDelete ? act.mutate("delete") : setConfirmDelete(true))}
           >
-            {confirmDelete ? `Zeker? ${editable.length} definitief verwijderen` : "Definitief verwijderen"}
+            {confirmDelete ? t("items.bulkBar.confirmDelete", { length: editable.length }) : t("items.bulkBar.deleteForever")}
           </button>
         </>
       ) : (
         <>
           <span className="row">
-            <select aria-label="Naar map" value={folder} onChange={(e) => setFolder(e.target.value)}>
-              <option value="">Geen map</option>
+            <select aria-label={t("items.bulkBar.toFolder")} value={folder} onChange={(e) => setFolder(e.target.value)}>
+              <option value="">{t("items.bulkBar.noFolder")}</option>
               {folders.map((f) => (
                 <option key={f.id} value={f.id}>
                   {f.name}
@@ -1461,21 +1460,21 @@ function BulkBar({
               ))}
             </select>
             <button className="btn" disabled={none || !personal.length} onClick={() => act.mutate("move")}>
-              Naar map
+              {t("items.bulkBar.toFolder")}
             </button>
           </span>
           <button className="btn" disabled={none || !editable.length} onClick={() => act.mutate("trash")}>
-            Naar prullenbak
+            {t("items.bulkBar.toTrash")}
           </button>
           {shareTargets.length > 0 && (
             <button className="btn" disabled={none || !personal.length} onClick={() => setSharing(true)}>
-              Naar gedeelde kluis…
+              {t("items.bulkBar.toShared")}
             </button>
           )}
         </>
       )}
       {items.length > 0 && personal.length < items.length && !trash && (
-        <span className="muted small">Items in een gedeelde kluis verplaats je niet naar een map of andere kluis.</span>
+        <span className="muted small">{t("items.bulkBar.sharedNoMove")}</span>
       )}
       <ErrorBox error={act.error} />
       {sharing && (
@@ -1495,6 +1494,7 @@ function BulkBar({
 
 // Wachtwoord roteren in de app zelf (NPM, Proxmox, OPNsense) via VaultX.
 function RotateDialog({ item, userKey, onClose }: { item: ItemView; userKey: UserKey; onClose: () => void }) {
+  const t = useT();
   const { request, email } = useWebVault();
   const qc = useQueryClient();
   const urls = item.login.uris.map((u) => u.uri.trim()).filter(Boolean);
@@ -1527,13 +1527,13 @@ function RotateDialog({ item, userKey, onClose }: { item: ItemView; userKey: Use
       if (email) addToHistory(email, userKey, next).catch(() => undefined);
       const updated = withPasswordHistory(withNewPassword(item, next, kind), item);
       const saved = await save(updated);
-      say("Nieuw wachtwoord bewaard in de kluis (het oude staat in de geschiedenis).");
+      say(t("items.rotateDialog.savedNew"));
       const out = await api.post<RotateOut>("/api/v1/rotation/apply", rotateBody(item, kind, url, next));
       out.steps.forEach(say);
       if (!out.ok && !out.changed) {
         // De app heeft nog het oude wachtwoord: het kluisitem terugzetten.
         await save({ ...item, raw: saved });
-        say("Kluisitem teruggezet naar het oude wachtwoord.");
+        say(t("items.rotateDialog.reverted"));
       }
       setResult(out);
     } catch (err) {
@@ -1543,12 +1543,10 @@ function RotateDialog({ item, userKey, onClose }: { item: ItemView; userKey: Use
     }
   };
   return (
-    <Modal title={`Wachtwoord roteren: ${item.name}`} open onClose={onClose}>
+    <Modal title={t("items.rotateDialog.title", { name: item.name })} open onClose={onClose}>
       <div className="form">
         <p className="small muted">
-          VaultX maakt een nieuw wachtwoord van 24 tekens, bewaart het eerst in dit item en zet het dan via de API in de
-          app. Het oude en het nieuwe wachtwoord gaan daarvoor één keer langs de VaultX-server (niet bewaard, niet
-          gelogd). Enkel voor beheerders.
+          {t("items.rotateDialog.intro")}
         </p>
         <label>
           App
@@ -1561,7 +1559,7 @@ function RotateDialog({ item, userKey, onClose }: { item: ItemView; userKey: Use
           </select>
         </label>
         <label>
-          Adres van de app
+          {t("items.rotateDialog.appUrl")}
           <input list="rotate-urls" value={url} onChange={(e) => setUrl(e.target.value)} disabled={busy || !!result} placeholder="https://pve.thuis:8006" />
           <datalist id="rotate-urls">
             {urls.map((u) => (
@@ -1570,11 +1568,11 @@ function RotateDialog({ item, userKey, onClose }: { item: ItemView; userKey: Use
           </datalist>
         </label>
         <p className="small muted">
-          Gebruiker: <code>{item.login.username || "(leeg)"}</code>.
-          {kind === "proxmox" && " Enkel realm pve of pbs; root@pam blijft het break-glass account."}
+          {t("items.rotateDialog.user")}{" "}<code>{item.login.username || "(leeg)"}</code>.
+          {kind === "proxmox" && t("items.rotateDialog.proxmoxNote")}
           {kind === "opnsense" &&
-            " Nodig: velden vx:opnsense-key en vx:opnsense-secret in dit item. root wordt niet geroteerd."}
-          {" "}Zelfondertekend certificaat? Zet veld <code>vx:tls</code> op <code>skip</code>.
+            t("items.rotateDialog.opnsenseNote")}
+          {" "}{t("items.rotateDialog.tlsBefore")}{" "}<code>vx:tls</code>{" "}{t("items.rotateDialog.tlsTo")}{" "}<code>skip</code>.
         </p>
         {log.length > 0 && (
           <ol className="steps">
@@ -1587,19 +1585,19 @@ function RotateDialog({ item, userKey, onClose }: { item: ItemView; userKey: Use
           <div className={result.ok ? "good-box" : "error-box"}>
             {result.ok
               ? result.verified
-                ? "Klaar: het nieuwe wachtwoord werkt."
-                : "Klaar. Meld je één keer aan in de app ter controle."
+                ? t("items.rotateDialog.doneWorks")
+                : t("items.rotateDialog.doneCheck")
               : result.message}
           </div>
         )}
         <ErrorBox error={error} />
         <div className="form-actions row">
           <button className="btn" onClick={onClose}>
-            {result ? "Sluiten" : "Annuleren"}
+            {result ? t("common.close") : t("common.cancel")}
           </button>
           {!result && (
             <button className="btn btn-primary" disabled={busy || !url} onClick={() => void run()}>
-              {busy ? "Bezig…" : "Nu roteren"}
+              {busy ? t("common.busy") : t("items.rotateDialog.rotateNow")}
             </button>
           )}
         </div>
@@ -1609,6 +1607,7 @@ function RotateDialog({ item, userKey, onClose }: { item: ItemView; userKey: Use
 }
 
 function NewItemMenu({ onPick }: { onPick: (t: CipherType) => void }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   // Een SSH-sleutel maken kan met de plugin SSH-kluis (de webkluis maakt of leest de sleutel).
   const sshOn = usePluginOn("ssh-kluis");
@@ -1622,22 +1621,22 @@ function NewItemMenu({ onPick }: { onPick: (t: CipherType) => void }) {
   return (
     <div className="wv-menu" ref={ref}>
       <button className="btn btn-primary" onClick={() => setOpen(!open)} aria-expanded={open}>
-        + Nieuw
+        {t("items.newItemMenu.new")}
       </button>
       {open && (
         <div className="wv-menu-list" role="menu">
           {(Object.keys(CIPHER_TYPES).map(Number) as CipherType[])
-            .filter((t) => t !== 5 || sshOn)
-            .map((t) => (
+            .filter((type) => type !== 5 || sshOn)
+            .map((type) => (
               <button
-                key={t}
+                key={type}
                 role="menuitem"
                 onClick={() => {
                   setOpen(false);
-                  onPick(t);
+                  onPick(type);
                 }}
               >
-                {CIPHER_TYPES[t]}
+                {CIPHER_TYPES[type]}
               </button>
             ))}
         </div>
@@ -1689,6 +1688,7 @@ function FieldRow({
   copy: (label: string, value: string) => Promise<void>;
   copied: string | null;
 }) {
+  const t = useT();
   const [shown, setShown] = useState(false);
   if (!value) return null;
   const display = secret && !shown ? "••••••••••••" : value;
@@ -1708,15 +1708,15 @@ function FieldRow({
         <span className="wv-field-actions">
           {secret && (
             <button className="btn btn-ghost" onClick={() => setShown(!shown)}>
-              {shown ? "Verbergen" : "Tonen"}
+              {shown ? t("items.fieldRow.hide") : t("items.fieldRow.show")}
             </button>
           )}
           <button
             className="btn btn-ghost"
             onClick={() => void copy(label, value)}
-            aria-label={`${copied === label ? "Gekopieerd" : "Kopiëren"}: ${label}`}
+            aria-label={`${copied === label ? t("common.copied") : t("common.copy")}: ${label}`}
           >
-            {copied === label ? "Gekopieerd" : "Kopiëren"}
+            {copied === label ? t("common.copied") : t("common.copy")}
           </button>
         </span>
       </div>
@@ -1726,18 +1726,19 @@ function FieldRow({
 
 /** Lopende code in een rij van *Verificatiecodes*: klikken kopieert. `live` null = master password eerst. */
 function LiveCodeButton({ name, live, onCopy }: { name: string; live: LiveCode | null; onCopy: (code: string) => void }) {
-  if (!live) return <span className="muted small wv-code-hidden">code na master password</span>;
+  const t = useT();
+  if (!live) return <span className="muted small wv-code-hidden">{t("items.liveCodeButton.afterMaster")}</span>;
   const pretty = live.code ? prettyCode(live.code) : "…";
   return (
     // Geen aria-label: de zichtbare code hoort in de toegankelijke naam (axe label-content-name-mismatch).
     // De seconden zijn verborgen voor schermlezers, anders verandert de naam van de knop elke seconde.
     <button
       className="btn btn-ghost wv-code"
-      title="Verificatiecode kopiëren (t)"
+      title={t("items.liveCodeButton.copyCodeKey")}
       disabled={!live.code}
       onClick={() => live.code && onCopy(live.code)}
     >
-      <span className="sr-only">Verificatiecode van {name} kopiëren: </span>
+      <span className="sr-only">{t("items.liveCodeButton.copyCodeOfColon", { name })}{" "}</span>
       <span className="mono">{pretty}</span>
       <span className={live.left <= 5 ? "wv-code-left soon" : "wv-code-left"} aria-hidden="true">
         {live.left}s
@@ -1747,6 +1748,7 @@ function LiveCodeButton({ name, live, onCopy }: { name: string; live: LiveCode |
 }
 
 function Totp({ secret, copy, copied }: { secret: string; copy: (l: string, v: string) => Promise<void>; copied: string | null }) {
+  const t = useT();
   const params = useMemo(() => parseTotp(secret), [secret]);
   const [code, setCode] = useState("");
   const [left, setLeft] = useState(0);
@@ -1761,23 +1763,23 @@ function Totp({ secret, copy, copied }: { secret: string; copy: (l: string, v: s
       setLeft(params.period - (Math.floor(now / 1000) % params.period));
     };
     void tick();
-    const t = window.setInterval(() => void tick(), 1000);
+    const timer = window.setInterval(() => void tick(), 1000);
     return () => {
       alive = false;
-      window.clearInterval(t);
+      window.clearInterval(timer);
     };
   }, [params]);
-  if (!params) return <FieldRow label="TOTP-sleutel" value={secret} secret mono copy={copy} copied={copied} />;
+  if (!params) return <FieldRow label={t("items.totp.key")} value={secret} secret mono copy={copy} copied={copied} />;
   const pretty = prettyCode(code);
   return (
     <div className="wv-field">
-      <div className="wv-field-label muted small">Verificatiecode (TOTP)</div>
+      <div className="wv-field-label muted small">{t("items.totp.title")}</div>
       <div className="wv-field-row">
         <span className="wv-field-value mono wv-totp">{pretty}</span>
         <span className="muted small">{left}s</span>
         <span className="wv-field-actions">
-          <button className="btn btn-ghost" onClick={() => void copy("Verificatiecode", code)} aria-label="Verificatiecode kopiëren">
-            {copied === "Verificatiecode" ? "Gekopieerd" : "Kopiëren"}
+          <button className="btn btn-ghost" onClick={() => void copy("Verificatiecode", code)} aria-label={t("items.totp.copyCode")}>
+            {copied === "Verificatiecode" ? t("common.copied") : t("common.copy")}
           </button>
         </span>
       </div>
@@ -1814,6 +1816,7 @@ function ItemDetail({
   /** Backlog 238: het item heeft een adres op http:// (plugin wachtwoordgezondheid). */
   unsecured?: Unsecured | null;
 }) {
+  const t = useT();
   const rotateOn = usePluginOn("rotatie");
   const sshOn = usePluginOn("ssh-kluis");
   const sendsOn = usePluginOn("sends");
@@ -1854,13 +1857,13 @@ function ItemDetail({
       onClick={() => act.mutate(item.archivedDate ? "unarchive" : "archive")}
       title={
         org
-          ? "Enkel voor jou: de anderen van de gedeelde kluis zien het gewoon"
+          ? t("items.itemDetail.onlyYou")
           : item.archivedDate
             ? undefined
-            : "Uit de lijst en uit het invullen, maar niet weg"
+            : t("items.itemDetail.archiveHint")
       }
     >
-      {item.archivedDate ? "Uit het archief halen" : "Archiveren"}
+      {item.archivedDate ? t("items.itemDetail.unarchive") : t("items.itemDetail.archive")}
     </button>
   );
   // Klonen mag ook met enkel leesrecht (je kan alles al zien), niet als de beheerder het wachtwoord
@@ -1870,9 +1873,9 @@ function ItemDetail({
       className="btn btn-ghost"
       onClick={onClone}
       disabled={!unlocked}
-      title="Een nieuw item met dezelfde inhoud, zonder passkeys, bijlagen en wachtwoordgeschiedenis"
+      title={t("items.itemDetail.cloneHint")}
     >
-      Klonen
+      {t("items.itemDetail.clone")}
     </button>
   );
   // De koppelingen van een SSH-sleutel (vx:login) staan onder "Hoort bij", niet bij Eigen velden.
@@ -1892,19 +1895,18 @@ function ItemDetail({
             {folder && !org && <> · {folder.name}</>}
             {org && (
               <>
-                {" "}
-                · gedeeld in <b>{org.name}</b>
+                {" "}{t("items.itemDetail.sharedIn")}{" "}<b>{org.name}</b>
                 {item.collectionIds.length > 0 &&
                   ` (${item.collectionIds
                     .map((id) => org.collections.find((c) => c.id === id)?.name)
                     .filter(Boolean)
                     .join(", ")})`}
-                {!item.edit && <Badge tone="neutral">alleen lezen</Badge>}
+                {!item.edit && <Badge tone="neutral">{t("items.itemDetail.readOnly")}</Badge>}
               </>
             )}
-            {item.deletedDate && <Badge tone="warn">in prullenbak</Badge>}
-            {item.archivedDate && !item.deletedDate && <Badge tone="neutral">gearchiveerd</Badge>}
-            {item.broken && <Badge tone="bad">deels niet te ontsleutelen</Badge>}
+            {item.deletedDate && <Badge tone="warn">{t("items.itemDetail.inTrash")}</Badge>}
+            {item.archivedDate && !item.deletedDate && <Badge tone="neutral">{t("items.itemDetail.archived")}</Badge>}
+            {item.broken && <Badge tone="bad">{t("items.itemDetail.partlyUnreadable")}</Badge>}
           </div>
         </div>
         <div className="wv-view-actions">
@@ -1916,14 +1918,14 @@ function ItemDetail({
           ) : item.deletedDate ? (
             <>
               <button className="btn" disabled={act.isPending} onClick={() => act.mutate("restore")}>
-                Terugzetten
+                {t("items.itemDetail.restore")}
               </button>
               <button
                 className="btn btn-danger"
                 disabled={act.isPending}
-                onClick={() => confirm(`"${item.name}" definitief verwijderen?`) && act.mutate("delete")}
+                onClick={() => confirm(t("items.itemDetail.confirmDelete", { name: item.name })) && act.mutate("delete")}
               >
-                Definitief verwijderen
+                {t("items.itemDetail.deleteForever")}
               </button>
             </>
           ) : (
@@ -1933,24 +1935,24 @@ function ItemDetail({
                 className="btn btn-ghost"
                 disabled={act.isPending}
                 onClick={() => act.mutate("favorite")}
-                aria-label={item.favorite ? "Geen favoriet meer" : "Favoriet maken"}
-                title={item.favorite ? "Geen favoriet meer" : "Favoriet maken"}
+                aria-label={item.favorite ? t("items.itemDetail.unfavorite") : t("items.itemDetail.favorite")}
+                title={item.favorite ? t("items.itemDetail.unfavorite") : t("items.itemDetail.favorite")}
               >
                 {item.favorite ? "★" : "☆"}
               </button>
               )}
               <button className="btn" onClick={onEdit} disabled={!unlocked || item.broken}>
-                Bewerken
+                {t("items.itemDetail.edit")}
               </button>
               {cloneButton}
               {rotateOn && item.type === 1 && item.login.password && (
                 <button className="btn btn-ghost" onClick={() => setRotating(true)} disabled={!unlocked || item.broken}>
-                  Roteren…
+                  {t("items.itemDetail.rotate")}
                 </button>
               )}
               {!org && shareTargets.length > 0 && (
                 <button className="btn btn-ghost" onClick={() => setSharing(true)} disabled={!unlocked || item.broken}>
-                  Delen…
+                  {t("items.itemDetail.shareItem")}
                 </button>
               )}
               {sendsOn && (
@@ -1958,14 +1960,14 @@ function ItemDetail({
                   className="btn btn-ghost"
                   onClick={() => setLinking(true)}
                   disabled={!unlocked || item.broken}
-                  title="Een eenmalige link voor iemand zonder VaultX"
+                  title={t("items.itemDetail.shareLinkHint")}
                 >
-                  Delen via link…
+                  {t("items.itemDetail.shareLink")}
                 </button>
               )}
               {archiveButton}
               <button className="btn btn-ghost btn-danger-text" disabled={act.isPending} onClick={() => act.mutate("trash")}>
-                Naar prullenbak
+                {t("items.itemDetail.toTrash")}
               </button>
             </>
           )}
@@ -1986,21 +1988,20 @@ function ItemDetail({
         <>
           {item.type === 1 && (
             <div className="wv-group">
-              {row("Gebruikersnaam", item.login.username)}
+              {row(t("items.itemDetail.username"), item.login.username)}
               {item.viewPassword
-                ? row("Wachtwoord", item.login.password, { secret: true })
-                : row("Wachtwoord", "(verborgen door de beheerder)")}
+                ? row(t("items.itemDetail.password"), item.login.password, { secret: true })
+                : row(t("items.itemDetail.password"), t("items.itemDetail.hiddenByAdmin"))}
               {item.login.totp && <Totp secret={item.login.totp} copy={copy} copied={copied} />}
               {!item.login.totp && twofa && (
                 <div className="wv-field">
-                  <div className="wv-field-label muted small">Tweestapsverificatie</div>
+                  <div className="wv-field-label muted small">{t("items.itemDetail.twofa")}</div>
                   {/* Een <p>: de link staat in lopende tekst en is dan onderlijnd (axe link-in-text-block). */}
                   <p className="small wv-twofa-hint">
-                    {twofa.domain} biedt het aan met een authenticator-app. Zet het daar aan en bewaar de sleutel
-                    hier (Bewerken &gt; TOTP-sleutel).{" "}
+                    {t("items.itemDetail.twofaHint", { domain: twofa.domain })}{" "}
                     {twofa.docs && (
                       <a href={twofa.docs} target="_blank" rel="noopener noreferrer">
-                        Hoe zet je het aan?
+                        {t("items.itemDetail.howTo")}
                       </a>
                     )}
                   </p>
@@ -2008,14 +2009,14 @@ function ItemDetail({
               )}
               {unsecured && (
                 <div className="wv-field">
-                  <div className="wv-field-label muted small">Onveilig adres</div>
+                  <div className="wv-field-label muted small">{t("items.itemDetail.unsecured")}</div>
                   <p className="small wv-unsecured-hint">
-                    <code>{unsecured.uri}</code> gebruikt geen https: het wachtwoord gaat leesbaar over het netwerk.{" "}
+                    <code>{unsecured.uri}</code>{" "}{t("items.itemDetail.noHttps")}{" "}
                     <a href={unsecured.https} target="_blank" rel="noopener noreferrer">
-                      Probeer {unsecured.https.replace(/\/$/, "")}
+                      {t("items.itemDetail.tryHttps", { replace: unsecured.https.replace(/\/$/, "") })}
                     </a>
-                    ; werkt dat, pas dan het adres aan (Bewerken &gt; Website).
-                    {unsecured.local && " Op je eigen netwerk geeft NPM https met een eigen certificaat."}
+                    {t("items.itemDetail.unsecuredAfter")}
+                    {unsecured.local && t("items.itemDetail.unsecuredLan")}
                   </p>
                 </div>
               )}
@@ -2028,7 +2029,7 @@ function ItemDetail({
                 <div key={n} className="wv-field">
                   <div className="wv-field-label muted small">
                     Passkey{item.login.passkeys.length > 1 ? ` ${n + 1}` : ""}
-                    {p.creationDate && <> · aangemaakt {formatDate(p.creationDate)}</>}
+                    {p.creationDate && <>{" "}{t("items.itemDetail.createdOn", { date: formatDate(p.creationDate) })}</>}
                   </div>
                   <div className="wv-field-row">
                     <span className="wv-field-value">{passkeyLabel(p)}</span>
@@ -2036,8 +2037,7 @@ function ItemDetail({
                 </div>
               ))}
               <p className="muted small">
-                Aanmelden met een passkey uit de kluis kan met VaultX Invuller of de Bitwarden-apps. De private sleutel
-                verlaat je kluis niet.
+                {t("items.itemDetail.passkeyHint")}
               </p>
             </div>
           )}
@@ -2059,36 +2059,36 @@ function ItemDetail({
           )}
           {item.type === 3 && (
             <div className="wv-group">
-              {row("Kaarthouder", item.card.cardholderName)}
-              {row("Merk", item.card.brand)}
-              {row("Kaartnummer", item.card.number, { secret: true })}
+              {row(t("items.itemDetail.cardholder"), item.card.cardholderName)}
+              {row(t("items.itemDetail.brand"), item.card.brand)}
+              {row(t("items.itemDetail.cardNumber"), item.card.number, { secret: true })}
               {row(
-                "Vervaldatum",
+                t("items.itemDetail.expiry"),
                 [item.card.expMonth.padStart(item.card.expMonth ? 2 : 0, "0"), item.card.expYear].filter(Boolean).join(" / "),
               )}
-              {row("Beveiligingscode", item.card.code, { secret: true })}
+              {row(t("items.itemDetail.securityCode"), item.card.code, { secret: true })}
             </div>
           )}
           {item.type === 4 && (
-            <div className="wv-group">{IDENTITY_FIELDS.map(([k, label]) => row(label, item.identity[k]))}</div>
+            <div className="wv-group">{IDENTITY_KEYS.map((k) => row(IDENTITY_LABELS[k], item.identity[k]))}</div>
           )}
           {item.type === 5 && (
             <div className="wv-group">
-              {row("Vingerafdruk", item.sshKey.keyFingerprint, { mono: true })}
-              {row("Publieke sleutel", item.sshKey.publicKey, { mono: true, multiline: true })}
-              {row("Private sleutel", item.sshKey.privateKey, { secret: true, multiline: true })}
+              {row(t("items.itemDetail.fingerprint"), item.sshKey.keyFingerprint, { mono: true })}
+              {row(t("items.itemDetail.publicKey"), item.sshKey.publicKey, { mono: true, multiline: true })}
+              {row(t("items.itemDetail.privateKey"), item.sshKey.privateKey, { secret: true, multiline: true })}
             </div>
           )}
           {sshOn && <SshLinks item={item} items={items} onOpen={onOpen} />}
-          {item.notes && <div className="wv-group">{row("Notities", item.notes, { multiline: true })}</div>}
+          {item.notes && <div className="wv-group">{row(t("items.itemDetail.notes"), item.notes, { multiline: true })}</div>}
           {shownFields.length > 0 && (
             <div className="wv-group">
-              <div className="wv-group-head">Eigen velden</div>
+              <div className="wv-group-head">{t("items.itemDetail.customFields")}</div>
               {shownFields.map((f, n) => (
                 <FieldRow
                   key={n}
-                  label={f.name || `Veld ${n + 1}`}
-                  value={f.type === 2 ? (f.value === "true" ? "Ja" : "Nee") : f.value}
+                  label={f.name || t("items.itemDetail.fieldN", { n: n + 1 })}
+                  value={f.type === 2 ? (f.value === "true" ? t("items.itemDetail.yes") : t("items.itemDetail.no")) : f.value}
                   secret={f.type === 1}
                   copy={copy}
                   copied={copied}
@@ -2101,14 +2101,15 @@ function ItemDetail({
         </>
       )}
       <div className="muted small wv-dates">
-        Laatst gewijzigd {formatDate(item.revisionDate)} · aangemaakt {formatDate(item.creationDate)}
-        {item.login.passwordRevisionDate && <> · wachtwoord gewijzigd {formatDate(item.login.passwordRevisionDate)}</>}
+        {t("items.itemDetail.modified", { date: formatDate(item.revisionDate), date2: formatDate(item.creationDate) })}
+        {item.login.passwordRevisionDate && <>{" "}{t("items.itemDetail.passwordChanged", { date: formatDate(item.login.passwordRevisionDate) })}</>}
       </div>
     </div>
   );
 }
 
 function Reprompt({ verify, onOk }: { verify: (pw: string) => Promise<boolean>; onOk: () => void }) {
+  const t = useT();
   const [pw, setPw] = useState("");
   const [busy, setBusy] = useState(false);
   const [wrong, setWrong] = useState(false);
@@ -2122,16 +2123,16 @@ function Reprompt({ verify, onOk }: { verify: (pw: string) => Promise<boolean>; 
   return (
     <form className="form wv-group" onSubmit={submit} style={{ maxWidth: 420 }}>
       <p className="muted small" style={{ margin: 0 }}>
-        Dit item vraagt je master password opnieuw voor je het kan bekijken.
+        {t("items.reprompt.intro")}
       </p>
       <label className="field">
         <span>Master password</span>
         <input type="password" autoComplete="current-password" autoFocus value={pw} onChange={(e) => setPw(e.target.value)} />
       </label>
-      {wrong && <div className="error-box">Master password is onjuist</div>}
+      {wrong && <div className="error-box">{t("items.reprompt.wrong")}</div>}
       <div className="form-actions">
         <button className="btn btn-primary" disabled={busy || !pw}>
-          {busy ? "Controleren…" : "Tonen"}
+          {busy ? t("items.reprompt.checking") : t("items.reprompt.show")}
         </button>
       </div>
     </form>
@@ -2139,17 +2140,18 @@ function Reprompt({ verify, onOk }: { verify: (pw: string) => Promise<boolean>; 
 }
 
 function PasswordHistory({ item, copy, copied }: { item: ItemView; copy: (l: string, v: string) => Promise<void>; copied: string | null }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   return (
     <div className="wv-group">
       <button className="btn-link" onClick={() => setOpen(!open)}>
-        Wachtwoordgeschiedenis ({item.passwordHistory.length})
+        {t("items.passwordHistory.title", { length: item.passwordHistory.length })}
       </button>
       {open &&
         item.passwordHistory.map((h, n) => (
           <FieldRow
             key={n}
-            label={`Gebruikt tot ${formatDate(h.lastUsedDate)}`}
+            label={t("items.passwordHistory.usedUntil", { date: formatDate(h.lastUsedDate) })}
             value={h.password}
             secret
             copy={copy}
@@ -2161,6 +2163,7 @@ function PasswordHistory({ item, copy, copied }: { item: ItemView; copy: (l: str
 }
 
 function Attachments({ item, userKey }: { item: ItemView; userKey: UserKey }) {
+  const t = useT();
   const vault = useWebVault();
   const { request } = vault;
   const qc = useQueryClient();
@@ -2188,17 +2191,17 @@ function Attachments({ item, userKey }: { item: ItemView; userKey: UserKey }) {
   return (
     <div className="wv-group">
       <div className="wv-group-head">
-        Bijlagen
+        {t("items.attachments.title")}
         {!item.deletedDate && item.edit && (
           <>
             <button className="btn-link" onClick={() => input.current?.click()} disabled={upload.isPending}>
-              {upload.isPending ? "Versleutelen en uploaden…" : "+ bijlage"}
+              {upload.isPending ? t("items.attachments.uploading") : t("items.attachments.add")}
             </button>
             <input
               ref={input}
               type="file"
               hidden
-              aria-label="Bijlage toevoegen"
+              aria-label={t("items.attachments.addLabel")}
               onChange={(e) => {
                 const f = e.target.files?.[0];
                 if (f) upload.mutate(f);
@@ -2208,22 +2211,22 @@ function Attachments({ item, userKey }: { item: ItemView; userKey: UserKey }) {
           </>
         )}
       </div>
-      {!item.attachments.length && <div className="muted small">Geen bijlagen.</div>}
+      {!item.attachments.length && <div className="muted small">{t("items.attachments.none")}</div>}
       {item.attachments.map((a) => (
         <div key={a.id} className="wv-field-row">
           <span className="wv-field-value">{a.fileName}</span>
           <span className="muted small">{a.sizeName}</span>
           <span className="wv-field-actions">
             <button className="btn btn-ghost" onClick={() => download.mutate(a)} disabled={download.isPending}>
-              Downloaden
+              {t("items.attachments.download")}
             </button>
             {!item.deletedDate && item.edit && (
               <button
                 className="btn btn-ghost btn-danger-text"
-                onClick={() => confirm(`Bijlage "${a.fileName}" verwijderen?`) && remove.mutate(a)}
+                onClick={() => confirm(t("items.attachments.confirmDelete", { fileName: a.fileName })) && remove.mutate(a)}
                 disabled={remove.isPending}
               >
-                Verwijderen
+                {t("items.attachments.delete")}
               </button>
             )}
           </span>
@@ -2256,6 +2259,7 @@ function ItemEditor({
   onCancel: () => void;
   onSaved: (id: string) => void;
 }) {
+  const t = useT();
   const { request } = useWebVault();
   const qc = useQueryClient();
   const passkeysOn = usePluginOn("passkeys");
@@ -2292,7 +2296,11 @@ function ItemEditor({
   return (
     <form className="form wv-editor" onSubmit={submit}>
       <div className="wv-view-head">
-        <h2>{isNew ? `Nieuw item: ${CIPHER_TYPES[v.type].toLowerCase()}` : `${v.name || "Item"} bewerken`}</h2>
+        <h2>
+          {isNew
+            ? t("items.itemEditor.newTitle", { type: CIPHER_TYPES[v.type] })
+            : t("items.itemEditor.editTitle", { name: v.name || "Item" })}
+        </h2>
       </div>
       {notice && (
         <p className="muted small" role="status">
@@ -2301,14 +2309,14 @@ function ItemEditor({
       )}
       <div className="grid-form">
         <label className="field">
-          <span>Naam</span>
+          <span>{t("items.itemEditor.name")}</span>
           <input required autoFocus={isNew} value={v.name} onChange={(e) => set({ name: e.target.value })} />
         </label>
         {!v.organizationId && (
           <label className="field">
-            <span>Map</span>
-            <select aria-label="Map" value={v.folderId ?? ""} onChange={(e) => set({ folderId: e.target.value || null })}>
-              <option value="">Geen map</option>
+            <span>{t("items.itemEditor.folder")}</span>
+            <select aria-label={t("items.itemEditor.folder")} value={v.folderId ?? ""} onChange={(e) => set({ folderId: e.target.value || null })}>
+              <option value="">{t("items.itemEditor.noFolder")}</option>
               {folders.map((f) => (
                 <option key={f.id} value={f.id}>
                   {f.name}
@@ -2321,9 +2329,9 @@ function ItemEditor({
       {isNew && writableOrgs.length > 0 && (
         <div className="grid-form">
           <label className="field">
-            <span>Bewaren in</span>
+            <span>{t("items.itemEditor.saveIn")}</span>
             <select
-              aria-label="Bewaren in"
+              aria-label={t("items.itemEditor.saveIn")}
               value={v.organizationId ?? ""}
               onChange={(e) => {
                 const o = writableOrgs.find((x) => x.id === e.target.value);
@@ -2331,17 +2339,17 @@ function ItemEditor({
                 set({ organizationId: o?.id ?? null, collectionIds: first ? [first] : [], folderId: null });
               }}
             >
-              <option value="">Mijn kluis (persoonlijk)</option>
+              <option value="">{t("items.itemEditor.personal")}</option>
               {writableOrgs.map((o) => (
                 <option key={o.id} value={o.id}>
-                  Gedeeld: {o.name}
+                  {t("items.itemEditor.sharedName", { name: o.name })}
                 </option>
               ))}
             </select>
           </label>
           {currentOrg && (
             <fieldset className="field">
-              <span>Collecties</span>
+              <span>{t("items.itemEditor.collections")}</span>
               {writableCollections(currentOrg).map((c) => (
                 <label key={c.id} className="check">
                   <input
@@ -2372,7 +2380,7 @@ function ItemEditor({
           />
           <PasswordInput value={v.login.password} onChange={(password) => setLogin({ password })} />
           <label className="field">
-            <span>TOTP-sleutel (base32 of otpauth://)</span>
+            <span>{t("items.itemEditor.totpKey")}</span>
             <input autoComplete="off" className="mono" value={v.login.totp} onChange={(e) => setLogin({ totp: e.target.value })} />
           </label>
           {passkeysOn && initial.login.passkeys.length > 0 && (
@@ -2385,17 +2393,16 @@ function ItemEditor({
                     type="button"
                     className="btn btn-ghost btn-danger-text"
                     disabled={Boolean(p.raw)}
-                    aria-label={`Passkey ${passkeyLabel(p)} verwijderen`}
+                    aria-label={t("items.itemEditor.deletePasskey", { passkeyLabel: passkeyLabel(p) })}
                     onClick={() => setLogin({ passkeys: v.login.passkeys.filter((_, i) => i !== n) })}
                   >
-                    Verwijderen
+                    {t("items.itemEditor.delete")}
                   </button>
                 </div>
               ))}
               {v.login.passkeys.length < initial.login.passkeys.length && (
                 <p className="muted small" role="status">
-                  Na Opslaan is de passkey weg uit je kluis. De site kent hem nog: verwijder hem daar ook (bij je
-                  beveiligingsinstellingen).
+                  {t("items.itemEditor.passkeyRemoved")}
                 </p>
               )}
             </div>
@@ -2415,7 +2422,7 @@ function ItemEditor({
                 <button
                   type="button"
                   className="btn btn-ghost"
-                  aria-label={`Website ${n + 1} weghalen`}
+                  aria-label={t("items.itemEditor.removeWebsite", { n: n + 1 })}
                   onClick={() => setLogin({ uris: v.login.uris.filter((_, i) => i !== n) })}
                 >
                   ×
@@ -2434,30 +2441,30 @@ function ItemEditor({
       {v.type === 3 && (
         <div className="grid-form">
           <label className="field">
-            <span>Kaarthouder</span>
+            <span>{t("items.itemEditor.cardholder")}</span>
             <input value={v.card.cardholderName} onChange={(e) => setCard({ cardholderName: e.target.value })} />
           </label>
           <label className="field">
-            <span>Merk</span>
-            <select aria-label="Merk" value={v.card.brand} onChange={(e) => setCard({ brand: e.target.value })}>
+            <span>{t("items.itemEditor.brand")}</span>
+            <select aria-label={t("items.itemEditor.brand")} value={v.card.brand} onChange={(e) => setCard({ brand: e.target.value })}>
               {[...new Set(["", "Visa", "Mastercard", "Amex", "Maestro", "Bancontact", "Discover", "Other", v.card.brand])].map((b) => (
                 <option key={b} value={b}>
-                  {b === "" ? "—" : b === "Other" ? "Andere" : b}
+                  {b === "" ? "—" : b === "Other" ? t("items.itemEditor.other") : b}
                 </option>
               ))}
             </select>
           </label>
           <label className="field">
-            <span>Kaartnummer</span>
+            <span>{t("items.itemEditor.cardNumber")}</span>
             <input autoComplete="off" className="mono" value={v.card.number} onChange={(e) => setCard({ number: e.target.value })} />
           </label>
           <label className="field">
-            <span>Beveiligingscode</span>
+            <span>{t("items.itemEditor.securityCode")}</span>
             <input autoComplete="off" className="mono" value={v.card.code} onChange={(e) => setCard({ code: e.target.value })} />
           </label>
           <label className="field">
-            <span>Vervalmaand</span>
-            <select aria-label="Vervalmaand" value={v.card.expMonth} onChange={(e) => setCard({ expMonth: e.target.value })}>
+            <span>{t("items.itemEditor.expMonth")}</span>
+            <select aria-label={t("items.itemEditor.expMonth")} value={v.card.expMonth} onChange={(e) => setCard({ expMonth: e.target.value })}>
               <option value="">—</option>
               {Array.from({ length: 12 }, (_, i) => String(i + 1)).map((m) => (
                 <option key={m} value={m}>
@@ -2467,7 +2474,7 @@ function ItemEditor({
             </select>
           </label>
           <label className="field">
-            <span>Vervaljaar</span>
+            <span>{t("items.itemEditor.expYear")}</span>
             <input inputMode="numeric" value={v.card.expYear} onChange={(e) => setCard({ expYear: e.target.value })} />
           </label>
         </div>
@@ -2475,9 +2482,9 @@ function ItemEditor({
 
       {v.type === 4 && (
         <div className="grid-form">
-          {IDENTITY_FIELDS.map(([k, label]) => (
+          {IDENTITY_KEYS.map((k) => (
             <label key={k} className="field">
-              <span>{label}</span>
+              <span>{IDENTITY_LABELS[k]}</span>
               <input value={v.identity[k]} onChange={(e) => set({ identity: { ...v.identity, [k]: e.target.value } })} />
             </label>
           ))}
@@ -2488,52 +2495,52 @@ function ItemEditor({
       {v.type === 5 && !sshOn && (
         <>
           <label className="field">
-            <span>Private sleutel</span>
+            <span>{t("items.itemEditor.privateKey")}</span>
             <textarea rows={5} className="mono" value={v.sshKey.privateKey} onChange={(e) => set({ sshKey: { ...v.sshKey, privateKey: e.target.value } })} />
           </label>
           <label className="field">
-            <span>Publieke sleutel</span>
+            <span>{t("items.itemEditor.publicKey")}</span>
             <textarea rows={2} className="mono" value={v.sshKey.publicKey} onChange={(e) => set({ sshKey: { ...v.sshKey, publicKey: e.target.value } })} />
           </label>
           <label className="field">
-            <span>Vingerafdruk</span>
+            <span>{t("items.itemEditor.fingerprint")}</span>
             <input className="mono" value={v.sshKey.keyFingerprint} onChange={(e) => set({ sshKey: { ...v.sshKey, keyFingerprint: e.target.value } })} />
           </label>
         </>
       )}
 
       <label className="field">
-        <span>Notities</span>
+        <span>{t("items.itemEditor.notes")}</span>
         <textarea rows={v.type === 2 ? 10 : 4} value={v.notes} onChange={(e) => set({ notes: e.target.value })} />
       </label>
 
       <div className="field">
-        <span>Eigen velden</span>
+        <span>{t("items.itemEditor.customFields")}</span>
         {v.fields.map((f, n) => {
           if (sshOn && isSshLinkField(v, f.name)) return null; // bij "Hoort bij" hierboven
           const update = (patch: Partial<typeof f>) => set({ fields: v.fields.map((x, i) => (i === n ? { ...x, ...patch } : x)) });
           return (
             <div key={n} className="row">
-              <select aria-label={`Soort veld ${n + 1}`} value={f.type} onChange={(e) => update({ type: Number(e.target.value), value: "" })}>
-                {Object.entries(FIELD_TYPES).map(([t, label]) => (
-                  <option key={t} value={t}>
+              <select aria-label={t("items.itemEditor.fieldType", { n: n + 1 })} value={f.type} onChange={(e) => update({ type: Number(e.target.value), value: "" })}>
+                {Object.entries(FIELD_TYPES).map(([ft, label]) => (
+                  <option key={ft} value={ft}>
                     {label}
                   </option>
                 ))}
-                {f.type === 3 && <option value={3}>Gekoppeld</option>}
+                {f.type === 3 && <option value={3}>{t("items.itemEditor.linked")}</option>}
               </select>
-              <input aria-label={`Naam veld ${n + 1}`} placeholder="Naam" value={f.name} onChange={(e) => update({ name: e.target.value })} />
+              <input aria-label={t("items.itemEditor.fieldName", { n: n + 1 })} placeholder={t("items.itemEditor.name")} value={f.name} onChange={(e) => update({ name: e.target.value })} />
               {f.type === 2 ? (
                 <input
                   type="checkbox"
-                  aria-label={`Waarde veld ${n + 1}`}
+                  aria-label={t("items.itemEditor.fieldValue", { n: n + 1 })}
                   checked={f.value === "true"}
                   onChange={(e) => update({ value: e.target.checked ? "true" : "false" })}
                 />
               ) : (
                 <input
-                  aria-label={`Waarde veld ${n + 1}`}
-                  placeholder="Waarde"
+                  aria-label={t("items.itemEditor.fieldValue", { n: n + 1 })}
+                  placeholder={t("items.itemEditor.value")}
                   type={f.type === 1 ? "password" : "text"}
                   autoComplete="off"
                   value={f.value}
@@ -2541,7 +2548,7 @@ function ItemEditor({
                   onChange={(e) => update({ value: e.target.value })}
                 />
               )}
-              <button type="button" className="btn btn-ghost" aria-label={`Veld ${n + 1} weghalen`} onClick={() => set({ fields: v.fields.filter((_, i) => i !== n) })}>
+              <button type="button" className="btn btn-ghost" aria-label={t("items.itemEditor.removeField", { n: n + 1 })} onClick={() => set({ fields: v.fields.filter((_, i) => i !== n) })}>
                 ×
               </button>
             </div>
@@ -2549,27 +2556,27 @@ function ItemEditor({
         })}
         <div>
           <button type="button" className="btn-link" onClick={() => set({ fields: [...v.fields, { name: "", value: "", type: 0, linkedId: null }] })}>
-            + veld
+            {t("items.itemEditor.addField")}
           </button>
         </div>
       </div>
 
       <label className="check">
         <input type="checkbox" checked={v.favorite} onChange={(e) => set({ favorite: e.target.checked })} />
-        Favoriet
+        {t("items.itemEditor.favoriteToggle")}
       </label>
       <label className="check">
         <input type="checkbox" checked={v.reprompt} onChange={(e) => set({ reprompt: e.target.checked })} />
-        Master password opnieuw vragen om dit item te bekijken
+        {t("items.itemEditor.reprompt")}
       </label>
 
       <ErrorBox error={save.error} />
       <div className="form-actions row">
         <button type="button" className="btn" onClick={onCancel}>
-          Annuleren
+          {t("common.cancel")}
         </button>
         <button className="btn btn-primary" disabled={save.isPending || !v.name.trim()}>
-          {save.isPending ? "Versleutelen en opslaan…" : "Opslaan"}
+          {save.isPending ? t("items.itemEditor.saving") : t("common.save")}
         </button>
       </div>
     </form>
@@ -2581,6 +2588,7 @@ function ItemEditor({
 const HISTORY_SETTLE_MS = 1000;
 
 function PasswordInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const t = useT();
   const { key, email } = useWebVault();
   const [shown, setShown] = useState(false);
   const [choice, setChoice] = useState<GeneratorChoice>(loadChoice);
@@ -2609,7 +2617,7 @@ function PasswordInput({ value, onChange }: { value: string; onChange: (v: strin
       const out = generateSecret(c);
       secret = typeof out === "string" ? out : await out;
     } catch {
-      setGenError(new Error("De woordenlijst voor een wachtzin laadde niet. Probeer het opnieuw."));
+      setGenError(new Error(t("items.passwordInput.wordsFailed")));
       return;
     }
     setGenError(null);
@@ -2632,10 +2640,10 @@ function PasswordInput({ value, onChange }: { value: string; onChange: (v: strin
   const pp = choice.passphrase;
   return (
     <div className="field">
-      <span>Wachtwoord</span>
+      <span>{t("items.passwordInput.password")}</span>
       <div className="row">
         <input
-          aria-label="Wachtwoord"
+          aria-label={t("items.passwordInput.password")}
           type={shown ? "text" : "password"}
           autoComplete="new-password"
           className="mono"
@@ -2643,17 +2651,17 @@ function PasswordInput({ value, onChange }: { value: string; onChange: (v: strin
           onChange={(e) => onChange(e.target.value)}
         />
         <button type="button" className="btn btn-ghost" onClick={() => setShown(!shown)}>
-          {shown ? "Verbergen" : "Tonen"}
+          {shown ? t("items.passwordInput.hide") : t("items.passwordInput.show")}
         </button>
         <button type="button" className="btn" onClick={() => void generate()}>
-          Genereren
+          {t("items.passwordInput.generate")}
         </button>
         <button
           type="button"
           className="btn btn-ghost"
           onClick={() => setShowOpts(!showOpts)}
           aria-expanded={showOpts}
-          aria-label="Instellingen van de generator"
+          aria-label={t("items.passwordInput.settings")}
         >
           ⚙
         </button>
@@ -2661,20 +2669,20 @@ function PasswordInput({ value, onChange }: { value: string; onChange: (v: strin
       {showOpts && (
         <div className="row wrap wv-gen small">
           <label className="row">
-            Soort
+            {t("items.passwordInput.kind")}
             <select
-              aria-label="Soort"
+              aria-label={t("items.passwordInput.kind")}
               value={choice.kind}
               onChange={(e) => update({ ...choice, kind: e.target.value as GeneratorChoice["kind"] })}
             >
-              <option value="password">Wachtwoord</option>
-              <option value="passphrase">Wachtzin</option>
+              <option value="password">{t("items.passwordInput.password")}</option>
+              <option value="passphrase">{t("items.passwordInput.passphrase")}</option>
             </select>
           </label>
           {choice.kind === "password" ? (
             <>
               <label className="row">
-                Lengte
+                {t("items.passwordInput.length")}
                 <input
                   type="number"
                   min={8}
@@ -2701,7 +2709,7 @@ function PasswordInput({ value, onChange }: { value: string; onChange: (v: strin
           ) : (
             <>
               <label className="row">
-                Woorden
+                {t("items.passwordInput.words")}
                 <input
                   type="number"
                   min={3}
@@ -2712,9 +2720,9 @@ function PasswordInput({ value, onChange }: { value: string; onChange: (v: strin
                 />
               </label>
               <label className="row">
-                Scheiding
+                {t("items.passwordInput.separator")}
                 <input
-                  aria-label="Scheidingsteken"
+                  aria-label={t("items.passwordInput.separatorChar")}
                   value={pp.separator}
                   maxLength={3}
                   onChange={(e) => setPp({ separator: e.target.value })}
@@ -2723,17 +2731,17 @@ function PasswordInput({ value, onChange }: { value: string; onChange: (v: strin
               </label>
               <label className="check">
                 <input type="checkbox" checked={pp.capitalize} onChange={(e) => setPp({ capitalize: e.target.checked })} />
-                Hoofdletter
+                {t("items.passwordInput.capitalize")}
               </label>
               <label className="check">
                 <input type="checkbox" checked={pp.number} onChange={(e) => setPp({ number: e.target.checked })} />
-                Cijfer
+                {t("items.passwordInput.number")}
               </label>
               <span className="muted">≈ {passphraseBits(pp)} bits</span>
             </>
           )}
           <button type="button" className="btn-link" onClick={() => setHistoryOpen(true)}>
-            Geschiedenis…
+            {t("items.passwordInput.history")}
           </button>
         </div>
       )}
@@ -2767,6 +2775,7 @@ function FolderDialog({
   onClose: () => void;
   onDeleted: (id: string) => void;
 }) {
+  const t = useT();
   const { request } = useWebVault();
   const qc = useQueryClient();
   const [name, setName] = useState("");
@@ -2793,7 +2802,7 @@ function FolderDialog({
     onSuccess: done,
   });
   return (
-    <Modal title={existing ? "Map bewerken" : "Nieuwe map"} open={folder !== null} onClose={onClose}>
+    <Modal title={existing ? t("items.folderDialog.edit") : t("items.folderDialog.newFolder")} open={folder !== null} onClose={onClose}>
       <form
         className="form"
         onSubmit={(e) => {
@@ -2802,7 +2811,7 @@ function FolderDialog({
         }}
       >
         <label className="field">
-          <span>Naam</span>
+          <span>{t("items.folderDialog.name")}</span>
           <input autoFocus required value={name} onChange={(e) => setName(e.target.value)} />
         </label>
         <ErrorBox error={save.error ?? remove.error} />
@@ -2812,13 +2821,13 @@ function FolderDialog({
               type="button"
               className="btn btn-ghost btn-danger-text"
               disabled={remove.isPending}
-              onClick={() => confirm(`Map "${existing.name}" verwijderen? De items blijven bestaan, zonder map.`) && remove.mutate()}
+              onClick={() => confirm(t("items.folderDialog.confirmDelete", { name: existing.name })) && remove.mutate()}
             >
-              Verwijderen
+              {t("items.folderDialog.delete")}
             </button>
           )}
           <button className="btn btn-primary" disabled={save.isPending || !name.trim()}>
-            Opslaan
+            {t("common.save")}
           </button>
         </div>
       </form>

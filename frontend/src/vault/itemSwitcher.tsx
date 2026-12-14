@@ -2,6 +2,7 @@ import { useCallback } from "react";
 import { QuickPicker, type PickerOption } from "../components/QuickPicker";
 import type { ItemView, OrgView } from "./items";
 import { itemHint, itemPickerItems } from "./quickOpen";
+import { useT } from "../i18n";
 
 /**
  * Item openen (Ctrl+O, backlog 163): de gedeelde snelkiezer van Notities en de Configs-kluis, op
@@ -28,6 +29,7 @@ export function ItemSwitcher({
   /** Meteen na het sluiten: hier zet de webkluis de focus op het gekozen item (backlog 209). */
   onClosed?: () => void;
 }) {
+  const t = useT();
   const options = useCallback(
     (q: string): PickerOption[] => {
       // Dicht: niets berekenen (de lijst sorteert alle items opnieuw bij elke selectie).
@@ -43,16 +45,16 @@ export function ItemSwitcher({
   );
   return (
     <QuickPicker
-      title="Item openen"
+      title={t("items.itemSwitcher.title")}
       open={open}
-      inputLabel="Item zoeken op naam, gebruikersnaam of website"
+      inputLabel={t("items.itemSwitcher.searchLabel")}
       listLabel="Items"
-      placeholder="Typ een naam, gebruikersnaam of website… (Enter opent)"
+      placeholder={t("items.itemSwitcher.placeholder")}
       options={options}
       empty={(q) =>
-        q.trim() ? "Geen item gevonden." : items.some((i) => !i.deletedDate) ? "Geen andere items." : "Nog geen items."
+        q.trim() ? t("items.itemSwitcher.notFound") : items.some((i) => !i.deletedDate) ? t("items.itemSwitcher.noOthers") : t("items.itemSwitcher.noItems")
       }
-      footer="Sneltoets: Ctrl+O (⌘O op Mac). Recent geopende items (op dit toestel) staan bovenaan; daarna kopieer je met u en p."
+      footer={t("items.itemSwitcher.hint")}
       onPick={(o) => onOpen(o.key)}
       onClose={onClose}
       onClosed={onClosed}

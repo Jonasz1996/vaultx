@@ -1,8 +1,9 @@
 // Passkeys (login.fido2Credentials) in de webkluis: tonen, verwijderen, delen en de noodkit.
-import { afterEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { decryptText, encryptText, newOrgKey, type UserKey } from "./crypto";
 import { toExportItem } from "./exportKit";
 import { PASSKEY_FIELDS, decryptCipher, encryptCipher, forgetOrgKeys, passkeyLabel, setOrgKeys, type RawCipher } from "./items";
+import { loadAll, setLocale } from "../i18n";
 
 const PLAIN = {
   credentialId: "6f3c1e2a-9b4d-4c1e-8f00-1234567890ab",
@@ -49,6 +50,13 @@ async function plainOf(cred: Record<string, unknown>, key: UserKey) {
 }
 
 afterEach(() => forgetOrgKeys());
+
+// Deze tests controleren de Nederlandse teksten; vitest draait standaard in het Engels.
+beforeAll(async () => {
+  await loadAll();
+  setLocale("nl");
+});
+afterAll(() => setLocale("en"));
 
 describe("passkeys in de webkluis", () => {
   it("ontsleutelt elke passkey en versleutelt ze bij opslaan opnieuw, met dezelfde inhoud", async () => {

@@ -918,6 +918,56 @@
         "label": "hergebruikt",
         "title": "Hetzelfde wachtwoord als bij een ander item"
       }
+    },
+    "types": {
+      "1": "Login",
+      "2": "Notitie",
+      "3": "Kaart",
+      "4": "Identiteit",
+      "5": "SSH-sleutel"
+    },
+    "fieldTypes": {
+      "0": "Tekst",
+      "1": "Verborgen",
+      "2": "Ja/nee"
+    },
+    "identity": {
+      "title": "Aanspreking",
+      "firstName": "Voornaam",
+      "middleName": "Tweede voornaam",
+      "lastName": "Achternaam",
+      "username": "Gebruikersnaam",
+      "company": "Bedrijf",
+      "email": "E-mailadres",
+      "phone": "Telefoon",
+      "ssn": "Rijksregisternummer",
+      "passportNumber": "Paspoortnummer",
+      "licenseNumber": "Rijbewijsnummer",
+      "address1": "Adres",
+      "address2": "Adres 2",
+      "address3": "Adres 3",
+      "postalCode": "Postcode",
+      "city": "Gemeente",
+      "state": "Provincie",
+      "country": "Land"
+    },
+    "item": {
+      "orgKeyClosed": "De sleutel van deze gedeelde kluis is niet geopend.",
+      "unreadable": "(niet te ontsleutelen)",
+      "noUsername": "(zonder gebruikersnaam)",
+      "passkeyOn": "{who} op {site}",
+      "untitled": "Naamloos",
+      "nPasskeys": {
+        "one": "1 passkey",
+        "other": "{count} passkeys"
+      },
+      "nAttachments": {
+        "one": "1 bijlage",
+        "other": "{count} bijlagen"
+      },
+      "passwordHistory": "de wachtwoordgeschiedenis",
+      "copyName": "{name} - kopie",
+      "attachmentNoKey": "Bijlage \"{name}\" heeft geen eigen sleutel en kan niet mee; verwijder ze eerst."
     }
   },
   "access": {

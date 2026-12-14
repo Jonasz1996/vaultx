@@ -1,7 +1,8 @@
 // Klonen in de webkluis (backlog 181): dezelfde inhoud, zonder passkeys, bijlagen en geschiedenis.
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { decryptText, newOrgKey } from "./crypto";
 import { cloneItem, emptyItem, encryptCipher, type ItemView, type OrgView, type PasskeyView, type RawCipher } from "./items";
+import { loadAll, setLocale } from "../i18n";
 
 const PASSKEY = {
   credentialId: "6f3c1e2a-9b4d-4c1e-8f00-1234567890ab",
@@ -46,6 +47,13 @@ const org = (manager: boolean, readOnly: Record<string, boolean>): OrgView => ({
   manager,
   collections: Object.entries(readOnly).map(([id, ro]) => ({ id, name: id, readOnly: ro })),
 });
+
+// Deze tests controleren de Nederlandse teksten; vitest draait standaard in het Engels.
+beforeAll(async () => {
+  await loadAll();
+  setLocale("nl");
+});
+afterAll(() => setLocale("en"));
 
 describe("cloneItem", () => {
   it("kopieert de inhoud als nieuw item, zonder passkeys, bijlagen en geschiedenis", () => {

@@ -23,7 +23,7 @@ import {
 import { toExportItem } from "./exportKit";
 import {
   CIPHER_TYPES,
-  IDENTITY_FIELDS,
+  IDENTITY_KEYS,
   PASSKEY_FIELDS,
   emptyItem,
   encryptCipher,
@@ -448,7 +448,7 @@ export function fromExportItem(raw: Json): ItemView | null {
     };
   } else if (type === 4) {
     const id = obj(raw.identity);
-    for (const [k] of IDENTITY_FIELDS) v.identity[k] = str(id[k]);
+    for (const k of IDENTITY_KEYS) v.identity[k] = str(id[k]);
   } else if (type === 5) {
     const k = obj(raw.sshKey);
     v.sshKey = { privateKey: str(k.privateKey), publicKey: str(k.publicKey), keyFingerprint: str(k.keyFingerprint) };

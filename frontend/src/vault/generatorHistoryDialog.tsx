@@ -9,8 +9,10 @@ import { formatDate } from "../format";
 import { useCopy } from "./clipboard";
 import { HISTORY_MAX, clearHistory, loadHistory, type HistoryEntry } from "./generatorHistory";
 import { useWebVault } from "./webSession";
+import { useT } from "../i18n";
 
 export function GeneratorHistoryDialog({ onClose, onUse }: { onClose: () => void; onUse?: (password: string) => void }) {
+  const t = useT();
   const { key, email } = useWebVault();
   const [data, setData] = useState<{ entries: HistoryEntry[]; unreadable: number } | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -44,27 +46,26 @@ export function GeneratorHistoryDialog({ onClose, onUse }: { onClose: () => void
   const total = data ? data.entries.length + data.unreadable : 0;
   // In een portaal: de editor is een <form>, en een knop in de dialoog mag dat formulier niet versturen.
   return createPortal(
-    <Modal title="Generatorgeschiedenis" open onClose={onClose}>
+    <Modal title={t("items.generatorHistoryDialog.title")} open onClose={onClose}>
       <div className="form">
         <p className="small muted">
-          De laatste {HISTORY_MAX} wachtwoorden en wachtzinnen die je hier met de generator maakte, nieuwste eerst.
-          Ze staan versleuteld met de sleutel van je kluis, enkel in deze browser.
+          {t("items.generatorHistoryDialog.intro", { max: HISTORY_MAX })}
         </p>
         <ErrorBox error={error} />
         {!data && !error && <Loading />}
         {data && data.entries.length === 0 && data.unreadable === 0 && (
           <p className="muted">
-            Nog niets: wat je met <em>Genereren</em> maakt, komt hier.
+            {t("items.generatorHistoryDialog.emptyBefore")}{" "}<em>{t("items.generatorHistoryDialog.generate")}</em>{" "}{t("items.generatorHistoryDialog.emptyAfter")}
           </p>
         )}
         {data && data.entries.length > 0 && (
-          <ul className="wv-gen-history" aria-label="Gemaakte wachtwoorden">
+          <ul className="wv-gen-history" aria-label={t("items.generatorHistoryDialog.list")}>
             {data.entries.map((h, n) => {
               const when = formatDate(new Date(h.date).toISOString());
-              const label = `Gemaakt ${when} (${n + 1})`;
+              const label = t("items.generatorHistoryDialog.createdN", { when, n: n + 1 });
               return (
                 <li key={n} className="wv-field">
-                  <div className="wv-field-label muted small">Gemaakt {when}</div>
+                  <div className="wv-field-label muted small">{t("items.generatorHistoryDialog.created", { when })}</div>
                   <div className="wv-field-row">
                     <span className="wv-field-value mono">{shown.has(n) ? h.password : "••••••••••••"}</span>
                     <span className="wv-field-actions">
@@ -72,26 +73,26 @@ export function GeneratorHistoryDialog({ onClose, onUse }: { onClose: () => void
                         type="button"
                         className="btn btn-ghost"
                         onClick={() => toggle(n)}
-                        aria-label={`${shown.has(n) ? "Verbergen" : "Tonen"}: ${label}`}
+                        aria-label={`${shown.has(n) ? t("items.generatorHistoryDialog.hide") : t("items.generatorHistoryDialog.show")}: ${label}`}
                       >
-                        {shown.has(n) ? "Verbergen" : "Tonen"}
+                        {shown.has(n) ? t("items.generatorHistoryDialog.hide") : t("items.generatorHistoryDialog.show")}
                       </button>
                       <button
                         type="button"
                         className="btn btn-ghost"
                         onClick={() => void copy(label, h.password)}
-                        aria-label={`${copied === label ? "Gekopieerd" : "Kopiëren"}: ${label}`}
+                        aria-label={`${copied === label ? t("common.copied") : t("common.copy")}: ${label}`}
                       >
-                        {copied === label ? "Gekopieerd" : "Kopiëren"}
+                        {copied === label ? t("common.copied") : t("common.copy")}
                       </button>
                       {onUse && (
                         <button
                           type="button"
                           className="btn btn-ghost"
                           onClick={() => onUse(h.password)}
-                          aria-label={`Gebruiken: ${label}`}
+                          aria-label={t("items.generatorHistoryDialog.useLabel", { label })}
                         >
-                          Gebruiken
+                          {t("items.generatorHistoryDialog.use")}
                         </button>
                       )}
                     </span>
@@ -103,8 +104,7 @@ export function GeneratorHistoryDialog({ onClose, onUse }: { onClose: () => void
         )}
         {data && data.unreadable > 0 && (
           <p className="small muted">
-            {data.unreadable === 1 ? "1 ouder wachtwoord is" : `${data.unreadable} oudere wachtwoorden zijn`} versleuteld
-            met een vorige sleutel van je kluis en gaat niet meer open.
+            {t("items.generatorHistoryDialog.unreadable", { count: data.unreadable })}
           </p>
         )}
         <div className="form-actions row">
@@ -112,19 +112,19 @@ export function GeneratorHistoryDialog({ onClose, onUse }: { onClose: () => void
             (confirming ? (
               <>
                 <button type="button" className="btn" onClick={() => setConfirming(false)}>
-                  Annuleren
+                  {t("common.cancel")}
                 </button>
                 <button type="button" className="btn btn-danger" onClick={() => void wipe()}>
-                  Zeker? Alles wissen
+                  {t("items.generatorHistoryDialog.confirmClear")}
                 </button>
               </>
             ) : (
               <button type="button" className="btn btn-ghost" onClick={() => setConfirming(true)}>
-                Wissen
+                {t("items.generatorHistoryDialog.clear")}
               </button>
             ))}
           <button type="button" className="btn btn-primary" onClick={onClose}>
-            Sluiten
+            {t("common.close")}
           </button>
         </div>
       </div>

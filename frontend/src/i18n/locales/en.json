@@ -918,6 +918,56 @@
         "label": "reused",
         "title": "The same password as another item"
       }
+    },
+    "types": {
+      "1": "Login",
+      "2": "Secure note",
+      "3": "Card",
+      "4": "Identity",
+      "5": "SSH key"
+    },
+    "fieldTypes": {
+      "0": "Text",
+      "1": "Hidden",
+      "2": "Boolean"
+    },
+    "identity": {
+      "title": "Title",
+      "firstName": "First name",
+      "middleName": "Middle name",
+      "lastName": "Last name",
+      "username": "Username",
+      "company": "Company",
+      "email": "Email",
+      "phone": "Phone",
+      "ssn": "Social Security number",
+      "passportNumber": "Passport number",
+      "licenseNumber": "License number",
+      "address1": "Address 1",
+      "address2": "Address 2",
+      "address3": "Address 3",
+      "postalCode": "Zip / Postal code",
+      "city": "City / Town",
+      "state": "State / Province",
+      "country": "Country"
+    },
+    "item": {
+      "orgKeyClosed": "The key of this shared vault has not been opened.",
+      "unreadable": "(cannot be decrypted)",
+      "noUsername": "(no username)",
+      "passkeyOn": "{who} on {site}",
+      "untitled": "Untitled",
+      "nPasskeys": {
+        "one": "1 passkey",
+        "other": "{count} passkeys"
+      },
+      "nAttachments": {
+        "one": "1 attachment",
+        "other": "{count} attachments"
+      },
+      "passwordHistory": "the password history",
+      "copyName": "{name} - copy",
+      "attachmentNoKey": "Attachment \"{name}\" has no key of its own and cannot be moved; delete it first."
     }
   },
   "access": {

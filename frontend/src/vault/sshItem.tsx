@@ -17,6 +17,7 @@ import {
   toB64,
   withLinkedLogins,
 } from "./sshkeys";
+import { useT } from "../i18n";
 
 /** Velden die de SSH-kluis zelf toont (en dus niet bij Eigen velden). */
 export function isSshLinkField(item: Pick<ItemView, "type">, name: string): boolean {
@@ -28,18 +29,19 @@ function targetsText(login: ItemView): string {
     login.login.uris.map((u) => u.uri),
     login.login.username,
   )
-    .map((t) => `${t.user ? `${t.user}@` : ""}${t.host}${t.port ? `:${t.port}` : ""}`)
+    .map((target) => `${target.user ? `${target.user}@` : ""}${target.host}${target.port ? `:${target.port}` : ""}`)
     .join(", ");
 }
 
 /** In de weergave: bij een SSH-item de logins, bij een login de SSH-sleutels. */
 export function SshLinks({ item, items, onOpen }: { item: ItemView; items: ItemView[]; onOpen: (id: string) => void }) {
+  const t = useT();
   if (item.type === 5) {
     const ids = linkedLoginIds(item);
     if (!ids.length) return null;
     return (
       <div className="wv-group">
-        <div className="wv-group-head">Hoort bij</div>
+        <div className="wv-group-head">{t("items.sshLinks.belongsTo")}</div>
         <ul className="plain-links">
           {ids.map((id) => {
             const login = items.find((i) => i.id === id);
@@ -50,11 +52,11 @@ export function SshLinks({ item, items, onOpen }: { item: ItemView; items: ItemV
                     <button type="button" className="btn-link" onClick={() => onOpen(id)}>
                       {login.name}
                     </button>
-                    {login.deletedDate && <span className="muted"> (in prullenbak)</span>}
+                    {login.deletedDate && <span className="muted">{" "}{t("items.sshLinks.inTrash")}</span>}
                     {targetsText(login) && <span className="muted mono"> {targetsText(login)}</span>}
                   </>
                 ) : (
-                  <span className="muted">Een login die verwijderd is of die je niet (meer) ziet</span>
+                  <span className="muted">{t("items.sshLinks.goneLogin")}</span>
                 )}
               </li>
             );
@@ -68,7 +70,7 @@ export function SshLinks({ item, items, onOpen }: { item: ItemView; items: ItemV
   if (!keys.length) return null;
   return (
     <div className="wv-group">
-      <div className="wv-group-head">SSH-sleutels</div>
+      <div className="wv-group-head">{t("items.sshLinks.sshKeys")}</div>
       <ul className="plain-links">
         {keys.map((k) => (
           <li key={k.id} className="small">
@@ -102,6 +104,7 @@ export function SshKeyEditor({
   setV: (update: (cur: ItemView) => ItemView) => void;
   items: ItemView[];
 }) {
+  const t = useT();
   const [kind, setKind] = useState<NewKeyKind>("ed25519");
   const [busy, setBusy] = useState(false);
   const [derived, setDerived] = useState<Derived>(null);
@@ -131,14 +134,14 @@ export function SshKeyEditor({
           setDerived({ ok: true });
         })
         .catch((err: unknown) => {
-          if (!stale) setDerived({ ok: false, message: err instanceof SshKeyError ? err.message : "Deze sleutel kon niet gelezen worden" });
+          if (!stale) setDerived({ ok: false, message: err instanceof SshKeyError ? err.message : t("items.sshKeyEditor.unreadable") });
         });
     }, 250);
     return () => {
       stale = true;
       clearTimeout(timer);
     };
-  }, [privateKey, setV]);
+  }, [privateKey, setV, t]);
 
   const generate = async () => {
     setBusy(true);
@@ -149,8 +152,8 @@ export function SshKeyEditor({
     } catch {
       setError(
         kind === "ed25519"
-          ? "Deze browser kan geen Ed25519-sleutel maken. Kies RSA 4096 of gebruik een recentere browser."
-          : "De sleutel kon niet gemaakt worden",
+          ? t("items.sshKeyEditor.noEd25519")
+          : t("items.sshKeyEditor.createFailed"),
       );
     } finally {
       setBusy(false);
@@ -168,25 +171,25 @@ export function SshKeyEditor({
     <>
       {!privateKey.trim() && (
         <div className="field">
-          <span>Nieuwe sleutel</span>
+          <span>{t("items.sshKeyEditor.newKey")}</span>
           <div className="row">
-            <select aria-label="Soort sleutel" value={kind} onChange={(e) => setKind(e.target.value as NewKeyKind)}>
-              <option value="ed25519">Ed25519 (aanbevolen)</option>
-              <option value="rsa4096">RSA 4096 (voor oudere toestellen)</option>
+            <select aria-label={t("items.sshKeyEditor.keyType")} value={kind} onChange={(e) => setKind(e.target.value as NewKeyKind)}>
+              <option value="ed25519">{t("items.sshKeyEditor.ed25519")}</option>
+              <option value="rsa4096">{t("items.sshKeyEditor.rsa")}</option>
             </select>
             <button type="button" className="btn" disabled={busy} onClick={() => void generate()}>
-              {busy ? "Sleutel maken…" : "Sleutel maken"}
+              {busy ? t("items.sshKeyEditor.creating") : t("items.sshKeyEditor.create")}
             </button>
           </div>
           <small className="muted">
-            In je browser gemaakt; enkel versleuteld gaat hij naar VaultX. Of plak hieronder een bestaande private sleutel.
+            {t("items.sshKeyEditor.createdHint")}
           </small>
           {error && <small className="error-text">{error}</small>}
         </div>
       )}
       {/* Uitleg en fouten staan buiten het label (aria-describedby), zodat ze niet in de naam van het veld zitten. */}
       <div className="field">
-        <label htmlFor={`${id}-priv`}>Private sleutel</label>
+        <label htmlFor={`${id}-priv`}>{t("items.sshKeyEditor.privateKey")}</label>
         <textarea
           id={`${id}-priv`}
           rows={5}
@@ -202,7 +205,7 @@ export function SshKeyEditor({
         )}
       </div>
       <div className="field">
-        <label htmlFor={`${id}-pub`}>Publieke sleutel</label>
+        <label htmlFor={`${id}-pub`}>{t("items.sshKeyEditor.publicKey")}</label>
         <textarea
           id={`${id}-pub`}
           rows={2}
@@ -214,28 +217,28 @@ export function SshKeyEditor({
         />
         {locked && (
           <small id={`${id}-pub-uitleg`} className="muted">
-            Uit de private sleutel; dit zet je op de server in ~/.ssh/authorized_keys.
+            {t("items.sshKeyEditor.publicHint")}
           </small>
         )}
       </div>
       <label className="field">
-        <span>Vingerafdruk</span>
+        <span>{t("items.sshKeyEditor.fingerprint")}</span>
         <input className="mono" readOnly={locked} value={v.sshKey.keyFingerprint} onChange={(e) => setSsh({ keyFingerprint: e.target.value })} />
       </label>
       <div className="field">
-        <span>Hoort bij</span>
+        <span>{t("items.sshKeyEditor.belongsTo")}</span>
         {linked.length > 0 && (
           <ul className="plain-links">
             {linked.map((id) => {
               const login = items.find((i) => i.id === id);
               return (
                 <li key={id} className="row small">
-                  <span>{login ? login.name : "Een login die verwijderd is of die je niet (meer) ziet"}</span>
+                  <span>{login ? login.name : t("items.sshKeyEditor.goneLogin")}</span>
                   {login && targetsText(login) && <span className="muted mono">{targetsText(login)}</span>}
                   <button
                     type="button"
                     className="btn btn-ghost"
-                    aria-label={`Koppeling met ${login?.name ?? "deze login"} weghalen`}
+                    aria-label={t("items.sshKeyEditor.unlink", { name: login?.name ?? t("items.sshKeyEditor.thisLogin") })}
                     onClick={() => setLinks(linked.filter((x) => x !== id))}
                   >
                     ×
@@ -246,12 +249,12 @@ export function SshKeyEditor({
           </ul>
         )}
         <select
-          aria-label="Login koppelen"
+          aria-label={t("items.sshKeyEditor.link")}
           value=""
           onChange={(e) => e.target.value && setLinks([...linked, e.target.value])}
           disabled={!logins.length}
         >
-          <option value="">{logins.length ? "Login koppelen…" : "Geen (andere) logins"}</option>
+          <option value="">{logins.length ? t("items.sshKeyEditor.linkMenu") : t("items.sshKeyEditor.noLogins")}</option>
           {logins.map((l) => (
             <option key={l.id} value={l.id}>
               {l.name}
@@ -260,8 +263,7 @@ export function SshKeyEditor({
           ))}
         </select>
         <small className="muted">
-          Bv. de login van de server waar deze sleutel op staat. Een website <code>ssh://gebruiker@host</code> bij die login
-          zegt waar de sleutel gebruikt wordt.
+          {t("items.sshKeyEditor.linkHintBefore")}{" "}<code>{t("items.sshKeyEditor.sshExample")}</code>{" "}{t("items.sshKeyEditor.linkHintAfter")}
         </small>
       </div>
     </>

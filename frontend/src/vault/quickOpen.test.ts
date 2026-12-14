@@ -1,6 +1,7 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { emptyItem, type CipherType, type ItemView } from "./items";
 import { itemHint, itemPickerItems, itemScore, recentItems, uriHost } from "./quickOpen";
+import { loadAll, setLocale } from "../i18n";
 
 function item(id: string, name: string, extra: Partial<ItemView> = {}, type: CipherType = 1): ItemView {
   return { ...emptyItem(type), id, name, ...extra };
@@ -31,6 +32,13 @@ const fav = item("f", "Zzz favoriet", { favorite: true });
 const all = [grafana, nas, npm, card, note, gone, old, fav];
 
 const ids = (list: { item: ItemView }[]) => list.map((x) => x.item.id);
+
+// Deze tests controleren de Nederlandse teksten; vitest draait standaard in het Engels.
+beforeAll(async () => {
+  await loadAll();
+  setLocale("nl");
+});
+afterAll(() => setLocale("en"));
 
 describe("snelkiezer van de webkluis", () => {
   it("haalt de host uit een website", () => {
@@ -85,6 +93,16 @@ describe("snelkiezer van de webkluis", () => {
     expect(itemHint(note, false)).toBe("Notitie · SSID gastnet");
     expect(itemHint(old, false, "Gezin")).toBe("gedeeld (Gezin) · archief");
     expect(itemHint(item("e", "Leeg"), false)).toBeUndefined();
+  });
+
+  it("toont de grijze regel in de taal van de gebruiker", () => {
+    setLocale("en");
+    try {
+      expect(itemHint(card, true)).toBe("Card · Visa, *1111 · recently opened");
+      expect(itemHint(old, false, "Gezin")).toBe("shared (Gezin) · archived");
+    } finally {
+      setLocale("nl");
+    }
   });
 
   describe("recent geopend", () => {
