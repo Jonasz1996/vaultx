@@ -845,7 +845,8 @@
       "submit": "Koppelen",
       "waiting": "Wachten op je passkey…",
       "unsupported": "Deze browser ondersteunt geen passkeys.",
-      "noPrf": "Deze passkey kan je kluis niet ontgrendelen: hij of je browser ondersteunt de uitbreiding PRF niet. Een YubiKey 5, Google Wachtwoordmanager (Android), de iCloud-sleutelhanger en Windows Hello (Windows 11) kunnen het meestal wel. Je browser of wachtwoordmanager bewaart van deze poging misschien toch een passkey voor VaultX; die mag je daar weghalen."
+      "noPrf": "Deze passkey kan je kluis niet ontgrendelen: hij of je browser ondersteunt de uitbreiding PRF niet. Een YubiKey 5, Google Wachtwoordmanager (Android), de iCloud-sleutelhanger en Windows Hello (Windows 11) kunnen het meestal wel. Je browser of wachtwoordmanager bewaart van deze poging misschien toch een passkey voor VaultX; die mag je daar weghalen.",
+      "noPrfShort": "Deze passkey kan je kluis niet ontgrendelen: hij of je browser ondersteunt de uitbreiding PRF niet. Een YubiKey 5, Google Wachtwoordmanager (Android), de iCloud-sleutelhanger en Windows Hello (Windows 11) kunnen het meestal wel."
     },
     "lock": {
       "title": "Vergrendelen na inactiviteit",
@@ -992,6 +993,66 @@
       "attachmentKeyInvalid": "Ongeldige sleutel voor een bijlage.",
       "unknownKeyType": "Onbekend sleuteltype",
       "wrongMaster": "Fout master password"
+    },
+    "unlock": {
+      "notEnrolled": {
+        "before": "{what} worden versleuteld met de sleutels van je kluis. Activeer eerst je kluis op ",
+        "after": "."
+      },
+      "title": "Kluis ontgrendelen",
+      "autoLock": {
+        "before": "Na {time} zonder activiteit vergrendelt de kluis vanzelf (",
+        "link": "wijzigen",
+        "after": ")."
+      },
+      "masterFor": "Master password voor {email}",
+      "deriving": "Sleutel afleiden…",
+      "submit": "Ontgrendelen",
+      "withPasskey": "Ontgrendelen met een passkey",
+      "linked": "Gekoppeld: {names}"
+    },
+    "session": {
+      "secondStep": "Bevestig met je tweede stap.",
+      "notEnrolled": "Je kluis is nog niet actief",
+      "unreachable": "VaultX kreeg geen antwoord op het ontgrendelen (/identity/connect/token): de aanvraag werd onderweg omgeleid of geblokkeerd. Staat er Authentik forward-auth in NPM voor VaultX? Haal die weg; VaultX meldt zelf aan via Authentik. De Bitwarden-extensie heeft hetzelfde probleem.",
+      "deviceName": "VaultX-webkluis ({browser})",
+      "locked": "De kluis is vergrendeld",
+      "expired": "Je sessie in de kluis is verlopen of dit apparaat werd afgemeld. Ontgrendel opnieuw.",
+      "idle": "Na {time} zonder activiteit werd de kluis vergrendeld."
+    },
+    "health": {
+      "leaked": {
+        "one": "{n}× gelekt",
+        "other": "{n}× gelekt"
+      },
+      "hibpError": "Have I Been Pwned: fout {status}"
+    },
+    "ssh": {
+      "passphrase": "Deze sleutel heeft een wachtzin. De kluis versleutelt hem al: haal de wachtzin eraf met `ssh-keygen -p -N \"\" -f <bestand>` (op een kopie) en plak hem dan.",
+      "base64": "Geen geldige base64 in de sleutel",
+      "missing": "Sleutel mist {name}",
+      "badEc": "Ongeldige EC-sleutel",
+      "truncated": "Sleutel is onvolledig of beschadigd",
+      "negative": "Negatief getal in de sleutel",
+      "unknownCurve": "Onbekende curve {name}",
+      "unsupported": "Dit sleuteltype wordt niet ondersteund (enkel Ed25519, RSA en ECDSA)",
+      "unsupportedType": "Sleuteltype {type} wordt niet ondersteund (enkel Ed25519, RSA en ECDSA)",
+      "notOpenSsh": "Geen OpenSSH-sleutel",
+      "notOpenSshV1": "Geen OpenSSH-sleutel (openssh-key-v1)",
+      "several": "Meer dan één sleutel in dit bestand: plak er één per item",
+      "checkints": "Sleutel is beschadigd (controlegetallen verschillen)",
+      "badEd25519": "Ongeldige Ed25519-sleutel",
+      "badEcdsa": "Ongeldige ECDSA-sleutel",
+      "fido": "Een FIDO-sleutel (sk-…) blijft op je beveiligingssleutel en hoort niet in de kluis",
+      "mismatch": "Sleutel is beschadigd (publiek en privé passen niet)",
+      "badPem": "Ongeldige PEM-sleutel",
+      "pemCurve": "Onbekende curve in de PEM-sleutel",
+      "pemUnreadable": "PEM-sleutel kon niet gelezen worden",
+      "ecNoCurve": "EC-sleutel zonder curve",
+      "empty": "Geen private sleutel",
+      "putty": "Een PuTTY-sleutel (.ppk): zet hem eerst om naar OpenSSH met PuTTYgen (Conversions > Export OpenSSH key)",
+      "notRecognised": "Geen private SSH-sleutel herkend (verwacht -----BEGIN … PRIVATE KEY-----)",
+      "wrongPem": "Geen private SSH-sleutel ({label})"
     }
   },
   "access": {

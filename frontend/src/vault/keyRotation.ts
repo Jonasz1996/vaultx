@@ -5,7 +5,7 @@
 // De nieuwe sleutel en de ontsleutelde gegevens verlaten deze browser nooit.
 
 import { ApiError, api, mutationHeaders } from "../api/client";
-import { labels } from "../i18n/core";
+import { labels, t } from "../i18n/core";
 import {
   decryptBytes,
   decryptToBytes,
@@ -185,13 +185,10 @@ interface Ctx {
 }
 
 function legacy(kind: RotationKind): RotationError {
-  return new RotationError(
-    `Een van je ${KIND_LABELS[kind]} gebruikt nog een heel oud versleutelingsformaat. Open en bewaar het opnieuw ` +
-      "in een Bitwarden-app (die versleutelt het dan opnieuw) en probeer daarna nog eens. Er is niets gewijzigd.",
-  );
+  return new RotationError(t("myvault.rotation.legacy", { kind: KIND_LABELS[kind] }));
 }
 
-const CHECK_FAILED = "Controle na het opnieuw versleutelen mislukt. Er is niets gewijzigd.";
+const checkFailed = () => new RotationError(t("myvault.rotation.checkFailed"));
 
 /** Bytes versleutelen met de nieuwe sleutel en meteen controleren of ze weer open gaan. */
 async function sealChecked(plain: Uint8Array<ArrayBuffer>, ctx: Ctx): Promise<string> {
@@ -199,7 +196,7 @@ async function sealChecked(plain: Uint8Array<ArrayBuffer>, ctx: Ctx): Promise<st
   const check = await decryptToBytes(sealed, ctx.next);
   const ok = sameBytes(check, plain);
   check.fill(0);
-  if (!ok) throw new RotationError(CHECK_FAILED);
+  if (!ok) throw checkFailed();
   return sealed;
 }
 
@@ -314,7 +311,7 @@ async function stageNoteFile(http: RotationHttp, rid: string, row: Row, ctx: Ctx
       const check = await decryptBytes(sealed, ctx.next);
       const ok = sameBytes(check, plain);
       check.fill(0);
-      if (!ok) throw new RotationError(CHECK_FAILED);
+      if (!ok) throw checkFailed();
     } finally {
       plain.fill(0);
     }
@@ -393,7 +390,7 @@ export interface RotateInput {
 export async function rotateVaultKey(input: RotateInput): Promise<RotationResult> {
   const http = input.http ?? browserHttp;
   const report = input.onProgress ?? (() => undefined);
-  report({ kind: null, label: "Sleutels afleiden", done: 0, total: 0, step: "starten" });
+  report({ kind: null, label: t("myvault.rotation.deriving"), done: 0, total: 0, step: "starten" });
   const current = await deriveLogin(input.params, input.currentPassword);
   let raw: Uint8Array<ArrayBuffer> | null = null;
   let rid: string | null = null;
@@ -418,7 +415,7 @@ export async function rotateVaultKey(input: RotateInput): Promise<RotationResult
     try {
       pkcs8 = await decryptToBytes(start.private_key, old);
     } catch {
-      throw new RotationError("Je private key is niet te ontsleutelen. Er is niets gewijzigd.");
+      throw new RotationError(t("myvault.rotation.privateKey"));
     }
     let privateKey: string;
     try {
@@ -439,7 +436,7 @@ export async function rotateVaultKey(input: RotateInput): Promise<RotationResult
     const body: PasswordChangePayload & { private_key: string } = { ...made.payload, private_key: privateKey };
     for (let attempt = 1; ; attempt++) {
       await stageAll(http, start.id, kinds, ctx, progress);
-      report({ kind: null, label: "Alles in één keer vervangen", done, total, step: "vervangen" });
+      report({ kind: null, label: t("myvault.rotation.replacing"), done, total, step: "vervangen" });
       let rotation: RotationInfo;
       try {
         rotation = await http.post<RotationInfo>(`${ROTATION_BASE}/${start.id}/commit`, body);
@@ -449,10 +446,7 @@ export async function rotateVaultKey(input: RotateInput): Promise<RotationResult
             kinds = KINDS;
             continue;
           }
-          throw new RotationError(
-            "Je kluis veranderde te vaak terwijl de sleutel vervangen werd (synchroniseert of bewaart een andere " +
-              "app iets?). Er is niets gewijzigd; probeer het zo nog eens.",
-          );
+          throw new RotationError(t("myvault.rotation.busy"));
         }
         if (err instanceof ApiError) throw err;
         // Geen antwoord: misschien lukte het toch.

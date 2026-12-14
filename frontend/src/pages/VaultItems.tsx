@@ -2060,7 +2060,7 @@ function ItemDetail({
           {item.type === 3 && (
             <div className="wv-group">
               {row(t("items.itemDetail.cardholder"), item.card.cardholderName)}
-              {row(t("items.itemDetail.brand"), item.card.brand)}
+              {row(t("items.itemDetail.brand"), item.card.brand === "Other" ? t("items.itemEditor.other") : item.card.brand)}
               {row(t("items.itemDetail.cardNumber"), item.card.number, { secret: true })}
               {row(
                 t("items.itemDetail.expiry"),

@@ -8,23 +8,18 @@
 // grant_type=webauthn, Notities en de Configs-kluis vragen /unlock; daarna pakt de browser de sleutel uit.
 
 import { api } from "../api/client";
+import { t } from "../i18n/core";
 import type { WebAuthnOptions } from "../api/types";
 import { createWithPrf, getWithPrf, prfOfNewPasskey } from "../webauthnPrf";
 import { deriveLogin, wrapUserKeyWithPrf, type UnlockParams } from "./crypto";
 
 export const PASSKEY_UNLOCK_BASE = "/api/v1/me/vault/unlock-passkeys";
 
-/** Tekst voor de fout als de passkey geen PRF geeft (de pagina's van de kluis zijn nog Nederlandstalig;
- * de vertaalde kaart bij de instellingen gebruikt vault.passkeyUnlock.noPrf). */
-export const NO_PRF_TEXT =
-  "Deze passkey kan je kluis niet ontgrendelen: hij of je browser ondersteunt de uitbreiding PRF niet. Een " +
-  "YubiKey 5, Google Wachtwoordmanager (Android), de iCloud-sleutelhanger en Windows Hello (Windows 11) " +
-  "kunnen het meestal wel.";
-
-/** De passkey kent PRF niet (of de browser niet): dan kan hij de kluis niet ontgrendelen. */
+/** De passkey kent PRF niet (of de browser niet): dan kan hij de kluis niet ontgrendelen. Bij het koppelen
+ * toont de kaart bij de instellingen de langere uitleg vault.passkeyUnlock.noPrf. */
 export class NoPrfError extends Error {
   constructor() {
-    super(NO_PRF_TEXT);
+    super(t("vault.passkeyUnlock.noPrfShort"));
   }
 }
 

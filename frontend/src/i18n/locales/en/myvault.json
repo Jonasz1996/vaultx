@@ -237,7 +237,8 @@
     "windowsAfter": "first; ssh and git on Windows then find the agent by themselves.",
     "stopBefore": "If a key has a passphrase, the agent asks for it at start; PuTTY keys (.ppk) it converts by itself. Changes in your vault come in automatically, and it reports a newer version of the agent. To stop using this device:",
     "stopAfter": "and sign the device out under Devices.",
-    "title": "SSH agent"
+    "title": "SSH agent",
+    "exampleUrl": "ssh://user@host"
   },
   "rotation": {
     "deriving": "Deriving keys…",
@@ -246,7 +247,11 @@
     "emergencyKept": {
       "one": "1 emergency access did not get the new key, because that person's key changed in the meantime. Confirm it again under Emergency access.",
       "other": "{count} emergency accesses did not get the new key, because those people's keys changed in the meantime. Confirm them again under Emergency access."
-    }
+    },
+    "legacy": "One of your {kind} still uses a very old encryption format. Open and save it again in a Bitwarden app (which then encrypts it again) and try once more. Nothing was changed.",
+    "checkFailed": "The check after re-encrypting failed. Nothing was changed.",
+    "privateKey": "Your private key cannot be decrypted. Nothing was changed.",
+    "busy": "Your vault changed too often while the key was being replaced (is another app syncing or saving something?). Nothing was changed; try again in a moment."
   },
   "kinds": {
     "cipher": "items",

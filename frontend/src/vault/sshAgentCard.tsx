@@ -33,7 +33,7 @@ export function SshAgentCard({ s }: { s: VaultStatus }) {
           {t("myvault.sshAgentCard.runBefore")}{" "}<code>export SSH_AUTH_SOCK=…</code>{" "}{t("myvault.sshAgentCard.runAfter")}
         </li>
         <li>
-          {t("myvault.sshAgentCard.configBefore")}{" "}<code>~/.ssh/config</code>{" "}{t("myvault.sshAgentCard.configLine")}{" "}<code>Include ~/.config/vaultx-ssh/ssh_config</code>{t("myvault.sshAgentCard.configMiddle")}{" "}<code>ssh://gebruiker@host</code>{" "}{t("myvault.sshAgentCard.configHost")}{" "}
+          {t("myvault.sshAgentCard.configBefore")}{" "}<code>~/.ssh/config</code>{" "}{t("myvault.sshAgentCard.configLine")}{" "}<code>Include ~/.config/vaultx-ssh/ssh_config</code>{t("myvault.sshAgentCard.configMiddle")}{" "}<code>{t("myvault.sshAgentCard.exampleUrl")}</code>{" "}{t("myvault.sshAgentCard.configHost")}{" "}
           <code>ssh proxmox-root</code>{" "}{t("myvault.sshAgentCard.configAfter")}
         </li>
         <li>

@@ -21,7 +21,8 @@ const device = (name: string, revoked = false) => ({
 
 describe("Aan de slag", () => {
   it("telt enkel echte apps, niet de webkluis of afgemelde apparaten", () => {
-    const s = { ...base, devices: [device("VaultX-webkluis (Chrome)"), device("oud", true)] };
+    // De webkluis heet naar de taal waarin ze werd geopend.
+    const s = { ...base, devices: [device("VaultX-webkluis (Chrome)"), device("VaultX web vault (Firefox)"), device("oud", true)] };
     const done = Object.fromEntries(gettingStartedSteps(s, 0).map((x) => [x.id, x.done]));
     expect(done).toEqual({ vault: true, app: false, "2fa": false, emergency: false });
   });

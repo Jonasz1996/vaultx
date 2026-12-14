@@ -8,8 +8,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import type { VaultStatus } from "../api/types";
 import { deriveLogin, openUserKey, openUserKeyWithPrf, wrapUserKeyFor, type UnlockParams, type UserKey } from "./crypto";
+import { t } from "../i18n";
 import { forgetOrgKeys } from "./items";
-import { lockDurationNl, lockMinutes } from "./lockTimeout";
+import { lockLabel, lockMinutes } from "./lockTimeout";
 
 export class VaultApiError extends Error {
   constructor(
@@ -27,7 +28,7 @@ export class TwoFactorRequired extends Error {
     public authenticator: boolean,
     public securityKey: Record<string, unknown> | null,
   ) {
-    super("Bevestig met je tweede stap.");
+    super(t("vault.session.secondStep"));
   }
 }
 
@@ -110,6 +111,11 @@ export function browserDevice(ua = navigator.userAgent): { type: number; name: s
   return { type: 14, name: "browser" };
 }
 
+/** Het apparaat dat de webkluis zelf aanmaakt: "VaultX-webkluis (Chrome)", in het Engels "VaultX web vault (Chrome)". */
+export function isWebVaultDevice(name: string): boolean {
+  return name.startsWith("VaultX-webkluis") || name.startsWith("VaultX web vault");
+}
+
 function rememberedToken(email: string): string | null {
   try {
     return storage()?.getItem(REMEMBER_KEY + email) ?? null;
@@ -129,7 +135,7 @@ function setRememberedToken(email: string, token: string | null) {
 
 function paramsOf(status: VaultStatus): UnlockParams & { email: string } {
   if (!status.email || !status.kdf_salt || status.kdf === null || !status.kdf_iterations)
-    throw new Error("Je kluis is nog niet actief");
+    throw new Error(t("vault.session.notEnrolled"));
   return {
     email: status.email,
     salt: status.kdf_salt,
@@ -148,10 +154,6 @@ function errorMessage(data: Record<string, unknown>, fallback: string): string {
   return fallback;
 }
 
-const UNREACHABLE =
-  "VaultX kreeg geen antwoord op het ontgrendelen (/identity/connect/token): de aanvraag werd onderweg " +
-  "omgeleid of geblokkeerd. Staat er Authentik forward-auth in NPM voor VaultX? Haal die weg; VaultX " +
-  "meldt zelf aan via Authentik. De Bitwarden-extensie heeft hetzelfde probleem.";
 
 async function tokenRequest(form: Record<string, string>): Promise<Record<string, unknown>> {
   let res: Response;
@@ -165,9 +167,9 @@ async function tokenRequest(form: Record<string, string>): Promise<Record<string
       redirect: "manual",
     });
   } catch {
-    throw new Error(UNREACHABLE);
+    throw new Error(t("vault.session.unreachable"));
   }
-  if (res.type === "opaqueredirect") throw new Error(UNREACHABLE);
+  if (res.type === "opaqueredirect") throw new Error(t("vault.session.unreachable"));
   const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
   if (res.ok) return data;
   const providers = (data.TwoFactorProviders2 ?? data.twoFactorProviders2) as Record<string, unknown> | undefined;
@@ -210,7 +212,7 @@ export function WebVaultProvider({ children }: { children: ReactNode }) {
         client_id: "web",
         deviceType: String(device.type),
         deviceIdentifier: deviceId,
-        deviceName: `VaultX-webkluis (${device.name})`,
+        deviceName: t("vault.session.deviceName", { browser: device.name }),
       };
       const remembered = rememberedToken(email);
       if (twoFactor?.securityKey) {
@@ -272,7 +274,7 @@ export function WebVaultProvider({ children }: { children: ReactNode }) {
         client_id: "web",
         deviceType: String(device.type),
         deviceIdentifier: deviceId,
-        deviceName: `VaultX-webkluis (${device.name})`,
+        deviceName: t("vault.session.deviceName", { browser: device.name }),
       });
       const key = await openUserKeyWithPrf(String(data.VaultxPasskeyKey ?? ""), prf);
       lastActivity.current = Date.now();
@@ -308,7 +310,7 @@ export function WebVaultProvider({ children }: { children: ReactNode }) {
 
   const wrapUserKey = useCallback(async (masterPassword: string, publicKeyB64: string) => {
     const s = sessionRef.current;
-    if (!s) throw new Error("De kluis is vergrendeld");
+    if (!s) throw new Error(t("vault.session.locked"));
     return wrapUserKeyFor(s.params, masterPassword, s.encUserKey, publicKeyB64);
   }, []);
 
@@ -329,7 +331,7 @@ export function WebVaultProvider({ children }: { children: ReactNode }) {
   const fetchRaw = useCallback(
     async (path: string, init: RequestInit = {}) => {
       const s = sessionRef.current;
-      if (!s) throw new VaultApiError(401, "De kluis is vergrendeld");
+      if (!s) throw new VaultApiError(401, t("vault.session.locked"));
       const send = (token: string) =>
         fetch(path, {
           ...init,
@@ -340,8 +342,8 @@ export function WebVaultProvider({ children }: { children: ReactNode }) {
       if (res.status === 401) {
         const token = await refreshAccess();
         if (!token) {
-          lock("Je sessie in de kluis is verlopen of dit apparaat werd afgemeld. Ontgrendel opnieuw.");
-          throw new VaultApiError(401, "De kluis is vergrendeld");
+          lock(t("vault.session.expired"));
+          throw new VaultApiError(401, t("vault.session.locked"));
         }
         res = await send(token);
       }
@@ -375,7 +377,7 @@ export function WebVaultProvider({ children }: { children: ReactNode }) {
     const check = () => {
       const minutes = lockMinutes();
       if (Date.now() - lastActivity.current > minutes * 60_000)
-        lock(`Na ${lockDurationNl(minutes)} zonder activiteit werd de kluis vergrendeld.`);
+        lock(t("vault.session.idle", { time: lockLabel(t, minutes) }));
     };
     const onVisible = () => document.visibilityState === "visible" && check();
     document.addEventListener("visibilitychange", onVisible);

@@ -10,6 +10,7 @@
 //   private sleutel   = "openssh-key-v1\0" + cipher "none" + kdf "none" + 1 sleutel, zonder wachtzin:
 //                       de kluis versleutelt hem al.
 
+import { t as msg } from "../i18n/core";
 import type { FieldView, ItemView } from "./items";
 
 export class SshKeyError extends Error {}
@@ -37,9 +38,8 @@ export interface SshKeyFields {
   keyFingerprint: string;
 }
 
-const PASSPHRASE =
-  "Deze sleutel heeft een wachtzin. De kluis versleutelt hem al: haal de wachtzin eraf met " +
-  '`ssh-keygen -p -N "" -f <bestand>` (op een kopie) en plak hem dan.';
+/** Een fout in de taal van de gebruiker (vault.ssh.*; de agent en vaultx-notes kiezen hun taal in texts.ts). */
+const fail = (key: string, vars?: Record<string, string>) => new SshKeyError(msg(`vault.ssh.${key}`, vars));
 
 // --------------------------------------------------------------------------- bytes
 
@@ -72,7 +72,7 @@ export function fromB64(text: string): Uint8Array<ArrayBuffer> {
   try {
     bin = atob(clean + "=".repeat((4 - (clean.length % 4)) % 4));
   } catch {
-    throw new SshKeyError("Geen geldige base64 in de sleutel");
+    throw fail("base64");
   }
   return Uint8Array.from(bin, (c) => c.charCodeAt(0));
 }
@@ -81,7 +81,7 @@ const toB64url = (b: Uint8Array) => toB64(b).replace(/\+/g, "-").replace(/\//g, 
 
 function jwkBytes(jwk: JsonWebKey, name: keyof JsonWebKey): Uint8Array<ArrayBuffer> {
   const v = jwk[name];
-  if (typeof v !== "string" || !v) throw new SshKeyError(`Sleutel mist ${String(name)}`);
+  if (typeof v !== "string" || !v) throw fail("missing", { name: String(name) });
   return fromB64(v);
 }
 
@@ -95,7 +95,7 @@ function trimZeros(b: Uint8Array<ArrayBuffer>): Uint8Array<ArrayBuffer> {
 /** Links aanvullen met nullen tot `size` bytes (coördinaten en d van een EC-sleutel). */
 function padTo(b: Uint8Array<ArrayBuffer>, size: number): Uint8Array<ArrayBuffer> {
   const t = trimZeros(b);
-  if (t.length > size) throw new SshKeyError("Ongeldige EC-sleutel");
+  if (t.length > size) throw fail("badEc");
   return concat(new Uint8Array(size - t.length), t);
 }
 
@@ -108,7 +108,7 @@ class Reader {
   }
 
   bytes(n: number): Uint8Array<ArrayBuffer> {
-    if (n < 0 || this.at + n > this.buf.length) throw new SshKeyError("Sleutel is onvolledig of beschadigd");
+    if (n < 0 || this.at + n > this.buf.length) throw fail("truncated");
     const out = this.buf.slice(this.at, this.at + n);
     this.at += n;
     return out;
@@ -130,7 +130,7 @@ class Reader {
   /** Een mpint als positief getal zonder voorloopnullen. */
   mpint(): Uint8Array<ArrayBuffer> {
     const b = this.string();
-    if (b.length && b[0] & 0x80) throw new SshKeyError("Negatief getal in de sleutel");
+    if (b.length && b[0] & 0x80) throw fail("negative");
     return trimZeros(b.length ? b : new Uint8Array(1));
   }
 }
@@ -179,7 +179,7 @@ type Curve = keyof typeof CURVES;
 
 function curveOf(name: string): Curve {
   const hit = (Object.keys(CURVES) as Curve[]).find((c) => CURVES[c].name === name);
-  if (!hit) throw new SshKeyError(`Onbekende curve ${name}`);
+  if (!hit) throw fail("unknownCurve", { name });
   return hit;
 }
 
@@ -198,7 +198,7 @@ export function publicBlobOf(jwk: JsonWebKey): { type: SshKeyType; blob: Uint8Ar
     const type = `ecdsa-sha2-${name}` as SshKeyType;
     return { type, blob: new Writer().string(type).string(name).string(point).out() };
   }
-  throw new SshKeyError("Dit sleuteltype wordt niet ondersteund (enkel Ed25519, RSA en ECDSA)");
+  throw fail("unsupported");
 }
 
 /** De regel voor ~/.ssh/authorized_keys. */
@@ -251,23 +251,23 @@ function bytesOf(n: bigint): Uint8Array<ArrayBuffer> {
 export function parseOpenSsh(text: string): SshPrivateKey {
   const start = text.indexOf(BEGIN);
   const end = text.indexOf(END);
-  if (start < 0 || end < start) throw new SshKeyError("Geen OpenSSH-sleutel");
+  if (start < 0 || end < start) throw fail("notOpenSsh");
   const r = new Reader(fromB64(text.slice(start + BEGIN.length, end)));
-  if (!equal(r.bytes(MAGIC.length), MAGIC)) throw new SshKeyError("Geen OpenSSH-sleutel (openssh-key-v1)");
+  if (!equal(r.bytes(MAGIC.length), MAGIC)) throw fail("notOpenSshV1");
   const cipher = r.text();
   const kdf = r.text();
   r.string(); // kdf-opties
-  if (cipher !== "none" || kdf !== "none") throw new SshKeyError(PASSPHRASE);
-  if (r.uint32() !== 1) throw new SshKeyError("Meer dan één sleutel in dit bestand: plak er één per item");
+  if (cipher !== "none" || kdf !== "none") throw fail("passphrase");
+  if (r.uint32() !== 1) throw fail("several");
   const publicBlob = r.string();
   const p = new Reader(r.string());
-  if (p.uint32() !== p.uint32()) throw new SshKeyError("Sleutel is beschadigd (controlegetallen verschillen)");
+  if (p.uint32() !== p.uint32()) throw fail("checkints");
   const type = p.text();
   let jwk: JsonWebKey;
   if (type === "ssh-ed25519") {
     const x = p.string();
     const secret = p.string(); // seed || publieke sleutel
-    if (x.length !== 32 || secret.length !== 64) throw new SshKeyError("Ongeldige Ed25519-sleutel");
+    if (x.length !== 32 || secret.length !== 64) throw fail("badEd25519");
     jwk = { kty: "OKP", crv: "Ed25519", x: toB64url(x), d: toB64url(secret.slice(0, 32)) };
   } else if (type === "ssh-rsa") {
     const [n, e, d, iqmp, pp, q] = [p.mpint(), p.mpint(), p.mpint(), p.mpint(), p.mpint(), p.mpint()];
@@ -289,7 +289,7 @@ export function parseOpenSsh(text: string): SshPrivateKey {
     const curve = curveOf(p.text());
     const { size } = CURVES[curve];
     const point = p.string();
-    if (point.length !== 1 + 2 * size || point[0] !== 4) throw new SshKeyError("Ongeldige ECDSA-sleutel");
+    if (point.length !== 1 + 2 * size || point[0] !== 4) throw fail("badEcdsa");
     jwk = {
       kty: "EC",
       crv: curve,
@@ -298,13 +298,13 @@ export function parseOpenSsh(text: string): SshPrivateKey {
       d: toB64url(padTo(p.mpint(), size)),
     };
   } else if (type.startsWith("sk-")) {
-    throw new SshKeyError("Een FIDO-sleutel (sk-…) blijft op je beveiligingssleutel en hoort niet in de kluis");
+    throw fail("fido");
   } else {
-    throw new SshKeyError(`Sleuteltype ${type} wordt niet ondersteund (enkel Ed25519, RSA en ECDSA)`);
+    throw fail("unsupportedType", { type });
   }
   const comment = p.text();
   const derived = publicBlobOf(jwk);
-  if (!equal(derived.blob, publicBlob)) throw new SshKeyError("Sleutel is beschadigd (publiek en privé passen niet)");
+  if (!equal(derived.blob, publicBlob)) throw fail("mismatch");
   return { type: derived.type, publicBlob, comment, jwk };
 }
 
@@ -347,17 +347,17 @@ interface Tlv {
 }
 
 function tlv(buf: Uint8Array, at: number): Tlv {
-  if (at + 2 > buf.length) throw new SshKeyError("Ongeldige PEM-sleutel");
+  if (at + 2 > buf.length) throw fail("badPem");
   const tag = buf[at];
   let len = buf[at + 1];
   let p = at + 2;
   if (len & 0x80) {
     const n = len & 0x7f;
-    if (n === 0 || n > 3 || p + n > buf.length) throw new SshKeyError("Ongeldige PEM-sleutel");
+    if (n === 0 || n > 3 || p + n > buf.length) throw fail("badPem");
     len = 0;
     for (let i = 0; i < n; i++) len = (len << 8) | buf[p++];
   }
-  if (p + len > buf.length) throw new SshKeyError("Ongeldige PEM-sleutel");
+  if (p + len > buf.length) throw fail("badPem");
   return { tag, start: p, end: p + len };
 }
 
@@ -409,21 +409,21 @@ async function importPkcs8(body: Uint8Array<ArrayBuffer>): Promise<JsonWebKey> {
   else if (equal(oid, OID.ec) && alg[1]) {
     const curveOid = body.slice(alg[1].start - 2, alg[1].end);
     const hit = CURVE_OIDS.find(([, o]) => equal(o, curveOid));
-    if (!hit) throw new SshKeyError("Onbekende curve in de PEM-sleutel");
+    if (!hit) throw fail("pemCurve");
     params = { name: "ECDSA", namedCurve: hit[0] };
-  } else throw new SshKeyError("Dit sleuteltype wordt niet ondersteund (enkel Ed25519, RSA en ECDSA)");
+  } else throw fail("unsupported");
   try {
     const key = await globalThis.crypto.subtle.importKey("pkcs8", body, params, true, ["sign"]);
     return await globalThis.crypto.subtle.exportKey("jwk", key);
   } catch {
-    throw new SshKeyError("PEM-sleutel kon niet gelezen worden");
+    throw fail("pemUnreadable");
   }
 }
 
 /** SEC1 ("EC PRIVATE KEY") naar PKCS#8: de curve staat in [0] van de SEC1-structuur. */
 function sec1ToPkcs8(body: Uint8Array): Uint8Array<ArrayBuffer> {
   const params = children(body, tlv(body, 0)).find((t) => t.tag === 0xa0);
-  if (!params) throw new SshKeyError("EC-sleutel zonder curve");
+  if (!params) throw fail("ecNoCurve");
   const curveOid = body.slice(params.start, params.end);
   return pkcs8(der(0x30, OID.ec, curveOid), body);
 }
@@ -433,15 +433,15 @@ function sec1ToPkcs8(body: Uint8Array): Uint8Array<ArrayBuffer> {
 /** Een geplakte private sleutel lezen: OpenSSH, of PEM (PKCS#8, PKCS#1 "RSA", SEC1 "EC"). */
 export async function readPrivateKey(text: string): Promise<SshPrivateKey> {
   const t = text.trim();
-  if (!t) throw new SshKeyError("Geen private sleutel");
+  if (!t) throw fail("empty");
   if (t.startsWith("PuTTY-User-Key-File")) {
-    throw new SshKeyError("Een PuTTY-sleutel (.ppk): zet hem eerst om naar OpenSSH met PuTTYgen (Conversions > Export OpenSSH key)");
+    throw fail("putty");
   }
   if (t.includes(BEGIN)) return parseOpenSsh(t);
   const m = /-----BEGIN ([A-Z0-9 ]+)-----([\s\S]*?)-----END \1-----/.exec(t);
-  if (!m) throw new SshKeyError("Geen private SSH-sleutel herkend (verwacht -----BEGIN … PRIVATE KEY-----)");
+  if (!m) throw fail("notRecognised");
   const label = m[1];
-  if (label === "ENCRYPTED PRIVATE KEY" || /Proc-Type:\s*4,ENCRYPTED/i.test(m[2])) throw new SshKeyError(PASSPHRASE);
+  if (label === "ENCRYPTED PRIVATE KEY" || /Proc-Type:\s*4,ENCRYPTED/i.test(m[2])) throw fail("passphrase");
   const body = fromB64(
     m[2]
       .split(/\r?\n/)
@@ -452,7 +452,7 @@ export async function readPrivateKey(text: string): Promise<SshPrivateKey> {
   if (label === "PRIVATE KEY") jwk = await importPkcs8(body);
   else if (label === "RSA PRIVATE KEY") jwk = await importPkcs8(pkcs8(der(0x30, OID.rsa, new Uint8Array([0x05, 0x00])), body));
   else if (label === "EC PRIVATE KEY") jwk = await importPkcs8(sec1ToPkcs8(body));
-  else throw new SshKeyError(`Geen private SSH-sleutel (${label.toLowerCase()})`);
+  else throw fail("wrongPem", { label: label.toLowerCase() });
   const { type, blob } = publicBlobOf(jwk);
   return { type, publicBlob: blob, comment: "", jwk };
 }
