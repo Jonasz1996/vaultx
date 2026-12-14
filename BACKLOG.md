@@ -71,7 +71,7 @@ bestaande extensie. Eerst de bugfixes (299-304), dan de nieuwe functies (305-310
 299. [x] **Standaardinstellingen** (#450, punt 5): klembord na 30 s leegmaken, vergrendelen na 1 uur in plaats van 12 uur.
 300. [ ] **Per site automatisch invullen of pas na een klik** (punt 1): nieuwe sites standaard na een klik, met een
      VaultX-icoon in het veld.
-301. [ ] **Een serveradres met http:// weigeren** (punt 2), behalve localhost en 127.0.0.1.
+301. [x] **Een serveradres met http:// weigeren** (#451, punt 2), behalve localhost en 127.0.0.1.
 302. [ ] **Ontgrendelen met Authentik: de toestelhelft versleuteld** (punt 3) in het browserprofiel.
 303. [ ] **Pincode die een herstart overleeft** (punt 4): minstens 6 cijfers, Argon2id, een maximum aantal pogingen.
 304. [ ] **Kleine punten** (punt 6): het 2FA-onthoudtoken wissen bij afmelden, bladwijzers als optionele toestemming,

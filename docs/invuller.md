@@ -60,7 +60,10 @@ workflow het adres van het updatekanaal mee, dan werkt Firefox de Invuller daarn
 
 Klik op het VaultX-icoon en vul in:
 
-- **Adres van VaultX**, bv. `https://vaultx.example.com` (of het LAN-adres);
+- **Adres van VaultX**, bv. `https://vaultx.example.com` (of het LAN-adres, ook met https). Sinds 0.9.9
+  weigert de extensie een adres met `http://`, behalve `localhost` en `127.0.0.1`: over http gaan je
+  login en je token onversleuteld over het netwerk. Stond er nog een http-adres, dan synchroniseert
+  ze niet meer tot je afmeldt en opnieuw aanmeldt met https (ontgrendelen lukt intussen wel);
 - je **e-mail** en **master password** van de kluis (dezelfde als in de
   Bitwarden-apps);
 - staat tweestapsverificatie aan op je kluis, dan vraagt de extensie de code

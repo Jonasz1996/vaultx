@@ -172,6 +172,26 @@
     return !settings || settings.autoEnter !== false;
   }
 
+  /** Deze computer zelf: localhost, *.localhost, 127.0.0.0/8 of ::1. */
+  function loopbackHost(hostname) {
+    const h = String(hostname || "").toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
+    return h === "localhost" || h.endsWith(".localhost") || /^127(?:\.\d{1,3}){3}$/.test(h) || h === "::1";
+  }
+
+  /**
+   * https, of http naar deze computer zelf. Invuller ronde 2 (14/12): VaultX nooit over http, want
+   * dan gaan de loginhash en het token onversleuteld over het netwerk.
+   */
+  function secureUrl(raw) {
+    let u;
+    try {
+      u = new URL(String(raw));
+    } catch {
+      return false;
+    }
+    return u.protocol === "https:" || (u.protocol === "http:" && loopbackHost(u.hostname));
+  }
+
   const api = {
     parse,
     uriMatches,
@@ -184,6 +204,8 @@
     ldapPassword,
     autoPick,
     shouldSubmit,
+    loopbackHost,
+    secureUrl,
     MATCH,
   };
   root.VXMatch = api;

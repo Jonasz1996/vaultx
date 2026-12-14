@@ -222,6 +222,8 @@
     "Send": "Send",
     // achtergrond
     "Nog niet ingesteld": "Not set up yet",
+    "VaultX moet via https bereikbaar zijn. Over http gaan je login en je token onversleuteld over het netwerk; enkel localhost en 127.0.0.1 mogen zonder.":
+      "VaultX must be reachable over https. Over http your login and your token travel unencrypted over the network; only localhost and 127.0.0.1 may do without.",
     "Fout {status}": "Error {status}",
     "Afgemeld bij VaultX": "Logged out of VaultX",
     "Je bent afgemeld bij VaultX: nieuw master password, een nieuwe sleutel voor je kluis of Overal afmelden. Meld opnieuw aan.":
