@@ -10,5 +10,119 @@
     "intro": "Chrome en Edge werken een extensie enkel zelf bij als ze uit een winkel komt. Laad dit pakket op in de Chrome Web Store en in Edge Add-ons (eenmalig een ontwikkelaarsaccount). De stappen, de teksten voor de winkelpagina en de uitleg per toestemming staan in docs/invuller-store.md.",
     "download": "Store-pakket downloaden ({version})",
     "notice": "Tot de extensie in een winkel staat, meldt ze zelf een nieuwere versie: een ↑ op het pictogram en een balk bovenaan in haar venster."
+  },
+  "page": {
+    "title": "Browserextensies",
+    "subtitle": "VaultX Invuller vult je logins in, ontgrendelt met Authentik en synct je bladwijzers en instellingen (VaultX-profiel). Eén extensie voor Chrome, Edge en Firefox.",
+    "noPackages": "Geen downloads gevonden (/extensies/versie.json). De webinterface is gebouwd zonder de map extension/."
+  },
+  "browser": {
+    "firefox": "Firefox (of LibreWolf, Zen)",
+    "chrome": "Chrome of Chromium (ook Brave)",
+    "other": "Deze browser"
+  },
+  "chromium": {
+    "download": "Download voor Chrome, Edge en Chromium ({version})",
+    "unzip": {
+      "before": "Pak de zip uit naar een vaste plaats, bv.",
+      "folder": "Documenten/vaultx-invuller",
+      "after": ". Laat die map staan: de browser laadt de extensie daaruit."
+    },
+    "open": {
+      "before": "Open",
+      "middle": "(typ het in de adresbalk) en zet",
+      "mode": "Ontwikkelaarsmodus",
+      "after": " aan."
+    },
+    "load": {
+      "before": "Klik",
+      "button": "Uitgepakte extensie laden",
+      "middle": "en kies de map",
+      "after": "."
+    },
+    "pin": "Maak VaultX Invuller vast in de werkbalk (puzzelstukje, punaise) en meld je aan met je kluis.",
+    "update": "Bijwerken: pak de nieuwe zip uit over dezelfde map en klik op ↻ bij VaultX Invuller in {page}. Je blijft aangemeld. Een nieuwe map gebruiken kan ook, maar dan meld je je opnieuw aan."
+  },
+  "firefox": {
+    "install": "Installeren in Firefox, LibreWolf of Zen ({version}, ondertekend door Mozilla)",
+    "oneClick": "Eén klik: Firefox vraagt eerst of deze site extensies mag installeren (Toestaan) en toont dan wat de extensie mag. Bijwerken gaat op dezelfde manier.",
+    "older": "De ondertekende versie is {signed}; de nieuwste is {latest} (nog niet ondertekend).",
+    "noSigned": "Er is nog geen door Mozilla ondertekende versie in VaultX. Gewone Firefox en Zen installeren enkel ondertekende extensies blijvend; een beheerder kan ze hieronder opladen.",
+    "download": "Download voor Firefox ({version}, niet ondertekend)",
+    "test": {
+      "title": "Even testen",
+      "before": "(elke Firefox, ook Zen): open",
+      "middle": ", klik",
+      "button": "Tijdelijke add-on laden",
+      "after": "en kies het .xpi-bestand. Weg na een herstart."
+    },
+    "keep": {
+      "title": "Blijvend in LibreWolf, Firefox Developer Edition, Nightly of ESR",
+      "before": ": zet in",
+      "set": "",
+      "to": "op",
+      "open": ", open dan",
+      "gear": ", tandwiel,",
+      "button": "Add-on installeren via bestand",
+      "after": "."
+    },
+    "regular": {
+      "title": "Blijvend in gewone Firefox en Zen",
+      "text": ": enkel met de ondertekende versie (hierboven, zodra een beheerder ze opliet)."
+    },
+    "min": "Firefox {version} of nieuwer."
+  },
+  "state": {
+    "searching": "bezig met zoeken…",
+    "notFound": "niet gevonden",
+    "update": "update naar {version}",
+    "newer": "nieuwer dan VaultX aanbiedt",
+    "current": "actueel"
+  },
+  "admin": {
+    "title": "Ondertekende Firefox-versie (beheerder)",
+    "version": "Versie",
+    "uploaded": "Opgeladen",
+    "none": "Nog geen ondertekende versie.",
+    "howTo": {
+      "before": "Mozilla ondertekent gratis en zonder dat de extensie openbaar wordt (\"unlisted\"). Maak een API-sleutel op addons.mozilla.org (Tools, Manage API Keys) en draai",
+      "middle": "in een map met de uitgepakte Firefox-XPI, of start de GitHub-workflow",
+      "after": "(met de sleutel als repository-secrets). Laad het ondertekende .xpi hier op; VaultX controleert dat het VaultX Invuller is ({id}) en dat Mozilla tekende."
+    },
+    "upload": "Ondertekend .xpi opladen",
+    "remove": "Weghalen"
+  },
+  "this": {
+    "title": "Deze browser",
+    "browser": "Browser",
+    "installed": "Geïnstalleerd",
+    "available": "Beschikbaar",
+    "profile": "VaultX-profiel",
+    "profileOn": "aan in deze browser",
+    "profileOff": "uit (aanzetten in het venster van de extensie)",
+    "notFound": "Niet gevonden: de extensie staat niet in deze browser, is ouder dan 0.5.0, of is ingesteld op een ander VaultX-adres dan {origin}.",
+    "worksIn": "VaultX Invuller werkt in Chrome, Edge, Chromium, Brave, Firefox, LibreWolf en Zen."
+  },
+  "other": {
+    "downloads": "Downloads",
+    "title": "Andere browsers"
+  },
+  "devices": {
+    "title": "Je browsers met VaultX Invuller ({count})",
+    "none": "Nog geen browser aangemeld met VaultX Invuller 0.5.0 of nieuwer (oudere versies melden hun versie niet).",
+    "device": "Apparaat",
+    "kind": "Soort",
+    "version": "Versie",
+    "lastSeen": "Laatst gezien",
+    "note": "De extensie meldt zelf ook in haar venster wanneer VaultX een nieuwere versie aanbiedt. Intrekken kan op Mijn kluis, bij de apparaten."
+  },
+  "policy": {
+    "title": "Automatisch installeren (beheerders)",
+    "firefox": "Voor browsers die je zelf uitrolt (een kiosk of een container). Firefox (policies.json), met de ondertekende versie:",
+    "chromium": {
+      "before": "Chromium in een container: pak de zip uit en start",
+      "middle": "; instellingen gaan via de policy",
+      "after": "(zie docs/vaultx-profiel.md). Aanmelden doet een mens, één keer: er staat nergens een master password in een policy."
+    }
   }
 }

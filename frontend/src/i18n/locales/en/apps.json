@@ -1,0 +1,65 @@
+{
+  "myApps": {
+    "title": "My apps",
+    "subtitle": "The apps Authentik lets you into, and apps with their own login. One click to open.",
+    "authentikError": "Couldn't read Authentik ({error}): VaultX shows what it can.",
+    "notLinked": "Your VaultX account isn't linked to an Authentik user (you didn't sign in through Authentik). You only see apps that everyone may open and apps with their own login.",
+    "empty": "No apps found. Ask an administrator to add you to an organization or a team.",
+    "passwordInVault": "Password in your vault",
+    "login": {
+      "authentik": {
+        "label": "via Authentik",
+        "hint": "You get in through Authentik."
+      },
+      "ldap": {
+        "label": "Authentik password",
+        "hint": "Sign in with your Authentik username and password (LDAP)."
+      },
+      "own": {
+        "label": "own login",
+        "hint": "The app has its own login: your password may be in your vault."
+      },
+      "unknown": {
+        "label": "maybe",
+        "hint": "Authentik decides; VaultX can't say for sure whether you get in."
+      }
+    }
+  },
+  "requests": {
+    "otherApps": "Other apps",
+    "otherIntro": "Authentik doesn't let you in here (yet). Request access; an administrator decides.",
+    "requested": "requested",
+    "reasonPlaceholder": "Why? (optional)",
+    "send": "Send",
+    "request": "Request access",
+    "mine": "My requests",
+    "until": "until {date}",
+    "status": {
+      "pending": "waiting for a decision",
+      "approved": "approved",
+      "ending": "being closed",
+      "denied": "denied",
+      "expired": "expired",
+      "revoked": "revoked"
+    },
+    "wantsIn": "wants access to",
+    "group": "Group",
+    "noGroup": "no group bound to the app",
+    "inGroup": "in group {group}",
+    "duration": "How long",
+    "noEnd": "no end date",
+    "days": {
+      "one": "{count} day",
+      "other": "{count} days"
+    },
+    "approve": "Approve",
+    "deny": "Deny",
+    "title": "Access requests ({count})",
+    "authentikError": "Couldn't read Authentik: {error}",
+    "nonePending": "No requests waiting.",
+    "viaRequest": "Access through a request",
+    "grantedUntil": "{user} in {group} for {app}, until {date}",
+    "grantedNoEnd": "{user} in {group} for {app}, no end date",
+    "revoke": "Revoke"
+  }
+}

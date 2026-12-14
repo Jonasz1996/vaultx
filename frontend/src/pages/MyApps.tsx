@@ -1,9 +1,11 @@
-// F3: "Mijn apps": enkel de apps waar Authentik je binnenlaat, plus apps met een eigen login.
+// F3: "Mijn apps": enkel de apps waar Authentik je binnenlaat, plus apps met een eigen login. Teksten in
+// de namespace apps (ook voor components/accessRequests).
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { api } from "../api/client";
 import { RequestAccess, type Requestable } from "../components/accessRequests";
 import { Badge, Empty, ErrorBox, Loading, PageHeader } from "../components/ui";
+import { described, useT } from "../i18n";
 
 interface MyApp {
   application_id: string;
@@ -13,6 +15,7 @@ interface MyApp {
   url: string | null;
   domain: string | null;
   login: "authentik" | "ldap" | "own" | "unknown";
+  /** Uitleg van de server (Nederlands); de webinterface toont die van ``LOGIN`` in de taal van de gebruiker. */
   note: string;
 }
 
@@ -24,14 +27,15 @@ interface MyApps {
   requestable: Requestable[];
 }
 
-const LOGIN: Record<MyApp["login"], { label: string; tone: "good" | "neutral" | "warn" }> = {
-  authentik: { label: "via Authentik", tone: "good" },
-  ldap: { label: "Authentik-wachtwoord", tone: "good" },
-  own: { label: "eigen login", tone: "neutral" },
-  unknown: { label: "misschien", tone: "warn" },
-};
+const LOGIN = described<"good" | "neutral" | "warn">("apps.myApps.login", {
+  authentik: "good",
+  ldap: "good",
+  own: "neutral",
+  unknown: "warn",
+});
 
 function Tile({ app }: { app: MyApp }) {
+  const t = useT();
   const login = LOGIN[app.login];
   const body = (
     <>
@@ -40,7 +44,7 @@ function Tile({ app }: { app: MyApp }) {
         <strong>{app.name}</strong>
       </div>
       <div className="small muted">{app.domain ?? app.organization_name}</div>
-      <Badge tone={login.tone} title={app.note}>
+      <Badge tone={login.tone} title={login.hint}>
         {login.label}
       </Badge>
     </>
@@ -56,7 +60,7 @@ function Tile({ app }: { app: MyApp }) {
       )}
       {app.login === "own" && (
         <div className="small">
-          <Link to="/vault">Wachtwoord in je kluis</Link>
+          <Link to="/vault">{t("apps.myApps.passwordInVault")}</Link>
         </div>
       )}
     </div>
@@ -64,6 +68,7 @@ function Tile({ app }: { app: MyApp }) {
 }
 
 export function MyAppsPage() {
+  const t = useT();
   const q = useQuery({ queryKey: ["my-apps"], queryFn: () => api.get<MyApps>("/api/v1/me/apps") });
   if (q.isLoading) return <Loading />;
   if (q.error) return <ErrorBox error={q.error} />;
@@ -71,19 +76,11 @@ export function MyAppsPage() {
   if (!d) return null;
   return (
     <>
-      <PageHeader
-        title="Mijn apps"
-        subtitle="De apps waar Authentik je binnenlaat, en apps met een eigen login. Eén klik om te openen."
-      />
-      {d.error && <div className="warn-box">Authentik niet gelezen ({d.error}): VaultX toont alles wat kan.</div>}
-      {d.authentik && !d.linked && (
-        <div className="warn-box">
-          Je VaultX-account hangt niet aan een Authentik-gebruiker (je logde niet in via Authentik). Je ziet enkel apps
-          die iedereen mag openen en apps met een eigen login.
-        </div>
-      )}
+      <PageHeader title={t("apps.myApps.title")} subtitle={t("apps.myApps.subtitle")} />
+      {d.error && <div className="warn-box">{t("apps.myApps.authentikError", { error: d.error })}</div>}
+      {d.authentik && !d.linked && <div className="warn-box">{t("apps.myApps.notLinked")}</div>}
       {d.apps.length === 0 ? (
-        <Empty>Geen apps gevonden. Vraag een beheerder om je aan een organisatie of team toe te voegen.</Empty>
+        <Empty>{t("apps.myApps.empty")}</Empty>
       ) : (
         <div className="app-tiles">
           {d.apps.map((a) => (

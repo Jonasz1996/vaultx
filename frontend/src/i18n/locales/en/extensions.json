@@ -10,5 +10,119 @@
     "intro": "Chrome and Edge only update an extension by themselves when it comes from a store. Upload this package to the Chrome Web Store and to Edge Add-ons (a developer account, once). The steps, the store listing texts and the reason for each permission are in docs/invuller-store.md.",
     "download": "Download store package ({version})",
     "notice": "Until the extension is in a store, it reports a newer version itself: an ↑ on its icon and a bar at the top of its window."
+  },
+  "page": {
+    "title": "Browser extensions",
+    "subtitle": "VaultX Invuller fills in your logins, unlocks with Authentik and syncs your bookmarks and settings (VaultX profile). One extension for Chrome, Edge and Firefox.",
+    "noPackages": "No downloads found (/extensies/versie.json). The web interface was built without the extension/ folder."
+  },
+  "browser": {
+    "firefox": "Firefox (or LibreWolf, Zen)",
+    "chrome": "Chrome or Chromium (also Brave)",
+    "other": "This browser"
+  },
+  "chromium": {
+    "download": "Download for Chrome, Edge and Chromium ({version})",
+    "unzip": {
+      "before": "Unzip it to a fixed place, for example",
+      "folder": "Documents/vaultx-invuller",
+      "after": ". Leave that folder in place: the browser loads the extension from it."
+    },
+    "open": {
+      "before": "Open",
+      "middle": "(type it in the address bar) and turn on",
+      "mode": "Developer mode",
+      "after": "."
+    },
+    "load": {
+      "before": "Click",
+      "button": "Load unpacked",
+      "middle": "and choose the folder",
+      "after": "."
+    },
+    "pin": "Pin VaultX Invuller to the toolbar (puzzle piece, pin) and sign in with your vault.",
+    "update": "To update: unzip the new zip over the same folder and click ↻ next to VaultX Invuller in {page}. You stay signed in. A new folder works too, but then you sign in again."
+  },
+  "firefox": {
+    "install": "Install in Firefox, LibreWolf or Zen ({version}, signed by Mozilla)",
+    "oneClick": "One click: Firefox first asks whether this site may install extensions (Allow) and then shows what the extension may do. Updating works the same way.",
+    "older": "The signed version is {signed}; the newest is {latest} (not signed yet).",
+    "noSigned": "There is no version signed by Mozilla in VaultX yet. Regular Firefox and Zen only keep signed extensions installed; an administrator can upload one below.",
+    "download": "Download for Firefox ({version}, not signed)",
+    "test": {
+      "title": "Quick test",
+      "before": "(any Firefox, also Zen): open",
+      "middle": ", click",
+      "button": "Load Temporary Add-on",
+      "after": "and choose the .xpi file. Gone after a restart."
+    },
+    "keep": {
+      "title": "Permanently in LibreWolf, Firefox Developer Edition, Nightly or ESR",
+      "before": ": in",
+      "set": ", set",
+      "to": "to",
+      "open": ", then open",
+      "gear": ", gear,",
+      "button": "Install Add-on From File",
+      "after": "."
+    },
+    "regular": {
+      "title": "Permanently in regular Firefox and Zen",
+      "text": ": only with the signed version (above, as soon as an administrator uploads it)."
+    },
+    "min": "Firefox {version} or newer."
+  },
+  "state": {
+    "searching": "searching…",
+    "notFound": "not found",
+    "update": "update to {version}",
+    "newer": "newer than VaultX offers",
+    "current": "up to date"
+  },
+  "admin": {
+    "title": "Signed Firefox version (administrator)",
+    "version": "Version",
+    "uploaded": "Uploaded",
+    "none": "No signed version yet.",
+    "howTo": {
+      "before": "Mozilla signs for free and without making the extension public (\"unlisted\"). Create an API key on addons.mozilla.org (Tools, Manage API Keys) and run",
+      "middle": "in a folder with the unpacked Firefox XPI, or start the GitHub workflow",
+      "after": "(with the key as repository secrets). Upload the signed .xpi here; VaultX checks that it is VaultX Invuller ({id}) and that Mozilla signed it."
+    },
+    "upload": "Upload signed .xpi",
+    "remove": "Remove"
+  },
+  "this": {
+    "title": "This browser",
+    "browser": "Browser",
+    "installed": "Installed",
+    "available": "Available",
+    "profile": "VaultX profile",
+    "profileOn": "on in this browser",
+    "profileOff": "off (turn it on in the extension's window)",
+    "notFound": "Not found: the extension isn't in this browser, is older than 0.5.0, or is set to another VaultX address than {origin}.",
+    "worksIn": "VaultX Invuller works in Chrome, Edge, Chromium, Brave, Firefox, LibreWolf and Zen."
+  },
+  "other": {
+    "downloads": "Downloads",
+    "title": "Other browsers"
+  },
+  "devices": {
+    "title": "Your browsers with VaultX Invuller ({count})",
+    "none": "No browser signed in with VaultX Invuller 0.5.0 or newer yet (older versions don't report their version).",
+    "device": "Device",
+    "kind": "Type",
+    "version": "Version",
+    "lastSeen": "Last seen",
+    "note": "The extension also says in its own window when VaultX offers a newer version. You can revoke it under My vault, with the devices."
+  },
+  "policy": {
+    "title": "Automatic installation (administrators)",
+    "firefox": "For browsers you roll out yourself (a kiosk or a container). Firefox (policies.json), with the signed version:",
+    "chromium": {
+      "before": "Chromium in a container: unzip and start",
+      "middle": "; settings go through the policy",
+      "after": "(see docs/vaultx-profiel.md). A person signs in, once: there's never a master password in a policy."
+    }
   }
 }

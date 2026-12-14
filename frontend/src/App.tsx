@@ -71,7 +71,7 @@ const UserDetailPage = page(() => import("./pages/UserDetail"), "UserDetailPage"
 const UsersPage = page(() => import("./pages/Users"), "UsersPage", ["users"]);
 const VaultsPage = page(() => import("./pages/Vaults"), "VaultsPage", ["vaults"]);
 const VaultPage = page(() => import("./pages/Vault"), "VaultPage", ["myvault", "items", "sharing", "transfer"]);
-const MyAppsPage = page(() => import("./pages/MyApps"), "MyAppsPage");
+const MyAppsPage = page(() => import("./pages/MyApps"), "MyAppsPage", ["apps"]);
 const SendReceivePage = page(() => import("./pages/SendReceive"), "SendReceivePage", ["send"]);
 const SharedCollectionPage = page(() => import("./pages/SharedCollection"), "SharedCollectionPage");
 const PublishedNotePage = page(() => import("./pages/PublishedNote"), "PublishedNotePage");
