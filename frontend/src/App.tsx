@@ -70,7 +70,7 @@ const TeamsPage = page(() => import("./pages/Teams"), "TeamsPage");
 const UserDetailPage = page(() => import("./pages/UserDetail"), "UserDetailPage", ["users", "audit"]);
 const UsersPage = page(() => import("./pages/Users"), "UsersPage", ["users"]);
 const VaultsPage = page(() => import("./pages/Vaults"), "VaultsPage", ["vaults"]);
-const VaultPage = page(() => import("./pages/Vault"), "VaultPage", ["myvault"]);
+const VaultPage = page(() => import("./pages/Vault"), "VaultPage", ["myvault", "items"]);
 const MyAppsPage = page(() => import("./pages/MyApps"), "MyAppsPage");
 const SendReceivePage = page(() => import("./pages/SendReceive"), "SendReceivePage");
 const SharedCollectionPage = page(() => import("./pages/SharedCollection"), "SharedCollectionPage");

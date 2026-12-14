@@ -4,6 +4,7 @@
 // adressen: die zijn end-to-end versleuteld.
 
 import { fuzzyScore } from "../fuzzy";
+import { t } from "../i18n";
 import { recentStore } from "../recent";
 import { CIPHER_TYPES, subtitle, type ItemView } from "./items";
 
@@ -86,9 +87,9 @@ export function itemHint(item: ItemView, recent: boolean, vault?: string): strin
       item.type === 1 ? "" : CIPHER_TYPES[item.type],
       subtitle(item),
       hosts(item)[0] ?? "",
-      vault ? `gedeeld (${vault})` : "",
-      item.archivedDate ? "archief" : "",
-      recent ? "recent geopend" : "",
+      vault ? t("items.itemSwitcher.sharedIn", { vault }) : "",
+      item.archivedDate ? t("items.itemSwitcher.archived") : "",
+      recent ? t("items.itemSwitcher.recent") : "",
     ]
       .filter(Boolean)
       .join(" · ") || undefined

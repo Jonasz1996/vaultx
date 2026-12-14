@@ -3,13 +3,7 @@
 import { useState } from "react";
 import { Card } from "../components/ui";
 import { useT } from "../i18n";
-import { DEFAULT_LOCK_MINUTES, LOCK_CHOICES, setLockMinutes, useLockMinutes } from "./lockTimeout";
-
-export function lockLabel(t: ReturnType<typeof useT>, minutes: number): string {
-  return minutes % 60 === 0
-    ? t("vault.lock.hours", { count: minutes / 60 })
-    : t("vault.lock.minutes", { count: minutes });
-}
+import { DEFAULT_LOCK_MINUTES, LOCK_CHOICES, lockLabel, setLockMinutes, useLockMinutes } from "./lockTimeout";
 
 export function LockTimeoutCard() {
   const t = useT();

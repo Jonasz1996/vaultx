@@ -3,7 +3,10 @@
 // kluis ook terugkrijgt zonder VaultX: in Bitwarden, Vaultwarden of een nieuwe VaultX.
 
 import { decryptExport, encryptExport } from "./crypto";
-import { IDENTITY_FIELDS, type FolderView, type ItemView } from "./items";
+import { IDENTITY_KEYS, type FolderView, type ItemView } from "./items";
+
+/** De map met je notities in de noodkit (ook in de tekst van het venster Noodkit maken). */
+export const NOTES_FOLDER = "Notities (VaultX)";
 
 const nz = (v: string) => (v ? v : null);
 
@@ -64,7 +67,7 @@ export function toExportItem(i: ItemView): Record<string, unknown> {
     };
   } else if (i.type === 4) {
     const id: Record<string, string | null> = {};
-    for (const [k] of IDENTITY_FIELDS) id[k] = nz(i.identity[k]);
+    for (const k of IDENTITY_KEYS) id[k] = nz(i.identity[k]);
     out.identity = id;
   } else if (i.type === 5) out.sshKey = { ...i.sshKey };
   return out;
@@ -133,7 +136,7 @@ export function notesAsItems(notes: KitNote[], folderId: string): Record<string,
 
 /** De onversleutelde JSON-export (enkel in het geheugen; komt nooit onversleuteld op schijf). */
 export function exportJson(items: ItemView[], folders: FolderView[], notes: KitNote[] = []): string {
-  const notesFolder = notes.length ? { id: globalThis.crypto.randomUUID(), name: "Notities (VaultX)" } : null;
+  const notesFolder = notes.length ? { id: globalThis.crypto.randomUUID(), name: NOTES_FOLDER } : null;
   return JSON.stringify({
     encrypted: false,
     folders: [...folders.map((f) => ({ id: f.id, name: f.name })), ...(notesFolder ? [notesFolder] : [])],

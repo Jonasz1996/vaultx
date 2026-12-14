@@ -8,6 +8,7 @@ import { useMemo } from "react";
 import { api } from "../api/client";
 import { Badge, Empty, ErrorBox, Loading, Modal } from "../components/ui";
 import { formatDate } from "../format";
+import { labels, useT } from "../i18n";
 import { coverage, type AppCoverage, type VaultApp } from "./appCoverage";
 import { problemsOf, type HealthReport } from "./health";
 import { ProblemBadges } from "./healthBadges";
@@ -23,12 +24,8 @@ export function useVaultApps() {
   });
 }
 
-const LOGIN_LABEL: Record<VaultApp["login"], string> = {
-  app: "eigen login",
-  sso: "via Authentik",
-  none: "geen login",
-  unknown: "",
-};
+// Vertaald bij het lezen; "unknown" heeft geen label.
+const LOGIN_LABEL = labels("items.appsDialog.login", ["app", "sso", "none"]) as Partial<Record<VaultApp["login"], string>>;
 
 export function AppsDialog({
   items,
@@ -46,6 +43,7 @@ export function AppsDialog({
   onOpen: (item: ItemView) => void;
   onClose: () => void;
 }) {
+  const t = useT();
   const qc = useQueryClient();
   const apps = useVaultApps();
   const rows = useMemo(() => coverage(apps.data?.apps ?? [], items), [apps.data, items]);
@@ -70,7 +68,7 @@ export function AppsDialog({
       {a.url}
       {a.group && ` · ${a.group}`}
       {LOGIN_LABEL[a.login] && ` · ${LOGIN_LABEL[a.login]}`}
-      {a.source === "catalog" && " · catalogus"}
+      {a.source === "catalog" && t("items.appsDialog.catalog")}
     </span>
   );
 
@@ -84,15 +82,15 @@ export function AppsDialog({
         {r.status === "missing" && (
           <>
             <button className="btn btn-primary" onClick={() => onCreate(r.app)}>
-              Item maken
+              {t("items.appsDialog.createItem")}
             </button>
             <button
               className="btn btn-ghost"
               disabled={mark.isPending}
               onClick={() => mark.mutate({ key: r.app.key, noLogin: true })}
-              aria-label={`${r.app.name}: geen login`}
+              aria-label={t("items.appsDialog.noLoginOf", { name: r.app.name })}
             >
-              Geen login
+              {t("items.appsDialog.noLogin")}
             </button>
           </>
         )}
@@ -111,62 +109,60 @@ export function AppsDialog({
               className="btn btn-ghost"
               disabled={mark.isPending}
               onClick={() => mark.mutate({ key: r.app.key, noLogin: false })}
-              aria-label={`${r.app.name}: heeft toch een login`}
+              aria-label={t("items.appsDialog.hasLoginOf", { name: r.app.name })}
             >
-              Heeft toch een login
+              {t("items.appsDialog.hasLogin")}
             </button>
           ) : (
-            <Badge title="Zo doorgegeven door ClusterForge of de catalogus">geen login</Badge>
+            <Badge title={t("items.appsDialog.reportedBy")}>{t("items.appsDialog.noLoginLower")}</Badge>
           ))}
       </div>
     </li>
   );
 
   return (
-    <Modal title="Apps in je kluis" open onClose={onClose}>
+    <Modal title={t("items.appsDialog.title")} open onClose={onClose}>
       {apps.isLoading ? (
         <Loading />
       ) : apps.error ? (
         <ErrorBox error={apps.error} />
       ) : rows.length === 0 ? (
         <Empty>
-          Nog geen apps bekend. Laat ClusterForge zijn apps doorgeven (zie <code>docs/clusterforge.md</code>) of vul de
-          catalogus via de NPM-koppeling.
+          {t("items.appsDialog.emptyBefore")}{" "}<code>docs/clusterforge.md</code>{t("items.appsDialog.emptyAfter")}
         </Empty>
       ) : (
         <div className="form">
           <p className="small">
-            {covered.length} van {rows.length - noLogin.length} apps met een login staan in je kluis.
+            {t("items.appsDialog.covered", { length: covered.length, length2: rows.length - noLogin.length })}
             {apps.data?.clusterforge_synced_at &&
-              ` ClusterForge gaf de lijst laatst door op ${formatDate(apps.data.clusterforge_synced_at)}.`}{" "}
-            Een item telt als het een adres met dezelfde host en poort heeft; dan vult de Invuller het daar ook in.
+              t("items.appsDialog.syncedAt", { date: formatDate(apps.data.clusterforge_synced_at) })}{" "}{t("items.appsDialog.countsWhen")}
           </p>
           {health && covered.length > 0 && (
             <p className="small">
               {atRisk.length === 0
-                ? "Geen enkele app in je kluis heeft een zwak, hergebruikt of gelekt wachtwoord."
+                ? t("items.appsDialog.noRisk")
                 : atRisk.length === 1
-                  ? `1 van de ${covered.length} apps in je kluis heeft een zwak, hergebruikt of gelekt wachtwoord; die staat bovenaan.`
-                  : `${atRisk.length} van de ${covered.length} apps in je kluis hebben een zwak, hergebruikt of gelekt wachtwoord; die staan bovenaan.`}
-              {!leaks && " Gelekte wachtwoorden zijn nog niet gecontroleerd."}
+                  ? t("items.appsDialog.riskOne", { length: covered.length })
+                  : t("items.appsDialog.riskMany", { length: atRisk.length, length2: covered.length })}
+              {!leaks && t("items.appsDialog.notChecked")}
             </p>
           )}
           <ErrorBox error={mark.error} />
           {missing.length > 0 && (
-            <section aria-label="Ontbreekt in je kluis">
-              <h3>Ontbreekt ({missing.length})</h3>
+            <section aria-label={t("items.appsDialog.missing")}>
+              <h3>{t("items.appsDialog.missingN", { length: missing.length })}</h3>
               <ul className="wv-app-list">{missing.map(row)}</ul>
             </section>
           )}
           {covered.length > 0 && (
-            <section aria-label="In je kluis">
-              <h3>In je kluis ({covered.length})</h3>
+            <section aria-label={t("items.appsDialog.inVault")}>
+              <h3>{t("items.appsDialog.inVaultN", { length: covered.length })}</h3>
               <ul className="wv-app-list">{covered.map(row)}</ul>
             </section>
           )}
           {noLogin.length > 0 && (
-            <section aria-label="Geen login">
-              <h3>Geen login ({noLogin.length})</h3>
+            <section aria-label={t("items.appsDialog.noLogin")}>
+              <h3>{t("items.appsDialog.noLoginN", { length: noLogin.length })}</h3>
               <ul className="wv-app-list">{noLogin.map(row)}</ul>
             </section>
           )}

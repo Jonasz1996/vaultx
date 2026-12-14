@@ -20,17 +20,18 @@ export interface KeyLike {
   shiftKey?: boolean;
 }
 
+/** Toets en naam van de uitleg (items.shortcuts.<naam> in de naamruimte items). */
 export const SHORTCUT_HELP: [string, string][] = [
-  ["/", "zoeken"],
-  ["Ctrl+O (⌘O)", "item openen op naam, gebruikersnaam of website"],
-  ["n", "nieuw item"],
-  ["j / ↓", "volgende"],
-  ["k / ↑", "vorige"],
-  ["e", "bewerken"],
-  ["u", "gebruikersnaam kopiëren"],
-  ["p", "wachtwoord kopiëren"],
-  ["t", "verificatiecode (TOTP) kopiëren"],
-  ["Esc", "sluiten"],
+  ["/", "search"],
+  ["Ctrl+O (⌘O)", "open"],
+  ["n", "new"],
+  ["j / ↓", "next"],
+  ["k / ↑", "prev"],
+  ["e", "edit"],
+  ["u", "copyUser"],
+  ["p", "copyPassword"],
+  ["t", "copyTotp"],
+  ["Esc", "close"],
 ];
 
 /** Typt de gebruiker in een veld? Dan enkel Esc. */

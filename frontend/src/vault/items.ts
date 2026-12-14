@@ -4,6 +4,7 @@
 // Velden die de webkluis niet kent (passkeys, autofill-instellingen …) blijven bij het opslaan
 // ongewijzigd staan, zodat de Bitwarden-apps niets verliezen.
 
+import { labels, t } from "../i18n";
 import {
   decryptBytes,
   decryptText,
@@ -16,16 +17,13 @@ import {
   type UserKey,
 } from "./crypto";
 
-export const CIPHER_TYPES = {
-  1: "Login",
-  2: "Notitie",
-  3: "Kaart",
-  4: "Identiteit",
-  5: "SSH-sleutel",
-} as const;
-export type CipherType = keyof typeof CIPHER_TYPES;
+export type CipherType = 1 | 2 | 3 | 4 | 5;
+/** De soorten items ("Login", "Notitie", ...): vertaald bij het lezen (vault.types in het hoofdbestand,
+ *  want ook SSO en de Configs-kluis gebruiken deze module). `type in CIPHER_TYPES` werkt zoals voorheen. */
+export const CIPHER_TYPES = labels("vault.types", ["1", "2", "3", "4", "5"]) as Record<CipherType, string>;
 
-export const FIELD_TYPES = { 0: "Tekst", 1: "Verborgen", 2: "Ja/nee" } as const;
+/** Soorten eigen velden ("Tekst", "Verborgen", "Ja/nee"), vertaald bij het lezen. */
+export const FIELD_TYPES = labels("vault.fieldTypes", ["0", "1", "2"]) as Record<0 | 1 | 2, string>;
 
 /** Een item zoals /api/sync het teruggeeft (enkel de velden die de webkluis gebruikt). */
 export type RawCipher = Record<string, unknown> & {
@@ -170,27 +168,31 @@ export interface CardView {
   code: string;
 }
 
-export const IDENTITY_FIELDS = [
-  ["title", "Aanspreking"],
-  ["firstName", "Voornaam"],
-  ["middleName", "Tweede voornaam"],
-  ["lastName", "Achternaam"],
-  ["username", "Gebruikersnaam"],
-  ["company", "Bedrijf"],
-  ["email", "E-mailadres"],
-  ["phone", "Telefoon"],
-  ["ssn", "Rijksregisternummer"],
-  ["passportNumber", "Paspoortnummer"],
-  ["licenseNumber", "Rijbewijsnummer"],
-  ["address1", "Adres"],
-  ["address2", "Adres 2"],
-  ["address3", "Adres 3"],
-  ["postalCode", "Postcode"],
-  ["city", "Gemeente"],
-  ["state", "Provincie"],
-  ["country", "Land"],
+/** De velden van een identiteit, in de volgorde van de Bitwarden-apps. */
+export const IDENTITY_KEYS = [
+  "title",
+  "firstName",
+  "middleName",
+  "lastName",
+  "username",
+  "company",
+  "email",
+  "phone",
+  "ssn",
+  "passportNumber",
+  "licenseNumber",
+  "address1",
+  "address2",
+  "address3",
+  "postalCode",
+  "city",
+  "state",
+  "country",
 ] as const;
-export type IdentityView = Record<(typeof IDENTITY_FIELDS)[number][0], string>;
+export type IdentityKey = (typeof IDENTITY_KEYS)[number];
+/** "Voornaam" / "First name": vertaald bij het lezen (vault.identity). */
+export const IDENTITY_LABELS = labels("vault.identity", IDENTITY_KEYS) as Record<IdentityKey, string>;
+export type IdentityView = Record<IdentityKey, string>;
 
 export interface SshKeyView {
   privateKey: string;
@@ -255,7 +257,7 @@ export function forgetOrgKeys(): void {
 export function baseKey(organizationId: string | null | undefined, userKey: UserKey): UserKey {
   if (!organizationId) return userKey;
   const k = ORG_KEYS.get(organizationId);
-  if (!k) throw new Error("De sleutel van deze gedeelde kluis is niet geopend.");
+  if (!k) throw new Error(t("vault.item.orgKeyClosed"));
   return k;
 }
 
@@ -280,7 +282,7 @@ export function emptyItem(type: CipherType, folderId: string | null = null): Ite
     notes: "",
     login: { username: "", password: "", totp: "", uris: [{ uri: "", match: null }], passwordRevisionDate: null, passkeys: [] },
     card: { cardholderName: "", brand: "", number: "", expMonth: "", expYear: "", code: "" },
-    identity: Object.fromEntries(IDENTITY_FIELDS.map(([k]) => [k, ""])) as IdentityView,
+    identity: Object.fromEntries(IDENTITY_KEYS.map((k) => [k, ""])) as IdentityView,
     sshKey: { privateKey: "", publicKey: "", keyFingerprint: "" },
     fields: [],
     passwordHistory: [],
@@ -316,7 +318,7 @@ export async function decryptCipher(raw: RawCipher, userKey: UserKey): Promise<I
   try {
     key = await itemKey(raw, baseKey(org, userKey));
   } catch {
-    return { ...view, id: raw.id, name: "(niet te ontsleutelen)", raw, broken: true };
+    return { ...view, id: raw.id, name: t("vault.item.unreadable"), raw, broken: true };
   }
   const dec = async (v: unknown): Promise<string> => {
     const s = str(v);
@@ -332,7 +334,7 @@ export async function decryptCipher(raw: RawCipher, userKey: UserKey): Promise<I
   view.id = raw.id;
   view.favorite = Boolean(raw.favorite);
   view.reprompt = raw.reprompt === 1;
-  view.name = (await dec(raw.name)) || (broken ? "(niet te ontsleutelen)" : "");
+  view.name = (await dec(raw.name)) || (broken ? t("vault.item.unreadable") : "");
   view.notes = await dec(raw.notes);
   const login = obj(raw.login);
   view.login = {
@@ -372,7 +374,7 @@ export async function decryptCipher(raw: RawCipher, userKey: UserKey): Promise<I
     code: await dec(card.code),
   };
   const identity = obj(raw.identity);
-  for (const [k] of IDENTITY_FIELDS) view.identity[k] = await dec(identity[k]);
+  for (const k of IDENTITY_KEYS) view.identity[k] = await dec(identity[k]);
   const ssh = obj(raw.sshKey);
   view.sshKey = {
     privateKey: await dec(ssh.privateKey),
@@ -415,7 +417,7 @@ export async function decryptFolder(raw: RawFolder, userKey: UserKey): Promise<F
   try {
     return { id: raw.id, name: await decryptText(raw.name, userKey) };
   } catch {
-    return { id: raw.id, name: "(niet te ontsleutelen)" };
+    return { id: raw.id, name: t("vault.item.unreadable") };
   }
 }
 
@@ -437,9 +439,9 @@ const SERVER_FIELDS = new Set([
 
 /** "jonas op github.com": wie en waar, zoals de webkluis een passkey toont. */
 export function passkeyLabel(p: PasskeyView): string {
-  if (p.raw) return "(niet te ontsleutelen)";
-  const who = p.userName || p.userDisplayName || "(zonder gebruikersnaam)";
-  return `${who} op ${p.rpId || "?"}`;
+  if (p.raw) return t("vault.item.unreadable");
+  const who = p.userName || p.userDisplayName || t("vault.item.noUsername");
+  return t("vault.item.passkeyOn", { who, site: p.rpId || "?" });
 }
 
 /** Passkeys versleutelen met de sleutel van het item (zelfde velden als de Bitwarden-apps). */
@@ -471,7 +473,7 @@ export async function encryptCipher(view: ItemView, userKey: UserKey): Promise<R
     reprompt: view.reprompt ? 1 : 0,
     organizationId: view.organizationId,
     key: raw ? (str(raw.key) ?? null) : null,
-    name: await encryptText(view.name || "Naamloos", key),
+    name: await encryptText(view.name || t("vault.item.untitled"), key),
     notes: await enc(view.notes),
     fields: view.fields.length
       ? await Promise.all(
@@ -533,7 +535,7 @@ export async function encryptCipher(view: ItemView, userKey: UserKey): Promise<R
     };
   } else if (view.type === 4) {
     const out: Record<string, string | null> = {};
-    for (const [k] of IDENTITY_FIELDS) out[k] = await enc(view.identity[k]);
+    for (const k of IDENTITY_KEYS) out[k] = await enc(view.identity[k]);
     body.identity = out;
   } else if (view.type === 5) {
     body.sshKey = {
@@ -565,17 +567,17 @@ export function cloneItem(item: ItemView, org?: OrgView): Clone | null {
   if (!item.viewPassword || item.broken) return null;
   const left: string[] = [];
   const passkeys = item.type === 1 ? item.login.passkeys.length : 0;
-  if (passkeys) left.push(passkeys === 1 ? "1 passkey" : `${passkeys} passkeys`);
+  if (passkeys) left.push(t("vault.item.nPasskeys", { count: passkeys }));
   const files = item.attachments.length;
-  if (files) left.push(files === 1 ? "1 bijlage" : `${files} bijlagen`);
-  if (item.passwordHistory.length) left.push("de wachtwoordgeschiedenis");
+  if (files) left.push(t("vault.item.nAttachments", { count: files }));
+  if (item.passwordHistory.length) left.push(t("vault.item.passwordHistory"));
 
   const copy = structuredClone({ ...item, raw: null });
   const view: ItemView = {
     ...emptyItem(item.type, item.folderId),
     favorite: item.favorite,
     reprompt: item.reprompt,
-    name: `${item.name} - kopie`,
+    name: t("vault.item.copyName", { name: item.name }),
     notes: copy.notes,
     login: { ...copy.login, passwordRevisionDate: null, passkeys: [] },
     card: copy.card,
@@ -656,7 +658,7 @@ export async function attachmentsForOrg(
   const to = baseKey(orgId, userKey);
   const out: Record<string, { fileName: string; key: string }> = {};
   for (const a of item.attachments) {
-    if (!a.key) throw new Error(`Bijlage "${a.fileName}" heeft geen eigen sleutel en kan niet mee; verwijder ze eerst.`);
+    if (!a.key) throw new Error(t("vault.item.attachmentNoKey", { name: a.fileName }));
     const raw = await decryptToBytes(a.key, from);
     try {
       out[a.id] = { fileName: await encryptText(a.fileName, to), key: await encryptFromBytes(raw, to) };

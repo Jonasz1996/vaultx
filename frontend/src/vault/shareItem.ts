@@ -3,7 +3,7 @@
  * voor een Send. Eerst "Label: waarde"-regels (de publieke pagina geeft elk een kopieerknop, zie
  * parseSharedText), daarna wat over meerdere regels gaat (notities, sleutels) als eigen blok.
  */
-import { IDENTITY_FIELDS, type ItemView } from "./items";
+import { IDENTITY_KEYS, IDENTITY_LABELS, type ItemView } from "./items";
 
 export interface SharePart {
   id: string;
@@ -48,7 +48,7 @@ export function shareParts(item: ItemView): SharePart[] {
     add("code", "Beveiligingscode", item.card.code, true);
   }
   if (item.type === 4) {
-    for (const [key, label] of IDENTITY_FIELDS) add(key, label, item.identity[key], false, !ID_NUMBERS.has(key));
+    for (const key of IDENTITY_KEYS) add(key, IDENTITY_LABELS[key], item.identity[key], false, !ID_NUMBERS.has(key));
   }
   if (item.type === 5) {
     add("fingerprint", "Vingerafdruk", item.sshKey.keyFingerprint);
