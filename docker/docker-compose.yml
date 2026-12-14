@@ -1,5 +1,5 @@
 # VaultX phase-0: single-node stack.
-#   cp docker/.env.example docker/.env   # en vul in
+#   cp docker/env.example docker/.env   # en vul in
 #   docker compose -f docker/docker-compose.yml up -d --build
 name: vaultx
 

@@ -17,9 +17,10 @@ Thanks for helping! A few rules keep VaultX safe and maintainable.
 
 ## Adding a language
 
-Copy `frontend/src/i18n/locales/en.json` to `<code>.json` (for example `de.json`), set `_name` to the
-name of the language in that language ("Deutsch") and translate the values. Keep the keys and the
-`{placeholders}`; a test checks both. Nothing else is needed: the language picker finds the file.
+Copy `frontend/src/i18n/locales/en.json` to `<code>.json` (for example `de.json`) and the folder
+`locales/en/` (one file per page) to `locales/<code>/`, set `_name` to the name of the language in
+that language ("Deutsch") and translate the values. Keep the keys and the `{placeholders}`; a test
+checks both. Nothing else is needed: the language picker finds the files.
 
 ## Development
 
@@ -31,6 +32,9 @@ cd backend && python -m venv .venv && .venv/bin/pip install -r requirements-dev.
 # frontend
 cd frontend && npm ci && npm run typecheck && npm run lint && npm test
 ```
+
+More detail (in Dutch: building with Docker Compose, the structure of the repository, design
+choices): [docs/ontwikkelen.md](docs/ontwikkelen.md).
 
 ## Pull requests
 

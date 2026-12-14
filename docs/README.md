@@ -1,6 +1,8 @@
 # Documentatie van VaultX
 
-Nieuw? Begin met [aan-de-slag.md](aan-de-slag.md). Wat elke versie bracht: [../CHANGELOG.md](../CHANGELOG.md).
+Nieuw? Begin met [aan-de-slag.md](aan-de-slag.md). Alle functies op een rij: [functies.md](functies.md).
+Wat elke versie bracht: [../CHANGELOG.md](../CHANGELOG.md). Zelf bouwen en ontwikkelen:
+[ontwikkelen.md](ontwikkelen.md).
 
 ## Documentatiesite (Engels en Nederlands)
 
@@ -16,6 +18,8 @@ handleidingen verder op deze pagina staan niet op de site). Engels in `pagina.md
 | [index.md](index.md) | [index.nl.md](index.nl.md) | Startpagina |
 | [install.md](install.md) | [install.nl.md](install.nl.md) | Installeren in één regel, vereisten, opties, Docker Compose met de hand |
 | [configuration.md](configuration.md) | [configuration.nl.md](configuration.nl.md) | Configuratie |
+| [extension.md](extension.md) | [extension.nl.md](extension.nl.md) | De browserextensie VaultX Invuller: installeren, instellen, wat ze doet (kort; uitgebreid in [invuller.md](invuller.md)) |
+| [sso.md](sso.md) | [sso.nl.md](sso.nl.md) | SSO met Authentik: aanmelden bij VaultX, de API, SSO-overzicht, Mijn apps (kort; uitgebreid in [authentik.md](authentik.md) en [sso-beheer.md](sso-beheer.md)) |
 | [backups.md](backups.md) | [backups.nl.md](backups.nl.md) | Back-up en terugzetten (kort; uitgebreid in [backup.md](backup.md)) |
 | [updating.md](updating.md) | [updating.nl.md](updating.nl.md) | Bijwerken per soort installatie |
 | [faq.md](faq.md) | [faq.nl.md](faq.nl.md) | Veelgestelde vragen |

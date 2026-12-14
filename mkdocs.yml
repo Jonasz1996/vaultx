@@ -23,6 +23,10 @@ exclude_docs: |
   !/install.nl.md
   !/configuration.md
   !/configuration.nl.md
+  !/extension.md
+  !/extension.nl.md
+  !/sso.md
+  !/sso.nl.md
   !/backups.md
   !/backups.nl.md
   !/updating.md
@@ -63,6 +67,8 @@ plugins:
             Home: Start
             Installation: Installatie
             Configuration: Configuratie
+            Browser extension: Browserextensie
+            SSO with Authentik: SSO met Authentik
             Backup: Back-up
             Updating: Bijwerken
             Privacy: Privacy
@@ -76,6 +82,8 @@ nav:
   - Home: index.md
   - Installation: install.md
   - Configuration: configuration.md
+  - Browser extension: extension.md
+  - SSO with Authentik: sso.md
   - Backup: backups.md
   - Updating: updating.md
   - FAQ: faq.md

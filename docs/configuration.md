@@ -24,4 +24,4 @@ Only what is needed to start:
 | `VAULTX_DEFAULT_LOCALE` | `en` or `nl` |
 | `VAULTX_OIDC_ISSUER`, `VAULTX_OIDC_CLIENT_ID`, `VAULTX_OIDC_CLIENT_SECRET` | Optional: login via Authentik |
 
-The full list with explanations is in `deploy/debian/vaultx.env.example` and `docker/.env.example`.
+The full list with explanations is in `deploy/debian/vaultx.env.example` and `docker/env.example`.

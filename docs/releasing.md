@@ -82,8 +82,10 @@ registry en geef `VAULTX_IMAGE=localhost:5000/vaultx` en
 `e2e/demo_media.py` start VaultX met een lege testdatabase en verzonnen demodata (gebruiker *Alex
 Demo*, items voor `example.com`, voorbeeldnotities, links) en schrijft
 `docs/assets/screenshots/{en,nl}/*.png` en met `--gif` ook `demo.gif` (ffmpeg nodig). De README
-en de docs-site gebruiken die beelden. Draai het opnieuw na een vertaalde pagina of een zichtbare
-wijziging en commit het resultaat:
+gebruikt `dashboard`, `my-apps`, `vault`, `sso-overview` en `browser-extensions`, de docs-site ook
+`demo.gif` (een rondleiding langs de pagina's die al in het Engels staan). Het SSO-overzicht en
+Mijn apps lezen een nep-Authentik (de testversie over HTTP). Draai het opnieuw na een vertaalde
+pagina of een zichtbare wijziging en commit het resultaat:
 
     cd frontend && npm run build && cd ..
     VAULTX_DATABASE_URL=postgresql+psycopg://vaultx:vaultx@localhost:5432/vaultx_e2e \

@@ -14,7 +14,7 @@ Manager built in.**
 ![A short tour with demo data](assets/screenshots/demo.gif)
 
 ![The vault](assets/screenshots/en/vault.png)
-![Notes](assets/screenshots/en/notes.png)
+![SSO overview](assets/screenshots/en/sso-overview.png)
 ![About & updates](assets/screenshots/en/about.png)
 
 ```bash
