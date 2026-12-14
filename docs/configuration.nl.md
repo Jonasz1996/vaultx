@@ -24,4 +24,4 @@ Enkel wat nodig is om te starten:
 | `VAULTX_DEFAULT_LOCALE` | `en` of `nl` |
 | `VAULTX_OIDC_ISSUER`, `VAULTX_OIDC_CLIENT_ID`, `VAULTX_OIDC_CLIENT_SECRET` | Optioneel: inloggen via Authentik |
 
-De volledige lijst met uitleg staat in `deploy/debian/vaultx.env.example` en `docker/.env.example`.
+De volledige lijst met uitleg staat in `deploy/debian/vaultx.env.example` en `docker/env.example`.

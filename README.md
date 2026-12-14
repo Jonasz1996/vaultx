@@ -1,113 +1,117 @@
-# VaultX
+<p align="center">
+  <img src="docs/assets/logo.svg" alt="Vault-X" width="96">
+</p>
 
-A self-hosted password vault for the official Bitwarden® apps, with Authentik single sign-on and Nginx Proxy Manager built in.
+<h1 align="center">Vault-X</h1>
 
-**[Documentation](https://docs.jbogaert.be/vaultx/)** · [💬 Questions & ideas](https://github.com/orgs/jbogaert-labs/discussions) · [☕ Buy me a coffee](https://buymeacoffee.com/jbogaertlabs)
+<p align="center">
+  <b>A self-hosted password vault, notes and SSO overview for your homelab, with autofill in every browser.</b><br>
+  English · <a href="README.nl.md">Nederlands</a>
+</p>
 
-## Install
+<p align="center">
+  <a href="https://github.com/jbogaert-labs/vaultx/releases"><img src="https://img.shields.io/github/v/release/jbogaert-labs/vaultx?include_prereleases" alt="Release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/jbogaert-labs/vaultx" alt="License"></a>
+  <!-- Activated after the security test round:
+  <a href="https://scorecard.dev/viewer/?uri=github.com/jbogaert-labs/vaultx"><img src="https://api.scorecard.dev/projects/github.com/jbogaert-labs/vaultx/badge" alt="OpenSSF Scorecard"></a>
+  <a href="https://github.com/jbogaert-labs/vaultx/actions/workflows/codeql.yml"><img src="https://github.com/jbogaert-labs/vaultx/actions/workflows/codeql.yml/badge.svg" alt="CodeQL"></a>
+  <a href="https://www.bestpractices.dev/projects/PROJECT_ID"><img src="https://www.bestpractices.dev/projects/PROJECT_ID/badge" alt="OpenSSF Best Practices"></a>
+  -->
+</p>
 
-Linux:
+<p align="center">
+  <a href="https://docs.jbogaert.be/vaultx/"><b>📖 Documentation</b></a> ·
+  <a href="https://github.com/orgs/jbogaert-labs/discussions">💬 Questions &amp; ideas</a> ·
+  <a href="https://github.com/sponsors/Jonasz1996">💖 Sponsor</a> ·
+  <a href="https://buymeacoffee.com/jbogaertlabs">☕ Buy me a coffee</a>
+</p>
 
+<p align="center">
+  <img src="docs/assets/screenshots/en/dashboard.png" alt="Vault-X dashboard" width="900">
+</p>
+
+<details>
+<summary>More screenshots</summary>
+
+| | |
+|---|---|
+| ![My apps](docs/assets/screenshots/en/my-apps.png) | ![Vault](docs/assets/screenshots/en/vault.png) |
+| ![SSO overview](docs/assets/screenshots/en/sso-overview.png) | ![Browser extensions](docs/assets/screenshots/en/browser-extensions.png) |
+
+</details>
+
+> [!WARNING]
+> **Early stage.** Vault-X runs my own homelab every day, but it is young software and has not had an external security audit.
+> Keep an export of your vault, and expect breaking changes before v1.0. Plugins marked *Experimental* may change or disappear.
+
+## Key features
+
+- **Password vault** with organisations, teams and shared vaults, TOTP codes and a full audit log.
+- **Browser autofill** with the Vault-X extension for Chromium browsers and Firefox.
+- **Bitwarden-compatible API**: use the official Bitwarden apps and browser extensions, tested with the official `bw` CLI. *(Vault-X is not affiliated with Bitwarden.)*
+- **Notes and configs vault**: encrypted notes with lock, plus a CLI and an Obsidian plugin to sync them.
+- **SSO overview**: one page with all your apps, which account you use where, and autofill for apps without SSO. Works with Authentik (OIDC, SAML, LDAP, forward auth with Nginx Proxy Manager) but never depends on it.
+- **Local login always works**: e-mail, master password and a second factor keep working when your SSO provider or reverse proxy is down. SSO is an extra, never a replacement.
+- **Links and catalogue**: bookmarks and an app catalogue for your services.
+- **Plugins**, English and Dutch interface, and built-in **About & updates** (one-click self-update on Debian/LXC; with Docker, run the install command again).
+
+## Quick start
+
+**Linux** (Debian, Ubuntu, Proxmox LXC, … with or without Docker installed):
 ```bash
 curl -fsSL https://docs.jbogaert.be/vaultx/install.sh | bash
 ```
 
-Windows (PowerShell, with Docker Desktop):
-
+**Windows** (PowerShell, Docker Desktop):
 ```powershell
 irm https://docs.jbogaert.be/vaultx/install.ps1 | iex
 ```
 
-The installer checks the requirements below, offers to install Docker when it is missing, and
-starts VaultX in `/opt/vaultx` (Windows: `%USERPROFILE%\vaultx`) with random secrets in `.env`.
-Run the same command again to update; your `.env` is never overwritten. Options, HTTPS and other
-ways to install (Docker Compose by hand, Debian/LXC without Docker):
-[Installation](https://docs.jbogaert.be/vaultx/install/).
+The script checks your system, offers to install Docker, creates a `.env` with random secrets and starts Vault-X.
+Running the same command again updates it; your `.env` is never overwritten.
+Then create the first admin account with the command it prints, and open the URL it shows.
 
 ## Requirements
 
-| | Without optional parts (minimum) | With everything (recommended) |
+| | Minimum (without optional parts) | Recommended (with everything) |
 |---|---|---|
-| What you can do | The vault for the Bitwarden apps and VaultX Invuller, the web vault, local login with a second factor; every plugin off | Every plugin on, with real data: Links (readable copies, files, RSS), notes with attachments, Send with files, Authentik and NPM automation, the nightly backup check |
+| What you can do | The vault for the Bitwarden apps and the Vault-X extension, the web vault, local login with a second factor; every plugin off | Every plugin on, with real data: Links (readable copies, files, RSS), notes with attachments, Send with files, Authentik and NPM automation, the nightly backup check |
 | CPU | 1 core, 64-bit: amd64 (x86-64) or arm64 | 2 cores |
-| Memory (RAM) | 1 GB; Windows with Docker Desktop: 4 GB | 2 GB; Windows: 8 GB |
-| Free disk space | 2 GB | 10 GB, and more as attachments, Links files and backups grow |
-| Software, Linux | Docker Engine with Docker Compose v2 (the installer can install Docker) | the current Docker Engine |
-| Software, Windows | Windows 10 or 11 (64-bit) with Docker Desktop (the installer offers it via winget) | Docker Desktop with the WSL 2 backend |
+| RAM | 1 GB; Windows with Docker Desktop: 4 GB | 2 GB; Windows: 8 GB |
+| Disk | 2 GB free | 10 GB, and more as attachments, Links files and backups grow |
+| Software | Linux: Docker Engine with Docker Compose v2 (the installer can install Docker). Windows 10 or 11 (64-bit): Docker Desktop | the current Docker Engine; Windows: Docker Desktop with WSL 2 |
+| Network | HTTPS via a reverse proxy (required for the browser extension, the Bitwarden apps and passkeys) | |
 
-VaultX has no optional containers: plugins run in the backend, so "with everything" mainly needs
-more disk space, and a bit more memory and CPU for the background jobs.
+These values are estimates; measured values follow after the first public release. Building from the source code (when the images cannot be downloaded) temporarily needs about 2 GB of free memory and 6 GB of free disk space. Details: [Installation](https://docs.jbogaert.be/vaultx/install/#requirements).
 
-- **First installation from the source code** (when the images cannot be downloaded): building
-  VaultX temporarily needs about 2 GB of free memory and 6 GB of free disk space.
-- **Cluster** (ClusterForge, 3 nodes): per node about the same as one machine, plus 150 to 250 MB
-  for PostgreSQL with Patroni.
+## Other ways to install
 
-These values are estimates; measured values follow after the first public release.
-
-The Bitwarden apps and passkeys need HTTPS: put VaultX behind a reverse proxy with a certificate.
-
-## Screenshots
-
-![A short tour: log in with Authentik, the vault, notes, links and About & updates](docs/assets/screenshots/demo.gif)
-
-| | |
-|---|---|
-| ![The vault in the browser](docs/assets/screenshots/en/vault.png) | ![Dashboard](docs/assets/screenshots/en/dashboard.png) |
-| ![Encrypted notes, compatible with Obsidian](docs/assets/screenshots/en/notes.png) | ![Links](docs/assets/screenshots/en/links.png) |
-| ![About & updates](docs/assets/screenshots/en/about.png) | ![Settings > Plugins](docs/assets/screenshots/en/plugins.png) |
-
-*Screenshots and the tour use made-up demo data (`e2e/demo_media.py`). Some pages are still being
-translated and show Dutch.*
-
-## Features
-
-- **Bitwarden-compatible**: browser extensions, desktop and mobile apps, CLI. End-to-end
-  encrypted: the server never sees your master password. Shared vaults (organizations), Sends,
-  emergency access, passkeys, TOTP, SSH keys, password health with k-anonymity, item history,
-  unlocking the web vault with a passkey (PRF, plugin). Tested in CI with the real
-  Bitwarden CLI 2026.11.1.
-- **Local login always works** (e-mail, master password, second factor), also when Authentik or
-  the proxy is down. Authentik single sign-on is an addition, never a requirement.
-- **Authentik and Nginx Proxy Manager**: protect apps with Authentik, automatic login (OIDC per
-  app), SSO migration with break-glass accounts, manage NPM hosts with preview and rollback.
-- **Knowledge**: end-to-end encrypted notes that sync with Obsidian (plugin *VaultX Sync*), a
-  configs vault and links.
-- **Operations**: system status, tamper-evident audit log, ntfy notifications, expiry overview,
-  backups that are restored and verified every night.
-- **About & updates**: see newer releases and their notes; one-click self-update with backup,
-  health check and automatic rollback (Debian/LXC), Docker or ClusterForge instructions otherwise.
-- **Plugins**: everything beyond the core can be switched off ([docs/plugins.md](docs/plugins.md)).
-- **Languages**: English and Dutch per user; adding a language is adding one file
-  ([docs/i18n.md](docs/i18n.md)).
-- **Privacy**: no telemetry; outbound connections only to services you use
-  ([docs/privacy.md](docs/privacy.md)).
+- **Docker Compose by hand**: download [`compose.yaml`](compose.yaml), create a `.env` next to it with your secrets, `docker compose up -d`. See [Installation](https://docs.jbogaert.be/vaultx/install/#docker-compose-by-hand).
+- **Debian / LXC without Docker**: Vault-X with systemd and nginx, updated with one click in About & updates. See [Installation](https://docs.jbogaert.be/vaultx/install/#debian-lxc-without-docker).
+- **High availability with ClusterForge**: install Vault-X as an app on a 3-node ClusterForge cluster (PostgreSQL with automatic failover, shared VIP, nightly backups). See [ClusterForge](https://github.com/jbogaert-labs/clusterforge).
 
 ## Documentation
 
-- Installation, configuration, backup, updating, FAQ:
-  [docs.jbogaert.be/vaultx](https://docs.jbogaert.be/vaultx/) (sources in [docs/](docs/index.md)).
-- In-depth guides (Dutch): [docs/README.md](docs/README.md).
-- Releases and the changes per pull request: [CHANGELOG.md](CHANGELOG.md).
-- This README in Dutch: [README.nl.md](README.nl.md).
+[Installation](https://docs.jbogaert.be/vaultx/install/) ·
+[Configuration](https://docs.jbogaert.be/vaultx/configuration/) ·
+[Browser extension](https://docs.jbogaert.be/vaultx/extension/) ·
+[SSO with Authentik](https://docs.jbogaert.be/vaultx/sso/) ·
+[Updating](https://docs.jbogaert.be/vaultx/updating/) ·
+[Security](https://docs.jbogaert.be/vaultx/security/)
 
 ## Security
 
-Report vulnerabilities privately, see [SECURITY.md](SECURITY.md). The server never sees your master
-password or decrypted vault items ([docs/wat-ziet-de-server.md](docs/wat-ziet-de-server.md)).
+Found a vulnerability? Please **do not** open a public issue. Report it privately as described in [SECURITY.md](SECURITY.md).
 
-## Contributing
+## Support the project
 
-See [CONTRIBUTING.md](CONTRIBUTING.md): plugins, no hard-coded texts, translations.
-
-## License
-
-[GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only). You may self-host, change and
-share VaultX; if you offer a modified version as a network service, you must share its source.
-
-VaultX is an independent project and is not affiliated with Bitwarden Inc. Bitwarden is a
-registered trademark of Bitwarden Inc.
+Vault-X is free. If it helps you, you can [💖 sponsor me on GitHub](https://github.com/sponsors/Jonasz1996) or [☕ buy me a coffee](https://buymeacoffee.com/jbogaertlabs). It keeps the updates coming.
 
 ## About this project
 
 Built by a sysadmin as a homelab hobby, developed with the help of AI (Claude) and tested daily on a multi-node Proxmox cluster.
+The code is largely "vibe-coded" with Claude: I design, test and run it, the AI writes most of the code. Review it like you would any young project before trusting it with important data.
+
+## License
+
+[GNU AGPL-3.0](LICENSE). You may use, change and share it; if you offer a modified version as a service, you must share your changes too.

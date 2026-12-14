@@ -77,3 +77,34 @@ def test_docs_index_lists_every_doc():
         p.name for p in (ROOT / "docs").glob("*.md") if p.name != "README.md" and f"]({p.name}" not in index
     ]
     assert not missing, f"niet in docs/README.md: {missing}"
+
+
+ABOUT = (
+    "Built by a sysadmin as a homelab hobby, developed with the help of AI (Claude) and tested daily on a "
+    "multi-node Proxmox cluster."
+)
+
+
+def test_readme_keeps_about_this_project_and_same_structure():
+    """Jonas 14/12: de AI-vermelding onder 'About this project' blijft altijd staan, ongewijzigd; de
+    Nederlandse README heeft dezelfde opbouw."""
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    nl = (ROOT / "README.nl.md").read_text(encoding="utf-8")
+    assert "## About this project" in readme and ABOUT in readme
+    assert "## Over dit project" in nl and "ontwikkeld met de hulp van AI (Claude)" in nl
+
+    def sections(text: str) -> int:
+        return sum(1 for line in text.splitlines() if line.startswith("## "))
+
+    assert sections(readme) == sections(nl)
+
+
+def test_readme_images_exist():
+    """De afbeeldingen in de README's (ook in HTML, zoals het logo en de schermafbeeldingen)."""
+    missing = []
+    for name in ("README.md", "README.nl.md"):
+        body = (ROOT / name).read_text(encoding="utf-8")
+        for src in re.findall(r'<img src="([^"]+)"', body) + re.findall(r"!\[[^\]]*\]\(([^)\s]+)\)", body):
+            if not re.match(r"^[a-z]+:", src) and not (ROOT / src).exists():
+                missing.append(f"{name}: {src}")
+    assert not missing, "\n".join(missing)
