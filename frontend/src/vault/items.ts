@@ -4,7 +4,7 @@
 // Velden die de webkluis niet kent (passkeys, autofill-instellingen …) blijven bij het opslaan
 // ongewijzigd staan, zodat de Bitwarden-apps niets verliezen.
 
-import { labels, t } from "../i18n";
+import { labels, t } from "../i18n/core";
 import {
   decryptBytes,
   decryptText,
