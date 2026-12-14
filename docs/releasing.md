@@ -1,7 +1,9 @@
 # Een release maken (publieke release)
 
-Versies volgen [semver](https://semver.org): `MAJOR.MINOR.PATCH` (bv. `0.9.0`). Een release is een
-git-tag `vX.Y.Z` op `main`; de workflow `.github/workflows/release.yml` doet de rest.
+Versies volgen [semver](https://semver.org): `MAJOR.MINOR.PATCH` (bv. `0.9.0`). De eigenaar
+publiceert elke release zelf in de webinterface van GitHub; de workflow
+`.github/workflows/release.yml` maakt of wijzigt nooit een release, hij bouwt enkel de images
+zodra een release gepubliceerd is (`release: types: [published]`).
 
 ## Stappen
 
@@ -9,24 +11,41 @@ git-tag `vX.Y.Z` op `main`; de workflow `.github/workflows/release.yml` doet de 
    `backend/pyproject.toml` en in
    `frontend/package.json`, in een PR.
 2. Schrijf de release-notes in `docs/releases/v0.9.0.md` (Engels; kort: nieuw, verbeterd, bij de
-   update). Zonder dat bestand neemt de workflow de bovenste sectie van `CHANGELOG.md`. In de notes
-   vult de workflow `__VAULTX_VERSION__`, `__VAULTX_REPO__` en `__VAULTX_IMAGE__` in.
-3. Na de merge: `git tag v0.9.0 <merge-commit> && git push origin v0.9.0`.
-4. De workflow controleert dat de tag gelijk is aan `__version__`, bouwt de images
-   `ghcr.io/<owner>/vaultx-backend` en `-web` (amd64 en arm64, ook `:latest` behalve voor een
-   pre-release zoals `v0.9.0-rc.1`) en maakt de GitHub-release met de notes en de bijlagen
-   `install.sh` en `compose.yaml` (owner en versie ingevuld).
+   update).
+3. Na de merge, op GitHub: *Releases > Draft a new release*, tag `v0.9.0` op `main` (nieuwe tag),
+   titel `VaultX v0.9.0`, de tekst van `docs/releases/v0.9.0.md` als beschrijving, en
+   *Publish release*. Een pre-release (`v1.0.0-rc.1`, of het vakje *Set as a pre-release*) krijgt
+   geen `:latest`.
+4. De workflow controleert dat de tag gelijk is aan `__version__` en bouwt de images
+   `ghcr.io/<owner>/vaultx-backend` en `-web` (amd64 en arm64, met `:latest` behalve voor een
+   pre-release).
 5. Zet de GHCR-pakketten eenmalig op *Public* (GitHub > Packages > package settings), anders kan
    `docker pull` niet zonder login.
 
 *Over & updates* in elke installatie toont de nieuwe release na *Op updates controleren*; zet
 *Integraties > Over & updates > Releases op GitHub* op de publieke repo.
 
+## Installeren in één regel
+
+`docs/install.sh` (Linux) en `docs/install.ps1` (Windows) staan op de documentatiesite:
+
+    curl -fsSL https://docs.jbogaert.be/vaultx/install.sh | bash
+    irm https://docs.jbogaert.be/vaultx/install.ps1 | iex
+
+Ze halen `compose.yaml` uit de root van `main` (houd dat bestand dus bruikbaar met de images van
+de laatste release) en zetten in een nieuwe `.env` `VAULTX_VERSION=latest`: dezelfde opdracht
+opnieuw uitvoeren werkt bij naar de nieuwste release. De minimum- en aanbevolen waarden staan
+bovenaan beide scripts; houd de tabel in `README.md`, `README.nl.md` en `docs/install(.nl).md`
+gelijk als je ze aanpast. `install.sh` moet slagen voor `shellcheck -S warning` (CI en de
+workflow *Docs site*). Lokaal testen zonder gepubliceerde images: bouw ze, zet ze in een eigen
+registry en geef `VAULTX_IMAGE=localhost:5000/vaultx` en
+`VAULTX_COMPOSE_URL=file://$PWD/compose.yaml` mee.
+
 ## Schermafbeeldingen en demo-GIF
 
 `e2e/demo_media.py` start VaultX met een lege testdatabase en verzonnen demodata (gebruiker *Alex
 Demo*, items voor `example.com`, voorbeeldnotities, links) en schrijft
-`website/assets/screenshots/{en,nl}/*.png` en met `--gif` ook `demo.gif` (ffmpeg nodig). De README
+`docs/assets/screenshots/{en,nl}/*.png` en met `--gif` ook `demo.gif` (ffmpeg nodig). De README
 en de docs-site gebruiken die beelden. Draai het opnieuw na een vertaalde pagina of een zichtbare
 wijziging en commit het resultaat:
 
@@ -38,9 +57,12 @@ CI draait het script ook (zonder GIF), zodat het niet stilletjes stukgaat.
 
 ## Documentatiesite
 
-`website/` (Engels `x.md`, Nederlands `x.nl.md`) met `mkdocs.yml`. Een PR die de site raakt, bouwt
-ze (`--strict`). Publiceren: Settings > Pages > Source *GitHub Actions*, daarna Actions > *Docs site*
-> *Run workflow* met *Publiceren* aan.
+`docs/` met `mkdocs.yml` in de root: Engels `pagina.md`, Nederlands `pagina.nl.md`, thema material
+en `mkdocs-static-i18n`. Enkel de pagina's in `exclude_docs` (met `!`) en de installatiescripts
+komen op de site; de Nederlandse handleidingen in `docs/` blijven in de repo. De centrale workflow
+van de organisatie publiceert de site op https://docs.jbogaert.be/vaultx/; deze repo heeft geen
+eigen Pages-workflow, enkel een bouwcontrole (`mkdocs build --strict`) in de workflow *Docs site*.
+Lokaal: `pip install -r docs/requirements.txt && mkdocs serve`.
 
 ## Eerste release: v0.9.0 (klaar, nog niet getagd)
 
@@ -53,7 +75,7 @@ te updaten. Taggen gebeurt pas na de stappen hieronder.
 - Repository-variabele `INTERNAL_HOST_PATTERNS` zetten (de CI-controle op interne hostnamen).
 - De standaard van `updates_repo` in `backend/app/core/config.py` (nu de eigen repo) op de publieke
   repo zetten.
-- `OWNER` in `README.md` en `website/install*.md` vervangen door de publieke organisatie.
+- De Buy-me-a-coffee-link invullen in `README.md` en `README.nl.md` (nu de plaatshouder `BMC_LINK`).
 - Private vulnerability reporting en eventueel Discussions aanzetten (Settings > General / Security).
 
 ## Licentie

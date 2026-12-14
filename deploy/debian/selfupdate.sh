@@ -101,7 +101,7 @@ PYEOF
   healthy() { # healthy <sha>: /health/ready 200 met die commit
     local body
     for _ in $(seq 1 "$HEALTH_TRIES"); do
-      if body=$(curl -fsS --max-time 5 "$HEALTH_URL" 2>/dev/null) && printf '%s' "$body" | grep -q "\"$1"; then
+      if body=$(curl -fsS --max-time 5 "$HEALTH_URL" 2>/dev/null) && [[ "$body" == *"\"$1"* ]]; then
         return 0
       fi
       sleep 2

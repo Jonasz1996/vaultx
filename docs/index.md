@@ -17,6 +17,14 @@ Manager built in.**
 ![Notes](assets/screenshots/en/notes.png)
 ![About & updates](assets/screenshots/en/about.png)
 
+```bash
+curl -fsSL https://docs.jbogaert.be/vaultx/install.sh | bash
+```
+
+```powershell
+irm https://docs.jbogaert.be/vaultx/install.ps1 | iex
+```
+
 [Install in one line](install.md){ .md-button .md-button--primary }
 [Configuration](configuration.md){ .md-button }
 

@@ -17,6 +17,8 @@ FILES = [
     ROOT / "BACKLOG.md",
 ]
 LINK = re.compile(r"\]\(([^)\s]+)\)")
+# Plaatshouders die de eigenaar nog invult (README: de Buy-me-a-coffee-link).
+PLACEHOLDERS = {"BMC_LINK"}
 FENCE = re.compile(r"^```.*?^```", re.M | re.S)
 CODE = re.compile(r"`[^`\n]*`")
 
@@ -53,6 +55,8 @@ def test_relative_links_resolve():
     for f in FILES:
         body = CODE.sub("", FENCE.sub("", f.read_text(encoding="utf-8")))
         for target in LINK.findall(body):
+            if target in PLACEHOLDERS:
+                continue
             if re.match(r"^[a-z]+:", target) or target.startswith("#") and not target[1:]:
                 continue
             path, _, frag = target.partition("#")
