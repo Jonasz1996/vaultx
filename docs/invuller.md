@@ -23,7 +23,7 @@ gebouwd met de webinterface naar `/extensies/`):
 | Pakket | Voor | Verschil in het manifest |
 |--------|------|--------------------------|
 | `vaultx-invuller-<versie>-chromium.zip` | Chrome, Edge, Chromium, Brave, Opera, Vivaldi | `background.service_worker`, beheerde instellingen (`managed_schema.json`) |
-| `vaultx-invuller-<versie>-firefox.xpi` | Firefox, LibreWolf, Zen (140 of nieuwer) | `background.scripts`, gecko-id `vaultx-invuller@vaultx.local`, `data_collection_permissions` |
+| `vaultx-invuller-<versie>-firefox.xpi` | Firefox, LibreWolf, Zen (140 of nieuwer; Firefox voor Android 142 of nieuwer) | `background.scripts`, gecko-id `vaultx-invuller@vaultx.local`, `data_collection_permissions` |
 | `vaultx-invuller-<versie>-store.zip` | Chrome Web Store en Edge Add-ons (beheerder, [invuller-store.md](invuller-store.md)) | zoals de Chromium-zip, met `manifest.json` bovenaan in de zip |
 
 **Chrome, Edge en Chromium**
@@ -516,6 +516,18 @@ hij in een winkel staat: de melding hierboven, dan de nieuwe zip uitpakken over 
 
 Geen nieuwe (`alarms` was er al).
 
+### Toestemmingen (0.9.13)
+
+`bookmarks` is een **optionele** toestemming geworden: de extensie vraagt ze pas als je het
+VaultX-profiel aanzet (of op *Bladwijzers ook syncen* klikt). Zonder die toestemming synct het
+profiel enkel de instellingen van de extensie. Wie het profiel al gebruikte, houdt de toestemming
+in Chrome en Edge; Firefox kan ze na de update één keer opnieuw vragen. Firefox voor Android:
+vanaf versie 142 (`gecko_android.strict_min_version`), de eerste die de ingebouwde toestemming
+voor gegevensverzameling kent (desktop: 140).
+
+Afmelden wist ook "Dit apparaat 30 dagen onthouden" van de tweestapsverificatie: na opnieuw
+aanmelden typ je de code weer.
+
 ## LDAP-apps: één login voor allemaal (ESSO)
 
 Apps die via de LDAP-outpost van Authentik aanmelden (OPNsense, TrueNAS, Jellyfin, … zie
@@ -549,7 +561,9 @@ enkel item op adres past. Zonder de plugin `sso-beheer` is de lijst leeg.
 
 Vanaf 0.5.0 synct de extensie ook je bladwijzers (balk, mappen, Firefox-menu) en haar eigen
 instellingen tussen je browsers, versleuteld met je kluissleutel. Per browser aan te zetten in
-het popupvenster (**VaultX-profiel**), met vorige versies om terug te zetten. Zie
+het popupvenster (**VaultX-profiel**), met vorige versies om terug te zetten. Sinds 0.9.13 vraagt
+de extensie de toestemming voor je bladwijzers pas bij het aanzetten; zonder synct ze enkel de
+instellingen. Zie
 [vaultx-profiel.md](vaultx-profiel.md), ook voor beheerde instellingen via policies
 (`managed_schema.json`).
 

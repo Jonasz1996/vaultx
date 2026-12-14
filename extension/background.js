@@ -412,6 +412,9 @@ async function logout() {
     await local.remove("domains");
     await local.remove("pin");
     await local.remove("genHistory");
+    // "Dit apparaat 30 dagen onthouden" (tweestapsverificatie van de kluis) geldt niet na afmelden:
+    // wie daarna aanmeldt, typt de code opnieuw (Invuller ronde 2, punt 6).
+    await local.remove("twoFactorRemember");
   } finally {
     clearCaches();
     disconnectHub();
@@ -1361,6 +1364,19 @@ function scheduleProfile(minutes = 0.5) {
   ext.alarms.create("profile", { delayInMinutes: minutes });
 }
 
+/**
+ * Bladwijzers zijn een optionele toestemming (Invuller ronde 2, punt 6): de extensie vraagt ze pas
+ * als je het VaultX-profiel aanzet. Zonder die toestemming synct het profiel enkel de instellingen.
+ * Firefox voor Android kent geen bladwijzers voor extensies.
+ */
+async function bookmarksSupported() {
+  try {
+    return (await ext.runtime.getPlatformInfo()).os !== "android";
+  } catch {
+    return true;
+  }
+}
+
 async function profileStatus() {
   const cfg = await settings();
   const st = (await local.get("profile")) || {};
@@ -1368,7 +1384,9 @@ async function profileStatus() {
   return {
     on: cfg.profileSync === true,
     locked: cfg.locked.includes("profileSync"),
-    available: Boolean(ext.bookmarks),
+    available: Boolean(ext.bookmarks) || (await bookmarksSupported()),
+    // Toestemming voor de bladwijzers gegeven (anders enkel de instellingen).
+    bookmarksAllowed: Boolean(ext.bookmarks),
     syncedAt: st.syncedAt || null,
     revision: st.revision || {},
     error: st.error || null,
@@ -1587,7 +1605,10 @@ async function hello(sender) {
   };
 }
 
-if (ext.bookmarks) {
+let watchingBookmarks = false;
+function watchBookmarks() {
+  if (watchingBookmarks || !ext.bookmarks) return;
+  watchingBookmarks = true;
   const onBookmarkEdit = () => {
     if (applyingBookmarks) return;
     bookmarkEdits++;
@@ -1595,6 +1616,13 @@ if (ext.bookmarks) {
   };
   for (const ev of ["onCreated", "onRemoved", "onChanged", "onMoved", "onChildrenReordered"]) ext.bookmarks[ev]?.addListener(onBookmarkEdit);
 }
+watchBookmarks();
+// Toestemming voor de bladwijzers net gegeven in het venster: meteen volgen en syncen.
+ext.permissions?.onAdded?.addListener((p) => {
+  if (!(p.permissions || []).includes("bookmarks")) return;
+  watchBookmarks();
+  scheduleProfile(0.05);
+});
 
 // ------------------------------------------------------------------ berichten
 

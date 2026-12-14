@@ -52,6 +52,12 @@ test("Chromium-zip en Firefox-XPI met elk hun manifest, zelfde code", async () =
   assert.deepEqual(fm.background, { scripts: src.background.scripts });
   assert.equal(fm.browser_specific_settings.gecko.id, src.browser_specific_settings.gecko.id);
   assert.equal(fm.browser_specific_settings.gecko.strict_min_version, "140.0");
+  assert.equal(fm.browser_specific_settings.gecko_android.strict_min_version, "142.0");
+  // Bladwijzers enkel als optionele toestemming (pas bij het aanzetten van het VaultX-profiel).
+  for (const m of [cm, fm]) {
+    assert.deepEqual(m.optional_permissions, ["bookmarks"]);
+    assert.ok(!m.permissions.includes("bookmarks"));
+  }
   assert.ok(fm.browser_specific_settings.gecko.data_collection_permissions.required.includes("bookmarksInfo"));
   assert.equal(fm.storage, undefined);
   for (const script of src.background.scripts) assert.ok(xpi[script], script);
