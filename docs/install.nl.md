@@ -1,0 +1,111 @@
+# Installatie
+
+## Installeren in één regel
+
+**Linux** (Debian, Ubuntu, Fedora, ... op amd64 of arm64):
+
+```bash
+curl -fsSL https://docs.jbogaert.be/vaultx/install.sh | bash
+```
+
+**Windows** (PowerShell, met Docker Desktop):
+
+```powershell
+irm https://docs.jbogaert.be/vaultx/install.ps1 | iex
+```
+
+Dezelfde opdracht opnieuw uitvoeren **werkt bij**: ze haalt de nieuwste `compose.yaml` en images en
+houdt je instellingen.
+
+Wat het installatiescript doet:
+
+1. Het vergelijkt de CPU, het geheugen en de vrije schijfruimte met de [vereisten](#vereisten).
+2. Linux: ontbreekt Docker, dan vraagt het om Docker te installeren met het officiële script van
+   [get.docker.com](https://get.docker.com) (`NONINTERACTIVE=1` installeert zonder te vragen).
+   Windows: ontbreekt Docker Desktop, dan biedt het `winget install -e --id Docker.DockerDesktop`
+   aan; start daarna Docker Desktop en voer de opdracht opnieuw uit. Het meldt ook duidelijk als
+   Docker niet draait.
+3. Het controleert dat Docker Compose v2 (of nieuwer) er is.
+4. Het haalt [`compose.yaml`](https://github.com/jbogaert-labs/vaultx/blob/main/compose.yaml) uit
+   de repository naar `/opt/vaultx` (Windows: `%USERPROFILE%\vaultx`).
+5. Het maakt daarnaast `.env` met willekeurige geheimen (Linux: rechten 600). Een bestaande `.env`
+   wordt **nooit overschreven**.
+6. Het doet `docker compose pull` en `docker compose up -d`: PostgreSQL, de databasemigraties, de
+   backend en de webinterface op poort 8080. Daarna toont het het adres en deze documentatie
+   (Windows opent ook de browser).
+
+Maak daarna het eerste account (beheerder) aan; het vraagt het wachtwoord:
+
+```bash
+cd /opt/vaultx && sudo docker compose exec backend python -m app.cli create-user --username admin --email jij@example.com --admin
+```
+
+!!! tip "Eerst lezen"
+    Je kunt de scripts lezen voor je ze uitvoert:
+    [install.sh](https://github.com/jbogaert-labs/vaultx/blob/main/docs/install.sh) en
+    [install.ps1](https://github.com/jbogaert-labs/vaultx/blob/main/docs/install.ps1).
+
+## Vereisten
+
+| | Minimum | Aanbevolen |
+|---|---|---|
+| CPU | 1 kern, 64-bit: amd64 (x86-64) of arm64 | 2 kernen |
+| Geheugen (RAM) | 1 GB; Windows met Docker Desktop: 4 GB | 2 GB; Windows: 8 GB |
+| Vrije schijfruimte | 2 GB | 10 GB (bijlagen en back-ups) |
+| Software, Linux | Docker Engine met Docker Compose v2 (het script kan Docker installeren) | de huidige Docker Engine |
+| Software, Windows | Windows 10 of 11 (64-bit) met Docker Desktop (het script biedt het aan via winget) | Docker Desktop met de WSL 2-backend |
+
+Onder het minimum stopt het script, onder de aanbevolen waarden waarschuwt het. Toch installeren:
+zet `VAULTX_SKIP_CHECKS=1`, bijvoorbeeld
+`curl -fsSL https://docs.jbogaert.be/vaultx/install.sh | VAULTX_SKIP_CHECKS=1 bash`.
+
+## Opties
+
+Omgevingsvariabelen, allemaal optioneel. De poort en het adres tellen enkel bij een nieuwe
+installatie; daarna pas je ze aan in `.env`.
+
+| Variabele | Standaard | Wat |
+|---|---|---|
+| `VAULTX_DIR` | `/opt/vaultx` (Windows: `%USERPROFILE%\vaultx`) | Installatiemap |
+| `VAULTX_HTTP_PORT` | `8080` | Poort van de webinterface |
+| `VAULTX_PUBLIC_URL` | `http://<deze host>:<poort>` (Windows: `http://localhost:<poort>`) | Adres waarop mensen VaultX openen |
+| `NONINTERACTIVE` | | `1`: Docker installeren zonder te vragen (Linux) |
+| `VAULTX_SKIP_CHECKS` | | `1`: doorgaan onder de minimumvereisten |
+| `VAULTX_VERSION` | `latest` | Versie van de images in een nieuwe `.env`, bv. `v0.9.0` om op één release te blijven |
+
+Voorbeeld: `curl -fsSL https://docs.jbogaert.be/vaultx/install.sh | VAULTX_HTTP_PORT=8081 bash`.
+In PowerShell: `$env:VAULTX_HTTP_PORT = "8081"; irm https://docs.jbogaert.be/vaultx/install.ps1 | iex`.
+
+!!! warning "HTTPS"
+    De Bitwarden-apps en passkeys hebben HTTPS nodig. Zet VaultX achter een reverse proxy (bv.
+    Nginx Proxy Manager) met een certificaat, zet `VAULTX_PUBLIC_URL=https://vault.example.com` en
+    `VAULTX_COOKIE_SECURE=true` in `.env` en doe `docker compose up -d` in de installatiemap. Zet
+    HSTS aan in de proxy (Nginx Proxy Manager: tab SSL, *HSTS Enabled*). De andere
+    security-headers en `/.well-known/security.txt` levert VaultX zelf.
+
+## Docker Compose met de hand
+
+Download [`compose.yaml`](https://github.com/jbogaert-labs/vaultx/blob/main/compose.yaml) in een
+map en maak daarnaast `.env`:
+
+```dotenv
+VAULTX_VERSION=latest
+VAULTX_PUBLIC_URL=https://vault.example.com
+POSTGRES_PASSWORD=<openssl rand -hex 24>
+VAULTX_SECRET_KEY=<openssl rand -hex 32>
+VAULTX_COOKIE_SECURE=true
+```
+
+en doe `docker compose up -d`.
+
+## Debian / LXC zonder Docker
+
+Zie [docs/debian-ct.md](https://github.com/jbogaert-labs/vaultx/blob/main/docs/debian-ct.md) in de
+repository: VaultX in `/opt/vaultx` met systemd en nginx. Na de eerste `deploy/debian/update.sh`
+kun je met één klik bijwerken (zie [Bijwerken](updating.md)).
+
+## Zonder Authentik
+
+VaultX werkt zonder Authentik: je logt in met e-mail, master password en een tweede factor.
+Single sign-on via Authentik, Nginx Proxy Manager en de andere integraties stel je later in bij
+*Instellingen > Integraties*.

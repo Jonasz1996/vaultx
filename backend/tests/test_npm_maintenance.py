@@ -76,7 +76,7 @@ def test_lan_regex_matches_exactly_the_networks():
     assert rx.match("10.255.255.255") and not rx.match("101.0.0.1")
 
     # Smallere netwerken, ook met een stuk van een octet.
-    for raw in ("192.168.10.0/24", "203.0.113.64/26", "198.51.100.7/32", "172.20.0.0/14"):
+    for raw in ("192.168.1.0/24", "203.0.113.64/26", "198.51.100.7/32", "172.20.0.0/14"):
         pattern, _ = lan_regex([raw])
         rx, net = re.compile(pattern), ipaddress.ip_network(raw)
         inside, outside = _inside_and_outside(net)

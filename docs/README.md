@@ -2,6 +2,26 @@
 
 Nieuw? Begin met [aan-de-slag.md](aan-de-slag.md). Wat elke versie bracht: [../CHANGELOG.md](../CHANGELOG.md).
 
+## Documentatiesite (Engels en Nederlands)
+
+De pagina's hieronder vormen de site https://docs.jbogaert.be/vaultx/ (`mkdocs.yml`; de
+handleidingen verder op deze pagina staan niet op de site). Engels in `pagina.md`, Nederlands in
+`pagina.nl.md`. De installatiescripts [install.sh](install.sh) (Linux) en
+[install.ps1](install.ps1) (Windows) staan op de site naast de pagina's, voor de opdrachten
+`curl -fsSL https://docs.jbogaert.be/vaultx/install.sh | bash` en
+`irm https://docs.jbogaert.be/vaultx/install.ps1 | iex`.
+
+| Pagina | Nederlands | Waarover |
+|--------|------------|----------|
+| [index.md](index.md) | [index.nl.md](index.nl.md) | Startpagina |
+| [install.md](install.md) | [install.nl.md](install.nl.md) | Installeren in één regel, vereisten, opties, Docker Compose met de hand |
+| [configuration.md](configuration.md) | [configuration.nl.md](configuration.nl.md) | Configuratie |
+| [backups.md](backups.md) | [backups.nl.md](backups.nl.md) | Back-up en terugzetten (kort; uitgebreid in [backup.md](backup.md)) |
+| [updating.md](updating.md) | [updating.nl.md](updating.nl.md) | Bijwerken per soort installatie |
+| [faq.md](faq.md) | [faq.nl.md](faq.nl.md) | Veelgestelde vragen |
+| [privacy.md](privacy.md) | [privacy.nl.md](privacy.nl.md) | Privacy: geen telemetrie, uitgaande verbindingen |
+| [security.md](security.md) | [security.nl.md](security.nl.md) | Beveiliging en kwetsbaarheden melden |
+
 ## Voor gebruikers
 
 | Handleiding | Waarover |
@@ -30,7 +50,7 @@ Nieuw? Begin met [aan-de-slag.md](aan-de-slag.md). Wat elke versie bracht: [../C
 | [integraties.md](integraties.md) | Authentik-API, ntfy en HIBP instellen in VaultX zelf (zonder env-bestand) |
 | [over-updates.md](over-updates.md) | Beheer > Over & updates: versie, releases, ClusterForge-stappen, zelfupdate met back-up, healthcheck en rollback |
 | [i18n.md](i18n.md) | Talen: vertaalbestanden, taal per gebruiker, standaardtaal per installatie, een taal toevoegen |
-| [releasing.md](releasing.md) | Een release maken: semver-tag, GHCR-images, release-notes, installscript, documentatiesite |
+| [releasing.md](releasing.md) | Een release publiceren: versie, release-notes, GHCR-images, installatiescripts, documentatiesite |
 | [ntfy.md](ntfy.md) | Meldingen naar je gsm via ntfy: wat VaultX meldt en wat ClusterForge, probleem-ID, prioriteitentabel, Opgelost |
 | [verloopoverzicht.md](verloopoverzicht.md) | Alles wat verloopt (certificaten, tokens, API-sleutels, kluisitems) en herinneringen via ntfy |
 | [accounts.md](accounts.md) | Gewone accounts met een VaultX-wachtwoord, accountherstel |
