@@ -4,8 +4,8 @@ Almost everything is set in VaultX itself, so you rarely edit files:
 
 - **Settings > Integrations**: Authentik API, login via Authentik, ntfy notifications, Have I Been
   Pwned, Bitwarden push relay, sync with media, *About & updates* (releases URL, documentation,
-  Buy me a coffee) and the **default language**. Values are stored encrypted in the database and
-  win over environment variables.
+  GitHub Sponsors, Buy me a coffee) and the **default language**. Values are stored encrypted in
+  the database and win over environment variables.
 - **Settings > Plugins**: switch features on or off. A plugin that is off disappears from the menu
   and does nothing.
 - **Your language**: under your name in the menu (English, Nederlands). Users who did not choose

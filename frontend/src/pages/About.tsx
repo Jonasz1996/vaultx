@@ -1,6 +1,6 @@
 // Beheer > Over & updates (plugin over-updates, docs/over-updates.md): versie, releases op GitHub met
 // hun release-notes, wie deze installatie bijwerkt, de zelfupdate (enkel zonder ClusterForge), de
-// documentatie en een bescheiden Buy me a coffee-link. Alle tekst komt uit src/i18n/locales.
+// documentatie en de knoppen Sponsor on GitHub en Buy me a coffee. Alle tekst komt uit src/i18n/locales.
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import DOMPurify from "dompurify";
@@ -338,13 +338,22 @@ function HelpCard({ o }: { o: AboutOverview }) {
           </li>
         )}
       </ul>
-      {o.links.coffee && (
-        <p className="small muted coffee">
-          {t("about.coffee.text")}{" "}
-          <a href={o.links.coffee} target="_blank" rel="noopener noreferrer">
-            {t("about.coffee.link")}
-          </a>
-        </p>
+      {(o.links.sponsor || o.links.coffee) && (
+        <div className="coffee">
+          <p className="small muted">{t("about.coffee.text")}</p>
+          <div className="row wrap">
+            {o.links.sponsor && (
+              <a className="btn" href={o.links.sponsor} target="_blank" rel="noopener noreferrer">
+                {t("about.coffee.sponsor")}
+              </a>
+            )}
+            {o.links.coffee && (
+              <a className="btn" href={o.links.coffee} target="_blank" rel="noopener noreferrer">
+                {t("about.coffee.link")}
+              </a>
+            )}
+          </div>
+        </div>
       )}
     </Card>
   );

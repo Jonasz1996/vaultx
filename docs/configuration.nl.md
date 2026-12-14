@@ -4,8 +4,8 @@ Bijna alles stel je in VaultX zelf in, je hoeft zelden bestanden aan te passen:
 
 - **Instellingen > Integraties**: Authentik-API, inloggen via Authentik, meldingen via ntfy, Have I
   Been Pwned, Bitwarden-pushrelay, sync met media, *Over & updates* (releases-URL, documentatie,
-  Buy me a coffee) en de **standaardtaal**. De waarden staan versleuteld in de database en winnen
-  van de omgevingsvariabelen.
+  GitHub Sponsors, Buy me a coffee) en de **standaardtaal**. De waarden staan versleuteld in de
+  database en winnen van de omgevingsvariabelen.
 - **Instellingen > Plugins**: functies aan- of uitzetten. Een plugin die uit staat, verdwijnt uit
   het menu en doet niets.
 - **Je taal**: onder je naam in het menu (English, Nederlands). Wie niets kiest, krijgt de

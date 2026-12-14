@@ -83,8 +83,8 @@ describe("i18n", () => {
   });
 
   it("the coffee text is modest and present in both languages", () => {
-    expect(translate("en", "about.coffee.text")).toMatch(/patches, new features and new projects/);
-    expect(translate("nl", "about.coffee.text")).toMatch(/patches, nieuwe functies en nieuwe projecten/);
+    expect(translate("en", "about.coffee.text")).toMatch(/keep receiving updates, new features and projects/);
+    expect(translate("nl", "about.coffee.text")).toMatch(/updates, nieuwe features en projecten wil blijven ontvangen/);
   });
 
   it("loads a language when chosen", async () => {

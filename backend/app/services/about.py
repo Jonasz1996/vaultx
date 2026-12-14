@@ -1,7 +1,8 @@
 """Over & updates (plugin ``over-updates``, docs/over-updates.md).
 
-- **Over**: versie, commit en builddatum van deze node, de link naar de documentatie en een
-  bescheiden *Buy me a coffee*-link (alles instelbaar in Integraties, niets vast in de code).
+- **Over**: versie, commit en builddatum van deze node, de link naar de documentatie en de knoppen
+  *Sponsor on GitHub* en *Buy me a coffee* (standaard de links van het project, instelbaar in
+  Integraties; een lege env-variabele verbergt een knop).
 - **Releases**: enkel als een beheerder op *Controleren* klikt vraagt VaultX aan GitHub welke
   releases er zijn (``GET /repos/<eigenaar>/<repo>/releases``), zonder token, versie of gebruikers
   mee te sturen. Een uur onthouden; GitHub plat of traag = ``onbekend``, nooit een fout.
@@ -121,6 +122,7 @@ def links(settings: Settings) -> dict[str, str | None]:
         "repo": f"https://github.com/{r}" if r else None,
         "releases": f"https://github.com/{r}/releases" if r else None,
         "docs": docs,
+        "sponsor": _safe_url(settings.sponsor_url),
         "coffee": _safe_url(settings.coffee_url),
     }
 
