@@ -13,11 +13,13 @@ import {
   Setting,
   TAbstractFile,
   TFile,
+  getLanguage,
   normalizePath,
   requestUrl,
 } from "obsidian";
 import { type Http, NeedsTwoFactor, RemoteCache, type Session, VaultXRemote, login, lowerHeaders, refreshSession } from "./api";
 import { type LocalFs, type SyncState, emptyState, renameInState, syncOnce, syncable } from "./engine";
+import { chooseLanguage } from "./texts";
 
 interface Settings {
   server: string;
@@ -131,6 +133,15 @@ class ObsidianFs implements LocalFs {
   }
 }
 
+/** De taal van Obsidian; getLanguage() bestaat pas sinds Obsidian 1.8.7, daarvoor stond ze in localStorage. */
+function appLanguage(): string | null {
+  try {
+    return getLanguage();
+  } catch {
+    return window.localStorage.getItem("language");
+  }
+}
+
 export default class VaultXSync extends Plugin {
   settings: Settings = { ...DEFAULTS };
   private session: Session | null = null;
@@ -141,6 +152,7 @@ export default class VaultXSync extends Plugin {
   private status!: HTMLElement;
 
   async onload() {
+    chooseLanguage(appLanguage());
     this.settings = { ...DEFAULTS, ...((await this.loadData()) as Partial<Settings> | null) };
     if (!this.settings.deviceId) {
       this.settings.deviceId = crypto.randomUUID();
