@@ -57,7 +57,7 @@ const PluginsPage = page(() => import("./pages/Plugins"), "PluginsPage", ["plugi
 const SsoPluginsPage = page(() => import("./pages/SsoPlugins"), "SsoPluginsPage");
 const SsoBeheerPage = page(() => import("./pages/SsoBeheer"), "SsoBeheerPage", ["sso"]);
 const VerloopPage = page(() => import("./pages/Verloop"), "VerloopPage");
-const SysteemPage = page(() => import("./pages/Systeem"), "SysteemPage");
+const SysteemPage = page(() => import("./pages/Systeem"), "SysteemPage", ["systemStatus"]);
 const AboutPage = page(() => import("./pages/About"), "AboutPage");
 const NpmConnectionDetailPage = page(() => import("./pages/NpmConnectionDetail"), "NpmConnectionDetailPage");
 const NpmConnectionsPage = page(() => import("./pages/NpmConnections"), "NpmConnectionsPage");

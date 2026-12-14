@@ -1,6 +1,8 @@
 // Nieuw in deze versie (backlog 183): wat GET /api/v1/system/releases teruggeeft en hoe de
 // webinterface het samenvat (Systeemstatus en de melding op het dashboard).
 
+import { labels, t } from "../i18n/core";
+
 export type ReleaseKind = "doen" | "weten" | "niets";
 
 export interface ReleaseItem {
@@ -35,29 +37,21 @@ export interface ReleaseOverview {
   counts: { prs: number; doen: number; weten: number; migrations: number };
 }
 
-export const KIND_LABEL: Record<ReleaseKind, string> = {
-  doen: "Te doen",
-  weten: "Goed om te weten",
-  niets: "Niets te doen",
-};
-
-function plural(n: number, one: string, more: string): string {
-  return `${n} ${n === 1 ? one : more}`;
-}
+export const KIND_LABEL = labels("system.releases.kinds", ["doen", "weten", "niets"]) as Record<ReleaseKind, string>;
 
 /** "3 PR's nieuw, waarvan 1 iets vraagt bij de update, 1 migratie (draaien vanzelf)" */
 export function countsText(counts: ReleaseOverview["counts"]): string {
   const { prs, doen, migrations } = counts;
-  const parts = [`${plural(prs, "PR", "PR's")} nieuw`];
-  if (doen) parts.push(`waarvan ${doen} iets ${doen === 1 ? "vraagt" : "vragen"} bij de update`);
-  if (migrations) parts.push(`${plural(migrations, "migratie", "migraties")} (draaien vanzelf)`);
+  const parts = [t("system.releases.prs", { count: prs })];
+  if (doen) parts.push(t("system.releases.todo", { count: doen }));
+  if (migrations) parts.push(t("system.releases.migrations", { count: migrations }));
   return parts.join(", ");
 }
 
 /** "VaultX is bijgewerkt: 3 PR's nieuw, waarvan 1 iets vraagt bij de update." */
 export function releaseHeadline(o: ReleaseOverview): string {
-  if (!o.counts.prs) return "Niets nieuw sinds de vorige versie.";
-  return `VaultX is bijgewerkt: ${countsText(o.counts)}.`;
+  if (!o.counts.prs) return t("system.releases.nothingNew");
+  return t("system.releases.updated", { counts: countsText(o.counts) });
 }
 
 export type InlinePart = { kind: "text" | "code" | "em" | "strong"; text: string };

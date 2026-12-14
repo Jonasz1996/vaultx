@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "../api/client";
 import { Badge, Card, ErrorBox, Loading } from "./ui";
+import { serverText } from "../i18n/server";
 
 interface Person {
   label: string;
@@ -54,7 +55,7 @@ export function AuthentikGroupCard({ orgId, teamId }: { orgId: string; teamId?: 
     <Card title="Groep in Authentik">
       {plan.isLoading && <Loading />}
       <ErrorBox error={plan.error ?? create.error ?? sync.error} />
-      {p && p.error && <div className="warn-box small">Authentik: {p.error}</div>}
+      {p && p.error && <div className="warn-box small">Authentik: {serverText(p.error)}</div>}
       {p && !p.error && (
         <div className="form">
           <p className="small">

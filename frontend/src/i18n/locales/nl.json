@@ -21,7 +21,10 @@
       "checksums": "SHA-256 van de downloads",
       "verify": "Nakijken na het downloaden:",
       "version": "versie {version}"
-    }
+    },
+    "timeout": "Geen antwoord van VaultX binnen {seconds} s (time-out)",
+    "invalidInput": "Ongeldige invoer ({field}): {message}",
+    "field": "veld"
   },
   "shell": {
     "mainMenu": "Hoofdmenu",
@@ -1184,6 +1187,41 @@
         "prullenbak": "Prullenbak van de kluis legen",
         "sleutelrotatie": "Oude sleutelrotaties opruimen"
       }
+    },
+    "levels": {
+      "fail": "FOUT",
+      "warn": "LET OP",
+      "info": "INFO",
+      "ok": "OK"
+    },
+    "summaryNone": "geen meldingen",
+    "headline": {
+      "fail": "Er is minstens één fout: deze node hoort geen verkeer te krijgen tot die opgelost is.",
+      "warn": "Alles werkt, maar iets vraagt aandacht.",
+      "ok": "Alles in orde."
+    },
+    "releases": {
+      "kinds": {
+        "doen": "Te doen",
+        "weten": "Goed om te weten",
+        "niets": "Niets te doen"
+      },
+      "prs": {
+        "one": "{count} PR nieuw",
+        "other": "{count} PR's nieuw"
+      },
+      "todo": {
+        "one": "waarvan {count} iets vraagt bij de update",
+        "other": "waarvan {count} iets vragen bij de update"
+      },
+      "migrations": {
+        "one": "{count} migratie (draaien vanzelf)",
+        "other": "{count} migraties (draaien vanzelf)"
+      },
+      "nothingNew": "Niets nieuw sinds de vorige versie.",
+      "updated": "VaultX is bijgewerkt: {counts}.",
+      "whatsNew": "Wat is er nieuw?",
+      "seen": "Gezien"
     }
   },
   "ssoTabs": {
@@ -1275,5 +1313,49 @@
     },
     "never": "nooit",
     "unknownUser": "(onbekend)"
+  },
+  "server": {
+    "De Authentik-API is niet ingesteld (Integraties > Authentik-API).": "De Authentik-API is niet ingesteld (Integraties > Authentik-API).",
+    "De Authentik-API is niet ingesteld op de VaultX-server": "De Authentik-API is niet ingesteld op de VaultX-server",
+    "Authentik: {error}": "Authentik: {error}",
+    "Sync met media is niet ingesteld (Integraties > Sync met media)": "Sync met media is niet ingesteld (Integraties > Sync met media)",
+    "Plugin '{name}' staat uit (Instellingen > Plugins)": "Plugin '{name}' staat uit (Instellingen > Plugins)",
+    "Organisatie niet gevonden": "Organisatie niet gevonden",
+    "Team niet gevonden": "Team niet gevonden",
+    "Gebruiker niet gevonden": "Gebruiker niet gevonden",
+    "Applicatie niet gevonden": "Applicatie niet gevonden",
+    "App niet gevonden": "App niet gevonden",
+    "Host niet gevonden": "Host niet gevonden",
+    "NPM-koppeling niet gevonden": "NPM-koppeling niet gevonden",
+    "Collectie niet gevonden": "Collectie niet gevonden",
+    "Link niet gevonden": "Link niet gevonden",
+    "Item niet gevonden": "Item niet gevonden",
+    "Bijlage niet gevonden": "Bijlage niet gevonden",
+    "Sleutel niet gevonden": "Sleutel niet gevonden",
+    "Apparaat niet gevonden": "Apparaat niet gevonden",
+    "Noodtoegang niet gevonden": "Noodtoegang niet gevonden",
+    "Je hebt nog geen kluis": "Je hebt nog geen kluis",
+    "Activeer eerst je kluis op de pagina Mijn kluis": "Activeer eerst je kluis op de pagina Mijn kluis",
+    "De kluis is uitgeschakeld op deze server": "De kluis is uitgeschakeld op deze server",
+    "CSRF-header ontbreekt": "CSRF-header ontbreekt",
+    "Deze Send bestaat niet (meer)": "Deze Send bestaat niet (meer)",
+    "Dit account is gedeactiveerd in VaultX": "Dit account is gedeactiveerd in VaultX",
+    "Inloggen met een wachtwoord staat uit": "Inloggen met een wachtwoord staat uit",
+    "Inloggen met een wachtwoord staat uit (VAULTX_LOCAL_LOGIN_ENABLED)": "Inloggen met een wachtwoord staat uit (VAULTX_LOCAL_LOGIN_ENABLED)",
+    "Te veel foute pogingen. Probeer het over enkele minuten opnieuw.": "Te veel foute pogingen. Probeer het over enkele minuten opnieuw.",
+    "Te veel mislukte pogingen. Probeer het over enkele minuten opnieuw.": "Te veel mislukte pogingen. Probeer het over enkele minuten opnieuw.",
+    "Een bijlage mag hoogstens {size} MB zijn": "Een bijlage mag hoogstens {size} MB zijn",
+    "Schrijven naar deze NPM staat uit op de koppeling": "Schrijven naar deze NPM staat uit op de koppeling",
+    "enkel http- of https-adressen": "enkel http- of https-adressen",
+    "geen geldige domeinnaam": "geen geldige domeinnaam",
+    "Het antwoord van de sleutel is onleesbaar.": "Het antwoord van de sleutel is onleesbaar.",
+    "Deze aanmeldaanvraag bestaat niet (meer).": "Deze aanmeldaanvraag bestaat niet (meer).",
+    "Bevestig eerst de host key van het toestel": "Bevestig eerst de host key van het toestel",
+    "Geef een SSH-wachtwoord of een private key": "Geef een SSH-wachtwoord of een private key",
+    "Je kan hoogstens {count} passkeys koppelen om te ontgrendelen.": "Je kan hoogstens {count} passkeys koppelen om te ontgrendelen.",
+    "Jezelf kies je niet als vertrouwd persoon": "Jezelf kies je niet als vertrouwd persoon",
+    "Onbekende plugin: {key}": "Onbekende plugin: {key}",
+    "{field}: aan of uit": "{field}: aan of uit",
+    "Typ TERUGZETTEN om te bevestigen": "Typ TERUGZETTEN om te bevestigen"
   }
 }
