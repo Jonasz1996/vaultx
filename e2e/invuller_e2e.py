@@ -1734,7 +1734,8 @@ def main() -> None:
             popup.get_by_label("E-mail").fill(EMAIL)
             popup.get_by_label("Master password").fill(MASTER)
             popup.get_by_role("button", name="Aanmelden").click()
-            expect(popup.get_by_text("VaultX moet via https bereikbaar zijn.", exact=False)).to_be_visible()
+            # to_contain_text toont bij een fout de tekst die er wél staat.
+            expect(popup.get_by_role("alert")).to_contain_text("VaultX moet via https bereikbaar zijn.", timeout=15000)
             popup.get_by_label("Adres van VaultX").fill(api)
             popup.get_by_label("E-mail").fill(EMAIL)
             popup.get_by_label("Master password").fill(MASTER)
@@ -1755,13 +1756,80 @@ def main() -> None:
                 p.goto(url)
                 return p
 
-            step("Gewone login: invullen en Enter")
+            step("Nieuwe site: pas na een klik (standaard sinds 0.9.10): het VaultX-icoon in het veld, niets ingevuld")
+            # Invuller ronde 2 (14/12, punt 1): wat ingevuld staat, kan een script op de pagina lezen.
+            assert worker.evaluate("settings().then((s) => s.autofill)") is False
+            p = visit(sites.url("plain"))
+            vx = p.locator("vaultx-invuller")
+            expect(vx).to_have_count(1, timeout=15000)
+            p.wait_for_timeout(1500)
+            assert not sites.posted("plain"), sites.posts
+            assert p.locator("input[name=password]").input_value() == ""
+            badge = vx.bounding_box()
+            field = p.locator("input[name=password]").bounding_box()
+            assert badge and field, (badge, field)
+            assert field["x"] < badge["x"] < field["x"] + field["width"], (badge, field)
+            assert field["y"] <= badge["y"] + badge["height"] / 2 <= field["y"] + field["height"], (badge, field)
+            shot(p, "03a-icoon-in-het-veld")
+            # Gesloten shadow root (de pagina kan er niet in): klikken op de plek van het icoon.
+            p.mouse.click(badge["x"] + badge["width"] / 2, badge["y"] + badge["height"] / 2)
+            expect(vx).to_have_count(2)  # het icoon en het keuzemenu
+            p.wait_for_timeout(300)
+            assert p.locator("input[name=password]").input_value() == ""
+            shot(p, "03b-keuzemenu-na-klik")
+
+            step("Keuzemenu: 'Voortaan automatisch invullen op deze site' en het item: ingevuld en Enter")
+            p.locator("input[name=password]").focus()
+            p.keyboard.press("ArrowDown")  # het item
+            p.keyboard.press("Tab")  # het vinkje
+            p.keyboard.press("Space")
+            p.keyboard.press("Shift+Tab")
+            p.keyboard.press("Enter")
+            expect(p.locator("#ok")).to_have_text("Ingelogd op plain", timeout=15000)
+            assert sites.posted("plain") == [{"username": "plain-user", "password": GOOD["plain"]}], sites.posts
+            plain_origin = f"http://plain.localhost:{sites.port}"
+            assert worker.evaluate("local.get('siteFill')") == {plain_origin: "auto"}
+            p.close()
+
+            step("Gewone login: die site vult nu zelf in en drukt op Enter")
             p = visit(sites.url("plain"))
             expect(p.locator("#ok")).to_have_text("Ingelogd op plain", timeout=15000)
-            assert sites.posted("plain") == [{"username": "plain-user", "password": GOOD["plain"]}], (
-                sites.posts
-            )
+            assert sites.posted("plain")[-1] == {"username": "plain-user", "password": GOOD["plain"]}, sites.posts
+            assert len(sites.posted("plain")) == 2, sites.posts
             shot(p, "03-gewone-login-binnen")
+            p.close()
+            # De rest van deze test: elke nieuwe site automatisch (zoals vóór 0.9.10).
+            worker.evaluate("setSettings({ settings: { autofill: true } })")
+
+            step("Tab: per site kiezen; 'pas na een klik' voor één site wint van automatisch voor nieuwe sites")
+            site = visit(sites.url("plain", "/geen-formulier"))
+            popup = open_popup()
+            nav(popup, "Tab")
+            auto_here = popup.get_by_label("Automatisch invullen op deze site")
+            expect(auto_here).to_be_checked(timeout=15000)
+            auto_here.uncheck()
+            expect(popup.get_by_role("button", name="Zoals nieuwe sites")).to_be_visible()
+            expect(popup.get_by_label("Automatisch invullen op deze site")).not_to_be_checked()
+            shot(popup, "03c-tab-per-site")
+            popup.close()
+            site.close()
+            p = visit(sites.url("plain"))
+            expect(p.locator("vaultx-invuller")).to_have_count(1, timeout=15000)
+            p.wait_for_timeout(1500)
+            assert len(sites.posted("plain")) == 2, sites.posts
+            assert p.locator("input[name=password]").input_value() == ""
+            p.close()
+            site = visit(sites.url("plain", "/geen-formulier"))
+            popup = open_popup()
+            nav(popup, "Tab")
+            popup.get_by_role("button", name="Zoals nieuwe sites").click()
+            expect(popup.get_by_text("(zoals nieuwe sites: automatisch)")).to_be_visible()
+            popup.close()
+            site.close()
+            assert worker.evaluate("local.get('siteFill')") == {}
+            p = visit(sites.url("plain"))
+            expect(p.locator("#ok")).to_have_text("Ingelogd op plain", timeout=15000)
+            assert len(sites.posted("plain")) == 3, sites.posts
             p.close()
 
             step("Login in twee stappen: eerst de gebruikersnaam, dan het wachtwoord")
@@ -1849,7 +1917,7 @@ def main() -> None:
             nav(popup, "Instellingen")
             enter = popup.get_by_label("Daarna zelf op Enter drukken")
             expect(enter).to_be_checked(timeout=15000)
-            expect(popup.get_by_label("Automatisch invullen als het adres past")).to_be_checked()
+            expect(popup.get_by_label("Op nieuwe sites automatisch invullen")).to_be_checked()
             enter.uncheck()
             popup.wait_for_timeout(300)
             shot(popup, "04b-instellingen")
@@ -1887,12 +1955,13 @@ def main() -> None:
                 if site == "p1ain":
                     shot(p, "05-nagemaakt-domein")
                 p.close()
+            before = len(sites.posted("plain"))
             p = visit(sites.url("evil"))
             frame = p.frame_locator("#frame")
             expect(frame.locator("input[name=password]")).to_be_visible()
             p.wait_for_timeout(2500)
             assert frame.locator("input[name=password]").input_value() == ""
-            assert not sites.posted("plain")[1:], sites.posts  # enkel de eerste, gewone login
+            assert len(sites.posted("plain")) == before, sites.posts  # enkel de logins van hierboven
             shot(p, "06-vreemd-iframe")
             p.close()
 

@@ -69,7 +69,7 @@ Invuller ronde 2 (Jonas 14/12, testronde van 0.9.7): elk punt een eigen PR met e
 bestaande extensie. Eerst de bugfixes (299-304), dan de nieuwe functies (305-310), punt 13 enkel als ontwerp (311).
 
 299. [x] **Standaardinstellingen** (#450, punt 5): klembord na 30 s leegmaken, vergrendelen na 1 uur in plaats van 12 uur.
-300. [ ] **Per site automatisch invullen of pas na een klik** (punt 1): nieuwe sites standaard na een klik, met een
+300. [x] **Per site automatisch invullen of pas na een klik** (#452, punt 1): nieuwe sites standaard na een klik, met een
      VaultX-icoon in het veld.
 301. [x] **Een serveradres met http:// weigeren** (#451, punt 2), behalve localhost en 127.0.0.1.
 302. [ ] **Ontgrendelen met Authentik: de toestelhelft versleuteld** (punt 3) in het browserprofiel.

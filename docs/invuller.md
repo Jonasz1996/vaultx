@@ -108,20 +108,30 @@ sleutelrotatie nog met de vorige sleutel.
   - een login in twee stappen (eerst gebruikersnaam, dan wachtwoord): elke
     stap apart, telkens met Enter;
   - een stap met een eenmalige code: de TOTP-code uit het item, dan Enter;
-  - één passend item: automatisch. Meerdere: een klein keuzemenu onder het
-    veld (ook met het toetsenbord: pijl omlaag, Enter). Het item dat je kiest
+  - **pas na een klik** (standaard op een nieuwe site, sinds 0.9.10): rechts in het veld staat een
+    klein blauw VaultX-icoon. Een klik erop (of pijl omlaag in het veld) opent het keuzemenu met de
+    passende logins; pas als je er een kiest, vult de extensie in. Tot dan staat er niets in de pagina
+    dat een script op die site kan lezen (Invuller ronde 2, 14/12). Vink in het menu *Voortaan
+    automatisch invullen op deze site* aan, of zet het op *Tab* (*Automatisch invullen op deze site*),
+    en die site vult voortaan vanzelf in;
+  - **automatisch** (een site waarvoor je dat koos, of alle nieuwe sites met *Instellingen > Invullen >
+    Op nieuwe sites automatisch invullen*): één passend item vult zichzelf in. Meerdere: een klein
+    keuzemenu onder het veld (ook met het toetsenbord: pijl omlaag, Enter). Het item dat je kiest
     (in het menu of het popupvenster) wordt de **standaard voor die site**:
     de volgende keer vult de extensie het zelf in en drukt op Enter, zoals bij
     single sign-on. Het popupvenster toont "standaard op deze site" en
     **Keuze voor deze site vergeten**;
-  - in het popupvenster staat bij elke passende login een knop **Invullen**.
-- Wat je zelf al typte, wordt niet overschreven.
+  - in het popupvenster staat bij elke passende login een knop **Invullen**, en de sneltoets
+    *Login invullen* werkt ook op een site die pas na een klik invult.
+- Wat je zelf al typte, wordt niet overschreven (je ziet dan enkel het icoon).
+- *Instellingen > Invullen > Keuze per site* toont de sites waar je zelf koos; weghalen zet een
+  site terug op de instelling voor nieuwe sites. Die keuzes gaan mee met het VaultX-profiel.
 
 ### Instellingen in het popupvenster
 
 | Instelling | Standaard | Uit |
 |---|---|---|
-| Automatisch invullen als het adres past | aan | nooit vanzelf; enkel via het keuzemenu of **Invullen** in het popupvenster |
+| Op nieuwe sites automatisch invullen | **uit** (sinds 0.9.10) | pas na een klik op het VaultX-icoon in het veld (of **Invullen** in het popupvenster); per site te kiezen |
 | Daarna zelf op Enter drukken | aan | wel invullen, niet versturen (behalve items met `vx:enter = ja`) |
 | Meldingen in de pagina tonen (bv. *inloggen lukte niet*) | **uit** (sinds 0.4.1) | geen melding in de pagina; een mislukte login staat wel op *Mijn kluis* > *VaultX Invuller* |
 | Die vragen ook in de pagina zelf tonen (*Opslaan in VaultX?*, 0.9.0) | aan | enkel het **+** op het icoon en de kaart op *Tab* |

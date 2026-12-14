@@ -176,24 +176,23 @@
     }
   }
 
-  async function ask(again = false) {
+  /** again: opnieuw vragen voor hetzelfde veld; explicit: je vroeg het zelf (sneltoets of popupvenster). */
+  async function ask(again = false, explicit = false) {
     if (busy) return;
     const found = detect();
     if (!found) return;
     if (!again && handled.has(found.field)) return;
-    // Iets dat de gebruiker zelf typte, overschrijven we niet.
-    if (!again && found.field.value && found.stage !== "totp") {
-      handled.add(found.field);
-      return;
-    }
+    // Iets dat de gebruiker zelf typte, overschrijven we niet: hoogstens het VaultX-icoon.
+    const passive = !again && Boolean(found.field.value) && found.stage !== "totp";
     handled.add(found.field);
     busy = true;
     try {
-      const answer = await send({ type: "vx-form", stage: found.stage });
+      const answer = await send({ type: "vx-form", stage: found.stage, passive, explicit });
       if (!answer) return;
       if (answer.lang && i18n) i18n.setLang(answer.lang);
       if (answer.mode === "fill") await fill(found, answer);
       else if (answer.mode === "choose") showMenu(found, answer.items);
+      else if (answer.mode === "icon") showBadge(found, answer);
       else if (answer.mode === "failed" && answer.notify) showBanner(answer.item);
     } finally {
       busy = false;
@@ -275,7 +274,9 @@
     button.item{all:unset;display:block;box-sizing:border-box;width:100%;padding:7px 10px;cursor:pointer;border-top:1px solid #eef1f7}
     button.item:hover,button.item:focus{background:#eef3ff}
     .name{font-weight:600}.user{color:#5b6476;font-size:12px}
-    .hint{padding:7px 10px;border-top:1px solid #eef1f7;color:#8a4b00;font-size:12px}.hint[hidden]{display:none}`;
+    .hint{padding:7px 10px;border-top:1px solid #eef1f7;color:#8a4b00;font-size:12px}.hint[hidden]{display:none}
+    label.auto{display:flex;gap:6px;align-items:center;padding:7px 10px;border-top:1px solid #eef1f7;color:#5b6476;font-size:12px;cursor:pointer}
+    label.auto input{margin:0}`;
 
   function closeMenu() {
     if (menu) {
@@ -286,7 +287,11 @@
     menu = null;
   }
 
-  function showMenu(found, items) {
+  /**
+   * Het keuzemenu onder het veld. opts.offerAuto: met het vinkje "Voortaan automatisch invullen op
+   * deze site" (na een klik op het VaultX-icoon); opts.focus: meteen het eerste item kiezen (↓).
+   */
+  function showMenu(found, items, opts = {}) {
     closeMenu();
     if (!items.length) return;
     const ui = host(MENU_CSS);
@@ -329,17 +334,29 @@
         const problem = clickProblem(ui, e);
         if (problem === "verborgen") hint.hidden = false;
         if (problem) return;
+        const auto = Boolean(autoBox && autoBox.checked);
         closeMenu();
-        const answer = await send({ type: "vx-choose", itemId: item.id, stage: found.stage });
+        const answer = await send({ type: "vx-choose", itemId: item.id, stage: found.stage, auto });
         if (answer?.mode === "fill") await fill(found, answer);
       };
       box.append(b);
+    }
+    // Enkel samen met een gekozen item (een klik die het menu nagaat): het vinkje alleen doet niets.
+    let autoBox = null;
+    if (opts.offerAuto) {
+      const label = document.createElement("label");
+      label.className = "auto";
+      autoBox = document.createElement("input");
+      autoBox.type = "checkbox";
+      label.append(autoBox, document.createTextNode(t("Voortaan automatisch invullen op deze site")));
+      box.append(label);
     }
     box.append(hint);
     menu.shadow.append(box);
     // Met het toetsenbord: pijl omlaag vanuit het veld, pijlen in het menu, Enter kiest, Escape sluit.
     const buttons = [...box.querySelectorAll("button.item")];
     const move = (i) => buttons[(i + buttons.length) % buttons.length].focus();
+    if (opts.focus) move(0);
     box.addEventListener("keydown", (e) => {
       const i = buttons.indexOf(menu && menu.shadow.activeElement);
       if (e.key === "ArrowDown") move(i + 1);
@@ -358,6 +375,91 @@
       } else if (e.key === "Escape") closeMenu();
     };
     found.field.addEventListener("keydown", menu.onKey, true);
+  }
+
+  // ---------------------------------------------------------------- VaultX-icoon in het veld
+
+  // Pas na een klik invullen (Invuller ronde 2, 14/12, punt 1): rechts in het veld een klein
+  // VaultX-icoon. Een klik erop (of ↓ in het veld) opent het keuzemenu; een klik telt enkel zoals in
+  // het keuzemenu (clickProblem). Tot je kiest, staat er niets in de pagina.
+  const BADGE_SIZE = 20;
+  const BADGE_CSS = `
+    button{all:unset;box-sizing:border-box;display:flex;align-items:center;justify-content:center;width:${BADGE_SIZE}px;
+      height:${BADGE_SIZE}px;border-radius:5px;background:#2f5bea;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+    button:hover,button:focus-visible{background:#2449c4;outline:2px solid #9db4ff;outline-offset:1px}
+    svg{display:block;width:14px;height:14px}`;
+  let badge = null;
+  let badgeFrame = 0;
+
+  function badgeIcon() {
+    // Een sleutelgat: herkenbaar, zonder bestand uit de extensie (dat de pagina dan kan opvragen).
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 16 16");
+    svg.setAttribute("aria-hidden", "true");
+    const path = document.createElementNS(ns, "path");
+    path.setAttribute("fill", "#fff");
+    path.setAttribute("d", "M8 1.5a3.5 3.5 0 0 0-1.6 6.6L5.2 14h5.6L9.6 8.1A3.5 3.5 0 0 0 8 1.5z");
+    svg.append(path);
+    return svg;
+  }
+
+  function placeBadge() {
+    if (!badge) return;
+    const f = badge.field;
+    if (!f.isConnected || !visible(f)) {
+      removeBadge();
+      return;
+    }
+    const r = f.getBoundingClientRect();
+    const inset = Math.min(8, Math.max(2, (r.height - BADGE_SIZE) / 2));
+    badge.el.style.left = `${Math.round(r.right - BADGE_SIZE - inset)}px`;
+    badge.el.style.top = `${Math.round(r.top + (r.height - BADGE_SIZE) / 2)}px`;
+  }
+
+  function moveBadge() {
+    cancelAnimationFrame(badgeFrame);
+    badgeFrame = requestAnimationFrame(placeBadge);
+  }
+
+  function removeBadge() {
+    if (!badge) return;
+    unguard(badge);
+    badge.el.remove();
+    badge.field.removeEventListener("keydown", badge.onKey, true);
+    window.removeEventListener("scroll", moveBadge, true);
+    window.removeEventListener("resize", moveBadge);
+    badge = null;
+  }
+
+  function showBadge(found, answer) {
+    removeBadge();
+    if (!answer.items || !answer.items.length) return;
+    const ui = host(BADGE_CSS);
+    badge = ui;
+    ui.field = found.field;
+    const open = (focus) => showMenu(found, answer.items, { offerAuto: answer.offerAuto === true, focus });
+    const b = document.createElement("button");
+    b.type = "button";
+    b.title = t("VaultX: login kiezen");
+    b.setAttribute("aria-label", t("VaultX: login kiezen"));
+    b.append(badgeIcon());
+    b.onclick = (e) => {
+      if (clickProblem(ui, e)) return; // bedekt, verborgen of te vroeg: niets
+      if (menu) closeMenu();
+      else open(false);
+    };
+    ui.shadow.append(b);
+    ui.onKey = (e) => {
+      if (e.key === "ArrowDown" && !menu && !e.altKey && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault();
+        open(true);
+      }
+    };
+    found.field.addEventListener("keydown", ui.onKey, true);
+    window.addEventListener("scroll", moveBadge, true);
+    window.addEventListener("resize", moveBadge);
+    placeBadge();
   }
 
   function showBanner(item) {
@@ -812,6 +914,7 @@
   function schedule() {
     clearTimeout(timer);
     timer = setTimeout(() => {
+      placeBadge();
       ask(false);
       recheckSavePrompt();
     }, 300);
@@ -821,7 +924,7 @@
     if (msg?.type === "vx-fill-now") {
       const found = detect();
       if (found) handled.delete(found.field);
-      ask(true);
+      ask(true, true);
     } else if (msg?.type === "vx-fill-fields" && (msg.kind === "card" || msg.kind === "identity")) {
       let filled = 0;
       try {
@@ -856,7 +959,8 @@
   }
 
   document.addEventListener("pointerdown", (e) => {
-    if (menu && !e.composedPath().includes(menu.el)) closeMenu();
+    const path = e.composedPath();
+    if (menu && !path.includes(menu.el) && !(badge && path.includes(badge.el))) closeMenu();
   }, true);
   new MutationObserver(schedule).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["type", "style", "class", "hidden"] });
   schedule();
