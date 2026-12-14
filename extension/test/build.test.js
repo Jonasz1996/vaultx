@@ -79,6 +79,12 @@ test("Chromium-zip en Firefox-XPI met elk hun manifest, zelfde code", async () =
   assert.deepEqual(Object.keys(store).sort(), Object.keys(zip).map((n) => n.slice("vaultx-invuller/".length)).sort());
   for (const [n, d] of Object.entries(store)) assert.equal(String(d), String(zip[`vaultx-invuller/${n}`]), n);
   assert.equal(JSON.parse(store["manifest.json"]).update_url, undefined);
+  // De licentie van VaultX (GNU AGPL-3.0, LICENSE in de map erboven) zit in elk pakket.
+  const license = readFileSync(join(__dirname, "..", "..", "LICENSE"), "utf8");
+  assert.match(license, /GNU AFFERO GENERAL PUBLIC LICENSE\s+Version 3/);
+  assert.equal(String(xpi.LICENSE), license);
+  assert.equal(String(zip["vaultx-invuller/LICENSE"]), license);
+  assert.equal(String(store.LICENSE), license);
   // Zonder --update-url geen update_url in de Firefox-manifest (het adres hoort niet in de repo).
   assert.equal(fm.browser_specific_settings.gecko.update_url, undefined);
   // Zelfde bron, zelfde bestanden (vaste datums): de sha256 in versie.json klopt en blijft gelijk.
@@ -112,4 +118,16 @@ test("--update-url: enkel in de Firefox-manifest, en enkel https", async () => {
   assert.equal(cm.browser_specific_settings, undefined);
   assert.throws(() => checkUpdateUrl("http://vaultx.example/updates.json"), /https/);
   assert.throws(() => checkUpdateUrl("geen adres"), /geen geldig adres/);
+});
+
+test("zonder LICENSE in de map erboven: pakketten zonder, met een waarschuwing (geen kapotte update)", async (t) => {
+  const { buildPackages } = await import("../build.mjs");
+  const warn = t.mock.method(console, "warn", () => {});
+  const dir = mkdtempSync(join(tmpdir(), "vx-ext-"));
+  const info = buildPackages(dir, { license: join(dir, "bestaat-niet") });
+  const xpi = unzip(readFileSync(join(dir, info.files.firefox)));
+  assert.equal(xpi.LICENSE, undefined);
+  assert.ok(xpi["manifest.json"]);
+  assert.equal(warn.mock.callCount(), 1);
+  assert.match(String(warn.mock.calls[0].arguments[0]), /zonder LICENSE/);
 });

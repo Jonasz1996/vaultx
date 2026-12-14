@@ -11,6 +11,8 @@
 //                                           (docs/invuller-store.md; de winkel werkt de extensie bij)
 //   vaultx-invuller-<versie>-firefox.xpi    Firefox, LibreWolf, Zen (niet ondertekend)
 //   vaultx-invuller-chromium.zip, vaultx-invuller-firefox.xpi   dezelfde, met een vaste naam
+// Elk pakket krijgt LICENSE mee (de GNU AGPL-3.0 uit de map erboven, Jonas 14/12: ook voor de
+// extensies en de clients); de Docker-build kopieert die mee (docker/frontend.Dockerfile).
 //   versie.json                             versie, bestandsnamen en sha256 (de pagina
 //                                           Browserextensies en het popupvenster lezen dit)
 // en met --unpacked ook de mappen chromium/ en firefox/ (voor web-ext lint en tests).
@@ -26,7 +28,7 @@
 //
 // Geen npm-pakketten nodig: de zip schrijven we zelf (zlib), met vaste datums, zodat dezelfde
 // bron altijd dezelfde bestanden (en sha256) geeft.
-import { mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -49,6 +51,18 @@ export function sourceFiles(src = SRC) {
   };
   walk(src);
   return out;
+}
+
+/**
+ * De bestanden van de pakketten: de extensie en LICENSE uit de map erboven (de licentie van heel
+ * VaultX). Ontbreekt die (een build met enkel deze map), dan zonder, met een waarschuwing: een
+ * update mag daar niet op stuklopen.
+ */
+export function packageFiles(src = SRC, license = join(src, "..", "LICENSE")) {
+  const files = sourceFiles(src);
+  if (existsSync(license)) files.push(["LICENSE", readFileSync(license)]);
+  else console.warn(`VaultX Invuller: ${license} niet gevonden, de pakketten gaan zonder LICENSE`);
+  return files.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
 }
 
 /** Een https-adres voor gecko.update_url, of een fout. */
@@ -166,8 +180,8 @@ export function zip(files) {
 const sha256 = (buf) => createHash("sha256").update(buf).digest("hex");
 
 /** Beide pakketten en versie.json in outDir. Geeft de inhoud van versie.json terug. */
-export function buildPackages(outDir, { unpacked = false, src = SRC, updateUrl = null } = {}) {
-  const files = sourceFiles(src);
+export function buildPackages(outDir, { unpacked = false, src = SRC, updateUrl = null, license } = {}) {
+  const files = packageFiles(src, license);
   const base = JSON.parse(files.find(([n]) => n === "manifest.json")[1].toString("utf8"));
   const { chromium, firefox } = manifests(base, { updateUrl });
   const withManifest = (m) =>
