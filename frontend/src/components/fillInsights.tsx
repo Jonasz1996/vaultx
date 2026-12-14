@@ -6,6 +6,7 @@ import { loadWebVault, SYNC_KEY } from "../pages/VaultItems";
 import type { ItemView } from "../vault/items";
 import { useWebVault } from "../vault/webSession";
 import { Badge, Card, Empty, ErrorBox, Stat } from "./ui";
+import { useT } from "../i18n";
 
 interface FillItem {
   item_id: string;
@@ -57,6 +58,7 @@ export function uriProblems(items: ItemView[]) {
 
 /** Mijn kluis: wat VaultX Invuller invulde, mislukte logins, en items zonder (veilig) adres. */
 export function FillInsightCard() {
+  const t = useT();
   const insights = useQuery({
     queryKey: ["fill-insights"],
     queryFn: () => api.get<FillInsights>("/api/v1/vault/fill-insights"),
@@ -77,42 +79,42 @@ export function FillInsightCard() {
   const name = (id: string) => names.get(id) ?? <span className="muted small mono">{id.slice(0, 8)}…</span>;
 
   return (
-    <Card title="VaultX Invuller">
+    <Card title={t("myvault.fillInsightCard.vaultxInvuller")}>
       <div className="stats">
-        <Stat label={`invullingen (${d.days} dagen)`} value={d.fills} />
-        <Stat label="mislukte logins" value={d.failures} />
-        <Stat label="items ingevuld" value={new Set(d.items.filter((r) => r.fills).map((r) => r.item_id)).size} />
-        {(d.passkeys ?? 0) > 0 && <Stat label="aangemeld met een passkey" value={d.passkeys ?? 0} />}
+        <Stat label={t("myvault.fillInsightCard.fills", { days: d.days })} value={d.fills} />
+        <Stat label={t("myvault.fillInsightCard.failedLogins")} value={d.failures} />
+        <Stat label={t("myvault.fillInsightCard.itemsFilled")} value={new Set(d.items.filter((r) => r.fills).map((r) => r.item_id)).size} />
+        {(d.passkeys ?? 0) > 0 && <Stat label={t("myvault.fillInsightCard.passkeySignIns")} value={d.passkeys ?? 0} />}
       </div>
       {!key && (
         <p className="muted small">
-          VaultX ziet enkel het id van een item en de host: de namen en adressen zijn versleuteld.{" "}
-          <Link to="/vault">Open de webkluis</Link> om hier de namen en items zonder adres te zien.
+          {t("myvault.fillInsightCard.privacy")}{" "}
+          <Link to="/vault">{t("myvault.fillInsightCard.openVault")}</Link>{" "}{t("myvault.fillInsightCard.openVaultAfter")}
         </p>
       )}
       {failed.length > 0 && (
         <div className="info-box small" role="alert">
-          <strong>Login mislukt na invullen</strong>: wachtwoord klopt niet meer?{" "}
+          <strong>{t("myvault.fillInsightCard.failedTitle")}</strong>{t("myvault.fillInsightCard.failedQuestion")}{" "}
           {failed.map((r, n) => (
             <span key={`${r.item_id}-${r.host}`}>
               {n > 0 && ", "}
-              {name(r.item_id)} op {r.host}
+              {name(r.item_id)} {t("myvault.fillInsightCard.onHost", { host: r.host })}
             </span>
           ))}
-          . VaultX Invuller probeert het daar niet opnieuw tot je het item aanpast.
+          {t("myvault.fillInsightCard.failedAfter")}
         </div>
       )}
       {!d.items.length ? (
-        <Empty>De extensie vulde de laatste {d.days} dagen nog niets in.</Empty>
+        <Empty>{t("myvault.fillInsightCard.nothing", { days: d.days })}</Empty>
       ) : (
         <div className="table-wrap">
           <table>
             <thead>
               <tr>
-                <th>Item</th>
-                <th>Host</th>
-                <th>Ingevuld</th>
-                <th>Laatst</th>
+                <th>{t("myvault.fillInsightCard.item")}</th>
+                <th>{t("myvault.fillInsightCard.host")}</th>
+                <th>{t("myvault.fillInsightCard.filled")}</th>
+                <th>{t("myvault.fillInsightCard.last")}</th>
               </tr>
             </thead>
             <tbody>
@@ -121,8 +123,8 @@ export function FillInsightCard() {
                   <td>{name(r.item_id)}</td>
                   <td className="mono small">{r.host}</td>
                   <td>
-                    {r.fills}× {r.failures > 0 && <Badge tone="bad">{r.failures}× mislukt</Badge>}{" "}
-                    {(r.passkeys ?? 0) > 0 && <Badge tone="neutral">{r.passkeys}× passkey</Badge>}
+                    {r.fills}× {r.failures > 0 && <Badge tone="bad">{t("myvault.fillInsightCard.failures", { failures: r.failures })}</Badge>}{" "}
+                    {(r.passkeys ?? 0) > 0 && <Badge tone="neutral">{t("myvault.fillInsightCard.passkeys", { passkeys: r.passkeys ?? 0 })}</Badge>}
                   </td>
                   <td>{lastUse(r) ? relative(lastUse(r)!) : "–"}</td>
                 </tr>
@@ -133,22 +135,22 @@ export function FillInsightCard() {
       )}
       {problems && (problems.noUri.length > 0 || problems.httpOnly.length > 0) && (
         <>
-          <h3>Aandacht nodig</h3>
+          <h3>{t("myvault.fillInsightCard.attention")}</h3>
           {problems.noUri.length > 0 && (
             <p className="small">
-              <Badge tone="warn">zonder adres</Badge> {problems.noUri.map((i) => i.name).join(", ")}
+              <Badge tone="warn">{t("myvault.fillInsightCard.noAddress")}</Badge> {problems.noUri.map((i) => i.name).join(", ")}
             </p>
           )}
           {problems.httpOnly.length > 0 && (
             <p className="small">
-              <Badge tone="warn">enkel http</Badge> {problems.httpOnly.map((i) => i.name).join(", ")}{" "}
-              <span className="muted">(het wachtwoord gaat dan onversleuteld over het netwerk; zet er https:// bij als de site dat kan)</span>
+              <Badge tone="warn">{t("myvault.fillInsightCard.httpOnly")}</Badge> {problems.httpOnly.map((i) => i.name).join(", ")}{" "}
+              <span className="muted">{t("myvault.fillInsightCard.httpHint")}</span>
             </p>
           )}
         </>
       )}
       {problems && !problems.noUri.length && !problems.httpOnly.length && (
-        <p className="muted small">Elk login-item heeft een adres met https.</p>
+        <p className="muted small">{t("myvault.fillInsightCard.allHttps")}</p>
       )}
     </Card>
   );

@@ -15,7 +15,7 @@ import { GettingStarted } from "../components/gettingStarted";
 import { SshAgentCard } from "../vault/sshAgentCard";
 import { LockTimeoutCard } from "../vault/lockTimeoutCard";
 import { WeakKdfCard } from "../vault/weakKdfCard";
-import { formatDate, relative } from "../format";
+import { formatDate, formatNumber, relative } from "../format";
 import { WebVault } from "./VaultItems";
 import {
   ARGON2_DEFAULTS,
@@ -34,12 +34,14 @@ import {
   useKeyRotation,
   useLockAfterRotation,
 } from "../vault/keyRotationUi";
+import { t, useT } from "../i18n";
 
 const BASE = "/api/v1/me/vault";
 // Backlog 264: de plugin kluis-passkey staat standaard uit; de kaart laadt enkel als ze aan staat.
 const PasskeyUnlockCard = lazy(() => import("../vault/passkeyUnlockCard").then((m) => ({ default: m.PasskeyUnlockCard })));
 
 export function VaultPage({ tab = "items" }: { tab?: "items" | "settings" }) {
+  const t = useT();
   const qc = useQueryClient();
   const status = useQuery({ queryKey: ["vault"], queryFn: () => api.get<VaultStatus>(BASE) });
   const refresh = () => void qc.invalidateQueries({ queryKey: ["vault"] });
@@ -52,18 +54,18 @@ export function VaultPage({ tab = "items" }: { tab?: "items" | "settings" }) {
   return (
     <>
       <PageHeader
-        title="Mijn kluis"
-        subtitle="Persoonlijke wachtwoordkluis: hier in de browser, en met de officiële Bitwarden®-apps, -extensies en -CLI."
+        title={t("myvault.vaultPage.title")}
+        subtitle={t("myvault.vaultPage.subtitle")}
       />
       {!s.enrolled ? (
         <Enroll s={s} onDone={refresh} />
       ) : (
         <>
-          <nav className="page-tabs" aria-label="Onderdelen van Mijn kluis">
+          <nav className="page-tabs" aria-label={t("myvault.vaultPage.sections")}>
             <NavLink to="/vault" end>
-              Items
+              {t("myvault.vaultPage.items")}
             </NavLink>
-            <NavLink to="/vault/settings">Apps, apparaten en beveiliging</NavLink>
+            <NavLink to="/vault/settings">{t("myvault.vaultPage.settingsTab")}</NavLink>
           </nav>
           <VaultNotices />
           <GettingStarted status={s} />
@@ -75,6 +77,7 @@ export function VaultPage({ tab = "items" }: { tab?: "items" | "settings" }) {
 }
 
 function Enroll({ s, onDone }: { s: VaultStatus; onDone: () => void }) {
+  const t = useT();
   const [password, setPassword] = useState("");
   const [confirmPw, setConfirmPw] = useState("");
   const [understood, setUnderstood] = useState(false);
@@ -98,25 +101,23 @@ function Enroll({ s, onDone }: { s: VaultStatus; onDone: () => void }) {
 
   if (s.blocked_reason)
     return (
-      <Card title="Kluis activeren">
+      <Card title={t("myvault.enroll.activate")}>
         <div className="error-box">{s.blocked_reason}</div>
       </Card>
     );
 
   return (
-    <Card title="Kluis activeren">
+    <Card title={t("myvault.enroll.activate")}>
       <form onSubmit={submit} className="form" style={{ maxWidth: 520 }}>
         <div className="info-box small">
-          Kies een master password. Je browser leidt daar je sleutels uit af; VaultX krijgt het wachtwoord
-          nooit te zien en kan het dus ook niet herstellen. Ben je het kwijt, dan kan je de kluis alleen
-          leegmaken en opnieuw beginnen.
+          {t("myvault.enroll.intro")}
         </div>
         <label className="field">
-          <span>E-mailadres (je login in de Bitwarden-apps)</span>
+          <span>{t("myvault.enroll.email")}</span>
           <input value={email} disabled />
         </label>
         <label className="field">
-          <span>Master password</span>
+          <span>{t("myvault.enroll.masterPassword")}</span>
           <input
             type="password"
             autoComplete="new-password"
@@ -126,7 +127,7 @@ function Enroll({ s, onDone }: { s: VaultStatus; onDone: () => void }) {
           />
         </label>
         <label className="field">
-          <span>Herhaal master password</span>
+          <span>{t("myvault.enroll.repeat")}</span>
           <input
             type="password"
             autoComplete="new-password"
@@ -134,11 +135,11 @@ function Enroll({ s, onDone }: { s: VaultStatus; onDone: () => void }) {
             value={confirmPw}
             onChange={(e) => setConfirmPw(e.target.value)}
           />
-          {mismatch && <span className="small" style={{ color: "var(--bad-fg)" }}>Komt niet overeen</span>}
+          {mismatch && <span className="small" style={{ color: "var(--bad-fg)" }}>{t("myvault.enroll.mismatch")}</span>}
         </label>
         <label className="check">
           <input type="checkbox" checked={understood} onChange={(e) => setUnderstood(e.target.checked)} />
-          Ik begrijp dat niemand mijn master password kan herstellen.
+          {t("myvault.enroll.understood")}
         </label>
         <ErrorBox error={enroll.error} />
         <div className="form-actions">
@@ -146,7 +147,7 @@ function Enroll({ s, onDone }: { s: VaultStatus; onDone: () => void }) {
             className="btn btn-primary"
             disabled={enroll.isPending || !password || mismatch || !confirmPw || !understood}
           >
-            {enroll.isPending ? "Sleutels afleiden…" : "Kluis activeren"}
+            {enroll.isPending ? t("myvault.enroll.deriving") : t("myvault.enroll.activate")}
           </button>
         </div>
       </form>
@@ -155,6 +156,7 @@ function Enroll({ s, onDone }: { s: VaultStatus; onDone: () => void }) {
 }
 
 function Enrolled({ s, onChange }: { s: VaultStatus; onChange: () => void }) {
+  const t = useT();
   const invullerOn = usePluginOn("invuller");
   const sshOn = usePluginOn("ssh-kluis");
   const domainsOn = usePluginOn("domeinen");
@@ -170,68 +172,65 @@ function Enrolled({ s, onChange }: { s: VaultStatus; onChange: () => void }) {
   const revokedCount = s.devices.length - s.devices.filter((d) => !d.revoked_at).length;
   const kdf =
     s.kdf === 1
-      ? `Argon2id, ${s.kdf_iterations} iteraties, ${s.kdf_memory} MiB, parallelisme ${s.kdf_parallelism}`
-      : `PBKDF2-SHA256, ${s.kdf_iterations?.toLocaleString("nl-BE")} iteraties`;
+      ? t("myvault.enrolled.kdfArgon", { kdf_iterations: s.kdf_iterations ?? "?", kdf_memory: s.kdf_memory ?? "?", kdf_parallelism: s.kdf_parallelism ?? "?" })
+      : t("myvault.enrolled.kdfPbkdf2", { number: formatNumber(s.kdf_iterations ?? 0) });
 
   return (
     <>
       <div className="stats">
-        <Stat label="Items" value={s.item_count} hint={s.trash_count ? `${s.trash_count} in prullenbak` : undefined} />
-        <Stat label="Mappen" value={s.folder_count} />
-        <Stat label="Apparaten" value={s.devices.filter((d) => !d.revoked_at).length} />
-        <Stat label="Laatste wijziging" value={relative(s.revision_date)} />
+        <Stat label={t("myvault.enrolled.items")} value={s.item_count} hint={s.trash_count ? t("myvault.enrolled.inTrash", { trash_count: s.trash_count }) : undefined} />
+        <Stat label={t("myvault.enrolled.folders")} value={s.folder_count} />
+        <Stat label={t("myvault.enrolled.devices")} value={s.devices.filter((d) => !d.revoked_at).length} />
+        <Stat label={t("myvault.enrolled.lastChange")} value={relative(s.revision_date)} />
       </div>
       <WeakKdfCard s={s} params={() => unlockParams(s)} onDone={onChange} />
-      <Card title="Verbinden met een Bitwarden-app">
+      <Card title={t("myvault.enrolled.connectTitle")}>
         {s.server_url.startsWith("http://") && (
           <div className="error-box small">
-            VaultX draait hier zonder HTTPS. De Bitwarden-apps weigeren dat; zet Nginx Proxy Manager met een
-            certificaat voor VaultX en stel VAULTX_PUBLIC_URL in op het https-adres.
+            {t("myvault.enrolled.noHttps")}
           </div>
         )}
         <ol className="steps">
           <li>
-            Kies in de app of extensie bij het inloggen <b>Self-hosted</b> (of "Ingelogd op: zelf gehost") en vul als
-            server-URL in: <code className="mono">{s.server_url}</code>
+            {t("myvault.enrolled.step1Before")}{" "}<b>Self-hosted</b>{" "}{t("myvault.enrolled.step1After")}{" "}<code className="mono">{s.server_url}</code>
           </li>
           <li>
-            Log in met <b>{s.email}</b> en je master password.
+            {t("myvault.enrolled.step2Before")}{" "}<b>{s.email}</b>{" "}{t("myvault.enrolled.step2After")}
           </li>
           <li>
-            CLI: <code className="mono">bw config server {s.server_url}</code> en daarna{" "}
+            {t("myvault.enrolled.cli")}{" "}<code className="mono">bw config server {s.server_url}</code>{" "}{t("myvault.enrolled.cliThen")}{" "}
             <code className="mono">bw login {s.email}</code>
           </li>
         </ol>
         <p className="muted small">
-          Inloggen werkt alleen zolang je VaultX-account actief is. Wie in VaultX gedeactiveerd wordt, verliest ook de
-          toegang tot de kluis op al zijn apparaten.
+          {t("myvault.enrolled.activeOnly")}
         </p>
       </Card>
       <Card
-        title="Apparaten"
+        title={t("myvault.enrolled.devices")}
         actions={
           revokedCount > 0 && (
             <label className="check">
               <input type="checkbox" checked={showRevoked} onChange={(e) => setShowRevoked(e.target.checked)} />
-              Ook {revokedCount} afgemeld{revokedCount > 1 ? "e" : ""} tonen
+              {t("myvault.enrolled.showRevoked", { count: revokedCount })}
             </label>
           )
         }
       >
         <ErrorBox error={revoke.error} />
         {!devices.length ? (
-          <Empty>Nog geen app ingelogd.</Empty>
+          <Empty>{t("myvault.enrolled.noDevices")}</Empty>
         ) : (
           <div className="table-wrap">
             <table>
               <thead>
                 <tr>
-                  <th>Apparaat</th>
-                  <th>Type</th>
-                  <th>Versie</th>
-                  <th>Eerste login</th>
-                  <th>Laatst gezien</th>
-                  <th><span className="sr-only">Acties</span></th>
+                  <th>{t("myvault.enrolled.device")}</th>
+                  <th>{t("myvault.enrolled.type")}</th>
+                  <th>{t("myvault.enrolled.version")}</th>
+                  <th>{t("myvault.enrolled.firstLogin")}</th>
+                  <th>{t("myvault.enrolled.lastSeen")}</th>
+                  <th><span className="sr-only">{t("myvault.enrolled.actions")}</span></th>
                 </tr>
               </thead>
               <tbody>
@@ -243,24 +242,24 @@ function Enrolled({ s, onChange }: { s: VaultStatus; onChange: () => void }) {
                       {d.login_via === "authentik" && (
                         <>
                           {" "}
-                          <Badge title="Deze app meldde de laatste keer aan via Authentik (plugin Bitwarden-apps via Authentik).">
-                            via Authentik
+                          <Badge title={t("myvault.enrolled.viaAuthentikHint")}>
+                            {t("myvault.enrolled.viaAuthentik")}
                           </Badge>
                         </>
                       )}
                       {d.login_via === "toestel" && (
                         <>
                           {" "}
-                          <Badge title="Deze app meldde de laatste keer aan met goedkeuring van een ander toestel (plugin Inloggen met apparaat).">
-                            via ander toestel
+                          <Badge title={t("myvault.enrolled.viaDeviceHint")}>
+                            {t("myvault.enrolled.viaDevice")}
                           </Badge>
                         </>
                       )}
                       {d.login_via === "passkey" && (
                         <>
                           {" "}
-                          <Badge title="Deze webkluis werd de laatste keer ontgrendeld met een passkey (plugin Kluis ontgrendelen met een passkey).">
-                            via passkey
+                          <Badge title={t("myvault.enrolled.viaPasskeyHint")}>
+                            {t("myvault.enrolled.viaPasskey")}
                           </Badge>
                         </>
                       )}
@@ -269,9 +268,9 @@ function Enrolled({ s, onChange }: { s: VaultStatus; onChange: () => void }) {
                           {" "}
                           <Badge
                             tone="good"
-                            title="Deze app hoort wijzigingen via pushmeldingen (relay van Bitwarden, plugin Pushmeldingen op gsm)."
+                            title={t("myvault.enrolled.pushHint")}
                           >
-                            push
+                            {t("myvault.enrolled.push")}
                           </Badge>
                         </>
                       )}
@@ -283,9 +282,9 @@ function Enrolled({ s, onChange }: { s: VaultStatus; onChange: () => void }) {
                           {" "}
                           <Badge
                             tone="warn"
-                            title={`VaultX wordt getest met Bitwarden ${d.tested_version}. Werk deze app bij als er iets niet werkt.`}
+                            title={t("myvault.enrolled.olderHint", { tested_version: d.tested_version ?? "" })}
                           >
-                            ouder dan getest
+                            {t("myvault.enrolled.older")}
                           </Badge>
                         </>
                       )}
@@ -294,14 +293,14 @@ function Enrolled({ s, onChange }: { s: VaultStatus; onChange: () => void }) {
                     <td>{relative(d.last_seen_at)}</td>
                     <td className="right">
                       {d.revoked_at ? (
-                        <Badge>afgemeld</Badge>
+                        <Badge>{t("myvault.enrolled.signedOut")}</Badge>
                       ) : (
                         <button
                           className="btn btn-ghost btn-danger-text"
                           onClick={() => revoke.mutate(d.id)}
                           disabled={revoke.isPending}
                         >
-                          Afmelden
+                          {t("myvault.enrolled.signOut")}
                         </button>
                       )}
                     </td>
@@ -324,13 +323,13 @@ function Enrolled({ s, onChange }: { s: VaultStatus; onChange: () => void }) {
       {sshOn && <SshAgentCard s={s} />}
       {domainsOn && <DomainRulesCard />}
       {invullerOn && <FillInsightCard />}
-      <Card title="Details">
+      <Card title={t("myvault.enrolled.details")}>
         <dl className="kv">
-          <dt>Login</dt>
+          <dt>{t("myvault.enrolled.login")}</dt>
           <dd>{s.email}</dd>
-          <dt>Sleutelafleiding</dt>
+          <dt>{t("myvault.enrolled.kdf")}</dt>
           <dd>{kdf}</dd>
-          <dt>Geactiveerd</dt>
+          <dt>{t("myvault.enrolled.activated")}</dt>
           <dd>{formatDate(s.enrolled_at)}</dd>
         </dl>
       </Card>
@@ -343,6 +342,7 @@ function Enrolled({ s, onChange }: { s: VaultStatus; onChange: () => void }) {
 }
 
 function ResetVault({ s, onDone }: { s: VaultStatus; onDone: () => void }) {
+  const t = useT();
   const [password, setPassword] = useState("");
   const reset = useMutation({
     mutationFn: async () => {
@@ -356,26 +356,25 @@ function ResetVault({ s, onDone }: { s: VaultStatus; onDone: () => void }) {
     },
   });
   return (
-    <Card title="Kluis leegmaken">
+    <Card title={t("myvault.resetVault.title")}>
       <p className="muted small">
-        Master password vergeten? Niemand kan het herstellen. Je kan de kluis wel verwijderen en opnieuw activeren;
-        al je items, notities en configs gaan dan definitief verloren en alle apparaten worden afgemeld.
+        {t("myvault.resetVault.intro")}
       </p>
       <p className="muted small">
-        Vul je master password in om te bevestigen. Ben je het vergeten, laat het veld dan leeg: dat kan enkel binnen
-        10 minuten nadat je opnieuw bent ingelogd bij VaultX.
+        {t("myvault.resetVault.confirm")}
       </p>
       <ErrorBox error={reset.error} />
       <form
         className="row"
         onSubmit={(e) => {
           e.preventDefault();
-          const answer = prompt(`Typ VERWIJDER om je kluis met ${s.item_count + s.trash_count} items te wissen.`);
-          if (answer === "VERWIJDER") reset.mutate();
+          const word = t("myvault.resetVault.word");
+          const answer = prompt(t("myvault.resetVault.typeWord", { word, count: s.item_count + s.trash_count }));
+          if (answer?.trim().toUpperCase() === word) reset.mutate();
         }}
       >
         <label className="field">
-          <span>Master password (leeg als je het vergeten bent)</span>
+          <span>{t("myvault.resetVault.passwordOrEmpty")}</span>
           <input
             type="password"
             autoComplete="current-password"
@@ -384,7 +383,7 @@ function ResetVault({ s, onDone }: { s: VaultStatus; onDone: () => void }) {
           />
         </label>
         <button className="btn btn-danger" type="submit" disabled={reset.isPending}>
-          Kluis verwijderen
+          {t("myvault.resetVault.delete")}
         </button>
       </form>
     </Card>
@@ -394,6 +393,7 @@ function ResetVault({ s, onDone }: { s: VaultStatus; onDone: () => void }) {
 /** API-sleutel voor `bw login --apikey`: voor scripts op een server, zonder master password in de
  * shellgeschiedenis. Het master password is nodig om de sleutel te tonen of te vernieuwen. */
 function ApiKeyCard({ s }: { s: VaultStatus }) {
+  const t = useT();
   const [password, setPassword] = useState("");
   const [key, setKey] = useState<{ client_id: string; client_secret: string; created_at: string } | null>(null);
   const show = useMutation({
@@ -410,13 +410,11 @@ function ApiKeyCard({ s }: { s: VaultStatus }) {
     },
   });
   return (
-    <Card title="API-sleutel voor de Bitwarden-CLI">
+    <Card title={t("myvault.apiKeyCard.title")}>
       <p className="small muted">
-        Voor scripts op een server: <code className="mono">bw login --apikey</code> met{" "}
-        <code className="mono">BW_CLIENTID</code> en <code className="mono">BW_CLIENTSECRET</code>, daarna{" "}
-        <code className="mono">bw unlock</code>. De sleutel geeft toegang tot je versleutelde kluis zonder
-        tweestapsverificatie (zoals bij Bitwarden); openen kan enkel met je master password. Wie de sleutel heeft,
-        kan je master password proberen te raden: bewaar hem als een wachtwoord.
+        {t("myvault.apiKeyCard.introBefore")}{" "}<code className="mono">bw login --apikey</code>{" "}{t("myvault.apiKeyCard.with")}{" "}
+        <code className="mono">BW_CLIENTID</code>{" "}{t("myvault.apiKeyCard.and")}{" "}<code className="mono">BW_CLIENTSECRET</code>{t("myvault.apiKeyCard.then")}{" "}
+        <code className="mono">bw unlock</code>{t("myvault.apiKeyCard.introAfter")}
       </p>
       {key ? (
         <>
@@ -429,12 +427,12 @@ function ApiKeyCard({ s }: { s: VaultStatus }) {
             <dd>
               <code className="mono">{key.client_secret}</code>
             </dd>
-            <dt>Aangemaakt</dt>
+            <dt>{t("myvault.apiKeyCard.created")}</dt>
             <dd>{formatDate(key.created_at)}</dd>
           </dl>
           <div className="row wrap">
             <button className="btn" onClick={() => setKey(null)}>
-              Verbergen
+              {t("myvault.apiKeyCard.hide")}
             </button>
           </div>
         </>
@@ -448,24 +446,24 @@ function ApiKeyCard({ s }: { s: VaultStatus }) {
         >
           <input
             type="password"
-            aria-label="Master password voor de API-sleutel"
-            placeholder="Master password"
+            aria-label={t("myvault.apiKeyCard.passwordLabel")}
+            placeholder={t("myvault.apiKeyCard.masterPassword")}
             autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
           <button className="btn btn-primary" disabled={!password || show.isPending}>
-            Sleutel tonen
+            {t("myvault.apiKeyCard.show")}
           </button>
           <button
             type="button"
             className="btn"
             disabled={!password || show.isPending}
             onClick={() => {
-              if (confirm("Nieuwe sleutel maken? Scripts met de oude sleutel kunnen dan niet meer inloggen.")) show.mutate(true);
+              if (confirm(t("myvault.apiKeyCard.confirmRotate"))) show.mutate(true);
             }}
           >
-            Nieuwe sleutel
+            {t("myvault.apiKeyCard.rotate")}
           </button>
         </form>
       )}
@@ -475,7 +473,7 @@ function ApiKeyCard({ s }: { s: VaultStatus }) {
 }
 
 function unlockParams(s: VaultStatus) {
-  if (!s.kdf_salt || s.kdf === null || !s.kdf_iterations) throw new Error("Je kluis is nog niet actief");
+  if (!s.kdf_salt || s.kdf === null || !s.kdf_iterations) throw new Error(t("myvault.unlockParams.notActive"));
   return {
     salt: s.kdf_salt,
     kdf: s.kdf,
@@ -493,38 +491,37 @@ function useProof(s: VaultStatus) {
   return async (code: string): Promise<Proof> => {
     if (code.trim()) return { code: code.trim() };
     if (!s.security_keys.length || !webAuthnSupported())
-      throw new Error("Vul een code uit je authenticator-app of je herstelcode in.");
+      throw new Error(t("myvault.useProof.needCode"));
     const { options } = await api.post<{ options: WebAuthnOptions | null }>(`${BASE}/2fa/challenge`);
     if (!options)
-      throw new Error("Je sleutel werkt hier niet (geen domeinnaam). Vul een code of je herstelcode in.");
+      throw new Error(t("myvault.useProof.keyNoDomain"));
     return { security_key: await getAssertion(options) };
   };
 }
 
 function TwoFactor({ s, onChange }: { s: VaultStatus; onChange: () => void }) {
+  const t = useT();
   const [recovery, setRecovery] = useState<string | null>(null);
   const showRecovery = (code: string | null | undefined) => code && setRecovery(code);
 
   return (
     <Card
-      title="Tweestapsverificatie"
-      actions={s.two_factor_enabled ? <Badge tone="good">aan</Badge> : <Badge>uit</Badge>}
+      title={t("myvault.twoFactor.title")}
+      actions={s.two_factor_enabled ? <Badge tone="good">{t("myvault.twoFactor.on")}</Badge> : <Badge>{t("myvault.twoFactor.off")}</Badge>}
     >
       {recovery && (
         <div className="info-box">
           <p>
-            <b>Bewaar deze herstelcode</b> (op papier of buiten deze kluis). Ben je je telefoon of sleutel kwijt, dan
-            log je daarmee toch in; tweestapsverificatie gaat dan uit. Je ziet hem maar één keer.
+            <b>{t("myvault.twoFactor.saveRecovery")}</b>{" "}{t("myvault.twoFactor.saveRecoveryAfter")}
           </p>
           <code className="mono recovery-code">{recovery}</code>
         </div>
       )}
       <p className="muted small">
         {s.two_factor_enabled
-          ? `Aan sinds ${formatDate(s.two_factor_enabled_at)}. `
-          : "Wie je master password kent, kan dan nog niet in je kluis zonder je telefoon of sleutel. "}
-        Geldt voor de Bitwarden-apps, extensies, CLI en de webkluis hier; met "Onthoud mij" slaat een apparaat de
-        tweede stap 30 dagen over.
+          ? t("myvault.twoFactor.onSince", { date: formatDate(s.two_factor_enabled_at) })
+          : t("myvault.twoFactor.why")}
+        {t("myvault.twoFactor.appliesTo")}
       </p>
       <SecurityKeys s={s} onChange={onChange} onRecovery={showRecovery} />
       <Authenticator s={s} onChange={onChange} onRecovery={showRecovery} />
@@ -542,6 +539,7 @@ function SecurityKeys({
   onChange: () => void;
   onRecovery: (code: string | null | undefined) => void;
 }) {
+  const t = useT();
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState("YubiKey");
   const [password, setPassword] = useState("");
@@ -584,15 +582,14 @@ function SecurityKeys({
 
   return (
     <div className="twofactor-section">
-      <h3>Beveiligingssleutels en passkeys</h3>
+      <h3>{t("myvault.securityKeys.title")}</h3>
       <p className="muted small">
-        YubiKey of een andere FIDO2-sleutel, of een passkey (Windows Hello, je telefoon). Werkt enkel op{" "}
-        <b>{s.security_keys_rp_id ?? "een domeinnaam"}</b>, niet als je VaultX via een IP-adres opent; daar gebruik je
-        de authenticator-app of je herstelcode.
+        {t("myvault.securityKeys.introBefore")}{" "}
+        <b>{s.security_keys_rp_id ?? t("myvault.securityKeys.aDomain")}</b>{t("myvault.securityKeys.introAfter")}
       </p>
       {!s.security_keys_available && (
         <div className="error-box small">
-          VaultX heeft geen domeinnaam (VAULTX_PUBLIC_URL is een IP-adres), dus sleutels kunnen hier niet.
+          {t("myvault.securityKeys.noDomain")}
         </div>
       )}
       {s.security_keys.length > 0 && (
@@ -600,26 +597,26 @@ function SecurityKeys({
           <table>
             <thead>
               <tr>
-                <th>Naam</th>
-                <th>Gekoppeld</th>
-                <th>Laatst gebruikt</th>
-                <th><span className="sr-only">Acties</span></th>
+                <th>{t("myvault.securityKeys.name")}</th>
+                <th>{t("myvault.securityKeys.linked")}</th>
+                <th>{t("myvault.securityKeys.lastUsed")}</th>
+                <th><span className="sr-only">{t("myvault.securityKeys.actions")}</span></th>
               </tr>
             </thead>
             <tbody>
               {s.security_keys.map((k) => (
                 <tr key={k.id}>
                   <td>
-                    {k.name} {k.backed_up && <Badge>passkey</Badge>}
+                    {k.name} {k.backed_up && <Badge>{t("myvault.securityKeys.passkey")}</Badge>}
                   </td>
                   <td>{formatDate(k.created_at)}</td>
-                  <td>{k.last_used_at ? relative(k.last_used_at) : "nog niet"}</td>
+                  <td>{k.last_used_at ? relative(k.last_used_at) : t("myvault.securityKeys.notYet")}</td>
                   <td className="right">
                     <button
                       className="btn btn-ghost btn-danger-text"
                       onClick={() => (setRemoving(removing === k.id ? null : k.id), setAdding(false))}
                     >
-                      Weghalen
+                      {t("myvault.securityKeys.remove")}
                     </button>
                   </td>
                 </tr>
@@ -638,21 +635,20 @@ function SecurityKeys({
           }}
         >
           <p className="muted small">
-            Bevestig met je master password en een gekoppelde sleutel. Laat je de code leeg, dan vraagt je browser om
-            een sleutel aan te raken.
+            {t("myvault.securityKeys.confirmRemove")}
           </p>
           <MasterField value={password} onChange={setPassword} />
           <label className="field">
-            <span>Of: code uit de app of herstelcode</span>
+            <span>{t("myvault.securityKeys.orCode")}</span>
             <input autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} />
           </label>
           <ErrorBox error={remove.error} />
           <div className="form-actions">
             <button className="btn btn-danger" disabled={remove.isPending || !password}>
-              {remove.isPending ? "Controleren…" : "Sleutel weghalen"}
+              {remove.isPending ? t("myvault.securityKeys.checking") : t("myvault.securityKeys.removeKey")}
             </button>
             <button type="button" className="btn btn-ghost" onClick={() => setRemoving(null)}>
-              Annuleren
+              {t("common.cancel")}
             </button>
           </div>
         </form>
@@ -667,18 +663,18 @@ function SecurityKeys({
           }}
         >
           <label className="field">
-            <span>Naam (om de sleutel later te herkennen)</span>
+            <span>{t("myvault.securityKeys.nameLabel")}</span>
             <input required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
           </label>
           <MasterField value={password} onChange={setPassword} />
-          <p className="muted small">Na "Koppelen" vraagt je browser om de sleutel in te steken en aan te raken.</p>
+          <p className="muted small">{t("myvault.securityKeys.linkHint")}</p>
           <ErrorBox error={add.error} />
           <div className="form-actions">
             <button className="btn btn-primary" disabled={add.isPending || !password || !name.trim()}>
-              {add.isPending ? "Wachten op je sleutel…" : "Koppelen"}
+              {add.isPending ? t("myvault.securityKeys.waiting") : t("myvault.securityKeys.link")}
             </button>
             <button type="button" className="btn btn-ghost" onClick={() => setAdding(false)}>
-              Annuleren
+              {t("common.cancel")}
             </button>
           </div>
         </form>
@@ -688,10 +684,10 @@ function SecurityKeys({
             <button
               className="btn"
               disabled={!s.security_keys_available || !supported}
-              title={supported ? undefined : "Deze browser ondersteunt geen beveiligingssleutels"}
+              title={supported ? undefined : t("myvault.securityKeys.unsupported")}
               onClick={() => setAdding(true)}
             >
-              Sleutel of passkey toevoegen
+              {t("myvault.securityKeys.add")}
             </button>
           </div>
         )
@@ -701,9 +697,10 @@ function SecurityKeys({
 }
 
 function MasterField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const t = useT();
   return (
     <label className="field">
-      <span>Master password</span>
+      <span>{t("myvault.masterField.masterPassword")}</span>
       <input
         type="password"
         autoComplete="current-password"
@@ -724,6 +721,7 @@ function Authenticator({
   onChange: () => void;
   onRecovery: (code: string | null | undefined) => void;
 }) {
+  const t = useT();
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const [setup, setSetup] = useState<{ secret: string; otpauth_uri: string } | null>(null);
@@ -765,7 +763,7 @@ function Authenticator({
   return (
     <div className="twofactor-section">
       <h3>
-        Authenticator-app {s.authenticator_enabled ? <Badge tone="good">gekoppeld</Badge> : null}
+        {t("myvault.authenticator.authenticatorApp")}{" "}{s.authenticator_enabled ? <Badge tone="good">{t("myvault.authenticator.linked")}</Badge> : null}
       </h3>
       {s.authenticator_enabled ? (
         removing ? (
@@ -780,7 +778,7 @@ function Authenticator({
             <MasterField value={password} onChange={setPassword} />
             <label className="field">
               <span>
-                Code uit de app of herstelcode{s.security_keys.length ? " (leeg: bevestigen met je sleutel)" : ""}
+                {t("myvault.authenticator.codeOrRecovery")}{s.security_keys.length ? t("myvault.authenticator.orKey") : ""}
               </span>
               <input autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} />
             </label>
@@ -790,20 +788,20 @@ function Authenticator({
                 className="btn btn-danger"
                 disabled={remove.isPending || !password || (!code && !s.security_keys.length)}
               >
-                {remove.isPending ? "Controleren…" : "App weghalen"}
+                {remove.isPending ? t("myvault.authenticator.checking") : t("myvault.authenticator.removeApp")}
               </button>
               <button type="button" className="btn btn-ghost" onClick={() => setRemoving(false)}>
-                Annuleren
+                {t("common.cancel")}
               </button>
             </div>
           </form>
         ) : (
           <div className="form-actions">
             <p className="muted small" style={{ margin: 0 }}>
-              De apps vragen een code uit je authenticator-app.
+              {t("myvault.authenticator.appsAsk")}
             </p>
             <button className="btn btn-ghost btn-danger-text" onClick={() => setRemoving(true)}>
-              Weghalen
+              {t("myvault.authenticator.remove")}
             </button>
           </div>
         )
@@ -817,15 +815,14 @@ function Authenticator({
           }}
         >
           <p className="muted small">
-            Scan deze code met je authenticator-app (Aegis, 2FAS, Google Authenticator, Bitwarden Authenticator, ...)
-            en vul de code in die de app toont.
+            {t("myvault.authenticator.scan")}
           </p>
-          <QrCode className="qr" text={setup.otpauth_uri} alt="QR-code voor je authenticator-app" />
+          <QrCode className="qr" text={setup.otpauth_uri} alt={t("myvault.authenticator.qr")} />
           <p className="small">
-            Kan je niet scannen? Sleutel: <code className="mono">{setup.secret}</code>
+            {t("myvault.authenticator.cannotScan")}{" "}<code className="mono">{setup.secret}</code>
           </p>
           <label className="field">
-            <span>Code uit de app</span>
+            <span>{t("myvault.authenticator.code")}</span>
             <input
               autoComplete="one-time-code"
               inputMode="numeric"
@@ -837,10 +834,10 @@ function Authenticator({
           <ErrorBox error={enable.error} />
           <div className="form-actions">
             <button className="btn btn-primary" disabled={enable.isPending || code.length < 6}>
-              Aanzetten
+              {t("myvault.authenticator.enable")}
             </button>
             <button type="button" className="btn btn-ghost" onClick={() => setSetup(null)}>
-              Annuleren
+              {t("common.cancel")}
             </button>
           </div>
         </form>
@@ -857,7 +854,7 @@ function Authenticator({
           <ErrorBox error={start.error} />
           <div className="form-actions">
             <button className="btn" disabled={start.isPending || !password}>
-              {start.isPending ? "Controleren…" : "Instellen met een authenticator-app"}
+              {start.isPending ? t("myvault.authenticator.checking") : t("myvault.authenticator.setUp")}
             </button>
           </div>
         </form>
@@ -867,6 +864,7 @@ function Authenticator({
 }
 
 function DisableAll({ s, onChange }: { s: VaultStatus; onChange: () => void }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
@@ -887,7 +885,7 @@ function DisableAll({ s, onChange }: { s: VaultStatus; onChange: () => void }) {
     return (
       <div className="form-actions">
         <button className="btn btn-ghost btn-danger-text" onClick={() => setOpen(true)}>
-          Tweestapsverificatie helemaal uitzetten
+          {t("myvault.disableAll.title")}
         </button>
       </div>
     );
@@ -900,10 +898,10 @@ function DisableAll({ s, onChange }: { s: VaultStatus; onChange: () => void }) {
         disable.mutate();
       }}
     >
-      <p className="muted small">Haalt de app, alle sleutels en de herstelcode weg.</p>
+      <p className="muted small">{t("myvault.disableAll.hint")}</p>
       <MasterField value={password} onChange={setPassword} />
       <label className="field">
-        <span>Code uit de app of herstelcode{s.security_keys.length ? " (leeg: bevestigen met je sleutel)" : ""}</span>
+        <span>{t("myvault.disableAll.codeOrRecovery")}{s.security_keys.length ? t("myvault.disableAll.orKey") : ""}</span>
         <input autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} />
       </label>
       <ErrorBox error={disable.error} />
@@ -912,10 +910,10 @@ function DisableAll({ s, onChange }: { s: VaultStatus; onChange: () => void }) {
           className="btn btn-danger"
           disabled={disable.isPending || !password || (!code && !s.security_keys.length)}
         >
-          {disable.isPending ? "Controleren…" : "Tweestapsverificatie uitzetten"}
+          {disable.isPending ? t("myvault.disableAll.checking") : t("myvault.disableAll.submit")}
         </button>
         <button type="button" className="btn btn-ghost" onClick={() => setOpen(false)}>
-          Annuleren
+          {t("common.cancel")}
         </button>
       </div>
     </form>
@@ -923,6 +921,7 @@ function DisableAll({ s, onChange }: { s: VaultStatus; onChange: () => void }) {
 }
 
 function ChangePassword({ s, onDone }: { s: VaultStatus; onDone: () => void }) {
+  const t = useT();
   const [current, setCurrent] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPw, setConfirmPw] = useState("");
@@ -974,7 +973,7 @@ function ChangePassword({ s, onDone }: { s: VaultStatus; onDone: () => void }) {
       setDone(result === null);
       setRotated(result);
       setRotate(false);
-      if (result) lockAll("De sleutel van je kluis is vervangen. Ontgrendel opnieuw met je master password.");
+      if (result) lockAll(t("myvault.changePassword.rotated"));
       onDone();
     },
     onSettled: () => setProgress(null),
@@ -989,16 +988,15 @@ function ChangePassword({ s, onDone }: { s: VaultStatus; onDone: () => void }) {
   };
 
   return (
-    <Card title="Master password wijzigen">
+    <Card title={t("myvault.changePassword.title")}>
       <form onSubmit={submit} className="form" style={{ maxWidth: 520 }}>
         <p className="muted small">
-          Je items blijven gewoon leesbaar: je browser pakt je sleutel opnieuw in met het nieuwe wachtwoord. Daarna
-          worden al je apparaten afgemeld en log je in de Bitwarden-apps opnieuw in met het nieuwe wachtwoord.
+          {t("myvault.changePassword.intro")}
         </p>
-        {done && <div className="info-box small">Master password gewijzigd. Log opnieuw in op je apparaten.</div>}
+        {done && <div className="info-box small">{t("myvault.changePassword.changed")}</div>}
         {rotated && <RotationDone r={rotated} />}
         <label className="field">
-          <span>Huidig master password</span>
+          <span>{t("myvault.changePassword.current")}</span>
           <input
             type="password"
             autoComplete="current-password"
@@ -1008,7 +1006,7 @@ function ChangePassword({ s, onDone }: { s: VaultStatus; onDone: () => void }) {
           />
         </label>
         <label className="field">
-          <span>{rotating ? "Nieuw master password (leeg = je huidige houden)" : "Nieuw master password"}</span>
+          <span>{rotating ? t("myvault.changePassword.newOrKeep") : t("myvault.changePassword.new")}</span>
           <input
             type="password"
             autoComplete="new-password"
@@ -1018,7 +1016,7 @@ function ChangePassword({ s, onDone }: { s: VaultStatus; onDone: () => void }) {
           />
         </label>
         <label className="field">
-          <span>Herhaal nieuw master password</span>
+          <span>{t("myvault.changePassword.repeatNew")}</span>
           <input
             type="password"
             autoComplete="new-password"
@@ -1026,15 +1024,14 @@ function ChangePassword({ s, onDone }: { s: VaultStatus; onDone: () => void }) {
             value={confirmPw}
             onChange={(e) => setConfirmPw(e.target.value)}
           />
-          {mismatch && <span className="small" style={{ color: "var(--bad-fg)" }}>Komt niet overeen</span>}
+          {mismatch && <span className="small" style={{ color: "var(--bad-fg)" }}>{t("myvault.changePassword.mismatch")}</span>}
         </label>
         <label className="field">
-          <span>Sleutelafleiding</span>
+          <span>{t("myvault.changePassword.kdf")}</span>
           <select value={kdf} onChange={(e) => setKdf(Number(e.target.value))}>
-            <option value={0}>PBKDF2-SHA256 ({PBKDF2_ITERATIONS.toLocaleString("nl-BE")} iteraties)</option>
+            <option value={0}>{t("myvault.changePassword.pbkdf2", { number: formatNumber(PBKDF2_ITERATIONS) })}</option>
             <option value={1}>
-              Argon2id ({ARGON2_DEFAULTS.iterations} iteraties, {ARGON2_DEFAULTS.memory} MiB,{" "}
-              {ARGON2_DEFAULTS.parallelism} threads), sterker tegen kraken
+              {t("myvault.changePassword.argon2", { iterations: ARGON2_DEFAULTS.iterations, memory: ARGON2_DEFAULTS.memory, parallelism: ARGON2_DEFAULTS.parallelism })}
             </option>
           </select>
         </label>
@@ -1050,11 +1047,11 @@ function ChangePassword({ s, onDone }: { s: VaultStatus; onDone: () => void }) {
           >
             {change.isPending
               ? rotating
-                ? "Sleutel vervangen…"
-                : "Sleutels afleiden…"
+                ? t("myvault.changePassword.replacing")
+                : t("myvault.changePassword.deriving")
               : rotating
-                ? "Sleutel vervangen en alle apparaten afmelden"
-                : "Wijzigen en alle apparaten afmelden"}
+                ? t("myvault.changePassword.submitRotate")
+                : t("myvault.changePassword.submit")}
           </button>
         </div>
       </form>

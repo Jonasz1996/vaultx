@@ -6,7 +6,7 @@ import { useState, type FormEvent } from "react";
 import { api } from "../api/client";
 import type { VaultStatus } from "../api/types";
 import { Card, ErrorBox } from "../components/ui";
-import { formatDate, relative } from "../format";
+import { formatDate, formatNumber, relative } from "../format";
 import { useVaultKey } from "../notes/session";
 import type { UnlockParams } from "./crypto";
 import {
@@ -20,6 +20,7 @@ import {
   type RotationStatus,
 } from "./keyRotation";
 import { useWebVault } from "./webSession";
+import { useT } from "../i18n";
 
 export const ROTATION_QUERY = ["vault", "key-rotation"] as const;
 
@@ -54,6 +55,7 @@ export function RotateKeyOption({
   blockers: string[];
   disabled: boolean;
 }) {
+  const t = useT();
   return (
     <div className="field">
       <label className="check">
@@ -63,17 +65,13 @@ export function RotateKeyOption({
           disabled={disabled || blockers.length > 0}
           onChange={(e) => onChange(e.target.checked)}
         />
-        Ook de encryptiesleutel van mijn kluis vervangen
+        {t("myvault.rotateKeyOption.label")}
       </label>
       <span className="muted small">
-        Voor als je vreest dat iemand een kopie van je kluis en je master password heeft (een oude back-up, een
-        gestolen toestel).
+        {t("myvault.rotateKeyOption.when")}
         {checked && !blockers.length && (
           <>
-            {" "}
-            Je browser ontsleutelt alles, versleutelt het met een nieuwe sleutel en controleert het resultaat; pas dan
-            vervangt VaultX alles in één keer. Gedeelde kluizen en noodtoegang blijven werken. Laat dit tabblad open
-            tot het klaar is.
+            {" "}{t("myvault.rotateKeyOption.how")}
           </>
         )}
       </span>
@@ -88,40 +86,38 @@ export function RotateKeyOption({
   );
 }
 
-const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-
 export function RotationProgressView({ p }: { p: RotationProgress }) {
+  const t = useT();
   const text =
-    p.step === "versleutelen" ? `${capital(p.label)} opnieuw versleutelen… ${p.done} van ${p.total}` : `${p.label}…`;
+    p.step === "versleutelen" && p.kind
+      ? t("myvault.rotation.reencrypting", { label: KIND_LABELS[p.kind], done: p.done, total: p.total })
+      : t(p.step === "vervangen" ? "myvault.rotation.replacing" : "myvault.rotation.deriving");
   return (
     <div className="info-box small" role="status">
       <div>{text}</div>
-      <progress value={p.step === "starten" ? 0 : p.done} max={p.total || 1} aria-label="Voortgang" style={{ width: "100%" }} />
+      <progress value={p.step === "starten" ? 0 : p.done} max={p.total || 1} aria-label={t("myvault.rotationProgressView.progress")} style={{ width: "100%" }} />
     </div>
   );
 }
 
 export function RotationDone({ r }: { r: RotationResult }) {
+  const t = useT();
   const rows = Object.values(r.rotation.counts).reduce((a, b) => a + (b ?? 0), 0);
   const unreadable = Object.entries(r.unreadable) as [RotationKind, number][];
   return (
     <div className="info-box small" role="status">
       <p style={{ margin: 0 }}>
-        <strong>Sleutel van je kluis vervangen</strong> ({rows.toLocaleString("nl-BE")} rijen opnieuw versleuteld). Al
-        je apparaten zijn afgemeld: ontgrendel de webkluis opnieuw en meld opnieuw aan in de Bitwarden-apps, de
-        Invuller en VaultX Sync voor Obsidian.
-        {r.rotation.backup_until && <> Ongedaan maken kan tot {formatDate(r.rotation.backup_until)} (kaart hieronder).</>}
+        <strong>{t("myvault.rotationDone.title")}</strong>{" "}{t("myvault.rotationDone.rows", { count: rows, number: formatNumber(rows) })}
+        {r.rotation.backup_until && <>{" "}{t("myvault.rotationDone.undoUntil", { date: formatDate(r.rotation.backup_until) })}</>}
       </p>
       {unreadable.length > 0 && (
         <p style={{ margin: "6px 0 0" }}>
-          Al onleesbaar vóór het vervangen en dus ongewijzigd gebleven:{" "}
-          {unreadable.map(([k, n]) => `${n} ${KIND_LABELS[k]}`).join(", ")}.
+          {t("myvault.rotationDone.unreadable", { join: unreadable.map(([k, n]) => `${n} ${KIND_LABELS[k]}`).join(", ") })}
         </p>
       )}
       {r.emergencyKept > 0 && (
         <p style={{ margin: "6px 0 0" }}>
-          {r.emergencyKept} noodtoegang(en) kreeg de nieuwe sleutel niet, omdat de sleutel van die persoon intussen
-          veranderde. Bevestig ze opnieuw bij Noodtoegang.
+          {t("myvault.rotation.emergencyKept", { count: r.emergencyKept })}
         </p>
       )}
     </div>
@@ -130,6 +126,7 @@ export function RotationDone({ r }: { r: RotationResult }) {
 
 /** Een onafgewerkte rotatie afbreken, of na vervangen: ongedaan maken of de back-up wissen. */
 export function KeyRotationCard({ s, params }: { s: VaultStatus; params: () => UnlockParams }) {
+  const t = useT();
   const q = useKeyRotation(true);
   const lockAll = useLockAfterRotation();
   const qc = useQueryClient();
@@ -143,7 +140,7 @@ export function KeyRotationCard({ s, params }: { s: VaultStatus; params: () => U
     onSuccess: () => {
       setPassword("");
       setUndone(true);
-      lockAll("De vorige sleutel van je kluis is teruggezet. Ontgrendel opnieuw met je vorige master password.");
+      lockAll(t("myvault.keyRotationCard.undone"));
     },
   });
   const discard = useMutation({
@@ -156,9 +153,9 @@ export function KeyRotationCard({ s, params }: { s: VaultStatus; params: () => U
 
   if (undone)
     return (
-      <Card title="Sleutelrotatie">
+      <Card title={t("myvault.keyRotationCard.title")}>
         <div className="info-box small" role="status">
-          Teruggezet: je vorige sleutel en je vorige master password gelden weer. Al je apparaten zijn afgemeld.
+          {t("myvault.keyRotationCard.restored")}
         </div>
       </Card>
     );
@@ -176,16 +173,15 @@ export function KeyRotationCard({ s, params }: { s: VaultStatus; params: () => U
   };
 
   return (
-    <Card title="Sleutelrotatie">
+    <Card title={t("myvault.keyRotationCard.title")}>
       {active && (
         <div className="form" style={{ maxWidth: 520, marginBottom: backup ? 16 : 0 }}>
           <p className="muted small" style={{ margin: 0 }}>
-            Er staat een sleutelrotatie klaar die niet afgerond is (gestart {relative(active.created_at)}). Loopt ze nog
-            in een ander tabblad, laat ze dan verder lopen. Anders kan je ze afbreken; na 2 uur verdwijnt ze vanzelf.
+            {t("myvault.keyRotationCard.pending", { date: relative(active.created_at) })}
           </p>
           <div className="form-actions">
             <button className="btn" type="button" disabled={discard.isPending} onClick={() => discard.mutate(active.id)}>
-              Afbreken
+              {t("myvault.keyRotationCard.abort")}
             </button>
           </div>
         </div>
@@ -193,12 +189,10 @@ export function KeyRotationCard({ s, params }: { s: VaultStatus; params: () => U
       {backup && (
         <form onSubmit={submit} className="form" style={{ maxWidth: 520 }}>
           <p className="muted small" style={{ margin: 0 }}>
-            De sleutel van je kluis ({s.email}) werd {relative(backup.committed_at)} vervangen. Tot{" "}
-            {formatDate(backup.backup_until)} bewaart VaultX de vorige versie. Ongedaan maken kan zolang er sindsdien
-            niets wijzigde, en zet ook je vorige master password terug. Daarna wordt elk apparaat afgemeld.
+            {t("myvault.keyRotationCard.backup", { email: s.email ?? "", date: relative(backup.committed_at), date2: formatDate(backup.backup_until) })}
           </p>
           <label className="field">
-            <span>Huidig master password</span>
+            <span>{t("myvault.keyRotationCard.current")}</span>
             <input
               type="password"
               autoComplete="current-password"
@@ -209,23 +203,23 @@ export function KeyRotationCard({ s, params }: { s: VaultStatus; params: () => U
           <ErrorBox error={undo.error ?? discard.error} />
           <div className="form-actions">
             <button className="btn" disabled={undo.isPending || !password}>
-              {undo.isPending ? "Terugzetten…" : "Ongedaan maken"}
+              {undo.isPending ? t("myvault.keyRotationCard.restoring") : t("myvault.keyRotationCard.undo")}
             </button>
             {confirmWipe ? (
               <>
-                <span className="small">Daarna kan je dit niet meer ongedaan maken.</span>
+                <span className="small">{t("myvault.keyRotationCard.noUndo")}</span>
                 <button
                   type="button"
                   className="btn btn-danger"
                   disabled={discard.isPending}
                   onClick={() => discard.mutate(backup.id)}
                 >
-                  Ja, back-up wissen
+                  {t("myvault.keyRotationCard.confirmWipe")}
                 </button>
               </>
             ) : (
               <button type="button" className="btn" onClick={() => setConfirmWipe(true)}>
-                Back-up nu wissen
+                {t("myvault.keyRotationCard.wipe")}
               </button>
             )}
           </div>

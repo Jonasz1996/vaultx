@@ -6,6 +6,7 @@ import { Link } from "react-router";
 import { api } from "../api/client";
 import type { VaultStatus } from "../api/types";
 import { EMERGENCY_KEY } from "../vault/emergency";
+import { t, useT } from "../i18n";
 
 const HIDE_KEY = "vaultx.aan-de-slag.verborgen";
 
@@ -27,37 +28,38 @@ export interface Step {
 export function gettingStartedSteps(s: VaultStatus, emergencyGranted: number | null): Step[] {
   const apps = s.devices.filter((d) => !d.revoked_at && !d.name.startsWith("VaultX-webkluis"));
   return [
-    { id: "vault", title: "Kluis activeren", done: s.enrolled, how: "Kies een master password hierboven." },
+    { id: "vault", title: t("myvault.gettingStartedSteps.activate"), done: s.enrolled, how: t("myvault.gettingStartedSteps.activateHint") },
     {
       id: "app",
-      title: "Een Bitwarden-app of -extensie koppelen",
+      title: t("myvault.gettingStartedSteps.connect"),
       done: apps.length > 0,
       how: (
         <>
-          Server-URL <code>{s.server_url}</code>: <Link to="/vault/settings">uitleg om een app te koppelen</Link>.
+          {t("myvault.gettingStartedSteps.serverUrl")}{" "}<code>{s.server_url}</code>: <Link to="/vault/settings">{t("myvault.gettingStartedSteps.connectHow")}</Link>.
         </>
       ),
     },
     {
       id: "2fa",
-      title: "Tweestapsverificatie aanzetten",
+      title: t("myvault.gettingStartedSteps.twoStep"),
       done: s.two_factor_enabled,
       how: (
         <>
-          Authenticator-app of beveiligingssleutel: <Link to="/vault/settings">tweede stap instellen</Link>.
+          {t("myvault.gettingStartedSteps.twoStepHint")}{" "}<Link to="/vault/settings">{t("myvault.gettingStartedSteps.twoStepLink")}</Link>.
         </>
       ),
     },
     {
       id: "emergency",
-      title: "Noodtoegang instellen",
+      title: t("myvault.gettingStartedSteps.emergency"),
       done: (emergencyGranted ?? 0) > 0,
-      how: "Een vertrouwd persoon die bij je kluis kan als jou iets overkomt: Items > Noodtoegang…",
+      how: t("myvault.gettingStartedSteps.emergencyHint"),
     },
   ];
 }
 
 export function GettingStarted({ status }: { status: VaultStatus }) {
+  const t = useT();
   const [isHidden, setHidden] = useState(hidden);
   const emergencyOn = usePluginOn("noodtoegang");
   const emergency = useQuery({
@@ -83,10 +85,10 @@ export function GettingStarted({ status }: { status: VaultStatus }) {
     <section className="card getting-started" aria-labelledby="getting-started-title">
       <div className="card-head">
         <h2 id="getting-started-title">
-          Aan de slag ({done} van {steps.length})
+          {t("myvault.gettingStarted.title", { done, length: steps.length })}
         </h2>
         <button className="btn btn-ghost" onClick={hide}>
-          Verbergen
+          {t("myvault.gettingStarted.hide")}
         </button>
       </div>
       <ol className="getting-started-steps">
@@ -94,13 +96,13 @@ export function GettingStarted({ status }: { status: VaultStatus }) {
           <li key={x.id} className={x.done ? "done" : undefined}>
             <span aria-hidden="true">{x.done ? "✓" : "○"}</span>{" "}
             <strong>{x.title}</strong>
-            <span className="sr-only">{x.done ? " (klaar)" : " (nog te doen)"}</span>
+            <span className="sr-only">{t(x.done ? "myvault.gettingStarted.done" : "myvault.gettingStarted.todo")}</span>
             {!x.done && <div className="small muted">{x.how}</div>}
           </li>
         ))}
       </ol>
       <p className="small muted">
-        Meer uitleg: <code>docs/aan-de-slag.md</code> in de repo van VaultX.
+        {t("myvault.gettingStarted.more")}{" "}<code>docs/aan-de-slag.md</code>{" "}{t("myvault.gettingStarted.inRepo")}
       </p>
     </section>
   );

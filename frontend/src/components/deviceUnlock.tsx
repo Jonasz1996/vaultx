@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api/client";
 import { formatDate, relative } from "../format";
 import { Badge, Card, Empty, ErrorBox } from "./ui";
+import { useT } from "../i18n";
 
 const BASE = "/api/v1/vault/device-unlock";
 
@@ -26,6 +27,7 @@ interface DeviceUnlockStatus {
 
 /** Mijn kluis: apparaten (VaultX Invuller) die de kluis openen met je Authentik-aanmelding. */
 export function DeviceUnlockCard() {
+  const t = useT();
   const qc = useQueryClient();
   const status = useQuery({ queryKey: ["device-unlock"], queryFn: () => api.get<DeviceUnlockStatus>(BASE) });
   const refresh = () => void qc.invalidateQueries({ queryKey: ["device-unlock"] });
@@ -40,7 +42,7 @@ export function DeviceUnlockCard() {
 
   return (
     <Card
-      title="Ontgrendelen met Authentik"
+      title={t("myvault.deviceUnlockCard.title")}
       actions={
         <label className="check">
           <input
@@ -49,29 +51,27 @@ export function DeviceUnlockCard() {
             disabled={toggle.isPending}
             onChange={(e) => toggle.mutate(e.target.checked)}
           />
-          Toestaan
+          {t("myvault.deviceUnlockCard.allow")}
         </label>
       }
     >
       <p className="muted small">
-        Met de extensie VaultX Invuller gaat je kluis vanzelf open als je bij Authentik aangemeld bent
-        {s.require_mfa ? " met een tweede stap (MFA)" : ""}, op een browser waar je één keer je master password gaf.
-        Die browser bewaart de helft van de sleutel, VaultX de andere helft. Uitzetten trekt alle apparaten in; een
-        nieuw master password ook.
+        {t("myvault.deviceUnlockCard.introBefore")}
+        {s.require_mfa ? t("myvault.deviceUnlockCard.withMfa") : ""}{t("myvault.deviceUnlockCard.introAfter")}
       </p>
-      {s.user_enabled && !s.eligible && s.message && <div className="info-box small">Nu niet mogelijk: {s.message}</div>}
+      {s.user_enabled && !s.eligible && s.message && <div className="info-box small">{t("myvault.deviceUnlockCard.unavailable", { message: s.message })}</div>}
       <ErrorBox error={revoke.error ?? toggle.error} />
       {!s.devices.length ? (
-        <Empty>Nog geen apparaat.</Empty>
+        <Empty>{t("myvault.deviceUnlockCard.empty")}</Empty>
       ) : (
         <div className="table-wrap">
           <table>
             <thead>
               <tr>
-                <th>Apparaat</th>
-                <th>Gekoppeld</th>
-                <th>Laatst geopend</th>
-                <th><span className="sr-only">Acties</span></th>
+                <th>{t("myvault.deviceUnlockCard.device")}</th>
+                <th>{t("myvault.deviceUnlockCard.linked")}</th>
+                <th>{t("myvault.deviceUnlockCard.lastOpened")}</th>
+                <th><span className="sr-only">{t("myvault.deviceUnlockCard.actions")}</span></th>
               </tr>
             </thead>
             <tbody>
@@ -85,7 +85,7 @@ export function DeviceUnlockCard() {
                         {relative(d.last_used_at)} {d.last_used_ip && <span className="muted small">({d.last_used_ip})</span>}
                       </>
                     ) : (
-                      <Badge>nog niet</Badge>
+                      <Badge>{t("myvault.deviceUnlockCard.notYet")}</Badge>
                     )}
                   </td>
                   <td className="right">
@@ -94,7 +94,7 @@ export function DeviceUnlockCard() {
                       onClick={() => revoke.mutate(d.id)}
                       disabled={revoke.isPending}
                     >
-                      Intrekken
+                      {t("myvault.deviceUnlockCard.revoke")}
                     </button>
                   </td>
                 </tr>

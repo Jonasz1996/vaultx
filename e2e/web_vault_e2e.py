@@ -1103,6 +1103,25 @@ def main() -> None:
             weak.reload()
             expect(weak.get_by_role("heading", name="Vergrendelen na inactiviteit")).to_be_visible(timeout=30_000)
             expect(weak.get_by_role("heading", name="Je kluis is zwakker beveiligd")).to_have_count(0)
+
+            step("Mijn kluis > Apps, apparaten en beveiliging in het Engels: de hele inhoud volgt de taal")
+            csrf = {"X-VaultX-CSRF": "1"}
+            r = weak.request.put(f"{ui}/api/v1/me/locale", data={"locale": "en"}, headers=csrf)
+            assert r.ok, r.text()
+            weak.goto(f"{ui}/vault/settings")
+            expect(weak.locator("main h1")).to_have_text("My vault", timeout=30_000)
+            expect(weak.get_by_role("link", name="Apps, devices and security")).to_be_visible()
+            for heading in ("Connect a Bitwarden app", "Devices", "Two-step verification", "Change master password"):
+                expect(weak.get_by_role("heading", name=heading, exact=True)).to_be_visible()
+            main = weak.locator("main")
+            expect(main).to_contain_text("Argon2id, 3 iterations, 64 MiB, parallelism 4")
+            for dutch in ("Mijn kluis", "Apparaten", "Tweestapsverificatie", "Afmelden", "Kluis leegmaken", "iteraties"):
+                expect(main).not_to_contain_text(dutch)
+            a11y_check(weak, "/vault/settings (Engels)")
+            if shots:
+                weak.screenshot(path=str(shots / "kluis-instellingen-engels.png"), full_page=True)
+            r = weak.request.put(f"{ui}/api/v1/me/locale", data={"locale": None}, headers=csrf)
+            assert r.ok, r.text()
             weak_ctx.close()
 
             assert not errors, errors
