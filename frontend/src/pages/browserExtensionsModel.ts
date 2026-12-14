@@ -1,5 +1,6 @@
 // Pagina Browserextensies: welke browser is dit, en welke versie van VaultX Invuller hoort erbij.
 import type { VaultDevice } from "../api/types";
+import { t } from "../i18n/core";
 
 export type Family = "chromium" | "firefox" | "anders";
 
@@ -10,16 +11,17 @@ export interface BrowserInfo {
   extensionsPage?: string;
 }
 
-/** Browser uit de user agent. LibreWolf en Zen melden zich als Firefox, Brave als Chrome. */
+/** Browser uit de user agent. LibreWolf en Zen melden zich als Firefox, Brave als Chrome. De naam staat
+ * in de taal van de gebruiker (namespace extensions, geladen met de pagina). */
 export function detectBrowser(ua: string): BrowserInfo {
   if (/Firefox\//.test(ua))
-    return { family: "firefox", name: "Firefox (of LibreWolf, Zen)", extensionsPage: "about:addons" };
+    return { family: "firefox", name: t("extensions.browser.firefox"), extensionsPage: "about:addons" };
   if (/Edg\//.test(ua)) return { family: "chromium", name: "Microsoft Edge", extensionsPage: "edge://extensions" };
   if (/OPR\//.test(ua)) return { family: "chromium", name: "Opera", extensionsPage: "opera://extensions" };
   if (/Vivaldi\//.test(ua)) return { family: "chromium", name: "Vivaldi", extensionsPage: "vivaldi://extensions" };
   if (/(Chrome|Chromium)\//.test(ua))
-    return { family: "chromium", name: "Chrome of Chromium (ook Brave)", extensionsPage: "chrome://extensions" };
-  return { family: "anders", name: "Deze browser" };
+    return { family: "chromium", name: t("extensions.browser.chrome"), extensionsPage: "chrome://extensions" };
+  return { family: "anders", name: t("extensions.browser.other") };
 }
 
 /** -1, 0 of 1 voor versies als "0.5.0"; onleesbaar telt als 0.0.0. */

@@ -1089,6 +1089,32 @@
       "open": "Openen in Authentik",
       "truncated": "Enkel de eerste 500 staan in de lijst.",
       "readOnly": "Alleen lezen; er verandert niets. Laatst aangemeld is het veld Last login van de gebruiker in Authentik. Iemand uitschakelen doe je in Authentik."
+    },
+    "events": {
+      "title": "Authentik: mislukte logins en geweigerde toegang",
+      "period": "Periode",
+      "last24h": "laatste 24 uur",
+      "last7d": "laatste 7 dagen",
+      "notRead": "Authentik niet gelezen: {error}",
+      "truncated": "Veel gebeurtenissen: VaultX telde enkel de laatste 200 per soort. Kies een kortere periode.",
+      "failedByUser": "Mislukte logins per gebruiker",
+      "fromIp": "Vanaf IP",
+      "noFailed": "Geen mislukte logins.",
+      "deniedByApp": "Geweigerde toegang per app",
+      "users": "Gebruikers",
+      "noDenied": "Niemand geweigerd (Authentik logt dit enkel voor policies met Execution logging aan).",
+      "openedByApp": "Geopend per app (ter vergelijking)",
+      "noOpened": "Geen apps geopend via Authentik.",
+      "recent": "Laatste gebeurtenissen",
+      "user": "Gebruiker",
+      "app": "App",
+      "count": "Aantal",
+      "last": "Laatst",
+      "kind": {
+        "login_failed": "mislukte login",
+        "denied": "geweigerd",
+        "suspicious": "verdacht"
+      }
     }
   },
   "system": {

@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "../api/client";
 import { formatDate } from "../format";
+import { labels, useT } from "../i18n";
 import { Card, Empty, ErrorBox, Loading } from "./ui";
 
 interface EventCount {
@@ -32,23 +33,22 @@ interface AuthentikEvents {
   recent: EventRow[];
 }
 
-const KIND: Record<EventRow["kind"], string> = {
-  login_failed: "mislukte login",
-  denied: "geweigerd",
-  suspicious: "verdacht",
-};
+const KIND = labels("access.events.kind", ["login_failed", "denied", "suspicious"]);
 
 function Counts({
   title,
+  subject,
   items,
   others,
   empty,
 }: {
   title: string;
+  subject: string;
   items: EventCount[];
   others: string;
   empty: string;
 }) {
+  const t = useT();
   return (
     <div>
       <h3>{title}</h3>
@@ -59,9 +59,11 @@ function Counts({
           <table>
             <thead>
               <tr>
-                <th><span className="sr-only">Acties</span></th>
-                <th>Aantal</th>
-                <th>Laatst</th>
+                <th>
+                  <span className="sr-only">{subject}</span>
+                </th>
+                <th>{t("access.events.count")}</th>
+                <th>{t("access.events.last")}</th>
                 <th>{others}</th>
               </tr>
             </thead>
@@ -85,6 +87,7 @@ function Counts({
 }
 
 export function AuthentikEventsCard() {
+  const t = useT();
   const [hours, setHours] = useState(24);
   const q = useQuery({
     queryKey: ["authentik-events", hours],
@@ -94,11 +97,15 @@ export function AuthentikEventsCard() {
   const d = q.data;
   return (
     <Card
-      title="Authentik: mislukte logins en geweigerde toegang"
+      title={t("access.events.title")}
       actions={
-        <select value={hours} onChange={(e) => setHours(Number(e.target.value))} aria-label="Periode">
-          <option value={24}>laatste 24 uur</option>
-          <option value={168}>laatste 7 dagen</option>
+        <select
+          value={hours}
+          onChange={(e) => setHours(Number(e.target.value))}
+          aria-label={t("access.events.period")}
+        >
+          <option value={24}>{t("access.events.last24h")}</option>
+          <option value={168}>{t("access.events.last7d")}</option>
         </select>
       }
     >
@@ -107,37 +114,38 @@ export function AuthentikEventsCard() {
       ) : q.error ? (
         <ErrorBox error={q.error} />
       ) : !d ? null : d.error ? (
-        <p className="muted">Authentik niet gelezen: {d.error}</p>
+        <p className="muted">{t("access.events.notRead", { error: d.error })}</p>
       ) : (
         <>
           {d.truncated && (
-            <p className="muted small">
-              Veel gebeurtenissen: VaultX telde enkel de laatste 200 per soort. Kies een kortere periode.
-            </p>
+            <p className="muted small">{t("access.events.truncated")}</p>
           )}
           <div className="grid-2">
             <Counts
-              title="Mislukte logins per gebruiker"
+              title={t("access.events.failedByUser")}
+              subject={t("access.events.user")}
               items={d.failed_by_user}
-              others="Vanaf IP"
-              empty="Geen mislukte logins."
+              others={t("access.events.fromIp")}
+              empty={t("access.events.noFailed")}
             />
             <Counts
-              title="Geweigerde toegang per app"
+              title={t("access.events.deniedByApp")}
+              subject={t("access.events.app")}
               items={d.denied_by_app}
-              others="Gebruikers"
-              empty="Niemand geweigerd (Authentik logt dit enkel voor policies met Execution logging aan)."
+              others={t("access.events.users")}
+              empty={t("access.events.noDenied")}
             />
           </div>
           <Counts
-            title="Geopend per app (ter vergelijking)"
+            title={t("access.events.openedByApp")}
+            subject={t("access.events.app")}
             items={d.opened_by_app}
-            others="Gebruikers"
-            empty="Geen apps geopend via Authentik."
+            others={t("access.events.users")}
+            empty={t("access.events.noOpened")}
           />
           {d.recent.length > 0 && (
             <>
-              <h3>Laatste gebeurtenissen</h3>
+              <h3>{t("access.events.recent")}</h3>
               <div className="table-wrap">
                 <table>
                   <tbody>

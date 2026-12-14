@@ -11,7 +11,7 @@ import type { BrowserExtensionsOut, InvullerPackages, VaultStatus } from "../api
 import { Checksums } from "../components/downloads";
 import { Badge, Card, Empty, ErrorBox, Loading, PageHeader } from "../components/ui";
 import { formatDate } from "../format";
-import { useT } from "../i18n";
+import { t as translate, useT } from "../i18n";
 import { type BrowserInfo, detectBrowser, installState, invullerDevices } from "./browserExtensionsModel";
 
 const SIGNED_XPI = "/api/v1/browser-extensions/firefox.xpi";
@@ -19,11 +19,7 @@ const SIGNED_XPI = "/api/v1/browser-extensions/firefox.xpi";
 async function loadPackages(): Promise<InvullerPackages> {
   const res = await fetch("/extensies/versie.json", { cache: "no-store", credentials: "same-origin" });
   const data = res.ok ? await res.json().catch(() => null) : null;
-  if (!data?.version) {
-    throw new Error(
-      "Geen downloads gevonden (/extensies/versie.json). De webinterface is gebouwd zonder de map extension/.",
-    );
-  }
+  if (!data?.version) throw new Error(translate("extensions.page.noPackages"));
   return data as InvullerPackages;
 }
 
@@ -63,37 +59,40 @@ function Code({ children }: { children: ReactNode }) {
 }
 
 function ChromiumSteps({ pkg, browser }: { pkg: InvullerPackages; browser?: BrowserInfo }) {
-  const page = browser?.family === "chromium" ? browser.extensionsPage : "chrome://extensions";
+  const t = useT();
+  const page = (browser?.family === "chromium" && browser.extensionsPage) || "chrome://extensions";
   return (
     <>
       <p>
         <a className="btn btn-primary" href={`/extensies/${pkg.files.chromium}`} download>
-          Download voor Chrome, Edge en Chromium ({pkg.version})
+          {t("extensions.chromium.download", { version: pkg.version })}
         </a>
       </p>
       <Checksums entries={[{ file: pkg.files.chromium, sha256: pkg.sha256.chromium }]} />
       <ol className="steps small">
         <li>
-          Pak de zip uit naar een vaste plaats, bv. <Code>Documenten/vaultx-invuller</Code>. Laat die map staan: de
-          browser laadt de extensie daaruit.
+          {t("extensions.chromium.unzip.before")} <Code>{t("extensions.chromium.unzip.folder")}</Code>
+          {t("extensions.chromium.unzip.after")}
         </li>
         <li>
-          Open <Code>{page}</Code> (typ het in de adresbalk) en zet <strong>Ontwikkelaarsmodus</strong> aan.
+          {t("extensions.chromium.open.before")} <Code>{page}</Code> {t("extensions.chromium.open.middle")}{" "}
+          <strong>{t("extensions.chromium.open.mode")}</strong>
+          {t("extensions.chromium.open.after")}
         </li>
         <li>
-          Klik <strong>Uitgepakte extensie laden</strong> en kies de map <Code>vaultx-invuller</Code>.
+          {t("extensions.chromium.load.before")} <strong>{t("extensions.chromium.load.button")}</strong>{" "}
+          {t("extensions.chromium.load.middle")} <Code>vaultx-invuller</Code>
+          {t("extensions.chromium.load.after")}
         </li>
-        <li>Maak VaultX Invuller vast in de werkbalk (puzzelstukje, punaise) en meld je aan met je kluis.</li>
+        <li>{t("extensions.chromium.pin")}</li>
       </ol>
-      <p className="small muted">
-        Bijwerken: pak de nieuwe zip uit over dezelfde map en klik op ↻ bij VaultX Invuller in {page}. Je blijft
-        aangemeld. Een nieuwe map gebruiken kan ook, maar dan meld je je opnieuw aan.
-      </p>
+      <p className="small muted">{t("extensions.chromium.update", { page })}</p>
     </>
   );
 }
 
 function FirefoxSteps({ pkg, signed }: { pkg: InvullerPackages; signed: BrowserExtensionsOut["firefox_signed"] }) {
+  const t = useT();
   const signedCurrent = signed && signed.version === pkg.version;
   return (
     <>
@@ -101,66 +100,69 @@ function FirefoxSteps({ pkg, signed }: { pkg: InvullerPackages; signed: BrowserE
         <>
           <p>
             <a className={`btn ${signedCurrent ? "btn-primary" : ""}`} href={SIGNED_XPI}>
-              Installeren in Firefox, LibreWolf of Zen ({signed.version}, ondertekend door Mozilla)
+              {t("extensions.firefox.install", { version: signed.version })}
             </a>
           </p>
           <Checksums entries={[{ file: `vaultx-invuller-${signed.version}-firefox.xpi`, sha256: signed.sha256 }]} />
           <p className="small muted">
-            Eén klik: Firefox vraagt eerst of deze site extensies mag installeren (Toestaan) en toont dan wat de
-            extensie mag. Bijwerken gaat op dezelfde manier.
-            {!signedCurrent &&
-              ` De ondertekende versie is ${signed.version}; de nieuwste is ${pkg.version} (nog niet ondertekend).`}
+            {t("extensions.firefox.oneClick")}
+            {!signedCurrent && ` ${t("extensions.firefox.older", { signed: signed.version, latest: pkg.version })}`}
           </p>
         </>
       ) : (
-        <p className="small muted">
-          Er is nog geen door Mozilla ondertekende versie in VaultX. Gewone Firefox en Zen installeren enkel
-          ondertekende extensies blijvend; een beheerder kan ze hieronder opladen.
-        </p>
+        <p className="small muted">{t("extensions.firefox.noSigned")}</p>
       )}
       {!signedCurrent && (
         <>
           <p>
             <a className={`btn ${signed ? "" : "btn-primary"}`} href={`/extensies/${pkg.files.firefox}`} download>
-              Download voor Firefox ({pkg.version}, niet ondertekend)
+              {t("extensions.firefox.download", { version: pkg.version })}
             </a>
           </p>
           <Checksums entries={[{ file: pkg.files.firefox, sha256: pkg.sha256.firefox }]} />
           <ul className="steps small">
             <li>
-              <strong>Even testen</strong> (elke Firefox, ook Zen): open{" "}
-              <Code>about:debugging#/runtime/this-firefox</Code>, klik <strong>Tijdelijke add-on laden</strong> en kies
-              het .xpi-bestand. Weg na een herstart.
+              <strong>{t("extensions.firefox.test.title")}</strong> {t("extensions.firefox.test.before")}{" "}
+              <Code>about:debugging#/runtime/this-firefox</Code>
+              {t("extensions.firefox.test.middle")} <strong>{t("extensions.firefox.test.button")}</strong>{" "}
+              {t("extensions.firefox.test.after")}
             </li>
             <li>
-              <strong>Blijvend in LibreWolf, Firefox Developer Edition, Nightly of ESR</strong>: zet in{" "}
-              <Code>about:config</Code> <Code>xpinstall.signatures.required</Code> op <Code>false</Code>, open dan{" "}
-              <Code>about:addons</Code>, tandwiel, <strong>Add-on installeren via bestand</strong>.
+              <strong>{t("extensions.firefox.keep.title")}</strong>
+              {t("extensions.firefox.keep.before")} <Code>about:config</Code>
+              {t("extensions.firefox.keep.set")} <Code>xpinstall.signatures.required</Code>{" "}
+              {t("extensions.firefox.keep.to")} <Code>false</Code>
+              {t("extensions.firefox.keep.open")} <Code>about:addons</Code>
+              {t("extensions.firefox.keep.gear")} <strong>{t("extensions.firefox.keep.button")}</strong>
+              {t("extensions.firefox.keep.after")}
             </li>
             <li>
-              <strong>Blijvend in gewone Firefox en Zen</strong>: enkel met de ondertekende versie (hierboven, zodra een
-              beheerder ze opliet).
+              <strong>{t("extensions.firefox.regular.title")}</strong>
+              {t("extensions.firefox.regular.text")}
             </li>
           </ul>
         </>
       )}
-      <p className="small muted">Firefox {pkg.firefox_min_version.replace(/\.0$/, "")} of nieuwer.</p>
+      <p className="small muted">
+        {t("extensions.firefox.min", { version: pkg.firefox_min_version.replace(/\.0$/, "") })}
+      </p>
     </>
   );
 }
 
 function StateBadge({ state, available }: { state: ReturnType<typeof installState>; available?: string }) {
+  const t = useT();
   switch (state) {
     case "onbekend":
-      return <Badge>bezig met zoeken…</Badge>;
+      return <Badge>{t("extensions.state.searching")}</Badge>;
     case "niet-gevonden":
-      return <Badge tone="info">niet gevonden</Badge>;
+      return <Badge tone="info">{t("extensions.state.notFound")}</Badge>;
     case "update":
-      return <Badge tone="warn">update naar {available}</Badge>;
+      return <Badge tone="warn">{t("extensions.state.update", { version: available ?? "" })}</Badge>;
     case "nieuwer":
-      return <Badge tone="info">nieuwer dan VaultX aanbiedt</Badge>;
+      return <Badge tone="info">{t("extensions.state.newer")}</Badge>;
     default:
-      return <Badge tone="good">actueel</Badge>;
+      return <Badge tone="good">{t("extensions.state.current")}</Badge>;
   }
 }
 
@@ -191,12 +193,12 @@ function SignedXpiCard({ data }: { data: BrowserExtensionsOut }) {
   };
   const s = data.firefox_signed;
   return (
-    <Card title="Ondertekende Firefox-versie (beheerder)">
+    <Card title={t("extensions.admin.title")}>
       {s ? (
         <dl className="kv">
-          <dt>Versie</dt>
+          <dt>{t("extensions.admin.version")}</dt>
           <dd>{s.version}</dd>
-          <dt>Opgeladen</dt>
+          <dt>{t("extensions.admin.uploaded")}</dt>
           <dd>{s.uploaded_at ? formatDate(s.uploaded_at) : "?"}</dd>
           <dt>SHA-256</dt>
           <dd>
@@ -214,21 +216,20 @@ function SignedXpiCard({ data }: { data: BrowserExtensionsOut }) {
           </dd>
         </dl>
       ) : (
-        <Empty>Nog geen ondertekende versie.</Empty>
+        <Empty>{t("extensions.admin.none")}</Empty>
       )}
       <p className="small">
         {t("extensions.signed.channel")} <Code>{data.updates_url}</Code>
       </p>
       <p className="small muted">
-        Mozilla ondertekent gratis en zonder dat de extensie openbaar wordt ("unlisted"). Maak een API-sleutel op
-        addons.mozilla.org (Tools, Manage API Keys) en draai in een map met de uitgepakte Firefox-XPI{" "}
-        <Code>npx web-ext sign --channel=unlisted --api-key=… --api-secret=…</Code>, of start de GitHub-workflow{" "}
-        <em>Invuller ondertekenen voor Firefox</em> (met de sleutel als repository-secrets). Laad het ondertekende .xpi
-        hier op; VaultX controleert dat het VaultX Invuller is ({data.firefox_id}) en dat Mozilla tekende.
+        {t("extensions.admin.howTo.before")}{" "}
+        <Code>npx web-ext sign --channel=unlisted --api-key=… --api-secret=…</Code>{" "}
+        {t("extensions.admin.howTo.middle")} <em>Invuller ondertekenen voor Firefox</em>{" "}
+        {t("extensions.admin.howTo.after", { id: data.firefox_id })}
       </p>
       <div className="row wrap">
         <label className="btn">
-          {upload.isPending ? "Bezig…" : "Ondertekend .xpi opladen"}
+          {upload.isPending ? t("common.busy") : t("extensions.admin.upload")}
           <input
             type="file"
             accept=".xpi,application/x-xpinstall"
@@ -239,7 +240,7 @@ function SignedXpiCard({ data }: { data: BrowserExtensionsOut }) {
         </label>
         {s && (
           <button className="btn btn-ghost" disabled={remove.isPending} onClick={() => remove.mutate()}>
-            Weghalen
+            {t("extensions.admin.remove")}
           </button>
         )}
       </div>
@@ -269,6 +270,7 @@ function StoreCard({ pkg }: { pkg: InvullerPackages }) {
 }
 
 export function BrowserExtensionsPage() {
+  const t = useT();
   const { data: me } = useMe();
   const pkg = useQuery({ queryKey: ["extensies-versie"], queryFn: loadPackages, retry: false });
   const signed = useQuery({
@@ -285,47 +287,39 @@ export function BrowserExtensionsPage() {
   const other: BrowserInfo["family"] = browser.family === "firefox" ? "chromium" : "firefox";
   return (
     <>
-      <PageHeader
-        title="Browserextensies"
-        subtitle="VaultX Invuller vult je logins in, ontgrendelt met Authentik en synct je bladwijzers en instellingen (VaultX-profiel). Eén extensie voor Chrome, Edge en Firefox."
-      />
+      <PageHeader title={t("extensions.page.title")} subtitle={t("extensions.page.subtitle")} />
       <ErrorBox error={pkg.error} />
       <ErrorBox error={signed.error} />
       <div className="grid-2">
-        <Card title="Deze browser">
+        <Card title={t("extensions.this.title")}>
           <dl className="kv">
-            <dt>Browser</dt>
+            <dt>{t("extensions.this.browser")}</dt>
             <dd>{browser.name}</dd>
-            <dt>Geïnstalleerd</dt>
+            <dt>{t("extensions.this.installed")}</dt>
             <dd>
               {installed.version ?? "—"} <StateBadge state={state} available={available} />
             </dd>
-            <dt>Beschikbaar</dt>
+            <dt>{t("extensions.this.available")}</dt>
             <dd>{available ?? "—"}</dd>
             {installed.version && (
               <>
-                <dt>VaultX-profiel</dt>
-                <dd>
-                  {installed.profileOn ? "aan in deze browser" : "uit (aanzetten in het venster van de extensie)"}
-                </dd>
+                <dt>{t("extensions.this.profile")}</dt>
+                <dd>{installed.profileOn ? t("extensions.this.profileOn") : t("extensions.this.profileOff")}</dd>
               </>
             )}
           </dl>
           {state === "niet-gevonden" && (
-            <p className="small muted">
-              Niet gevonden: de extensie staat niet in deze browser, is ouder dan 0.5.0, of is ingesteld op een ander
-              VaultX-adres dan {window.location.origin}.
-            </p>
+            <p className="small muted">{t("extensions.this.notFound", { origin: window.location.origin })}</p>
           )}
           {pkg.data && browser.family === "chromium" && <ChromiumSteps pkg={pkg.data} browser={browser} />}
           {pkg.data && browser.family === "firefox" && signed.data && (
             <FirefoxSteps pkg={pkg.data} signed={signed.data.firefox_signed} />
           )}
           {browser.family === "anders" && (
-            <p className="small">VaultX Invuller werkt in Chrome, Edge, Chromium, Brave, Firefox, LibreWolf en Zen.</p>
+            <p className="small">{t("extensions.this.worksIn")}</p>
           )}
         </Card>
-        <Card title={browser.family === "anders" ? "Downloads" : "Andere browsers"}>
+        <Card title={browser.family === "anders" ? t("extensions.other.downloads") : t("extensions.other.title")}>
           {pkg.data && (other === "firefox" || browser.family === "anders") && signed.data && (
             <>
               <h3 className="small">Firefox, LibreWolf, Zen</h3>
@@ -340,19 +334,17 @@ export function BrowserExtensionsPage() {
           )}
         </Card>
       </div>
-      <Card title={`Je browsers met VaultX Invuller (${devices.length})`}>
+      <Card title={t("extensions.devices.title", { count: devices.length })}>
         {devices.length === 0 ? (
-          <Empty>
-            Nog geen browser aangemeld met VaultX Invuller 0.5.0 of nieuwer (oudere versies melden hun versie niet).
-          </Empty>
+          <Empty>{t("extensions.devices.none")}</Empty>
         ) : (
           <table>
             <thead>
               <tr>
-                <th>Apparaat</th>
-                <th>Soort</th>
-                <th>Versie</th>
-                <th>Laatst gezien</th>
+                <th>{t("extensions.devices.device")}</th>
+                <th>{t("extensions.devices.kind")}</th>
+                <th>{t("extensions.devices.version")}</th>
+                <th>{t("extensions.devices.lastSeen")}</th>
               </tr>
             </thead>
             <tbody>
@@ -361,7 +353,8 @@ export function BrowserExtensionsPage() {
                   <td>{d.name}</td>
                   <td>{d.browser}</td>
                   <td>
-                    {d.version ?? "?"} {d.update && <Badge tone="warn">update naar {available}</Badge>}
+                    {d.version ?? "?"}{" "}
+                    {d.update && <Badge tone="warn">{t("extensions.state.update", { version: available ?? "" })}</Badge>}
                   </td>
                   <td>{formatDate(d.lastSeen)}</td>
                 </tr>
@@ -369,18 +362,12 @@ export function BrowserExtensionsPage() {
             </tbody>
           </table>
         )}
-        <p className="small muted">
-          De extensie meldt zelf ook in haar venster wanneer VaultX een nieuwere versie aanbiedt. Intrekken kan op Mijn
-          kluis, bij de apparaten.
-        </p>
+        <p className="small muted">{t("extensions.devices.note")}</p>
       </Card>
       {me?.is_admin && signed.data && <SignedXpiCard data={signed.data} />}
       {me?.is_admin && pkg.data && <StoreCard pkg={pkg.data} />}
-      <Card title="Automatisch installeren (beheerders)">
-        <p className="small">
-          Voor browsers die je zelf uitrolt, zoals straks de media-plugin Browser. Firefox (policies.json), met de
-          ondertekende versie:
-        </p>
+      <Card title={t("extensions.policy.title")}>
+        <p className="small">{t("extensions.policy.firefox")}</p>
         <pre className="wide-pre">
           {JSON.stringify(
             {
@@ -406,9 +393,8 @@ export function BrowserExtensionsPage() {
           )}
         </pre>
         <p className="small">
-          Chromium in een container: pak de zip uit en start <Code>chromium --load-extension=/opt/vaultx-invuller</Code>
-          ; instellingen gaan via de policy <Code>3rdparty</Code> (zie docs/vaultx-profiel.md). Aanmelden doet een mens,
-          één keer: er staat nergens een master password in een policy.
+          {t("extensions.policy.chromium.before")} <Code>chromium --load-extension=/opt/vaultx-invuller</Code>
+          {t("extensions.policy.chromium.middle")} <Code>3rdparty</Code> {t("extensions.policy.chromium.after")}
         </p>
       </Card>
     </>

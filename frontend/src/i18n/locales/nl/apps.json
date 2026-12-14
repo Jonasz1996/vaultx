@@ -1,0 +1,65 @@
+{
+  "myApps": {
+    "title": "Mijn apps",
+    "subtitle": "De apps waar Authentik je binnenlaat, en apps met een eigen login. Eén klik om te openen.",
+    "authentikError": "Authentik niet gelezen ({error}): VaultX toont alles wat kan.",
+    "notLinked": "Je VaultX-account hangt niet aan een Authentik-gebruiker (je logde niet in via Authentik). Je ziet enkel apps die iedereen mag openen en apps met een eigen login.",
+    "empty": "Geen apps gevonden. Vraag een beheerder om je aan een organisatie of team toe te voegen.",
+    "passwordInVault": "Wachtwoord in je kluis",
+    "login": {
+      "authentik": {
+        "label": "via Authentik",
+        "hint": "Je komt binnen via Authentik."
+      },
+      "ldap": {
+        "label": "Authentik-wachtwoord",
+        "hint": "Log in met je Authentik-gebruikersnaam en -wachtwoord (LDAP)."
+      },
+      "own": {
+        "label": "eigen login",
+        "hint": "De app heeft een eigen login: je wachtwoord staat misschien in je kluis."
+      },
+      "unknown": {
+        "label": "misschien",
+        "hint": "Authentik beslist; VaultX kan niet zeker zeggen of je binnenkomt."
+      }
+    }
+  },
+  "requests": {
+    "otherApps": "Andere apps",
+    "otherIntro": "Authentik laat je hier (nog) niet binnen. Vraag toegang; een beheerder beslist.",
+    "requested": "aangevraagd",
+    "reasonPlaceholder": "Waarom? (optioneel)",
+    "send": "Versturen",
+    "request": "Toegang aanvragen",
+    "mine": "Mijn aanvragen",
+    "until": "tot {date}",
+    "status": {
+      "pending": "wacht op beslissing",
+      "approved": "goedgekeurd",
+      "ending": "wordt afgesloten",
+      "denied": "geweigerd",
+      "expired": "afgelopen",
+      "revoked": "ingetrokken"
+    },
+    "wantsIn": "wil in",
+    "group": "Groep",
+    "noGroup": "geen groep aan de app gebonden",
+    "inGroup": "in groep {group}",
+    "duration": "Hoe lang",
+    "noEnd": "zonder einddatum",
+    "days": {
+      "one": "{count} dag",
+      "other": "{count} dagen"
+    },
+    "approve": "Goedkeuren",
+    "deny": "Weigeren",
+    "title": "Toegangsaanvragen ({count})",
+    "authentikError": "Authentik niet gelezen: {error}",
+    "nonePending": "Geen aanvragen die wachten.",
+    "viaRequest": "Toegang via een aanvraag",
+    "grantedUntil": "{user} in {group} voor {app}, tot {date}",
+    "grantedNoEnd": "{user} in {group} voor {app}, zonder einddatum",
+    "revoke": "Intrekken"
+  }
+}

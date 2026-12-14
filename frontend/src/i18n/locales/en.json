@@ -1089,6 +1089,32 @@
       "open": "Open in Authentik",
       "truncated": "Only the first 500 are listed.",
       "readOnly": "Read-only; nothing changes. Last sign-in is the user's Last login field in Authentik. Deactivating someone is done in Authentik."
+    },
+    "events": {
+      "title": "Authentik: failed sign-ins and denied access",
+      "period": "Period",
+      "last24h": "last 24 hours",
+      "last7d": "last 7 days",
+      "notRead": "Couldn't read Authentik: {error}",
+      "truncated": "Many events: VaultX only counted the last 200 of each kind. Choose a shorter period.",
+      "failedByUser": "Failed sign-ins per user",
+      "fromIp": "From IP",
+      "noFailed": "No failed sign-ins.",
+      "deniedByApp": "Denied access per app",
+      "users": "Users",
+      "noDenied": "Nobody denied (Authentik only logs this for policies with Execution logging on).",
+      "openedByApp": "Opened per app (for comparison)",
+      "noOpened": "No apps opened through Authentik.",
+      "recent": "Latest events",
+      "user": "User",
+      "app": "App",
+      "count": "Count",
+      "last": "Last",
+      "kind": {
+        "login_failed": "failed sign-in",
+        "denied": "denied",
+        "suspicious": "suspicious"
+      }
     }
   },
   "system": {
