@@ -1938,25 +1938,41 @@ def main() -> None:
             assert not sites.posted("multi")
             assert p.locator("input[name=password]").input_value() == ""
 
-            step("Clickjacking: een klik op het doorzichtige of bedekte keuzemenu vult niets in")
-            # CERT VU#516608 (backlog 180): de pagina maakt het menu onzichtbaar, of legt er een
-            # lokaas over dat de klik doorlaat, en de gebruiker klikt op het eerste item zonder het te zien.
+            step("Clickjacking: de pagina kan het menu niet verbergen, en een klik door haar lokaas erboven vult niets in")
+            # CERT VU#516608 (backlog 180; Invuller ronde 2, punt 6): de pagina maakt het menu
+            # onzichtbaar, of legt er een lokaas over dat de klik doorlaat, en de gebruiker klikt op het
+            # eerste item zonder het te zien.
             box = menu.bounding_box()
             assert box and box["height"] > 60, box
             first = (box["x"] + 60, box["y"] + 55)
-            hide = p.add_style_tag(content="vaultx-invuller{opacity:0 !important}")
+            # Sinds 0.9.14 in de top layer, met een !important-stijl vanuit de gesloten shadow root: de
+            # stijl van de pagina (ook met !important) maakt het niet doorzichtig of klein, en een gewoon
+            # element met de hoogste z-index ligt eronder.
+            hide = p.add_style_tag(
+                content="vaultx-invuller{opacity:0 !important;transform:scale(0) !important;visibility:hidden !important}"
+            )
             p.wait_for_timeout(300)
-            p.mouse.click(*first)
-            p.wait_for_timeout(800)
+            looks = p.evaluate(
+                """() => {
+                  const el = document.querySelector('vaultx-invuller');
+                  const st = getComputedStyle(el);
+                  return [el.matches(':popover-open'), st.opacity, st.transform, st.visibility];
+                }"""
+            )
+            assert looks == [True, "1", "none", "visible"], looks
             hide.evaluate("s => s.remove()")
+            # Wat de pagina zelf in de top layer zet (hier een popover), ligt er wel boven: Chromium ziet
+            # dat (IntersectionObserver v2), Firefox telt elke popover van de pagina als bedekking.
             p.evaluate(
                 """() => {
                   const d = document.createElement('div');
                   d.id = 'lokaas';
+                  d.popover = 'manual';
                   d.textContent = 'Klik hier om de cookies te aanvaarden';
-                  d.style.cssText = 'position:fixed;inset:0;z-index:2147483647;pointer-events:none;'
-                    + 'background:#fff;font:20px sans-serif;padding:40px';
-                  document.documentElement.append(d);
+                  d.style.cssText = 'position:fixed;inset:0;width:auto;height:auto;margin:0;border:0;'
+                    + 'pointer-events:none;background:#fff;font:20px sans-serif;padding:40px';
+                  document.body.append(d);
+                  d.showPopover();
                 }"""
             )
             p.wait_for_timeout(600)
