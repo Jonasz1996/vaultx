@@ -28,7 +28,8 @@ Ronde 27 staat stil tot deze punten opgelost zijn (281 klaar maar niet gemerged)
 289. [x] **Mijn apps herkent het gekoppelde Authentik-account niet** (bug 4): wie via een gekoppeld Authentik-account
      aanmeldt, ziet enkel de apps voor iedereen. Ook toegangsaanvragen en teamgroepen. (#431)
 290. [ ] **Engels: de pagina-inhoud blijft Nederlands** (bug 3): het menu is vertaald, de pagina's (bv. *SSO-overzicht*,
-     *Gebruikers*, *Kluizen*) nog niet.
+     *Gebruikers*, *Kluizen*) nog niet. Deel 1 (#432): de hele SSO-pagina (tabs, dialogen, badges, controles met een code
+     van de server). De rest volgt per groep pagina's, daarna de foutmeldingen van de server, de auditlog en ntfy.
 
 ## Ronde 27 (13/12, zelf opgesteld na ronde 26: beveiliging, kluis, Authentik, cluster, Links, snelheid, vertalen)
 

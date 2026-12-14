@@ -8,7 +8,8 @@
     "loading": "Laden…",
     "close": "Sluiten",
     "managedByGroup": "Beheerd via een Authentik-groep",
-    "manual": "Manueel"
+    "manual": "Manueel",
+    "save": "Opslaan"
   },
   "shell": {
     "mainMenu": "Hoofdmenu",
@@ -886,6 +887,20 @@
     "leakcheck": {
       "title": "Lekcheck niet bereikbaar.",
       "unreachable": "VaultX kan Have I Been Pwned (api.pwnedpasswords.com) nu niet bereiken{reason}. Je kluis is in orde. Laat de nodes dat adres bereiken, of zet de lekcheck uit bij Instellingen > Integraties; VaultX probeert het vanzelf opnieuw."
+    },
+    "problems": {
+      "gelekt": {
+        "label": "gelekt",
+        "title": "Dit wachtwoord staat in een gekend datalek (Have I Been Pwned)"
+      },
+      "zwak": {
+        "label": "zwak",
+        "title": "Kort of voorspelbaar wachtwoord"
+      },
+      "hergebruikt": {
+        "label": "hergebruikt",
+        "title": "Hetzelfde wachtwoord als bij een ander item"
+      }
     }
   },
   "access": {
@@ -1000,6 +1015,173 @@
       "timeout": "geen antwoord binnen {seconds} s",
       "missing": "geen uitkomst ontvangen",
       "network": "netwerkfout"
+    },
+    "title": "SSO",
+    "subtitle": "Alle apps met de echte stand uit Authentik: methode, groepen en of het werkt, plus het account dat VaultX Invuller invult en de noodlogin. Authentik doet de SSO; lokale login blijft altijd werken.",
+    "iconsButton": "Pictogrammen uit VaultX…",
+    "notLive": "Authentik is niet gekoppeld (Instellingen > Integraties) of de plugin Authentik staat uit: je ziet enkel wat VaultX zelf weet, niet de echte stand.",
+    "readError": "Authentik lezen lukte niet: {error}",
+    "partial": "Niet alles uit Authentik was te lezen (rechten van het token van VaultX):",
+    "counts": "Gelezen uit Authentik: {apps} applicaties, {providers} providers.",
+    "unregistered": "In Authentik gevonden maar nog niet als toestel geregistreerd: {list}.",
+    "pluginOnHost": "{plugin} op {host}",
+    "registerLink": "Registreren op SSO-plugins",
+    "stats": {
+      "sso": "via Authentik",
+      "local": "lokale login",
+      "autofill": "met autofill-account",
+      "noAutofill": "zonder SSO en zonder autofill",
+      "noAutofillHint": "Kies een kluisitem zodat de Invuller er invult",
+      "noBreakglass": "SSO zonder noodlogin"
+    },
+    "openVault": {
+      "before": "VaultX bewaart enkel het id van een kluisitem.",
+      "link": "Open de webkluis",
+      "after": "om de namen te zien en accounts te kiezen."
+    },
+    "showStale": "Verouderde apps tonen (niet meer in NPM)",
+    "empty": "Nog geen apps in de catalogus.",
+    "columns": {
+      "app": "App",
+      "method": "SSO-methode",
+      "authentik": "Authentik-app",
+      "works": "Werkt",
+      "autofill": "Autofill-account",
+      "breakglass": "Noodlogin",
+      "plugin": "SSO-plugin",
+      "actions": "Acties"
+    },
+    "stale": "verouderd",
+    "also": "ook: {list}",
+    "onlyAuthentik": "enkel in Authentik",
+    "setup": "Instellen",
+    "setupLabel": "{name} instellen",
+    "pluginStatus": {
+      "nieuw": "nieuw",
+      "geinstalleerd": "geinstalleerd",
+      "verouderd": "verouderd",
+      "fout": "fout",
+      "verwijderd": "verwijderd"
+    },
+    "status": {
+      "ok": "werkt",
+      "let_op": "let op",
+      "fout": "werkt niet"
+    },
+    "method": {
+      "target": "doel: {target}",
+      "targetTitle": "Forward-auth beschermt de proxy host, niet de login van de app zelf",
+      "doubleLogin": "dubbele login"
+    },
+    "methods": {
+      "local": "lokaal",
+      "keep_local": "lokaal laten",
+      "none": "geen provider",
+      "oidc": "OIDC",
+      "saml": "SAML",
+      "ldap": "LDAP",
+      "forward_auth": "forward-auth"
+    },
+    "app": {
+      "groups": "groep: {groups}",
+      "groupsUnknown": "groep: onbekend",
+      "byVaultx": "aangemaakt door VaultX"
+    },
+    "checks": {
+      "title": "Werkt de SSO? {name}",
+      "footer": "VaultX leest enkel: Authentik (discovery, metadata, outposts, groepen) en het adres van de app. Er verandert niets.",
+      "invalidUrl": "ongeldig adres",
+      "no_provider": "Geen provider gekoppeld aan deze Authentik-app",
+      "oidc_ok": "OIDC-discovery van Authentik antwoordt",
+      "oidc_down": "OIDC-discovery antwoordt niet ({why})",
+      "no_redirect": "Geen redirect URI ingesteld",
+      "saml_ok": "SAML-metadata van Authentik antwoordt",
+      "saml_down": "SAML-metadata antwoordt niet ({why})",
+      "outpost_ok": "Provider zit in een outpost",
+      "no_outpost": "Provider zit in geen enkele outpost: de app is niet bereikbaar via Authentik",
+      "no_group": "Geen groep gekoppeld: iedereen met een Authentik-account mag erin",
+      "app_ok": "App bereikbaar ({host}, HTTP {status})",
+      "app_down": "App niet bereikbaar vanaf VaultX ({why})",
+      "timeout": "Controle afgebroken na {seconds} s: Authentik of de app antwoordt te traag",
+      "failed": "Controle mislukt ({why})",
+      "not_found": "Niet (meer) gevonden in Authentik; vernieuw de pagina"
+    },
+    "edit": {
+      "inAuthentik": "In Authentik:",
+      "launch": "Adres van de app (launch URL)",
+      "redirects": "Redirect URI's (één per regel)",
+      "external": "External host",
+      "groups": "Groepen met toegang (komma's)",
+      "icon": "Pictogram van VaultX zetten (de app heeft er nog geen in Authentik)",
+      "clientId": "Client-id",
+      "noSecret": "Het client secret toont VaultX nooit.",
+      "preview": "Voorbeeld",
+      "nothing": "Niets te veranderen.",
+      "willChange": "Dit past VaultX aan in Authentik (de app zelf en haar lokale login blijven zoals ze zijn):",
+      "apply": "Toepassen in Authentik",
+      "applied": "Aangepast in Authentik."
+    },
+    "icons": {
+      "title": "Pictogrammen uit VaultX",
+      "intro": "Apps in Authentik zonder pictogram krijgen het pictogram dat VaultX van de app kent (hetzelfde als naast je kluisitems). Authentik toont het vanaf het adres van VaultX. Een pictogram dat al in Authentik staat, blijft staan.",
+      "done": {
+        "one": "{count} app kreeg een pictogram in Authentik.",
+        "other": "{count} apps kregen een pictogram in Authentik."
+      },
+      "failed": "Niet gelukt:",
+      "allHave": "Elke app in Authentik heeft al een pictogram.",
+      "noneKnown": "VaultX kent geen pictogram voor de apps zonder pictogram (of VaultX heeft geen https-adres).",
+      "apply": "Zetten in Authentik ({count})"
+    },
+    "inVaultx": "In VaultX",
+    "catalog": {
+      "intro": "Deze app staat enkel in Authentik. Zet ze in de catalogus om een autofill-account, noodlogin en migratie te kunnen instellen.",
+      "organization": "Organisatie",
+      "noOrg": "Maak eerst een organisatie aan.",
+      "add": "In de catalogus zetten"
+    },
+    "autofill": {
+      "notSet": "niet ingesteld",
+      "set": "ingesteld"
+    },
+    "itemGone": "kluisitem weg",
+    "breakglass": {
+      "missing": "ontbreekt",
+      "testedOn": "Getest op {date}",
+      "tested": "getest",
+      "untested": "niet getest"
+    },
+    "select": {
+      "none": "— geen —",
+      "matching": "Past op het adres van de app",
+      "other": "Andere items"
+    },
+    "settings": {
+      "slug": "Authentik-app (slug)",
+      "slugPlaceholder": "bv. proxmoxve",
+      "slugHelp": "De slug van de applicatie in Authentik. Leeg = die van VaultX zelf ({slug}).",
+      "none": "geen",
+      "locked": {
+        "before": "Je kluis is vergrendeld in dit tabblad.",
+        "link": "Ontgrendel ze op Mijn kluis",
+        "after": "om het autofill-account of de noodlogin te kiezen."
+      },
+      "autofill": "Autofill-account (VaultX Invuller vult dit item in op deze app)",
+      "autofillHelp": "Vooral voor apps zonder SSO, zoals NPM. Aan de app verandert niets; de Invuller vult het item in, ook als het adres van het item niet exact past. Deze keuze wint van een keuze in de extensie.",
+      "breakglass": "Noodlogin: bestaand kluisitem met het lokale account",
+      "breakglassNew": {
+        "before": "Of maak een nieuw break-glass account op",
+        "link": "SSO-migratie",
+        "after": ". Bevestig daar daarna dat je ermee binnenkomt."
+      },
+      "breakglassSet": "Noodlogin:",
+      "changeOn": "wijzigen op",
+      "notes": "Notitie"
+    },
+    "tabs": {
+      "overview": "Overzicht",
+      "migration": "Migratie",
+      "plugins": "SSO-plugins"
     }
   }
 }

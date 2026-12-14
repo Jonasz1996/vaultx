@@ -210,6 +210,22 @@ def main() -> None:
             expect(opnsense.locator(".badge", has_text="gelekt")).to_have_count(0)
             shot(page, "04-overzicht-gelekt")
 
+            step("SSO > Overzicht in het Engels: ook de inhoud van de pagina, niet enkel het menu (webcheck 13/12)")
+            r = page.request.put(f"{ui}/api/v1/me/locale", data={"locale": "en"}, headers=CSRF)
+            assert r.ok, r.text()
+            page.goto(f"{ui}/sso")
+            expect(page.get_by_role("columnheader", name="SSO method")).to_be_visible(timeout=30_000)
+            expect(page.get_by_role("columnheader", name="Emergency login")).to_be_visible()
+            proxmox = page.locator("tbody tr", has_text="Proxmox")
+            expect(proxmox.locator(".badge", has_text="leaked")).to_be_visible()
+            expect(proxmox.get_by_role("button", name="Set up Proxmox")).to_be_visible()
+            expect(page.get_by_role("link", name="Overview", exact=True)).to_be_visible()
+            for dutch in ("Overzicht", "SSO-methode", "Noodlogin", "Instellen", "gelekt", "lokale login"):
+                expect(page.locator("main")).not_to_contain_text(dutch)
+            shot(page, "05-overzicht-engels")
+            r = page.request.put(f"{ui}/api/v1/me/locale", data={"locale": None}, headers=CSRF)
+            assert r.ok, r.text()
+
             assert not errors, errors
             browser.close()
         print("OK: SSO-migratie in de browser")

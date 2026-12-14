@@ -10,11 +10,8 @@ import { Badge, ErrorBox } from "../components/ui";
 import { useT } from "../i18n";
 import { LEAKS_KEY, leakcheckDown, type LeakState } from "./health";
 
-const TITLE: Record<string, string> = {
-  gelekt: "Dit wachtwoord staat in een gekend datalek (Have I Been Pwned)",
-  zwak: "Kort of voorspelbaar wachtwoord",
-  hergebruikt: "Hetzelfde wachtwoord als bij een ander item",
-};
+/** De problemen die `problemsOf` geeft (Nederlandse codes), met een vertaling in vault.problems.<code>. */
+const KNOWN = new Set(["gelekt", "zwak", "hergebruikt"]);
 
 /** Wat de server van de laatste controle op gelekte wachtwoorden onthield. */
 export function useSavedLeaks(enabled: boolean) {
@@ -27,13 +24,17 @@ export function useSavedLeaks(enabled: boolean) {
 }
 
 export function ProblemBadges({ problems }: { problems: string[] }) {
+  const t = useT();
   return (
     <>
       {problems.map((p) => (
         <Fragment key={p}>
           {" "}
-          <Badge tone={p === "gelekt" ? "bad" : "warn"} title={TITLE[p]}>
-            {p}
+          <Badge
+            tone={p === "gelekt" ? "bad" : "warn"}
+            title={KNOWN.has(p) ? t(`vault.problems.${p}.title`) : undefined}
+          >
+            {KNOWN.has(p) ? t(`vault.problems.${p}.label`) : p}
           </Badge>
         </Fragment>
       ))}
