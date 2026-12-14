@@ -12,6 +12,7 @@ from starlette.applications import Starlette
 from starlette.responses import JSONResponse, PlainTextResponse
 from starlette.routing import Route
 
+from app.core import headers
 from app.core.headers import PERMISSIONS_POLICY, SecurityHeadersMiddleware
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -73,14 +74,15 @@ def test_permissions_policy_is_the_same_everywhere():
     assert not kept & set(features)
 
 
-def test_node_nginx_hsts_and_https_redirect_only_where_safe():
-    """HSTS enkel over https op de node zelf (via NPM zet NPM ze), de doorsturing enkel met TLS
-    (de snippet van tls-cert.sh), zonder proxy ervoor, voor GET/HEAD en nooit voor de API. Het gedrag
-    zelf test CI met een echte nginx (.github/scripts/check-node-nginx.sh)."""
+def test_node_nginx_no_own_hsts_and_https_redirect_only_where_safe():
+    """Geen HSTS van VaultX zelf (pentest 14/12): de proxy ervoor zet ze (NPM of ClusterForge centraal),
+    anders krijgt de browser er twee. De doorsturing enkel met TLS (de snippet van tls-cert.sh), zonder
+    proxy ervoor, voor GET/HEAD en nooit voor de API. Het gedrag zelf test CI met een echte nginx
+    (.github/scripts/check-node-nginx.sh)."""
     text = DEBIAN.read_text()
-    assert 'map $scheme $vaultx_hsts {\n    https   "max-age=31536000";\n    default "";\n}' in text
-    # In elke location met een eigen add_header (die erft de server-header niet) en op serverniveau.
-    assert text.count("add_header Strict-Transport-Security $vaultx_hsts always;") == 3
+    assert "add_header Strict-Transport-Security" not in text
+    assert "vaultx_hsts" not in text
+    assert "Strict-Transport-Security" not in Path(headers.__file__).read_text()
     default_tls = 'set $vaultx_tls "";'
     assert default_tls in text and text.index(default_tls) < text.index("include /etc/vaultx/tls/")
     assert "return 301 https://$host$request_uri;" in text

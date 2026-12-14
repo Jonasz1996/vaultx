@@ -263,19 +263,23 @@ Bitwarden-apps synchroniseren daarna gewoon (items die je na de dump maakte, zij
 5. **Start de nodes één voor één** en kijk na met `vx doctor` en `/health/ready`. Een dump van een
    oudere versie migreert vanzelf verder bij de start.
 
-## Rechtstreeks op de VIP: https, HSTS en headers (security-bundel 13/12)
+## Rechtstreeks op de VIP: https en headers (security-bundel 13/12)
 
 NPM praat met de VIP over `http://<VIP>:80` en zet zelf TLS, HSTS en de headers voor de
 publieke naam. Wie de VIP **rechtstreeks** opent (het LAN-IP, bv. voor noodtoegang op
-`https://<VIP>/login?lokaal=1`), krijgt die van de nginx-template van ClusterForge. Sinds de
-security-bundel van 13/12 hoort daar hetzelfde in als in `deploy/debian/nginx-vaultx.conf`:
+`https://<VIP>/login?lokaal=1`), krijgt die van de nginx-template van ClusterForge.
+
+**Algemeen = ClusterForge** (regel van 14/12): HSTS, de TLS-instellingen (protocollen,
+cipher-volgorde, OCSP/CRL, certificaat), poorten en firewall zet ClusterForge centraal voor alle
+apps. VaultX stuurt zelf **geen HSTS** (ook niet over https op de node): met de header van de
+template of NPM erbij kreeg de browser er anders twee. Staan de HSTS-regels van 13/12 (`map $scheme
+$vaultx_hsts` en `add_header Strict-Transport-Security $vaultx_hsts`) nog in de template voor VaultX,
+haal ze dan weg; de centrale HSTS-header volstaat.
+
+Wat specifiek is voor VaultX, hoort in de template zoals in `deploy/debian/nginx-vaultx.conf`:
 
 ```nginx
 # Op http-niveau, naast de map $vaultx_proto:
-map $scheme $vaultx_hsts {
-    https   "max-age=31536000";
-    default "";
-}
 map "$scheme $http_x_forwarded_proto$http_x_forwarded_for $request_method $request_uri" $vaultx_http_page {
     default 0;
     "~^http  (?:GET|HEAD) /(?!(?:api|identity|health|icons|notifications)(?:[/?]|$))" 1;
@@ -285,12 +289,8 @@ map "$scheme $http_x_forwarded_proto$http_x_forwarded_for $request_method $reque
 if ($vaultx_http_page) {
     return 301 https://$host$request_uri;
 }
-add_header Strict-Transport-Security $vaultx_hsts always;
 
-# In location / en in location /assets/, naast de add_header-regels die er al staan (een location
-# met een eigen add_header erft die van de server niet):
-add_header Strict-Transport-Security $vaultx_hsts always;
-# Enkel in location /:
+# In location /, naast de add_header-regels die er al staan:
 charset utf-8;
 add_header Permissions-Policy "accelerometer=(), camera=(), display-capture=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), usb=()" always;
 ```
@@ -300,9 +300,9 @@ add_header Permissions-Policy "accelerometer=(), camera=(), display-capture=(), 
   `/identity`, `/health`, `/icons` en `/notifications` sturen nooit door. Gebruikt de
   healthcheck van keepalived of ClusterForge `/` in plaats van `/health/ready`, dan krijgt hij
   nu een 301: zet hem op `/health/ready`.
-- **HSTS** komt enkel over https op de node zelf. Via NPM zet NPM ze (tab SSL, *HSTS Enabled*),
-  anders krijgt de browser er twee. Een browser negeert HSTS op een IP-adres en over een
-  zelfondertekend certificaat, dus noodtoegang via het IP blijft werken.
+- **HSTS** zet NPM voor de publieke naam (tab SSL, *HSTS Enabled*) en ClusterForge centraal op de
+  VIP, nooit VaultX zelf. Een browser negeert HSTS op een IP-adres en over een zelfondertekend
+  certificaat, dus noodtoegang via het IP blijft werken.
 - **security.txt** (`/.well-known/security.txt`) zit in de build (`frontend/dist`), dus `location /`
   levert het al. Blokkeer `/.well-known/` niet (bv. met een `location ~ /\.` die alles met een punt
   weigert).
@@ -319,7 +319,8 @@ Controleren, vanaf een pc op het LAN:
 
 ```bash
 curl -sI 'http://<VIP>/login?lokaal=1' | grep -i '^location'          # https://<VIP>/login?lokaal=1
-curl -skI https://<VIP>/ | grep -i 'strict-transport\|permissions-policy'
+curl -skI https://<VIP>/ | grep -ci 'strict-transport'                 # hoogstens 1 (van de template)
+curl -skI https://<VIP>/ | grep -i 'permissions-policy'
 curl -sk https://<VIP>/.well-known/security.txt                          # Contact: https://github.com/...
 curl -s -o /dev/null -w '%{http_code}\n' http://<VIP>/health/ready      # 200, geen 301
 ```

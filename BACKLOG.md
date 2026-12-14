@@ -31,6 +31,13 @@ Ronde 27 staat stil tot deze punten opgelost zijn (281 klaar maar niet gemerged)
      *Gebruikers*, *Kluizen*) nog niet. Deel 1 (#432): de hele SSO-pagina (tabs, dialogen, badges, controles met een code
      van de server). De rest volgt per groep pagina's, daarna de foutmeldingen van de server, de auditlog en ntfy.
 
+Pentest-aanvulling 14/12 (diepe herhaling op d7e65ec): algemeen (headers, TLS, poorten, firewall) doet ClusterForge voor
+alle apps; in VaultX enkel wat specifiek is. Cipher-volgorde en OCSP/CRL op de VIP komen uit de template van ClusterForge.
+
+291. [x] **Geen HSTS van VaultX zelf** (#433): de proxy ervoor zet ze (NPM of ClusterForge), anders krijgt de browser er twee.
+292. [ ] **BREACH: geen compressie op antwoorden met geheimen**: enkel de end-to-end versleutelde lijsten comprimeert VaultX
+     zelf; de rest krijgt `no-transform`, en de nginx-site comprimeert enkel de statische bestanden.
+
 ## Ronde 27 (13/12, zelf opgesteld na ronde 26: beveiliging, kluis, Authentik, cluster, Links, snelheid, vertalen)
 
 275. [x] (#422) **Sessies: één sessie afmelden, of alle andere** (beveiliging): bij je sessies (en als beheerder bij die van

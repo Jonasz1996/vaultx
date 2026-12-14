@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Draait in de nginx-container van CI (job docker) met de Debian-site van VaultX
 # (deploy/debian/nginx-vaultx.conf als /etc/nginx/conf.d/default.conf en deploy/debian in $1).
-# Controleert de doorsturing naar https, HSTS, Permissions-Policy en security.txt (security-bundel
+# Controleert de doorsturing naar https, geen eigen HSTS, Permissions-Policy en security.txt (security-bundel
 # 13/12): eerst zonder certificaat (dan nooit doorsturen), daarna met dat van tls-cert.sh.
 set -euo pipefail
 
@@ -77,13 +77,13 @@ got=$(probe http://127.0.0.1/apiary)
 [ "${got%% *}" = 301 ] || fail "/apiary hoort door te sturen: $got"
 echo "doorsturing naar https klopt"
 
-# HSTS enkel over https op deze nginx zelf: niet via een proxy (die zet zijn eigen) en niet over http.
-[ "$(header strict-transport-security https://127.0.0.1/)" = "max-age=31536000" ] || fail "geen HSTS op /"
-[ -n "$(header strict-transport-security https://127.0.0.1/assets/app.js)" ] || fail "geen HSTS op /assets"
-[ -n "$(header strict-transport-security https://127.0.0.1/health/ready)" ] || fail "geen HSTS op de API"
+# Geen HSTS van VaultX zelf (pentest 14/12): de proxy ervoor zet ze (NPM, of ClusterForge centraal),
+# anders krijgt de browser twee headers.
+for url in https://127.0.0.1/ https://127.0.0.1/assets/app.js https://127.0.0.1/health/ready; do
+  [ -z "$(header strict-transport-security "$url")" ] || fail "HSTS van VaultX zelf op $url"
+done
 [ -z "$(header strict-transport-security "${proxied[@]}" http://127.0.0.1/)" ] || fail "HSTS via een proxy"
-[ -z "$(header strict-transport-security "${proxied[@]}" http://127.0.0.1/health/ready)" ] || fail "HSTS via een proxy (API)"
-echo "HSTS enkel over https op de node"
+echo "geen HSTS van VaultX zelf"
 
 policy=$(header permissions-policy https://127.0.0.1/)
 case "$policy" in *"camera=()"*"microphone=()"*) ;; *) fail "Permissions-Policy: '$policy'" ;; esac

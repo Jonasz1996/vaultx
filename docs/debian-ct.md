@@ -123,10 +123,10 @@ zelfondertekend certificaat:
   certificaat stuurt niets door. Inloggen met een wachtwoord werkt op `https://<IP>`
   meteen; inloggen via Authentik enkel als dat adres in `VAULTX_EXTRA_ORIGINS` en als
   redirect-URI in Authentik staat (zie [authentik.md](authentik.md)).
-- Over https op de container krijgt de webapp HSTS (een jaar). Een browser negeert HSTS
-  op een IP-adres en zolang hij het certificaat niet vertrouwt: noodtoegang op
-  `https://<IP>/login?lokaal=1` blijft dus altijd werken. Via NPM zet NPM de HSTS-header
-  (tab SSL, zie hieronder), niet de container, zodat de browser er maar één krijgt.
+- HSTS zet de container zelf niet (pentest 14/12): dat doet de proxy ervoor (NPM, tab SSL, zie
+  hieronder, of ClusterForge centraal), zodat de browser er maar één krijgt. Een browser negeert
+  HSTS op een IP-adres en zolang hij het certificaat niet vertrouwt: noodtoegang op
+  `https://<IP>/login?lokaal=1` blijft dus altijd werken.
 
 ### Headers en security.txt
 
