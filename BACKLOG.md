@@ -59,6 +59,12 @@ Client-apps 14/12 (Jonas, testronde 14/12): enkel fixen, lokaal testen, mergen z
      PuTTY-sleutels (.ppk) omzetten of een duidelijke fout.
 297. [x] **Linkwarden-gsm-app als experimenteel markeren** (#436): in het venster *Linkwarden-extensie*, de plugin en de docs.
 
+Testinstallatie 14/12, ronde 2 (Jonas, verse Debian 13 LXC volgens de README):
+
+298. [x] **Installer bouwt zelf als de images niet te halen zijn** (#448): `docker compose pull` gaf *denied* omdat de
+     images op GHCR nog niet publiek zijn; nu bouwt het script ze uit de broncode (`build:` in `compose.yaml`).
+     Het commando uit de README (docs.jbogaert.be, org jbogaert-labs) werkt pas na de publicatie.
+
 ## Ronde 27 (13/12, zelf opgesteld na ronde 26: beveiliging, kluis, Authentik, cluster, Links, snelheid, vertalen)
 
 275. [x] (#422) **Sessies: één sessie afmelden, of alle andere** (beveiliging): bij je sessies (en als beheerder bij die van

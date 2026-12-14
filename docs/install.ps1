@@ -9,11 +9,14 @@
 #   3. stops with a clear message when Docker is not running;
 #   4. downloads compose.yaml from the VaultX repository (branch main) to %USERPROFILE%\vaultx;
 #   5. creates .env there with random secrets, unless it already exists;
-#   6. runs "docker compose pull" and "docker compose up -d" and opens VaultX in the browser.
+#   6. runs "docker compose pull" and "docker compose up -d" and opens VaultX in the browser. When
+#      the VaultX images cannot be downloaded (no published release yet, or no access to ghcr.io),
+#      it builds them from the source code on GitHub instead: a few minutes.
 #
 # Optional settings (environment variables, e.g. $env:VAULTX_HTTP_PORT = "8081"):
 #   VAULTX_DIR, VAULTX_HTTP_PORT, VAULTX_SKIP_CHECKS=1, VAULTX_REPO, VAULTX_BRANCH,
-#   VAULTX_COMPOSE_URL, VAULTX_IMAGE, VAULTX_VERSION (see docs/install.md).
+#   VAULTX_COMPOSE_URL, VAULTX_IMAGE, VAULTX_VERSION, VAULTX_BUILD (auto, always or never),
+#   VAULTX_SOURCE_URL (see docs/install.md).
 #
 # Works in Windows PowerShell 5.1 and PowerShell 7. Everything runs inside one script block, so a
 # download that breaks off halfway does nothing, nothing is left behind in your PowerShell session,
@@ -40,6 +43,11 @@
         $Branch = Get-Setting 'VAULTX_BRANCH' 'main'
         $ComposeUrl = Get-Setting 'VAULTX_COMPOSE_URL' "https://raw.githubusercontent.com/$Repo/$Branch/compose.yaml"
         $Dir = Get-Setting 'VAULTX_DIR' (Join-Path $env:USERPROFILE 'vaultx')
+        $Build = Get-Setting 'VAULTX_BUILD' 'auto'
+        if (@('auto', 'always', 'never') -notcontains $Build) {
+            Write-Fail "VAULTX_BUILD must be auto, always or never (found '$Build')."
+            return
+        }
 
         # Older Windows PowerShell does not offer TLS 1.2 by default; GitHub needs it.
         [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
@@ -171,20 +179,35 @@
         }
         $port = Get-EnvValue $envFile 'VAULTX_HTTP_PORT' '8080'
         $url = Get-EnvValue $envFile 'VAULTX_PUBLIC_URL' "http://localhost:$port"
+        # The source code for a build: the release tag of VAULTX_VERSION, or the branch for "latest".
+        $version = Get-EnvValue $envFile 'VAULTX_VERSION' 'latest'
+        if ($version -eq 'latest') { $version = $Branch }
 
-        # 6. Pull and start
+        # 6. Pull (or build) and start
         Push-Location $Dir
         try {
-            Write-Step 'Downloading the images'
-            if ((Invoke-Native 'docker' @('compose', 'pull')) -ne 0) {
-                Write-Fail "Could not download the images. Check the network, and that VAULTX_IMAGE and VAULTX_VERSION in $envFile exist."
-                return
+            $pulled = $false
+            if ($Build -ne 'always') {
+                Write-Step 'Downloading the images'
+                $pulled = ((Invoke-Native 'docker' @('compose', 'pull')) -eq 0)
+                if (-not $pulled) {
+                    if ($Build -eq 'never') {
+                        Write-Fail "Could not download the images. Check the network, and that VAULTX_IMAGE and VAULTX_VERSION in $envFile exist."
+                        return
+                    }
+                    Write-Warning 'The VaultX images could not be downloaded (no published release yet, or no access to the registry): building them instead.'
+                }
+            }
+            if (-not $pulled) {
+                if (-not (Build-Images $Repo $version $DocsUrl)) { return }
             }
             Write-Step 'Starting VaultX (database, migrations, backend, web interface)'
             if ((Invoke-Native 'docker' @('compose', 'up', '-d', '--remove-orphans')) -ne 0) {
                 Write-Fail "VaultX did not start. Look at the logs: cd `"$Dir`"; docker compose logs"
                 return
             }
+            # Images of an earlier build that nothing uses any more: only those of VaultX.
+            Invoke-Native 'docker' @('image', 'prune', '-f', '--filter', 'label=com.docker.compose.project=vaultx') -Quiet | Out-Null
         } finally {
             Pop-Location
         }
@@ -218,6 +241,82 @@
         Write-Host 'To update later, run the same install command again.'
         if ($up) {
             try { Start-Process $url } catch { Write-Host "Open $url in your browser." }
+        }
+    }
+
+    # Build the images from the source code when they cannot be downloaded (in the install folder).
+    # Returns $true when the images were built.
+    function Build-Images([string]$Repo, [string]$Ref, [string]$DocsUrl) {
+        $sourceUrl = Get-Setting 'VAULTX_SOURCE_URL' ''
+        $sha = ''
+        if ((Invoke-Native 'docker' @('buildx', 'version') -Quiet) -ne 0) {
+            Write-Fail 'Building the images needs Docker Buildx. Update Docker Desktop and run this command again.'
+            return $false
+        }
+        if (-not $sourceUrl) {
+            # The exact commit, so that Settings > About & updates shows it. Not known: built anyway.
+            try {
+                $answer = Invoke-WebRequest -UseBasicParsing -TimeoutSec 20 -Uri "https://api.github.com/repos/$Repo/commits/$Ref" -Headers @{ Accept = 'application/vnd.github.sha' }
+                $content = $answer.Content
+                if ($content -is [byte[]]) { $content = [Text.Encoding]::ASCII.GetString($content) }
+                $sha = "$content".Trim()
+            } catch {
+                $sha = ''
+            }
+            if ($sha -notmatch '^[0-9a-f]{40}$') { $sha = '' }
+            $what = $Ref
+            if ($sha) { $what = $sha }
+            $sourceUrl = "https://codeload.github.com/$Repo/zip/$what"
+            Write-Step "Building the images from the source code of https://github.com/$Repo ($Ref). This takes a few minutes."
+        } else {
+            Write-Step "Building the images from the source code in $sourceUrl. This takes a few minutes."
+        }
+        $work = Join-Path ([IO.Path]::GetTempPath()) ('vaultx-source-' + [Guid]::NewGuid().ToString('N'))
+        New-Item -ItemType Directory -Force -Path $work | Out-Null
+        try {
+            $zip = Join-Path $work 'source.zip'
+            try {
+                Invoke-WebRequest -UseBasicParsing -Uri $sourceUrl -OutFile $zip
+            } catch {
+                Write-Fail "Could not download the source code (${sourceUrl}): $($_.Exception.Message). Check the network, VAULTX_REPO and VAULTX_VERSION."
+                return $false
+            }
+            $unpacked = Join-Path $work 'source'
+            try {
+                Expand-Archive -Path $zip -DestinationPath $unpacked -Force
+            } catch {
+                Write-Fail "Could not unpack the source code (${sourceUrl}): $($_.Exception.Message)"
+                return $false
+            }
+            # A zip from GitHub holds one folder (<repository>-<version>) with the source code.
+            $src = $unpacked
+            $folders = @(Get-ChildItem -Path $unpacked -Directory)
+            if ($folders.Count -eq 1 -and -not (Test-Path (Join-Path $unpacked 'docker'))) { $src = $folders[0].FullName }
+            $dockerDir = Join-Path $src 'docker'
+            if (-not (Test-Path (Join-Path $dockerDir 'backend.Dockerfile')) -or -not (Test-Path (Join-Path $dockerDir 'frontend.Dockerfile'))) {
+                Write-Fail "$sourceUrl is not the source code of VaultX."
+                return $false
+            }
+            # The database image is downloaded as usual; migrate uses the image of the backend.
+            if ((Invoke-Native 'docker' @('compose', 'pull', 'db')) -ne 0) {
+                Write-Fail 'Could not download the database image (PostgreSQL). Check the network.'
+                return $false
+            }
+            $env:VAULTX_SOURCE = $src
+            $env:VAULTX_COMMIT = $sha
+            $env:VAULTX_BUILD_DATE = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+            try {
+                $code = Invoke-Native 'docker' @('compose', 'build', '--pull', 'backend', 'web')
+            } finally {
+                Remove-Item Env:VAULTX_SOURCE, Env:VAULTX_COMMIT, Env:VAULTX_BUILD_DATE -ErrorAction SilentlyContinue
+            }
+            if ($code -ne 0) {
+                Write-Fail "Building the images failed (see above). The documentation lists what building needs: $DocsUrl"
+                return $false
+            }
+            return $true
+        } finally {
+            Remove-Item -Recurse -Force $work -ErrorAction SilentlyContinue
         }
     }
 
