@@ -16,9 +16,11 @@ FILES = [
     ROOT / "CHANGELOG.md",
     ROOT / "BACKLOG.md",
 ]
+# BACKLOG.md staat enkel in de ontwikkelrepo, niet in de publieke (.publicignore).
+FILES = [f for f in FILES if f.exists()]
 LINK = re.compile(r"\]\(([^)\s]+)\)")
-# Plaatshouders die de eigenaar nog invult (README: de Buy-me-a-coffee-link).
-PLACEHOLDERS = {"BMC_LINK"}
+# Plaatshouders die de eigenaar nog invult (geen op dit moment).
+PLACEHOLDERS: set[str] = set()
 FENCE = re.compile(r"^```.*?^```", re.M | re.S)
 CODE = re.compile(r"`[^`\n]*`")
 

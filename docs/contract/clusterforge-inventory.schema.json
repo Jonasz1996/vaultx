@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/Jonasz1996/vaultx/docs/contract/clusterforge-inventory.schema.json",
+  "$id": "https://github.com/jbogaert-labs/vaultx/docs/contract/clusterforge-inventory.schema.json",
   "title": "Apps van ClusterForge voor VaultX",
   "description": "Body van PUT /api/v1/inventory/clusterforge. Altijd de volledige lijst: wat ontbreekt, verdwijnt uit VaultX. Nooit wachtwoorden.",
   "type": "object",

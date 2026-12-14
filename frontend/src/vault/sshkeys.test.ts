@@ -84,7 +84,7 @@ describe("OpenSSH-formaat", () => {
     const jwk = original.export({ format: "jwk" }) as JsonWebKey;
     const { type, blob } = publicBlobOf(jwk);
     const text = encodeOpenSsh({ type, publicBlob: blob, comment: "jonas@laptop", jwk });
-    expect(text).toMatch(/^-----BEGIN OPENSSH PRIVATE KEY-----\n/);
+    expect(text).toMatch(/^-----BEGIN OPENSSH PRIVATE KEY-----\n/); // gitleaks:allow (enkel de kop)
     expect(text.split("\n").every((l) => l.length <= 70)).toBe(true);
 
     const back = parseOpenSsh(text);

@@ -523,13 +523,16 @@ def test_tested_bitwarden_version_matches_ci():
     for rel, found in mentions.items():
         assert found and set(found) == {BITWARDEN_TESTED}, f"{rel} noemt {found}"
     # CI leest de versie uit dat bestand; geen tweede vaste versie in een workflow (backlog 112: die
-    # mag de workflow die ophoogt niet pushen).
+    # mag de workflow die ophoogt niet pushen). De CI-workflows staan enkel in de ontwikkelrepo.
+    ci = root / ".github" / "workflows" / "ci.yml"
+    if not ci.exists():
+        return
     for wf in (root / ".github" / "workflows").glob("*.yml"):
         assert not re.findall(r"@bitwarden/cli@[0-9]", wf.read_text()), f"vaste versie in {wf.name}"
     # Zonder installatiescripts (backlog 180, CVE-2026-42994: malware in een preinstall-script).
     assert (
         'npm install -g --ignore-scripts "@bitwarden/cli@$(cat .github/bitwarden-cli-version)"'
-        in (root / ".github" / "workflows" / "ci.yml").read_text()
+        in ci.read_text()
     )
 
 

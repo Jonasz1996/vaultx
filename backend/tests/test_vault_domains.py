@@ -23,7 +23,7 @@ def test_entries_are_normalized_like_the_apps_compare_them():
     for bad in ("exa mple.com", "-bad.example.com", "a" * 300, "https://", "", "..", "a..b"):
         with pytest.raises(ValueError):
             normalize_entry(bad)
-    for half_ip in ("192.168.1", "1.10", "192.168.001.010"):
+    for half_ip in ("192.168.1", "1.10", "192.168.1.010"):
         with pytest.raises(ValueError, match="geen geldig IP-adres"):
             normalize_entry(half_ip)
 

@@ -181,6 +181,9 @@ def test_known_bad_bitwarden_cli_never_runs():
     assert script.main(["--check", "2026.4.0"]) == 1
     assert script.main(["--check", script.current(ROOT)]) == 0
 
+    latest = ROOT / ".github" / "workflows" / "bitwarden-latest.yml"
+    if not latest.exists():  # de CI-workflows staan enkel in de ontwikkelrepo
+        return
     installs = []
     for wf in (ROOT / ".github" / "workflows").glob("*.yml"):
         installs += [line.strip() for line in wf.read_text().splitlines() if "@bitwarden/cli@" in line]
@@ -188,6 +191,5 @@ def test_known_bad_bitwarden_cli_never_runs():
     assert len(installs) >= 3
     for line in installs:
         assert "--ignore-scripts" in line, line
-    latest = (ROOT / ".github" / "workflows" / "bitwarden-latest.yml").read_text()
     assert "--before=" in next(line for line in installs if "@latest" in line)
-    assert 'bitwarden_tested.py --check "$latest"' in latest
+    assert 'bitwarden_tested.py --check "$latest"' in latest.read_text()

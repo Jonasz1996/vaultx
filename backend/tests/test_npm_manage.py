@@ -4,6 +4,7 @@ from tests.fake_npm import proxy_host
 
 PEM_CERT = "-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n"
 PEM_KEY = "-----BEGIN PRIVATE KEY-----\nMIIE\n-----END PRIVATE KEY-----\n"
+# gitleaks:allow: een verzonnen, afgekapte sleutel (MIIE), geen echte
 JONAS_ADVANCED = """location / {
     proxy_pass $forward_scheme://$server:$port;
     sub_filter '</head>' '<link rel="stylesheet" href="https://css.example.com/proxmox.css"></head>';

@@ -1,4 +1,79 @@
-# Wijzigingen
+# Changelog
+
+Releases first, in English, with [semantic versioning](https://semver.org). Below them: every change
+per pull request (in Dutch), which VaultX itself reads for *What's new* and the update check.
+
+## [0.9.0] - 2026-12-14
+
+VaultX 0.9.0 is the first public release: a self-hosted server for the official Bitwarden apps,
+with Authentik single sign-on and Nginx Proxy Manager built in. It is feature-complete for daily
+use and runs in production on a multi-node Proxmox cluster. 0.9 means the public packaging is new;
+1.0 follows once the remaining admin pages are translated and others have used the install path.
+
+![A short tour with demo data](https://raw.githubusercontent.com/jbogaert-labs/vaultx/v0.9.0/docs/assets/screenshots/demo.gif)
+
+### Highlights
+
+- **Bitwarden-compatible**: the official browser extensions, desktop and mobile apps and the CLI
+  (tested in CI with the real Bitwarden CLI). Shared vaults (organizations), Sends, emergency
+  access, passkeys, TOTP, SSH keys, password health with k-anonymity, item history, export and
+  import with attachments. End-to-end encrypted: the server never sees your master password.
+- **Local login always works**: e-mail, master password and a second factor, also when Authentik
+  or the proxy is down. Authentik is optional and an addition, never a requirement.
+- **Authentik and Nginx Proxy Manager**: protect apps with Authentik, automatic login (OIDC per
+  app), SSO migration with break-glass accounts, NPM host management with preview and rollback.
+- **VaultX Invuller**: an optional browser extension (download it in the web vault). It fills a
+  login only after you pick it, unless you choose automatic filling for a site; it only talks to
+  VaultX over HTTPS; and it can unlock with Authentik or a PIN of at least 6 digits (Argon2id).
+- **Notes, configs and links**: end-to-end encrypted notes that sync with Obsidian (plugin
+  *VaultX Sync*), a configs vault with history, and a links manager with readable copies.
+- **Operations**: system status (`doctor`), tamper-evident audit log, ntfy notifications, an
+  expiry overview, and nightly backups that are restored and verified.
+- **About & updates**: see newer releases with their notes. On Debian/LXC installs the update is
+  one click, with a backup first, a health check and an automatic rollback. Docker and
+  ClusterForge installs get the exact steps instead.
+- **Plugins**: everything beyond the core can be switched off in *Settings > Plugins*.
+- **Languages**: English and Dutch, per user, with a default per installation. Adding a language
+  is adding one file. Some admin pages are still Dutch and are translated in the next releases.
+- **Privacy**: no telemetry. VaultX only connects to the services you configure.
+
+### Install
+
+Linux:
+
+```bash
+curl -fsSL https://docs.jbogaert.be/vaultx/install.sh | bash
+```
+
+Windows (PowerShell, with Docker Desktop):
+
+```powershell
+irm https://docs.jbogaert.be/vaultx/install.ps1 | iex
+```
+
+The installer checks the requirements, offers to install Docker when it is missing, writes
+`compose.yaml` and a `.env` with random secrets, and starts PostgreSQL, the backend and the web
+interface. Put VaultX behind HTTPS before you connect the Bitwarden apps. Requirements and other
+ways to install: [docs.jbogaert.be/vaultx](https://docs.jbogaert.be/vaultx/install/).
+
+Images: `ghcr.io/jbogaert-labs/vaultx-backend:v0.9.0` and `ghcr.io/jbogaert-labs/vaultx-web:v0.9.0`
+(amd64 and arm64).
+
+### Upgrading
+
+This is the first release, so there is nothing to upgrade from. From here on:
+
+- **Docker**: run the install command again (it keeps your `.env`), or
+  `docker compose pull && docker compose up -d` in the install directory. Migrations run before the
+  backend starts.
+- **Debian/LXC** (set up as in [docs/debian-ct.md](docs/debian-ct.md)): *Admin > About & updates >
+  Check for updates > Update*.
+
+### Security
+
+Report vulnerabilities privately, as described in [SECURITY.md](SECURITY.md).
+
+## Wijzigingen per pull request
 
 Per pull request: wat er nieuw is, welke databasemigratie meekomt en wat je bij een update moet
 doen. Nieuwste bovenaan. Elke PR met een nieuwe migratie voegt hier een regel toe (een test in CI
@@ -13,15 +88,16 @@ te weten* en de rest onder *Te doen*.
 2. ClusterForge bouwt elke node opnieuw, zet de nginx-config en draait de migraties onder een lock.
 3. Controleer op één node (als root):
    `set -a; . /etc/vaultx/vaultx.env; set +a; cd /opt/vaultx/backend && /opt/vaultx/venv/bin/python -m app.cli doctor`
-   (vanaf #67), of `curl -fsS http://192.168.1.157/health/ready` (vanaf #79).
+   (vanaf #67), of `curl -fsS http://<node>/health/ready` (vanaf #79).
 
 Een migratie downgraden kan (`alembic downgrade <vorige>`), maar maak eerst een dump:
-de nachtelijke `pg_dump` in `/var/backups/vaultx` op 157 is dan van vóór de update.
+de nachtelijke `pg_dump` in `/var/backups/vaultx` is dan van vóór de update.
 
 ## Nieuw sinds `77b2065`
 
 | PR | Wat | Migratie | Bij de update |
 |----|-----|----------|---------------|
+| #457 | **Klaar voor de eerste publicatie naar jbogaert-labs/vaultx** (Jonas 14/12): de workflow *Publiceren naar jbogaert-labs* (Actions, met de hand: versie en *dry_run*, standaard aan) controleert de versie en de export en roept de gedeelde workflow van de organisatie aan. `.github/public-workflows/release.yml` wordt de release-workflow van de publieke repo: bij een gepubliceerde release de images `vaultx-backend` en `vaultx-web` op GHCR en de documentatiesite. `.publicignore` laat het ontwerpdossier en `BACKLOG.md` weg, `.release-allow` laat de docs-site en de voorbeeldadressen door, `.gitleaks.toml` de verzonnen testwaarden; `check-public-export.sh` doet dezelfde lekscan lokaal en in CI. De release-notes staan nu bovenaan dit bestand (`## [0.9.0]`), `docs/releases/` is weg. *Over & updates* volgt standaard de publieke repo (`VAULTX_UPDATES_REPO`) en toont daar geen PR-links (die repo heeft geen PR's). Buy-me-a-coffee-link ingevuld; verwijzingen naar de ontwikkelrepo wijzen nu naar jbogaert-labs/vaultx. Zie `docs/releasing.md`. | geen | Wil je in *Over & updates* de PR-links en commits van je eigen ontwikkelrepo blijven zien, zet dan `VAULTX_UPDATES_REPO` (ClusterForge-omgeving) of *Integraties > Over & updates > Releases op GitHub* op die repo. Zolang jbogaert-labs/vaultx privé is, vindt *Op updates controleren* daar geen releases |
 | #456 | **Invuller: kleine punten uit de testronde** (Invuller ronde 2, punt 6, backlog 304): VaultX Invuller 0.9.13 wist bij afmelden ook "Dit apparaat 30 dagen onthouden" van de tweestapsverificatie; vraagt de toestemming voor je bladwijzers pas als je het VaultX-profiel aanzet (zonder die toestemming synct het profiel enkel de instellingen, met de knop *Bladwijzers ook syncen*); en de Firefox-versie vraagt voor Firefox voor Android minstens versie 142, de eerste met de ingebouwde toestemming voor gegevensverzameling. | geen | niets voor de server. Firefox kan na de update één keer de toestemming voor je bladwijzers vragen (VaultX-profiel > *Bladwijzers ook syncen*). |
 | #455 | **Vereisten: zonder optionele onderdelen en met alles** (Jonas 14/12, vereisten uit metingen): de vereistentabel in README, README.nl, docs/install en docs/install.nl staat nu in twee kolommen, *Zonder optionele onderdelen* (het minimum: de kluis, de webkluis en lokaal aanmelden, alle plugins uit) en *Met alles* (de aanbeveling: alle plugins aan met echte gegevens), met wat je met elk kan. De waarden blijven tot er metingen zijn (na de eerste publieke release): 1 kern, 1 GB RAM (Windows 4 GB), 2 GB schijf tegenover 2 kernen, 2 GB RAM (Windows 8 GB), 10 GB schijf. Erbij: bouwen uit de broncode vraagt tijdelijk ongeveer 2 GB vrij geheugen, en een clusternode van ClusterForge ongeveer hetzelfde plus 150 tot 250 MB voor PostgreSQL met Patroni. De installers zeggen nu voor welke kolom de machine volstaat, en kijken vóór het bouwen naar het vrije geheugen in plaats van het totaal. | geen | niets. |
 | #454 | **Invuller: de toestelhelft van "Ontgrendelen met Authentik" staat niet meer op schijf** (Invuller ronde 2, punt 3, backlog 302): VaultX Invuller 0.9.12 bewaart de sleutelhelft van de browser enkel nog in het geheugen (`storage.session`), niet meer in het browserprofiel. Wie een kopie van het profiel heeft, ook met de cookies van je Authentik-sessie, kan de kluis daarmee niet openen. Na het opnieuw starten van de browser opent Authentik de kluis pas weer na één keer ontgrendelen met je master password of pincode; dan registreert de browser zich opnieuw (*Mijn kluis > Ontgrendelen met Authentik* toont het apparaat opnieuw, de vorige regel "vervangen"). Een bestaande sleutel gaat bij de update meteen van de schijf naar het geheugen. | geen | niets voor de server. Na elke herstart van de browser één keer je master password of pincode in de Invuller; een pincode van 6 cijfers die een herstart overleeft, maakt dat kort. |

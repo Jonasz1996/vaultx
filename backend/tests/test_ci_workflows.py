@@ -10,9 +10,17 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-WORKFLOWS = Path(__file__).resolve().parents[2] / ".github" / "workflows"
+import pytest
+
+GITHUB = Path(__file__).resolve().parents[2] / ".github"
+WORKFLOWS = GITHUB / "workflows"
+# De workflows van de publieke repo; bij het publiceren worden ze daar .github/workflows/.
+PUBLIC_WORKFLOWS = GITHUB / "public-workflows"
 MAX_MINUTES = 60
 TIMEOUT = re.compile(r"^    timeout-minutes:\s*(\d+)\s*$")
+# Een job die een herbruikbare workflow aanroept, mag geen timeout-minutes hebben (die van de
+# aangeroepen jobs tellen).
+CALLS_WORKFLOW = re.compile(r"^    uses:\s*\S+")
 
 
 def jobs(text: str) -> dict[str, list[str]]:
@@ -49,12 +57,15 @@ def test_jobs_parser_reads_jobs():
 
 
 def test_every_job_has_a_timeout():
-    files = sorted(WORKFLOWS.glob("*.yml"))
+    files = sorted(WORKFLOWS.glob("*.yml")) + sorted(PUBLIC_WORKFLOWS.glob("*.yml"))
     assert files, "geen workflows gevonden"
     for wf in files:
         found = jobs(wf.read_text(encoding="utf-8"))
         assert found, f"{wf.name}: geen jobs gevonden"
         for name, lines in found.items():
+            if any(CALLS_WORKFLOW.match(line) for line in lines):
+                assert not any(TIMEOUT.match(line) for line in lines), f"{wf.name}: job {name}"
+                continue
             limits = [m.group(1) for line in lines if (m := TIMEOUT.match(line))]
             assert limits, f"{wf.name}: job {name} heeft geen timeout-minutes"
             assert 1 <= int(limits[0]) <= MAX_MINUTES, f"{wf.name}: job {name} timeout {limits[0]}"
@@ -64,7 +75,10 @@ def test_dependency_audit_runs_weekly_and_covers_every_lockfile():
     """Backlog 155: de audit draait elke week en met de hand, op een PR enkel als de workflow zelf
     wijzigt (een nieuwe melding blokkeert zo geen PR die er niets mee te maken heeft), en elk
     npm-pakket met een lockfile staat in de matrix."""
-    text = (WORKFLOWS / "afhankelijkheden-audit.yml").read_text(encoding="utf-8")
+    audit = WORKFLOWS / "afhankelijkheden-audit.yml"
+    if not audit.exists():
+        pytest.skip("enkel in de ontwikkelrepo (de publieke repo heeft enkel de release-workflow)")
+    text = audit.read_text(encoding="utf-8")
     on = text.split("\npermissions:")[0]
     assert "schedule:" in on and "workflow_dispatch:" in on and "push:" not in on
     pr = on.split("pull_request:", 1)[1]

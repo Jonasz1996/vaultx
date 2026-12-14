@@ -11,7 +11,8 @@ export interface ReleaseItem {
   /** Kolom *Bij de update*, markdown. */
   on_update: string;
   kind: ReleaseKind;
-  url: string;
+  /** De PR op GitHub; null bij de publieke repo (die krijgt enkel releases). */
+  url: string | null;
 }
 
 export interface ReleaseView {

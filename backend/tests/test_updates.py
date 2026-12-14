@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 
 import httpx
 
-from app.core.config import get_settings
+from app.core.config import PUBLIC_REPO, get_settings
 from app.services import preflight, releases, updates
 from tests.test_system import _plugin
 
@@ -26,22 +26,19 @@ CHANGELOG = """# Wijzigingen
 
 
 def github(
-    sha: str = MAIN, calls: list[str] | None = None, changelog: str = CHANGELOG
+    sha: str = MAIN, calls: list[str] | None = None, changelog: str = CHANGELOG, repo: str = PUBLIC_REPO
 ) -> httpx.MockTransport:
     def handler(request: httpx.Request) -> httpx.Response:
         if calls is not None:
             calls.append(f"{request.url.host}{request.url.path}")
         assert "authorization" not in request.headers  # VaultX stuurt niets mee
-        if (
-            request.url.host == "api.github.com"
-            and request.url.path == "/repos/Jonasz1996/vaultx/commits/main"
-        ):
+        if request.url.host == "api.github.com" and request.url.path == f"/repos/{repo}/commits/main":
             return httpx.Response(
                 200, json={"sha": sha, "commit": {"committer": {"date": "2026-12-08T18:00:00Z"}}}
             )
         if (
             request.url.host == "raw.githubusercontent.com"
-            and request.url.path == f"/Jonasz1996/vaultx/{sha}/CHANGELOG.md"
+            and request.url.path == f"/{repo}/{sha}/CHANGELOG.md"
         ):
             return httpx.Response(200, text=changelog)
         return httpx.Response(404)
@@ -92,17 +89,33 @@ async def test_newer_version_lists_the_new_prs_and_the_commit(admin, monkeypatch
         "commit": MAIN,
         "commit_short": "2222222",
         "date": "2026-12-08T18:00:00Z",
-        "url": f"https://github.com/Jonasz1996/vaultx/commit/{MAIN}",
+        "url": f"https://github.com/{PUBLIC_REPO}/commit/{MAIN}",
     }
     assert [(i["pr"], i["title"], i["kind"], i["migration"]) for i in body["items"]] == [
         (9, "Negen", "doen", "0062"),
         (8, "Acht", "weten", "geen"),
     ]
-    assert body["items"][0]["url"] == "https://github.com/Jonasz1996/vaultx/pull/9"
+    # De publieke repo krijgt enkel releases: de PR-nummers horen bij de ontwikkelrepo, geen link.
+    assert body["items"][0]["url"] is None
     assert body["counts"] == {"prs": 2, "doen": 1, "weten": 1, "migrations": 1}
     assert calls == [
-        "api.github.com/repos/Jonasz1996/vaultx/commits/main",
-        f"raw.githubusercontent.com/Jonasz1996/vaultx/{MAIN}/CHANGELOG.md",
+        f"api.github.com/repos/{PUBLIC_REPO}/commits/main",
+        f"raw.githubusercontent.com/{PUBLIC_REPO}/{MAIN}/CHANGELOG.md",
+    ]
+
+
+async def test_a_development_repo_links_its_prs(admin, monkeypatch):
+    """Volgt een installatie de ontwikkelrepo (VAULTX_UPDATES_REPO), dan linken de PR's daarheen."""
+    running(monkeypatch)
+    monkeypatch.setattr(get_settings(), "updates_repo", "example/vaultx")
+    updates.TRANSPORT = github(repo="example/vaultx")
+    await _updates(admin, True)
+    body = (await admin.get("/api/v1/system/updates")).json()
+    assert body["status"] == "nieuwer", body
+    assert body["latest"]["url"] == f"https://github.com/example/vaultx/commit/{MAIN}"
+    assert [i["url"] for i in body["items"]] == [
+        "https://github.com/example/vaultx/pull/9",
+        "https://github.com/example/vaultx/pull/8",
     ]
 
 

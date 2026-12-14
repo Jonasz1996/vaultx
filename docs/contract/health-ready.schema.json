@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/Jonasz1996/vaultx/docs/contract/health-ready.schema.json",
+  "$id": "https://github.com/jbogaert-labs/vaultx/docs/contract/health-ready.schema.json",
   "title": "VaultX: readiness van een node",
   "description": "Antwoord van `GET /health/ready` (zonder login). HTTP 200 = verkeer mag naar deze node, 503 = niet. Nieuwe velden mogen erbij komen.",
   "type": "object",

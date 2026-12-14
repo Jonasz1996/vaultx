@@ -1,0 +1,38 @@
+# Gitleaks: de lekscan bij het publiceren naar de publieke repo (de gedeelde workflow van
+# jbogaert-labs leest dit bestand in de root van de export) en in CI
+# (.github/scripts/check-public-export.sh). De standaardregels van gitleaks, met enkel deze
+# uitzonderingen: verzonnen waarden uit de tests en e2e, en de sha256-sommen van de SSO-plugins.
+# Een echte sleutel hoort nooit in de repo. Een nieuwe testwaarde komt hier bewust bij (exact, met
+# ^ en $), of krijgt "gitleaks:allow" in een commentaar op zijn regel.
+title = "VaultX"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Verzonnen testwaarden (tests en e2e) en code die op een sleutel lijkt"
+regexTarget = "secret"
+regexes = [
+  '''^e2e-secret-key-e2e-secret-key-0123456789$''',
+  '''^test-secret-key-test-secret-key-0123456789$''',
+  '''^nieuw-wachtwoord-1$''',
+  '''^(invite|ak)-e2e-Wachtwoord-123$''',
+  '''^vaultx-rechten-e2e$''',
+  '''^tk_geheim1234567$''',
+  '''^ae0cb0b8-b9ac-4dd8-8916-2fc4f600a445$''',
+  # base64 van "wrongwrongwrongwrongwrongwrong!": een fout wachtwoordhash in de tests
+  '''^d3Jvbmd3cm9uZ3dyb25nd3Jvbmd3cm9uZ3dyb25nIQ==$''',
+  # een openbare RSA-sleutel uit de tests (vingerafdruk, aanmelden met een apparaat)
+  '''^MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAuyYs8W7NWf0Zv35Ueco93730dtRKi4Jhc6Snar\+86drE\+r''',
+  # een nep-passkey: de "sleutel" is base64 van "fake-key-for-e2e"
+  '''^MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgZmFrZS1rZXktZm9yLWUyZQ$''',
+  # extension/lib/vault.js: code, geen sleutel
+  '''^l\.fido2\.length$''',
+]
+
+[[allowlists]]
+description = "sha256-sommen van de bestanden van een SSO-plugin"
+condition = "AND"
+paths = ['''(^|/)backend/app/sso_plugins/[^/]+/plugin\.json$''']
+regexTarget = "secret"
+regexes = ['''^[0-9a-f]{64}$''']

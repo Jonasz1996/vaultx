@@ -1,6 +1,7 @@
 # Documentation site, English and Dutch: docs/<page>.md and docs/<page>.nl.md. It is published at
-# https://docs.jbogaert.be/vaultx/ by the central workflow of the organisation (no Pages workflow in
-# this repository), together with docs/install.sh and docs/install.ps1 (the one-line installers).
+# https://docs.jbogaert.be/vaultx/ by the release workflow of the public repository (the shared
+# public-release.yml of jbogaert-labs, see .github/public-workflows/release.yml), together with
+# docs/install.sh and docs/install.ps1 (the one-line installers).
 # docs/ also holds the in-depth guides in Dutch (docs/README.md): they stay in the repository and
 # are not part of the site, see exclude_docs.
 # Locally: pip install -r docs/requirements.txt && mkdocs serve   (check: mkdocs build --strict)

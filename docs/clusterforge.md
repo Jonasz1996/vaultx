@@ -47,11 +47,11 @@ alias vx='/opt/vaultx/venv/bin/python -m app.cli'
    er staat, vóór of na de update zoals de tekst zegt. Zonder `changelog` in het antwoord (een
    bundel zonder `CHANGELOG.md`): kijk zelf in CHANGELOG.md.
 3. **Controleer de back-up van vannacht, met de migraties van de nieuwe versie** (optioneel, maar
-   dan weet je vooraf dat de update op je echte data werkt). Op node 157, met de code van de
-   *nieuwe* versie in een tijdelijke map:
+   dan weet je vooraf dat de update op je echte data werkt). Op de node met de back-ups, met de
+   code van de *nieuwe* versie in een tijdelijke map (uit de repo waar die commit staat):
 
    ```bash
-   git -C /tmp clone -q https://github.com/Jonasz1996/vaultx vaultx-nieuw && git -C /tmp/vaultx-nieuw checkout -q <commit>
+   git -C /tmp clone -q https://github.com/jbogaert-labs/vaultx vaultx-nieuw && git -C /tmp/vaultx-nieuw checkout -q <commit>
    cd /tmp/vaultx-nieuw/backend && /opt/vaultx/venv/bin/python -m app.cli verify-backup --into vaultx_verify --upgrade \
      "$(ls -1 /var/backups/vaultx/vaultx-*.dump | tail -n 1)"
    ```

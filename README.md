@@ -2,7 +2,7 @@
 
 A self-hosted password vault for the official Bitwarden® apps, with Authentik single sign-on and Nginx Proxy Manager built in.
 
-**[Documentation](https://docs.jbogaert.be/vaultx/)** · [💬 Questions & ideas](https://github.com/orgs/jbogaert-labs/discussions) · [☕ Buy me a coffee](BMC_LINK)
+**[Documentation](https://docs.jbogaert.be/vaultx/)** · [💬 Questions & ideas](https://github.com/orgs/jbogaert-labs/discussions) · [☕ Buy me a coffee](https://buymeacoffee.com/jbogaertlabs)
 
 ## Install
 
@@ -88,7 +88,7 @@ translated and show Dutch.*
 - Installation, configuration, backup, updating, FAQ:
   [docs.jbogaert.be/vaultx](https://docs.jbogaert.be/vaultx/) (sources in [docs/](docs/index.md)).
 - In-depth guides (Dutch): [docs/README.md](docs/README.md).
-- Changes per pull request: [CHANGELOG.md](CHANGELOG.md).
+- Releases and the changes per pull request: [CHANGELOG.md](CHANGELOG.md).
 - This README in Dutch: [README.nl.md](README.nl.md).
 
 ## Security

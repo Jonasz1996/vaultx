@@ -1,6 +1,7 @@
 # Documentation site (docs/ + mkdocs.yml, English and Dutch): only a build check on a pull request
 # (--strict) and the shellcheck of the one-line installer. Publishing to
-# https://docs.jbogaert.be/vaultx/ is done by the central workflow of the organisation, not here.
+# https://docs.jbogaert.be/vaultx/ happens in the public repository when a release is published
+# (.github/public-workflows/release.yml), not here.
 name: Docs site
 
 on:

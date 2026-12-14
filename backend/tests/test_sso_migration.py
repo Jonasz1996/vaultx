@@ -300,7 +300,7 @@ async def test_proxmox_cluster_nodes_are_one_app(admin, fake_authentik):
         ("pve2", "https://pve2.example.com:8006"),
         ("pve1", "https://pve1.example.com:8006"),
         ("pve-3", "https://pve-3.example.com"),
-        ("Lab", "https://192.168.20.5:8006"),
+        ("Lab", "https://192.168.1.25:8006"),
     ):
         await _manual_app(admin, org, name, url, "proxmox")
     await _manual_app(admin, org, "PBS", "https://pbs.example.com:8007", "proxmox")

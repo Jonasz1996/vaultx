@@ -45,6 +45,17 @@ def repo_url() -> str:
     return f"https://github.com/{get_settings().updates_repo}"
 
 
+def pull_url(pr: int, repo: str | None = None) -> str | None:
+    """De link naar PR ``pr``, of None voor de publieke repo: die krijgt enkel releases, en de nummers
+    in CHANGELOG.md zijn PR's van de ontwikkelrepo (een link zou naar niets of een andere PR gaan)."""
+    from app.core.config import PUBLIC_REPO
+
+    web = (repo or repo_url()).rstrip("/")
+    if web.lower() == f"https://github.com/{PUBLIC_REPO}".lower():
+        return None
+    return f"{web}/pull/{pr}"
+
+
 @lru_cache(maxsize=1)
 def running_changelog() -> tuple[dict[str, Any], ...]:
     """De PR-rijen van de ``CHANGELOG.md`` naast de code die dit proces draait (nieuwste eerst)."""
@@ -100,7 +111,7 @@ def item(pr: int, by_pr: dict[int, dict[str, Any]], repo: str | None = None) -> 
         "migration": row["migration"],
         "on_update": row["on_update"],
         "kind": kind(row["on_update"]),
-        "url": f"{repo or repo_url()}/pull/{pr}",
+        "url": pull_url(pr, repo),
     }
 
 

@@ -24,6 +24,10 @@ def _origin(url: str) -> str | None:
 AUDIT_MIN_RETENTION_DAYS = 90
 
 
+# De publieke repo van VaultX (releases, images, documentatie).
+PUBLIC_REPO = "jbogaert-labs/vaultx"
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_prefix="VAULTX_",
@@ -157,9 +161,12 @@ class Settings(BaseSettings):
     # voor de EU); anders volgen ze uit de regio.
     push_relay_uri: str | None = None
     push_identity_uri: str | None = None
-    # Is er een nieuwere VaultX? (plugin updates, backlog 184, standaard uit): de publieke repo en de
-    # branch op GitHub om mee te vergelijken. Enkel als een beheerder Systeemstatus opent.
-    updates_repo: str = Field("Jonasz1996/vaultx", pattern=r"^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$")
+    # Is er een nieuwere VaultX? (plugin updates, backlog 184, standaard uit): de repo en de branch op
+    # GitHub om mee te vergelijken, enkel als een beheerder Systeemstatus opent. Ook de releases van
+    # Over & updates. Standaard de publieke repo: die krijgt enkel releases, dus geen links naar PR's
+    # (de nummers in CHANGELOG.md zijn PR's van de ontwikkelrepo). Volgt een installatie de
+    # ontwikkelrepo (ClusterForge met een commit van main), zet die repo dan hier.
+    updates_repo: str = Field(PUBLIC_REPO, pattern=r"^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$")
     updates_branch: str = Field("main", pattern=r"^[A-Za-z0-9._/-]{1,100}$")
     # Over & updates (plugin over-updates, docs/over-updates.md). Ook via Instellingen > Integraties.
     # Waar de releases staan (GitHub-repo, bv. https://github.com/<organisatie>/vaultx). Leeg = de

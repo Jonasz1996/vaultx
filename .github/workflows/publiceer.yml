@@ -1,0 +1,57 @@
+# Publiceren naar de publieke repo jbogaert-labs/vaultx (docs/releasing.md). Met de hand: Actions >
+# Publiceren naar jbogaert-labs > Run workflow. Standaard een dry-run: er wordt niets gepusht, de
+# export en de release-notes komen als artifact om na te kijken. Zonder dry-run zet de gedeelde
+# workflow van de organisatie een commit "Release vX.Y.Z" en de tag vX.Y.Z in de publieke repo; de
+# release zelf publiceert de eigenaar daar in de webinterface van GitHub.
+# Nodig in deze repo: de variabele RELEASE_APP_ID en het secret RELEASE_APP_PRIVATE_KEY.
+name: Publiceren naar jbogaert-labs
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Versie zonder v, bv. 0.9.0 (gelijk aan de code en met een sectie in CHANGELOG.md)"
+        required: true
+        type: string
+      dry_run:
+        description: "Dry-run: niets pushen, enkel de export als artifact"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publiceer
+  cancel-in-progress: false
+
+jobs:
+  controle:
+    # Eerst hier: de versie in de code is de gevraagde, en dezelfde export en lekscan als de gedeelde
+    # workflow (strenger, .github/scripts/check-public-export.sh). Een vergissing faalt zo vooraf.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Versie in de code
+        env:
+          V: ${{ inputs.version }}
+        run: |
+          code=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' backend/app/__init__.py)
+          [ "$code" = "$V" ] || { echo "::error::versie $V, maar backend/app/__init__.py zegt $code"; exit 1; }
+          grep -qx "version = \"$V\"" backend/pyproject.toml || { echo "::error::backend/pyproject.toml heeft niet $V"; exit 1; }
+          grep -q "^  \"version\": \"$V\",$" frontend/package.json || { echo "::error::frontend/package.json heeft niet $V"; exit 1; }
+      - name: Export, changelog en lekscan
+        env:
+          V: ${{ inputs.version }}
+        run: .github/scripts/check-public-export.sh "$V"
+
+  publiceer:
+    needs: controle
+    uses: jbogaert-labs/.github/.github/workflows/publish-to-public.yml@main
+    with:
+      version: ${{ inputs.version }}
+      public_repo: jbogaert-labs/vaultx
+      dry_run: ${{ inputs.dry_run }}
+    secrets:
+      RELEASE_APP_PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}

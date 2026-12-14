@@ -7,6 +7,7 @@ from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import func, select
 
+from app.core.config import get_settings
 from app.core.db import get_sessionmaker
 from app.models import VaultxRelease
 from app.services import nodes, preflight, releases
@@ -84,7 +85,7 @@ async def test_overview_unseen_per_admin_and_seen_only_moves_forward(admin, make
     assert [i["pr"] for i in items] == [5, 4, 3]
     four = items[1]
     assert four["title"] == "Vier" and four["migration"] == "0061" and four["kind"] == "doen"
-    assert four["url"] == "https://github.com/Jonasz1996/vaultx/pull/4"
+    assert four["url"] is None  # de publieke repo (standaard) krijgt enkel releases, geen PR's
     assert items[2]["kind"] == "weten" and items[0]["kind"] == "niets"
     assert body["counts"] == {"prs": 3, "doen": 1, "weten": 1, "migrations": 1}
     latest = body["latest_id"]
@@ -147,3 +148,11 @@ def test_the_running_changelog_is_this_repo():
     assert rows and rows[0]["pr"] > 300
     assert rows == tuple(preflight.changelog(preflight.ROOT))
     assert releases.running_changelog() is rows  # één keer gelezen per proces
+
+
+def test_pr_links_only_for_a_development_repo(monkeypatch):
+    """De publieke repo (standaard) krijgt enkel releases: geen link naar een PR van de ontwikkelrepo."""
+    assert releases.pull_url(4) is None
+    assert releases.pull_url(4, "https://github.com/JBogaert-Labs/VaultX/") is None
+    monkeypatch.setattr(get_settings(), "updates_repo", "example/vaultx")
+    assert releases.pull_url(4) == "https://github.com/example/vaultx/pull/4"

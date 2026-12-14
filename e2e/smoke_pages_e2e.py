@@ -68,6 +68,8 @@ def main() -> None:
         "VAULTX_NPM_SYNC_INTERVAL_MINUTES": "0",
         "VAULTX_VAULT_ICONS": "false",
         "VAULTX_LOG_LEVEL": "WARNING",
+        # Een ontwikkelrepo: dan linkt Nieuw in deze versie de PR's (de publieke repo krijgt er geen).
+        "VAULTX_UPDATES_REPO": "example/vaultx",
     }
     subprocess.run([sys.executable, "-m", "alembic", "downgrade", "base"], cwd=BACKEND, env=env, check=True)
     subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], cwd=BACKEND, env=env, check=True)
@@ -263,7 +265,7 @@ def main() -> None:
             notice.get_by_role("link", name="Wat is er nieuw?").click()
             card = page.locator(".card", has=page.get_by_role("heading", name="Nieuw in deze versie"))
             expect(card.get_by_role("link", name=f"#{prs[0]}", exact=True)).to_have_attribute(
-                "href", f"https://github.com/Jonasz1996/vaultx/pull/{prs[0]}", timeout=30_000
+                "href", f"https://github.com/example/vaultx/pull/{prs[0]}", timeout=30_000
             )
             expect(card).to_contain_text("eeeeeee")
             a11y += a11y_problems(page, "/systeem (nieuw in deze versie)")
@@ -281,7 +283,7 @@ def main() -> None:
             assert r.status == 200, r.text()
             main_sha = "f" * 40
             newer = {
-                "repo": "Jonasz1996/vaultx",
+                "repo": "example/vaultx",
                 "branch": "main",
                 "checked_at": "2026-12-08T18:00:00Z",
                 "running": {"commit": "e" * 40, "commit_short": "eeeeeee", "version": "0.7.0"},
@@ -289,7 +291,7 @@ def main() -> None:
                     "commit": main_sha,
                     "commit_short": "fffffff",
                     "date": "2026-12-08T17:30:00Z",
-                    "url": f"https://github.com/Jonasz1996/vaultx/commit/{main_sha}",
+                    "url": f"https://github.com/example/vaultx/commit/{main_sha}",
                 },
                 "status": "nieuwer",
                 "message": None,
@@ -300,7 +302,7 @@ def main() -> None:
                         "migration": "0099",
                         "on_update": "Zet in *Integraties* `X` aan",
                         "kind": "doen",
-                        "url": "https://github.com/Jonasz1996/vaultx/pull/999",
+                        "url": "https://github.com/example/vaultx/pull/999",
                     }
                 ],
                 "counts": {"prs": 1, "doen": 1, "weten": 0, "migrations": 1},

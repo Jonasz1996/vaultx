@@ -1,0 +1,139 @@
+# Workflow van de publieke repo (jbogaert-labs/vaultx): de publicatie (docs/releasing.md) zet de map
+# .github/public-workflows/ van de ontwikkelrepo daar als .github/workflows/. In de ontwikkelrepo
+# draait dit niet.
+#
+# De eigenaar publiceert elke release zelf in de webinterface van GitHub (Releases > Draft a new
+# release > tag vX.Y.Z > Publish release); deze workflow maakt of wijzigt nooit een release. Bij
+# "published":
+# - images: controleert dat de tag gelijk is aan de versie in de code en bouwt
+#   ghcr.io/<organisatie>/vaultx-backend en vaultx-web (amd64 en arm64) met de tags vX.Y.Z, X.Y.Z
+#   en X.Y, en latest behalve voor een pre-release, elk met een herkomstattest. De installers
+#   (docs/install.sh, docs/install.ps1) nemen latest, of de tag in VAULTX_VERSION;
+# - docs: de documentatiesite (docs/ en mkdocs.yml) naar GitHub Pages, met de gedeelde workflow van
+#   de organisatie.
+name: Release
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.release.tag_name }}
+
+      - name: Tag gelijk aan de versie in de code
+        id: v
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+          PRERELEASE: ${{ github.event.release.prerelease }}
+        run: |
+          tag="$TAG"
+          version=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' backend/app/__init__.py)
+          [ "$tag" = "v$version" ] || { echo "::error::tag $tag hoort v$version te zijn (backend/app/__init__.py)"; exit 1; }
+          owner=$(echo "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')
+          image="ghcr.io/$owner/vaultx"
+          if [ "$PRERELEASE" = "true" ]; then prerelease=true; else
+            case "$tag" in *-*) prerelease=true ;; *) prerelease=false ;; esac
+          fi
+          tags() {
+            echo "$1:$tag"
+            echo "$1:$version"
+            if [ "$prerelease" = false ]; then
+              echo "$1:$(echo "$version" | cut -d. -f1-2)"
+              echo "$1:latest"
+            fi
+          }
+          {
+            echo "image=$image"
+            echo "date=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "backend<<TAGS"
+            tags "$image-backend"
+            echo "TAGS"
+            echo "web<<TAGS"
+            tags "$image-web"
+            echo "TAGS"
+          } >>"$GITHUB_OUTPUT"
+          echo "Release $tag: $image-backend en $image-web (pre-release: $prerelease)" >>"$GITHUB_STEP_SUMMARY"
+
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Image backend
+        id: backend
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: docker/backend.Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          build-args: |
+            VAULTX_COMMIT=${{ github.sha }}
+            VAULTX_BUILD_DATE=${{ steps.v.outputs.date }}
+          tags: ${{ steps.v.outputs.backend }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.version=${{ github.event.release.tag_name }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.licenses=AGPL-3.0-only
+
+      - name: Image web
+        id: web
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: docker/frontend.Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.v.outputs.web }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.version=${{ github.event.release.tag_name }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.licenses=AGPL-3.0-only
+
+      - uses: actions/attest-build-provenance@v2
+        # Een attest kan op het gratis plan enkel in een publieke repo; de image staat er dan al.
+        continue-on-error: ${{ github.event.repository.private }}
+        with:
+          subject-name: ${{ steps.v.outputs.image }}-backend
+          subject-digest: ${{ steps.backend.outputs.digest }}
+          push-to-registry: true
+
+      - uses: actions/attest-build-provenance@v2
+        # Een attest kan op het gratis plan enkel in een publieke repo; de image staat er dan al.
+        continue-on-error: ${{ github.event.repository.private }}
+        with:
+          subject-name: ${{ steps.v.outputs.image }}-web
+          subject-digest: ${{ steps.web.outputs.digest }}
+          push-to-registry: true
+
+  docs:
+    # De gedeelde workflow vraagt deze rechten voor al zijn jobs; hier bouwt hij enkel de docs.
+    permissions:
+      contents: write
+      packages: write
+      pages: write
+      id-token: write
+      attestations: write
+    uses: jbogaert-labs/.github/.github/workflows/public-release.yml@main
+    with:
+      image: false
+      docs: true
