@@ -39,6 +39,18 @@ alle apps; in VaultX enkel wat specifiek is. Cipher-volgorde en OCSP/CRL op de V
 292. [x] **BREACH: geen compressie op antwoorden met geheimen** (#434): enkel de end-to-end versleutelde lijsten comprimeert
      VaultX zelf; de rest krijgt `no-transform`, en de nginx-site comprimeert enkel de statische bestanden.
 
+Client-apps 14/12 (Jonas, testronde 14/12): enkel fixen, lokaal testen, mergen zonder CI, eigen SHA en korte testlijst.
+
+293. [ ] **Invuller: updatekanaal en versiecheck**: zelf gehoste update.xml (Chromium, via een policy) en updates.json
+     (Firefox, ondertekend), en een melding in de extensie als er een nieuwere versie is.
+294. [ ] **Firefox-ondertekening (AMO unlisted) klaarzetten**: een workflow die Jonas draait zodra het AMO-account en de
+     sleutels er zijn.
+295. [ ] **sha256 bij elke losse download** (vaultx-notes, vaultx-ssh-agent, Obsidian-plugin, extensie) in de webinterface,
+     en `--version` en een updatecheck in de CLI's.
+296. [ ] **vaultx-ssh-agent: sleutels met een wachtzin** vragen de wachtzin in plaats van stil overgeslagen te worden;
+     PuTTY-sleutels (.ppk) omzetten of een duidelijke fout.
+297. [x] **Linkwarden-gsm-app als experimenteel markeren** (#436): in het venster *Linkwarden-extensie*, de plugin en de docs.
+
 ## Ronde 27 (13/12, zelf opgesteld na ronde 26: beveiliging, kluis, Authentik, cluster, Links, snelheid, vertalen)
 
 275. [x] (#422) **Sessies: één sessie afmelden, of alle andere** (beveiliging): bij je sessies (en als beheerder bij die van

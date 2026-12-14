@@ -126,6 +126,10 @@ export function LinkwardenKeys() {
         <li>{t("links.linkwarden.step3")}</li>
         <li>{t("links.linkwarden.step4")}</li>
       </ol>
+      <p className="small">
+        <Badge tone="warn">{t("links.linkwarden.app.badge")}</Badge> <strong>{t("links.linkwarden.app.title")}</strong>{" "}
+        {t("links.linkwarden.app.text")}
+      </p>
 
       <form className="row wrap" onSubmit={submit} aria-label={t("links.linkwarden.create")}>
         <input
