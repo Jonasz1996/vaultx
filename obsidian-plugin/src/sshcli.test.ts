@@ -3,7 +3,7 @@ import type { KeyObject } from "node:crypto";
 import { mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   WINDOWS_PIPE,
   configHome,
@@ -13,6 +13,7 @@ import {
   keyChange,
   loadAgentConfig,
   parseAgentCli,
+  passphrasePrompt,
   saveAgentConfig,
   socketProblem,
   writeSshFiles,
@@ -108,6 +109,31 @@ describe("tekst", () => {
     expect(keyChange([a, b], [a, b])).toBe("");
     expect(keyChange([a, b], [a, c])).toBe(" (nieuw: C; weg: B)");
     expect(keyChange([], [a])).toBe(" (nieuw: A)");
+  });
+});
+
+describe("wachtzin vragen", () => {
+  it("legt één keer uit, zegt wanneer de wachtzin niet klopte en toont de naam zonder stuurtekens", async () => {
+    const out: string[] = [];
+    const spy = vi.spyOn(process.stdout, "write").mockImplementation((chunk) => {
+      out.push(String(chunk));
+      return true;
+    });
+    const questions: string[] = [];
+    const prompt = passphrasePrompt(async (q) => {
+      questions.push(q);
+      return "antwoord";
+    });
+    try {
+      expect(await prompt("Server\u001b[2J", 1)).toBe("antwoord");
+      await prompt("Server\u001b[2J", 2);
+      await prompt("Ander", 1);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(questions).toEqual(['  Wachtzin voor "Server [2J": ', '  Wachtzin voor "Server [2J": ', '  Wachtzin voor "Ander": ']);
+    expect(out.filter((l) => l.includes("Enter = overslaan"))).toHaveLength(1);
+    expect(out.join("")).toContain("De wachtzin klopt niet (poging 2 van 3).");
   });
 });
 

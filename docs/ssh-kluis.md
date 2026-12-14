@@ -36,7 +36,10 @@ Niet:
 
 - **Een sleutel met wachtzin.** De kluis versleutelt al; haal de wachtzin eraf op een kopie en plak
   die: `cp ~/.ssh/id_ed25519 /tmp/k && ssh-keygen -p -N "" -f /tmp/k`, en wis `/tmp/k` daarna.
+  Kwam er toch een in de kluis (via een Bitwarden-app of een import), dan vraagt de agent de
+  wachtzin (zie hieronder).
 - **PuTTY-sleutels (`.ppk`).** Zet ze eerst om met PuTTYgen: *Conversions* > *Export OpenSSH key*.
+  Een `.ppk` die via een andere app in de kluis kwam, zet de agent zelf om.
 - **FIDO-sleutels (`sk-ssh-ed25519@openssh.com`).** Die blijven op je beveiligingssleutel.
 
 ## Koppelen aan een login
@@ -63,7 +66,7 @@ geheugen. Het is één bestand voor Node.js 20 of nieuwer, zonder installatie.
    dagen) en toont de sleutels:
 
    ```
-   vaultx-ssh-agent 0.1.0: 2 sleutels uit je kluis, enkel in het geheugen.
+   vaultx-ssh-agent 0.2.0: 2 sleutels uit je kluis, enkel in het geheugen.
      Proxmox sleutel  ssh-ed25519          SHA256:exTD…  root@192.168.1.5
      NAS sleutel      ecdsa-sha2-nistp384  SHA256:C5Jb…
    Agent: /run/user/1000/vaultx-ssh-agent.sock
@@ -77,8 +80,22 @@ geheugen. Het is één bestand voor Node.js 20 of nieuwer, zonder installatie.
    server en e-mailadres onthoudt het.
 
 Elke handtekening komt als regel in het venster, bv. `Ondertekend met "Proxmox sleutel": SSH-login
-als root` of `…: git-handtekening`. Een sleutel met wachtzin of in PuTTY-formaat slaat de agent
-over, met de reden.
+als root` of `…: git-handtekening`. Een item dat de agent niet kan gebruiken, staat bij
+*Overgeslagen*, met de reden.
+
+**Sleutels met een wachtzin.** Heeft een sleutel in de kluis een wachtzin, dan vraagt de agent die
+bij het starten in de terminal: `Wachtzin voor "<item>":`, zonder dat je typt zichtbaar wordt. Na een
+foute wachtzin vraagt hij opnieuw (drie keer); Enter slaat de sleutel over. De wachtzin blijft enkel
+in het geheugen en gaat nooit naar VaultX; de geopende sleutel onthoudt de agent tot hij stopt, ook
+als de kluis intussen verandert. Zonder terminal (systemd, `nohup`) vraagt hij niets, en een sleutel
+met wachtzin die pas later binnenkomt evenmin (een vraag zou het ophalen blokkeren): die staan bij
+*Overgeslagen* met wat je moet doen. Hij leest OpenSSH (`ssh-keygen -N`, ook met `-Z aes256-cbc`
+of `-Z aes256-gcm@openssh.com`) en PEM (PKCS#8, `ssh-keygen -m PEM`). Voor `chacha20-poly1305`
+geeft hij een fout: haal de wachtzin eraf zoals hierboven.
+
+**PuTTY-sleutels (`.ppk`, versie 2 en 3).** De agent zet ze zelf om, enkel in het geheugen: zonder
+wachtzin meteen, met een wachtzin na de vraag hierboven. Een beschadigde `.ppk` (de Private-MAC
+klopt niet) of versie 1 staat bij *Overgeslagen*; zet die om met PuTTYgen.
 
 **De ssh_config.** Elke login met een website `ssh://gebruiker@host:poort` en een gekoppelde sleutel
 wordt een `Host`-blok met de naam van de login: `ssh proxmox-root` (of `ssh 192.168.1.5`) kiest dan
@@ -112,7 +129,8 @@ gebruikt een eigen ssh; laat het die van Windows nemen met
 `git config --global core.sshCommand C:/Windows/System32/OpenSSH/ssh.exe`.
 
 Alle opties: `node vaultx-ssh-agent.mjs --help`. De code staat in `obsidian-plugin/src/sshcli.ts`
-(commando), `sshagent.ts` (agentprotocol), `sshvault.ts` (sleutels uit de kluis) en `sshconfig.ts`;
+(commando), `sshagent.ts` (agentprotocol), `sshvault.ts` (sleutels uit de kluis), `sshdecrypt.ts`
+(wachtzinnen en `.ppk`) en `sshconfig.ts`;
 `frontend/vite.config.ts` bouwt het mee met de webinterface.
 
 ## Plugin uit

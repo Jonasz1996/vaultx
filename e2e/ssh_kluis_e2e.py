@@ -12,8 +12,10 @@
    *SSH-agent*, starten met het master password, en dan met een eigen agent-client (handtekeningen
    nagekeken met `cryptography`) en, als ze er zijn, met de echte `ssh-add`, `ssh-keygen -Y sign`
    en `ssh -G`: alle sleutels (Ed25519, RSA, P-256, P-384) werken, een sleutel met wachtzin wordt
-   overgeslagen, de ssh_config klopt. Een verwijderd item verdwijnt na `kill -HUP`, plugin uit stopt de agent,
-   `--lock-after` vergrendelt, een fout master password laat niets achter, `logout` wist alles.
+   zonder terminal overgeslagen, de ssh_config klopt. Een verwijderd item verdwijnt na `kill -HUP`,
+   plugin uit stopt de agent, `--lock-after` vergrendelt, een fout master password laat niets achter.
+   In een terminal (pty) vraagt de agent de wachtzin (verborgen, opnieuw na een foute) en zet hij een
+   PuTTY-sleutel (.ppk) om (client-apps 14/12, punt 4); `logout` wist alles.
    Met VAULTX_E2E_SSHD=<pad naar sshd> ook een echte SSH-login via de ssh_config (lokaal).
 
     cd frontend && npm ci && npm run build && cd ..
@@ -26,6 +28,7 @@ from __future__ import annotations
 import base64
 import getpass
 import hashlib
+import hmac
 import json
 import os
 import queue
@@ -37,6 +40,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import textwrap
 import threading
 import time
 from pathlib import Path
@@ -197,6 +201,42 @@ def openssh_text(key) -> tuple[str, str]:
     return private, public
 
 
+def ppk_text(key: ed25519.Ed25519PrivateKey, comment: str) -> str:
+    """Een PuTTY-sleutel (.ppk versie 3, zonder wachtzin) zoals PuTTYgen hem bewaart."""
+
+    def string(b: bytes) -> bytes:
+        return struct.pack(">I", len(b)) + b
+
+    raw = serialization.Encoding.Raw
+    seed = key.private_bytes(
+        raw, serialization.PrivateFormat.Raw, serialization.NoEncryption()
+    )
+    point = key.public_key().public_bytes(raw, serialization.PublicFormat.Raw)
+    public = string(b"ssh-ed25519") + string(point)
+    # PuTTY bewaart het geheim als little-endian getal: nullen achteraan vallen weg.
+    private = string(seed.rstrip(b"\0"))
+    fields = (b"ssh-ed25519", b"none", comment.encode(), public, private)
+    mac = hmac.new(b"", b"".join(string(f) for f in fields), hashlib.sha256).hexdigest()
+
+    def lines(b: bytes) -> list[str]:
+        return textwrap.wrap(base64.b64encode(b).decode(), 64)
+
+    pub, priv = lines(public), lines(private)
+    return "\r\n".join(
+        [
+            "PuTTY-User-Key-File-3: ssh-ed25519",
+            "Encryption: none",
+            f"Comment: {comment}",
+            f"Public-Lines: {len(pub)}",
+            *pub,
+            f"Private-Lines: {len(priv)}",
+            *priv,
+            f"Private-MAC: {mac}",
+            "",
+        ]
+    )
+
+
 class AgentClient:
     """Een eigen client voor het SSH-agentprotocol, los van OpenSSH."""
 
@@ -323,6 +363,59 @@ class AgentProcess:
         if self.proc.poll() is None:
             self.proc.terminate()
             self.proc.wait(timeout=20)
+
+
+class TerminalAgent:
+    """vaultx-ssh-agent in een pseudo-terminal: enkel dan vraagt hij de wachtzin van een sleutel."""
+
+    def __init__(self, cmd: list[str], env: dict[str, str]) -> None:
+        import pty
+
+        self.master, slave = pty.openpty()
+        self.proc = subprocess.Popen(
+            cmd, env=env, stdin=slave, stdout=slave, stderr=slave, close_fds=True
+        )
+        os.close(slave)
+        self.text = ""
+        self.lock = threading.Lock()
+        threading.Thread(target=self._read, daemon=True).start()
+
+    def _read(self) -> None:
+        while True:
+            try:
+                chunk = os.read(self.master, 4096)
+            except OSError:
+                return
+            if not chunk:
+                return
+            with self.lock:
+                self.text += chunk.decode(errors="replace")
+
+    def wait_for(self, pattern: str, timeout: float = 60) -> None:
+        end = time.time() + timeout
+        while time.time() < end:
+            with self.lock:
+                if re.search(pattern, self.text):
+                    return
+            if self.proc.poll() is not None:
+                time.sleep(0.5)
+                with self.lock:
+                    if re.search(pattern, self.text):
+                        return
+                break
+            time.sleep(0.1)
+        raise AssertionError(f"{pattern!r} niet gezien:\n{self.text}")
+
+    def type(self, text: str) -> None:
+        os.write(self.master, text.encode() + b"\r")
+
+    def stop(self) -> None:
+        if self.proc.poll() is None:
+            self.proc.terminate()
+            self.proc.wait(timeout=20)
+        for line in self.text.splitlines():
+            print(f"    terminal | {line.rstrip()}")
+        os.close(self.master)
 
 
 def run_tool(cmd: list[str], env: dict[str, str], data: bytes | None = None) -> str:
@@ -586,7 +679,7 @@ def agent_steps(page, ctx, client: PyClient, ui: str, shots: Path | None) -> Non
         step("Het toestel staat in Mijn kluis > Apparaten, zonder 'ouder dan getest'")
         devices = ctx.request.get(f"{ui}/api/v1/me/vault").json()["devices"]
         mine = [d for d in devices if d.get("client_name") == "vaultx-ssh-agent"]
-        assert mine and mine[0]["client_version"] == "0.1.0", devices
+        assert mine and mine[0]["client_version"] == "0.2.0", devices
         assert not mine[0]["outdated"], mine
 
         step("Plugin uit: de agent stopt en wist de sleutels")
@@ -630,6 +723,55 @@ def agent_steps(page, ctx, client: PyClient, ui: str, shots: Path | None) -> Non
         assert not sock.exists()
     finally:
         again.stop()
+
+    step(
+        "In een terminal: de agent vraagt de wachtzin (opnieuw na een foute) en zet een .ppk om"
+    )
+    putty_key = ed25519.Ed25519PrivateKey.generate()
+    putty_id = client.create_ssh(
+        "PuTTY sleutel", ppk_text(putty_key, "laptop"), openssh_text(putty_key)[1], []
+    )
+    wanted = {
+        "Met wachtzin": locked_key.public_key(),
+        "PuTTY sleutel": putty_key.public_key(),
+    }
+    term = TerminalAgent(
+        [*node, "start", "--socket", str(sock), "--passwordenv", "VX_PW"], env
+    )
+    try:
+        term.wait_for(r"Enter = overslaan[\s\S]*Wachtzin voor \"Met wachtzin\": ")
+        term.type("verkeerd")
+        term.wait_for(r"poging 2 van 3\)\.[\s\S]*Wachtzin voor \"Met wachtzin\": ")
+        term.type("een-wachtzin")
+        term.wait_for(r"Stoppen: Ctrl\+C")
+        with term.lock:
+            out = term.text
+        assert "5 sleutels uit je kluis" in out, out
+        assert "Overgeslagen" not in out, out
+        # Verborgen invoer: de terminal toont de wachtzin niet, ook de foute niet.
+        assert "een-wachtzin" not in out and "verkeerd" not in out, out
+        ac = AgentClient(sock)
+        ids = {c: b for b, c in ac.identities()}
+        for name, public in wanted.items():
+            blob = base64.b64decode(
+                public.public_bytes(
+                    serialization.Encoding.OpenSSH, serialization.PublicFormat.OpenSSH
+                ).split()[1]
+            )
+            assert ids.get(name) == blob, (name, ids)
+            data = os.urandom(64)
+            alg, raw = ac.sign(blob, data)
+            check_agent_signature(blob, data, alg, raw)
+        term.proc.send_signal(signal.SIGTERM)
+        assert term.proc.wait(timeout=60) == 0
+        term.wait_for(r"Gestopt: sleutels gewist")
+        assert not sock.exists()
+    finally:
+        term.stop()
+    r7 = httpx.put(
+        f"{client.api}/api/ciphers/{putty_id}/delete", headers=client.headers
+    )
+    assert r7.status_code in (200, 204), r7.text
 
     step("logout: configmap leeg")
     r6 = subprocess.run(
