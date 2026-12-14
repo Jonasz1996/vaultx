@@ -1,11 +1,13 @@
 // Instellingen > Plugins: onderdelen van VaultX aan- of uitzetten. De kern (kluis, lokale login,
 // gebruikers, organisaties, audit, integraties) staat altijd aan; inloggen zonder Authentik hangt
-// van geen enkele plugin af.
+// van geen enkele plugin af. Teksten in de namespace plugins; de namen en beschrijvingen komen (nog)
+// in het Nederlands van de server. Plugins die nog niet stabiel zijn, krijgen het label Experimental.
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { api } from "../api/client";
 import { Badge, Card, ErrorBox, Loading, PageHeader } from "../components/ui";
+import { labels, useT } from "../i18n";
 
 interface PluginInfo {
   key: string;
@@ -20,6 +22,7 @@ interface PluginInfo {
   pages: string[];
   integration_groups: string[];
   background: string[];
+  experimental: boolean;
   source: "vaultx" | "env" | "standaard";
 }
 
@@ -29,13 +32,10 @@ interface PluginsResponse {
   categories: Record<string, string>;
 }
 
-const SOURCE: Record<PluginInfo["source"], string> = {
-  vaultx: "ingesteld in VaultX",
-  env: "uit VAULTX_PLUGINS_DISABLED",
-  standaard: "standaard",
-};
+const SOURCE = labels("plugins.source", ["vaultx", "env", "standaard"]);
 
 export function PluginsPage() {
+  const t = useT();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["plugins", "admin"], queryFn: () => api.get<PluginsResponse>("/api/v1/plugins") });
   const save = useMutation({
@@ -49,10 +49,7 @@ export function PluginsPage() {
   const names = Object.fromEntries(q.data.plugins.map((p) => [p.key, p.name]));
   return (
     <>
-      <PageHeader
-        title="Plugins"
-        subtitle="Zet onderdelen aan of uit. De kern (kluis, inloggen zonder Authentik, gebruikers, organisaties, audit, integraties) staat altijd aan."
-      />
+      <PageHeader title={t("plugins.title")} subtitle={t("plugins.subtitle")} />
       {save.error && <ErrorBox error={save.error} />}
       {Object.entries(q.data.categories).map(([cat, label]) => (
         <Card key={cat} title={label}>
@@ -69,33 +66,47 @@ export function PluginsPage() {
                       onChange={(e) => save.mutate({ [p.key]: e.target.checked })}
                     />
                     <strong>{p.name}</strong>
-                    {p.enabled ? <Badge tone="good">aan</Badge> : <Badge tone="neutral">uit</Badge>}
+                    {p.enabled ? (
+                      <Badge tone="good">{t("plugins.on")}</Badge>
+                    ) : (
+                      <Badge tone="neutral">{t("plugins.off")}</Badge>
+                    )}
+                    {p.experimental && (
+                      <Badge tone="warn" title={t("plugins.experimentalHint")}>
+                        {t("plugins.experimental")}
+                      </Badge>
+                    )}
                     <span className="muted small">{SOURCE[p.source]}</span>
                   </label>
                   <p className="muted small">{p.description}</p>
                   {p.blocked_by.length > 0 && (
                     <p className="small">
-                      <Badge tone="warn">wacht op</Badge> {p.blocked_by.map((k) => names[k] ?? k).join(", ")}
+                      <Badge tone="warn">{t("plugins.waitsFor")}</Badge> {p.blocked_by.map((k) => names[k] ?? k).join(", ")}
                     </p>
                   )}
-                  {p.background.length > 0 && <p className="muted small">Achtergrond: {p.background.join(", ")}</p>}
+                  {p.background.length > 0 && (
+                    <p className="muted small">{t("plugins.background", { list: p.background.join(", ") })}</p>
+                  )}
                   {p.enabled && (p.pages.length > 0 || p.integration_groups.length > 0) && (
                     <p className="small row">
                       {p.pages.length > 0 && (
                         <Link to={p.pages[0]}>
-                          Openen<span className="sr-only">: {p.name}</span>
+                          {t("plugins.open")}
+                          <span className="sr-only">: {p.name}</span>
                         </Link>
                       )}
                       {p.integration_groups.length > 0 && (
                         <Link to="/instellingen/integraties">
-                          Instellen bij Integraties<span className="sr-only">: {p.name}</span>
+                          {t("plugins.integrations")}
+                          <span className="sr-only">: {p.name}</span>
                         </Link>
                       )}
                     </p>
                   )}
                   {p.source === "vaultx" && (
                     <button className="btn btn-ghost" disabled={save.isPending} onClick={() => save.mutate({ [p.key]: null })}>
-                      Terug naar standaard<span className="sr-only">: {p.name}</span>
+                      {t("plugins.reset")}
+                      <span className="sr-only">: {p.name}</span>
                     </button>
                   )}
                 </li>

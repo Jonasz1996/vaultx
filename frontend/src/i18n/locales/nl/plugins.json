@@ -1,0 +1,18 @@
+{
+  "title": "Plugins",
+  "subtitle": "Zet onderdelen aan of uit. De kern (kluis, inloggen zonder Authentik, gebruikers, organisaties, audit, integraties) staat altijd aan.",
+  "on": "aan",
+  "off": "uit",
+  "source": {
+    "vaultx": "ingesteld in VaultX",
+    "env": "uit VAULTX_PLUGINS_DISABLED",
+    "standaard": "standaard"
+  },
+  "waitsFor": "wacht op",
+  "background": "Achtergrond: {list}",
+  "open": "Openen",
+  "integrations": "Instellen bij Integraties",
+  "reset": "Terug naar standaard",
+  "experimental": "Experimenteel",
+  "experimentalHint": "Nog niet stabiel: kan nog veranderen of verdwijnen."
+}
