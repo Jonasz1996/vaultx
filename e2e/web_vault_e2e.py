@@ -823,6 +823,24 @@ def main() -> None:
             expect(page.locator(".wv-items .wv-row")).to_have_count(2)
             assert len(leak_puts) == 2, leak_puts
 
+            step("Lekcheck niet bereikbaar (webcheck 13/12): een rustige melding, geen kale 502")
+
+            def hibp_down(route) -> None:
+                body = {"error": "leakcheck_unreachable", "detail": "Lekcheck niet bereikbaar (ConnectError)."}
+                route.fulfill(status=503, content_type="application/json", body=json.dumps(body))
+
+            page.route("**/api/v1/password-health/pwned/*", hibp_down)
+            page.get_by_role("button", name=re.compile("^Opnieuw controleren")).click()
+            notice = page.get_by_role("status").filter(has_text="Lekcheck niet bereikbaar.")
+            expect(notice).to_be_visible(timeout=30_000)
+            expect(notice).to_contain_text("api.pwnedpasswords.com")
+            expect(page.locator(".wv-health .error-box")).to_have_count(0)
+            # Niets onthouden: de items van de vorige controle blijven als gelekt staan.
+            expect(page.locator(".wv-items .wv-row")).to_have_count(2)
+            assert len(leak_puts) == 2, leak_puts
+            shot(page, "04d-lekcheck-niet-bereikbaar")
+            page.unroute("**/api/v1/password-health/pwned/*", hibp_down)
+
             step("Onveilige websites (backlog 238): logins op http://, in de browser uitgerekend")
             unsafe = page.locator(".wv-nav button", has_text="Onveilige websites")
             unsafe.click()

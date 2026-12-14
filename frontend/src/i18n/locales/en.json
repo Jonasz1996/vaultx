@@ -882,6 +882,10 @@
         "website": "This item has no website yet. Add one, or choose Random.",
         "words": "The word list didn't load. Try again."
       }
+    },
+    "leakcheck": {
+      "title": "Leak check unavailable.",
+      "unreachable": "VaultX can't reach Have I Been Pwned (api.pwnedpasswords.com) right now{reason}. Your vault is fine. Let the nodes reach that address, or turn the leak check off under Settings > Integrations; VaultX tries again by itself."
     }
   },
   "access": {

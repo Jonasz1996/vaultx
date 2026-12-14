@@ -882,6 +882,10 @@
         "website": "Dit item heeft nog geen website. Vul er een in, of kies Willekeurig.",
         "words": "De woordenlijst laadde niet. Probeer het opnieuw."
       }
+    },
+    "leakcheck": {
+      "title": "Lekcheck niet bereikbaar.",
+      "unreachable": "VaultX kan Have I Been Pwned (api.pwnedpasswords.com) nu niet bereiken{reason}. Je kluis is in orde. Laat de nodes dat adres bereiken, of zet de lekcheck uit bij Instellingen > Integraties; VaultX probeert het vanzelf opnieuw."
     }
   },
   "access": {

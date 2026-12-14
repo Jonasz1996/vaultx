@@ -116,17 +116,19 @@ async def clean_db(migrated_db: None):
 def github_offline():
     """De plugin updates (backlog 184) vraagt in tests nooit echt GitHub: zonder eigen transport
     antwoordt "GitHub" met 503. Een test die meer wil, zet zelf updates.TRANSPORT."""
-    from app.services import component_updates, sso_beheer, updates
+    from app.services import component_updates, hibp, sso_beheer, updates
 
     updates.TRANSPORT = httpx.MockTransport(lambda request: httpx.Response(503))
     updates.forget()
     component_updates.forget()
     sso_beheer.forget_live()
+    hibp.clear_cache()
     yield
     updates.TRANSPORT = None
     updates.forget()
     component_updates.forget()
     sso_beheer.forget_live()
+    hibp.clear_cache()
 
 
 @pytest.fixture(autouse=True)

@@ -3,6 +3,7 @@
 // SHA-1-hash naar VaultX, die bij Have I Been Pwned de lijst met dat begin ophaalt (k-anonimiteit).
 // Dit is enkel een overzicht: VaultX weigert nooit een wachtwoord bij het opslaan.
 
+import { ApiError } from "../api/client";
 import type { ItemView } from "./items";
 
 export type Strength = "zwak" | "matig" | "sterk";
@@ -96,10 +97,18 @@ export async function pwnedCount(pw: string, range: (prefix: string) => Promise<
 export async function fetchRange(prefix: string): Promise<string> {
   const res = await fetch(`/api/v1/password-health/pwned/${prefix}`, { credentials: "same-origin" });
   if (!res.ok) {
-    const data = await res.json().catch(() => ({}));
-    throw new Error((data as { detail?: string }).detail ?? `Have I Been Pwned: fout ${res.status}`);
+    const data = (await res.json().catch(() => ({}))) as { detail?: string; error?: string };
+    throw new ApiError(res.status, data.error ?? "error", data.detail ?? `Have I Been Pwned: fout ${res.status}`);
   }
   return res.text();
+}
+
+/**
+ * Webcheck 13/12: kan VaultX Have I Been Pwned niet bereiken (node zonder internet), dan is dat geen
+ * fout van de kluis maar "lekcheck niet bereikbaar". Ook een proxy die 502/503/504 geeft, telt mee.
+ */
+export function leakcheckDown(err: unknown): boolean {
+  return err instanceof ApiError && (err.code === "leakcheck_unreachable" || [502, 503, 504].includes(err.status));
 }
 
 /** Alle unieke wachtwoorden één keer opzoeken; item-id -> aantal keer gelekt (enkel > 0). */
@@ -132,6 +141,8 @@ export interface LeakState {
   passwords: number;
   /** HIBP aan (Integraties)? Uit: niet vanzelf controleren. */
   enabled: boolean;
+  /** Waarom de lekcheck nu niet kan (VaultX bereikt HIBP niet), anders null. */
+  unreachable?: string | null;
   /** Langer dan een dag geleden (of nooit), en HIBP aan: de webkluis controleert dan vanzelf. */
   due: boolean;
   items: { cipher_id: string; since: string }[];

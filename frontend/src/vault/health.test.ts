@@ -1,8 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "../api/client";
 import type { ItemView } from "./items";
 import {
   analyze,
   checkPwned,
+  fetchRange,
+  leakcheckDown,
   httpsVersion,
   isLocalHost,
   knownLeaks,
@@ -135,5 +138,26 @@ describe("onveilige websites (backlog 238)", () => {
       expect(isLocalHost(h), h).toBe(true);
     for (const h of ["example.com", "8.8.8.8", "172.32.0.1", "192.169.0.1", "100.128.0.1", "2001:db8::1", "lan.example.com"])
       expect(isLocalHost(h), h).toBe(false);
+  });
+});
+
+describe("lekcheck niet bereikbaar (webcheck 13/12)", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("de fout van de server behoudt haar code; niet bereikbaar is geen gewone fout", async () => {
+    const body = { error: "leakcheck_unreachable", detail: "Lekcheck niet bereikbaar: … (ConnectError)." };
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(body), { status: 503 })));
+    const err = await fetchRange("ABCDE").catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect((err as ApiError).code).toBe("leakcheck_unreachable");
+    expect(leakcheckDown(err)).toBe(true);
+  });
+
+  it("ook een proxy die 502/504 geeft; een gewone fout of iets anders niet", () => {
+    expect(leakcheckDown(new ApiError(502, "error", "Bad Gateway"))).toBe(true);
+    expect(leakcheckDown(new ApiError(504, "error", "Gateway Timeout"))).toBe(true);
+    expect(leakcheckDown(new ApiError(422, "invalid", "5 tekens"))).toBe(false);
+    expect(leakcheckDown(new Error("kapot"))).toBe(false);
+    expect(leakcheckDown(null)).toBe(false);
   });
 });
