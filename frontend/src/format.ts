@@ -32,6 +32,16 @@ export function relative(value: string | null | undefined): string {
   return rtf.format(Math.round(diff / 86400), "day");
 }
 
+const numbers = new Map<string, Intl.NumberFormat>();
+
+/** Een getal met scheidingstekens in de taal van de gebruiker (600.000 / 600,000). */
+export function formatNumber(n: number): string {
+  const code = locale();
+  let f = numbers.get(code);
+  if (!f) numbers.set(code, (f = new Intl.NumberFormat(code === "nl" ? "nl-BE" : code)));
+  return f.format(n);
+}
+
 export function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} kB`;

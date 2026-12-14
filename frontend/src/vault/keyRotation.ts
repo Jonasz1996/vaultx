@@ -5,6 +5,7 @@
 // De nieuwe sleutel en de ontsleutelde gegevens verlaten deze browser nooit.
 
 import { ApiError, api, mutationHeaders } from "../api/client";
+import { labels } from "../i18n";
 import {
   decryptBytes,
   decryptToBytes,
@@ -43,20 +44,8 @@ export const KINDS = [
 ] as const;
 export type RotationKind = (typeof KINDS)[number];
 
-export const KIND_LABELS: Record<RotationKind, string> = {
-  cipher: "items",
-  cipher_version: "versies van items",
-  attachment: "bijlagen van items",
-  folder: "mappen",
-  send: "Sends",
-  emergency: "noodtoegang",
-  note: "notities",
-  note_version: "versies van notities",
-  note_file: "bijlagen van notities",
-  config: "configs",
-  config_version: "versies van configs",
-  profile: "browserprofiel",
-};
+/** Wat er opnieuw versleuteld wordt ("items", "versies van notities", ...), in de taal van de gebruiker. */
+export const KIND_LABELS = labels("myvault.kinds", KINDS) as Record<RotationKind, string>;
 
 /** Versleutelde kolommen per soort (zoals de server ze verwacht). */
 const COLUMNS: Record<Exclude<RotationKind, "note_file">, readonly string[]> = {

@@ -13,14 +13,12 @@ export function SshAgentCard({ s }: { s: VaultStatus }) {
   const t = useT();
   const release = useRelease(DIR);
   return (
-    <Card title="SSH-agent">
+    <Card title={t("myvault.sshAgentCard.title")}>
       <p className="small">
-        Met <strong>vaultx-ssh-agent</strong> gebruiken ssh, git, scp en rsync de SSH-sleutels uit je kluis. De agent
-        ontsleutelt op je toestel (Node.js 20 of nieuwer) en houdt de private sleutels enkel in het geheugen: niets op
-        schijf, en na 8 uur zonder handtekening vergrendelt hij.
+        {t("myvault.sshAgentCard.introBefore")}{" "}<strong>vaultx-ssh-agent</strong>{" "}{t("myvault.sshAgentCard.introAfter")}
       </p>
       <p className="row">
-        <span>Downloaden:</span>
+        <span>{t("myvault.sshAgentCard.download")}</span>
         <a className="btn" href={FILE} download="vaultx-ssh-agent.mjs">
           vaultx-ssh-agent.mjs
         </a>
@@ -32,23 +30,18 @@ export function SshAgentCard({ s }: { s: VaultStatus }) {
       </pre>
       <ol className="steps small">
         <li>
-          Laat het venster open: de agent loopt tot Ctrl+C. Hij toont de regel <code>export SSH_AUTH_SOCK=…</code>{" "}
-          voor je shell.
+          {t("myvault.sshAgentCard.runBefore")}{" "}<code>export SSH_AUTH_SOCK=…</code>{" "}{t("myvault.sshAgentCard.runAfter")}
         </li>
         <li>
-          Zet bovenaan <code>~/.ssh/config</code> de regel <code>Include ~/.config/vaultx-ssh/ssh_config</code>. Elke
-          login met een adres <code>ssh://gebruiker@host</code> en een gekoppelde sleutel wordt een Host: bv.{" "}
-          <code>ssh proxmox-root</code> kiest zelf gebruiker, poort en sleutel.
+          {t("myvault.sshAgentCard.configBefore")}{" "}<code>~/.ssh/config</code>{" "}{t("myvault.sshAgentCard.configLine")}{" "}<code>Include ~/.config/vaultx-ssh/ssh_config</code>{t("myvault.sshAgentCard.configMiddle")}{" "}<code>ssh://gebruiker@host</code>{" "}{t("myvault.sshAgentCard.configHost")}{" "}
+          <code>ssh proxmox-root</code>{" "}{t("myvault.sshAgentCard.configAfter")}
         </li>
         <li>
-          Windows: zet eerst de dienst <em>OpenSSH Authentication Agent</em> uit; ssh en git van Windows vinden de agent
-          dan vanzelf.
+          {t("myvault.sshAgentCard.windowsBefore")}{" "}<em>OpenSSH Authentication Agent</em>{" "}{t("myvault.sshAgentCard.windowsAfter")}
         </li>
       </ol>
       <p className="muted small">
-        Heeft een sleutel een wachtzin, dan vraagt de agent die bij het starten; PuTTY-sleutels (.ppk) zet hij zelf
-        om. Wijzigingen in je kluis komen vanzelf binnen, en een nieuwere versie van de agent meldt hij. Stoppen met
-        dit toestel: <code>node vaultx-ssh-agent.mjs logout</code> en het toestel afmelden bij Apparaten.
+        {t("myvault.sshAgentCard.stopBefore")}{" "}<code>node vaultx-ssh-agent.mjs logout</code>{" "}{t("myvault.sshAgentCard.stopAfter")}
       </p>
     </Card>
   );
