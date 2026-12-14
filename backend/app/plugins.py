@@ -598,8 +598,9 @@ PLUGINS: tuple[Plugin, ...] = (
         "een sleutel die je maakt in Links > Linkwarden-extensie. VaultX spreekt het deel van de "
         "Linkwarden-API dat de extensie gebruikt: collecties en tags kiezen, een pagina bewaren (ook alle "
         "tabbladen of via het rechtermuismenu), zien of een pagina al bewaard is en een screenshot opladen. "
-        "Een sleutel werkt enkel daarvoor, verloopt en is in te trekken. Standaard uit: aan = een nieuwe "
-        "manier om met een sleutel in Links te schrijven.",
+        "Een sleutel werkt enkel daarvoor, verloopt en is in te trekken. De gsm-app van Linkwarden is "
+        "experimenteel: ze werkt nog niet met VaultX. Standaard uit: aan = een nieuwe manier om met een "
+        "sleutel in Links te schrijven.",
         "kennis",
         requires=("links",),
         default_enabled=False,

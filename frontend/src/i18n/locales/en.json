@@ -457,7 +457,12 @@
       "lastUsed": "Last used",
       "never": "never",
       "revoke": "Revoke",
-      "revokeLabel": "Revoke key {name}"
+      "revokeLabel": "Revoke key {name}",
+      "app": {
+        "badge": "experimental",
+        "title": "Linkwarden phone app:",
+        "text": "doesn't work with VaultX yet. It uses much more of the Linkwarden API than the extension (signing in with a password, the overview, reading, archives). To save from your phone, use VaultX as an app: share a page to VaultX."
+      }
     },
     "import": {
       "title": "Import links",

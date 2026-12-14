@@ -551,9 +551,11 @@ en die maakt VaultX als ze nog niet bestaat (zoals Linkwarden).
 Wat niet werkt: aanmelden met gebruikersnaam en wachtwoord (de extensie zegt dan *Invalid
 credentials*); de sleutel is de enige manier, en hij werkt enkel voor deze routes, nooit voor je
 kluis, notities of `/api/v1`. Afmelden in de extensie laat de sleutel geldig: intrekken doe je in
-VaultX, in hetzelfde venster. De gsm-app van Linkwarden gebruikt veel meer van de Linkwarden-API
-(overzicht, lezen, archieven): die werkt nog niet met VaultX; bewaren vanaf je gsm gaat via VaultX als
-app (hieronder).
+VaultX, in hetzelfde venster.
+
+De **gsm-app van Linkwarden** is experimenteel en staat zo ook in het venster *Linkwarden-extensie*:
+ze gebruikt veel meer van de Linkwarden-API (aanmelden met een wachtwoord, het overzicht, lezen,
+archieven) en werkt nog niet met VaultX. Bewaren vanaf je gsm gaat via VaultX als app (hieronder).
 
 Linkwarden telt met getallen, VaultX met UUID's: het getal van een collectie, tag of link in de
 extensie zijn de eerste 6 bytes van de UUID. In de auditlog staat een link die zo binnenkwam als

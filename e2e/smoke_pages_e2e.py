@@ -1633,6 +1633,22 @@ def main() -> None:
             assert r.ok, r.text()
             page.unroute("**/api/v1/admin/vaults*")
 
+            step("Links: de gsm-app van Linkwarden staat als experimenteel (client-apps 14/12, punt 5)")
+            r = page.request.put(f"{ui}/api/v1/plugins", headers=CSRF, data={"changes": {"links-linkwarden": True}})
+            assert r.ok, r.text()
+            page.goto(f"{ui}/links")
+            page.get_by_role("button", name="Linkwarden-extensie", exact=True).click()
+            dialog = page.get_by_role("dialog")
+            expect(dialog).to_contain_text("Gsm-app van Linkwarden:", timeout=30_000)
+            expect(dialog.locator(".badge", has_text="experimenteel")).to_be_visible()
+            a11y += a11y_problems(page, "/links (Linkwarden-extensie)")
+            if shots:
+                dialog.screenshot(path=str(shots / "links-linkwarden-app-experimenteel.png"))
+            page.keyboard.press("Escape")
+            expect(dialog).to_have_count(0)
+            r = page.request.put(f"{ui}/api/v1/plugins", headers=CSRF, data={"changes": {"links-linkwarden": None}})
+            assert r.ok, r.text()
+
             step("Via de zijbalk (lazy geladen pagina's na elkaar)")
             page.goto(f"{ui}/")
             links = page.locator("aside nav a[href^='/']")

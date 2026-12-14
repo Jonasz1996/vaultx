@@ -457,7 +457,12 @@
       "lastUsed": "Laatst gebruikt",
       "never": "nooit",
       "revoke": "Intrekken",
-      "revokeLabel": "Sleutel {name} intrekken"
+      "revokeLabel": "Sleutel {name} intrekken",
+      "app": {
+        "badge": "experimenteel",
+        "title": "Gsm-app van Linkwarden:",
+        "text": "werkt nog niet met VaultX. Ze gebruikt veel meer van de Linkwarden-API dan de extensie (aanmelden met een wachtwoord, het overzicht, lezen, archieven). Bewaren vanaf je gsm gaat via VaultX als app: deel een pagina naar VaultX."
+      }
     },
     "import": {
       "title": "Links importeren",
