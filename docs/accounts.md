@@ -49,6 +49,10 @@ Authentik even niet bereikbaar is.
 - Tweede stap: koppel een YubiKey, andere FIDO2-sleutel of passkey op je eigen gebruikerspagina
   (klik op je naam linksonder → *Beveiligingssleutels voor het wachtwoordlogin*). Daarna vraagt
   de loginpagina na je wachtwoord om de sleutel. Zie hieronder.
+- Een beheerder met een wachtwoord maar zonder tweede stap ziet bovenaan elke pagina een gele
+  vraag om die in te stellen (*Nu instellen* springt naar de juiste plek op je gebruikerspagina,
+  *Later* verbergt de vraag tot je de browser sluit). Wie enkel via Authentik inlogt, krijgt de
+  vraag niet: daar regelt Authentik de MFA.
 
 ## Beveiligingssleutel na het wachtwoord
 

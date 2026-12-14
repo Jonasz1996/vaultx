@@ -30,6 +30,8 @@ export function LoginAuthenticatorApp() {
     setPending(null);
     setMode(null);
     void qc.invalidateQueries({ queryKey: ["me", "security-keys"] });
+    // /me zegt of er een tweede stap is (de vraag bovenaan voor beheerders).
+    void qc.invalidateQueries({ queryKey: ["me"], exact: true });
   };
   const start = useMutation({
     mutationFn: () => api.post<{ secret: string; uri: string }>(`${BASE}/start`, { password }),

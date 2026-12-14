@@ -6,6 +6,7 @@ import { useAppManifest } from "../appManifest";
 import { userLabel } from "../format";
 import { setLocale, useT } from "../i18n";
 import { LocalePicker } from "./LocalePicker";
+import { MfaNudge } from "./mfaNudge";
 import { VaultKeyProvider } from "../notes/session";
 import { WebVaultProvider } from "../vault/webSession";
 import { Loading } from "./ui";
@@ -75,6 +76,7 @@ export function Layout() {
         )}
       </aside>
       <main className="content">
+        {me && <MfaNudge me={me} />}
         <VaultKeyProvider>
           <WebVaultProvider>
             <Suspense fallback={<Loading />}>

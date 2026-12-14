@@ -105,3 +105,24 @@ async def test_authentik_button_on_the_lan_ip(make_client, monkeypatch):
     m = (await lan.get("/auth/methods")).json()
     assert m["authentik"] is False and m["authentik_url"] == "https://vaultx.example.com/login"
     assert m["auto_redirect"] is False and m["silent"] is False, "nooit vanzelf doorsturen"
+
+
+async def test_me_says_whether_the_password_has_a_second_step(admin, make_client):
+    """Jonas 14/12 (vóór publicatie): de webinterface vraagt een beheerder met een wachtwoord maar
+    zonder tweede stap om er een in te stellen; /me zegt of er een is (app of sleutel)."""
+    await create(admin)
+    c = await make_client()
+    await pw_login(c, "carol")
+    assert (await c.get("/api/v1/me")).json()["login_second_factor"] is False
+    started = (await c.post_json("/api/v1/me/login-totp/start", {"password": PW})).json()
+    r = await c.post_json("/api/v1/me/login-totp/confirm", {"code": _next_code(started["secret"])})
+    assert r.status_code == 200, r.text
+    assert (await c.get("/api/v1/me")).json()["login_second_factor"] is True
+
+    # Een beveiligingssleutel telt ook.
+    await create(admin, username="dave", email="dave@example.com")
+    d = await make_client()
+    await pw_login(d, "dave")
+    assert (await d.get("/api/v1/me")).json()["login_second_factor"] is False
+    await add_login_key(d, SoftKey())
+    assert (await d.get("/api/v1/me")).json()["login_second_factor"] is True

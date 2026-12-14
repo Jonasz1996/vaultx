@@ -29,11 +29,15 @@ router = APIRouter(prefix="/me", tags=["me"])
 @router.get("", response_model=MeOut, summary="Ingelogde gebruiker met lidmaatschappen")
 async def me(p: CurrentPrincipal, db: DbSession, settings: SettingsDep) -> MeOut:
     svc = UserService(db, settings)
+    second = p.user.login_totp_secret is not None
+    if not second and p.user.has_password:
+        second = bool(await LoginSecurityKeyService(db, settings).keys(p.user.id))
     return MeOut(
         **UserOut.model_validate(p.user).model_dump(),
         memberships=await svc.memberships_of(p.user.id),
         auth_method=p.auth_method,
         default_locale=settings.default_locale,
+        login_second_factor=second,
     )
 
 
