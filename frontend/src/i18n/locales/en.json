@@ -21,7 +21,10 @@
       "checksums": "SHA-256 of the downloads",
       "verify": "Verify after downloading:",
       "version": "version {version}"
-    }
+    },
+    "timeout": "No answer from VaultX within {seconds} s (time-out)",
+    "invalidInput": "Invalid input ({field}): {message}",
+    "field": "field"
   },
   "shell": {
     "mainMenu": "Main menu",
@@ -1184,6 +1187,41 @@
         "prullenbak": "Empty the vault trash",
         "sleutelrotatie": "Clean up old key rotations"
       }
+    },
+    "levels": {
+      "fail": "ERROR",
+      "warn": "ATTENTION",
+      "info": "INFO",
+      "ok": "OK"
+    },
+    "summaryNone": "no findings",
+    "headline": {
+      "fail": "There is at least one error: this node should not get traffic until it is fixed.",
+      "warn": "Everything works, but something needs attention.",
+      "ok": "All good."
+    },
+    "releases": {
+      "kinds": {
+        "doen": "To do",
+        "weten": "Good to know",
+        "niets": "Nothing to do"
+      },
+      "prs": {
+        "one": "{count} PR new",
+        "other": "{count} PRs new"
+      },
+      "todo": {
+        "one": "of which {count} needs something on update",
+        "other": "of which {count} need something on update"
+      },
+      "migrations": {
+        "one": "{count} migration (runs automatically)",
+        "other": "{count} migrations (run automatically)"
+      },
+      "nothingNew": "Nothing new since the previous version.",
+      "updated": "VaultX was updated: {counts}.",
+      "whatsNew": "What's new?",
+      "seen": "Seen"
     }
   },
   "ssoTabs": {
@@ -1275,5 +1313,49 @@
     },
     "never": "never",
     "unknownUser": "(unknown)"
+  },
+  "server": {
+    "De Authentik-API is niet ingesteld (Integraties > Authentik-API).": "The Authentik API is not set up (Integrations > Authentik API).",
+    "De Authentik-API is niet ingesteld op de VaultX-server": "The Authentik API is not set up on the VaultX server",
+    "Authentik: {error}": "Authentik: {error}",
+    "Sync met media is niet ingesteld (Integraties > Sync met media)": "Sync with media is not set up (Integrations > Sync with media)",
+    "Plugin '{name}' staat uit (Instellingen > Plugins)": "Plugin '{name}' is off (Settings > Plugins)",
+    "Organisatie niet gevonden": "Organization not found",
+    "Team niet gevonden": "Team not found",
+    "Gebruiker niet gevonden": "User not found",
+    "Applicatie niet gevonden": "Application not found",
+    "App niet gevonden": "App not found",
+    "Host niet gevonden": "Host not found",
+    "NPM-koppeling niet gevonden": "NPM connection not found",
+    "Collectie niet gevonden": "Collection not found",
+    "Link niet gevonden": "Link not found",
+    "Item niet gevonden": "Item not found",
+    "Bijlage niet gevonden": "Attachment not found",
+    "Sleutel niet gevonden": "Key not found",
+    "Apparaat niet gevonden": "Device not found",
+    "Noodtoegang niet gevonden": "Emergency access not found",
+    "Je hebt nog geen kluis": "You don't have a vault yet",
+    "Activeer eerst je kluis op de pagina Mijn kluis": "Activate your vault first on the My vault page",
+    "De kluis is uitgeschakeld op deze server": "The vault is switched off on this server",
+    "CSRF-header ontbreekt": "CSRF header missing",
+    "Deze Send bestaat niet (meer)": "This Send doesn't exist (any more)",
+    "Dit account is gedeactiveerd in VaultX": "This account is deactivated in VaultX",
+    "Inloggen met een wachtwoord staat uit": "Logging in with a password is off",
+    "Inloggen met een wachtwoord staat uit (VAULTX_LOCAL_LOGIN_ENABLED)": "Logging in with a password is off (VAULTX_LOCAL_LOGIN_ENABLED)",
+    "Te veel foute pogingen. Probeer het over enkele minuten opnieuw.": "Too many wrong attempts. Try again in a few minutes.",
+    "Te veel mislukte pogingen. Probeer het over enkele minuten opnieuw.": "Too many failed attempts. Try again in a few minutes.",
+    "Een bijlage mag hoogstens {size} MB zijn": "An attachment may be at most {size} MB",
+    "Schrijven naar deze NPM staat uit op de koppeling": "Writing to this NPM is switched off on the connection",
+    "enkel http- of https-adressen": "only http or https addresses",
+    "geen geldige domeinnaam": "not a valid domain name",
+    "Het antwoord van de sleutel is onleesbaar.": "The answer of the key is unreadable.",
+    "Deze aanmeldaanvraag bestaat niet (meer).": "This login request doesn't exist (any more).",
+    "Bevestig eerst de host key van het toestel": "Confirm the host key of the device first",
+    "Geef een SSH-wachtwoord of een private key": "Give an SSH password or a private key",
+    "Je kan hoogstens {count} passkeys koppelen om te ontgrendelen.": "You can link at most {count} passkeys to unlock.",
+    "Jezelf kies je niet als vertrouwd persoon": "You can't choose yourself as a trusted person",
+    "Onbekende plugin: {key}": "Unknown plugin: {key}",
+    "{field}: aan of uit": "{field}: on or off",
+    "Typ TERUGZETTEN om te bevestigen": "Type TERUGZETTEN to confirm"
   }
 }

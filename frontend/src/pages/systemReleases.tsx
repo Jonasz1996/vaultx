@@ -8,6 +8,7 @@ import { api } from "../api/client";
 import { Badge, Card, ErrorBox } from "../components/ui";
 import { formatDate } from "../format";
 import { KIND_LABEL, inlineMarkdown, releaseHeadline, type ReleaseItem, type ReleaseOverview } from "./releaseModel";
+import { useT } from "../i18n";
 
 export const RELEASES = ["systeem", "releases"];
 
@@ -47,6 +48,7 @@ function Markdown({ text }: { text: string }) {
 }
 
 export function ReleaseItemRow({ item }: { item: ReleaseItem }) {
+  const t = useT();
   const migration = item.migration && item.migration.toLowerCase() !== "geen" ? item.migration : null;
   return (
     <li className="release-item">
@@ -58,13 +60,13 @@ export function ReleaseItemRow({ item }: { item: ReleaseItem }) {
         ) : (
           <span>#{item.pr}</span>
         )}
-        <strong>{item.title ?? "(niet meer in CHANGELOG.md)"}</strong>
-        {migration && <Badge tone="neutral">migratie {migration}</Badge>}
+        <strong>{item.title ?? t("systemStatus.releaseItemRow.noLongerInChangelog")}</strong>
+        {migration && <Badge tone="neutral">{t("systemStatus.releaseItemRow.migration", { migration })}</Badge>}
         {item.kind !== "niets" && <Badge tone={item.kind === "doen" ? "warn" : "neutral"}>{KIND_LABEL[item.kind]}</Badge>}
       </div>
       {item.kind !== "niets" && (
         <p className="small muted">
-          Bij de update: <Markdown text={item.on_update} />
+          {t("systemStatus.releaseItemRow.onUpdate")}{" "}<Markdown text={item.on_update} />
         </p>
       )}
     </li>
@@ -73,15 +75,16 @@ export function ReleaseItemRow({ item }: { item: ReleaseItem }) {
 
 /** Kaart op Systeemstatus. */
 export function ReleaseCard({ overview }: { overview: ReleaseOverview }) {
+  const t = useT();
   const seen = useSeen();
   const { releases, unseen, latest_id, since } = overview;
   return (
     <Card
-      title="Nieuw in deze versie"
+      title={t("systemStatus.releaseCard.whatsNewInThis")}
       actions={
         unseen && latest_id ? (
           <button className="btn" disabled={seen.isPending} onClick={() => seen.mutate(latest_id)}>
-            Gezien
+            {t("systemStatus.releaseCard.seen")}
           </button>
         ) : undefined
       }
@@ -90,16 +93,16 @@ export function ReleaseCard({ overview }: { overview: ReleaseOverview }) {
       {releases.length === 0 ? (
         <p className="muted">
           {since
-            ? `VaultX houdt dit bij sinds ${formatDate(since)}. Na de volgende update zie je hier welke PR's er bij kwamen en wat je bij de update moet doen.`
-            : "VaultX begint dit bij te houden bij de volgende start (binnen 5 minuten na het aanzetten van de plugin)."}
+            ? t("systemStatus.releaseCard.vaultxHasKeptTrack", { date: formatDate(since) })
+            : t("systemStatus.releaseCard.vaultxStartsKeepingTrack")}
         </p>
       ) : (
         <>
-          <p>{unseen ? releaseHeadline(overview) : "De laatste update, al gezien:"}</p>
+          <p>{unseen ? releaseHeadline(overview) : t("systemStatus.releaseCard.theLastUpdateAlready")}</p>
           {releases.map((r) => (
-            <section key={r.id} aria-label={`Update van ${formatDate(r.created_at)}`}>
+            <section key={r.id} aria-label={t("systemStatus.releaseCard.updateOf", { date: formatDate(r.created_at) })}>
               <h3 className="small muted">
-                {formatDate(r.created_at)}: commit <code>{r.commit_short ?? "onbekend"}</code>, versie {r.version}
+                {t("systemStatus.releaseCard.commit", { date: formatDate(r.created_at) })}{" "}<code>{r.commit_short ?? "onbekend"}</code>{t("systemStatus.releaseCard.version", { version: r.version })}
               </h3>
               <ul className="release-list">
                 {r.items.map((i) => (
@@ -116,6 +119,7 @@ export function ReleaseCard({ overview }: { overview: ReleaseOverview }) {
 
 /** Melding op het dashboard voor beheerders, tot ze *Gezien* kiezen. */
 export function ReleaseNotice() {
+  const t = useT();
   const releases = useReleases(true);
   const seen = useSeen();
   const o = releases.data;
@@ -124,9 +128,9 @@ export function ReleaseNotice() {
   return (
     <div className="info-box row wrap" role="status">
       <span>{releaseHeadline(o)}</span>
-      <Link to="/systeem">Wat is er nieuw?</Link>
+      <Link to="/systeem">{t("system.releases.whatsNew")}</Link>
       <button className="btn btn-ghost" disabled={seen.isPending} onClick={() => seen.mutate(latest)}>
-        Gezien
+        {t("system.releases.seen")}
       </button>
     </div>
   );

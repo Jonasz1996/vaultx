@@ -5,6 +5,7 @@ import { api } from "../api/client";
 import { formatDate } from "../format";
 import { labels, useT } from "../i18n";
 import { Card, Empty, ErrorBox, Loading } from "./ui";
+import { serverText } from "../i18n/server";
 
 interface EventCount {
   key: string;
@@ -114,7 +115,7 @@ export function AuthentikEventsCard() {
       ) : q.error ? (
         <ErrorBox error={q.error} />
       ) : !d ? null : d.error ? (
-        <p className="muted">{t("access.events.notRead", { error: d.error })}</p>
+        <p className="muted">{t("access.events.notRead", { error: serverText(d.error) })}</p>
       ) : (
         <>
           {d.truncated && (

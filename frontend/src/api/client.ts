@@ -1,5 +1,9 @@
 // Dunne fetch-wrapper. Cookies zijn first-party (zelfde origin via nginx/Vite-proxy);
-// elke wijzigende request stuurt de CSRF-header mee die de backend verplicht.
+// elke wijzigende request stuurt de CSRF-header mee die de backend verplicht. Een foutmelding van de server
+// (Nederlands) komt in de taal van de gebruiker als er een sjabloon voor is (i18n/server.ts).
+
+import { t } from "../i18n/core";
+import { serverText } from "../i18n/server";
 
 export class ApiError extends Error {
   constructor(
@@ -64,7 +68,7 @@ async function request<T>(method: string, path: string, body?: unknown, query?: 
     });
   } catch (err) {
     if (controller?.signal.aborted)
-      throw new ApiError(0, "timeout", `Geen antwoord van VaultX binnen ${TEST_TIMEOUT_MS / 1000} s (time-out)`);
+      throw new ApiError(0, "timeout", t("common.timeout", { seconds: TEST_TIMEOUT_MS / 1000 }));
     throw err;
   } finally {
     if (timer) clearTimeout(timer);
@@ -76,9 +80,9 @@ async function request<T>(method: string, path: string, body?: unknown, query?: 
       typeof data.detail === "string"
         ? data.detail
         : Array.isArray(data.detail) && data.detail[0]?.msg
-          ? `Ongeldige invoer (${data.detail[0].loc?.slice(-1)[0] ?? "veld"}): ${data.detail[0].msg}`
+          ? t("common.invalidInput", { field: data.detail[0].loc?.slice(-1)[0] ?? t("common.field"), message: data.detail[0].msg })
           : res.statusText;
-    throw new ApiError(res.status, data.error ?? "error", detail);
+    throw new ApiError(res.status, data.error ?? "error", serverText(detail));
   }
   return data as T;
 }

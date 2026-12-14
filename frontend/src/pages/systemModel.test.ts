@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { setLocale } from "../i18n";
 import {
   clockOff,
   clockOffset,
@@ -26,8 +27,11 @@ describe("systeemstatus", () => {
   });
 
   it("vat de aantallen samen zonder lege niveaus", () => {
+    expect(summary({ ok: 12, warn: 1, fail: 0, info: 2 })).toBe("1 ATTENTION, 2 INFO, 12 OK");
+    expect(summary({ ok: 0, warn: 0, fail: 0, info: 0 })).toBe("no findings");
+    setLocale("nl");
     expect(summary({ ok: 12, warn: 1, fail: 0, info: 2 })).toBe("1 LET OP, 2 INFO, 12 OK");
-    expect(summary({ ok: 0, warn: 0, fail: 0, info: 0 })).toBe("geen meldingen");
+    setLocale("en");
   });
 
   it("zegt in één zin of de node verkeer mag krijgen", () => {
@@ -39,9 +43,9 @@ describe("systeemstatus", () => {
       counts: { ok: 3, warn: 0, fail: 0, info: 0 },
       findings: [],
     };
-    expect(headline(base)).toBe("Alles in orde.");
-    expect(headline({ ...base, status: "warn" })).toMatch(/vraagt aandacht/);
-    expect(headline({ ...base, status: "fail", ready: false })).toMatch(/geen verkeer/);
+    expect(headline(base)).toBe("All good.");
+    expect(headline({ ...base, status: "warn" })).toMatch(/needs attention/);
+    expect(headline({ ...base, status: "fail", ready: false })).toMatch(/should not get traffic/);
   });
   it("zet de knop Herstellen enkel bij de websockets-melding van dezelfde koppeling (backlog 174)", () => {
     const ws: Finding = { check: "npm hoofd websockets", level: "warn", message: "x" };
@@ -80,9 +84,12 @@ describe("klok van de nodes (backlog 254)", () => {
   };
 
   it("schrijft het verschil zoals doctor, met een komma en een teken", () => {
+    expect(clockOffset(7240)).toBe("+7.2 s");
+    expect(clockOffset(-360)).toBe("-0.4 s");
+    setLocale("nl");
     expect(clockOffset(7240)).toBe("+7,2 s");
-    expect(clockOffset(-360)).toBe("-0,4 s");
     expect(clockOffset(0)).toBe("+0,0 s");
+    setLocale("en");
     expect(clockOffset(null)).toBe("-");
   });
 

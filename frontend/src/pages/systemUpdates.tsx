@@ -10,6 +10,7 @@ import { formatDate, relative } from "../format";
 import { useCopy } from "../vault/clipboard";
 import { countsText, type ReleaseItem, type ReleaseOverview } from "./releaseModel";
 import { ReleaseItemRow } from "./systemReleases";
+import { useT } from "../i18n";
 
 export interface UpdatesOverview {
   repo: string;
@@ -50,17 +51,18 @@ const COMPONENTS_URL = "/api/v1/system/updates/components";
 const STATUS_TONE = { nieuwer: "info", actueel: "good" } as const;
 
 export function ComponentVersionsTable({ data }: { data: ComponentVersions }) {
+  const t = useT();
   return (
     <>
-      <h3>Authentik en Nginx Proxy Manager</h3>
+      <h3>{t("systemStatus.componentVersionsTable.authentikAndNginxProxy")}</h3>
       <div className="table-wrap">
         <table>
           <thead>
             <tr>
-              <th>Onderdeel</th>
-              <th>Draait</th>
-              <th>Nieuwste</th>
-              <th>Stand</th>
+              <th>{t("systemStatus.componentVersionsTable.component")}</th>
+              <th>{t("systemStatus.componentVersionsTable.running")}</th>
+              <th>{t("systemStatus.componentVersionsTable.newest")}</th>
+              <th>{t("systemStatus.componentVersionsTable.state")}</th>
             </tr>
           </thead>
           <tbody>
@@ -74,7 +76,7 @@ export function ComponentVersionsTable({ data }: { data: ComponentVersions }) {
                 <td>
                   <span className="mono">{c.latest ?? "—"}</span>
                   {c.source && (
-                    <span className="muted small"> · {c.source === "authentik" ? "volgens Authentik" : "GitHub"}</span>
+                    <span className="muted small"> · {c.source === "authentik" ? t("systemStatus.componentVersionsTable.accordingToAuthentik") : "GitHub"}</span>
                   )}
                 </td>
                 <td>
@@ -87,7 +89,7 @@ export function ComponentVersionsTable({ data }: { data: ComponentVersions }) {
                     <>
                       {" "}
                       <a href={c.url} target="_blank" rel="noopener noreferrer">
-                        Release-notes
+                        {t("systemStatus.componentVersionsTable.releaseNotes")}
                       </a>
                     </>
                   )}
@@ -104,6 +106,7 @@ export function ComponentVersionsTable({ data }: { data: ComponentVersions }) {
 }
 
 export function UpdatesCard() {
+  const t = useT();
   const qc = useQueryClient();
   const { copied, copy } = useCopy();
   const q = useQuery({
@@ -131,14 +134,14 @@ export function UpdatesCard() {
   const latest = o?.status === "nieuwer" ? o.latest : null;
   return (
     <Card
-      title="Nieuwere versie"
+      title={t("systemStatus.updatesCard.newerVersion")}
       actions={
         <button
           className="btn"
           disabled={q.isFetching || parts.isFetching || again.isPending}
           onClick={() => again.mutate()}
         >
-          {again.isPending ? "Bezig…" : "Opnieuw kijken"}
+          {again.isPending ? t("common.busy") : t("systemStatus.updatesCard.lookAgain")}
         </button>
       }
     >
@@ -147,21 +150,21 @@ export function UpdatesCard() {
       {o && latest && (
         <>
           <p>
-            <Badge tone="info">nieuwer</Badge> Op GitHub staat een nieuwere VaultX: commit{" "}
+            <Badge tone="info">{t("systemStatus.updatesCard.newer")}</Badge>{" "}{t("systemStatus.updatesCard.thereIsANewer")}{" "}
             <a href={latest.url} target="_blank" rel="noopener noreferrer">
               {latest.commit_short}
             </a>
-            {latest.date && <> van {formatDate(latest.date)}</>}. Erbij: {countsText(o.counts)}.
+            {latest.date && <>{" "}{t("systemStatus.updatesCard.of", { date: formatDate(latest.date) })}</>}{t("systemStatus.updatesCard.withIt", { countsText: countsText(o.counts) })}
           </p>
           <p className="small">
-            Bijwerken: ClusterForge &gt; cluster &gt; <em>Wijzigen</em> &gt; <em>Versie van VaultX</em>:{" "}
+            {t("systemStatus.updatesCard.updateClusterforgeCluster")}{" "}<em>{t("systemStatus.updatesCard.change")}</em> &gt; <em>{t("systemStatus.updatesCard.vaultxVersion")}</em>:{" "}
             <code>{latest.commit}</code>{" "}
             <button
               className="btn btn-ghost"
               onClick={() => void copy("commit", latest.commit)}
-              aria-label={copied === "commit" ? "Gekopieerd" : "Commit kopiëren"}
+              aria-label={copied === "commit" ? t("common.copied") : t("systemStatus.updatesCard.copyCommit")}
             >
-              {copied === "commit" ? "Gekopieerd" : "Kopiëren"}
+              {copied === "commit" ? t("common.copied") : t("common.copy")}
             </button>
           </p>
           <ul className="release-list">
@@ -173,11 +176,10 @@ export function UpdatesCard() {
       )}
       {o && o.status === "actueel" && (
         <p>
-          <Badge tone="good">actueel</Badge> Je draait de nieuwste VaultX van <code>{o.branch}</code>
+          <Badge tone="good">{t("systemStatus.updatesCard.upToDate")}</Badge>{" "}{t("systemStatus.updatesCard.youRunTheNewest")}{" "}<code>{o.branch}</code>
           {o.running.commit_short && (
             <>
-              {" "}
-              (commit <code>{o.running.commit_short}</code>)
+              {" "}{t("systemStatus.updatesCard.commit")}{" "}<code>{o.running.commit_short}</code>)
             </>
           )}
           .{o.message && <span className="muted"> {o.message}</span>}
@@ -185,14 +187,13 @@ export function UpdatesCard() {
       )}
       {o && o.status === "onbekend" && (
         <p className="muted">
-          Niet nagekeken: {o.message ?? "GitHub antwoordde niet."} Met VaultX zelf is niets mis.
+          {t("systemStatus.updatesCard.notChecked")}{" "}{o.message ?? t("systemStatus.updatesCard.githubDidntAnswer")}{" "}{t("systemStatus.updatesCard.nothingIsWrongWith")}
         </p>
       )}
       {o && (
         <p className="small muted">
-          Nagekeken {relative(o.checked_at)} op GitHub ({o.repo}, {o.branch}); een uur onthouden. Hier draait versie{" "}
-          {o.running.version}
-          {o.running.commit_short && <>, commit {o.running.commit_short}</>}.
+          {t("systemStatus.updatesCard.checkedOnGithubRemembered", { date: relative(o.checked_at), repo: o.repo, branch: o.branch, version: o.running.version })}
+          {o.running.commit_short && <>{t("systemStatus.updatesCard.commit2", { commit_short: o.running.commit_short })}</>}.
         </p>
       )}
       {parts.data && <ComponentVersionsTable data={parts.data} />}

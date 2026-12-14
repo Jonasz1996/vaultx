@@ -7,6 +7,7 @@ import { api } from "../api/client";
 import type { ProbeResult } from "../api/types";
 import { DiffView } from "../components/DiffView";
 import { Badge, ErrorBox, Loading, Modal } from "../components/ui";
+import { labels, useT } from "../i18n";
 import type { HubHost } from "./systemModel";
 
 interface FixPlan {
@@ -26,14 +27,16 @@ interface FixChange {
   probe_after: ProbeResult | null;
 }
 
-const STATUS: Record<string, { label: string; tone: "good" | "warn" | "bad" | "neutral" }> = {
-  applied: { label: "toegepast", tone: "good" },
-  rolled_back: { label: "teruggezet", tone: "warn" },
-  rollback_failed: { label: "terugzetten mislukt", tone: "bad" },
-  refused: { label: "geweigerd", tone: "neutral" },
+const STATUS_TONE: Record<string, "good" | "warn" | "bad" | "neutral"> = {
+  applied: "good",
+  rolled_back: "warn",
+  rollback_failed: "bad",
+  refused: "neutral",
 };
+const STATUS_LABEL = labels("systemStatus.hubFix.status", Object.keys(STATUS_TONE));
 
 export function HubFixDialog({ host, onClose }: { host: HubHost; onClose: () => void }) {
+  const t = useT();
   const qc = useQueryClient();
   const url = `/api/v1/system/live-sync/npm/${host.connection_id}/${String(host.npm_id)}`;
   const preview = useMutation({ mutationFn: () => api.post<FixPlan>(`${url}/preview`) });
@@ -47,12 +50,14 @@ export function HubFixDialog({ host, onClose }: { host: HubHost; onClose: () => 
 
   const p = preview.data;
   const done = apply.data;
-  const status = done ? (STATUS[done.status] ?? { label: done.status, tone: "neutral" as const }) : null;
+  const status = done
+    ? { label: STATUS_LABEL[done.status] ?? done.status, tone: STATUS_TONE[done.status] ?? ("neutral" as const) }
+    : null;
   return (
-    <Modal title={`Websockets herstellen: ${host.domains.join(", ")}`} open onClose={onClose} wide>
+    <Modal title={t("systemStatus.hubFixDialog.fixWebsockets", { join: host.domains.join(", ") })} open onClose={onClose} wide>
       <div className="form">
         <p className="muted small">
-          NPM-koppeling <b>{host.connection}</b>, proxy host {host.npm_id}: {host.gap}
+          {t("systemStatus.hubFixDialog.npmConnection")}{" "}<b>{host.connection}</b>{t("systemStatus.hubFixDialog.proxyHost", { npm_id: host.npm_id, gap: host.gap })}
         </p>
         {preview.isPending && <Loading />}
         <ErrorBox error={preview.error ?? apply.error} />
@@ -68,7 +73,7 @@ export function HubFixDialog({ host, onClose }: { host: HubHost; onClose: () => 
               </ul>
             )}
             <div>
-              <strong>Wat VaultX in NPM doet</strong>
+              <strong>{t("systemStatus.hubFixDialog.whatVaultxDoesIn")}</strong>
               <ol className="steps">
                 {p.steps.map((s) => (
                   <li key={s}>{s}</li>
@@ -79,30 +84,30 @@ export function HubFixDialog({ host, onClose }: { host: HubHost; onClose: () => 
               <DiffView
                 before={p.before.advanced_config ?? ""}
                 after={p.after.advanced_config ?? ""}
-                label="Advanced van de host: nu en na het herstel"
+                label={t("systemStatus.hubFixDialog.advancedOfTheHost")}
               />
             ) : (
               <p>
-                Websockets Support: <Badge>{p.before.allow_websocket_upgrade ? "aan" : "uit"}</Badge> wordt{" "}
+                {t("systemStatus.hubFixDialog.websocketsSupport")}{" "}<Badge>{p.before.allow_websocket_upgrade ? "aan" : "uit"}</Badge>{" "}{t("systemStatus.hubFixDialog.becomes")}{" "}
                 <Badge tone="good">{p.after.allow_websocket_upgrade ? "aan" : "uit"}</Badge>
               </p>
             )}
             {p.expect && (
               <p className="muted small">
-                Daarna kijkt VaultX of de host nog werkt (verwacht: {p.expect}) en zet anders de vorige config terug
+                {t("systemStatus.hubFixDialog.thenVaultxChecksWhether", { expect: p.expect })}
                 {p.probe_url && <span className="mono"> ({p.probe_url})</span>}.
               </p>
             )}
             <div className="form-actions row">
               <button className="btn" onClick={onClose}>
-                Annuleren
+                {t("common.cancel")}
               </button>
               <button
                 className="btn btn-primary"
                 disabled={!p.can_apply || apply.isPending}
                 onClick={() => apply.mutate()}
               >
-                {apply.isPending ? "Bezig, even geduld…" : "Toepassen"}
+                {apply.isPending ? t("systemStatus.hubFixDialog.workingOneMoment") : t("systemStatus.hubFixDialog.apply")}
               </button>
             </div>
           </>
@@ -114,12 +119,11 @@ export function HubFixDialog({ host, onClose }: { host: HubHost; onClose: () => 
             </div>
             {done.nginx_error && <p className="mono small">{done.nginx_error}</p>}
             <p className="muted small">
-              De controles lopen opnieuw. Blijft <code>live-sync</code> LET OP geven, dan laat de nginx op de nodes de
-              upgrade nog vallen (zie de melding daar).
+              {t("systemStatus.hubFixDialog.theChecksRunAgain")}{" "}<code>live-sync</code>{" "}{t("systemStatus.hubFixDialog.keepsGivingAttentionThe")}
             </p>
             <div className="form-actions row">
               <button className="btn btn-primary" onClick={onClose}>
-                Sluiten
+                {t("common.close")}
               </button>
             </div>
           </>

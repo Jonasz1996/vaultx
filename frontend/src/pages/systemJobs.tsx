@@ -4,7 +4,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../api/client";
 import { Badge, Card, ErrorBox, Loading } from "../components/ui";
-import { useLocale, useT } from "../i18n";
+import { t, useLocale, useT } from "../i18n";
 
 export type JobState = "ok" | "waiting" | "late" | "failing" | "off";
 
@@ -58,10 +58,10 @@ export function sortJobs(jobs: Job[]): Job[] {
 
 /** 840 ms, 2,4 s, 3 min 5 s (in de taal van de gebruiker). */
 export function formatDuration(ms: number, lang: string): string {
-  if (ms < 1000) return `${Math.max(0, Math.round(ms))} ms`;
+  if (ms < 1000) return t("systemStatus.formatDuration.ms", { max: Math.max(0, Math.round(ms)) });
   if (ms < 60_000) return `${(ms / 1000).toLocaleString(lang, { maximumFractionDigits: 1 })} s`;
   const s = Math.round(ms / 1000);
-  return `${Math.floor(s / 60)} min ${s % 60} s`;
+  return t("systemStatus.formatDuration.minS", { floor: Math.floor(s / 60), s: s % 60 });
 }
 
 export function JobsCard() {

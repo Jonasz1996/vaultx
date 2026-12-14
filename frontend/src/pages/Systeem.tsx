@@ -24,12 +24,23 @@ import {
   type HubHost,
   type NodesOverview,
 } from "./systemModel";
+import { useT } from "../i18n";
+import { serverText } from "../i18n/server";
+
+/** De naam van een controle zoals doctor ze schrijft (migraties, klok, ...), in de taal van de gebruiker; een
+ *  naam met een koppeling (npm <naam> websockets) blijft zoals hij is. */
+function checkName(t: (key: string) => string, check: string): string {
+  const key = `systemStatus.checkNames.${check}`;
+  const text = t(key);
+  return text === key ? check : text;
+}
 
 const CHECKS = ["systeem", "controles"];
 const NODES = ["systeem", "nodes"];
 const HUB = ["systeem", "websockets"];
 
 export function SysteemPage() {
+  const t = useT();
   const { data: me } = useMe();
   const qc = useQueryClient();
   const admin = me?.is_admin === true;
@@ -52,8 +63,8 @@ export function SysteemPage() {
   if (me && !admin) {
     return (
       <>
-        <PageHeader title="Systeemstatus" />
-        <Empty>Enkel instantiebeheerders zien de systeemstatus.</Empty>
+        <PageHeader title={t("systemStatus.systeemPage.systemStatus")} />
+        <Empty>{t("systemStatus.systeemPage.onlyInstanceAdministratorsSee")}</Empty>
       </>
     );
   }
@@ -61,15 +72,15 @@ export function SysteemPage() {
   return (
     <>
       <PageHeader
-        title="Systeemstatus"
-        subtitle="Dezelfde controles als vx doctor op een node, en welke node welke versie draait."
+        title={t("systemStatus.systeemPage.systemStatus")}
+        subtitle={t("systemStatus.systeemPage.theSameChecksAs")}
         actions={
           <button
             className="btn"
             disabled={busy}
             onClick={() => void qc.invalidateQueries({ queryKey: ["systeem"] })}
           >
-            {busy ? "Bezig…" : "Opnieuw controleren"}
+            {busy ? t("common.busy") : t("systemStatus.systeemPage.checkAgain")}
           </button>
         }
       />
@@ -87,6 +98,7 @@ export function SysteemPage() {
 }
 
 function Checks({ report }: { report: HealthReport }) {
+  const t = useT();
   const findings = sortFindings(report.findings);
   const tone = !report.ready ? "bad" : report.status === "warn" ? "warn" : "good";
   // Backlog 174: bij "npm … websockets" LET OP het herstel in één klik (via NPM beheren).
@@ -100,7 +112,7 @@ function Checks({ report }: { report: HealthReport }) {
   const [fixing, setFixing] = useState<HubHost | null>(null);
   return (
     <Card
-      title="Controles"
+      title={t("systemStatus.checks.checks")}
       actions={
         <Badge tone={tone} title={summary(report.counts)}>
           {summary(report.counts)}
@@ -109,18 +121,17 @@ function Checks({ report }: { report: HealthReport }) {
     >
       <p>{headline(report)}</p>
       <p className="muted small">
-        Antwoord van node <b>{report.node}</b> (VaultX {report.version}). Controles van de code op schijf, zoals
-        migraties, gelden voor die node; achter het VIP is dat de actieve.
+        {t("systemStatus.checks.answerFromNode")}{" "}<b>{report.node}</b>{" "}{t("systemStatus.checks.vaultxChecksOfThe", { version: report.version })}
       </p>
       {findings.length === 0 ? (
-        <Empty>Geen meldingen.</Empty>
+        <Empty>{t("systemStatus.checks.noFindings")}</Empty>
       ) : (
         <table>
           <thead>
             <tr>
-              <th>Uitslag</th>
-              <th>Controle</th>
-              <th>Melding</th>
+              <th>{t("systemStatus.checks.result")}</th>
+              <th>{t("systemStatus.checks.check")}</th>
+              <th>{t("systemStatus.checks.message")}</th>
             </tr>
           </thead>
           <tbody>
@@ -130,25 +141,25 @@ function Checks({ report }: { report: HealthReport }) {
                   <Badge tone={LEVELS[f.level]?.tone ?? "neutral"}>{LEVELS[f.level]?.label ?? f.level}</Badge>
                 </td>
                 <td>
-                  <code>{f.check}</code>
+                  <code>{checkName(t, f.check)}</code>
                 </td>
                 <td>
-                  {f.message}
+                  {serverText(f.message, "systemStatus.checks")}
                   {hubHostsFor(f, hub.data).map((h) => (
                     <div key={h.npm_id} className="row wrap small">
                       {h.blocked.length > 0 ? (
-                        <span className="muted">VaultX kan dit niet zelf herstellen: {h.blocked.join(" ")}</span>
+                        <span className="muted">{t("systemStatus.checks.vaultxCantFixThis", { join: h.blocked.join(" ") })}</span>
                       ) : (
                         <button
                           className="btn"
                           onClick={() => setFixing(h)}
                           title={
                             h.how === "toggle"
-                              ? "Websockets Support aanzetten bij deze host in NPM"
-                              : "Het blok vaultx:websockets in Advanced van deze host zetten"
+                              ? t("systemStatus.checks.switchOnWebsocketsSupport")
+                              : t("systemStatus.checks.putTheVaultxWebsockets")
                           }
                         >
-                          Herstellen… {h.domains.length > 0 && <span className="muted">({h.domains.join(", ")})</span>}
+                          {t("systemStatus.checks.fix")}{" "}{h.domains.length > 0 && <span className="muted">({h.domains.join(", ")})</span>}
                         </button>
                       )}
                     </div>
@@ -166,49 +177,46 @@ function Checks({ report }: { report: HealthReport }) {
 }
 
 function Nodes({ overview }: { overview: NodesOverview }) {
+  const t = useT();
   const active = overview.nodes.filter((n) => n.active).length;
   return (
     <Card
-      title={`Nodes (${active} actief)`}
+      title={t("systemStatus.nodes.nodesActive", { active })}
       actions={
         overview.mixed ? (
-          <Badge tone="warn">niet allemaal dezelfde commit</Badge>
+          <Badge tone="warn">{t("systemStatus.nodes.notAllOnThe")}</Badge>
         ) : active > 0 ? (
-          <Badge tone="good">allemaal commit {overview.nodes.find((n) => n.active)?.commit_short}</Badge>
+          <Badge tone="good">{t("systemStatus.nodes.allOnCommit", { commit_short: overview.nodes.find((n) => n.active)?.commit_short ?? "" })}</Badge>
         ) : null
       }
     >
       <p className="muted small">
-        Elke VaultX-service meldt zich bij het opstarten en daarna om de {Math.round(overview.heartbeat_seconds / 60)}{" "}
-        minuten. Een node die zich {overview.active_minutes} minuten niet meldde, telt niet meer mee. Deze pagina komt
-        van <b>{overview.here.name}</b>, met commit <code>{overview.here.commit_short}</code> op schijf.
+        {t("systemStatus.nodes.everyVaultxServiceReports", { round: Math.round(overview.heartbeat_seconds / 60), active_minutes: overview.active_minutes })}{" "}<b>{overview.here.name}</b>{t("systemStatus.nodes.withCommit")}{" "}<code>{overview.here.commit_short}</code>{" "}{t("systemStatus.nodes.onDisk")}
       </p>
       {overview.mixed && (
         <p>
-          Pas de update in ClusterForge toe op elke node (Wijzigen &gt; Toepassen), of herstart{" "}
-          <code>cf-vaultx.service</code> op de node die achterloopt.
+          {t("systemStatus.nodes.applyTheUpdateIn")}{" "}
+          <code>cf-vaultx.service</code>{" "}{t("systemStatus.nodes.onTheNodeThat")}
         </p>
       )}
       {overview.nodes.some((n) => clockOff(n, overview.clock_warn_ms)) && (
         <p>
-          De klok van een node wijkt {overview.clock_warn_ms / 1000} seconden of meer af van die van de database. Vanaf
-          30 seconden mislukken daar codes van tweestapsverificatie. Zet tijdsynchronisatie aan: in een LXC-container op
-          de Proxmox-host (<code>chronyc tracking</code>), anders met <code>timedatectl set-ntp true</code>.
+          {t("systemStatus.nodes.theClockOfA", { clock_warn_ms: overview.clock_warn_ms / 1000 })}<code>chronyc tracking</code>{t("systemStatus.nodes.otherwiseWith")}{" "}<code>timedatectl set-ntp true</code>.
         </p>
       )}
       {overview.nodes.length === 0 ? (
-        <Empty>Nog geen enkele node gemeld. Dat gebeurt bij het opstarten van de service.</Empty>
+        <Empty>{t("systemStatus.nodes.noNodeHasReported")}</Empty>
       ) : (
         <table>
           <thead>
             <tr>
-              <th>Node</th>
-              <th>Commit</th>
-              <th>Versie</th>
-              <th>Gestart</th>
-              <th>Laatst gemeld</th>
-              <th title="Verschil met de klok van de database bij de laatste melding (+ = voor)">Klok</th>
-              <th>Status</th>
+              <th>{t("systemStatus.nodes.node")}</th>
+              <th>{t("systemStatus.nodes.commit")}</th>
+              <th>{t("systemStatus.nodes.version")}</th>
+              <th>{t("systemStatus.nodes.started")}</th>
+              <th>{t("systemStatus.nodes.lastReport")}</th>
+              <th title={t("systemStatus.nodes.differenceWithTheDatabase")}>{t("systemStatus.nodes.clock")}</th>
+              <th>{t("systemStatus.nodes.status")}</th>
             </tr>
           </thead>
           <tbody>
@@ -216,14 +224,14 @@ function Nodes({ overview }: { overview: NodesOverview }) {
               <tr key={n.name}>
                 <td>
                   {n.name}
-                  {n.name === overview.here.name && <span className="muted small"> (deze)</span>}
+                  {n.name === overview.here.name && <span className="muted small">{" "}{t("systemStatus.nodes.thisOne")}</span>}
                 </td>
                 <td>
                   <code title={n.commit ?? undefined}>{n.commit_short}</code>
                   {n.odd_commit && (
                     <>
                       {" "}
-                      <Badge tone="warn">andere commit</Badge>
+                      <Badge tone="warn">{t("systemStatus.nodes.otherCommit")}</Badge>
                     </>
                   )}
                 </td>
@@ -235,11 +243,11 @@ function Nodes({ overview }: { overview: NodesOverview }) {
                   {clockOff(n, overview.clock_warn_ms) && (
                     <>
                       {" "}
-                      <Badge tone="warn">klok wijkt af</Badge>
+                      <Badge tone="warn">{t("systemStatus.nodes.clockIsOff")}</Badge>
                     </>
                   )}
                 </td>
-                <td>{n.active ? <Badge tone="good">actief</Badge> : <Badge>meldt zich niet meer</Badge>}</td>
+                <td>{n.active ? <Badge tone="good">{t("common.active")}</Badge> : <Badge>{t("systemStatus.nodes.noLongerReports")}</Badge>}</td>
               </tr>
             ))}
           </tbody>
