@@ -806,7 +806,7 @@ export function SsoBeheerPage() {
                       </td>
                       <td>
                         <button
-                          className="btn btn-ghost small"
+                          className="btn btn-ghost small nowrap"
                           onClick={() => setEditing(r)}
                           aria-label={t("sso.setupLabel", { name: r.name })}
                         >
