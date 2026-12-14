@@ -16,7 +16,12 @@
     "deactivated": "deactivated",
     "previous": "Previous",
     "next": "Next",
-    "range": "{from}–{to} of {total}"
+    "range": "{from}–{to} of {total}",
+    "download": {
+      "checksums": "SHA-256 of the downloads",
+      "verify": "Verify after downloading:",
+      "version": "version {version}"
+    }
   },
   "shell": {
     "mainMenu": "Main menu",

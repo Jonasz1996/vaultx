@@ -16,7 +16,12 @@
     "deactivated": "gedeactiveerd",
     "previous": "Vorige",
     "next": "Volgende",
-    "range": "{from}–{to} van {total}"
+    "range": "{from}–{to} van {total}",
+    "download": {
+      "checksums": "SHA-256 van de downloads",
+      "verify": "Nakijken na het downloaden:",
+      "version": "versie {version}"
+    }
   },
   "shell": {
     "mainMenu": "Hoofdmenu",

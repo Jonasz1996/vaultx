@@ -481,7 +481,9 @@ het popupvenster (**VaultX-profiel**), met vorige versies om terug te zetten. Zi
 
 De extensie meldt bij het aanmelden haar naam en versie (`Bitwarden-Client-Name:
 vaultx-invuller`, `Bitwarden-Client-Version`); Mijn kluis toont ze per apparaat. Biedt VaultX
-een nieuwere versie aan (`/extensies/versie.json`), dan zegt het popupvenster dat.
+een nieuwere versie aan (`/extensies/versie.json`), dan zegt het popupvenster dat. Bij elke
+download op *Browserextensies* staat de **SHA-256** (ook van de ondertekende Firefox-versie), om na
+te kijken met `sha256sum` (macOS `shasum -a 256`, Windows `Get-FileHash`).
 
 ## Overzicht op Mijn kluis
 

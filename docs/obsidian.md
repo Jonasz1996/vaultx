@@ -57,6 +57,13 @@ regels als de plugin; het hoort bij de plugin *Obsidian (VaultX Sync)* van Vault
 3. Daarna volstaat `node vaultx-notes.mjs sync ~/Notities`: server, e-mailadres en de syncstand
    onthoudt het per map.
 
+**Nakijken en bijwerken.** Bij elke download (`main.js`, `manifest.json`, `vaultx-notes.mjs`) toont
+het venster de **SHA-256**; vergelijk met `sha256sum vaultx-notes.mjs` (macOS `shasum -a 256`,
+Windows `Get-FileHash`). De build zet die waarden in `/obsidian/vaultx-sync/versie.json`. Heeft je
+VaultX een nieuwere vaultx-notes, dan zegt het commando dat na het synchroniseren (met `--watch`
+elke dag), met de download en de sha256. `node vaultx-notes.mjs --version --server <url>` toont de
+versie en of die server een nieuwere heeft; zonder antwoord binnen 5 s gaat alles gewoon door.
+
 | Optie | Wat |
 |-------|-----|
 | `--watch` | blijft lopen: 10 seconden na een wijziging en elke `--interval` minuten (standaard 5); stoppen met Ctrl+C |

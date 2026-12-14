@@ -16,6 +16,7 @@ test falen. ``E2E_AXE_REPORT=1`` toont alle overtredingen zonder te falen.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -204,6 +205,17 @@ def main() -> None:
                 if shots:
                     name = route.strip("/").replace("/", "_")[:60] or "dashboard"
                     page.screenshot(path=str(shots / f"{name}.png"))
+
+            step("Browserextensies: sha256 bij de download (client-apps 14/12, punt 3)")
+            where["url"] = "/browserextensies (sha256)"
+            pkg = page.request.get(f"{ui}/extensies/versie.json").json()
+            zip_body = page.request.get(f"{ui}/extensies/{pkg['files']['chromium']}").body()
+            digest = hashlib.sha256(zip_body).hexdigest()
+            assert digest == pkg["sha256"]["chromium"], (digest, pkg)
+            page.goto(f"{ui}/browserextensies")
+            sums = page.get_by_role("list", name="SHA-256 van de downloads")
+            expect(sums.first).to_contain_text(digest, timeout=30_000)
+            expect(page.locator(".checksums").first).to_contain_text(f"sha256sum {pkg['files']['chromium']}")
 
             step("SSO-plugins: uitrolvenster met wachtwoord en met private key (axe)")
             where["url"] = "/sso/plugins (uitrollen)"

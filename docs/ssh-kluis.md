@@ -79,6 +79,13 @@ geheugen. Het is één bestand voor Node.js 20 of nieuwer, zonder installatie.
 3. Laat het venster open (of gebruik `tmux`). Daarna volstaat `node vaultx-ssh-agent.mjs start`:
    server en e-mailadres onthoudt het.
 
+**Nakijken en bijwerken.** Bij de download staan de versie en de **SHA-256** (uit
+`/ssh/versie.json`); vergelijk met `sha256sum vaultx-ssh-agent.mjs` (macOS `shasum -a 256`, Windows
+`Get-FileHash`). Heeft je VaultX een nieuwere agent, dan meldt hij dat bij het starten en daarna
+elke dag, met de download en de sha256. `node vaultx-ssh-agent.mjs --version` toont de versie en of
+je VaultX (de onthouden server, of `--server`) een nieuwere heeft; zonder antwoord binnen 5 s gaat
+alles gewoon door.
+
 Elke handtekening komt als regel in het venster, bv. `Ondertekend met "Proxmox sleutel": SSH-login
 als root` of `…: git-handtekening`. Een item dat de agent niet kan gebruiken, staat bij
 *Overgeslagen*, met de reden.

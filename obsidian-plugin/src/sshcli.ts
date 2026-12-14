@@ -16,13 +16,18 @@ import { homedir, hostname, platform } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { sshTargets } from "../../frontend/src/vault/sshkeys";
+import agentInfo from "../ssh-agent.json";
 import { NeedsTwoFactor, type Session, VaultXError, login, refreshSession } from "./api";
 import { ask, cleanServer, deviceType, nodeHttp, readMasterPassword, say, warnPlainHttp } from "./nodecli";
 import { AgentInUse, type AgentServer, KeyStore, type SignEvent, listen } from "./sshagent";
 import { buildSshConfig, configPath, keyFileName } from "./sshconfig";
 import { type LoadedKey, MAX_ATTEMPTS, NO_TERMINAL, Passphrases, RESTART, type VaultKeys, VaultApi, loadKeys } from "./sshvault";
+import { type ReleaseInfo, latestRelease, updateNotice, versionReport } from "./updatecheck";
 
-export const AGENT_VERSION = "0.2.0";
+/** Versie van het commando; staat in ssh-agent.json, zodat de webinterface ze bij de download kan tonen. */
+export const AGENT_VERSION = agentInfo.version;
+const TOOL = "vaultx-ssh-agent";
+const DAY = 86_400_000;
 /** Bitwarden-Client-Name: zo staat het toestel in Mijn kluis > Apparaten (nooit "ouder dan getest"). */
 export const CLIENT_NAME = "vaultx-ssh-agent";
 /** De pipe waar ssh en git van OpenSSH voor Windows standaard naar kijken. */
@@ -47,13 +52,14 @@ Opties:
   --passwordenv <naam>    master password uit deze omgevingsvariabele
   --passwordfile <pad>    master password uit dit bestand
   -h, --help              deze uitleg
-  -v, --version           versie
+  -v, --version           versie, en of je VaultX een nieuwere heeft
 
 De sleutels komen uit de SSH-items van je kluis (ook uit gedeelde kluizen). Heeft een sleutel een
 wachtzin, dan vraagt de agent die bij het starten in de terminal (enkel in het geheugen; Enter slaat
 de sleutel over). PuTTY-sleutels (.ppk) zet hij zelf om. Een login met een adres ssh://gebruiker@host:poort
 en een gekoppelde sleutel wordt een Host-blok in de ssh_config (Include ... bovenaan ~/.ssh/config).
-Wijzigingen in VaultX komen vanzelf binnen. Uitleg: docs/ssh-kluis.md in de repo van VaultX.`;
+Wijzigingen in VaultX komen vanzelf binnen; een nieuwere versie van de agent op je VaultX meldt hij
+bij het starten en elke dag (met de sha256). Uitleg: docs/ssh-kluis.md in de repo van VaultX.`;
 
 export interface AgentOptions {
   command: "start" | "logout" | "help" | "version";
@@ -343,6 +349,7 @@ async function runStart(o: AgentOptions): Promise<number> {
   let session: Session;
   let revision: string;
   let loaded: VaultKeys;
+  let latest: Promise<ReleaseInfo | null> = Promise.resolve(null);
   // Enkel bij het starten en in een terminal vragen; daarna onthoudt de agent de geopende sleutels.
   const passphrases = new Passphrases(process.stdin.isTTY ? passphrasePrompt() : null);
   try {
@@ -354,6 +361,7 @@ async function runStart(o: AgentOptions): Promise<number> {
       throw new VaultXError("De plugin SSH-kluis staat uit in VaultX (Instellingen > Plugins): de agent start niet.");
     }
     revision = await api.revision();
+    latest = latestRelease(http, cfg.server, TOOL);
     loaded = await loadKeys(await api.sync(), session.key, passphrases);
   } catch (err) {
     passphrases.clear();
@@ -386,6 +394,18 @@ async function runStart(o: AgentOptions): Promise<number> {
     say(`  zet bovenaan ~/.ssh/config: Include ${configPath(written.path) ?? written.path}`);
     for (const s of written.skipped) say(`  Niet in de ssh_config (vreemde tekens): ${s}`);
   }
+  // Client-apps 14/12, punt 3: een nieuwere agent op deze VaultX melden, bij het starten en elke dag.
+  let told = "";
+  let checkedAt = Date.now();
+  const tellUpdate = async (pending: Promise<ReleaseInfo | null>, prefix = "") => {
+    const release = await pending;
+    const notice = updateNotice(TOOL, AGENT_VERSION, cfg.server, release);
+    if (notice && release && release.version !== told) {
+      told = release.version;
+      say(`${prefix}${notice}`);
+    }
+  };
+  await tellUpdate(latest);
   say(o.lockAfter ? `Vergrendelt na ${duration(o.lockAfter)} zonder handtekening. Stoppen: Ctrl+C.` : "Stoppen: Ctrl+C.");
 
   return new Promise<number>((finish) => {
@@ -414,6 +434,10 @@ async function runStart(o: AgentOptions): Promise<number> {
         if (!(await api.pluginOn())) {
           await stop(0, `${clock()} De plugin SSH-kluis staat uit in VaultX: de agent stopt en wist de sleutels.`);
           return;
+        }
+        if (Date.now() - checkedAt >= DAY) {
+          checkedAt = Date.now();
+          await tellUpdate(latestRelease(http, cfg.server, TOOL), `${clock()} `);
         }
         const now = await api.revision();
         if (!force && now === revision) return;
@@ -493,7 +517,15 @@ export async function main(argv: string[]): Promise<number> {
     return 0;
   }
   if (o.command === "version") {
-    say(AGENT_VERSION);
+    let server: string | null = null;
+    try {
+      server = o.server ? cleanServer(o.server) : (await loadAgentConfig(configHome()))?.server || null;
+    } catch (err) {
+      process.stderr.write(`${err instanceof Error ? err.message : String(err)}\n`);
+      return 2;
+    }
+    const release = server ? await latestRelease(http, server, TOOL) : null;
+    say(versionReport(TOOL, AGENT_VERSION, server, release));
     return 0;
   }
   try {

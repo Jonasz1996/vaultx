@@ -4,6 +4,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api/client";
+import { Checksums, releaseFiles, useRelease } from "../components/downloads";
 import { Badge, ErrorBox, Modal } from "../components/ui";
 import { relative } from "../format";
 
@@ -62,6 +63,7 @@ export function ObsidianDialog({ open, onClose }: { open: boolean; onClose: () =
     retry: false,
     staleTime: 300_000,
   });
+  const release = useRelease(BASE, open);
   const devices = useQuery({
     queryKey: ["obsidian-sync-devices"],
     queryFn: () => api.get<SyncDevice[]>("/api/v1/me/notes/sync-devices"),
@@ -101,6 +103,7 @@ export function ObsidianDialog({ open, onClose }: { open: boolean; onClose: () =
           {manifest.data && <span className="muted small">versie {manifest.data.version}</span>}
         </p>
       )}
+      <Checksums entries={releaseFiles(release.data, ["main.js", "manifest.json"])} />
       <ol className="small">
         <li>
           Zet beide bestanden in <code>&lt;je kluis&gt;/.obsidian/plugins/vaultx-sync/</code>.
@@ -125,6 +128,7 @@ export function ObsidianDialog({ open, onClose }: { open: boolean; onClose: () =
           </a>
         </p>
       )}
+      <Checksums entries={releaseFiles(release.data, ["vaultx-notes.mjs"])} />
       <pre className="command small mono">
         node vaultx-notes.mjs sync ~/Notities --server {window.location.origin} --email jij@voorbeeld.be
       </pre>
