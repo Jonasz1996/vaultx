@@ -226,11 +226,20 @@ FIELDS: tuple[FieldDef, ...] = (
         "Link naar de documentatie (bv. de GitHub Pages-site). Leeg = de map docs/ van de repo hierboven.",
     ),
     FieldDef(
+        "sponsor_url",
+        "over",
+        "GitHub Sponsors",
+        "url",
+        "Knop *Sponsor on GitHub* onderaan Over & updates, zonder pop-ups. Leeg = VAULTX_SPONSOR_URL "
+        "(standaard de sponsorpagina van het project).",
+    ),
+    FieldDef(
         "coffee_url",
         "over",
         "Buy me a coffee",
         "url",
-        "Een bescheiden link onderaan Over & updates, zonder pop-ups. Leeg = geen link.",
+        "Knop *Buy me a coffee* onderaan Over & updates, zonder pop-ups. Leeg = VAULTX_COFFEE_URL "
+        "(standaard de pagina van het project).",
     ),
 )
 BY_KEY = {f.key: f for f in FIELDS}

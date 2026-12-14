@@ -10,8 +10,9 @@ Beheer > **Over & updates** (enkel instantiebeheerders) toont:
    gecontroleerd*, nooit een fout.
 3. **Bijwerken**, afhankelijk van wie de installatie beheert (zie hieronder).
 4. **Hulp**: de documentatie, alle releases, een probleem melden.
-5. Een bescheiden **Buy me a coffee**-link met één zin tekst, enkel als de URL ingesteld is. Geen
-   pop-ups.
+5. Twee knoppen om het project te steunen, **💖 Sponsor on GitHub** en **☕ Buy me a coffee**, met één
+   zin tekst ("Koop me een koffie als je updates, nieuwe features en projecten wil blijven
+   ontvangen."). Geen pop-ups.
 
 ## Instellingen
 
@@ -22,7 +23,8 @@ fallback:
 |------|-----|--------|
 | Releases op GitHub | `VAULTX_RELEASES_URL` | `VAULTX_UPDATES_REPO` |
 | Documentatie | `VAULTX_DOCS_URL` | de map `docs/` van die repo op GitHub |
-| Buy me a coffee | `VAULTX_COFFEE_URL` | geen link |
+| GitHub Sponsors | `VAULTX_SPONSOR_URL` | de sponsorpagina van het project (een lege env-variabele verbergt de knop) |
+| Buy me a coffee | `VAULTX_COFFEE_URL` | de pagina van het project (een lege env-variabele verbergt de knop) |
 
 Alleen voor de uitrol (env): `VAULTX_MANAGED_BY`, `VAULTX_MANAGED_URL`,
 `VAULTX_SELFUPDATE_REQUEST_DIR` (standaard `/var/lib/vaultx/selfupdate`),

@@ -174,8 +174,10 @@ class Settings(BaseSettings):
     releases_url: str | None = None
     # Link naar de documentatie. Leeg = de map docs/ van de releases-repo op GitHub.
     docs_url: str | None = None
-    # Een bescheiden "Buy me a coffee"-link. Leeg = geen link.
-    coffee_url: str | None = None
+    # Steun het project (Jonas 14/12): twee knoppen onderaan Over & updates, zonder pop-ups. Standaard de
+    # links van het project; een andere URL kan in Integraties, een lege env-variabele verbergt de knop.
+    sponsor_url: str | None = "https://github.com/sponsors/Jonasz1996"
+    coffee_url: str | None = "https://buymeacoffee.com/jbogaertlabs"
     # Wie deze installatie bijwerkt: "clusterforge" (ClusterForge zet dit in vaultx.env) of een andere
     # naam (bv. "docker", "ansible"). Dan toont Over & updates geen zelfupdate-knop. Leeg = zelf
     # bepalen (cf-vaultx.service, Docker, meerdere nodes, de zelfupdate-helper van update.sh).

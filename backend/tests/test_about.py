@@ -25,6 +25,7 @@ def isolated(tmp_path, monkeypatch):
     monkeypatch.setattr(s, "selfupdate_state_dir", str(tmp_path / "state"))
     monkeypatch.setattr(s, "managed_by", None)
     monkeypatch.setattr(s, "releases_url", None)
+    monkeypatch.setattr(s, "sponsor_url", None)
     monkeypatch.setattr(s, "coffee_url", None)
     monkeypatch.setattr(s, "docs_url", None)
     monkeypatch.setattr(about, "CLUSTERFORGE_MARKERS", (str(tmp_path / "cf-vaultx.service"),))
@@ -88,7 +89,7 @@ async def test_admins_only_and_plugin_switch(admin, make_client):
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["version"] == __version__
-    assert body["links"]["coffee"] is None  # niets hardcoded: zonder URL geen link
+    assert body["links"]["sponsor"] is None and body["links"]["coffee"] is None  # leeg = geen knop
     user = await make_client()
     await user.login("jonas")
     assert (await user.get("/api/v1/about")).status_code == 403
@@ -100,15 +101,27 @@ async def test_links_follow_settings(admin, monkeypatch):
     s = get_settings()
     monkeypatch.setattr(s, "releases_url", "https://github.com/org/vaultx")
     monkeypatch.setattr(s, "coffee_url", "https://buymeacoffee.com/iemand")
+    monkeypatch.setattr(s, "sponsor_url", "https://github.com/sponsors/iemand")
     links = (await admin.get("/api/v1/about")).json()["links"]
     assert links["releases"] == "https://github.com/org/vaultx/releases"
     assert links["docs"] == "https://github.com/org/vaultx/tree/main/docs"
     assert links["coffee"] == "https://buymeacoffee.com/iemand"
+    assert links["sponsor"] == "https://github.com/sponsors/iemand"
     monkeypatch.setattr(s, "docs_url", "https://org.github.io/vaultx")
     monkeypatch.setattr(s, "coffee_url", "javascript:alert(1)")
+    monkeypatch.setattr(s, "sponsor_url", "")
     links = (await admin.get("/api/v1/about")).json()["links"]
     assert links["docs"] == "https://org.github.io/vaultx"
     assert links["coffee"] is None
+    assert links["sponsor"] is None
+
+
+def test_support_links_default_to_the_project():
+    """Jonas 14/12: de knoppen Sponsor on GitHub en Buy me a coffee staan er standaard."""
+    from app.core.config import Settings
+
+    assert Settings.model_fields["sponsor_url"].default == "https://github.com/sponsors/Jonasz1996"
+    assert Settings.model_fields["coffee_url"].default == "https://buymeacoffee.com/jbogaertlabs"
 
 
 def test_repo_parsing(monkeypatch):

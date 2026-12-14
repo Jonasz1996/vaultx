@@ -141,8 +141,9 @@
       "issues": "Report a problem or ask a question"
     },
     "coffee": {
-      "text": "If you want to keep receiving patches, new features and new projects, consider buying me a coffee.",
-      "link": "Buy me a coffee"
+      "text": "Buy me a coffee if you want to keep receiving updates, new features and projects.",
+      "sponsor": "💖 Sponsor on GitHub",
+      "link": "☕ Buy me a coffee"
     }
   },
   "login": {

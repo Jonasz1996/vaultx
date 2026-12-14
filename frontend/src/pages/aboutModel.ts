@@ -8,7 +8,13 @@ export interface AboutOverview {
   commit_short: string | null;
   build_date: string | null;
   node: string;
-  links: { repo: string | null; releases: string | null; docs: string | null; coffee: string | null };
+  links: {
+    repo: string | null;
+    releases: string | null;
+    docs: string | null;
+    sponsor: string | null;
+    coffee: string | null;
+  };
   management: {
     mode: Mode;
     label: string;

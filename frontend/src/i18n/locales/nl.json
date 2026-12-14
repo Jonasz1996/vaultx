@@ -141,8 +141,9 @@
       "issues": "Een probleem melden of een vraag stellen"
     },
     "coffee": {
-      "text": "Wil je patches, nieuwe functies en nieuwe projecten blijven krijgen? Trakteer me dan op een koffie.",
-      "link": "Buy me a coffee"
+      "text": "Koop me een koffie als je updates, nieuwe features en projecten wil blijven ontvangen.",
+      "sponsor": "💖 Sponsor op GitHub",
+      "link": "☕ Buy me a coffee"
     }
   },
   "login": {
