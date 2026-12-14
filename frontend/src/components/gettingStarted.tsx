@@ -6,6 +6,7 @@ import { Link } from "react-router";
 import { api } from "../api/client";
 import type { VaultStatus } from "../api/types";
 import { EMERGENCY_KEY } from "../vault/emergency";
+import { isWebVaultDevice } from "../vault/webSession";
 import { t, useT } from "../i18n";
 
 const HIDE_KEY = "vaultx.aan-de-slag.verborgen";
@@ -26,7 +27,7 @@ export interface Step {
 }
 
 export function gettingStartedSteps(s: VaultStatus, emergencyGranted: number | null): Step[] {
-  const apps = s.devices.filter((d) => !d.revoked_at && !d.name.startsWith("VaultX-webkluis"));
+  const apps = s.devices.filter((d) => !d.revoked_at && !isWebVaultDevice(d.name));
   return [
     { id: "vault", title: t("myvault.gettingStartedSteps.activate"), done: s.enrolled, how: t("myvault.gettingStartedSteps.activateHint") },
     {

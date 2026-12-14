@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_LOCK_MINUTES, LOCK_CHOICES, lockDurationNl, lockMinutes, setLockMinutes } from "./lockTimeout";
+import { translate } from "../i18n";
+import { DEFAULT_LOCK_MINUTES, LOCK_CHOICES, lockLabel, lockMinutes, setLockMinutes } from "./lockTimeout";
 
 describe("vergrendeltijd (backlog 266)", () => {
   afterEach(() => localStorage.clear());
@@ -33,14 +34,24 @@ describe("vergrendeltijd (backlog 266)", () => {
     expect(Math.max(...LOCK_CHOICES)).toBe(240);
   });
 
-  it("leesbare duur in het Nederlands", () => {
-    expect(LOCK_CHOICES.map(lockDurationNl)).toEqual([
+  it("leesbare duur in de taal van de gebruiker", () => {
+    const nl = (key: string, vars?: Record<string, string | number>) => translate("nl", key, vars);
+    const en = (key: string, vars?: Record<string, string | number>) => translate("en", key, vars);
+    expect(LOCK_CHOICES.map((m) => lockLabel(nl, m))).toEqual([
       "1 minuut",
       "5 minuten",
       "15 minuten",
       "30 minuten",
       "1 uur",
       "4 uur",
+    ]);
+    expect(LOCK_CHOICES.map((m) => lockLabel(en, m))).toEqual([
+      "1 minute",
+      "5 minutes",
+      "15 minutes",
+      "30 minutes",
+      "1 hour",
+      "4 hours",
     ]);
   });
 });

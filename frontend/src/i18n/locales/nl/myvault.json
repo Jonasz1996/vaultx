@@ -237,7 +237,8 @@
     "windowsAfter": "uit; ssh en git van Windows vinden de agent dan vanzelf.",
     "stopBefore": "Heeft een sleutel een wachtzin, dan vraagt de agent die bij het starten; PuTTY-sleutels (.ppk) zet hij zelf om. Wijzigingen in je kluis komen vanzelf binnen, en een nieuwere versie van de agent meldt hij. Stoppen met dit toestel:",
     "stopAfter": "en het toestel afmelden bij Apparaten.",
-    "title": "SSH-agent"
+    "title": "SSH-agent",
+    "exampleUrl": "ssh://gebruiker@host"
   },
   "rotation": {
     "deriving": "Sleutels afleiden…",
@@ -246,7 +247,11 @@
     "emergencyKept": {
       "one": "1 noodtoegang kreeg de nieuwe sleutel niet, omdat de sleutel van die persoon intussen veranderde. Bevestig ze opnieuw bij Noodtoegang.",
       "other": "{count} noodtoegangen kregen de nieuwe sleutel niet, omdat de sleutel van die personen intussen veranderde. Bevestig ze opnieuw bij Noodtoegang."
-    }
+    },
+    "legacy": "Een van je {kind} gebruikt nog een heel oud versleutelingsformaat. Open en bewaar het opnieuw in een Bitwarden-app (die versleutelt het dan opnieuw) en probeer daarna nog eens. Er is niets gewijzigd.",
+    "checkFailed": "Controle na het opnieuw versleutelen mislukt. Er is niets gewijzigd.",
+    "privateKey": "Je private key is niet te ontsleutelen. Er is niets gewijzigd.",
+    "busy": "Je kluis veranderde te vaak terwijl de sleutel vervangen werd (synchroniseert of bewaart een andere app iets?). Er is niets gewijzigd; probeer het zo nog eens."
   },
   "kinds": {
     "cipher": "items",

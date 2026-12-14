@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { createPrivateKey, createPublicKey, generateKeyPairSync, sign, verify } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { setLocale } from "../i18n";
 import {
   SSH_LOGIN_FIELD,
   SshKeyError,
@@ -19,6 +20,10 @@ import {
   toB64,
   withLinkedLogins,
 } from "./sshkeys";
+
+// De fouten hieronder zijn Nederlands; "in het Engels" controleert dezelfde fouten in het Engels.
+beforeAll(() => setLocale("nl"));
+afterAll(() => setLocale("en"));
 
 // Publieke sleutels met hun vingerafdruk volgens `ssh-keygen -lf` (OpenSSH 10). Enkel het publieke
 // deel: de bijhorende private sleutels werden gecontroleerd met ssh-keygen maar staan niet in de repo.
@@ -151,6 +156,21 @@ describe("PEM-sleutels lezen", () => {
     await expect(readPrivateKey("PuTTY-User-Key-File-3: ssh-ed25519\n")).rejects.toThrow(/PuTTYgen/);
     await expect(readPrivateKey(REAL[0][0])).rejects.toThrow(/Geen private SSH-sleutel/);
     await expect(readPrivateKey("   ")).rejects.toThrow(SshKeyError);
+  });
+});
+
+describe("in het Engels", () => {
+  it("dezelfde fouten in de taal van de gebruiker", async () => {
+    setLocale("en");
+    try {
+      const encrypted = nodeKey(["ed25519"]).export({ type: "pkcs8", format: "pem", cipher: "aes-256-cbc", passphrase: "secret" });
+      await expect(readPrivateKey(encrypted.toString())).rejects.toThrow(/^This key has a passphrase\./);
+      await expect(readPrivateKey("PuTTY-User-Key-File-3: ssh-ed25519\n")).rejects.toThrow(/first convert it to OpenSSH with PuTTYgen/);
+      await expect(readPrivateKey(REAL[0][0])).rejects.toThrow(/^No private SSH key recognised/);
+      await expect(readPrivateKey("   ")).rejects.toThrow(/^No private key$/);
+    } finally {
+      setLocale("nl");
+    }
   });
 });
 

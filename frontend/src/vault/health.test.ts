@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../api/client";
+import { setLocale } from "../i18n";
 import type { ItemView } from "./items";
 import {
   analyze,
@@ -80,8 +81,16 @@ describe("wachtwoordgezondheid", () => {
     expect(knownLeaks(fresh, undefined, [a, b(null)])).toBe(found);
     const trashed = item("a", "oud", { deletedDate: "2026-12-08T03:01:00.000Z" } as Partial<ItemView>);
     expect(Object.fromEntries(knownLeaks(fresh, undefined, [trashed, b(null)])!)).toEqual({ b: 3 });
-    expect(leakLabel(0)).toBe("gelekt");
-    expect(leakLabel(3861493)).toMatch(/^3.861.493× gelekt$/);
+    setLocale("nl");
+    try {
+      expect(leakLabel(0)).toBe("gelekt");
+      expect(leakLabel(3861493)).toMatch(/^3.861.493× gelekt$/);
+    } finally {
+      setLocale("en");
+    }
+    expect(leakLabel(undefined)).toBe("leaked");
+    expect(leakLabel(1)).toBe("leaked once");
+    expect(leakLabel(3861493)).toBe("leaked 3,861,493 times");
   });
 
   it("per item wat er mis is, voor het overzicht per app", () => {

@@ -4,6 +4,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { api, setKeyGeneration } from "../api/client";
+import { t } from "../i18n";
 import type { VaultStatus } from "../api/types";
 import { deriveLogin, openUserKey, openUserKeyWithPrf, type UserKey } from "../vault/crypto";
 import { lockMinutes } from "../vault/lockTimeout";
@@ -30,7 +31,7 @@ export function VaultKeyProvider({ children }: { children: ReactNode }) {
   const lock = forget;
 
   const unlock = useCallback(async (status: VaultStatus, masterPassword: string) => {
-    if (!status.kdf_salt || status.kdf === null || !status.kdf_iterations) throw new Error("Je kluis is nog niet actief");
+    if (!status.kdf_salt || status.kdf === null || !status.kdf_iterations) throw new Error(t("vault.session.notEnrolled"));
     const { masterKey, loginHash } = await deriveLogin(
       {
         salt: status.kdf_salt,

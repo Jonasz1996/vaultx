@@ -10,10 +10,15 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { argon2id } from "hash-wasm";
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type SshPrivateKey, encodeOpenSsh, fromB64, publicBlobOf, publicKeyLine, toB64 } from "../../frontend/src/vault/sshkeys";
 import { bcryptPbkdf } from "./bcryptPbkdf";
 import { WrongPassphrase, convertPpk, isPpk, needsPassphrase, openSshKey, readPpk } from "./sshdecrypt";
+import { chooseLanguage } from "./texts";
+
+// De meldingen van vault/sshkeys.ts komen uit de taalbestanden: deze tests lezen ze in het Nederlands.
+beforeAll(() => chooseLanguage("nl"));
+afterAll(() => chooseLanguage("en"));
 
 const PASS = "correct horse battery staple";
 const enc = new TextEncoder();
@@ -317,6 +322,13 @@ describe("needsPassphrase", () => {
     expect(needsPassphrase("geen sleutel")).toBe(false);
     expect(needsPassphrase("-----BEGIN OPENSSH PRIVATE KEY-----\nkapot\n-----END OPENSSH PRIVATE KEY-----")).toBe(false);
     await expect(openSshKey("geen sleutel")).rejects.toThrow(/Geen private SSH-sleutel/);
+    // Met LANG=en_US.UTF-8 (of Obsidian in het Engels) dezelfde fout in het Engels.
+    chooseLanguage("en_US.UTF-8");
+    try {
+      await expect(openSshKey("no key")).rejects.toThrow(/No private SSH key recognised/);
+    } finally {
+      chooseLanguage("nl");
+    }
   });
 });
 

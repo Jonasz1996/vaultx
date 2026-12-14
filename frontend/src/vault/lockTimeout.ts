@@ -50,12 +50,6 @@ export function lockLabel(t: (key: string, vars?: Record<string, string | number
   return minutes % 60 === 0 ? t("vault.lock.hours", { count: minutes / 60 }) : t("vault.lock.minutes", { count: minutes });
 }
 
-/** "1 minuut", "5 minuten", "4 uur": voor de pagina's die nog niet vertaald zijn. */
-export function lockDurationNl(minutes: number): string {
-  if (minutes % 60 === 0) return `${minutes / 60} uur`;
-  return `${minutes} ${minutes === 1 ? "minuut" : "minuten"}`;
-}
-
 export function useLockMinutes(): number {
   return useSyncExternalStore(subscribe, lockMinutes, () => DEFAULT_LOCK_MINUTES);
 }

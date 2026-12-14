@@ -845,7 +845,8 @@
       "submit": "Add",
       "waiting": "Waiting for your passkey…",
       "unsupported": "This browser does not support passkeys.",
-      "noPrf": "This passkey cannot unlock your vault: it or your browser does not support the PRF extension. A YubiKey 5, Google Password Manager (Android), iCloud Keychain and Windows Hello (Windows 11) usually can. Your browser or password manager may still keep a VaultX passkey from this attempt; you can delete it there."
+      "noPrf": "This passkey cannot unlock your vault: it or your browser does not support the PRF extension. A YubiKey 5, Google Password Manager (Android), iCloud Keychain and Windows Hello (Windows 11) usually can. Your browser or password manager may still keep a VaultX passkey from this attempt; you can delete it there.",
+      "noPrfShort": "This passkey cannot unlock your vault: it or your browser does not support the PRF extension. A YubiKey 5, Google Password Manager (Android), iCloud Keychain and Windows Hello (Windows 11) usually can."
     },
     "lock": {
       "title": "Lock after inactivity",
@@ -992,6 +993,66 @@
       "attachmentKeyInvalid": "Invalid key for an attachment.",
       "unknownKeyType": "Unknown key type",
       "wrongMaster": "Wrong master password"
+    },
+    "unlock": {
+      "notEnrolled": {
+        "before": "{what} are encrypted with the keys of your vault. First activate your vault on ",
+        "after": "."
+      },
+      "title": "Unlock vault",
+      "autoLock": {
+        "before": "After {time} without activity the vault locks itself (",
+        "link": "change",
+        "after": ")."
+      },
+      "masterFor": "Master password for {email}",
+      "deriving": "Deriving key…",
+      "submit": "Unlock",
+      "withPasskey": "Unlock with a passkey",
+      "linked": "Linked: {names}"
+    },
+    "session": {
+      "secondStep": "Confirm with your second step.",
+      "notEnrolled": "Your vault is not active yet",
+      "unreachable": "VaultX got no answer to the unlock request (/identity/connect/token): the request was redirected or blocked on the way. Is there Authentik forward auth in NPM for VaultX? Remove it; VaultX signs in through Authentik itself. The Bitwarden extension has the same problem.",
+      "deviceName": "VaultX web vault ({browser})",
+      "locked": "The vault is locked",
+      "expired": "Your vault session expired or this device was signed out. Unlock again.",
+      "idle": "The vault was locked after {time} without activity."
+    },
+    "health": {
+      "leaked": {
+        "one": "leaked once",
+        "other": "leaked {n} times"
+      },
+      "hibpError": "Have I Been Pwned: error {status}"
+    },
+    "ssh": {
+      "passphrase": "This key has a passphrase. The vault already encrypts it: remove the passphrase with `ssh-keygen -p -N \"\" -f <file>` (on a copy) and then paste it.",
+      "base64": "No valid base64 in the key",
+      "missing": "Key is missing {name}",
+      "badEc": "Invalid EC key",
+      "truncated": "Key is incomplete or damaged",
+      "negative": "Negative number in the key",
+      "unknownCurve": "Unknown curve {name}",
+      "unsupported": "This key type is not supported (only Ed25519, RSA and ECDSA)",
+      "unsupportedType": "Key type {type} is not supported (only Ed25519, RSA and ECDSA)",
+      "notOpenSsh": "Not an OpenSSH key",
+      "notOpenSshV1": "Not an OpenSSH key (openssh-key-v1)",
+      "several": "More than one key in this file: paste one per item",
+      "checkints": "Key is damaged (check numbers differ)",
+      "badEd25519": "Invalid Ed25519 key",
+      "badEcdsa": "Invalid ECDSA key",
+      "fido": "A FIDO key (sk-…) stays on your security key and does not belong in the vault",
+      "mismatch": "Key is damaged (public and private part do not match)",
+      "badPem": "Invalid PEM key",
+      "pemCurve": "Unknown curve in the PEM key",
+      "pemUnreadable": "The PEM key could not be read",
+      "ecNoCurve": "EC key without a curve",
+      "empty": "No private key",
+      "putty": "A PuTTY key (.ppk): first convert it to OpenSSH with PuTTYgen (Conversions > Export OpenSSH key)",
+      "notRecognised": "No private SSH key recognised (expected -----BEGIN … PRIVATE KEY-----)",
+      "wrongPem": "Not a private SSH key ({label})"
     }
   },
   "access": {

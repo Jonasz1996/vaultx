@@ -4,6 +4,8 @@
 // Dit is enkel een overzicht: VaultX weigert nooit een wachtwoord bij het opslaan.
 
 import { ApiError } from "../api/client";
+import { formatNumber } from "../format";
+import { t } from "../i18n";
 import type { ItemView } from "./items";
 
 export type Strength = "zwak" | "matig" | "sterk";
@@ -98,7 +100,7 @@ export async function fetchRange(prefix: string): Promise<string> {
   const res = await fetch(`/api/v1/password-health/pwned/${prefix}`, { credentials: "same-origin" });
   if (!res.ok) {
     const data = (await res.json().catch(() => ({}))) as { detail?: string; error?: string };
-    throw new ApiError(res.status, data.error ?? "error", data.detail ?? `Have I Been Pwned: fout ${res.status}`);
+    throw new ApiError(res.status, data.error ?? "error", data.detail ?? t("vault.health.hibpError", { status: res.status }));
   }
   return res.text();
 }
@@ -184,9 +186,9 @@ export function knownLeaks(
   return new Map([...base.found].filter(([id]) => still.has(id)));
 }
 
-/** "12× gelekt", of "gelekt" als enkel bekend is dat het gelekt is. */
+/** "12× gelekt" / "leaked 12 times", of "gelekt" als enkel bekend is dat het gelekt is. */
 export function leakLabel(count: number | undefined): string {
-  return count ? `${count.toLocaleString("nl")}× gelekt` : "gelekt";
+  return count ? t("vault.health.leaked", { count, n: formatNumber(count) }) : t("vault.problems.gelekt.label");
 }
 
 /** Wat er mis is met het wachtwoord van dit item (overzicht per app). Kluis dicht (geen rapport): enkel gelekt. */
