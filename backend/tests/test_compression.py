@@ -34,3 +34,32 @@ async def test_notes_list_is_gzipped(make_client):
     r = await jonas.get("/api/v1/me/notes", headers={"Accept-Encoding": "gzip"})
     assert r.status_code == 200 and r.headers.get("content-encoding") == "gzip"
     assert len(r.json()) == 20 and int(r.headers["content-length"]) < len(r.content) / 2
+
+
+async def test_answers_with_secrets_are_never_compressed():
+    """BREACH (pentest 14/12): een antwoord met een geheim (tokens, codes, API-sleutels) comprimeert
+    VaultX nooit, en met ``no-transform`` doet een proxy ervoor (bv. Cloudflare) het ook niet. Enkel de
+    end-to-end versleutelde lijsten (sync, items, notities) comprimeert VaultX zelf: daar kan een
+    aanvaller met BREACH hoogstens versleutelde tekst raden."""
+    import httpx
+    from starlette.applications import Starlette
+    from starlette.responses import JSONResponse
+    from starlette.routing import Route
+
+    from app.core.compression import VaultGZipMiddleware
+    from app.core.headers import SecurityHeadersMiddleware
+
+    async def big(_request):
+        return JSONResponse({"access_token": "x" * 4000, "refresh_token": "y" * 4000})
+
+    paths = ["/identity/connect/token", "/api/v1/me/api-keys", "/auth/password", "/api/accounts/profile"]
+    app = Starlette(routes=[Route(p, big, methods=["GET"]) for p in [*paths, "/api/sync"]])
+    app.add_middleware(VaultGZipMiddleware)
+    app.add_middleware(SecurityHeadersMiddleware)
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
+        for path in paths:
+            r = await c.get(path, headers={"Accept-Encoding": "gzip"})
+            assert "content-encoding" not in r.headers, path
+            assert "no-transform" in r.headers["cache-control"], path
+        r = await c.get("/api/sync", headers={"Accept-Encoding": "gzip"})
+        assert r.headers["content-encoding"] == "gzip"

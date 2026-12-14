@@ -50,7 +50,7 @@ async def test_register_open_and_list(make_client):
     uid = r.json()["id"]
     r = await c.post_json(f"{BASE}/{uid}/open", {})
     assert r.status_code == 200 and r.json() == {"blob": blob}
-    assert r.headers["cache-control"] == "no-store"
+    assert r.headers["cache-control"] == "no-store, no-transform"
     devices = (await c.get(BASE)).json()["devices"]
     assert [d["name"] for d in devices] == ["VaultX Invuller (Chrome)"] and devices[0]["last_used_at"]
     assert (await c.get(f"{BASE}/{uid}")).json()["active"] is True

@@ -138,6 +138,13 @@ waar je een kwetsbaarheid meldt: privé via GitHub, zoals in `SECURITY.md`. De b
 maakt het bestand bij elke update opnieuw, met `Expires` net geen jaar later. Een eigen
 security.txt voor jouw installatie: zet die in NPM op dat pad.
 
+Compressie (BREACH, pentest 14/12): de nginx op de container comprimeert enkel de statische
+bestanden in `/assets/`, nooit de webapp-pagina of de API. VaultX comprimeert zelf alleen de
+end-to-end versleutelde lijsten (sync, items, notities); elk ander antwoord krijgt
+`Cache-Control: no-store, no-transform`, zodat ook een proxy ervoor (bv. Cloudflare) het niet
+comprimeert. Wil je ook in NPM niets comprimeren voor VaultX, zet dan `gzip off;` in *Advanced*
+van de host.
+
 De service draait de migraties bij elke start (`ExecStartPre`), luistert enkel
 op 127.0.0.1 en is met systemd-hardening afgeschermd.
 

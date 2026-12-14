@@ -64,7 +64,7 @@ async def test_fill_events_insights_and_stats(make_client):
 
     r = await c.get("/api/v1/vault/fill-insights")
     assert r.status_code == 200, r.text
-    assert r.headers["cache-control"] == "no-store"
+    assert r.headers["cache-control"] == "no-store, no-transform"
     d = r.json()
     assert d["days"] == 30 and d["fills"] == 3 and d["failures"] == 1 and d["passkeys"] == 1
     # Mislukte logins eerst; een aanmelding met een passkey telt apart.

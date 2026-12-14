@@ -91,7 +91,7 @@ async def test_configure_view_config_and_remove(admin, fake_authentik):
     assert provider["client_secret"].encode() not in raw
 
     r = await admin.get(f"{base}/login/config")
-    assert r.status_code == 200 and r.headers["cache-control"] == "no-store"
+    assert r.status_code == 200 and r.headers["cache-control"] == "no-store, no-transform"
     cfg = r.json()
     assert cfg["client_secret"] == provider["client_secret"]
     assert cfg["issuer"].endswith("/application/o/vaultx-login-wiki-domain-be/")

@@ -2,9 +2,11 @@
 notities (webinterface en VaultX Sync voor Obsidian, backlog 218: 5000 notities zijn zo'n 13 MB).
 
 Een volle kluis is snel een paar megabyte JSON; de clients sturen `Accept-Encoding: gzip` mee.
-Enkel deze paden: geen BREACH-achtige risico's op pagina's die invoer van buitenaf weerspiegelen (de
-notities zijn end-to-end versleuteld), en geen dubbel werk op bijlagen (die zijn versleuteld en dus
-niet te comprimeren).
+Enkel deze paden (BREACH, pentest 14/12): hun inhoud is end-to-end versleuteld, dus via de lengte van
+een gecomprimeerd antwoord valt hoogstens versleutelde tekst te raden. Een antwoord met een geheim in
+klare tekst (tokens, herstel- en koppelcodes, API-sleutels) comprimeert VaultX nooit, en met
+``no-transform`` (app/core/headers.py) doet een proxy ervoor het ook niet. Geen dubbel werk op
+bijlagen (die zijn versleuteld en dus niet te comprimeren).
 """
 
 from __future__ import annotations

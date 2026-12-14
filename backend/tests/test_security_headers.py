@@ -30,30 +30,36 @@ async def test_defaults_are_added_but_never_override_a_route():
     async def sniff(_request):
         return PlainTextResponse("x", headers={"X-Content-Type-Options": "nosniff"})
 
-    app = Starlette(routes=[Route("/plain", plain), Route("/cached", cached), Route("/sniff", sniff)])
+    async def own(_request):
+        return PlainTextResponse("x", headers={"Cache-Control": "no-store"})
+
+    routes = [Route("/plain", plain), Route("/cached", cached), Route("/sniff", sniff), Route("/own", own)]
+    app = Starlette(routes=routes)
     app.add_middleware(SecurityHeadersMiddleware)
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
         r = await c.get("/plain")
-        assert r.headers["cache-control"] == "no-store"
+        assert r.headers["cache-control"] == "no-store, no-transform"
         assert r.headers["x-content-type-options"] == "nosniff"
         assert r.headers.get_list("permissions-policy") == [PERMISSIONS_POLICY]
         r = await c.get("/cached")
         assert r.headers.get_list("cache-control") == ["public, max-age=60"]
         r = await c.get("/sniff")
         assert r.headers.get_list("x-content-type-options") == ["nosniff"]
-        assert (await c.get("/bestaat-niet")).headers["cache-control"] == "no-store"
+        assert (await c.get("/bestaat-niet")).headers["cache-control"] == "no-store, no-transform"
+        # Een route met een eigen no-store (bv. een antwoord met een code): no-transform komt erbij.
+        assert (await c.get("/own")).headers.get_list("cache-control") == ["no-store, no-transform"]
 
 
 async def test_real_app_api_identity_and_errors_are_not_cached(make_client, admin):
     c = await make_client()
     for path in ("/health", "/api/config", "/api/v1/me"):
         r = await c.get(path)
-        assert r.headers.get_list("cache-control") == ["no-store"], (path, r.status_code)
+        assert r.headers.get_list("cache-control") == ["no-store, no-transform"], (path, r.status_code)
         assert r.headers["x-content-type-options"] == "nosniff", path
     r = await admin.get("/api/v1/audit")
-    assert r.status_code == 200 and r.headers.get_list("cache-control") == ["no-store"]
+    assert r.status_code == 200 and r.headers.get_list("cache-control") == ["no-store, no-transform"]
     r = await c.post("/identity/connect/token", data={"grant_type": "password"})
-    assert r.status_code >= 400 and r.headers.get_list("cache-control") == ["no-store"]
+    assert r.status_code >= 400 and r.headers.get_list("cache-control") == ["no-store, no-transform"]
 
 
 def test_permissions_policy_is_the_same_everywhere():

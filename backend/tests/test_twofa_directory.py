@@ -79,7 +79,7 @@ async def test_list_fetched_once_shared_and_cached_in_the_browser(admin, make_cl
     assert body["count"] == 120 and body["error"] is None and body["fetched_at"]
     assert body["sites"]["site7.example"] == "https://site7.example/2fa"
     assert body["attribution"] == "Data sourced from 2FA Directory by 2factorauth"
-    assert r.headers["cache-control"] == "private, no-cache"
+    assert r.headers["cache-control"] == "private, no-cache, no-transform"
     assert r.headers["content-encoding"] == "gzip"  # ±2000 sites in het echt
     tag = r.headers["etag"]
 
@@ -89,7 +89,7 @@ async def test_list_fetched_once_shared_and_cached_in_the_browser(admin, make_cl
     assert source["calls"] == 1
     same = await user.get(SITES, headers={"If-None-Match": tag})
     assert same.status_code == 304 and same.content == b""
-    assert same.headers["cache-control"] == "private, no-cache"
+    assert same.headers["cache-control"] == "private, no-cache, no-transform"
 
     # Een week later haalt de volgende vraag een nieuwe lijst; de ETag verandert mee.
     await _week_later()

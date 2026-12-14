@@ -283,7 +283,7 @@ async def test_preflight_api(tmp_path, admin, make_client):
     out = r.json()
     _valid(PREFLIGHT, out)
     assert [m["id"] for m in out["migrations"]["added"]] == ["9999"] and out["pip_install"]
-    assert out["database"]["matches_current"] and r.headers["cache-control"] == "no-store"
+    assert out["database"]["matches_current"] and r.headers["cache-control"] == "no-store, no-transform"
     # CHANGELOG.md in de bundel, met kind per rij (backlog 149)
     assert [(c["pr"], c["kind"]) for c in out["changelog"]["added"]] == [
         (9999, "doen"),

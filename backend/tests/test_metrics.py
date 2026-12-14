@@ -51,7 +51,7 @@ async def test_metrics(admin, make_client):
     r = await bot.get("/api/v1/metrics", headers={"Authorization": f"Bearer {token}"})
     assert r.status_code == 200, r.text
     assert r.headers["content-type"].startswith("text/plain; version=0.0.4")
-    assert r.headers["cache-control"] == "no-store"
+    assert r.headers["cache-control"] == "no-store, no-transform"
     m = _parse(r.text)
     assert m["vaultx_migrations_ok"] == 1
     assert m['vaultx_users{state="total"}'] >= 2

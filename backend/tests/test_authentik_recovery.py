@@ -64,7 +64,7 @@ async def test_link_once_never_stored_or_logged(admin, fake_authentik, ntfy_box,
         "username": "an",
         "link": f"https://auth.example.com/if/flow/default-recovery-flow/?flow_token={token}",
     }
-    assert r.headers["cache-control"] == "no-store"
+    assert r.headers["cache-control"] == "no-store, no-transform"
 
     # Nergens bewaard of gelogd: niet in de auditlog, niet in de database, niet in een log of melding.
     [entry] = await _audit(admin, "success")

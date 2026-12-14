@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Draait in de nginx-container van CI (job docker) met de Debian-site van VaultX
 # (deploy/debian/nginx-vaultx.conf als /etc/nginx/conf.d/default.conf en deploy/debian in $1).
-# Controleert de doorsturing naar https, geen eigen HSTS, Permissions-Policy en security.txt (security-bundel
-# 13/12): eerst zonder certificaat (dan nooit doorsturen), daarna met dat van tls-cert.sh.
+# Controleert de doorsturing naar https, geen eigen HSTS, Permissions-Policy, security.txt (security-bundel
+# 13/12) en compressie enkel op /assets/ (pentest 14/12): eerst zonder certificaat (dan nooit doorsturen),
+# daarna met dat van tls-cert.sh.
 set -euo pipefail
 
 src=${1:-/src}
@@ -30,7 +31,7 @@ header() {
 
 mkdir -p "$dist/.well-known" "$dist/assets"
 echo '<!doctype html><title>VaultX</title>' >"$dist/index.html"
-echo 'console.log(1)' >"$dist/assets/app.js"
+for i in $(seq 1 200); do echo "console.log($i)"; done >"$dist/assets/app.js"
 printf 'Contact: https://example.com/\n' >"$dist/.well-known/security.txt"
 
 nginx -t
@@ -90,3 +91,11 @@ case "$policy" in *"camera=()"*"microphone=()"*) ;; *) fail "Permissions-Policy:
 type=$(header content-type https://127.0.0.1/.well-known/security.txt)
 [ "$type" = "text/plain; charset=utf-8" ] || fail "security.txt: '$type'"
 echo "Permissions-Policy en security.txt kloppen"
+
+# BREACH (pentest 14/12): enkel de statische bestanden gecomprimeerd, nooit een pagina van de webapp.
+gz=(-H "Accept-Encoding: gzip, br")
+[ -z "$(header content-encoding "${gz[@]}" https://127.0.0.1/)" ] || fail "de webapp-pagina wordt gecomprimeerd"
+[ -z "$(header content-encoding "${gz[@]}" https://127.0.0.1/login)" ] || fail "een pagina wordt gecomprimeerd"
+[ "$(header content-encoding "${gz[@]}" https://127.0.0.1/assets/app.js)" = gzip ] || fail "/assets/ niet gecomprimeerd"
+case "$(header cache-control https://127.0.0.1/)" in *no-transform*) ;; *) fail "geen no-transform op de pagina" ;; esac
+echo "compressie enkel op de statische bestanden"

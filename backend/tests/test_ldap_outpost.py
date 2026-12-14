@@ -97,7 +97,7 @@ async def test_dry_run_then_setup_creates_everything_with_minimal_rights(admin, 
 async def test_deployment_snippet_config_and_audit(admin, fake_authentik, fake_ldap):
     _, base, setup = await _setup(admin, fake_authentik, fake_ldap)
     r = await admin.get(f"{base}/deployment")
-    assert r.status_code == 200 and r.headers["cache-control"] == "no-store"
+    assert r.status_code == 200 and r.headers["cache-control"] == "no-store, no-transform"
     dep = r.json()
     token = fake_authentik.tokens[f"ak-outpost-{setup['outpost_pk']}-api"]
     assert token in dep["compose"] and "ghcr.io/goauthentik/ldap:2026.8.3" in dep["compose"]

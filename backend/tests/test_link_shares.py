@@ -110,7 +110,7 @@ async def test_share_shows_only_titles_addresses_descriptions_and_tags(make_clie
     r = await _open(anon, token)
     assert r.status_code == 200, r.text
     assert "noindex" in r.headers["x-robots-tag"]
-    assert r.headers["cache-control"] == "no-store"
+    assert r.headers["cache-control"] == "no-store, no-transform"
     assert r.headers["referrer-policy"] == "no-referrer"
     body = r.json()
     assert body["name"] == "Leeslijst" and body["description"] == "Om te lezen" and body["color"] == "#22c55e"
