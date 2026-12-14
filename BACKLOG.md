@@ -33,8 +33,9 @@ Ronde 27 staat stil tot deze punten opgelost zijn (281 klaar maar niet gemerged)
      laden. Deel 3 (#440): de auditlog (zin per actie, tabel, pagina *Audit*). Deel 4 (#441): *Mijn kluis* > *Apps,
      apparaten en beveiliging*. Deel 5 (#443): *Mijn kluis* > *Items*. Deel 6 (#444): delen, Sends (ook de publieke pagina),
      noodtoegang en gedeelde kluizen. Tussendoor (#445): de SSH-agent en de Obsidian-plugin bouwen weer (gedeelde
-     kluiscode haalt haar teksten uit `i18n/core.ts`); (#446) het e2e-hulpje voor de sleutelrotatie start weer. De rest
-     volgt per groep pagina's, daarna de foutmeldingen van de server en ntfy.
+     kluiscode haalt haar teksten uit `i18n/core.ts`); (#446) het e2e-hulpje voor de sleutelrotatie start weer. Deel 7
+     (#447): importeren, exporteren (ook CSV en de uitleg in de zip), de noodkit (venster, afdrukblad, bestandsnamen) en
+     de meldingen van de versleuteling. De rest volgt per groep pagina's, daarna de foutmeldingen van de server en ntfy.
 
 Pentest-aanvulling 14/12 (diepe herhaling op d7e65ec): algemeen (headers, TLS, poorten, firewall) doet ClusterForge voor
 alle apps; in VaultX enkel wat specifiek is. Cipher-volgorde en OCSP/CRL op de VIP komen uit de template van ClusterForge.

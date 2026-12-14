@@ -1,0 +1,179 @@
+{
+  "exportTitle": "Kluis exporteren",
+  "importTitle": "Importeren in je kluis",
+  "progress": "{label} {done} van {total}…",
+  "progressLabel": "Voortgang",
+  "n": {
+    "items": {
+      "one": "{n} item",
+      "other": "{n} items"
+    },
+    "attachments": {
+      "one": "{n} bijlage",
+      "other": "{n} bijlagen"
+    },
+    "folders": {
+      "one": "{n} map",
+      "other": "{n} mappen"
+    },
+    "newFolders": {
+      "one": "{n} nieuwe map",
+      "other": "{n} nieuwe mappen"
+    },
+    "notes": {
+      "one": "{n} notitie",
+      "other": "{n} notities"
+    }
+  },
+  "export": {
+    "mismatch": "De twee exportwachtwoorden verschillen.",
+    "notMaster": "Kies voor de export een ander wachtwoord dan je master password.",
+    "wrongMaster": "Verkeerd master password.",
+    "done": "Klaar: {items} in",
+    "doneWithFiles": "Klaar: {items} en {attachments} in",
+    "encrypted": ", versleuteld met je exportwachtwoord.",
+    "notEncrypted": ", niet versleuteld.",
+    "failed": "Niet gelukt, dus niet in de export:",
+    "keepApart": "Bewaar het wachtwoord apart van het bestand. Importeren kan in VaultX (Importeren…) of als data.json in Bitwarden.",
+    "readable": "Iedereen die dit bestand heeft, kan al je wachtwoorden lezen. Verwijder het uit je map Downloads zodra je het niet meer nodig hebt.",
+    "intro": "Je persoonlijke items ({n}, zonder prullenbak en gedeelde kluizen) in het formaat van Bitwarden. Alles gebeurt in deze browser; de server ziet niets onversleuteld.",
+    "format": "Formaat",
+    "zip": ".zip met bijlagen ({attachments}{size})",
+    "json": ".json, enkel de items",
+    "protect": "Met een wachtwoord versleutelen (aangeraden)",
+    "password": "Wachtwoord voor de export",
+    "again": "Nog eens",
+    "plainWarning": "Zonder wachtwoord staat alles leesbaar in het bestand: wachtwoorden, notities en bijlagen. Kies dit enkel om meteen ergens anders te importeren, en verwijder het bestand daarna.",
+    "master": "Master password (ter bevestiging)",
+    "fetching": "Bijlagen ophalen:",
+    "submit": "Exporteren"
+  },
+  "import": {
+    "done": "Klaar: {items} en {attachments} geïmporteerd.",
+    "doneWithFolders": "Klaar: {items}, {folders} en {attachments} geïmporteerd.",
+    "deleteCsv": "Verwijder het CSV-bestand nu: alle wachtwoorden staan er leesbaar in.",
+    "browserCleanup": "Haal ze daarna ook uit je browser weg en zet het opslaan van wachtwoorden daar uit; VaultX Invuller of de Bitwarden-extensie vult voortaan in.",
+    "failed": "Niet gelukt:",
+    "uncertain": "Bijlagen gekozen op naam bij items die even heten; controleer ze na de import: {names}.",
+    "orphans": {
+      "one": "{n} bijlage hoort bij geen item; ze komt in de notitie \"{note}\".",
+      "other": "{n} bijlagen horen bij geen item; ze komen samen in de notitie \"{note}\"."
+    },
+    "unknownKind": {
+      "one": "{n} item van een onbekend soort wordt overgeslagen.",
+      "other": "{n} items van een onbekend soort worden overgeslagen."
+    },
+    "missing": {
+      "one": "{n} bijlage staat in data.json maar niet in de zip.",
+      "other": "{n} bijlagen staan in data.json maar niet in de zip."
+    },
+    "emptyRows": {
+      "one": "{n} regel zonder login of notitie wordt overgeslagen.",
+      "other": "{n} regels zonder login of notitie worden overgeslagen."
+    },
+    "duplicates": {
+      "one": "{n} item staat al in je kluis of twee keer in het bestand (zelfde site, gebruikersnaam en wachtwoord): overslaan",
+      "other": "{n} items staan al in je kluis of twee keer in het bestand (zelfde site, gebruikersnaam en wachtwoord): overslaan"
+    },
+    "introExport": "Een export van VaultX of Bitwarden:",
+    "introJson": "(met of zonder wachtwoord) of",
+    "introZip": "met bijlagen. Of een",
+    "introCsv": "met wachtwoorden uit Edge, Chrome, Firefox, Safari, Bitwarden, KeePassXC, KeePass, 1Password, LastPass of Proton Pass: alles gebeurt in je browser. De items komen erbij in je persoonlijke kluis; bestaande items blijven staan.",
+    "file": "Bestand (.json, .zip of .csv)",
+    "password": "Wachtwoord van de export",
+    "opening": "Openen…",
+    "open": "Openen",
+    "csvFrom": "CSV van {source}.",
+    "contents": "In dit bestand: {items}, {folders}.",
+    "contentsWithFiles": "In dit bestand: {items}, {folders} en {attachments}.",
+    "added": "Er komen {items} bij.",
+    "ownFolder": "Wat geen map heeft, in de map \"{folder}\" zetten",
+    "importing": "Importeren:",
+    "submit": "Importeren"
+  },
+  "readme": {
+    "fileName": "LEESMIJ.txt",
+    "titleEncrypted": "VaultX-export van {date}, met wachtwoord",
+    "title": "VaultX-export van {date}",
+    "dataEncrypted": "{items} in het formaat \"JSON, met wachtwoord beveiligd\" van Bitwarden",
+    "data": "{items} in het JSON-formaat van Bitwarden",
+    "filesEncrypted": "{attachments}, versleuteld; hun namen en sleutels staan in data.json",
+    "files": "{attachments}, per item een map met de naam van het item",
+    "plainWarning": "ZONDER WACHTWOORD: alles in deze zip is leesbaar, ook je wachtwoorden. Bewaar hem veilig\nen verwijder hem zodra je hem niet meer nodig hebt.",
+    "restore": "Terugzetten:",
+    "vaultxEncrypted": "- In VaultX: Mijn kluis > Importeren..., kies deze zip en geef het wachtwoord van de export.\n  Items en bijlagen komen terug.",
+    "bitwardenEncrypted": "- In Bitwarden of Vaultwarden: importeer data.json als \"Bitwarden (json)\" met hetzelfde\n  wachtwoord. De bijlagen kan enkel VaultX openen.",
+    "vaultx": "- In VaultX: Mijn kluis > Importeren..., kies deze zip. Items en bijlagen komen terug.",
+    "bitwarden": "- In Bitwarden of Vaultwarden: importeer data.json als \"Bitwarden (json)\" en voeg de\n  bijlagen daar met de hand toe."
+  },
+  "fallbackFile": "bijlage",
+  "checkFailed": "Controle van de export mislukt.",
+  "errors": {
+    "accountOnly": "Deze export opent enkel met het account dat hem maakte (\"account beperkt\" in Bitwarden). Maak in Bitwarden een export met wachtwoord of zonder versleuteling, en importeer die.",
+    "notJson": "Dit is geen export van VaultX of Bitwarden (geen geldige JSON).",
+    "noItems": "Dit is geen export van VaultX of Bitwarden: er staan geen items in.",
+    "tooManyFiles": "Deze zip bevat te veel bestanden.",
+    "tooLarge": "Deze zip is uitgepakt groter dan 1 GiB.",
+    "notZip": "Dit is geen geldige zip.",
+    "noDataJson": "In deze zip staat geen data.json: is het een export van VaultX of Bitwarden?",
+    "itemTooLarge": "Item is te groot (max. 256 KiB)",
+    "fileMissing": "Bestand ontbreekt in de zip"
+  },
+  "orphanNote": {
+    "title": "Bijlagen zonder item",
+    "text": "Deze bijlagen stonden in de import, maar het was niet duidelijk bij welk item ze horen:"
+  },
+  "csv": {
+    "labels": {
+      "chromium": "Edge, Chrome of een andere Chromium-browser",
+      "firefox": "Firefox",
+      "safari": "Safari of Wachtwoorden (Apple)",
+      "bitwarden": "Bitwarden",
+      "keepassxc": "KeePassXC",
+      "keepass": "KeePass",
+      "onepassword": "1Password",
+      "lastpass": "LastPass",
+      "protonpass": "Proton Pass"
+    },
+    "folders": {
+      "chromium": "Uit Edge of Chrome",
+      "firefox": "Uit Firefox",
+      "safari": "Uit Safari",
+      "bitwarden": "Uit Bitwarden",
+      "keepassxc": "Uit KeePassXC",
+      "keepass": "Uit KeePass",
+      "onepassword": "Uit 1Password",
+      "lastpass": "Uit LastPass",
+      "protonpass": "Uit Proton Pass"
+    },
+    "tooLarge": "Deze CSV is groter dan 50 MB.",
+    "empty": "Deze CSV is leeg.",
+    "unknownColumns": "VaultX kent de kolommen van deze CSV niet ({columns}). Exporteer uit Edge, Chrome, Firefox, Safari, Bitwarden, KeePassXC, KeePass, 1Password, LastPass of Proton Pass."
+  },
+  "kit": {
+    "fileName": "vaultx-noodkit-{date}.json",
+    "sheetFileName": "vaultx-noodkit-blad-{date}.html",
+    "notesFolder": "Notities (VaultX)",
+    "untitledNote": "Zonder titel",
+    "part": "{name} (deel {n}/{total})",
+    "title": "VaultX-noodkit {date}",
+    "heading": "VaultX-noodkit",
+    "made": "Gemaakt op {date}. Bewaar dit blad en de USB-stick op een veilige plaats, niet samen met je computer.",
+    "account": "Account",
+    "fileOnUsb": "Bestand op de USB-stick",
+    "contents": "Inhoud",
+    "contentsNotes": "{items} en {notes} (map \"{folder}\")",
+    "withoutFiles": "(zonder {attachments}: bewaar die apart)",
+    "sha": "SHA-256 van het bestand",
+    "fillPassword": "Wachtwoord van dit exportbestand (met de hand invullen):",
+    "fillMaster": "Master password van de kluis (optioneel, met de hand):",
+    "fillRecovery": "Herstelcode van de tweestapsverificatie (optioneel):",
+    "restore": "Terugzetten",
+    "inVaultX": "In VaultX:",
+    "inVaultXText": "in de Bitwarden-extensie of -desktopapp die met VaultX verbonden is: Importeren > \"Bitwarden (json)\", kies het bestand en geef het exportwachtwoord. Of met de CLI: {cmd}.",
+    "withoutVaultX": "Zonder VaultX:",
+    "withoutVaultXText": "in de Bitwarden-app of op vault.bitwarden.com (of een Vaultwarden): Hulpmiddelen > Gegevens importeren > \"Bitwarden (json)\", hetzelfde bestand en wachtwoord.",
+    "checkSha": "Controleer daarna de SHA-256 hierboven als je twijfelt of het bestand nog het juiste is ({cmd}).",
+    "footer": "Het bestand is versleuteld (AES-256, PBKDF2-SHA256 {iterations} iteraties). Zonder het exportwachtwoord is het onbruikbaar; met het wachtwoord heeft iemand al je wachtwoorden. Maak elk half jaar een nieuwe noodkit en vernietig de oude."
+  }
+}

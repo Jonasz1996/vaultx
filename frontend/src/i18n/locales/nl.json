@@ -968,6 +968,30 @@
       "passwordHistory": "de wachtwoordgeschiedenis",
       "copyName": "{name} - kopie",
       "attachmentNoKey": "Bijlage \"{name}\" heeft geen eigen sleutel en kan niet mee; verwijder ze eerst."
+    },
+    "crypto": {
+      "noWebCrypto": "WebCrypto is niet beschikbaar. Open VaultX via HTTPS.",
+      "unknownFormat": "Onbekend versleutelingsformaat",
+      "wrongKey": "Verkeerde sleutel",
+      "weakPbkdf2": "De server vraagt te weinig PBKDF2-iteraties; ontgrendelen geweigerd.",
+      "weakArgon2": "De server vraagt te zwakke Argon2id-instellingen; ontgrendelen geweigerd.",
+      "unknownKdf": "Onbekende sleutelafleiding",
+      "unexpectedUserKey": "Onverwachte user key",
+      "newKeyCheckFailed": "Controle van de nieuwe sleutel mislukt",
+      "noteDamaged": "Notitie is beschadigd of gewijzigd",
+      "attachmentDamaged": "Bijlage is beschadigd of gewijzigd",
+      "dataDamaged": "Gegevens zijn beschadigd of gewijzigd",
+      "unexpectedKeyLength": "Onverwachte sleutellengte",
+      "unexpectedPrf": "Onverwachte uitvoer van de passkey",
+      "wrappedKeyMismatch": "De ingepakte sleutel klopt niet",
+      "exportKdfInvalid": "Ongeldige sleutelafleiding in de export.",
+      "exportKdfUnknown": "Onbekende sleutelafleiding in de export.",
+      "exportPasswordMissing": "Geef een wachtwoord voor de export.",
+      "notPasswordExport": "Dit is geen export met wachtwoord.",
+      "wrongExportPassword": "Verkeerd wachtwoord voor deze export.",
+      "attachmentKeyInvalid": "Ongeldige sleutel voor een bijlage.",
+      "unknownKeyType": "Onbekend sleuteltype",
+      "wrongMaster": "Fout master password"
     }
   },
   "access": {

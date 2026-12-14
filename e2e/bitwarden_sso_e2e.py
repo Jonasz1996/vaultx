@@ -147,7 +147,15 @@ def main() -> None:
         user = httpx.Client(base_url=ui)
         login(user, fake, "jonas-e2e", EMAIL, [])
         payload = subprocess.run(
-            ["node", "--experimental-strip-types", str(ROOT / "e2e" / "vault_enroll.mts"), EMAIL, PASSWORD],
+            [
+                "node",
+                "--experimental-strip-types",
+                "--import",
+                (ROOT / "e2e" / "ts_resolve.mjs").as_uri(),
+                str(ROOT / "e2e" / "vault_enroll.mts"),
+                EMAIL,
+                PASSWORD,
+            ],
             capture_output=True,
             text=True,
             check=True,

@@ -968,6 +968,30 @@
       "passwordHistory": "the password history",
       "copyName": "{name} - copy",
       "attachmentNoKey": "Attachment \"{name}\" has no key of its own and cannot be moved; delete it first."
+    },
+    "crypto": {
+      "noWebCrypto": "WebCrypto is not available. Open VaultX over HTTPS.",
+      "unknownFormat": "Unknown encryption format",
+      "wrongKey": "Wrong key",
+      "weakPbkdf2": "The server asks for too few PBKDF2 iterations; unlocking refused.",
+      "weakArgon2": "The server asks for Argon2id settings that are too weak; unlocking refused.",
+      "unknownKdf": "Unknown key derivation",
+      "unexpectedUserKey": "Unexpected user key",
+      "newKeyCheckFailed": "Checking the new key failed",
+      "noteDamaged": "Note is damaged or has been changed",
+      "attachmentDamaged": "Attachment is damaged or has been changed",
+      "dataDamaged": "Data is damaged or has been changed",
+      "unexpectedKeyLength": "Unexpected key length",
+      "unexpectedPrf": "Unexpected output from the passkey",
+      "wrappedKeyMismatch": "The wrapped key does not match",
+      "exportKdfInvalid": "Invalid key derivation in the export.",
+      "exportKdfUnknown": "Unknown key derivation in the export.",
+      "exportPasswordMissing": "Enter a password for the export.",
+      "notPasswordExport": "This is not a password-protected export.",
+      "wrongExportPassword": "Wrong password for this export.",
+      "attachmentKeyInvalid": "Invalid key for an attachment.",
+      "unknownKeyType": "Unknown key type",
+      "wrongMaster": "Wrong master password"
     }
   },
   "access": {

@@ -11,7 +11,10 @@
 //
 // Versleuteling is EncString type 2: AES-256-CBC + HMAC-SHA256 over iv||ciphertext.
 //
-// Dit bestand gebruikt alleen globalThis.crypto, zodat de e2e-test het ook in Node kan draaien.
+// Dit bestand gebruikt alleen globalThis.crypto en i18n/core.ts (zonder Vite of React), zodat de e2e-test
+// het ook in Node kan draaien (met e2e/ts_resolve.mjs voor imports zonder extensie).
+
+import { t } from "../i18n/core";
 
 export const PBKDF2_ITERATIONS = 600_000;
 
@@ -27,7 +30,7 @@ export interface VaultEnrollPayload {
 
 const subtle = () => {
   const s = globalThis.crypto?.subtle;
-  if (!s) throw new Error("WebCrypto is niet beschikbaar. Open VaultX via HTTPS.");
+  if (!s) throw new Error(t("vault.crypto.noWebCrypto"));
   return s;
 };
 
@@ -92,9 +95,9 @@ export function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
 /** Ontsleutelt een EncString type 2 met een sleutel van 64 bytes; gooit bij een foute MAC. */
 async function decryptType2(encString: string, key: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer>> {
   const m = /^2\.([^|]+)\|([^|]+)\|([^|]+)$/.exec(encString);
-  if (!m) throw new Error("Onbekend versleutelingsformaat");
+  if (!m) throw new Error(t("vault.crypto.unknownFormat"));
   const [iv, ct, mac] = [fromB64(m[1]), fromB64(m[2]), fromB64(m[3])];
-  if (!sameBytes(await hmacSha256(key.slice(32, 64), concat(iv, ct)), mac)) throw new Error("Verkeerde sleutel");
+  if (!sameBytes(await hmacSha256(key.slice(32, 64), concat(iv, ct)), mac)) throw new Error(t("vault.crypto.wrongKey"));
   const aes = await subtle().importKey("raw", key.slice(0, 32), "AES-CBC", false, ["decrypt"]);
   return new Uint8Array(await subtle().decrypt({ name: "AES-CBC", iv }, aes, ct));
 }
@@ -131,7 +134,7 @@ async function deriveMasterKey(params: UnlockParams, password: Uint8Array<ArrayB
   const salt = enc.encode(params.salt);
   if (params.kdf === 0) {
     if (!Number.isInteger(params.iterations) || params.iterations < PBKDF2_ITERATIONS)
-      throw new Error("De server vraagt te weinig PBKDF2-iteraties; ontgrendelen geweigerd.");
+      throw new Error(t("vault.crypto.weakPbkdf2"));
     return pbkdf2(password, salt, params.iterations);
   }
   if (params.kdf === 1) {
@@ -139,7 +142,7 @@ async function deriveMasterKey(params: UnlockParams, password: Uint8Array<ArrayB
     const memory = params.memory ?? 0;
     const parallelism = params.parallelism ?? 0;
     if (!Number.isInteger(iterations) || iterations < 2 || memory < 16 || parallelism < 1)
-      throw new Error("De server vraagt te zwakke Argon2id-instellingen; ontgrendelen geweigerd.");
+      throw new Error(t("vault.crypto.weakArgon2"));
     const { argon2id } = await import("hash-wasm");
     const out = await argon2id({
       password,
@@ -152,7 +155,7 @@ async function deriveMasterKey(params: UnlockParams, password: Uint8Array<ArrayB
     });
     return new Uint8Array(out);
   }
-  throw new Error("Onbekende sleutelafleiding");
+  throw new Error(t("vault.crypto.unknownKdf"));
 }
 
 /** Stap 1 van ontgrendelen: master key en login-hash afleiden (de hash gaat naar de server). */
@@ -192,7 +195,7 @@ export async function changeMasterPassword(
 ): Promise<PasswordChangePayload> {
   const rawUserKey = await decryptType2(encUserKey, await stretchKey(current.masterKey));
   try {
-    if (rawUserKey.length !== 64) throw new Error("Onverwachte user key");
+    if (rawUserKey.length !== 64) throw new Error(t("vault.crypto.unexpectedUserKey"));
     const fresh = await deriveLogin({ ...next, salt }, newPassword);
     return {
       current_master_password_hash: current.loginHash,
@@ -229,7 +232,7 @@ export async function rotationPayload(
     const ok = sameBytes(check, raw);
     check.fill(0);
     stretched.fill(0);
-    if (!ok) throw new Error("Controle van de nieuwe sleutel mislukt");
+    if (!ok) throw new Error(t("vault.crypto.newKeyCheckFailed"));
     return {
       payload: {
         current_master_password_hash: current.loginHash,
@@ -259,7 +262,7 @@ export async function publicKeyFingerprint(publicKeyB64: string): Promise<string
 /** Stap 2: de user key uitpakken die de server na controle van de login-hash teruggeeft. */
 export async function openUserKey(masterKey: Uint8Array<ArrayBuffer>, encUserKey: string): Promise<UserKey> {
   const raw = await decryptType2(encUserKey, await stretchKey(masterKey));
-  if (raw.length !== 64) throw new Error("Onverwachte user key");
+  if (raw.length !== 64) throw new Error(t("vault.crypto.unexpectedUserKey"));
   try {
     return {
       aes: await subtle().importKey("raw", raw.slice(0, 32), "AES-CBC", false, ["encrypt", "decrypt"]),
@@ -283,9 +286,9 @@ export async function encryptText(text: string, key: UserKey): Promise<string> {
 
 export async function decryptText(encString: string, key: UserKey): Promise<string> {
   const m = /^2\.([^|]+)\|([^|]+)\|([^|]+)$/.exec(encString);
-  if (!m) throw new Error("Onbekend versleutelingsformaat");
+  if (!m) throw new Error(t("vault.crypto.unknownFormat"));
   const [iv, ct, mac] = [fromB64(m[1]), fromB64(m[2]), fromB64(m[3])];
-  if (!(await subtle().verify("HMAC", key.mac, mac, concat(iv, ct)))) throw new Error("Notitie is beschadigd of gewijzigd");
+  if (!(await subtle().verify("HMAC", key.mac, mac, concat(iv, ct)))) throw new Error(t("vault.crypto.noteDamaged"));
   return new TextDecoder().decode(await subtle().decrypt({ name: "AES-CBC", iv }, key.aes, ct));
 }
 
@@ -298,20 +301,20 @@ export async function encryptBytes(data: Uint8Array<ArrayBuffer>, key: UserKey):
 }
 
 export async function decryptBytes(buf: Uint8Array<ArrayBuffer>, key: UserKey): Promise<Uint8Array<ArrayBuffer>> {
-  if (buf.length < 65 || buf[0] !== 2) throw new Error("Onbekend versleutelingsformaat");
+  if (buf.length < 65 || buf[0] !== 2) throw new Error(t("vault.crypto.unknownFormat"));
   const iv = buf.slice(1, 17);
   const mac = buf.slice(17, 49);
   const ct = buf.slice(49);
-  if (!(await subtle().verify("HMAC", key.mac, mac, concat(iv, ct)))) throw new Error("Bijlage is beschadigd of gewijzigd");
+  if (!(await subtle().verify("HMAC", key.mac, mac, concat(iv, ct)))) throw new Error(t("vault.crypto.attachmentDamaged"));
   return new Uint8Array(await subtle().decrypt({ name: "AES-CBC", iv }, key.aes, ct));
 }
 
 /** Ruwe bytes uit een EncString (bv. een itemsleutel of bijlagesleutel). */
 export async function decryptToBytes(encString: string, key: UserKey): Promise<Uint8Array<ArrayBuffer>> {
   const m = /^2\.([^|]+)\|([^|]+)\|([^|]+)$/.exec(encString);
-  if (!m) throw new Error("Onbekend versleutelingsformaat");
+  if (!m) throw new Error(t("vault.crypto.unknownFormat"));
   const [iv, ct, mac] = [fromB64(m[1]), fromB64(m[2]), fromB64(m[3])];
-  if (!(await subtle().verify("HMAC", key.mac, mac, concat(iv, ct)))) throw new Error("Gegevens zijn beschadigd of gewijzigd");
+  if (!(await subtle().verify("HMAC", key.mac, mac, concat(iv, ct)))) throw new Error(t("vault.crypto.dataDamaged"));
   return new Uint8Array(await subtle().decrypt({ name: "AES-CBC", iv }, key.aes, ct));
 }
 
@@ -326,7 +329,7 @@ export async function encryptFromBytes(data: Uint8Array<ArrayBuffer>, key: UserK
 /** 64 ruwe bytes (32 enc + 32 mac) als niet-exporteerbare sleutel; de bytes worden gewist. */
 export async function importSymmetricKey(raw: Uint8Array<ArrayBuffer>): Promise<UserKey> {
   try {
-    if (raw.length !== 64) throw new Error("Onverwachte sleutellengte");
+    if (raw.length !== 64) throw new Error(t("vault.crypto.unexpectedKeyLength"));
     return {
       aes: await subtle().importKey("raw", raw.slice(0, 32), "AES-CBC", false, ["encrypt", "decrypt"]),
       mac: await subtle().importKey("raw", raw.slice(32, 64), { name: "HMAC", hash: "SHA-256" }, false, [
@@ -350,17 +353,17 @@ export async function wrapUserKeyWithPrf(
   encUserKey: string,
   prf: Uint8Array<ArrayBuffer>,
 ): Promise<string> {
-  if (prf.length < 32) throw new Error("Onverwachte uitvoer van de passkey");
+  if (prf.length < 32) throw new Error(t("vault.crypto.unexpectedPrf"));
   const stretched = await stretchKey(prf);
   let raw: Uint8Array<ArrayBuffer> | null = null;
   let check: Uint8Array<ArrayBuffer> | null = null;
   try {
     raw = await decryptType2(encUserKey, await stretchKey(masterKey));
-    if (raw.length !== 64) throw new Error("Onverwachte user key");
+    if (raw.length !== 64) throw new Error(t("vault.crypto.unexpectedUserKey"));
     const wrapped = await encryptType2(raw, stretched);
     // Meteen controleren: een fout hier mag nooit een passkey opleveren die niets opent.
     check = await decryptType2(wrapped, stretched);
-    if (!sameBytes(check, raw)) throw new Error("De ingepakte sleutel klopt niet");
+    if (!sameBytes(check, raw)) throw new Error(t("vault.crypto.wrappedKeyMismatch"));
     return wrapped;
   } finally {
     raw?.fill(0);
@@ -440,15 +443,15 @@ async function exportKeyBytes(password: string, kdf: ExportKdf): Promise<Uint8Ar
   let master: Uint8Array<ArrayBuffer>;
   if (kdf.kdfType === 0) {
     if (!Number.isInteger(kdf.kdfIterations) || kdf.kdfIterations < 1 || kdf.kdfIterations > 10_000_000)
-      throw new Error("Ongeldige sleutelafleiding in de export.");
+      throw new Error(t("vault.crypto.exportKdfInvalid"));
     master = await pbkdf2(pw, enc.encode(kdf.salt), kdf.kdfIterations);
   } else if (kdf.kdfType === 1) {
     const memory = kdf.kdfMemory ?? 0;
     const parallelism = kdf.kdfParallelism ?? 0;
     if (!Number.isInteger(kdf.kdfIterations) || kdf.kdfIterations < 1 || kdf.kdfIterations > 100)
-      throw new Error("Ongeldige sleutelafleiding in de export.");
+      throw new Error(t("vault.crypto.exportKdfInvalid"));
     if (!Number.isInteger(memory) || memory < 1 || memory > 1024 || !Number.isInteger(parallelism) || parallelism < 1 || parallelism > 16)
-      throw new Error("Ongeldige sleutelafleiding in de export.");
+      throw new Error(t("vault.crypto.exportKdfInvalid"));
     const { argon2id } = await import("hash-wasm");
     master = new Uint8Array(
       await argon2id({
@@ -462,7 +465,7 @@ async function exportKeyBytes(password: string, kdf: ExportKdf): Promise<Uint8Ar
       }),
     );
   } else {
-    throw new Error("Onbekende sleutelafleiding in de export.");
+    throw new Error(t("vault.crypto.exportKdfUnknown"));
   }
   try {
     return await stretchKey(master);
@@ -478,7 +481,7 @@ async function exportKeyBytes(password: string, kdf: ExportKdf): Promise<Uint8Ar
  * lezen dit bestand met enkel het wachtwoord.
  */
 export async function encryptExport(plainJson: string, password: string, iterations = PBKDF2_ITERATIONS): Promise<string> {
-  if (!password) throw new Error("Geef een wachtwoord voor de export.");
+  if (!password) throw new Error(t("vault.crypto.exportPasswordMissing"));
   const salt = toB64(globalThis.crypto.getRandomValues(new Uint8Array(16)));
   const key = await exportKeyBytes(password, { salt, kdfType: 0, kdfIterations: iterations });
   try {
@@ -510,13 +513,13 @@ export class ExportPasswordError extends Error {}
 export async function decryptExport(fileJson: string, password: string): Promise<string> {
   const f = JSON.parse(fileJson) as ExportKdf & { encKeyValidation_DO_NOT_EDIT?: unknown; data?: unknown };
   if (typeof f.salt !== "string" || typeof f.data !== "string" || typeof f.encKeyValidation_DO_NOT_EDIT !== "string")
-    throw new Error("Dit is geen export met wachtwoord.");
+    throw new Error(t("vault.crypto.notPasswordExport"));
   const key = await exportKeyBytes(password, f);
   try {
     try {
       await decryptType2(f.encKeyValidation_DO_NOT_EDIT, key);
     } catch {
-      throw new ExportPasswordError("Verkeerd wachtwoord voor deze export.");
+      throw new ExportPasswordError(t("vault.crypto.wrongExportPassword"));
     }
     return new TextDecoder().decode(await decryptType2(f.data, key));
   } finally {
@@ -537,9 +540,9 @@ export async function fileKey(b64: string): Promise<UserKey> {
   try {
     raw = fromB64(b64);
   } catch {
-    throw new Error("Ongeldige sleutel voor een bijlage.");
+    throw new Error(t("vault.crypto.attachmentKeyInvalid"));
   }
-  if (raw.length !== 64) throw new Error("Ongeldige sleutel voor een bijlage.");
+  if (raw.length !== 64) throw new Error(t("vault.crypto.attachmentKeyInvalid"));
   return importSymmetricKey(raw);
 }
 
@@ -605,7 +608,7 @@ export async function openOrgKey(enc: string, privateKey: CryptoKey): Promise<Us
 
 /** De ruwe bytes van een organisatiesleutel, enkel om hem voor een nieuw lid te versleutelen. Wis ze na gebruik. */
 export async function openOrgKeyRaw(enc: string, privateKey: CryptoKey): Promise<Uint8Array<ArrayBuffer>> {
-  if (!enc.startsWith("4.")) throw new Error("Onbekend sleuteltype");
+  if (!enc.startsWith("4.")) throw new Error(t("vault.crypto.unknownKeyType"));
   return new Uint8Array(await subtle().decrypt(RSA_OAEP, privateKey, fromB64(enc.slice(2))));
 }
 
@@ -632,9 +635,9 @@ export async function wrapUserKeyFor(
     try {
       raw = await decryptType2(encUserKey, await stretchKey(masterKey));
     } catch {
-      throw new Error("Fout master password");
+      throw new Error(t("vault.crypto.wrongMaster"));
     }
-    if (raw.length !== 64) throw new Error("Onverwachte user key");
+    if (raw.length !== 64) throw new Error(t("vault.crypto.unexpectedUserKey"));
     return await wrapForPublicKey(publicKeyB64, raw);
   } finally {
     masterKey.fill(0);
@@ -655,7 +658,7 @@ export async function takeoverPayload(
 ): Promise<{ master_password_hash: string; user_key: string }> {
   const raw = await openOrgKeyRaw(keyEncrypted, privateKey);
   try {
-    if (raw.length !== 64) throw new Error("Onverwachte user key");
+    if (raw.length !== 64) throw new Error(t("vault.crypto.unexpectedUserKey"));
     const fresh = await deriveLogin(params, newPassword);
     try {
       return { master_password_hash: fresh.loginHash, user_key: await encryptType2(raw, await stretchKey(fresh.masterKey)) };

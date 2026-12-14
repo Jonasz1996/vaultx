@@ -2,11 +2,13 @@
 // De export is het standaardformaat van Bitwarden ("JSON, met wachtwoord beveiligd"), zodat je je
 // kluis ook terugkrijgt zonder VaultX: in Bitwarden, Vaultwarden of een nieuwe VaultX.
 
-import { decryptExport, encryptExport } from "./crypto";
+import { formatNumber } from "../format";
+import { locale, t, type Vars } from "../i18n";
+import { PBKDF2_ITERATIONS, decryptExport, encryptExport } from "./crypto";
 import { IDENTITY_KEYS, type FolderView, type ItemView } from "./items";
 
-/** De map met je notities in de noodkit (ook in de tekst van het venster Noodkit maken). */
-export const NOTES_FOLDER = "Notities (VaultX)";
+/** De map met je notities in de noodkit (ook in de tekst van het venster Noodkit maken), in de taal van de gebruiker. */
+export const notesFolder = () => t("transfer.kit.notesFolder");
 
 const nz = (v: string) => (v ? v : null);
 
@@ -109,7 +111,7 @@ export function notesAsItems(notes: KitNote[], folderId: string): Record<string,
   const out: Record<string, unknown>[] = [];
   const now = new Date().toISOString();
   for (const n of notes) {
-    const name = (n.folder ? `${n.folder}/` : "") + (n.title || "Zonder titel") + (n.kind === "canvas" ? ".canvas" : ".md");
+    const name = (n.folder ? `${n.folder}/` : "") + (n.title || t("transfer.kit.untitledNote")) + (n.kind === "canvas" ? ".canvas" : ".md");
     const parts = chunks(n.body);
     parts.forEach((body, i) => {
       out.push({
@@ -118,7 +120,7 @@ export function notesAsItems(notes: KitNote[], folderId: string): Record<string,
         folderId,
         type: 2,
         reprompt: 0,
-        name: parts.length > 1 ? `${name} (deel ${i + 1}/${parts.length})` : name,
+        name: parts.length > 1 ? t("transfer.kit.part", { name, n: i + 1, total: parts.length }) : name,
         notes: body || null,
         favorite: false,
         fields: null,
@@ -136,13 +138,13 @@ export function notesAsItems(notes: KitNote[], folderId: string): Record<string,
 
 /** De onversleutelde JSON-export (enkel in het geheugen; komt nooit onversleuteld op schijf). */
 export function exportJson(items: ItemView[], folders: FolderView[], notes: KitNote[] = []): string {
-  const notesFolder = notes.length ? { id: globalThis.crypto.randomUUID(), name: NOTES_FOLDER } : null;
+  const folder = notes.length ? { id: globalThis.crypto.randomUUID(), name: notesFolder() } : null;
   return JSON.stringify({
     encrypted: false,
-    folders: [...folders.map((f) => ({ id: f.id, name: f.name })), ...(notesFolder ? [notesFolder] : [])],
+    folders: [...folders.map((f) => ({ id: f.id, name: f.name })), ...(folder ? [folder] : [])],
     items: [
       ...items.filter((i) => !i.deletedDate && !i.broken).map(toExportItem),
-      ...(notesFolder ? notesAsItems(notes, notesFolder.id) : []),
+      ...(folder ? notesAsItems(notes, folder.id) : []),
     ],
   });
 }
@@ -165,11 +167,11 @@ export async function makeKit(
   const plain = exportJson(items, folders, notes);
   const file = await encryptExport(plain, password);
   // Meteen controleren dat het bestand met dit wachtwoord weer opengaat.
-  if ((await decryptExport(file, password)) !== plain) throw new Error("Controle van de export mislukt.");
+  if ((await decryptExport(file, password)) !== plain) throw new Error(t("transfer.checkFailed"));
   const live = items.filter((i) => !i.deletedDate && !i.broken);
   return {
     file,
-    fileName: `vaultx-noodkit-${today}.json`,
+    fileName: t("transfer.kit.fileName", { date: today }),
     items: live.length,
     attachments: live.reduce((n, i) => n + i.attachments.length, 0),
     notes: notes.length,
@@ -192,12 +194,32 @@ async function sha256Hex(text: string): Promise<string> {
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-/** Een blad om af te drukken: waar alles staat en hoe je terugzet. Bevat geen geheimen. */
+/**
+ * Een vertaalde zin als HTML: de tekst zelf geëscaped, daarna de plaatshouders ingevuld met `html` (al HTML,
+ * bv. een <code>-blok) of met tekst die nog geëscaped moet worden (de rest van `vars`).
+ */
+function sentence(key: string, vars: Vars = {}, html: Record<string, string> = {}): string {
+  const marks: Vars = { ...vars };
+  for (const name of Object.keys(html)) marks[name] = `\uE000${name}\uE000`;
+  return esc(t(key, marks)).replace(/\uE000(\w+)\uE000/g, (_m, name: string) => html[name] ?? "");
+}
+
+const counted = (what: "items" | "notes" | "attachments", n: number) => t(`transfer.n.${what}`, { count: n, n: formatNumber(n) });
+
+/** Een blad om af te drukken: waar alles staat en hoe je terugzet. Bevat geen geheimen. In de taal van de gebruiker. */
 export async function kitSheet(kit: Kit, opts: { email: string; url: string; today: string }): Promise<string> {
   const sum = await sha256Hex(kit.file);
   const line = '<span class="line"></span>';
+  const k = (key: string, vars: Vars = {}, html: Record<string, string> = {}) => sentence(`transfer.kit.${key}`, vars, html);
+  const file = `<code>${esc(kit.fileName)}</code>`;
+  const contents = [
+    kit.notes
+      ? k("contentsNotes", { items: counted("items", kit.items), notes: counted("notes", kit.notes), folder: notesFolder() })
+      : esc(counted("items", kit.items)),
+    ...(kit.attachments ? [k("withoutFiles", { attachments: counted("attachments", kit.attachments) })] : []),
+  ].join(" ");
   return `<!doctype html>
-<html lang="nl"><head><meta charset="utf-8"><title>VaultX-noodkit ${esc(opts.today)}</title>
+<html lang="${esc(locale())}"><head><meta charset="utf-8"><title>${k("title", { date: opts.today })}</title>
 <style>
 body{font:12pt/1.45 system-ui,sans-serif;max-width:46em;margin:2em auto;color:#111}
 h1{font-size:18pt;margin:0 0 .2em}h2{font-size:13pt;margin:1.4em 0 .4em}
@@ -205,28 +227,26 @@ h1{font-size:18pt;margin:0 0 .2em}h2{font-size:13pt;margin:1.4em 0 .4em}
 code{font:10pt ui-monospace,monospace;word-break:break-all}td{padding:.2em .8em .2em 0;vertical-align:top}
 .box{border:2px solid #111;padding:.6em .9em;margin:.8em 0}
 </style></head><body>
-<h1>VaultX-noodkit</h1>
-<p>Gemaakt op ${esc(opts.today)}. Bewaar dit blad en de USB-stick op een veilige plaats, niet samen met je computer.</p>
+<h1>${k("heading")}</h1>
+<p>${k("made", { date: opts.today })}</p>
 <table>
 <tr><td>VaultX</td><td>${esc(opts.url)}</td></tr>
-<tr><td>Account</td><td>${esc(opts.email)}</td></tr>
-<tr><td>Bestand op de USB-stick</td><td><code>${esc(kit.fileName)}</code></td></tr>
-<tr><td>Inhoud</td><td>${kit.items} items${kit.notes ? ` en ${kit.notes} notities (map "Notities (VaultX)")` : ""}${kit.attachments ? ` (zonder ${kit.attachments} bijlagen: bewaar die apart)` : ""}</td></tr>
-<tr><td>SHA-256 van het bestand</td><td><code>${sum}</code></td></tr>
+<tr><td>${k("account")}</td><td>${esc(opts.email)}</td></tr>
+<tr><td>${k("fileOnUsb")}</td><td>${file}</td></tr>
+<tr><td>${k("contents")}</td><td>${contents}</td></tr>
+<tr><td>${k("sha")}</td><td><code>${sum}</code></td></tr>
 </table>
 <div class="box">
-<p>Wachtwoord van dit exportbestand (met de hand invullen):<br>${line}</p>
-<p>Master password van de kluis (optioneel, met de hand):<br>${line}</p>
-<p>Herstelcode van de tweestapsverificatie (optioneel):<br>${line}</p>
+<p>${k("fillPassword")}<br>${line}</p>
+<p>${k("fillMaster")}<br>${line}</p>
+<p>${k("fillRecovery")}<br>${line}</p>
 </div>
-<h2>Terugzetten</h2>
+<h2>${k("restore")}</h2>
 <ol>
-<li><b>In VaultX:</b> in de Bitwarden-extensie of -desktopapp die met VaultX verbonden is: Importeren &gt; "Bitwarden (json)", kies het bestand en geef het exportwachtwoord. Of met de CLI: <code>bw import bitwardenjson ${esc(kit.fileName)}</code>.</li>
-<li><b>Zonder VaultX:</b> in de Bitwarden-app of op vault.bitwarden.com (of een Vaultwarden):
-Hulpmiddelen &gt; Gegevens importeren &gt; "Bitwarden (json)", hetzelfde bestand en wachtwoord.</li>
-<li>Controleer daarna de SHA-256 hierboven als je twijfelt of het bestand nog het juiste is
-(<code>sha256sum ${esc(kit.fileName)}</code>).</li>
+<li><b>${k("inVaultX")}</b> ${k("inVaultXText", {}, { cmd: `<code>bw import bitwardenjson ${esc(kit.fileName)}</code>` })}</li>
+<li><b>${k("withoutVaultX")}</b> ${k("withoutVaultXText")}</li>
+<li>${k("checkSha", {}, { cmd: `<code>sha256sum ${esc(kit.fileName)}</code>` })}</li>
 </ol>
-<p>Het bestand is versleuteld (AES-256, PBKDF2-SHA256 600.000 iteraties). Zonder het exportwachtwoord is het onbruikbaar; met het wachtwoord heeft iemand al je wachtwoorden. Maak elk half jaar een nieuwe noodkit en vernietig de oude.</p>
+<p>${k("footer", { iterations: formatNumber(PBKDF2_ITERATIONS) })}</p>
 </body></html>`;
 }

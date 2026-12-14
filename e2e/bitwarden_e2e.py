@@ -99,7 +99,14 @@ PASSWORD_NOW = [PASSWORD]
 def node_json(script: str, mode: str, data: object) -> dict:
     """Draait een stuk browsercode (frontend/src/vault/crypto.ts) via e2e/<script> in Node."""
     out = subprocess.run(
-        ["node", "--experimental-strip-types", str(ROOT / "e2e" / script), mode],
+        [
+            "node",
+            "--experimental-strip-types",
+            "--import",
+            (ROOT / "e2e" / "ts_resolve.mjs").as_uri(),
+            str(ROOT / "e2e" / script),
+            mode,
+        ],
         input=json.dumps(data),
         capture_output=True,
         text=True,
@@ -260,6 +267,8 @@ def shared_vault(
         [
             "node",
             "--experimental-strip-types",
+            "--import",
+            (ROOT / "e2e" / "ts_resolve.mjs").as_uri(),
             str(ROOT / "e2e" / "vault_enroll.mts"),
             BOB_EMAIL,
             PASSWORD,
@@ -610,6 +619,8 @@ def main() -> None:
             [
                 "node",
                 "--experimental-strip-types",
+                "--import",
+                (ROOT / "e2e" / "ts_resolve.mjs").as_uri(),
                 str(ROOT / "e2e" / "vault_enroll.mts"),
                 EMAIL,
                 PASSWORD,

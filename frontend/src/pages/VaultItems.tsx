@@ -47,7 +47,7 @@ import {
   type RawCipher,
   type SyncResponse,
 } from "../vault/items";
-import { download, type KitNote, kitSheet, makeKit, NOTES_FOLDER } from "../vault/exportKit";
+import { download, type KitNote, kitSheet, makeKit, notesFolder } from "../vault/exportKit";
 import { fetchAttachment, uploadAttachment } from "../vault/attachmentFiles";
 import {
   LEAKS_KEY,
@@ -1206,7 +1206,7 @@ function KitDialog({
       const kit = await makeKit(items, folders, pw, today, notes);
       download(kit.fileName, kit.file);
       const sheet = await kitSheet(kit, { email: email ?? "", url: window.location.origin, today });
-      download(`vaultx-noodkit-blad-${today}.html`, sheet, "text/html");
+      download(t("transfer.kit.sheetFileName", { date: today }), sheet, "text/html");
       // Auditlog (backlog 136): enkel de aantallen. Een fout hier houdt de noodkit niet tegen.
       api.post("/api/v1/me/vault/report", { format: "noodkit", items: kit.items, notes: kit.notes }).catch(() => undefined);
       const counted = t("items.kitDialog.nItems", { count: kit.items });
@@ -1233,7 +1233,7 @@ function KitDialog({
       {done ? (
         <div className="form">
           <p>
-            {t("items.kitDialog.doneBefore", { done })}{" "}<code>vaultx-noodkit-blad-….html</code>{" "}{t("items.kitDialog.doneAfter")}
+            {t("items.kitDialog.doneBefore", { done })}{" "}<code>{t("transfer.kit.sheetFileName", { date: "…" })}</code>{" "}{t("items.kitDialog.doneAfter")}
           </p>
           <div className="form-actions row">
             <button className="btn btn-primary" onClick={onClose}>
@@ -1261,7 +1261,7 @@ function KitDialog({
           {notesOn && (
             <label className="check">
               <input type="checkbox" checked={withNotes} onChange={(e) => setWithNotes(e.target.checked)} />{" "}
-              {t("items.kitDialog.withNotes", { folder: NOTES_FOLDER })}
+              {t("items.kitDialog.withNotes", { folder: notesFolder() })}
             </label>
           )}
           <ErrorBox error={error} />

@@ -1,6 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { loadAll, setLocale } from "../i18n";
 import {
+  CSV_LABELS,
   CsvImportError,
+  FOLDER_NAMES,
   decodeCsv,
   detectFormat,
   duplicateEntries,
@@ -12,6 +15,12 @@ import {
 } from "./csvImport";
 import { emptyItem, type ItemView } from "./items";
 import { planImport } from "./transfer";
+
+beforeAll(async () => {
+  await loadAll();
+  setLocale("nl");
+});
+afterAll(() => setLocale("en"));
 
 type Json = Record<string, unknown>;
 
@@ -247,5 +256,19 @@ describe("CSV lezen (backlog 256)", () => {
     const trashed = existing("nas.lan", "root", "nas-geheim");
     trashed.deletedDate = "2026-12-01T00:00:00Z";
     expect([...duplicateEntries(plan, [trashed])]).toEqual([2]);
+  });
+});
+
+describe("CSV in het Engels", () => {
+  beforeAll(() => setLocale("en"));
+  afterAll(() => setLocale("nl"));
+
+  it("geeft de bron, de map en de fouten in het Engels", () => {
+    expect(CSV_LABELS.chromium).toBe("Edge, Chrome or another Chromium browser");
+    expect(CSV_LABELS.safari).toBe("Safari or Passwords (Apple)");
+    expect(FOLDER_NAMES.firefox).toBe("From Firefox");
+    expect(Object.keys(FOLDER_NAMES)).toHaveLength(9);
+    expect(() => readCsv("\n\n")).toThrow("This CSV is empty.");
+    expect(() => readCsv("a,b\n1,2")).toThrow("VaultX does not know the columns of this CSV (a, b).");
   });
 });

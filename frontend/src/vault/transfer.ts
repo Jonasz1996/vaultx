@@ -10,6 +10,8 @@
 // zonder wachtwoord opent, ziet geen namen van items of bestanden.
 
 import { strToU8, unzipSync, zipSync, type Zippable } from "fflate";
+import { formatNumber } from "../format";
+import { t } from "../i18n";
 import {
   decryptBytes,
   decryptExport,
@@ -162,33 +164,34 @@ async function eachLimit<T>(list: T[], limit: number, fn: (x: T, i: number) => P
   await Promise.all(Array.from({ length: Math.min(limit, list.length) }, worker));
 }
 
+/** "3 items", "1 bijlage": het getal in de notatie van de taal, het woord in enkel- of meervoud. */
+const counted = (what: "items" | "attachments", n: number) => t(`transfer.n.${what}`, { count: n, n: formatNumber(n) });
+
+/** LEESMIJ.txt (README.txt) in de zip, in de taal van de gebruiker. Een tekst met \n wordt meer regels. */
 function readme(today: string, encrypted: boolean, items: number, files: number): string {
+  const r = (key: string, vars?: Record<string, string>) => t(`transfer.readme.${key}`, vars).split("\n");
   const lines = encrypted
     ? [
-        `VaultX-export van ${today}, met wachtwoord`,
+        ...r("titleEncrypted", { date: today }),
         "",
-        `data.json      ${items} items in het formaat "JSON, met wachtwoord beveiligd" van Bitwarden`,
-        `attachments/   ${files} bijlagen, versleuteld; hun namen en sleutels staan in data.json`,
+        `data.json      ${t("transfer.readme.dataEncrypted", { items: counted("items", items) })}`,
+        `attachments/   ${t("transfer.readme.filesEncrypted", { attachments: counted("attachments", files) })}`,
         "",
-        "Terugzetten:",
-        "- In VaultX: Mijn kluis > Importeren..., kies deze zip en geef het wachtwoord van de export.",
-        "  Items en bijlagen komen terug.",
-        '- In Bitwarden of Vaultwarden: importeer data.json als "Bitwarden (json)" met hetzelfde',
-        "  wachtwoord. De bijlagen kan enkel VaultX openen.",
+        ...r("restore"),
+        ...r("vaultxEncrypted"),
+        ...r("bitwardenEncrypted"),
       ]
     : [
-        `VaultX-export van ${today}`,
+        ...r("title", { date: today }),
         "",
-        `data.json      ${items} items in het JSON-formaat van Bitwarden`,
-        `attachments/   ${files} bijlagen, per item een map met de naam van het item`,
+        `data.json      ${t("transfer.readme.data", { items: counted("items", items) })}`,
+        `attachments/   ${t("transfer.readme.files", { attachments: counted("attachments", files) })}`,
         "",
-        "ZONDER WACHTWOORD: alles in deze zip is leesbaar, ook je wachtwoorden. Bewaar hem veilig",
-        "en verwijder hem zodra je hem niet meer nodig hebt.",
+        ...r("plainWarning"),
         "",
-        "Terugzetten:",
-        "- In VaultX: Mijn kluis > Importeren..., kies deze zip. Items en bijlagen komen terug.",
-        '- In Bitwarden of Vaultwarden: importeer data.json als "Bitwarden (json)" en voeg de',
-        "  bijlagen daar met de hand toe.",
+        ...r("restore"),
+        ...r("vaultx"),
+        ...r("bitwarden"),
       ];
   return `${lines.join("\r\n")}\r\n`;
 }
@@ -217,7 +220,7 @@ export async function buildExport(all: ItemView[], folders: FolderView[], opts: 
       const folder = encrypted ? String(folderNo) : unique(folderNames, safeName(item.name, "item"), false);
       const fileNames = new Set<string>();
       item.attachments.forEach((att, k) => {
-        const name = encrypted ? `${k + 1}.bin` : unique(fileNames, safeName(att.fileName, "bijlage"), true);
+        const name = encrypted ? `${k + 1}.bin` : unique(fileNames, safeName(att.fileName, t("transfer.fallbackFile")), true);
         jobs.push({ index, item, att, path: `attachments/${folder}/${name}` });
       });
     });
@@ -261,7 +264,7 @@ export async function buildExport(all: ItemView[], folders: FolderView[], opts: 
   if (encrypted) {
     dataJson = await encryptExport(plainJson, opts.password, opts.iterations);
     // Meteen controleren dat het bestand met dit wachtwoord weer opengaat.
-    if ((await decryptExport(dataJson, opts.password)) !== plainJson) throw new Error("Controle van de export mislukt.");
+    if ((await decryptExport(dataJson, opts.password)) !== plainJson) throw new Error(t("transfer.checkFailed"));
   }
   if (opts.format === "json") {
     return {
@@ -276,7 +279,7 @@ export async function buildExport(all: ItemView[], folders: FolderView[], opts: 
   }
   const entries: Zippable = {
     "data.json": [strToU8(dataJson), { level: 6 }],
-    "LEESMIJ.txt": [strToU8(readme(opts.today, encrypted, items.length, files)), { level: 6 }],
+    [t("transfer.readme.fileName")]: [strToU8(readme(opts.today, encrypted, items.length, files)), { level: 6 }],
     ...zip,
   };
   return {
@@ -309,10 +312,6 @@ export interface ImportFile {
   files: Map<string, Bytes> | null;
 }
 
-const ACCOUNT_ONLY =
-  'Deze export opent enkel met het account dat hem maakte ("account beperkt" in Bitwarden). ' +
-  "Maak in Bitwarden een export met wachtwoord of zonder versleuteling, en importeer die.";
-
 export function exportKind(json: Json): ExportKind {
   if (json.encrypted !== true) return "plain";
   return json.passwordProtected === true ? "password" : "account";
@@ -323,11 +322,11 @@ function parseText(text: string): Json {
   try {
     data = JSON.parse(text.replace(/^﻿/, ""));
   } catch {
-    throw new ImportFileError("Dit is geen export van VaultX of Bitwarden (geen geldige JSON).");
+    throw new ImportFileError(t("transfer.errors.notJson"));
   }
   const o = obj(data);
   if (o.encrypted !== true && !Array.isArray(o.items))
-    throw new ImportFileError("Dit is geen export van VaultX of Bitwarden: er staan geen items in.");
+    throw new ImportFileError(t("transfer.errors.noItems"));
   return o;
 }
 
@@ -343,15 +342,15 @@ function unzipExport(bytes: Uint8Array): Map<string, Bytes> {
     entries = unzipSync(bytes, {
       filter: (f) => {
         if (f.name.endsWith("/") || /(^|\/)(__MACOSX\/|\.DS_Store$|Thumbs\.db$)/.test(f.name)) return false;
-        if (++count > MAX_ENTRIES) throw new ImportFileError("Deze zip bevat te veel bestanden.");
+        if (++count > MAX_ENTRIES) throw new ImportFileError(t("transfer.errors.tooManyFiles"));
         total += f.originalSize;
-        if (total > MAX_UNZIPPED) throw new ImportFileError("Deze zip is uitgepakt groter dan 1 GiB.");
+        if (total > MAX_UNZIPPED) throw new ImportFileError(t("transfer.errors.tooLarge"));
         return true;
       },
     });
   } catch (e) {
     if (e instanceof ImportFileError) throw e;
-    throw new ImportFileError("Dit is geen geldige zip.");
+    throw new ImportFileError(t("transfer.errors.notZip"));
   }
   const names = Object.keys(entries);
   const norm = (n: string) => n.replace(/\\/g, "/");
@@ -375,7 +374,7 @@ export function readImportFile(bytes: Uint8Array): ImportFile {
   if (isZip(bytes)) {
     const files = unzipExport(bytes);
     const data = files.get("data.json");
-    if (!data) throw new ImportFileError("In deze zip staat geen data.json: is het een export van VaultX of Bitwarden?");
+    if (!data) throw new ImportFileError(t("transfer.errors.noDataJson"));
     files.delete("data.json");
     const text = new TextDecoder().decode(data);
     const json = parseText(text);
@@ -389,7 +388,7 @@ export function readImportFile(bytes: Uint8Array): ImportFile {
 /** De items van een import: meteen (zonder wachtwoord) of na het wachtwoord van de export. */
 export async function openImport(file: ImportFile, password: string): Promise<Json> {
   if (file.kind === "plain") return file.json;
-  if (file.kind === "account") throw new ImportFileError(ACCOUNT_ONLY);
+  if (file.kind === "account") throw new ImportFileError(t("transfer.errors.accountOnly"));
   return parseText(await decryptExport(file.text, password));
 }
 
@@ -525,7 +524,7 @@ function matchBitwarden(entries: ImportEntry[], rawNames: string[], paths: strin
         entry.files.push({ path: p, fileName: fileNameOf(p), key: null });
         used.add(p);
       }
-      if (!sure) uncertain.push(entry.view.name || "Naamloos");
+      if (!sure) uncertain.push(entry.view.name || t("vault.item.untitled"));
     });
   }
   return uncertain;
@@ -664,9 +663,9 @@ export async function runImport(plan: ImportPlan, ctx: ImportContext): Promise<I
   const entries = [...plan.entries];
   if (plan.orphans.length) {
     const note = emptyItem(2);
-    note.name = `Bijlagen zonder item (import ${ctx.today})`;
+    note.name = `${t("transfer.orphanNote.title")} (import ${ctx.today})`;
     note.notes = [
-      "Deze bijlagen stonden in de import, maar het was niet duidelijk bij welk item ze horen:",
+      t("transfer.orphanNote.text"),
       ...plan.orphans.map((o) => `- ${o.path}`),
     ].join("\n");
     entries.push({ view: note, folder: null, archivedDate: null, files: plan.orphans });
@@ -695,7 +694,7 @@ export async function runImport(plan: ImportPlan, ctx: ImportContext): Promise<I
     for (const e of part) {
       const cipher = await encrypt(e, null);
       if (JSON.stringify(cipher).length > MAX_ITEM_JSON) {
-        report.failed.push({ name: e.view.name || "Naamloos", reason: "Item is te groot (max. 256 KiB)" });
+        report.failed.push({ name: e.view.name || t("vault.item.untitled"), reason: t("transfer.errors.itemTooLarge") });
         step();
         continue;
       }
@@ -710,21 +709,21 @@ export async function runImport(plan: ImportPlan, ctx: ImportContext): Promise<I
         body.folderRelationships.push({ key: body.ciphers.length, value: fi });
       }
       body.ciphers.push(cipher);
-      names.push(e.view.name || "Naamloos");
+      names.push(e.view.name || t("vault.item.untitled"));
     }
     if (!body.ciphers.length) continue;
     try {
       await api.importItems(body);
       report.items += body.ciphers.length;
     } catch (err) {
-      report.failed.push({ name: names.length === 1 ? names[0] : `${names.length} items`, reason: message(err) });
+      report.failed.push({ name: names.length === 1 ? names[0] : counted("items", names.length), reason: message(err) });
     }
     step(body.ciphers.length);
   }
 
   for (const e of single) {
     const folder = folderOf(e);
-    const name = e.view.name || "Naamloos";
+    const name = e.view.name || t("vault.item.untitled");
     let created: RawCipher;
     try {
       created = await api.createItem(await encrypt(e, folder));
@@ -739,7 +738,7 @@ export async function runImport(plan: ImportPlan, ctx: ImportContext): Promise<I
     for (const f of e.files) {
       try {
         let data = ctx.files?.get(f.path) as Bytes | undefined;
-        if (!data) throw new Error("Bestand ontbreekt in de zip");
+        if (!data) throw new Error(t("transfer.errors.fileMissing"));
         if (f.key) data = await decryptBytes(data, await fileKey(f.key));
         await api.uploadFile(item, f.fileName, data);
         report.attachments++;

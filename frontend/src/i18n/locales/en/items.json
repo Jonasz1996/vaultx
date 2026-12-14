@@ -367,7 +367,9 @@
     "none": "No attachments.",
     "download": "Download",
     "confirmDelete": "Delete attachment \"{fileName}\"?",
-    "delete": "Delete"
+    "delete": "Delete",
+    "downloadFailed": "Downloading the attachment failed",
+    "uploadFailed": "Upload failed"
   },
   "passwordInput": {
     "wordsFailed": "The word list for a passphrase did not load. Try again.",
