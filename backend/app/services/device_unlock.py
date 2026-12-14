@@ -5,11 +5,12 @@ apparaatsleutel D die enkel in de browser staat en stuurt de user key van de klu
 met D, naar VaultX. Later haalt ze die blob op met een VaultX-sessie die via Authentik begon
 (met MFA, jonger dan 12 uur) en pakt hem uit met D.
 
-| aanvaller heeft                         | resultaat                                   |
-|-----------------------------------------|---------------------------------------------|
-| dump van de VaultX-database             | niets: de blob heeft D nodig                |
-| je Authentik-account (ook met MFA)      | niets: D staat enkel in jouw browser        |
-| je browserprofiel (D)                   | niets zonder geldige Authentik-sessie + MFA |
+| aanvaller heeft                         | resultaat                                     |
+|-----------------------------------------|-----------------------------------------------|
+| dump van de VaultX-database             | niets: de blob heeft D nodig                  |
+| je Authentik-account (ook met MFA)      | niets: D staat enkel in jouw browser          |
+| je browserprofiel (kopie van de schijf) | niets: D staat enkel in het geheugen (0.9.12) |
+| D uit het geheugen van een open browser | niets zonder geldige Authentik-sessie + MFA   |
 
 Elke opening (en elke weigering) komt in de auditlog. Master password wijzigen, de kluis
 verwijderen of de functie uitzetten trekt alle apparaten in.

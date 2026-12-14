@@ -390,7 +390,9 @@
         ? h("p", { class: "muted small" }, t("Ontgrendelen met Authentik staat aan op deze browser."))
         : status.authentik.message
           ? h("p", { class: "warn small" }, t("Ontgrendelen met Authentik: {message}", { message: status.authentik.message }))
-          : null,
+          : status.authentik.afterRestart
+            ? h("p", { class: "muted small" }, t("Na het opnieuw starten van de browser opent Authentik de kluis pas weer na één keer je master password of pincode."))
+            : null,
       h("div", { class: "row" },
         h("button", { type: "button", onclick: async (e) => {
           e.target.disabled = true;
