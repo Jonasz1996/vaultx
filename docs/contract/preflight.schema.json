@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/Jonasz1996/vaultx/docs/contract/preflight.schema.json",
+  "$id": "https://github.com/jbogaert-labs/vaultx/docs/contract/preflight.schema.json",
   "title": "VaultX: preflight vóór een update",
   "description": "Uitvoer van `python -m app.cli preflight <map-met-nieuwe-commit> --json` op een node. Leest enkel bestanden en alembic_version; verandert niets. Nieuwe velden mogen erbij komen.",
   "type": "object",

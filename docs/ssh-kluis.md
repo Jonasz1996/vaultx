@@ -21,12 +21,12 @@ commentaar, bv. `ssh-ed25519 AAAA… Proxmox sleutel`. Die regel zet je op de se
 
 Plak de private sleutel bij **Private sleutel**. VaultX leest:
 
-| Formaat | Herkenbaar aan |
+| Formaat | De eerste regel bevat |
 |---|---|
-| OpenSSH (ssh-keygen, Bitwarden) | `-----BEGIN OPENSSH PRIVATE KEY-----` |
-| PKCS#8 | `-----BEGIN PRIVATE KEY-----` |
-| PKCS#1 (oude RSA-sleutels, `ssh-keygen -m PEM`) | `-----BEGIN RSA PRIVATE KEY-----` |
-| SEC1 (oude ECDSA-sleutels) | `-----BEGIN EC PRIVATE KEY-----` |
+| OpenSSH (ssh-keygen, Bitwarden) | `BEGIN OPENSSH PRIVATE KEY` |
+| PKCS#8 | `BEGIN PRIVATE KEY` |
+| PKCS#1 (oude RSA-sleutels, `ssh-keygen -m PEM`) | `BEGIN RSA PRIVATE KEY` |
+| SEC1 (oude ECDSA-sleutels) | `BEGIN EC PRIVATE KEY` |
 
 Soorten: Ed25519, RSA en ECDSA (P-256, P-384, P-521). De **publieke sleutel** en de
 **vingerafdruk** (`SHA256:…`, dezelfde als `ssh-keygen -l` toont) vult VaultX zelf in; ze staan dan

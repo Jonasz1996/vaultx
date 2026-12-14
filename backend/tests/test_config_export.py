@@ -16,6 +16,7 @@ def test_scrub_removes_secrets_at_every_depth():
         "name": "pve",
         "client_secret": "s3cr3t",
         "meta": {"certificate_key": "-----BEGIN PRIVATE KEY-----", "letsencrypt_email": "x@y.z"},
+        # gitleaks:allow: enkel de kop van een sleutel, verzonnen; scrub moet ze wissen
         "items": [{"username": "jonas", "password": "pw"}, {"api_token": "t"}],
         "dns_provider_credentials": "dns_cloudflare_api_token = abc",
     }

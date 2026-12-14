@@ -4,7 +4,7 @@
 // bijwerkt, heeft altijd een geldige. Een eigen security.txt voor jouw installatie zet je in de
 // proxy ervoor, op hetzelfde pad.
 
-export const REPO = "https://github.com/Jonasz1996/vaultx";
+export const REPO = "https://github.com/jbogaert-labs/vaultx";
 
 /** De inhoud van security.txt, met Expires 364 dagen na `now` (om middernacht UTC). */
 export function securityTxt(now = new Date()) {

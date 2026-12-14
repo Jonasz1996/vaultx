@@ -51,9 +51,13 @@ export function ReleaseItemRow({ item }: { item: ReleaseItem }) {
   return (
     <li className="release-item">
       <div className="row wrap">
-        <a href={item.url} target="_blank" rel="noopener noreferrer">
-          #{item.pr}
-        </a>
+        {item.url ? (
+          <a href={item.url} target="_blank" rel="noopener noreferrer">
+            #{item.pr}
+          </a>
+        ) : (
+          <span>#{item.pr}</span>
+        )}
         <strong>{item.title ?? "(niet meer in CHANGELOG.md)"}</strong>
         {migration && <Badge tone="neutral">migratie {migration}</Badge>}
         {item.kind !== "niets" && <Badge tone={item.kind === "doen" ? "warn" : "neutral"}>{KIND_LABEL[item.kind]}</Badge>}

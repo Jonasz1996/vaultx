@@ -2,7 +2,7 @@
 
 Een self-hosted wachtwoordkluis voor de officiële Bitwarden®-apps, met single sign-on via Authentik en Nginx Proxy Manager ingebouwd.
 
-**[Documentatie](https://docs.jbogaert.be/vaultx/nl/)** · [💬 Vragen & ideeën](https://github.com/orgs/jbogaert-labs/discussions) · [☕ Buy me a coffee](BMC_LINK)
+**[Documentatie](https://docs.jbogaert.be/vaultx/nl/)** · [💬 Vragen & ideeën](https://github.com/orgs/jbogaert-labs/discussions) · [☕ Buy me a coffee](https://buymeacoffee.com/jbogaertlabs)
 
 ## Installeren
 
@@ -244,8 +244,8 @@ Alle handleidingen: [docs/README.md](docs/README.md). Nieuw? Begin met
 
 ## Wijzigingen
 
-Wat elke PR toevoegt, welke migratie meekomt en wat je bij een update doet: [CHANGELOG.md](CHANGELOG.md).
-Open werk: [BACKLOG.md](BACKLOG.md).
+De releases, en wat elke PR toevoegt, welke migratie meekomt en wat je bij een update doet:
+[CHANGELOG.md](CHANGELOG.md).
 
 ## Zelf bouwen met Docker Compose
 
@@ -283,8 +283,6 @@ e2e/                browsertest tegen echte Authentik, connectortest tegen echte
 docs/               Authentik, NPM, automatische login, app publiceren, Bitwarden-clients,
                     notities, Debian-installatie, back-up
 ```
-
-De ontwerpdocumenten (`00-kernbeslissingen.md` en verder) staan in de root.
 
 ## Ontwikkelen
 

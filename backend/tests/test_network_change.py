@@ -18,8 +18,8 @@ def test_remap_keeps_host_bits():
     assert remap("192.168.0.12", old, new) == "192.168.1.12"
     assert remap("192.168.1.12", old, new) is None
     assert remap("kuma", old, new) is None
-    a, b = parse_networks("10.1.0.0/16", "10.2.0.0/16")
-    assert remap("10.1.4.7", a, b) == "10.2.4.7" and isinstance(b, ipaddress.IPv4Network)
+    a, b = parse_networks("172.16.0.0/16", "172.17.0.0/16")
+    assert remap("172.16.0.7", a, b) == "172.17.0.7" and isinstance(b, ipaddress.IPv4Network)
     with pytest.raises(InvalidOperationError):
         parse_networks("192.168.0.0/24", "192.168.1.0/16")
     with pytest.raises(InvalidOperationError):

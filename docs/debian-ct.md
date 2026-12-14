@@ -46,7 +46,7 @@ runuser -u postgres -- createdb vaultx --owner vaultx --encoding UTF8 --locale C
 
 ```bash
 useradd --system --home /opt/vaultx --shell /usr/sbin/nologin vaultx
-git clone https://github.com/Jonasz1996/vaultx.git /opt/vaultx
+git clone https://github.com/jbogaert-labs/vaultx.git /opt/vaultx
 python3 -m venv /opt/vaultx/venv
 /opt/vaultx/venv/bin/pip install -r /opt/vaultx/backend/requirements.txt
 

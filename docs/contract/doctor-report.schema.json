@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/Jonasz1996/vaultx/docs/contract/doctor-report.schema.json",
+  "$id": "https://github.com/jbogaert-labs/vaultx/docs/contract/doctor-report.schema.json",
   "title": "VaultX: controles van een node",
   "description": "Uitvoer van `python -m app.cli doctor --json`, `python -m app.cli verify-backup --json` en `GET /api/v1/health/details`. Nieuwe velden mogen erbij komen; bestaande velden verdwijnen of veranderen niet zonder nieuwe major-versie van dit contract. Als de instellingen zelf ontbreken, geeft doctor enkel status, ready en findings.",
   "type": "object",

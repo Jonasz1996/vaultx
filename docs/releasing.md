@@ -1,29 +1,65 @@
 # Een release maken (publieke release)
 
-Versies volgen [semver](https://semver.org): `MAJOR.MINOR.PATCH` (bv. `0.9.0`). De eigenaar
-publiceert elke release zelf in de webinterface van GitHub; de workflow
-`.github/workflows/release.yml` maakt of wijzigt nooit een release, hij bouwt enkel de images
-zodra een release gepubliceerd is (`release: types: [published]`).
+Versies volgen [semver](https://semver.org): `MAJOR.MINOR.PATCH` (bv. `0.9.0`). De ontwikkeling
+gebeurt in de ontwikkelrepo; een release gaat als schone kopie naar de publieke repo
+`jbogaert-labs/vaultx`, met de gedeelde workflow van de organisatie (`jbogaert-labs/.github`,
+*publish-to-public.yml*). De eigenaar publiceert de release zelf in de webinterface van GitHub;
+geen workflow maakt of wijzigt een release.
 
 ## Stappen
 
-1. Zet de versie in `backend/app/__init__.py` (`__version__ = "0.9.0"`), in
-   `backend/pyproject.toml` en in
+1. **Versie**: dezelfde in `backend/app/__init__.py` (`__version__`), `backend/pyproject.toml` en
    `frontend/package.json`, in een PR.
-2. Schrijf de release-notes in `docs/releases/v0.9.0.md` (Engels; kort: nieuw, verbeterd, bij de
-   update).
-3. Na de merge, op GitHub: *Releases > Draft a new release*, tag `v0.9.0` op `main` (nieuwe tag),
-   titel `VaultX v0.9.0`, de tekst van `docs/releases/v0.9.0.md` als beschrijving, en
-   *Publish release*. Een pre-release (`v1.0.0-rc.1`, of het vakje *Set as a pre-release*) krijgt
-   geen `:latest`.
-4. De workflow controleert dat de tag gelijk is aan `__version__` en bouwt de images
-   `ghcr.io/<owner>/vaultx-backend` en `-web` (amd64 en arm64, met `:latest` behalve voor een
-   pre-release).
-5. Zet de GHCR-pakketten eenmalig op *Public* (GitHub > Packages > package settings), anders kan
-   `docker pull` niet zonder login.
+2. **Release-notes**: een sectie `## [0.9.0] - <datum>` bovenaan `CHANGELOG.md`, in het Engels,
+   met `###` voor kopjes erin (een `##` sluit de sectie af). De gedeelde workflow neemt die tekst
+   voor de releasecommit en de tag; dezelfde tekst komt in de beschrijving van de release.
+3. **Controle**: `.github/scripts/check-public-export.sh` maakt dezelfde export als de gedeelde
+   workflow en doet dezelfde lekscan (zie hieronder), strenger. CI draait het op elke PR.
+4. **Dry-run**: Actions > *Publiceren naar jbogaert-labs* > *Run workflow*, versie `0.9.0`,
+   *dry_run* aan. Er wordt niets gepusht; het artifact `public-export-v0.9.0` bevat de export en
+   `notes.md` om na te kijken.
+5. **Publiceren**: dezelfde workflow met *dry_run* uit. De gedeelde workflow zet de commit
+   "Release v0.9.0" en de tag `v0.9.0` in de publieke repo. Nodig in de ontwikkelrepo: de
+   variabele `RELEASE_APP_ID` en het secret `RELEASE_APP_PRIVATE_KEY` (de GitHub-app van de
+   organisatie).
+6. **Release**: in de publieke repo *Releases > Draft a new release*, tag `v0.9.0`, titel
+   `VaultX v0.9.0`, de sectie uit `CHANGELOG.md` als beschrijving, en *Publish release*. Een
+   pre-release (`1.0.0-rc.1`, of het vakje *Set as a pre-release*) krijgt geen `:latest`.
+7. **Images en docs**: daar draait `.github/workflows/release.yml` (in de ontwikkelrepo
+   `.github/public-workflows/release.yml`). Die controleert dat de tag gelijk is aan `__version__`,
+   bouwt `ghcr.io/jbogaert-labs/vaultx-backend` en `-web` (amd64 en arm64; tags `v0.9.0`, `0.9.0`,
+   `0.9` en `latest`, met een herkomstattest) en zet de documentatiesite op GitHub Pages (de
+   gedeelde workflow *public-release.yml*).
 
-*Over & updates* in elke installatie toont de nieuwe release na *Op updates controleren*; zet
-*Integraties > Over & updates > Releases op GitHub* op de publieke repo.
+Eenmalig in de publieke repo: de repo zelf publiek vóór de eerste release (Pages en de
+herkomstattesten werken op het gratis plan enkel in een publieke repo); na de eerste release de
+GHCR-pakketten op *Public* (Packages > package settings), anders kan `docker pull` niet zonder
+login; Pages met bron *GitHub Actions*, en in de omgeving *github-pages* een regel die tags `v*`
+toelaat (een release draait op de tag, niet op `main`); private vulnerability reporting aan
+(Settings > Security, zie `SECURITY.md`). In de ontwikkelrepo houdt de variabele
+`INTERNAL_HOST_PATTERNS` de CI-controle op interne hostnamen bij.
+
+*Over & updates* in elke installatie toont de nieuwe release na *Op updates controleren*
+(`VAULTX_UPDATES_REPO`, standaard de publieke repo).
+
+## Wat in de publieke repo komt
+
+- Alles wat in git staat, behalve wat de gedeelde workflow altijd weglaat (`.github/workflows/`,
+  `.env` en `.env.*`, `*.pem`, `*.key`, `.publicignore`, `.release-allow`) en wat in
+  `.publicignore` staat: het ontwerpdossier, `BACKLOG.md`, `.github/dependabot.yml` en het
+  controlescript zelf.
+- `.github/public-workflows/` wordt daar `.github/workflows/`: de publieke repo draait enkel de
+  release-workflow.
+- De lekscan weigert interne IP-adressen (`10.x`, `172.16-31.x`, `192.168.x`), de domeinnaam en de
+  GitHub-namen van de eigenaar, en wat gitleaks als geheim ziet. Bewuste uitzonderingen:
+  - `.release-allow`: één regex per regel, zonder commentaar of lege regels (een lege regel laat
+    alles door). Nu: `docs.jbogaert.be` (de documentatiesite) en de voorbeeldadressen
+    `192.168.0.x` en `192.168.1.x`, `10.0.0.x`, `172.16.0.x` en `172.17.0.x`.
+  - `.gitleaks.toml`: verzonnen testwaarden, exact; of `gitleaks:allow` in een commentaar op de
+    regel.
+- Gebruik in nieuwe code, tests en docs `example.com` en die voorbeeldadressen. De controle hier
+  is strenger dan de gedeelde workflow: op een regel met een toegestane vorm mag niets anders
+  staan dat de scan weigert.
 
 ## Installeren in één regel
 
@@ -59,24 +95,12 @@ CI draait het script ook (zonder GIF), zodat het niet stilletjes stukgaat.
 
 `docs/` met `mkdocs.yml` in de root: Engels `pagina.md`, Nederlands `pagina.nl.md`, thema material
 en `mkdocs-static-i18n`. Enkel de pagina's in `exclude_docs` (met `!`) en de installatiescripts
-komen op de site; de Nederlandse handleidingen in `docs/` blijven in de repo. De centrale workflow
-van de organisatie publiceert de site op https://docs.jbogaert.be/vaultx/; deze repo heeft geen
-eigen Pages-workflow, enkel een bouwcontrole (`mkdocs build --strict`) in de workflow *Docs site*.
-Lokaal: `pip install -r docs/requirements.txt && mkdocs serve`.
-
-## Eerste release: v0.9.0 (klaar, nog niet getagd)
-
-Versie, notes (`docs/releases/v0.9.0.md`), schermafbeeldingen en docs-site staan klaar. De
-zelfupdate in *Over & updates* werkt vanaf deze eerste tag: zonder tag is er geen release om naar
-te updaten. Taggen gebeurt pas na de stappen hieronder.
-
-## Vóór de eerste publieke release (op teken van de eigenaar)
-
-- Repository-variabele `INTERNAL_HOST_PATTERNS` zetten (de CI-controle op interne hostnamen).
-- De standaard van `updates_repo` in `backend/app/core/config.py` (nu de eigen repo) op de publieke
-  repo zetten.
-- De Buy-me-a-coffee-link invullen in `README.md` en `README.nl.md` (nu de plaatshouder `BMC_LINK`).
-- Private vulnerability reporting en eventueel Discussions aanzetten (Settings > General / Security).
+komen op de site; de Nederlandse handleidingen in `docs/` blijven in de repo. De release-workflow
+van de publieke repo bouwt de site met de gedeelde workflow *public-release.yml* en zet ze op
+GitHub Pages (https://docs.jbogaert.be/vaultx/). Een wijziging aan de site of aan de
+installatiescripts staat dus pas online na de volgende release. Deze repo heeft enkel een
+bouwcontrole (`mkdocs build --strict`) in de workflow *Docs site*. Lokaal:
+`pip install -r docs/requirements.txt && mkdocs serve`.
 
 ## Licentie
 

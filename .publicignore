@@ -1,0 +1,18 @@
+# Wat niet in de publieke repo (jbogaert-labs/vaultx) komt, als rsync-patronen: / is de root van de
+# repo, een / op het einde een map. De gedeelde publicatieworkflow laat daarnaast altijd weg: .git,
+# .github/workflows/ (de workflows van de publieke repo komen uit .github/public-workflows/), .env en
+# .env.*, *.pem, *.key, dit bestand en .release-allow. Zie docs/releasing.md.
+
+# Het ontwerpdossier van oktober 2026 en de interne werklijst.
+/00-kernbeslissingen.md
+/01-prd.md
+/02-systeemarchitectuur.md
+/03-threat-model.md
+/08-github-milestones-issues.md
+/10-eindadvies.md
+/BACKLOG.md
+
+# Hoort bij de ontwikkelrepo: Dependabot (elke release overschrijft de publieke repo) en de controle
+# vóór het publiceren (die noemt de geblokkeerde namen zelf).
+/.github/dependabot.yml
+/.github/scripts/check-public-export.sh
