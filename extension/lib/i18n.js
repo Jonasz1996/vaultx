@@ -179,11 +179,16 @@
     "Ontgrendelen met pincode": "Unlock with PIN",
     "Ontgrendel deze browser met een pincode in plaats van je master password. Na 5 foute pincodes is de pincode weg.": "Unlock this browser with a PIN instead of your master password. After 5 wrong PINs the PIN is removed.",
     "Master password vragen na het opnieuw starten van de browser": "Ask for the master password after the browser restarts",
-    "Zonder dit vinkje staat de pincode-sleutel ook op schijf: wie je computer heeft, kan dan pincodes proberen.": "Without this checkbox the PIN key is also stored on disk: whoever has your computer can then try PINs.",
+    "Zonder dit vinkje overleeft de pincode een herstart van de browser. De versleutelde sleutel staat dan op schijf, dus dan heeft de pincode minstens 6 cijfers.":
+      "Without this checkbox the PIN survives a browser restart. The encrypted key is then stored on disk, so the PIN needs at least 6 digits.",
+    "Een pincode die een herstart overleeft, heeft minstens 6 cijfers (enkel cijfers).": "A PIN that survives a restart needs at least 6 digits (digits only).",
     "Pincode ingesteld": "PIN set",
     "Ontgrendelen met pincode instellen": "Set up unlock with PIN",
     "Ontgrendelen met pincode staat aan (master password na het opnieuw starten van de browser).": "Unlock with PIN is on (master password after the browser restarts).",
-    "Ontgrendelen met pincode staat aan.": "Unlock with PIN is on.",
+    "Ontgrendelen met pincode staat aan, ook na het opnieuw starten van de browser.": "Unlock with PIN is on, also after restarting the browser.",
+    "Je pincode heeft geen 6 cijfers en werkt daarom enkel nog tot de browser opnieuw start. Stel een nieuwe pincode van minstens 6 cijfers in als hij een herstart moet overleven.":
+      "Your PIN does not have 6 digits, so it now only works until the browser restarts. Set a new PIN of at least 6 digits if it should survive a restart.",
+    "Nieuwe pincode instellen": "Set a new PIN",
     "Pincode weggehaald": "PIN removed",
     "Pincode weghalen": "Remove PIN",
     "Site toevoegen": "Add site",

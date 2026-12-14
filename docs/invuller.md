@@ -275,13 +275,24 @@ extensies beheren*.
 
 ### Ontgrendelen met pincode
 
-*Instellingen > Beveiliging > Ontgrendelen met pincode instellen*. Zoals in Bitwarden: de pincode
-wordt met de KDF van je account (PBKDF2 of Argon2) een sleutel die je versleutelde kluissleutel
-lokaal ontsluit; de pincode gaat nooit naar de server. Standaard vraagt de extensie je master
-password na het opnieuw starten van de browser (dan staat de pincode-sleutel enkel in het geheugen);
-zonder dat vinkje staat hij ook op schijf. Na **5 foute pincodes** is de pincode weg en is je
-master password nodig. Ontgrendelen met Authentik blijft werken; een nieuwe kluissleutel (bv. na
-het wijzigen van je master password) maakt de pincode ongeldig.
+*Instellingen > Beveiliging > Ontgrendelen met pincode instellen*. Zoals in Bitwarden wordt de
+pincode een sleutel die je versleutelde kluissleutel lokaal ontsluit; de pincode gaat nooit naar de
+server. Sinds 0.9.11 met een eigen sleutelafleiding: **Argon2id** (3 iteraties, 64 MiB,
+parallelisme 4) met een eigen willekeurige salt, ook als je account PBKDF2 gebruikt.
+
+- Standaard vraagt de extensie je master password na het opnieuw starten van de browser: de
+  pincode-sleutel staat dan enkel in het geheugen, en de pincode mag alles zijn behalve leeg.
+- Zonder dat vinkje **overleeft de pincode een herstart**. De versleutelde kluissleutel staat dan
+  op schijf, en wie je browserprofiel kopieert, kan daar pincodes op proberen zonder de teller.
+  Zo'n pincode heeft daarom **minstens 6 cijfers** (enkel cijfers).
+- Na **5 foute pincodes** is de pincode weg en is je master password nodig. Elke poging telt meteen,
+  ook als je het venster halverwege sluit.
+- Ontgrendelen met Authentik blijft werken; een nieuwe kluissleutel (bv. na het wijzigen van je
+  master password) maakt de pincode ongeldig.
+
+Een pincode van vóór 0.9.11 gaat bij de volgende ontgrendeling vanzelf over naar Argon2id. Overleefde
+hij een herstart maar heeft hij geen 6 cijfers, dan werkt hij daarna enkel nog tot de herstart;
+*Instellingen > Beveiliging* zegt dat en biedt *Nieuwe pincode instellen*.
 
 ### Kluis exporteren
 

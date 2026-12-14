@@ -1280,6 +1280,69 @@ def page_steps(
     popup.get_by_role("button", name="Ontgrendelen", exact=True).click()
     expect(popup.get_by_role("navigation")).to_be_visible(timeout=60000)
 
+    step("Pincode die een herstart overleeft (0.9.11): minstens 6 cijfers, Argon2id met een eigen salt")
+    # Invuller ronde 2 (14/12, punt 4): de sleutel komt niet meer uit de sleutelafleiding van het account.
+    cfg = worker.evaluate("local.get('pin')")
+    assert cfg["v"] == 2 and cfg["ephemeral"] is True and "encUserKey" not in cfg, cfg
+    assert cfg["kdf"]["kdf"] == 1 and cfg["kdf"]["memory"] == 64 and len(cfg["kdf"]["salt"]) == 24, cfg
+    nav(popup, "Instellingen")
+    popup.get_by_role("button", name="Pincode weghalen").click()
+    expect(popup.get_by_role("status")).to_have_text("Pincode weggehaald", timeout=15000)
+    popup.get_by_role("button", name="Ontgrendelen met pincode instellen").click()
+    dialog = popup.get_by_role("dialog")
+    dialog.get_by_label("Master password vragen na het opnieuw starten van de browser").uncheck()
+    dialog.get_by_label("Pincode").fill("12345")
+    dialog.get_by_role("button", name="Instellen").click()
+    expect(dialog.get_by_role("alert")).to_have_text("Een pincode die een herstart overleeft, heeft minstens 6 cijfers (enkel cijfers).")
+    dialog.get_by_label("Pincode").fill("246810")
+    dialog.get_by_role("button", name="Instellen").click()
+    expect(popup.get_by_text("Ontgrendelen met pincode staat aan, ook na het opnieuw starten", exact=False)).to_be_visible(timeout=60000)
+    cfg = worker.evaluate("local.get('pin')")
+    assert cfg["v"] == 2 and cfg["ephemeral"] is False and cfg["encUserKey"].startswith("2."), cfg
+    assert "246810" not in json.dumps(cfg)
+    # De achtergrond weigert het ook, los van het venster.
+    refused = worker.evaluate("setPin({ pin: '1234567a', ephemeral: false }).then(() => 'ok', (e) => e.message)")
+    assert refused == "Een pincode die een herstart overleeft, heeft minstens 6 cijfers (enkel cijfers).", refused
+    # Herstart van de browser nabootsen: daarna is storage.session leeg.
+    restart = "lock(null, { manual: true }).then(() => ext.storage.session.clear()).then(() => session.set('manualLock', true))"
+    worker.evaluate(restart)
+    popup.reload()
+    popup.get_by_label("Pincode").fill("246810")
+    popup.get_by_role("button", name="Ontgrendelen", exact=True).click()
+    expect(popup.get_by_role("navigation")).to_be_visible(timeout=60000)
+
+    step("Pincode van vóór 0.9.11 (sleutel van het account, 4 cijfers, overleefde een herstart): daarna enkel tot de herstart")
+    worker.evaluate(
+        """(async () => {
+            const auth = await local.get("auth");
+            await withKey(async (key) => {
+                const pinKey = await pinKeyFor("4321", auth.params);
+                await local.set("pin", {
+                    protectedPin: await VXVault.encryptString("4321", key),
+                    ephemeral: false, forKey: auth.encUserKey, tries: 0,
+                    encUserKey: await VXBw.encryptBytes(key, pinKey),
+                });
+                pinKey.fill(0);
+            });
+        })()"""
+    )
+    worker.evaluate(restart)
+    popup.reload()
+    popup.get_by_label("Pincode").fill("4321")
+    popup.get_by_role("button", name="Ontgrendelen", exact=True).click()
+    expect(popup.get_by_role("navigation")).to_be_visible(timeout=60000)
+    for _ in range(60):
+        cfg = worker.evaluate("local.get('pin')")
+        if cfg.get("v") == 2:
+            break
+        time.sleep(0.5)
+    assert cfg.get("v") == 2 and cfg["ephemeral"] is True and cfg.get("tooShort") is True and "encUserKey" not in cfg, cfg
+    nav(popup, "Instellingen")
+    warning = popup.get_by_text("Je pincode heeft geen 6 cijfers", exact=False)
+    expect(warning).to_be_visible(timeout=15000)
+    warning.scroll_into_view_if_needed()
+    shot(popup, "17b-pincode-te-kort")
+
     step("Exporteren: JSON en JSON met wachtwoord (Bitwarden-formaat), enkel na het master password")
     nav(popup, "Instellingen")
     popup.get_by_role("button", name="Kluis exporteren").click()
