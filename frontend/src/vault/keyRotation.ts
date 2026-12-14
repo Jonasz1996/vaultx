@@ -5,7 +5,7 @@
 // De nieuwe sleutel en de ontsleutelde gegevens verlaten deze browser nooit.
 
 import { ApiError, api, mutationHeaders } from "../api/client";
-import { labels } from "../i18n";
+import { labels } from "../i18n/core";
 import {
   decryptBytes,
   decryptToBytes,
