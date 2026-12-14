@@ -34,6 +34,11 @@ server {
     server_name _;
     server_tokens off;
     client_max_body_size 1m;
+    # Geen compressie op de webapp-pagina en de API (BREACH, pentest 14/12): een gecomprimeerd
+    # antwoord met een geheim (token, code) kan via de lengte uitlekken. Enkel de statische
+    # bestanden in /assets/ (zonder geheimen) worden gecomprimeerd; de end-to-end versleutelde
+    # lijsten comprimeert VaultX zelf (app/core/compression.py) en die laat nginx zoals ze zijn.
+    gzip off;
 
     # Echte client-IP overnemen van de proxy ervoor (NPM). Pas het bereik aan je netwerk aan.
     set_real_ip_from 10.0.0.0/8;
@@ -145,6 +150,9 @@ server {
 
     location /assets/ {
         root /usr/share/nginx/html;
+        gzip on;
+        gzip_vary on;
+        gzip_types text/css application/javascript image/svg+xml application/wasm application/json;
         add_header Cache-Control "public, max-age=31536000, immutable";
         add_header X-Content-Type-Options nosniff always;
     }
@@ -154,7 +162,8 @@ server {
         root /usr/share/nginx/html;
         try_files $uri /index.html;
         charset utf-8;
-        add_header Cache-Control "no-cache";
+        # no-transform: ook een proxy ervoor (bv. Cloudflare) comprimeert of wijzigt de pagina niet.
+        add_header Cache-Control "no-cache, no-transform";
         add_header Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; report-uri /api/v1/csp-report; report-to csp" always;
         add_header Reporting-Endpoints 'csp="/api/v1/csp-report"' always;
         add_header X-Content-Type-Options nosniff always;

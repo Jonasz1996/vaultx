@@ -98,7 +98,7 @@ async def test_health_details_endpoint(admin, make_client, fake_npm, fake_authen
     assert checks["database"] == "ok" and checks["migraties"] == "ok" and checks["npm NPM"] == "ok"
     assert out["counts"]["fail"] == 0
     assert "npm-secret" not in r.text and AUTHENTIK_TOKEN not in r.text and token not in r.text
-    assert r.headers["cache-control"] == "no-store"
+    assert r.headers["cache-control"] == "no-store, no-transform"
 
     # NPM plat: 503 met de fout, zodat een `curl -f` in ClusterForge stopt.
     fake_npm.down = True

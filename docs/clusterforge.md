@@ -290,7 +290,15 @@ if ($vaultx_http_page) {
     return 301 https://$host$request_uri;
 }
 
-# In location /, naast de add_header-regels die er al staan:
+# In het server-blok: geen compressie op de webapp-pagina en de API (BREACH, pentest 14/12).
+gzip off;
+# In location /assets/ (statische bestanden, zonder geheimen):
+gzip on;
+gzip_vary on;
+gzip_types text/css application/javascript image/svg+xml application/wasm application/json;
+
+# In location /, naast de add_header-regels die er al staan (en "no-cache, no-transform" in plaats
+# van "no-cache", zodat ook een proxy ervoor de pagina niet comprimeert):
 charset utf-8;
 add_header Permissions-Policy "accelerometer=(), camera=(), display-capture=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), usb=()" always;
 ```
@@ -303,6 +311,10 @@ add_header Permissions-Policy "accelerometer=(), camera=(), display-capture=(), 
 - **HSTS** zet NPM voor de publieke naam (tab SSL, *HSTS Enabled*) en ClusterForge centraal op de
   VIP, nooit VaultX zelf. Een browser negeert HSTS op een IP-adres en over een zelfondertekend
   certificaat, dus noodtoegang via het IP blijft werken.
+- **Compressie (BREACH)**: de webapp-pagina en de API nooit comprimeren, enkel `/assets/`. VaultX
+  comprimeert zelf alleen de end-to-end versleutelde lijsten (sync, items, notities) en zet op elk
+  ander antwoord `Cache-Control: no-store, no-transform`, zodat ook Cloudflare ze niet comprimeert.
+  Zet de template compressie voor alle apps uit, dan is dat ook goed.
 - **security.txt** (`/.well-known/security.txt`) zit in de build (`frontend/dist`), dus `location /`
   levert het al. Blokkeer `/.well-known/` niet (bv. met een `location ~ /\.` die alles met een punt
   weigert).
@@ -321,6 +333,7 @@ Controleren, vanaf een pc op het LAN:
 curl -sI 'http://<VIP>/login?lokaal=1' | grep -i '^location'          # https://<VIP>/login?lokaal=1
 curl -skI https://<VIP>/ | grep -ci 'strict-transport'                 # hoogstens 1 (van de template)
 curl -skI https://<VIP>/ | grep -i 'permissions-policy'
+curl -sk -H 'Accept-Encoding: gzip' -D - -o /dev/null https://<VIP>/ | grep -ci content-encoding   # 0
 curl -sk https://<VIP>/.well-known/security.txt                          # Contact: https://github.com/...
 curl -s -o /dev/null -w '%{http_code}\n' http://<VIP>/health/ready      # 200, geen 301
 ```

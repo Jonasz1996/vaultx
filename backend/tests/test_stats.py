@@ -43,7 +43,7 @@ async def test_api_key_lifecycle_and_scope(make_client, admin):
     hdr = {"Authorization": f"Bearer {token}"}
     r = await anon.get("/api/v1/stats", headers=hdr)
     assert r.status_code == 200, r.text
-    assert r.headers["cache-control"] == "no-store"
+    assert r.headers["cache-control"] == "no-store, no-transform"
     s = r.json()
     assert s["scope"] == "user" and "users" not in s
     assert s["vault"]["accounts"] == 1

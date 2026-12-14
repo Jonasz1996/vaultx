@@ -33,7 +33,7 @@ async def test_list_etag_and_304(make_client):
 
     r = await c.get("/api/v1/me/notes")
     tag = r.headers["etag"]
-    assert tag.startswith('W/"') and r.headers["cache-control"] == "no-store"
+    assert tag.startswith('W/"') and r.headers["cache-control"] == "no-store, no-transform"
     r = await c.get("/api/v1/me/notes", headers={"If-None-Match": tag})
     assert r.status_code == 304 and r.content == b"" and r.headers["etag"] == tag
     # Ook in een lijst en zonder W/ (zwakke vergelijking).

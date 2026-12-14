@@ -109,7 +109,7 @@ async def test_publish_update_new_link_and_unpublish(make_client, admin):
     r = await _open(anon, token)
     assert r.status_code == 200, r.text
     assert "noindex" in r.headers["x-robots-tag"]
-    assert r.headers["cache-control"] == "no-store"
+    assert r.headers["cache-control"] == "no-store, no-transform"
     assert r.headers["referrer-policy"] == "no-referrer"
     body = r.json()
     assert body["title"] == "Runbook back-ups" and body["html"] == HTML

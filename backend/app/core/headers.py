@@ -1,8 +1,11 @@
 """Standaardheaders op elk antwoord van de backend (backlog 135), zoals Vaultwarden.
 
-- ``Cache-Control: no-store``: API-antwoorden (kluisdata, auditlog, gebruikers, tokens) komen nooit
-  in de cache van de browser of van een proxy. Een route die zelf een ``Cache-Control`` zet
-  (websitepictogrammen, bestanden van notities die nooit wijzigen), houdt die.
+- ``Cache-Control: no-store, no-transform``: API-antwoorden (kluisdata, auditlog, gebruikers, tokens)
+  komen nooit in de cache van de browser of van een proxy, en een proxy ervoor (bv. Cloudflare)
+  comprimeert ze niet (BREACH, pentest 14/12: geen compressie op antwoorden met geheimen zoals
+  tokens, herstel- en koppelcodes). Een route die zelf een ``Cache-Control`` zet, houdt die; is die
+  niet ``public`` (bv. ``no-store`` op een antwoord met een code), dan komt ``no-transform`` erbij.
+  Enkel de end-to-end versleutelde lijsten comprimeert VaultX zelf (``app/core/compression.py``).
 - ``X-Content-Type-Options: nosniff``: de browser raadt geen ander type dan het opgegeven.
 - ``Permissions-Policy`` (security-bundel 13/12): camera, microfoon, locatie, betalen, USB en de
   andere krachtige functies die VaultX nooit gebruikt, staan uit, ook voor wat VaultX zelf als
@@ -21,8 +24,11 @@ PERMISSIONS_POLICY = (
     "microphone=(), midi=(), payment=(), usb=()"
 )
 
+NO_TRANSFORM = b"no-transform"
+CACHE_CONTROL = b"no-store, " + NO_TRANSFORM
+
 DEFAULTS: tuple[tuple[bytes, bytes], ...] = (
-    (b"cache-control", b"no-store"),
+    (b"cache-control", CACHE_CONTROL),
     (b"x-content-type-options", b"nosniff"),
     (b"permissions-policy", PERMISSIONS_POLICY.encode()),
 )
@@ -42,6 +48,18 @@ class SecurityHeadersMiddleware:
                 headers = message.setdefault("headers", [])
                 present = {bytes(name).lower() for name, _ in headers}
                 headers.extend(h for h in DEFAULTS if h[0] not in present)
+                for i, (name, value) in enumerate(headers):
+                    if bytes(name).lower() == b"cache-control":
+                        headers[i] = (name, _no_transform(bytes(value)))
             await send(message)
 
         await self.app(scope, receive, send_with_headers)
+
+
+def _no_transform(value: bytes) -> bytes:
+    """``no-transform`` erbij, behalve bij een publiek, cachebaar antwoord (pictogrammen, vaste bestanden):
+    daar staat geen geheim in en mag een proxy het gerust comprimeren."""
+    directives = {d.strip().lower() for d in value.split(b",")}
+    if NO_TRANSFORM in directives or b"public" in directives:
+        return value
+    return value + b", " + NO_TRANSFORM

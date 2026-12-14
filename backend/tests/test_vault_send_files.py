@@ -69,7 +69,7 @@ async def test_file_send_lifecycle(make_client):
     path = dl["url"].split("://", 1)[-1].split("/", 1)[1]
     got = await anon.get(f"/{path}")
     assert got.status_code == 200 and got.content == data
-    assert got.headers["cache-control"] == "private, no-store"
+    assert got.headers["cache-control"] == "private, no-store, no-transform"
     assert (await jonas.get(f"/api/sends/{send['id']}", headers=bw)).json()["accessCount"] == 1
     # Maximum (1) bereikt: geen nieuw token meer, en een vervalste download-token werkt niet.
     assert (await _token(anon, send["accessId"])).json()["send_access_error_type"] == "send_id_invalid"

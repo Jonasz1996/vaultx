@@ -35,8 +35,8 @@ Pentest-aanvulling 14/12 (diepe herhaling op d7e65ec): algemeen (headers, TLS, p
 alle apps; in VaultX enkel wat specifiek is. Cipher-volgorde en OCSP/CRL op de VIP komen uit de template van ClusterForge.
 
 291. [x] **Geen HSTS van VaultX zelf** (#433): de proxy ervoor zet ze (NPM of ClusterForge), anders krijgt de browser er twee.
-292. [ ] **BREACH: geen compressie op antwoorden met geheimen**: enkel de end-to-end versleutelde lijsten comprimeert VaultX
-     zelf; de rest krijgt `no-transform`, en de nginx-site comprimeert enkel de statische bestanden.
+292. [x] **BREACH: geen compressie op antwoorden met geheimen** (#434): enkel de end-to-end versleutelde lijsten comprimeert
+     VaultX zelf; de rest krijgt `no-transform`, en de nginx-site comprimeert enkel de statische bestanden.
 
 ## Ronde 27 (13/12, zelf opgesteld na ronde 26: beveiliging, kluis, Authentik, cluster, Links, snelheid, vertalen)
 
