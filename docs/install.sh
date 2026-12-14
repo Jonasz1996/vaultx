@@ -10,7 +10,9 @@
 #   3. checks Docker Compose v2;
 #   4. downloads compose.yaml from the VaultX repository (branch main) to /opt/vaultx;
 #   5. creates /opt/vaultx/.env with random secrets (mode 600), unless it already exists;
-#   6. runs "docker compose pull" and "docker compose up -d" and shows the address.
+#   6. runs "docker compose pull" and "docker compose up -d" and shows the address. When the VaultX
+#      images cannot be downloaded (no published release yet, or no access to ghcr.io), it builds
+#      them from the source code on GitHub instead: a few minutes, with about 2 GB memory.
 #
 # Optional settings (environment variables):
 #   VAULTX_DIR           install directory (default /opt/vaultx)
@@ -22,6 +24,10 @@
 #   VAULTX_REPO, VAULTX_BRANCH, VAULTX_COMPOSE_URL   where compose.yaml comes from
 #   VAULTX_IMAGE, VAULTX_VERSION                     images for a new .env
 #                        (default ghcr.io/jbogaert-labs/vaultx, latest)
+#   VAULTX_BUILD         auto (default): build the images from the source code when they cannot be
+#                        downloaded; always: build without downloading them first; never: stop
+#   VAULTX_SOURCE_URL    .tar.gz with the source code to build (default: VAULTX_REPO at the
+#                        version in .env, or at VAULTX_BRANCH for "latest")
 #
 # Everything runs inside main(), so a download that breaks off halfway does nothing.
 set -euo pipefail
@@ -33,6 +39,9 @@ MIN_RAM_MB=1024
 REC_RAM_MB=2048
 MIN_DISK_MB=2048
 REC_DISK_MB=10240
+# Building the images from the source code (only when they cannot be downloaded) needs more.
+BUILD_RAM_MB=2048
+BUILD_DISK_MB=6144
 
 DOCS_URL="https://docs.jbogaert.be/vaultx/"
 
@@ -189,6 +198,48 @@ ENV
   rm -f "$tmp"
 }
 
+# Build the images from the source code when they cannot be downloaded: VAULTX_REPO at the version
+# in .env (a release tag such as v0.9.0), or at VAULTX_BRANCH for "latest".
+build_images() {
+  local dir=$1 repo=$2 ref=$3 tmpdir=$4 source_url=${VAULTX_SOURCE_URL:-} sha="" ram_mb disk_mb docker_root
+
+  ram_mb=$(awk '/^MemTotal:/ { print int($2 / 1024) }' /proc/meminfo)
+  [ $((ram_mb * 10)) -ge $((BUILD_RAM_MB * 9)) ] ||
+    warn "building needs about $BUILD_RAM_MB MB memory (this machine has $ram_mb MB): it may fail or be slow."
+  docker_root=$(as_root docker info --format '{{.DockerRootDir}}' 2>/dev/null || echo /var/lib/docker)
+  disk_mb=$(free_mb "$docker_root")
+  [ "$disk_mb" -ge "$BUILD_DISK_MB" ] ||
+    warn "building needs about $BUILD_DISK_MB MB free disk space in $docker_root (found $disk_mb MB)."
+
+  as_root docker buildx version >/dev/null 2>&1 ||
+    die "building the images needs Docker Buildx (package docker-buildx-plugin, see https://docs.docker.com/engine/install/)."
+
+  if [ -z "$source_url" ]; then
+    # The exact commit, so that Settings > About & updates shows it. Not known: built anyway.
+    sha=$(curl -fsSL --max-time 20 -H 'Accept: application/vnd.github.sha' \
+      "https://api.github.com/repos/$repo/commits/$ref" 2>/dev/null || true)
+    [[ $sha =~ ^[0-9a-f]{40}$ ]] || sha=""
+    source_url="https://codeload.github.com/$repo/tar.gz/${sha:-$ref}"
+    say "Building the images from the source code of https://github.com/$repo ($ref${sha:+, commit ${sha:0:7}}). This takes a few minutes."
+  else
+    say "Building the images from the source code in $source_url. This takes a few minutes."
+  fi
+  curl -fsSL "$source_url" -o "$tmpdir/source.tar.gz" ||
+    die "could not download the source code ($source_url). Check the network, VAULTX_REPO and VAULTX_VERSION."
+  mkdir -p "$tmpdir/source"
+  tar -xzf "$tmpdir/source.tar.gz" -C "$tmpdir/source" --strip-components=1 ||
+    die "could not unpack the source code ($source_url)."
+  [ -f "$tmpdir/source/docker/backend.Dockerfile" ] && [ -f "$tmpdir/source/docker/frontend.Dockerfile" ] ||
+    die "$source_url is not the source code of VaultX."
+
+  # The database image is downloaded as usual; migrate uses the image of the backend.
+  (cd "$dir" && as_root docker compose pull db </dev/null) ||
+    die "could not download the database image (PostgreSQL). Check the network."
+  (cd "$dir" && as_root env VAULTX_SOURCE="$tmpdir/source" VAULTX_COMMIT="$sha" \
+    VAULTX_BUILD_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)" docker compose build --pull backend web </dev/null) ||
+    die "building the images failed (see above). The documentation lists what building needs: $DOCS_URL"
+}
+
 wait_until_up() {
   local port=$1 i
   for i in $(seq 1 60); do
@@ -205,9 +256,14 @@ main() {
   local branch=${VAULTX_BRANCH:-main}
   local compose_url=${VAULTX_COMPOSE_URL:-https://raw.githubusercontent.com/$repo/$branch/compose.yaml}
   local dir=${VAULTX_DIR:-/opt/vaultx}
-  local docker_root=/var/lib/docker new_install=0 port url host tmpdir sudo_hint=""
+  local build=${VAULTX_BUILD:-auto}
+  local docker_root=/var/lib/docker new_install=0 port url host tmpdir version sudo_hint=""
 
   [ "$(uname -s)" = Linux ] || die "this installer is for Linux. On Windows use: irm ${DOCS_URL}install.ps1 | iex"
+  case "$build" in
+    auto | always | never) ;;
+    *) die "VAULTX_BUILD must be auto, always or never (found '$build')." ;;
+  esac
   command -v curl >/dev/null 2>&1 || die "curl is needed."
   if [ "$(id -u)" -ne 0 ]; then
     command -v sudo >/dev/null 2>&1 || die "run this as root, or install sudo."
@@ -248,12 +304,25 @@ main() {
   fi
   port=$(env_value "$dir/.env" VAULTX_HTTP_PORT 8080)
   url=$(env_value "$dir/.env" VAULTX_PUBLIC_URL "http://localhost:$port")
+  version=$(env_value "$dir/.env" VAULTX_VERSION latest)
+  # The source code for a build: the release tag of VAULTX_VERSION, or the branch for "latest".
+  [ "$version" != latest ] || version=$branch
 
-  say "Downloading the images"
-  (cd "$dir" && as_root docker compose pull </dev/null) ||
-    die "could not download the images. Check the network, and that VAULTX_IMAGE and VAULTX_VERSION in $dir/.env exist."
+  if [ "$build" = always ]; then
+    build_images "$dir" "$repo" "$version" "$tmpdir"
+  else
+    say "Downloading the images"
+    if ! (cd "$dir" && as_root docker compose pull </dev/null); then
+      [ "$build" = auto ] ||
+        die "could not download the images. Check the network, and that VAULTX_IMAGE and VAULTX_VERSION in $dir/.env exist."
+      warn "the VaultX images could not be downloaded (no published release yet, or no access to the registry): building them instead."
+      build_images "$dir" "$repo" "$version" "$tmpdir"
+    fi
+  fi
   say "Starting VaultX (database, migrations, backend, web interface)"
   (cd "$dir" && as_root docker compose up -d --remove-orphans </dev/null)
+  # Images of an earlier build that nothing uses any more: only those of VaultX, nothing else of Docker.
+  as_root docker image prune -f --filter label=com.docker.compose.project=vaultx >/dev/null 2>&1 || true
 
   if wait_until_up "$port"; then
     say "VaultX is running."
