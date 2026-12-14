@@ -22,6 +22,7 @@ import {
   wrapForPublicKey,
   type UserKey,
 } from "./crypto";
+import { labels, t, useT } from "../i18n";
 
 interface Member {
   user_id: string;
@@ -67,14 +68,10 @@ interface OrgRow {
 export const ORGS_KEY = ["webvault", "orgs"];
 
 /** Rechten zoals een beheerder ze kiest: één keuze per team of persoon. */
-export const LEVELS = {
-  none: "Geen toegang",
-  read: "Alleen lezen",
-  hidden: "Lezen, wachtwoorden verborgen",
-  edit: "Bewerken",
-  manage: "Beheren",
-} as const;
-export type Level = keyof typeof LEVELS;
+const LEVEL_NAMES = ["none", "read", "hidden", "edit", "manage"] as const;
+export type Level = (typeof LEVEL_NAMES)[number];
+/** "Alleen lezen" / "Read only": vertaald bij het lezen. */
+export const LEVELS = labels("sharing.levels", LEVEL_NAMES) as Record<Level, string>;
 
 export function levelOf(a: AccessRow | undefined): Level {
   if (!a) return "none";
@@ -101,7 +98,7 @@ async function withRawKey<T>(
   privateKey: string | null,
   fn: (raw: Uint8Array<ArrayBuffer>) => Promise<T>,
 ): Promise<T> {
-  if (!org.key || !privateKey) throw new Error("Je hebt de sleutel van deze gedeelde kluis niet.");
+  if (!org.key || !privateKey) throw new Error(t("sharing.withRawKey.noKey"));
   const raw = await openOrgKeyRaw(org.key, await openPrivateKey(privateKey, userKey));
   try {
     return await fn(raw);
@@ -137,6 +134,7 @@ export function PendingMembersBanner({
   privateKey: string | null;
   onChanged: () => void;
 }) {
+  const t = useT();
   const orgs = useQuery({ queryKey: ORGS_KEY, queryFn: () => api.get<OrgRow[]>("/api/v1/me/vault/orgs") });
   const [confirming, setConfirming] = useState<ConfirmGroup[] | null>(null);
   const pending = (orgs.data ?? []).map((o) => ({ org: o, members: confirmable(o) })).filter((x) => x.members.length);
@@ -147,12 +145,10 @@ export function PendingMembersBanner({
       {pending.length > 0 && (
         <div className="info-box row wrap wv-pending" role="status">
           <span>
-            {total === 1 ? "1 lid wacht" : `${total} leden wachten`} op toegang tot{" "}
-            {pending.map((x) => x.org.name).join(", ")}:{" "}
-            {pending.flatMap((x) => x.members.map((m) => m.name)).join(", ")}.
+            {total === 1 ? t("sharing.pendingMembersBanner.oneWaiting") : t("sharing.pendingMembersBanner.nWaiting", { total })}{" "}{t("sharing.pendingMembersBanner.forAccess", { join: pending.map((x) => x.org.name).join(", "), join2: pending.flatMap((x) => x.members.map((m) => m.name)).join(", ") })}
           </span>
           <button className="btn btn-primary" onClick={() => setConfirming(pending)}>
-            {total === 1 ? "Bevestigen…" : "Allemaal bevestigen…"}
+            {total === 1 ? t("sharing.pendingMembersBanner.confirmMenu") : t("sharing.pendingMembersBanner.confirmAllMenu")}
           </button>
         </div>
       )}
@@ -192,6 +188,7 @@ function ConfirmMembersDialog({
   onChanged: () => void;
   onClose: () => void;
 }) {
+  const t = useT();
   const qc = useQueryClient();
   const [snapshot] = useState(groups);
   const people = snapshot.flatMap((g) => g.members.map((m) => ({ org: g.org, member: m, key: m.public_key! })));
@@ -209,13 +206,12 @@ function ConfirmMembersDialog({
   const one = people.length === 1 ? people[0].member : null;
   const manyOrgs = snapshot.length > 1;
   return (
-    <Modal title={one ? `${one.name} bevestigen` : `${people.length} leden bevestigen`} open onClose={onClose}>
+    <Modal title={one ? t("sharing.confirmMembersDialog.confirmName", { name: one.name }) : t("sharing.confirmMembersDialog.confirmN", { length: people.length })} open onClose={onClose}>
       <p className="small">
-        Vergelijk eerst de vingerafdrukzin met wat {one ? one.name : "elk lid"} zelf ziet:{" "}
-        <WhereOwnPhrase inVaultX="Gedeelde kluizen" />. Bevestig enkel als de woorden overeenkomen; anders is de sleutel
-        niet van die persoon en kan iemand anders meelezen.
+        {t("sharing.confirmMembersDialog.compareBefore")}{" "}{one ? one.name : t("sharing.confirmMembersDialog.eachMember")}{" "}{t("sharing.confirmMembersDialog.compareAfter")}{" "}
+        <WhereOwnPhrase inVaultX={t("sharing.confirmMembersDialog.title")} />{t("sharing.confirmMembersDialog.onlyIfMatch")}
       </p>
-      <ul className="plain-list stack" aria-label="Vingerafdrukzinnen">
+      <ul className="plain-list stack" aria-label={t("sharing.confirmMembersDialog.phrases")}>
         {people.map(({ org, member, key }) => (
           <li key={`${org.organization_id}:${member.user_id}`}>
             <strong>{member.name}</strong> {member.email && <span className="muted small">({member.email})</span>}
@@ -228,10 +224,10 @@ function ConfirmMembersDialog({
       <ErrorBox error={phrases.error ?? confirm.error} />
       <div className="row">
         <button className="btn btn-primary" disabled={!phrases.data || confirm.isPending} onClick={() => confirm.mutate()}>
-          {confirm.isPending ? "Bezig…" : one ? "Komt overeen, bevestigen" : "Komen overeen, allemaal bevestigen"}
+          {confirm.isPending ? t("common.busy") : one ? t("sharing.confirmMembersDialog.matchOne") : t("sharing.confirmMembersDialog.matchAll")}
         </button>
         <button className="btn btn-ghost" onClick={onClose}>
-          Annuleren
+          {t("common.cancel")}
         </button>
       </div>
     </Modal>
@@ -252,18 +248,17 @@ export function SharedVaultsDialog({
   onClose: () => void;
   onChanged: () => void;
 }) {
+  const t = useT();
   const orgs = useQuery({ queryKey: ORGS_KEY, queryFn: () => api.get<OrgRow[]>("/api/v1/me/vault/orgs") });
   const me = useMe();
   return (
-    <Modal title="Gedeelde kluizen" open wide onClose={onClose}>
+    <Modal title={t("sharing.sharedVaultsDialog.title")} open wide onClose={onClose}>
       <p className="small muted">
-        Een gedeelde kluis hoort bij een organisatie in VaultX. Wie erin mag, volgt uit je Authentik-groepen
-        (organisatie en teams); per collectie kies je welk team of welke persoon mag lezen of bewerken. Ook de
-        Bitwarden-apps tonen de gedeelde items.
+        {t("sharing.sharedVaultsDialog.intro")}
       </p>
       {orgs.isLoading && <Loading />}
       <ErrorBox error={orgs.error} />
-      {orgs.data?.length === 0 && <Empty>Je bent nog geen lid van een organisatie.</Empty>}
+      {orgs.data?.length === 0 && <Empty>{t("sharing.sharedVaultsDialog.noOrg")}</Empty>}
       {orgs.data?.map((o) => (
         <OrgPanel
           key={o.organization_id}
@@ -294,6 +289,7 @@ function OrgPanel({
   itemNames: Map<string, string>;
   onChanged: () => void;
 }) {
+  const t = useT();
   const qc = useQueryClient();
   const [editing, setEditing] = useState<Collection | "new" | null>(null);
   const base = `/api/v1/me/vault/orgs/${org.organization_id}`;
@@ -308,7 +304,7 @@ function OrgPanel({
     queryFn: async () => {
       const key = await openOrgKey(org.key!, await openPrivateKey(privateKey!, userKey));
       const out: Record<string, string> = {};
-      for (const c of org.collections) out[c.id] = await decryptText(c.name, key).catch(() => "(niet te ontsleutelen)");
+      for (const c of org.collections) out[c.id] = await decryptText(c.name, key).catch(() => t("sharing.orgPanel.unreadable"));
       return out;
     },
   });
@@ -316,12 +312,12 @@ function OrgPanel({
   const enable = useMutation({
     mutationFn: async () => {
       const mine = org.members.find((m) => m.user_id === meId);
-      if (!mine?.public_key) throw new Error("Je eigen kluis mist een sleutelpaar; log eens in met een Bitwarden-app.");
+      if (!mine?.public_key) throw new Error(t("sharing.orgPanel.noOwnKeyPair"));
       const { raw, key } = await newOrgKey();
       try {
         await api.post(base, {
           key: await wrapForPublicKey(mine.public_key, raw),
-          collection_name: await encryptText("Algemeen", key),
+          collection_name: await encryptText(t("sharing.orgPanel.general"), key),
         });
       } finally {
         raw.fill(0);
@@ -351,18 +347,17 @@ function OrgPanel({
         {org.can_manage ? (
           <>
             <p className="small">
-              De gedeelde kluis staat nog uit. Bij aanzetten maakt deze browser een organisatiesleutel en een eerste
-              collectie "Algemeen". Daarna bevestig je de leden.
+              {t("sharing.orgPanel.notEnabled")}
             </p>
             <ErrorBox error={enable.error} />
             <div>
               <button className="btn btn-primary" disabled={enable.isPending || !meId} onClick={() => enable.mutate()}>
-                {enable.isPending ? "Bezig…" : "Gedeelde kluis aanzetten"}
+                {enable.isPending ? t("common.busy") : t("sharing.orgPanel.enable")}
               </button>
             </div>
           </>
         ) : (
-          <p className="small muted">Een beheerder van de organisatie heeft de gedeelde kluis nog niet aangezet.</p>
+          <p className="small muted">{t("sharing.orgPanel.notEnabledByAdmin")}</p>
         )}
       </section>
     );
@@ -371,12 +366,12 @@ function OrgPanel({
     return (
       <section className="stack">
         {title}
-        <p className="small muted">Je wacht op bevestiging door een beheerder van de organisatie.</p>
+        <p className="small muted">{t("sharing.orgPanel.waitingForAdmin")}</p>
         <OwnPhrase
           meId={meId}
           userKey={userKey}
           privateKey={privateKey}
-          hint="Een beheerder ziet bij het bevestigen dezelfde vijf woorden. Vergelijk ze samen, bijvoorbeeld aan de telefoon."
+          hint={t("sharing.orgPanel.ownPhraseHint")}
         />
       </section>
     );
@@ -392,9 +387,9 @@ function OrgPanel({
       {title}
       {org.can_manage && (
         <>
-          <h4>Leden</h4>
+          <h4>{t("sharing.orgPanel.members")}</h4>
           {waiting.length === 0 ? (
-            <p className="small muted">Alle {org.members.length} leden zijn bevestigd.</p>
+            <p className="small muted">{t("sharing.orgPanel.allConfirmed", { length: org.members.length })}</p>
           ) : (
             <ul className="plain-list">
               {waiting.map((m) => (
@@ -403,11 +398,11 @@ function OrgPanel({
                     {m.name} {m.email && <span className="muted small">({m.email})</span>}
                   </span>
                   {m.has_vault && m.public_key ? (
-                    <button className="btn" onClick={() => setConfirming([m])} aria-label={`${m.name} bevestigen`}>
-                      Bevestigen…
+                    <button className="btn" onClick={() => setConfirming([m])} aria-label={t("sharing.orgPanel.confirmName", { name: m.name })}>
+                      {t("sharing.orgPanel.confirmMenu")}
                     </button>
                   ) : (
-                    <span className="muted small">heeft nog geen kluis</span>
+                    <span className="muted small">{t("sharing.orgPanel.noVaultYet")}</span>
                   )}
                 </li>
               ))}
@@ -416,7 +411,7 @@ function OrgPanel({
           {confirmable(org).length > 1 && (
             <div>
               <button className="btn" onClick={() => setConfirming(confirmable(org))}>
-                Allemaal bevestigen ({confirmable(org).length})…
+                {t("sharing.orgPanel.confirmAllN", { length: confirmable(org).length })}
               </button>
             </div>
           )}
@@ -432,15 +427,15 @@ function OrgPanel({
         </>
       )}
       <h4 className="row wrap">
-        Collecties
+        {t("sharing.orgPanel.collections")}
         {org.can_manage && (
           <button className="btn-link" onClick={() => setEditing("new")}>
-            + collectie
+            {t("sharing.orgPanel.addCollection")}
           </button>
         )}
       </h4>
       {org.collections.length === 0 ? (
-        <p className="small muted">Je hebt nog geen toegang tot collecties.</p>
+        <p className="small muted">{t("sharing.orgPanel.noCollections")}</p>
       ) : (
         <ul className="plain-list">
           {org.collections.map((c) => (
@@ -451,16 +446,16 @@ function OrgPanel({
                 {org.can_manage && (
                   <>
                     <button className="btn-link" onClick={() => setEditing(c)}>
-                      wijzigen
+                      {t("sharing.orgPanel.edit")}
                     </button>
                     <button
                       className="btn-link"
                       onClick={() => {
-                        if (confirm(`Collectie "${nameOf(c)}" verwijderen? De items blijven in de gedeelde kluis.`))
+                        if (confirm(t("sharing.orgPanel.confirmDelete", { nameOf: nameOf(c) })))
                           remove.mutate(c);
                       }}
                     >
-                      verwijderen
+                      {t("sharing.orgPanel.delete")}
                     </button>
                   </>
                 )}
@@ -468,9 +463,9 @@ function OrgPanel({
               {c.access && (
                 <div className="small muted">
                   {c.access.length === 0
-                    ? "Enkel beheerders"
+                    ? t("sharing.orgPanel.adminsOnly")
                     : c.access
-                        .map((a) => `${a.team_id ? `team ${teamName(a.team_id)}` : memberName(a.user_id!)}: ${LEVELS[levelOf(a)].toLowerCase()}`)
+                        .map((a) => `${a.team_id ? t("sharing.orgPanel.team", { teamName: teamName(a.team_id) }) : memberName(a.user_id!)}: ${LEVELS[levelOf(a)].toLowerCase()}`)
                         .join(" · ")}
                 </div>
               )}
@@ -484,10 +479,10 @@ function OrgPanel({
           org={org}
           describe={(e) => {
             if (!e.target_id) return "";
-            if (e.target_type === "vault_item") return itemNames.get(e.target_id) ?? "een item dat je niet (meer) ziet";
-            if (e.target_type === "collection") return names.data?.[e.target_id] ?? "een verwijderde collectie";
+            if (e.target_type === "vault_item") return itemNames.get(e.target_id) ?? t("sharing.orgPanel.unknownItem");
+            if (e.target_type === "collection") return names.data?.[e.target_id] ?? t("sharing.orgPanel.deletedCollection");
             if (e.target_type === "user")
-              return org.members.find((m) => m.user_id === e.target_id)?.name ?? "een vroeger lid";
+              return org.members.find((m) => m.user_id === e.target_id)?.name ?? t("sharing.orgPanel.formerMember");
             return "";
           }}
         />
@@ -527,6 +522,7 @@ function CollectionDialog({
   onClose: () => void;
   onSaved: () => Promise<void>;
 }) {
+  const t = useT();
   const [name, setName] = useState(currentName);
   const [levels, setLevels] = useState<Record<string, Level>>(() => {
     const out: Record<string, Level> = {};
@@ -557,7 +553,7 @@ function CollectionDialog({
     <label key={id} className="field row wrap">
       <span>{label}</span>
       <select
-        aria-label={`Toegang voor ${label}`}
+        aria-label={t("sharing.collectionDialog.accessFor", { label })}
         value={levels[id] ?? "none"}
         onChange={(e) => setLevels({ ...levels, [id]: e.target.value as Level })}
       >
@@ -570,7 +566,7 @@ function CollectionDialog({
     </label>
   );
   return (
-    <Modal title={collection ? `Collectie "${currentName}"` : "Nieuwe collectie"} open onClose={onClose}>
+    <Modal title={collection ? t("sharing.collectionDialog.collectionName", { currentName }) : t("sharing.collectionDialog.newCollection")} open onClose={onClose}>
       <form
         className="form"
         onSubmit={(e) => {
@@ -579,29 +575,28 @@ function CollectionDialog({
         }}
       >
         <label className="field">
-          <span>Naam</span>
+          <span>{t("sharing.collectionDialog.name")}</span>
           <input value={name} onChange={(e) => setName(e.target.value)} required maxLength={200} />
         </label>
         <p className="small muted">
-          Beheerders van de organisatie zien altijd alles. Heeft iemand via meerdere teams toegang, dan geldt het ruimste
-          recht.
+          {t("sharing.collectionDialog.adminsSeeAll")}
         </p>
         <fieldset className="field">
-          <span>Teams</span>
-          {org.teams.length === 0 ? <span className="muted small">Deze organisatie heeft geen teams.</span> : null}
+          <span>{t("sharing.collectionDialog.teams")}</span>
+          {org.teams.length === 0 ? <span className="muted small">{t("sharing.collectionDialog.noTeams")}</span> : null}
           {org.teams.map((t) => pick(t.id, t.name))}
         </fieldset>
         <fieldset className="field">
-          <span>Personen</span>
+          <span>{t("sharing.collectionDialog.people")}</span>
           {org.members.filter((m) => m.confirmed).map((m) => pick(m.user_id, m.name))}
         </fieldset>
         <ErrorBox error={save.error} />
         <div className="row wrap">
           <button type="button" className="btn" onClick={onClose}>
-            Annuleren
+            {t("common.cancel")}
           </button>
           <button className="btn btn-primary" disabled={!name.trim() || save.isPending}>
-            {save.isPending ? "Bezig…" : "Bewaren"}
+            {save.isPending ? t("common.busy") : t("sharing.collectionDialog.save")}
           </button>
         </div>
       </form>
@@ -610,26 +605,27 @@ function CollectionDialog({
 }
 
 /** Wat er in een gedeelde kluis gebeurde, in gewone taal. Enkel ids staan in het auditlog. */
-export const ACTIVITY: Record<string, string> = {
-  "vault.org_enable": "zette de gedeelde kluis aan",
-  "vault.org_confirm": "bevestigde",
-  "vault.org_key_revoke": "haalde uit de organisatie en trok de sleutel in van",
-  "vault.org_export": "exporteerde de hele gedeelde kluis",
-  "vault.collection_create": "maakte collectie",
-  "vault.collection_update": "wijzigde collectie",
-  "vault.collection_delete": "verwijderde collectie",
-  "vault.item.create": "maakte",
-  "vault.item.share": "deelde",
-  "vault.item.update": "wijzigde",
-  "vault.item.collections": "zette in andere collecties:",
-  "vault.item.trash": "zette in de prullenbak:",
-  "vault.item.restore": "haalde uit de prullenbak:",
-  "vault.item.delete": "verwijderde definitief:",
-  "vault.attachment.upload": "voegde een bijlage toe aan",
-  "vault.attachment.delete": "verwijderde een bijlage van",
-};
+export const ACTIVITY = labels("sharing.activity", [
+  "vault.org_enable",
+  "vault.org_confirm",
+  "vault.org_key_revoke",
+  "vault.org_export",
+  "vault.collection_create",
+  "vault.collection_update",
+  "vault.collection_delete",
+  "vault.item.create",
+  "vault.item.share",
+  "vault.item.update",
+  "vault.item.collections",
+  "vault.item.trash",
+  "vault.item.restore",
+  "vault.item.delete",
+  "vault.attachment.upload",
+  "vault.attachment.delete",
+]);
 
 function Activity({ org, describe }: { org: OrgRow; describe: (e: AuditEntry) => string }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const log = useQuery({
     queryKey: [...ORGS_KEY, org.organization_id, "activity"],
@@ -641,21 +637,21 @@ function Activity({ org, describe }: { org: OrgRow; describe: (e: AuditEntry) =>
   return (
     <>
       <h4 className="row wrap">
-        Activiteit
+        {t("sharing.activity.activity")}
         <button className="btn-link" onClick={() => setOpen(!open)} aria-expanded={open}>
-          {open ? "verbergen" : "tonen"}
+          {open ? t("sharing.activityList.hide") : t("sharing.activityList.show")}
         </button>
       </h4>
       {open && log.isLoading && <Loading />}
       {open && <ErrorBox error={log.error} />}
-      {open && log.data && rows.length === 0 && <p className="small muted">Nog niets gebeurd.</p>}
+      {open && log.data && rows.length === 0 && <p className="small muted">{t("sharing.activity.nothingYet")}</p>}
       {open && rows.length > 0 && (
         <ul className="plain-list small wv-activity">
           {rows.map((e) => (
             <li key={e.id}>
-              <span className="muted">{formatDate(e.occurred_at)}</span> {e.actor_label ?? "iemand"}{" "}
+              <span className="muted">{formatDate(e.occurred_at)}</span> {e.actor_label ?? t("sharing.activityList.someone")}{" "}
               {ACTIVITY[e.action]} <strong>{describe(e)}</strong>
-              {e.outcome !== "success" && <Badge tone="bad">{e.outcome === "denied" ? "geweigerd" : "mislukt"}</Badge>}
+              {e.outcome !== "success" && <Badge tone="bad">{e.outcome === "denied" ? t("sharing.activityList.denied") : t("sharing.activityList.failed")}</Badge>}
             </li>
           ))}
         </ul>

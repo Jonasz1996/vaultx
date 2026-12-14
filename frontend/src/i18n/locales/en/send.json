@@ -1,0 +1,49 @@
+{
+  "confirmText": {
+    "onceConfirm": "This link works only once. After opening, VaultX erases the content from the server.",
+    "oneLeft": "This link works only one more time.",
+    "nLeft": "This link works {remaining} more times."
+  },
+  "sendReceivePage": {
+    "openFailed": "The Send could not be opened.",
+    "fileFailed": "The file could not be fetched.",
+    "title": "Shared Send",
+    "incomplete": "This link is incomplete. Copy the full link, including everything after the # sign.",
+    "opening": "Opening…",
+    "openWhenNeeded": "{confirmText} Only open it when you need the content now.",
+    "open": "Open",
+    "password": "Password of the Send",
+    "sharedBy": "Shared by {creator}",
+    "downloadAgain": "Download again",
+    "download": "Download",
+    "downloaded": "Downloaded and decrypted in your browser.",
+    "onceFile": "This link is one-time: after the download VaultX erases the file from the server and the link stops working.",
+    "expires": "Expires on {date}",
+    "content": "Content of the Send",
+    "hide": "Hide",
+    "show": "Show",
+    "copyAll": "Copy all",
+    "onceText": "This link was one-time: the content has now been erased from the server and the link no longer works. Copy what you need before you close this page.",
+    "theFile": "The file",
+    "theText": "The text",
+    "encrypted": "is encrypted; the key is only in the link and never reaches the server."
+  },
+  "requestToken": {
+    "needsPassword": "This Send is protected with a password.",
+    "wrongPassword": "Wrong password.",
+    "gone": "This Send no longer exists: expired, deleted or opened too often.",
+    "openFailed": "The Send could not be opened."
+  },
+  "openSend": {
+    "goneShort": "This Send no longer exists.",
+    "openFailed": "The Send could not be opened.",
+    "unsupported": "VaultX cannot show this kind of Send.",
+    "badKey": "The key in the link is not right. Copy the full link again."
+  },
+  "downloadSendFile": {
+    "noFile": "This Send has no file.",
+    "goneReload": "This Send no longer exists, or the page was open too long. Reload the page.",
+    "fileFailed": "The file could not be fetched.",
+    "decryptFailed": "The file could not be decrypted."
+  }
+}

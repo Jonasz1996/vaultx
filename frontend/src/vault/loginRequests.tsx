@@ -12,6 +12,7 @@ import { fingerprintPhrase } from "./crypto";
 import { loadEffWords } from "./wordList";
 import { Phrase } from "./fingerprint";
 import { useWebVault } from "./webSession";
+import { t, useT } from "../i18n";
 
 /** Wat de webkluis gebruikt van een ``AuthRequestResponseModel``. */
 export interface LoginRequest {
@@ -54,10 +55,11 @@ function useRequestPhrase(email: string | null, req: LoginRequest | null) {
 }
 
 function where(req: LoginRequest): string {
-  return req.requestIpAddress ? `IP-adres ${req.requestIpAddress}` : "IP-adres onbekend";
+  return req.requestIpAddress ? t("sharing.where.ip", { requestIpAddress: req.requestIpAddress }) : t("sharing.where.ipUnknown");
 }
 
 export function LoginRequestsBanner() {
+  const t = useT();
   const { request, email, deviceId } = useWebVault();
   const qc = useQueryClient();
   const [confirming, setConfirming] = useState<LoginRequest | null>(null);
@@ -76,7 +78,7 @@ export function LoginRequestsBanner() {
         requestApproved: false,
       }),
     onMutate: () => setDone(null),
-    onSuccess: (_data, r) => setDone(`Geweigerd: ${r.requestDeviceType} meldt niet aan.`),
+    onSuccess: (_data, r) => setDone(t("sharing.loginRequestsBanner.denied", { requestDeviceType: r.requestDeviceType })),
     onSettled: () => qc.invalidateQueries({ queryKey: LOGIN_REQUESTS_KEY }),
   });
   const list = openRequests(pending.data?.data ?? []);
@@ -87,7 +89,7 @@ export function LoginRequestsBanner() {
         <section className="warn-box wv-pending wv-login-requests" aria-labelledby="wv-login-requests-title">
           <p id="wv-login-requests-title" className="wv-login-title">
             <strong>
-              {list.length === 1 ? "Een toestel vraagt aan te melden" : `${list.length} toestellen vragen aan te melden`}
+              {list.length === 1 ? t("sharing.loginRequestsBanner.one") : t("sharing.loginRequestsBanner.many", { length: list.length })}
             </strong>
           </p>
           {list.map((r) => (
@@ -115,7 +117,7 @@ export function LoginRequestsBanner() {
         req={confirming}
         email={email}
         onClose={() => setConfirming(null)}
-        onApproved={(r) => setDone(`Goedgekeurd: ${r.requestDeviceType} meldt nu aan bij je kluis.`)}
+        onApproved={(r) => setDone(t("sharing.loginRequestsBanner.approved", { requestDeviceType: r.requestDeviceType }))}
       />
     </>
   );
@@ -134,26 +136,25 @@ function LoginRequestRow({
   onConfirm: () => void;
   onDeny: () => void;
 }) {
+  const t = useT();
   const phrase = useRequestPhrase(email, req);
   const label = `${req.requestDeviceType}, ${formatDate(req.creationDate)}`;
   return (
     <div className="row wrap wv-login-request">
       <span className="stack">
         <span>
-          <strong>{req.requestDeviceType}</strong> wil aanmelden bij je kluis zonder master password ({where(req)},{" "}
-          {formatDate(req.creationDate)}, nog {minutesLeft(req.creationDate)} min geldig).
+          <strong>{req.requestDeviceType}</strong>{" "}{t("sharing.loginRequestRow.wants", { where: where(req), date: formatDate(req.creationDate), minutesLeft: minutesLeft(req.creationDate) })}
         </span>
         <span className="small">
-          Vingerafdrukzin: <Phrase value={phrase.data} />. Bevestig enkel als dat toestel dezelfde woorden toont. Deed
-          jij dit niet? Weiger dan.
+          {t("sharing.loginRequestRow.phrase")}{" "}<Phrase value={phrase.data} />{t("sharing.loginRequestRow.confirmOnly")}
         </span>
       </span>
       <span className="row">
         <button className="btn btn-primary" disabled={busy || !phrase.data} onClick={onConfirm}>
-          Bevestigen<span className="sr-only"> ({label})</span>
+          {t("sharing.loginRequestRow.confirm")}<span className="sr-only"> ({label})</span>
         </button>
         <button className="btn" disabled={busy} onClick={onDeny}>
-          Weigeren<span className="sr-only"> ({label})</span>
+          {t("sharing.loginRequestRow.refuse")}<span className="sr-only"> ({label})</span>
         </button>
       </span>
     </div>
@@ -171,6 +172,7 @@ function ApproveDialog({
   onClose: () => void;
   onApproved: (r: LoginRequest) => void;
 }) {
+  const t = useT();
   const { request, deviceId, wrapUserKey } = useWebVault();
   const qc = useQueryClient();
   const [password, setPassword] = useState("");
@@ -203,19 +205,17 @@ function ApproveDialog({
   };
 
   return (
-    <Modal title="Aanmelding goedkeuren" open={req !== null} onClose={close}>
+    <Modal title={t("sharing.approveDialog.title")} open={req !== null} onClose={close}>
       {req && (
         <form className="stack" onSubmit={submit}>
           <p>
-            <strong>{req.requestDeviceType}</strong> ({where(req)}, {formatDate(req.creationDate)}) krijgt je kluissleutel,
-            versleuteld zodat enkel dat toestel hem opent. Het meldt daarna aan zonder master password; de tweede stap van
-            je kluis blijft gelden.
+            <strong>{req.requestDeviceType}</strong>{" "}{t("sharing.approveDialog.receives", { where: where(req), date: formatDate(req.creationDate) })}
           </p>
           <p className="small">
-            Vingerafdrukzin: <Phrase value={phrase.data} />. Toont het toestel andere woorden, annuleer en weiger dan.
+            {t("sharing.approveDialog.phrase")}{" "}<Phrase value={phrase.data} />{t("sharing.approveDialog.otherWords")}
           </p>
           <label>
-            Je master password
+            {t("sharing.approveDialog.yourMaster")}
             <input
               type="password"
               autoComplete="current-password"
@@ -226,10 +226,10 @@ function ApproveDialog({
           <ErrorBox error={approve.error} />
           <div className="row">
             <button className="btn btn-primary" disabled={approve.isPending || !password}>
-              {approve.isPending ? "Bezig…" : "Bevestigen"}
+              {approve.isPending ? t("common.busy") : t("sharing.approveDialog.confirm")}
             </button>
             <button type="button" className="btn" onClick={close}>
-              Annuleren
+              {t("common.cancel")}
             </button>
           </div>
         </form>
