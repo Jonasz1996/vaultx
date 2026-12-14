@@ -6,7 +6,7 @@ tests, dus er is geen echte Authentik nodig.
 
     cd frontend && npm ci && npm run build && cd ..
     VAULTX_DATABASE_URL=postgresql+psycopg://vaultx:vaultx@localhost:5432/vaultx_e2e \\
-      python e2e/demo_media.py [website/assets/screenshots] [--gif]
+      python e2e/demo_media.py [docs/assets/screenshots] [--gif]
 
 Schrijft `<map>/<taal>/<naam>.png` voor elke taal in LANGS en met `--gif` ook `<map>/demo.gif`
 (ffmpeg nodig). Opnieuw draaien geeft dezelfde beelden; doe het na elke vertaalde pagina.
@@ -167,7 +167,7 @@ def settle(page: Page) -> None:
 
 def main() -> None:
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
-    out = Path(args[0]) if args else ROOT / "website" / "assets" / "screenshots"
+    out = Path(args[0]) if args else ROOT / "docs" / "assets" / "screenshots"
     want_gif = "--gif" in sys.argv
     if want_gif and not shutil.which("ffmpeg"):
         raise SystemExit("--gif heeft ffmpeg nodig")

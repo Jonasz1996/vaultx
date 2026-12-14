@@ -1,28 +1,61 @@
 # VaultX
 
-*English · [Nederlands](README.nl.md)*
+A self-hosted password vault for the official Bitwarden® apps, with Authentik single sign-on and Nginx Proxy Manager built in.
 
-**A self-hosted password vault for the official Bitwarden® apps, with Authentik and Nginx Proxy
-Manager built in.** End-to-end encrypted, works without Authentik, every feature is a plugin, and
-the web interface speaks English and Dutch.
+**[Documentation](https://docs.jbogaert.be/vaultx/)** · [💬 Questions & ideas](https://github.com/orgs/jbogaert-labs/discussions) · [☕ Buy me a coffee](BMC_LINK)
 
-![A short tour: log in with Authentik, the vault, notes, links and About & updates](website/assets/screenshots/demo.gif)
+## Install
+
+Linux:
+
+```bash
+curl -fsSL https://docs.jbogaert.be/vaultx/install.sh | bash
+```
+
+Windows (PowerShell, with Docker Desktop):
+
+```powershell
+irm https://docs.jbogaert.be/vaultx/install.ps1 | iex
+```
+
+The installer checks the requirements below, offers to install Docker when it is missing, and
+starts VaultX in `/opt/vaultx` (Windows: `%USERPROFILE%\vaultx`) with random secrets in `.env`.
+Run the same command again to update; your `.env` is never overwritten. Options, HTTPS and other
+ways to install (Docker Compose by hand, Debian/LXC without Docker):
+[Installation](https://docs.jbogaert.be/vaultx/install/).
+
+## Requirements
+
+| | Minimum | Recommended |
+|---|---|---|
+| CPU | 1 core, 64-bit: amd64 (x86-64) or arm64 | 2 cores |
+| Memory (RAM) | 1 GB; Windows with Docker Desktop: 4 GB | 2 GB; Windows: 8 GB |
+| Free disk space | 2 GB | 10 GB (attachments and backups) |
+| Software, Linux | Docker Engine with Docker Compose v2 (the installer can install Docker) | the current Docker Engine |
+| Software, Windows | Windows 10 or 11 (64-bit) with Docker Desktop (the installer offers it via winget) | Docker Desktop with the WSL 2 backend |
+
+The Bitwarden apps and passkeys need HTTPS: put VaultX behind a reverse proxy with a certificate.
+
+## Screenshots
+
+![A short tour: log in with Authentik, the vault, notes, links and About & updates](docs/assets/screenshots/demo.gif)
 
 | | |
 |---|---|
-| ![The vault in the browser](website/assets/screenshots/en/vault.png) | ![Dashboard](website/assets/screenshots/en/dashboard.png) |
-| ![Encrypted notes, compatible with Obsidian](website/assets/screenshots/en/notes.png) | ![Links](website/assets/screenshots/en/links.png) |
-| ![About & updates](website/assets/screenshots/en/about.png) | ![Settings > Plugins](website/assets/screenshots/en/plugins.png) |
+| ![The vault in the browser](docs/assets/screenshots/en/vault.png) | ![Dashboard](docs/assets/screenshots/en/dashboard.png) |
+| ![Encrypted notes, compatible with Obsidian](docs/assets/screenshots/en/notes.png) | ![Links](docs/assets/screenshots/en/links.png) |
+| ![About & updates](docs/assets/screenshots/en/about.png) | ![Settings > Plugins](docs/assets/screenshots/en/plugins.png) |
 
 *Screenshots and the tour use made-up demo data (`e2e/demo_media.py`). Some pages are still being
 translated and show Dutch.*
 
 ## Features
 
-- **Bitwarden-compatible**: browser extensions, desktop and mobile apps, CLI. Shared vaults
-  (organizations), Sends, emergency access, passkeys, TOTP, SSH keys, password health with
-  k-anonymity, item history, unlocking the web vault with a passkey (PRF, plugin). Tested in CI with
-  the real Bitwarden CLI 2026.11.1.
+- **Bitwarden-compatible**: browser extensions, desktop and mobile apps, CLI. End-to-end
+  encrypted: the server never sees your master password. Shared vaults (organizations), Sends,
+  emergency access, passkeys, TOTP, SSH keys, password health with k-anonymity, item history,
+  unlocking the web vault with a passkey (PRF, plugin). Tested in CI with the real
+  Bitwarden CLI 2026.11.1.
 - **Local login always works** (e-mail, master password, second factor), also when Authentik or
   the proxy is down. Authentik single sign-on is an addition, never a requirement.
 - **Authentik and Nginx Proxy Manager**: protect apps with Authentik, automatic login (OIDC per
@@ -37,24 +70,15 @@ translated and show Dutch.*
 - **Languages**: English and Dutch per user; adding a language is adding one file
   ([docs/i18n.md](docs/i18n.md)).
 - **Privacy**: no telemetry; outbound connections only to services you use
-  ([website/privacy.md](website/privacy.md)).
-
-## Quick start
-
-```bash
-curl -fsSL https://github.com/OWNER/vaultx/releases/latest/download/install.sh | bash
-```
-
-This needs Docker with Compose. It sets up PostgreSQL, the backend and the web interface with
-random secrets and shows how to create the first account. Put VaultX behind HTTPS before using the
-Bitwarden apps. Other ways (Docker Compose by hand, Debian/LXC): [website/install.md](website/install.md).
+  ([docs/privacy.md](docs/privacy.md)).
 
 ## Documentation
 
-- Installation, configuration, backup, updating, FAQ: the documentation site (sources in
-  [website/](website/index.md)).
+- Installation, configuration, backup, updating, FAQ:
+  [docs.jbogaert.be/vaultx](https://docs.jbogaert.be/vaultx/) (sources in [docs/](docs/index.md)).
 - In-depth guides (Dutch): [docs/README.md](docs/README.md).
 - Changes per pull request: [CHANGELOG.md](CHANGELOG.md).
+- This README in Dutch: [README.nl.md](README.nl.md).
 
 ## Security
 
@@ -70,7 +94,9 @@ See [CONTRIBUTING.md](CONTRIBUTING.md): plugins, no hard-coded texts, translatio
 [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only). You may self-host, change and
 share VaultX; if you offer a modified version as a network service, you must share its source.
 
----
-
 VaultX is an independent project and is not affiliated with Bitwarden Inc. Bitwarden is a
 registered trademark of Bitwarden Inc.
+
+## About this project
+
+Built by a sysadmin as a homelab hobby, developed with the help of AI (Claude) and tested daily on a multi-node Proxmox cluster.

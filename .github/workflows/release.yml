@@ -1,17 +1,17 @@
-# Een release maken: tag vX.Y.Z pushen (semver, gelijk aan backend/app/__init__.py __version__).
-# Bouwt de images naar GHCR (<owner>/vaultx-backend en -web), en maakt een GitHub-release met de
-# release-notes uit docs/releases/vX.Y.Z.md (of de bovenste sectie van CHANGELOG.md) en als bijlagen
-# install.sh en compose.yaml (met owner en versie ingevuld). Zie docs/releasing.md.
-#
-# Draait enkel op een tag die iemand bewust pusht; op een gewone push of PR gebeurt hier niets.
+# Images for a release. The owner publishes each release himself in the GitHub web interface
+# (Releases > Draft a new release: tag vX.Y.Z on main, notes from docs/releases/vX.Y.Z.md); this
+# workflow never creates or changes a release. On "published" it checks that the tag equals the
+# version in the code and builds the images to GHCR: <owner>/vaultx-backend and -web, amd64 and
+# arm64, with :latest except for a pre-release. The one-line installers (docs/install.sh,
+# docs/install.ps1) take compose.yaml from main and the images tagged latest. See docs/releasing.md.
 name: Release
 
 on:
-  push:
-    tags: ["v[0-9]+.[0-9]+.[0-9]+", "v[0-9]+.[0-9]+.[0-9]+-*"]
+  release:
+    types: [published]
 
 permissions:
-  contents: write
+  contents: read
   packages: write
 
 jobs:
@@ -21,19 +21,25 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0
+          ref: ${{ github.event.release.tag_name }}
 
       - name: Tag gelijk aan de versie in de code
         id: v
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+          PRERELEASE: ${{ github.event.release.prerelease }}
         run: |
-          tag="${GITHUB_REF_NAME}"
+          tag="$TAG"
           version=$(python3 -c "import re;print(re.search(r'__version__ = \"([^\"]+)\"', open('backend/app/__init__.py').read()).group(1))")
           [ "$tag" = "v$version" ] || { echo "::error::tag $tag hoort v$version te zijn (backend/app/__init__.py)"; exit 1; }
           owner=$(echo "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')
           echo "tag=$tag" >>"$GITHUB_OUTPUT"
           echo "image=ghcr.io/$owner/vaultx" >>"$GITHUB_OUTPUT"
           echo "date=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >>"$GITHUB_OUTPUT"
-          case "$tag" in *-*) echo "prerelease=true" >>"$GITHUB_OUTPUT" ;; *) echo "prerelease=false" >>"$GITHUB_OUTPUT" ;; esac
+          if [ "$PRERELEASE" = "true" ]; then prerelease=true; else
+            case "$tag" in *-*) prerelease=true ;; *) prerelease=false ;; esac
+          fi
+          echo "prerelease=$prerelease" >>"$GITHUB_OUTPUT"
 
       - uses: docker/setup-qemu-action@v4
       - uses: docker/setup-buildx-action@v4
@@ -74,27 +80,3 @@ jobs:
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.version=${{ steps.v.outputs.tag }}
-
-      - name: Release-notes en bijlagen
-        run: |
-          tag=${{ steps.v.outputs.tag }}
-          mkdir -p out
-          if [ -f "docs/releases/$tag.md" ]; then
-            cp "docs/releases/$tag.md" out/notes.md
-          else
-            awk '/^## /{n++} n==2{exit} n>=1' CHANGELOG.md | tail -n +2 >out/notes.md
-          fi
-          stamp="s|__VAULTX_VERSION__|$tag|g; s|__VAULTX_IMAGE__|${{ steps.v.outputs.image }}|g; s|__VAULTX_REPO__|${GITHUB_REPOSITORY}|g"
-          sed -i -e "$stamp" out/notes.md
-          sed -e "$stamp" deploy/install.sh >out/install.sh
-          cp docker/compose.release.yml out/compose.yaml
-          chmod +x out/install.sh
-
-      - name: GitHub-release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          flags=""
-          [ "${{ steps.v.outputs.prerelease }}" = "true" ] && flags="--prerelease"
-          gh release create "${{ steps.v.outputs.tag }}" out/install.sh out/compose.yaml \
-            --title "VaultX ${{ steps.v.outputs.tag }}" --notes-file out/notes.md $flags

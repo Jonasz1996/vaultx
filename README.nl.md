@@ -1,21 +1,60 @@
 # VaultX
 
+Een self-hosted wachtwoordkluis voor de officiële Bitwarden®-apps, met single sign-on via Authentik en Nginx Proxy Manager ingebouwd.
+
+**[Documentatie](https://docs.jbogaert.be/vaultx/nl/)** · [💬 Vragen & ideeën](https://github.com/orgs/jbogaert-labs/discussions) · [☕ Buy me a coffee](BMC_LINK)
+
+## Installeren
+
+Linux:
+
+```bash
+curl -fsSL https://docs.jbogaert.be/vaultx/install.sh | bash
+```
+
+Windows (PowerShell, met Docker Desktop):
+
+```powershell
+irm https://docs.jbogaert.be/vaultx/install.ps1 | iex
+```
+
+Het script controleert de vereisten hieronder, biedt aan om Docker te installeren als het ontbreekt
+en start VaultX in `/opt/vaultx` (Windows: `%USERPROFILE%\vaultx`) met willekeurige geheimen in
+`.env`. Dezelfde opdracht opnieuw uitvoeren werkt bij; je `.env` wordt nooit overschreven. Opties,
+HTTPS en andere manieren (Docker Compose met de hand, Debian/LXC zonder Docker):
+[Installatie](https://docs.jbogaert.be/vaultx/nl/install/).
+
+## Vereisten
+
+| | Minimum | Aanbevolen |
+|---|---|---|
+| CPU | 1 kern, 64-bit: amd64 (x86-64) of arm64 | 2 kernen |
+| Geheugen (RAM) | 1 GB; Windows met Docker Desktop: 4 GB | 2 GB; Windows: 8 GB |
+| Vrije schijfruimte | 2 GB | 10 GB (bijlagen en back-ups) |
+| Software, Linux | Docker Engine met Docker Compose v2 (het script kan Docker installeren) | de huidige Docker Engine |
+| Software, Windows | Windows 10 of 11 (64-bit) met Docker Desktop (het script biedt het aan via winget) | Docker Desktop met de WSL 2-backend |
+
+De Bitwarden-apps en passkeys hebben HTTPS nodig: zet VaultX achter een reverse proxy met een
+certificaat.
+
+## Schermafbeeldingen
+
 *[English](README.md) · Nederlands*
 
-Self-hosted wachtwoord- en secretsplatform met Authentik als identiteitsbron
-en Nginx Proxy Manager-integratie: een kluis voor de officiële Bitwarden®-apps
-(met gedeelde kluizen, Sends en noodtoegang), versleutelde notities, configs en links,
-en het beheer van NPM en Authentik voor je homelab vanuit één plek.
-
-![Een korte rondleiding: aanmelden met Authentik, de kluis, notities, links en Over & updates](website/assets/screenshots/demo.gif)
+![Een korte rondleiding: aanmelden met Authentik, de kluis, notities, links en Over & updates](docs/assets/screenshots/demo.gif)
 
 | | |
 |---|---|
-| ![De kluis in de browser](website/assets/screenshots/nl/vault.png) | ![Dashboard](website/assets/screenshots/nl/dashboard.png) |
-| ![Versleutelde notities, compatibel met Obsidian](website/assets/screenshots/nl/notes.png) | ![Links](website/assets/screenshots/nl/links.png) |
-| ![Over & updates](website/assets/screenshots/nl/about.png) | ![Instellingen > Plugins](website/assets/screenshots/nl/plugins.png) |
+| ![De kluis in de browser](docs/assets/screenshots/nl/vault.png) | ![Dashboard](docs/assets/screenshots/nl/dashboard.png) |
+| ![Versleutelde notities, compatibel met Obsidian](docs/assets/screenshots/nl/notes.png) | ![Links](docs/assets/screenshots/nl/links.png) |
+| ![Over & updates](docs/assets/screenshots/nl/about.png) | ![Instellingen > Plugins](docs/assets/screenshots/nl/plugins.png) |
 
 *Schermafbeeldingen en rondleiding met verzonnen demodata (`e2e/demo_media.py`).*
+
+VaultX is een self-hosted wachtwoord- en secretsplatform met Authentik als identiteitsbron en
+Nginx Proxy Manager-integratie: een kluis voor de officiële Bitwarden®-apps (met gedeelde kluizen,
+Sends en noodtoegang), versleutelde notities, configs en links, en het beheer van NPM en Authentik
+voor je homelab vanuit één plek.
 
 Alle handleidingen: [docs/README.md](docs/README.md). Nieuw? Begin met
 [docs/aan-de-slag.md](docs/aan-de-slag.md).
@@ -197,7 +236,9 @@ Alle handleidingen: [docs/README.md](docs/README.md). Nieuw? Begin met
 Wat elke PR toevoegt, welke migratie meekomt en wat je bij een update doet: [CHANGELOG.md](CHANGELOG.md).
 Open werk: [BACKLOG.md](BACKLOG.md).
 
-## Snel starten met Docker Compose
+## Zelf bouwen met Docker Compose
+
+Installeren met de images van een release: zie [Installeren](#installeren). Zelf bouwen uit de broncode:
 
 ```bash
 cp docker/.env.example docker/.env      # vul database-wachtwoord, secret key en Authentik in
@@ -291,3 +332,7 @@ zie [e2e/README.md](e2e/README.md).
 
 [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only). Je mag VaultX zelf hosten,
 aanpassen en delen; bied je een aangepaste versie aan als netwerkdienst, dan deel je ook de broncode.
+
+## Over dit project
+
+Gebouwd door een sysadmin als homelab-hobby, ontwikkeld met de hulp van AI (Claude) en dagelijks getest op een Proxmox-cluster met meerdere nodes.
