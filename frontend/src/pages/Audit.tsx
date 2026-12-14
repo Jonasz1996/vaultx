@@ -5,6 +5,7 @@ import { useMe } from "../api/hooks";
 import type { AuditPage, AuditVerify, Organization, Page } from "../api/types";
 import { AuditTable } from "../components/AuditTable";
 import { Badge, Card, Empty, ErrorBox, Loading, PageHeader } from "../components/ui";
+import { useT } from "../i18n";
 
 const LIMIT = 50;
 
@@ -25,6 +26,7 @@ export function exportUrl(filters: { organization_id: string; instance_only: boo
 }
 
 export function AuditPageView() {
+  const t = useT();
   const { data: me } = useMe();
   const [params, setParams] = useSearchParams();
   const filters = {
@@ -72,15 +74,12 @@ export function AuditPageView() {
 
   return (
     <>
-      <PageHeader
-        title="Audit"
-        subtitle="Append-only log met een SHA-256-hashketen per organisatie en één voor de instantie."
-      />
+      <PageHeader title={t("nav.audit")} subtitle={t("audit.page.subtitle")} />
       <Card
         actions={
           <div className="row wrap">
             <select
-              aria-label="Keten"
+              aria-label={t("audit.page.chain")}
               value={filters.instance_only ? "__instance" : filters.organization_id}
               onChange={(e) => {
                 const v = e.target.value;
@@ -93,8 +92,8 @@ export function AuditPageView() {
                 verify.reset();
               }}
             >
-              <option value="">Alle ketens</option>
-              {me?.is_admin && <option value="__instance">Instantie (logins, gebruikers)</option>}
+              <option value="">{t("audit.page.allChains")}</option>
+              {me?.is_admin && <option value="__instance">{t("audit.page.instanceChain")}</option>}
               {orgs.data?.items.map((o) => (
                 <option key={o.id} value={o.id}>
                   {o.name}
@@ -102,24 +101,24 @@ export function AuditPageView() {
               ))}
             </select>
             <input
-              aria-label="Actie-prefix"
-              placeholder="Actie-prefix, bv. auth."
+              aria-label={t("audit.page.actionPrefix")}
+              placeholder={t("audit.page.actionPlaceholder")}
               value={filters.action}
               onChange={(e) => set("action", e.target.value)}
             />
-            <select aria-label="Resultaat" value={filters.outcome} onChange={(e) => set("outcome", e.target.value)}>
-              <option value="">Alle resultaten</option>
-              <option value="success">Gelukt</option>
-              <option value="failure">Mislukt</option>
-              <option value="denied">Geweigerd</option>
+            <select aria-label={t("audit.page.outcome")} value={filters.outcome} onChange={(e) => set("outcome", e.target.value)}>
+              <option value="">{t("audit.page.allOutcomes")}</option>
+              <option value="success">{t("audit.page.success")}</option>
+              <option value="failure">{t("audit.page.failure")}</option>
+              <option value="denied">{t("audit.page.denied")}</option>
             </select>
             {canVerify && (
               <button className="btn" onClick={() => verify.mutate()} disabled={verify.isPending}>
-                Keten controleren
+                {t("audit.page.verify")}
               </button>
             )}
             <a className="btn" href={exportUrl(filters)} download>
-              Exporteren (CSV)
+              {t("audit.page.export")}
             </a>
           </div>
         }
@@ -128,35 +127,37 @@ export function AuditPageView() {
           <div className={verify.data.valid ? "info-box" : "error-box"}>
             {verify.data.valid ? (
               <>
-                <Badge tone="good">intact</Badge> {verify.data.entries_checked} regels gecontroleerd in de{" "}
-                {verify.data.organization_id ? "organisatieketen" : "instantieketen"}.
+                <Badge tone="good">{t("audit.page.intact")}</Badge>{" "}
+                {t(verify.data.organization_id ? "audit.page.checkedOrg" : "audit.page.checkedInstance", {
+                  count: verify.data.entries_checked,
+                })}
               </>
             ) : (
               <>
-                <Badge tone="bad">gebroken</Badge> bij regel #{verify.data.broken_at_id}: {verify.data.reason}
+                <Badge tone="bad">{t("audit.page.broken")}</Badge>{" "}
+                {t("audit.page.brokenAt", { id: verify.data.broken_at_id ?? "?", reason: verify.data.reason ?? "" })}
               </>
             )}
           </div>
         )}
         {retention.data && (
           <p className="muted small">
-            Bewaartermijn:{" "}
-            {retention.data.days ? `${retention.data.days} dagen (oudere regels worden elke nacht opgeruimd)` : "alles bewaren"}
-            {pruned > 0 && `. Al ${pruned} oude regel(s) opgeruimd; de controle van de keten begint bij het checkpoint.`}
+            {retention.data.days ? t("audit.page.retentionDays", { count: retention.data.days }) : t("audit.page.retentionAll")}
+            {pruned > 0 && `. ${t("audit.page.pruned", { count: pruned })}`}
           </p>
         )}
         <ErrorBox error={feed.error ?? verify.error} />
         {feed.isLoading ? (
           <Loading />
         ) : items.length === 0 ? (
-          <Empty>Geen gebeurtenissen voor deze filter.</Empty>
+          <Empty>{t("audit.page.empty")}</Empty>
         ) : (
           <AuditTable items={items} />
         )}
         {feed.hasNextPage && (
           <div className="pager">
             <button className="btn" onClick={() => void feed.fetchNextPage()} disabled={feed.isFetchingNextPage}>
-              Meer laden
+              {t("audit.page.more")}
             </button>
           </div>
         )}

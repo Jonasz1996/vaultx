@@ -2,23 +2,29 @@ import { Link } from "react-router";
 import type { AuditEntry } from "../api/types";
 import { describeAudit, outcomeLabels } from "../auditText";
 import { formatDate } from "../format";
-import { Badge } from "./ui";
+import { useNamespaces, useT } from "../i18n";
+import { Badge, Loading } from "./ui";
 
 const outcomeTone = { success: "good", failure: "warn", denied: "bad" } as const;
 
 export function AuditTable({ items, compact = false }: { items: AuditEntry[]; compact?: boolean }) {
+  // De zinnen per actie staan in de naamruimte audit; die laadt hier, want de tabel staat ook op het
+  // dashboard en bij gebruikers, organisaties en apps.
+  const ready = useNamespaces("audit");
+  const t = useT();
+  if (!ready) return <Loading />;
   return (
     <div className="table-wrap">
       <table>
         <thead>
           <tr>
-            <th>Tijd</th>
-            <th>Wat</th>
-            <th>Actor</th>
-            <th>Resultaat</th>
-            {!compact && <th>Doel</th>}
-            {!compact && <th>IP</th>}
-            {!compact && <th>Details</th>}
+            <th>{t("audit.table.time")}</th>
+            <th>{t("audit.table.what")}</th>
+            <th>{t("audit.table.actor")}</th>
+            <th>{t("audit.table.outcome")}</th>
+            {!compact && <th>{t("audit.table.target")}</th>}
+            {!compact && <th>{t("audit.table.ip")}</th>}
+            {!compact && <th>{t("audit.table.details")}</th>}
           </tr>
         </thead>
         <tbody>
@@ -59,9 +65,9 @@ export function AuditTable({ items, compact = false }: { items: AuditEntry[]; co
                   <td>
                     {Object.keys(e.details).length > 0 && (
                       <details>
-                        <summary>bekijk</summary>
+                        <summary>{t("audit.table.show")}</summary>
                         <pre>{JSON.stringify(e.details, null, 2)}</pre>
-                        <div className="muted small mono">hash {e.hash.slice(0, 16)}…</div>
+                        <div className="muted small mono">{t("audit.table.hash", { hash: e.hash.slice(0, 16) })}</div>
                       </details>
                     )}
                   </td>
