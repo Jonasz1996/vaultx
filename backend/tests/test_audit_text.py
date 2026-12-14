@@ -1,18 +1,24 @@
-"""Elke auditactie heeft een Nederlandse zin in de webinterface (backlog 152).
+"""Elke auditactie heeft een zin in de webinterface (backlog 152), in elke taal.
 
 `frontend/src/auditText.ts` zet een auditregel om in een korte zin ("Configs exporteren: 8
-bestanden"). Een actie zonder zin toont enkel de code. Deze test zoekt elke actie die de backend kan
-schrijven, ook die enkel als *geweigerd* voorkomen (zie tests/audit_actions.py), en eist een zin.
+bestanden"); de zinnen zelf staan in `frontend/src/i18n/locales/<taal>/audit.json`. Een actie zonder
+zin toont enkel de code. Deze test zoekt elke actie die de backend kan schrijven, ook die enkel als
+*geweigerd* voorkomen (zie tests/audit_actions.py), en eist een zin; dat elke actie in elke taal een
+zin heeft, kijkt `auditText.test.ts` na.
 """
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
 from tests.audit_actions import backend_actions
 
-TEXT = Path(__file__).resolve().parents[2] / "frontend" / "src" / "auditText.ts"
+FRONTEND = Path(__file__).resolve().parents[2] / "frontend" / "src"
+TEXT = FRONTEND / "auditText.ts"
+# De soorten en acties van NPM beheren staan in het taalbestand (de bron, Engels).
+WORDS = FRONTEND / "i18n" / "locales" / "en" / "audit.json"
 
 
 def _block(ts: str, start: str) -> str:
@@ -26,13 +32,8 @@ def _phrases() -> tuple[set[str], set[str], set[str]]:
     actions = set(
         re.findall(r'^\s+"([^"]+)":', _block(ts, "const ACTIONS: Record<string, Phrase> = {"), re.M)
     )
-    kinds = set(
-        re.findall(r'^\s+"?([a-z_]+)"?:', _block(ts, "const NPM_KINDS: Record<string, string> = {"), re.M)
-    )
-    verbs = set(
-        re.findall(r'^\s+"?([a-z_]+)"?:', _block(ts, "const NPM_ACTIONS: Record<string, string> = {"), re.M)
-    )
-    return actions, kinds, verbs
+    words = json.loads(WORDS.read_text())
+    return actions, set(words["npmKinds"]), set(words["npmActions"])
 
 
 def _has_phrase(action: str, phrases: set[str], kinds: set[str], verbs: set[str]) -> bool:
@@ -72,6 +73,6 @@ def test_every_audit_action_has_a_phrase():
     actions, _ = backend_actions()
     phrases, kinds, verbs = _phrases()
     missing = sorted(a for a in actions if not _has_phrase(a, phrases, kinds, verbs))
-    assert not missing, "Auditacties zonder zin in frontend/src/auditText.ts:\n" + "\n".join(
+    assert not missing, "Auditacties zonder zin in frontend/src/auditText.ts (+ audit.json):\n" + "\n".join(
         f"  {a}  ({', '.join(actions[a][:2])})" for a in missing
     )

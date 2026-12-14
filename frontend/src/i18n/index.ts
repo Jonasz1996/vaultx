@@ -11,7 +11,7 @@
 // Gebruik: const t = useT(); t("about.title"), t("about.nodes", { count: 3 }). Een waarde is tekst
 // met {naam}-plaatshouders, of een object { one, other, ... } voor meervoud (Intl.PluralRules).
 
-import { useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
 export type Messages = { [key: string]: string | Messages };
 export type Vars = Record<string, string | number>;
@@ -194,13 +194,19 @@ export function setDefaultLocale(fallback: string | null | undefined): void {
   apply(stored() ?? supported(fallback) ?? SOURCE);
 }
 
+/** Zoek een sleutel ("a.b.c"). Een object mag ook een platte sleutel met punten hebben ("vault.item.create",
+ *  zo staan de auditacties in de naamruimte audit); die wint van een gelijknamig pad. */
 function walk(messages: Messages | undefined, key: string): string | Messages | undefined {
   let node: string | Messages | undefined = messages;
-  for (const part of key.split(".")) {
-    if (node === undefined || typeof node === "string") return undefined;
-    node = node[part];
+  let rest = key;
+  while (node !== undefined && typeof node !== "string") {
+    if (Object.hasOwn(node, rest)) return node[rest];
+    const dot = rest.indexOf(".");
+    if (dot < 0) return undefined;
+    node = node[rest.slice(0, dot)];
+    rest = rest.slice(dot + 1);
   }
-  return node;
+  return undefined;
 }
 
 /** Eerst de naamruimte (het eerste deel van de sleutel), dan het hoofdbestand. */
@@ -251,6 +257,29 @@ export function useT(): (key: string, vars?: Vars) => string {
 
 export function useLocale(): string {
   return useSyncExternalStore(subscribe, locale, locale);
+}
+
+/**
+ * Voor een onderdeel dat op meer pagina's staat (de audittabel op het dashboard, bij een gebruiker, ...):
+ * laadt zijn naamruimten en geeft true zodra ze er zijn in de getoonde taal. Lukt het laden niet (netwerk),
+ * dan toch true: de tekst valt dan terug op het Engels of de sleutel, in plaats van eeuwig te laden.
+ */
+export function useNamespaces(...names: string[]): boolean {
+  const code = useLocale();
+  const list = names.join(",");
+  const present = names.every((ns) => NAMESPACES[code]?.[ns] || !NS_LOADERS[`${code}/${ns}`]);
+  const [done, setDone] = useState("");
+  useEffect(() => {
+    if (present) return;
+    let alive = true;
+    void loadNamespaces(...list.split(",")).then(() => {
+      if (alive) setDone(`${code}:${list}`);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [code, list, present]);
+  return present || done === `${code}:${list}`;
 }
 
 /** Alle sleutels van een vertaalbestand ("about.title", ...), voor de test die talen gelijk houdt; voor een

@@ -1,10 +1,15 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { AuditEntry } from "./api/types";
-import { amount, describeAudit } from "./auditText";
-import { setLocale } from "./i18n";
+import { AUDIT_ACTIONS, amount, describeAudit, outcomeLabels } from "./auditText";
+import source from "./auditText.ts?raw";
+import { loadAll, setLocale, translate } from "./i18n";
 
-// De teksten van de auditlog zijn (nog) Nederlands; rollen en zo komen uit de vertaling.
-beforeAll(() => setLocale("nl"));
+// De zinnen staan in locales/<taal>/audit.json. De meeste verwachtingen hieronder zijn Nederlands (zo
+// zijn ze ontstaan); onderaan staan Engelse en de controle dat elke actie in elke taal een zin heeft.
+beforeAll(async () => {
+  await loadAll();
+  setLocale("nl");
+});
 afterAll(() => setLocale("en"));
 
 const entry = (action: string, details: Record<string, unknown> = {}, outcome: AuditEntry["outcome"] = "success") => ({
@@ -269,9 +274,9 @@ describe("describeAudit", () => {
 
 describe("amount", () => {
   it("telt getallen en lijsten", () => {
-    expect(amount(1, "regel", "regels")).toBe("1 regel");
-    expect(amount(["a", "b"], "lid", "leden")).toBe("2 leden");
-    expect(amount(undefined, "regel")).toBeNull();
+    expect(amount(1, "rows")).toBe("1 regel");
+    expect(amount(["a", "b"], "files")).toBe("2 bestanden");
+    expect(amount(undefined, "rows")).toBeNull();
   });
 });
 
@@ -355,5 +360,52 @@ describe("describeAudit notities publiceren", () => {
     expect(describeAudit(entry("sso_beheer.authentik_icons", { slugs: ["a", "b"], mislukt: 0 }))).toBe(
       "Pictogrammen van VaultX in Authentik zetten: 2 apps",
     );
+  });
+});
+
+describe("elke taal", () => {
+  it("geeft elke actie een zin in elke taal, zonder sleutels of open plaatshouders", () => {
+    for (const code of ["nl", "en"]) {
+      setLocale(code);
+      for (const action of AUDIT_ACTIONS) {
+        const text = describeAudit(entry(action));
+        expect([code, action, text !== null && !/audit\.|\{\w+\}/.test(text)]).toEqual([code, action, true]);
+      }
+    }
+    setLocale("nl");
+  });
+
+  it("elke vaste sleutel in auditText.ts bestaat in het taalbestand", () => {
+    // act("x") = audit.actions.x, w("x") = audit.x
+    const used = [...source.matchAll(/\b(act|w)\("([^"]+)"/g)].map((m) =>
+      m[1] === "act" ? `audit.actions.${m[2]}` : `audit.${m[2]}`,
+    );
+    expect(used.length).toBeGreaterThan(40);
+    for (const key of used) {
+      expect([key, translate("en", key) !== key, translate("nl", key) !== key]).toEqual([key, true, true]);
+    }
+  });
+
+  it("spreekt Engels als de gebruiker Engels koos", () => {
+    setLocale("en");
+    expect(describeAudit(entry("vault.config.export", { count: 8, scope: "alles" }))).toBe(
+      "Export configs: 8 files, whole vault",
+    );
+    expect(describeAudit(entry("vault.config.export", { count: 1, scope: "map" }))).toBe("Export configs: 1 file, one folder");
+    expect(describeAudit(entry("auth.login", { method: "password", van_buitenaf: true }))).toBe(
+      "Sign in with password: from outside",
+    );
+    expect(describeAudit(entry("auth.login", {}))).toBe("Sign in via Authentik");
+    expect(describeAudit(entry("vault.2fa.enable", { method: "authenticator" }))).toBe(
+      "Add two-step login to the vault: authenticator app",
+    );
+    expect(describeAudit(entry("npm_manage.proxy_host.create", { object: "app.example.com" }))).toBe(
+      "Create proxy host in NPM: app.example.com",
+    );
+    expect(describeAudit(entry("vault.item.create", { client: "web" }))).toBe("Create vault item: via web");
+    expect(outcomeLabels.denied).toBe("denied");
+    expect(amount(2, "rows")).toBe("2 entries");
+    setLocale("nl");
+    expect(outcomeLabels.denied).toBe("geweigerd");
   });
 });
