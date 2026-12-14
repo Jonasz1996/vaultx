@@ -31,6 +31,7 @@ from app.models import Organization, Team, User
 from app.repositories import MembershipRepository, OrganizationRepository, TeamRepository
 from app.services.audit import AuditService
 from app.services.authentik_client import AuthentikClient, AuthentikError, user_for_subject
+from app.services.linked_identities import subjects_by_user
 from app.services.principal import Principal
 
 AuthentikFactory = Callable[[], AuthentikClient]
@@ -118,13 +119,14 @@ class AuthentikGroupService:
         org, team = await self._scope(p, org_id, team_id, "view")
         name, parent = self._names(org, team)
         members = await MembershipRepository(self.db).list_scope(org_id, team_id)
-        people = [(m.user, m.user.oidc_issuer, m.user.oidc_subject) for m in members if m.user.is_active]
+        people = [m.user for m in members if m.user.is_active]
+        # Webcheck 13/12: ook een gekoppeld Authentik-account (eigen identiteit eerst).
+        subjects = await subjects_by_user(self.db, people, self.settings.oidc_issuer)
         await self.db.commit()  # geen open transactie tijdens het netwerkverkeer
         plan = GroupPlan("team" if team else "organization", name, False, parent_name=parent)
         if not self.settings.authentik_api_enabled:
             plan.error = "De Authentik-API is niet ingesteld (Integraties > Authentik-API)."
             return plan
-        issuer = self.settings.oidc_issuer.rstrip("/")
         try:
             async with self.authentik_factory() as client:
                 group = await client.group_by_name(name)
@@ -145,12 +147,12 @@ class AuthentikGroupService:
             return plan
         by_pk = {int(u["pk"]): u for u in users if str(u.get("pk", "")).isdigit()}
         wanted: set[int] = set()
-        for user, user_issuer, subject in people:
+        for user in people:
             label = _label(user)
-            if not subject or (user_issuer or "").rstrip("/") != issuer:
+            if not subjects[user.id]:
                 plan.unmapped.append(Person(label, str(user.id), reason="logt niet in via Authentik"))
                 continue
-            ak = self._match(users, subject)
+            ak = next((u for u in (self._match(users, s) for s in subjects[user.id]) if u is not None), None)
             if ak is None:
                 plan.unmapped.append(Person(label, str(user.id), reason="geen Authentik-gebruiker gevonden"))
                 continue

@@ -28,14 +28,14 @@ from collections.abc import Callable
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.errors import InvalidOperationError, NotFoundError, UpstreamError
-from app.models import User, UserIdentity
+from app.models import User
 from app.services.audit import AuditService
 from app.services.authentik_client import PAGE_SIZE, AuthentikClient, AuthentikError, user_for_subject
+from app.services.linked_identities import subjects_of
 from app.services.npm_client import parse_npm_time
 from app.services.principal import Principal
 
@@ -287,17 +287,7 @@ class AuthentikSessionsService:
     async def _subjects(self, user: User) -> list[str]:
         """De OIDC-subjects van een VaultX-gebruiker bij de Authentik van VaultX: zijn eigen identiteit en
         de gekoppelde (bv. een tweede Authentik-account)."""
-        issuer = self.settings.oidc_issuer.rstrip("/")
-        pairs = [(user.oidc_issuer, user.oidc_subject)]
-        pairs += [
-            (i.issuer, i.subject)
-            for i in await self.db.scalars(select(UserIdentity).where(UserIdentity.user_id == user.id))
-        ]
-        out: list[str] = []
-        for iss, sub in pairs:
-            if iss and sub and iss.rstrip("/") == issuer and sub not in out:
-                out.append(sub)
-        return out
+        return await subjects_of(self.db, user, self.settings.oidc_issuer)
 
     async def end_for_vaultx_user(self, p: Principal, user_id: UUID) -> dict[str, Any]:
         """Backlog 269: alle Authentik-sessies van een VaultX-gebruiker beëindigen (zijn eigen identiteit en

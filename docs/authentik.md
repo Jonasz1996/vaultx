@@ -90,6 +90,11 @@ issuer en de `sub`, niet aan het e-mailadres.
 - **Loskoppelen** kan op dezelfde plek. Daarna is dat Authentik-account weer onbekend.
 - Een gekoppeld account wijzigt je e-mailadres, naam en groepen **niet**: die komen enkel van je
   eigen Authentik-account. Beheerdersrechten blijven die van je VaultX-account.
+- Waar VaultX je Authentik-gebruiker nodig heeft, telt een gekoppeld account net zo goed als je
+  eigen Authentik-identiteit (eerst die eigen identiteit, dan de gekoppelde in volgorde van
+  koppelen): *Mijn apps* (de apps waar een van je Authentik-accounts in mag), een toegangsaanvraag
+  goedkeuren (dat account komt in de groep), de teamgroepen in Authentik en *Authentik-sessies
+  beëindigen*. Ook een lokaal VaultX-account met enkel een gekoppeld Authentik-account.
 - Een leeg account opruimen kan ook op een node (als root, met de env geladen):
   `python -m app.cli delete-empty-user <e-mail of gebruikersnaam>`. Een account met een kluis of
   links weigert het commando.
