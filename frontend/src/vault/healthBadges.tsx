@@ -5,9 +5,10 @@
  */
 import { useQuery } from "@tanstack/react-query";
 import { Fragment } from "react";
-import { api } from "../api/client";
-import { Badge } from "../components/ui";
-import { LEAKS_KEY, type LeakState } from "./health";
+import { api, ApiError } from "../api/client";
+import { Badge, ErrorBox } from "../components/ui";
+import { useT } from "../i18n";
+import { LEAKS_KEY, leakcheckDown, type LeakState } from "./health";
 
 const TITLE: Record<string, string> = {
   gelekt: "Dit wachtwoord staat in een gekend datalek (Have I Been Pwned)",
@@ -37,5 +38,23 @@ export function ProblemBadges({ problems }: { problems: string[] }) {
         </Fragment>
       ))}
     </>
+  );
+}
+
+/**
+ * Webcheck 13/12: kan VaultX Have I Been Pwned niet bereiken, dan een rustige melding met wat je kunt
+ * doen in plaats van een kale fout (502). `reason` komt van de server (bv. "ConnectError").
+ */
+export function LeakcheckNotice({ error, reason }: { error: unknown; reason?: string | null }) {
+  const t = useT();
+  const down = leakcheckDown(error);
+  if (!down && !(reason && !error)) return <ErrorBox error={error} />;
+  const why =
+    reason ??
+    (error instanceof ApiError && error.code !== "leakcheck_unreachable" ? `HTTP ${error.status}` : null);
+  return (
+    <div className="warn-box small" role="status">
+      <strong>{t("vault.leakcheck.title")}</strong> {t("vault.leakcheck.unreachable", { reason: why ? ` (${why})` : "" })}
+    </div>
   );
 }

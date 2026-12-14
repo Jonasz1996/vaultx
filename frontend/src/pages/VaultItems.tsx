@@ -54,6 +54,7 @@ import {
   checkPwned,
   knownLeaks,
   leakLabel,
+  leakcheckDown,
   leakReport,
   unsecuredSites,
   type FreshLeaks,
@@ -61,7 +62,7 @@ import {
   type Unsecured,
 } from "../vault/health";
 import { itemForApp } from "../vault/appCoverage";
-import { useSavedLeaks } from "../vault/healthBadges";
+import { LeakcheckNotice, useSavedLeaks } from "../vault/healthBadges";
 import { ROTATE_KINDS, guessKind, rotateBody, withNewPassword, type RotateKind, type RotateOut } from "../vault/rotate";
 import { api } from "../api/client";
 import { TWOFA_KEY, type TwofaDirectory, type TwofaMatch, twofaCandidates } from "../vault/twofa";
@@ -428,7 +429,11 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
         const state = await api.put<LeakState>("/api/v1/password-health/leaks", leakReport(found, health.checked));
         qc.setQueryData(LEAKS_KEY, state);
       })
-      .catch(setPwnedError)
+      .catch((err: unknown) => {
+        setPwnedError(err);
+        // Webcheck 13/12: niet bereikbaar? Dan weet de server waarom (en controleert ze niet vanzelf).
+        if (leakcheckDown(err)) void qc.invalidateQueries({ queryKey: LEAKS_KEY });
+      })
       .finally(() => setPwnedBusy(null));
   };
   // Vanzelf hoogstens eens per dag (de server zegt wanneer), op de achtergrond na het ontgrendelen.
@@ -867,7 +872,7 @@ function VaultBrowser({ userKey }: { userKey: UserKey }) {
                       ? `Opnieuw controleren (${health.checked} wachtwoorden)`
                       : `Nu controleren (${health.checked} wachtwoorden)`}
                 </button>
-                <ErrorBox error={pwnedError} />
+                <LeakcheckNotice error={pwnedError} reason={leaks.data?.unreachable} />
               </>
             )}
             {filter.which === "unsecured" && (

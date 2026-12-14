@@ -257,8 +257,12 @@ In de webkluis staat links onder **Gezondheid**:
 
 Uitzetten: `VAULTX_HIBP_ENABLED=false` of Integraties > *Have I Been Pwned* (de knop geeft dan
 een melding en de webkluis controleert niet meer vanzelf). De server moet
-`api.pwnedpasswords.com` over https kunnen bereiken. De e2e-tests zetten het uit (`e2e/run.sh`)
-of praten met een nep-HIBP in de browser.
+`api.pwnedpasswords.com` over https kunnen bereiken. Lukt dat niet (node zonder internet,
+firewall), dan toont *Gelekte wachtwoorden* **Lekcheck niet bereikbaar** met de reden (bv.
+`ConnectError`) in plaats van een fout; de API geeft dan 503 met `error: leakcheck_unreachable`.
+VaultX onthoudt dat twee minuten: zolang faalt elke vraag meteen en controleert de webkluis niet
+vanzelf; daarna probeert ze het opnieuw. Wat gelekt was, blijft gemarkeerd. De e2e-tests zetten het
+uit (`e2e/run.sh`) of praten met een nep-HIBP in de browser.
 
 ### Waar kan tweestapsverificatie aan? (plugin `tweestap-mogelijk`)
 

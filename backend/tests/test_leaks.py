@@ -37,7 +37,14 @@ async def test_leaks_are_remembered_per_user_and_notified_once(admin, make_clien
 
     # Nog nooit gecontroleerd: de webkluis mag meteen.
     state = (await admin.get("/api/v1/password-health/leaks")).json()
-    assert state == {"checked_at": None, "passwords": 0, "enabled": True, "due": True, "items": []}
+    assert state == {
+        "checked_at": None,
+        "passwords": 0,
+        "enabled": True,
+        "unreachable": None,
+        "due": True,
+        "items": [],
+    }
 
     # Eerste controle: twee gelekt (en een item van iemand anders telt niet).
     r = await _report(admin, [nas, router, theirs])

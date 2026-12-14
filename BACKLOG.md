@@ -23,8 +23,8 @@ Ronde 27 staat stil tot deze punten opgelost zijn (281 klaar maar niet gemerged)
      het verzoek echt van een adres van Cloudflare komt.
 287. [x] **SSO-overzicht: de controle geeft 500 bij 95 apps** (bug 1): *Werkt* blijft op "controleren…" staan. In kleinere
      stukken controleren en een fout tonen in plaats van eeuwig te wachten. (#429)
-288. [ ] **Configs-kluis: lekcheck geeft 502** (bug 2): kan de node api.pwnedpasswords.com niet bereiken, dan netjes melden
-     dat de lekcheck niet bereikbaar is.
+288. [x] **Configs-kluis: lekcheck geeft 502** (bug 2): kan de node api.pwnedpasswords.com niet bereiken, dan netjes melden
+     dat de lekcheck niet bereikbaar is. (#430)
 289. [ ] **Mijn apps herkent het gekoppelde Authentik-account niet** (bug 4): wie via een gekoppeld Authentik-account
      aanmeldt, ziet enkel de apps voor iedereen.
 290. [ ] **Engels: de pagina-inhoud blijft Nederlands** (bug 3): het menu is vertaald, de pagina's (bv. *SSO-overzicht*,

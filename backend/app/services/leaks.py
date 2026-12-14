@@ -20,7 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.models import User, VaultCipher, VaultLeakCheck, VaultLeakMark
-from app.services import ntfy
+from app.services import hibp, ntfy
 from app.services.vault_orgs import visible_cipher_ids
 
 MAX_ITEMS = 5000
@@ -36,7 +36,8 @@ async def current(
     db: AsyncSession, settings: Settings, user_id: UUID, now: datetime | None = None
 ) -> dict[str, Any]:
     """Wat de laatste controle vond (enkel items die nog bestaan en niet in de prullenbak liggen).
-    ``due``: de webkluis mag vanzelf opnieuw controleren (nooit als HIBP uit staat)."""
+    ``due``: de webkluis mag vanzelf opnieuw controleren (nooit als HIBP uit staat of net niet bereikbaar
+    was). ``unreachable``: waarom de lekcheck nu niet kan (webcheck 13/12), anders None."""
     now = now or datetime.now(UTC)
     check = await db.get(VaultLeakCheck, user_id)
     rows = await db.execute(
@@ -45,11 +46,15 @@ async def current(
         .where(VaultLeakMark.user_id == user_id, VaultCipher.deleted_at.is_(None))
         .order_by(VaultLeakMark.since)
     )
+    down = hibp.unreachable() if settings.hibp_enabled else None
     return {
         "checked_at": check.checked_at.isoformat() if check else None,
         "passwords": check.passwords if check else 0,
         "enabled": settings.hibp_enabled,
-        "due": settings.hibp_enabled and (check is None or check.checked_at <= now - CHECK_EVERY),
+        "unreachable": down,
+        "due": settings.hibp_enabled
+        and down is None
+        and (check is None or check.checked_at <= now - CHECK_EVERY),
         "items": [{"cipher_id": str(cid), "since": since.isoformat()} for cid, since in rows.all()],
     }
 

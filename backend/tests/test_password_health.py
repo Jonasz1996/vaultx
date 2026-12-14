@@ -51,4 +51,34 @@ async def test_needs_login(make_client, fake_hibp):
 async def test_upstream_error(admin, monkeypatch):
     monkeypatch.setattr(hibp, "TRANSPORT", httpx.MockTransport(lambda r: httpx.Response(503)))
     hibp.clear_cache()
-    assert (await admin.get("/api/v1/password-health/pwned/ABCDE")).status_code == 502
+    r = await admin.get("/api/v1/password-health/pwned/ABCDE")
+    assert r.status_code == 503 and r.json()["error"] == "leakcheck_unreachable", r.text
+    assert r.json()["detail"].startswith("Lekcheck niet bereikbaar") and "HTTP 503" in r.json()["detail"]
+
+
+async def test_unreachable_fails_fast_and_stops_the_daily_check(admin, monkeypatch):
+    """Webcheck 13/12: een node zonder internet gaf een kale 502 en elke vraag wachtte opnieuw. Nu
+    "lekcheck niet bereikbaar", twee minuten onthouden: geen nieuwe pogingen en geen vanzelf-controle."""
+    calls: list[httpx.Request] = []
+
+    def down(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        raise httpx.ConnectError("geen route", request=request)
+
+    monkeypatch.setattr(hibp, "TRANSPORT", httpx.MockTransport(down))
+    hibp.clear_cache()
+    for prefix in ("ABCDE", "12345"):
+        r = await admin.get(f"/api/v1/password-health/pwned/{prefix}")
+        assert r.status_code == 503 and r.json()["error"] == "leakcheck_unreachable", r.text
+        assert "(ConnectError)" in r.json()["detail"]
+    assert len(calls) == 1, "de tweede vraag faalt meteen, zonder HIBP opnieuw te proberen"
+    state = (await admin.get("/api/v1/password-health/leaks")).json()
+    assert state["unreachable"] == "ConnectError" and state["due"] is False
+
+    # Na de wachttijd probeert VaultX opnieuw; lukt het, dan is alles weer normaal.
+    monkeypatch.setattr(hibp, "DOWN_SECONDS", 0.0)
+    monkeypatch.setattr(hibp, "TRANSPORT", httpx.MockTransport(lambda r: httpx.Response(200, text="0018A:3")))
+    r = await admin.get("/api/v1/password-health/pwned/ABCDE")
+    assert r.status_code == 200 and r.text == "0018A:3"
+    state = (await admin.get("/api/v1/password-health/leaks")).json()
+    assert state["unreachable"] is None and state["due"] is True
