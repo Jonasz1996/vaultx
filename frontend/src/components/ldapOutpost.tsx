@@ -19,8 +19,10 @@ import { emptyItem, encryptCipher, type RawCipher } from "../vault/items";
 import { useWebVault } from "../vault/webSession";
 import { AccessPicker } from "./npmProtection";
 import { Badge, Card, ErrorBox, Loading, Modal } from "./ui";
+import { useT } from "../i18n";
 
 function Checks({ plan }: { plan: LdapPlan }) {
+  const t = useT();
   return (
     <>
       {plan.checks.length > 0 && (
@@ -36,7 +38,7 @@ function Checks({ plan }: { plan: LdapPlan }) {
           ))}
         </ul>
       )}
-      <strong>Dry-run: wat VaultX in Authentik doet</strong>
+      <strong>{t("ssoMigration.checks.dryRunWhatVaultx")}</strong>
       <ol className="steps">
         {plan.steps.map((s) => (
           <li key={s}>{s}</li>
@@ -57,6 +59,7 @@ function SetupForm({
   state: LdapState;
   onDone: () => void;
 }) {
+  const t = useT();
   const [baseDn, setBaseDn] = useState(state.suggested_base_dn);
   const [url, setUrl] = useState("");
   const [verify, setVerify] = useState(true);
@@ -90,37 +93,34 @@ function SetupForm({
   return (
     <div className="form">
       <p className="small muted">
-        Voor apps zonder OIDC (OPNsense, TrueNAS). Ze binden op de LDAP-outpost
-        van Authentik, dus je LDAP-account is je Authentik-account. VaultX maakt
-        een LDAP-provider, een applicatie, een bind-account met enkel
-        zoekrechten en de outpost aan.
+        {t("ssoMigration.setupForm.forAppsWithoutOidc")}
       </p>
       <div className="grid-form">
         <label className="field">
-          <span>Base DN</span>
+          <span>{t("ssoMigration.setupForm.baseDn")}</span>
           <input
             value={baseDn}
             onChange={(e) => on(setBaseDn)(e.target.value)}
           />
         </label>
         <label className="field">
-          <span>Adres van de outpost (voor de apps en de testknop)</span>
+          <span>{t("ssoMigration.setupForm.addressOfTheOutpost")}</span>
           <input
             value={url}
             placeholder="ldaps://192.168.1.162:636"
             onChange={(e) => on(setUrl)(e.target.value)}
           />
           <small className="muted">
-            Mag je later invullen, zodra de outpost draait.
+            {t("ssoMigration.setupForm.youCanFillThis")}
           </small>
         </label>
         <label className="field">
-          <span>Uitrollen</span>
+          <span>{t("ssoMigration.setupForm.deploy")}</span>
           <select value={conn} onChange={(e) => on(setConn)(e.target.value)}>
-            <option value="">Zelf (docker compose-fragment met token)</option>
+            <option value="">{t("ssoMigration.setupForm.yourselfDockerComposeSnippet")}</option>
             {state.service_connections.map((c) => (
               <option key={c.pk} value={c.pk}>
-                Door Authentik via {c.name}
+                {t("ssoMigration.setupForm.byAuthentikThrough", { name: c.name })}
               </option>
             ))}
           </select>
@@ -131,14 +131,14 @@ function SetupForm({
             checked={verify}
             onChange={(e) => on(setVerify)(e.target.checked)}
           />
-          <span>TLS-certificaat controleren (ldaps)</span>
+          <span>{t("ssoMigration.setupForm.verifyTheTlsCertificate")}</span>
         </label>
       </div>
       <AccessPicker
         orgId={orgId}
         value={access}
         onChange={on(setAccess)}
-        label="Wie mag via LDAP binden?"
+        label={t("ssoMigration.setupForm.whoMayBindOver")}
       />
       {plan && <Checks plan={plan} />}
       <ErrorBox error={preview.error ?? apply.error} />
@@ -149,12 +149,12 @@ function SetupForm({
             disabled={preview.isPending}
             onClick={() => preview.mutate()}
           >
-            {preview.isPending ? "Bezig…" : "Dry-run"}
+            {preview.isPending ? t("common.busy") : t("ssoMigration.setupForm.dryRun")}
           </button>
         ) : (
           <>
             <button className="btn" onClick={reset}>
-              Opnieuw
+              {t("ssoMigration.setupForm.again")}
             </button>
             <button
               className="btn btn-primary"
@@ -162,8 +162,8 @@ function SetupForm({
               onClick={() => apply.mutate()}
             >
               {apply.isPending
-                ? "Bezig, even geduld…"
-                : "LDAP-outpost opzetten"}
+                ? t("ssoMigration.setupForm.workingOneMoment")
+                : t("ssoMigration.setupForm.setUpLdapOutpost")}
             </button>
           </>
         )}
@@ -179,6 +179,7 @@ function DeploymentDialog({
   base: string;
   onClose: () => void;
 }) {
+  const t = useT();
   const dep = useQuery({
     queryKey: ["ldap-deployment", base],
     queryFn: () => api.get<LdapDeployment>(`${base}/deployment`),
@@ -186,7 +187,7 @@ function DeploymentDialog({
     gcTime: 0,
   });
   return (
-    <Modal title="LDAP-outpost uitrollen" open onClose={onClose} wide>
+    <Modal title={t("ssoMigration.deploymentDialog.deployLdapOutpost")} open onClose={onClose} wide>
       {dep.isLoading ? (
         <Loading />
       ) : !dep.data ? (
@@ -194,7 +195,7 @@ function DeploymentDialog({
       ) : (
         <div className="form">
           <div>
-            <strong>Status</strong>{" "}
+            <strong>{t("ssoMigration.deploymentDialog.status")}</strong>{" "}
             {dep.data.health.length ? (
               dep.data.health.map((h) => (
                 <Badge key={h.hostname ?? "?"} tone="good">
@@ -203,18 +204,16 @@ function DeploymentDialog({
                 </Badge>
               ))
             ) : (
-              <Badge tone="warn">nog niet verbonden</Badge>
+              <Badge tone="warn">{t("ssoMigration.deploymentDialog.notConnectedYet")}</Badge>
             )}
           </div>
           {dep.data.compose ? (
             <>
               <div className="warn-box small">
-                Bevat het token van de outpost. Het opvragen staat in de
-                auditlog.
+                {t("ssoMigration.deploymentDialog.containsTheOutpostsToken")}
               </div>
               <p className="small">
-                Start dit op een host op het LAN (bv. naast Authentik). Daarna
-                vul je het adres in (ldaps://host:636) en test je de bind.
+                {t("ssoMigration.deploymentDialog.startThisOnA")}
               </p>
               <div className="row">
                 <strong>docker-compose.yml</strong>
@@ -224,15 +223,14 @@ function DeploymentDialog({
                     void navigator.clipboard?.writeText(dep.data.compose ?? "")
                   }
                 >
-                  Kopiëren
+                  {t("common.copy")}
                 </button>
               </div>
               <pre className="snippet">{dep.data.compose}</pre>
             </>
           ) : (
             <p className="small">
-              Authentik rolt de outpost zelf uit via de gekozen service
-              connection.
+              {t("ssoMigration.deploymentDialog.authentikDeploysTheOutpost")}
             </p>
           )}
         </div>
@@ -248,6 +246,7 @@ function ConfigDialog({
   base: string;
   onClose: () => void;
 }) {
+  const t = useT();
   const { key, request } = useWebVault();
   const qc = useQueryClient();
   const cfg = useQuery({
@@ -258,9 +257,9 @@ function ConfigDialog({
   });
   const save = useMutation({
     mutationFn: async () => {
-      if (!key || !cfg.data) throw new Error("Ontgrendel eerst je kluis.");
+      if (!key || !cfg.data) throw new Error(t("ssoMigration.configDialog.unlockYourVaultFirst"));
       const item = emptyItem(1);
-      item.name = "LDAP-bindaccount (Authentik)";
+      item.name = t("ssoMigration.configDialog.ldapBindAccountAuthentik");
       item.login.username = cfg.data.bind_dn ?? "";
       item.login.password = cfg.data.bind_password;
       item.login.uris = cfg.data.ldap_url
@@ -279,7 +278,7 @@ function ConfigDialog({
     },
   });
   return (
-    <Modal title="LDAP-instellingen voor apps" open onClose={onClose} wide>
+    <Modal title={t("ssoMigration.configDialog.ldapSettingsForApps")} open onClose={onClose} wide>
       {cfg.isLoading ? (
         <Loading />
       ) : !cfg.data ? (
@@ -287,15 +286,15 @@ function ConfigDialog({
       ) : (
         <div className="form">
           <div className="warn-box small">
-            Bevat het bindwachtwoord. Het opvragen staat in de auditlog.
+            {t("ssoMigration.configDialog.containsTheBindPassword")}
           </div>
           <div className="row wrap">
-            <strong>Instellingen</strong>
+            <strong>{t("ssoMigration.configDialog.settings")}</strong>
             <button
               className="btn btn-ghost small"
               onClick={() => void navigator.clipboard?.writeText(cfg.data.text)}
             >
-              Kopiëren
+              {t("common.copy")}
             </button>
             <button
               className="btn btn-ghost small"
@@ -303,10 +302,10 @@ function ConfigDialog({
               onClick={() => save.mutate()}
             >
               {save.isSuccess
-                ? "In je kluis bewaard"
+                ? t("ssoMigration.configDialog.savedInYourVault")
                 : key
-                  ? "In mijn kluis bewaren"
-                  : "Kluis vergrendeld"}
+                  ? t("ssoMigration.configDialog.saveInMyVault")
+                  : t("ssoMigration.configDialog.vaultLocked")}
             </button>
           </div>
           <ErrorBox error={save.error} />
@@ -318,6 +317,7 @@ function ConfigDialog({
 }
 
 function TestBox({ base, onDone }: { base: string; onDone: () => void }) {
+  const t = useT();
   const [user, setUser] = useState("");
   const [password, setPassword] = useState("");
   const test = useMutation({
@@ -336,16 +336,16 @@ function TestBox({ base, onDone }: { base: string; onDone: () => void }) {
     <div className="form">
       <div className="grid-form">
         <label className="field">
-          <span>Ook een gebruiker testen (optioneel)</span>
+          <span>{t("ssoMigration.testBox.alsoTestAUser")}</span>
           <input
             value={user}
             autoComplete="off"
-            placeholder="je Authentik-gebruikersnaam"
+            placeholder={t("ssoMigration.testBox.yourAuthentikUsername")}
             onChange={(e) => setUser(e.target.value)}
           />
         </label>
         <label className="field">
-          <span>Wachtwoord van die gebruiker</span>
+          <span>{t("ssoMigration.testBox.passwordOfThatUser")}</span>
           <input
             type="password"
             autoComplete="off"
@@ -353,7 +353,7 @@ function TestBox({ base, onDone }: { base: string; onDone: () => void }) {
             onChange={(e) => setPassword(e.target.value)}
           />
           <small className="muted">
-            Met TOTP: wachtwoord;123456. Wordt niet bewaard.
+            {t("ssoMigration.testBox.withTotpPassword123456")}
           </small>
         </label>
       </div>
@@ -363,7 +363,7 @@ function TestBox({ base, onDone }: { base: string; onDone: () => void }) {
           disabled={test.isPending}
           onClick={() => test.mutate()}
         >
-          {test.isPending ? "Bezig…" : "Bind testen"}
+          {test.isPending ? t("common.busy") : t("ssoMigration.testBox.testBind")}
         </button>
       </div>
       <ErrorBox error={test.error} />
@@ -371,10 +371,10 @@ function TestBox({ base, onDone }: { base: string; onDone: () => void }) {
         <div className={r.ok ? "info-box small" : "error-box"}>
           <div>{r.message}</div>
           {r.sample_users.length > 0 && (
-            <div className="muted">Gebruikers: {r.sample_users.join(", ")}</div>
+            <div className="muted">{t("ssoMigration.testBox.users", { join: r.sample_users.join(", ") })}</div>
           )}
           {r.sample_groups.length > 0 && (
-            <div className="muted">Groepen: {r.sample_groups.join(", ")}</div>
+            <div className="muted">{t("ssoMigration.testBox.groups", { join: r.sample_groups.join(", ") })}</div>
           )}
           {r.user_message && (
             <div>
@@ -396,6 +396,7 @@ function AddressForm({
   setup: LdapSetup;
   onDone: () => void;
 }) {
+  const t = useT();
   const [url, setUrl] = useState(setup.ldap_url ?? "");
   const [verify, setVerify] = useState(setup.verify_tls);
   const save = useMutation({
@@ -413,22 +414,21 @@ function AddressForm({
           value={url}
           placeholder="ldaps://192.168.1.162:636"
           onChange={(e) => setUrl(e.target.value)}
-          aria-label="Adres van de outpost"
+          aria-label={t("ssoMigration.addressForm.addressOfTheOutpost")}
         />
         <label className="row small">
           <input
             type="checkbox"
             checked={verify}
             onChange={(e) => setVerify(e.target.checked)}
-          />{" "}
-          TLS controleren
+          />{" "}{t("ssoMigration.addressForm.verifyTls")}
         </label>
         <button
           className="btn"
           disabled={save.isPending}
           onClick={() => save.mutate()}
         >
-          Adres bewaren
+          {t("ssoMigration.addressForm.saveAddress")}
         </button>
       </div>
       <ErrorBox error={save.error} />
@@ -444,6 +444,7 @@ const MFA_MODE: Record<LdapMfa["mode"], [string, "good" | "warn" | "bad"]> = {
 
 // MFA op de LDAP-outpost: code achter het wachtwoord (wachtwoord;123456) of een Duo-push.
 function MfaBox({ base, onDone }: { base: string; onDone: () => void }) {
+  const t = useT();
   const qc = useQueryClient();
   const key = ["ldap-mfa", base];
   const [confirm, setConfirm] = useState(false);
@@ -459,13 +460,13 @@ function MfaBox({ base, onDone }: { base: string; onDone: () => void }) {
   if (!mfa.data) return <ErrorBox error={mfa.error} />;
   const m = mfa.data;
   const [label, tone] = MFA_MODE[m.mode];
-  const ways = [m.code && "code achter het wachtwoord", m.push && "Duo-push"].filter(Boolean).join(" of ");
+  const ways = [m.code && t("ssoMigration.mfaBox.codeAfterThePassword"), m.push && t("ssoMigration.mfaBox.duoPush")].filter(Boolean).join(" of ");
   return (
     <div className="form">
       <div>
-        <strong>Tweede factor bij LDAP-login</strong> <Badge tone={tone}>{label}</Badge>{" "}
+        <strong>{t("ssoMigration.mfaBox.secondFactorForLdap")}</strong> <Badge tone={tone}>{label}</Badge>{" "}
         {m.mode !== "none" && ways && <span className="small muted">({ways})</span>}{" "}
-        {m.managed && <Badge tone="good">flow van VaultX</Badge>}
+        {m.managed && <Badge tone="good">{t("ssoMigration.mfaBox.vaultxFlow")}</Badge>}
       </div>
       {m.messages.length > 0 && (
         <ul className="checks">
@@ -477,12 +478,11 @@ function MfaBox({ base, onDone }: { base: string; onDone: () => void }) {
         </ul>
       )}
       <p className="small muted">
-        Met een code: wachtwoord, puntkomma en de 6 cijfers uit je app (<code>wachtwoord;123456</code>). Met Duo: enkel
-        het wachtwoord en dan de push goedkeuren.
+        {t("ssoMigration.mfaBox.withACodePassword")}<code>wachtwoord;123456</code>{t("ssoMigration.mfaBox.withDuoOnlyThe")}
       </p>
       {confirm && !m.managed && (
         <>
-          <strong>Dry-run: wat VaultX in Authentik doet</strong>
+          <strong>{t("ssoMigration.mfaBox.dryRunWhatVaultx")}</strong>
           <ol className="steps">
             {m.plan.map((s) => (
               <li key={s}>{s}</li>
@@ -494,25 +494,25 @@ function MfaBox({ base, onDone }: { base: string; onDone: () => void }) {
       <div className="row wrap">
         {m.managed ? (
           <button className="btn" disabled={relax.isPending} onClick={() => relax.mutate()}>
-            {relax.isPending ? "Bezig…" : "Vorige flow terugzetten"}
+            {relax.isPending ? t("common.busy") : t("ssoMigration.mfaBox.restoreThePreviousFlow")}
           </button>
         ) : m.leftover ? (
           <button className="btn" disabled={relax.isPending} onClick={() => relax.mutate()}>
-            {relax.isPending ? "Bezig…" : "Flow van VaultX opruimen"}
+            {relax.isPending ? t("common.busy") : t("ssoMigration.mfaBox.cleanUpTheVaultx")}
           </button>
         ) : confirm ? (
           <>
             <button className="btn" onClick={() => setConfirm(false)}>
-              Annuleren
+              {t("common.cancel")}
             </button>
             <button className="btn btn-primary" disabled={enforce.isPending} onClick={() => enforce.mutate()}>
-              {enforce.isPending ? "Bezig…" : "Ja, MFA verplicht maken"}
+              {enforce.isPending ? t("common.busy") : t("ssoMigration.mfaBox.yesMakeMfaRequired")}
             </button>
           </>
         ) : (
           m.mode !== "required" && (
             <button className="btn" onClick={() => setConfirm(true)}>
-              MFA verplicht maken…
+              {t("ssoMigration.mfaBox.makeMfaRequired")}
             </button>
           )
         )}
@@ -528,6 +528,7 @@ export function LdapOutpostCard({
   orgId: string;
   orgName?: string;
 }) {
+  const t = useT();
   const base = `/api/v1/organizations/${orgId}/ldap`;
   const qc = useQueryClient();
   const state = useQuery({
@@ -555,12 +556,12 @@ export function LdapOutpostCard({
   else if (!state.data.setup) {
     body = !state.data.configured ? (
       <p className="muted">
-        De Authentik-API is niet ingesteld. Zet de URL en het token bij <a href="/instellingen/integraties">Integraties &gt; Authentik-API</a>.
+        {t("ssoMigration.ldapOutpostCard.theAuthentikApiIs")}{" "}<a href="/instellingen/integraties">{t("ssoMigration.ldapOutpostCard.integrationsAuthentikApi")}</a>.
       </p>
     ) : (
       <>
         {state.data.error && (
-          <div className="error-box">Authentik: {state.data.error}</div>
+          <div className="error-box">{t("ssoMigration.ldapOutpostCard.authentik", { error: state.data.error })}</div>
         )}
         <SetupForm
           orgId={orgId}
@@ -576,22 +577,22 @@ export function LdapOutpostCard({
       <div className="form">
         {s.cleanup_error && (
           <div className="error-box">
-            Opruimen in Authentik mislukte: {s.cleanup_error}
+            {t("ssoMigration.ldapOutpostCard.cleaningUpInAuthentik", { cleanup_error: s.cleanup_error })}
           </div>
         )}
         <dl className="kv">
-          <dt>Authentik</dt>
+          <dt>{t("ssoMigration.ldapOutpostCard.authentik2")}</dt>
           <dd>
-            provider '{s.provider_name}', outpost '{s.outpost_name}'{" "}
+            {t("ssoMigration.ldapOutpostCard.providerOutpost", { provider_name: s.provider_name ?? "", outpost_name: s.outpost_name ?? "" })}{" "}
             {s.groups.length > 0 && (
-              <span className="muted small">binden: {s.groups.join(", ")}</span>
+              <span className="muted small">{t("ssoMigration.ldapOutpostCard.bind", { join: s.groups.join(", ") })}</span>
             )}
           </dd>
-          <dt>Bind DN</dt>
+          <dt>{t("ssoMigration.ldapOutpostCard.bindDn")}</dt>
           <dd className="mono small">{s.bind_dn}</dd>
-          <dt>Base DN</dt>
+          <dt>{t("ssoMigration.ldapOutpostCard.baseDn")}</dt>
           <dd className="mono small">{s.base_dn}</dd>
-          <dt>Adres</dt>
+          <dt>{t("ssoMigration.ldapOutpostCard.address")}</dt>
           <dd>
             <AddressForm
               key={s.ldap_url ?? ""}
@@ -600,10 +601,10 @@ export function LdapOutpostCard({
               onDone={refresh}
             />
           </dd>
-          <dt>Laatste test</dt>
+          <dt>{t("ssoMigration.ldapOutpostCard.lastTest")}</dt>
           <dd>
             {s.last_test_at == null ? (
-              <Badge tone="warn">nog niet getest</Badge>
+              <Badge tone="warn">{t("ssoMigration.ldapOutpostCard.notTestedYet")}</Badge>
             ) : (
               <>
                 <Badge tone={s.last_test_ok ? "good" : "bad"}>
@@ -615,25 +616,24 @@ export function LdapOutpostCard({
               </>
             )}
           </dd>
-          <dt>Bewaking</dt>
+          <dt>{t("ssoMigration.ldapOutpostCard.monitoring")}</dt>
           <dd>
             {s.last_check_at == null ? (
               <span className="small muted">
                 {s.ldap_url
-                  ? "VaultX bindt elke 10 minuten zelf; nog geen controle gedaan."
-                  : "Start zodra het adres ingevuld is."}
+                  ? t("ssoMigration.ldapOutpostCard.vaultxBindsEvery10")
+                  : t("ssoMigration.ldapOutpostCard.startsOnceTheAddress")}
               </span>
             ) : (
               <>
                 <Badge tone={s.last_check_ok ? "good" : "bad"}>
-                  {s.last_check_ok ? "antwoordt" : "antwoordt niet"}
+                  {s.last_check_ok ? "antwoordt" : t("ssoMigration.ldapOutpostCard.doesntAnswer")}
                 </Badge>{" "}
                 <span className="small muted">
                   {s.failing_since && !s.last_check_ok
-                    ? `sinds ${formatDate(s.failing_since)} · `
+                    ? t("ssoMigration.ldapOutpostCard.since", { date: formatDate(s.failing_since) })
                     : ""}
-                  laatst {formatDate(s.last_check_at)}
-                  {s.last_check_ok ? "" : ` · ${s.last_check_message ?? ""}`}
+                  {t("ssoMigration.ldapOutpostCard.last", { date: formatDate(s.last_check_at), value: s.last_check_ok ? "" : ` · ${s.last_check_message ?? ""}` })}
                 </span>
               </>
             )}
@@ -643,16 +643,16 @@ export function LdapOutpostCard({
         <MfaBox base={base} onDone={refresh} />
         <div className="row wrap">
           <button className="btn" onClick={() => setDialog("deploy")}>
-            Uitrollen en status
+            {t("ssoMigration.ldapOutpostCard.deploymentAndStatus")}
           </button>
           <button className="btn" onClick={() => setDialog("config")}>
-            LDAP-instellingen tonen
+            {t("ssoMigration.ldapOutpostCard.showLdapSettings")}
           </button>
           <button
             className="btn btn-danger"
             onClick={() => setDialog("remove")}
           >
-            Weghalen
+            {t("ssoMigration.ldapOutpostCard.remove")}
           </button>
         </div>
       </div>
@@ -660,7 +660,7 @@ export function LdapOutpostCard({
   }
 
   return (
-    <Card title={`LDAP-outpost van Authentik${orgName ? ` (${orgName})` : ""}`}>
+    <Card title={t("ssoMigration.ldapOutpostCard.authentikLdapOutpost", { value: orgName ? ` (${orgName})` : "" })}>
       {body}
       {dialog === "deploy" && (
         <DeploymentDialog base={base} onClose={() => setDialog(null)} />
@@ -670,28 +670,25 @@ export function LdapOutpostCard({
       )}
       {dialog === "remove" && (
         <Modal
-          title="LDAP-outpost weghalen"
+          title={t("ssoMigration.ldapOutpostCard.removeLdapOutpost")}
           open
           onClose={() => setDialog(null)}
         >
           <div className="form">
             <p>
-              VaultX verwijdert in Authentik de outpost, de LDAP-provider, de
-              applicatie en het bind-account. Apps die op LDAP binden, kunnen
-              dan niet meer aanmelden: zet ze eerst terug op hun break-glass
-              account.
+              {t("ssoMigration.ldapOutpostCard.vaultxDeletesInAuthentik")}
             </p>
             <ErrorBox error={remove.error} />
             <div className="form-actions row">
               <button className="btn" onClick={() => setDialog(null)}>
-                Annuleren
+                {t("common.cancel")}
               </button>
               <button
                 className="btn btn-danger"
                 disabled={remove.isPending}
                 onClick={() => remove.mutate()}
               >
-                {remove.isPending ? "Bezig…" : "Weghalen"}
+                {remove.isPending ? t("common.busy") : t("ssoMigration.ldapOutpostCard.remove")}
               </button>
             </div>
           </div>

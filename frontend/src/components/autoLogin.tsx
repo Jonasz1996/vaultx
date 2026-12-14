@@ -4,13 +4,15 @@ import { api } from "../api/client";
 import type { AppLogin, AppLoginConfig, AppLoginInput, AppLoginPlan, AppLoginState, Application } from "../api/types";
 import { AccessPicker } from "./npmProtection";
 import { Card, Empty, ErrorBox, Loading, Modal } from "./ui";
+import { t, useT } from "../i18n";
 
 function accessText(login: AppLogin): string {
-  if (login.access === "all") return "alle Authentik-gebruikers";
+  if (login.access === "all") return t("ssoMigration.accessText.allAuthentikUsers");
   return login.groups.join(", ") || login.access;
 }
 
 function PlanView({ plan }: { plan: AppLoginPlan }) {
+  const t = useT();
   return (
     <>
       {plan.checks.length > 0 && (
@@ -24,7 +26,7 @@ function PlanView({ plan }: { plan: AppLoginPlan }) {
       )}
       {plan.steps.length > 0 && (
         <div>
-          <strong>Wat VaultX doet</strong>
+          <strong>{t("ssoMigration.planView.whatVaultxDoes")}</strong>
           <ol className="steps">
             {plan.steps.map((s) => (
               <li key={s}>{s}</li>
@@ -49,6 +51,7 @@ function SetupDialog({
   onClose: () => void;
   onDone: (login: AppLogin) => void;
 }) {
+  const t = useT();
   const [appUrl, setAppUrl] = useState(state.suggested_app_url ?? "");
   const [access, setAccess] = useState("organization");
   const [redirects, setRedirects] = useState("");
@@ -76,19 +79,17 @@ function SetupDialog({
   const plan = preview.data;
 
   return (
-    <Modal title="Automatische login inrichten" open onClose={onClose} wide>
+    <Modal title={t("ssoMigration.setupDialog.setUpAutomaticLogin")} open onClose={onClose} wide>
       <div className="form">
         <div className="info-box small">
-          De app meldt zich zelf aan via Authentik (OpenID Connect). Wie al bij Authentik is aangemeld, komt meteen
-          binnen, zonder tweede login en zonder wachtwoord voor de app. VaultX richt Authentik in; issuer, client ID
-          en secret vul je daarna zelf in de app in.
+          {t("ssoMigration.setupDialog.theAppSignsIn")}
         </div>
         <label className="field">
-          <span>URL van de app</span>
+          <span>{t("ssoMigration.setupDialog.urlOfTheApp")}</span>
           <input value={appUrl} onChange={(e) => set(setAppUrl)(e.target.value)} placeholder="https://app.example.be" />
         </label>
         <label className="field">
-          <span>Redirect URI's van de app (één per regel)</span>
+          <span>{t("ssoMigration.setupDialog.redirectUrisOfThe")}</span>
           <textarea
             rows={3}
             value={redirects}
@@ -96,24 +97,23 @@ function SetupDialog({
             placeholder={`${(appUrl.trim() || "https://app.example.be").replace(/\/+$/, "")}/oauth/callback`}
           />
           <small className="muted">
-            Staat in de documentatie van de app, bij OpenID Connect of OAuth. Authentik aanvaardt enkel exact deze
-            URI's.
+            {t("ssoMigration.setupDialog.foundInTheApps")}
           </small>
         </label>
-        <AccessPicker orgId={orgId} value={access} onChange={set(setAccess)} label="Wie mag zich via Authentik aanmelden bij de app?" />
+        <AccessPicker orgId={orgId} value={access} onChange={set(setAccess)} label={t("ssoMigration.setupDialog.whoMaySignIn")} />
         {plan && <PlanView plan={plan} />}
         <ErrorBox error={preview.error ?? apply.error} />
         <div className="form-actions row">
           <button className="btn" onClick={onClose}>
-            Annuleren
+            {t("common.cancel")}
           </button>
           {!plan ? (
             <button className="btn btn-primary" disabled={preview.isPending} onClick={() => preview.mutate()}>
-              {preview.isPending ? "Bezig…" : "Voorbeeld bekijken"}
+              {preview.isPending ? t("common.busy") : t("ssoMigration.setupDialog.viewPreview")}
             </button>
           ) : (
             <button className="btn btn-primary" disabled={!plan.can_apply || apply.isPending} onClick={() => apply.mutate()}>
-              {apply.isPending ? "Bezig, even geduld…" : "Inrichten"}
+              {apply.isPending ? t("ssoMigration.setupDialog.workingOneMoment") : t("ssoMigration.setupDialog.setUp")}
             </button>
           )}
         </div>
@@ -123,6 +123,7 @@ function SetupDialog({
 }
 
 export function ConfigDialog({ base, onClose }: { base: string; onClose: () => void }) {
+  const t = useT();
   const cfg = useQuery({
     queryKey: ["app-login-config", base],
     queryFn: () => api.get<AppLoginConfig>(`${base}/config`),
@@ -131,7 +132,7 @@ export function ConfigDialog({ base, onClose }: { base: string; onClose: () => v
     refetchOnWindowFocus: false,
   });
   return (
-    <Modal title="Instellingen voor de app" open onClose={onClose} wide>
+    <Modal title={t("ssoMigration.configDialog.settingsForTheApp")} open onClose={onClose} wide>
       {cfg.isLoading ? (
         <Loading />
       ) : !cfg.data ? (
@@ -139,17 +140,16 @@ export function ConfigDialog({ base, onClose }: { base: string; onClose: () => v
       ) : (
         <div className="form">
           <div className="warn-box small">
-            Bevat het client secret. Het opvragen staat in de auditlog; zet het secret niet in Git.
+            {t("ssoMigration.configDialog.containsTheClientSecret")}
           </div>
           <p className="small">
-            Vul dit in bij de OpenID Connect- of OAuth-instellingen van de app. Meestal volstaan de discovery-URL (of
-            issuer), client ID en secret. Meld je daarna aan in de app om te testen.
+            {t("ssoMigration.configDialog.fillThisInUnder")}
           </p>
           <div>
             <div className="row">
-              <strong>Config</strong>
+              <strong>{t("ssoMigration.configDialog.config")}</strong>
               <button className="btn btn-ghost small" onClick={() => void navigator.clipboard?.writeText(cfg.data.text)}>
-                Kopiëren
+                {t("common.copy")}
               </button>
             </div>
             <pre className="snippet">{cfg.data.text}</pre>
@@ -171,25 +171,24 @@ function RemoveDialog({
   onClose: () => void;
   onDone: (rest: AppLogin | null) => void;
 }) {
+  const t = useT();
   const remove = useMutation({
     mutationFn: () => api.post<AppLogin | null>(`${base}/remove`),
     onSuccess: onDone,
   });
   return (
-    <Modal title="Automatische login weghalen" open onClose={onClose}>
+    <Modal title={t("ssoMigration.removeDialog.removeAutomaticLogin")} open onClose={onClose}>
       <div className="form">
         <p>
-          VaultX verwijdert in Authentik de applicatie <code>{login.application_slug}</code> en provider '
-          {login.provider_name}'. Zet de login daarna ook in de app zelf uit: de app kan dan niet meer via Authentik
-          aanmelden.
+          {t("ssoMigration.removeDialog.vaultxDeletesInAuthentik")}{" "}<code>{login.application_slug}</code>{" "}{t("ssoMigration.removeDialog.andProviderThenAlso", { provider_name: login.provider_name })}
         </p>
         <ErrorBox error={remove.error} />
         <div className="form-actions row">
           <button className="btn" onClick={onClose}>
-            Annuleren
+            {t("common.cancel")}
           </button>
           <button className="btn btn-danger" disabled={remove.isPending} onClick={() => remove.mutate()}>
-            {remove.isPending ? "Bezig…" : "Weghalen"}
+            {remove.isPending ? t("common.busy") : t("ssoMigration.removeDialog.remove")}
           </button>
         </div>
       </div>
@@ -198,6 +197,7 @@ function RemoveDialog({
 }
 
 export function AutoLoginCard({ orgId, app, manage }: { orgId: string; app: Application; manage: boolean }) {
+  const t = useT();
   const base = `/api/v1/organizations/${orgId}/applications/${app.id}/login`;
   const qc = useQueryClient();
   const state = useQuery({ queryKey: ["app-login", app.id], queryFn: () => api.get<AppLoginState>(base) });
@@ -215,18 +215,17 @@ export function AutoLoginCard({ orgId, app, manage }: { orgId: string; app: Appl
   else if (!state.data.login) {
     body = !state.data.configured ? (
       <Empty>
-        De Authentik-API is niet ingesteld. Zet de URL en het token bij <a href="/instellingen/integraties">Integraties &gt; Authentik-API</a>.
+        {t("ssoMigration.autoLoginCard.theAuthentikApiIs")}{" "}<a href="/instellingen/integraties">{t("ssoMigration.autoLoginCard.integrationsAuthentikApi")}</a>.
       </Empty>
     ) : (
       <div className="form">
         <p className="muted">
-          Nog niet ingericht. Laat {app.name} zelf via Authentik aanmelden: wie al bij Authentik is aangemeld, komt
-          meteen binnen. De app moet OpenID Connect kennen.
+          {t("ssoMigration.autoLoginCard.notSetUpYet", { name: app.name })}
         </p>
         {manage && (
           <div className="row">
             <button className="btn btn-primary" onClick={() => setDialog("setup")}>
-              Automatische login inrichten
+              {t("ssoMigration.autoLoginCard.setUpAutomaticLogin")}
             </button>
           </div>
         )}
@@ -238,36 +237,36 @@ export function AutoLoginCard({ orgId, app, manage }: { orgId: string; app: Appl
       <div className="form">
         {l.cleanup_error && (
           <div className="error-box">
-            Opruimen in Authentik mislukte: {l.cleanup_error}. Probeer opnieuw of verwijder het met de hand.
+            {t("ssoMigration.autoLoginCard.cleaningUpInAuthentik", { cleanup_error: l.cleanup_error })}
           </div>
         )}
         <dl className="kv">
-          <dt>App</dt>
+          <dt>{t("ssoMigration.autoLoginCard.app")}</dt>
           <dd className="mono small">{l.app_url}</dd>
-          <dt>Redirect URI</dt>
+          <dt>{t("ssoMigration.autoLoginCard.redirectUri")}</dt>
           <dd className="mono small">{l.redirect_uris.join(", ")}</dd>
-          <dt>Authentik</dt>
+          <dt>{t("ssoMigration.autoLoginCard.authentik")}</dt>
           <dd>
             <span>
-              provider '{l.provider_name}', applicatie <code>{l.application_slug}</code>
+              {t("ssoMigration.autoLoginCard.providerApplication", { provider_name: l.provider_name })}{" "}<code>{l.application_slug}</code>
             </span>
-            <span className="muted small mono">client {l.client_id}</span>
+            <span className="muted small mono">{t("ssoMigration.autoLoginCard.client", { client_id: l.client_id })}</span>
           </dd>
-          <dt>Aanmelden mag</dt>
+          <dt>{t("ssoMigration.autoLoginCard.allowedToSignIn")}</dt>
           <dd>{accessText(l)}</dd>
         </dl>
         <p className="muted small">
           {manage
-            ? "De app zelf stelt VaultX niet in: vul de instellingen in de app in (Instellingen tonen) en meld je daarna aan om te testen."
-            : "Een beheerder vult de instellingen in de app in. Daarna meld je je aan via Authentik."}
+            ? t("ssoMigration.autoLoginCard.theAppItselfDoesnt")
+            : t("ssoMigration.autoLoginCard.anAdministratorFillsIn")}
         </p>
         {manage && (
           <div className="row wrap">
             <button className="btn" onClick={() => setDialog("config")}>
-              Instellingen tonen
+              {t("ssoMigration.autoLoginCard.showSettings")}
             </button>
             <button className="btn btn-danger" onClick={() => setDialog("remove")}>
-              Weghalen
+              {t("ssoMigration.autoLoginCard.remove")}
             </button>
           </div>
         )}
@@ -276,7 +275,7 @@ export function AutoLoginCard({ orgId, app, manage }: { orgId: string; app: Appl
   }
 
   return (
-    <Card title="Automatische login">
+    <Card title={t("ssoMigration.autoLoginCard.automaticLogin")}>
       {body}
       {dialog === "setup" && state.data && (
         <SetupDialog

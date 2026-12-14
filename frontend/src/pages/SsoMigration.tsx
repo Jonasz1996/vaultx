@@ -38,24 +38,22 @@ import { GENERATOR_DEFAULTS, generatePassword } from "../vault/generate";
 import { emptyItem, encryptCipher, type RawCipher } from "../vault/items";
 import { useWebVault } from "../vault/webSession";
 import { QuickNpmSetup } from "../components/quickNpm";
-import { SsoInventory } from "../components/ssoInventory";
+import { SsoInventory, currentLabel } from "../components/ssoInventory";
 import { LdapLoginCard } from "../components/ldapLogin";
+import { labels, useT } from "../i18n";
 
-const METHOD_LABEL: Record<SsoMethod, string> = {
-  oidc: "OIDC",
-  ldap: "LDAP",
-  forward_auth: "forward-auth",
-  keep_local: "lokaal laten",
-};
+const METHOD_LABEL = labels("ssoMigration.methods", ["oidc", "ldap", "forward_auth", "keep_local"]) as Record<
+  SsoMethod,
+  string
+>;
 
-const STATUS_INFO: Record<
-  SsoStatus,
-  { label: string; tone: "neutral" | "good" | "info" }
-> = {
-  local: { label: "lokaal", tone: "neutral" },
-  sso_active: { label: "SSO actief", tone: "info" },
-  local_disabled: { label: "lokaal uitgezet", tone: "good" },
-};
+const STATUS_TONE = { local: "neutral", sso_active: "info", local_disabled: "good" } as const;
+const STATUS_LABEL = labels("ssoMigration.statuses", Object.keys(STATUS_TONE));
+const STATUS_INFO = {
+  local: { get label() { return STATUS_LABEL.local; }, tone: STATUS_TONE.local },
+  sso_active: { get label() { return STATUS_LABEL.sso_active; }, tone: STATUS_TONE.sso_active },
+  local_disabled: { get label() { return STATUS_LABEL.local_disabled; }, tone: STATUS_TONE.local_disabled },
+} as Record<string, { readonly label: string; tone: "neutral" | "good" | "info" }>;
 
 const KEY = ["sso-migration"];
 
@@ -65,13 +63,14 @@ function StatusBadge({ status }: { status: SsoStatus }) {
 }
 
 function BreakglassBadge({ row }: { row: SsoMigration }) {
+  const t = useT();
   const b = row.breakglass;
-  if (!b.cipher_id) return <Badge tone="warn">ontbreekt</Badge>;
-  if (!b.present) return <Badge tone="bad">kluisitem weg</Badge>;
-  if (!b.tested_at) return <Badge tone="warn">niet getest</Badge>;
+  if (!b.cipher_id) return <Badge tone="warn">{t("ssoMigration.breakglassBadge.missing")}</Badge>;
+  if (!b.present) return <Badge tone="bad">{t("ssoMigration.breakglassBadge.vaultItemGone")}</Badge>;
+  if (!b.tested_at) return <Badge tone="warn">{t("ssoMigration.breakglassBadge.notTested")}</Badge>;
   return (
-    <Badge tone="good" title={`Getest op ${formatDate(b.tested_at)}`}>
-      getest
+    <Badge tone="good" title={t("ssoMigration.breakglassBadge.testedOn", { date: formatDate(b.tested_at) })}>
+      {t("ssoMigration.breakglassBadge.tested")}
     </Badge>
   );
 }
@@ -106,6 +105,7 @@ function BreakglassStep({
   row: SsoMigration;
   onChange: (r: SsoMigration) => void;
 }) {
+  const t = useT();
   const { key, request } = useWebVault();
   const qc = useQueryClient();
   const b = row.breakglass;
@@ -115,16 +115,16 @@ function BreakglassStep({
 
   const create = useMutation({
     mutationFn: async () => {
-      if (!key) throw new Error("Ontgrendel eerst je kluis.");
+      if (!key) throw new Error(t("ssoMigration.breakglassStep.unlockYourVaultFirst"));
       const pw = generatePassword({ ...GENERATOR_DEFAULTS, length: 28 });
       const item = emptyItem(1);
-      item.name = `Break-glass: ${row.name}`;
+      item.name = t("ssoMigration.breakglassStep.breakGlass", { name: row.name });
       item.login.username = username.trim();
       item.login.password = pw;
       item.login.uris = row.url ? [{ uri: row.url, match: null }] : [];
       item.notes =
-        `Lokaal noodaccount voor ${row.name}, aangemaakt door de SSO-migratie van VaultX op ` +
-        `${new Date().toLocaleString("nl-BE")}. Enkel gebruiken als aanmelden via Authentik niet werkt.`;
+        t("ssoMigration.breakglassStep.localEmergencyAccountFor", { name: row.name }) +
+        t("ssoMigration.breakglassStep.onlyUseItWhen", { toLocaleString: new Date().toLocaleString("nl-BE") });
       // Niet automatisch invullen: normaal meld je je via Authentik aan (VaultX Invuller).
       item.fields = [
         { name: "vx:invullen", value: "nee", type: 0, linkedId: null },
@@ -158,21 +158,21 @@ function BreakglassStep({
   const ok = b.cipher_id && b.present;
   return (
     <section className="form">
-      <h3>1. Break-glass account</h3>
+      <h3>{t("ssoMigration.breakglassStep.1BreakGlassAccount")}</h3>
       {ok && !replacing ? (
         <dl className="kv">
-          <dt>Account</dt>
+          <dt>{t("ssoMigration.breakglassStep.account")}</dt>
           <dd className="mono">{b.username}</dd>
-          <dt>Wachtwoord</dt>
+          <dt>{t("ssoMigration.breakglassStep.password")}</dt>
           <dd>
-            In je kluis: <Link to="/vault">Break-glass: {row.name}</Link>
+            {t("ssoMigration.breakglassStep.inYourVault")}{" "}<Link to="/vault">{t("ssoMigration.breakglassStep.breakGlass", { name: row.name })}</Link>
           </dd>
-          <dt>Getest</dt>
+          <dt>{t("ssoMigration.breakglassStep.tested")}</dt>
           <dd>
             {b.tested_at ? (
               formatDate(b.tested_at)
             ) : (
-              <Badge tone="warn">nog niet</Badge>
+              <Badge tone="warn">{t("ssoMigration.breakglassStep.notYet")}</Badge>
             )}
           </dd>
         </dl>
@@ -180,17 +180,14 @@ function BreakglassStep({
         <>
           {b.cipher_id && !b.present && (
             <div className="error-box">
-              Het kluisitem van het vorige break-glass account staat niet meer
-              in de kluis.
+              {t("ssoMigration.breakglassStep.theVaultItemOf")}
             </div>
           )}
           <p className="small muted">
-            Een lokaal account in {row.name} zelf, voor als Authentik niet
-            werkt. VaultX maakt een sterk wachtwoord en bewaart het versleuteld
-            in je kluis; de server ziet het nooit.
+            {t("ssoMigration.breakglassStep.aLocalAccountIn", { name: row.name })}
           </p>
           <label className="field">
-            <span>Gebruikersnaam in de app</span>
+            <span>{t("ssoMigration.breakglassStep.usernameInTheApp")}</span>
             <input
               value={username}
               onChange={(e) => setUsername(e.target.value)}
@@ -198,9 +195,8 @@ function BreakglassStep({
           </label>
           {!key ? (
             <div className="warn-box small">
-              Je kluis is vergrendeld in dit tabblad.{" "}
-              <Link to="/vault">Ontgrendel ze op Mijn kluis</Link> en kom daarna
-              terug.
+              {t("ssoMigration.breakglassStep.yourVaultIsLocked")}{" "}
+              <Link to="/vault">{t("ssoMigration.breakglassStep.unlockItOnMy")}</Link>{" "}{t("ssoMigration.breakglassStep.andComeBackAfterwards")}
             </div>
           ) : (
             <div className="row">
@@ -210,12 +206,12 @@ function BreakglassStep({
                 onClick={() => create.mutate()}
               >
                 {create.isPending
-                  ? "Bezig…"
-                  : "Wachtwoord maken en in de kluis bewaren"}
+                  ? t("common.busy")
+                  : t("ssoMigration.breakglassStep.createAPasswordAnd")}
               </button>
               {replacing && (
                 <button className="btn" onClick={() => setReplacing(false)}>
-                  Annuleren
+                  {t("common.cancel")}
                 </button>
               )}
             </div>
@@ -226,8 +222,7 @@ function BreakglassStep({
       {password && (
         <div className="info-box">
           <p className="small">
-            Zet dit wachtwoord nu in {row.name} voor <code>{username}</code>. Je
-            vindt het later terug in je kluis.
+            {t("ssoMigration.breakglassStep.setThisPasswordIn", { name: row.name })}{" "}<code>{username}</code>{t("ssoMigration.breakglassStep.youllFindItIn")}
           </p>
           <div className="row">
             <code className="mono breakglass-password">{password}</code>
@@ -235,7 +230,7 @@ function BreakglassStep({
               className="btn btn-ghost small"
               onClick={() => void navigator.clipboard?.writeText(password)}
             >
-              Kopiëren
+              {t("common.copy")}
             </button>
           </div>
         </div>
@@ -249,11 +244,11 @@ function BreakglassStep({
               disabled={tested.isPending}
               onClick={() => tested.mutate()}
             >
-              Ik ben met dit account binnen in {row.name}
+              {t("ssoMigration.breakglassStep.imSignedInTo", { name: row.name })}
             </button>
           )}
           <button className="btn btn-ghost" onClick={() => setReplacing(true)}>
-            Nieuw break-glass account
+            {t("ssoMigration.breakglassStep.newBreakGlassAccount")}
           </button>
         </div>
       )}
@@ -270,6 +265,7 @@ function TargetStep({
   row: SsoMigration;
   onChange: (r: SsoMigration) => void;
 }) {
+  const t = useT();
   const save = useMutation({
     mutationFn: (target: SsoMethod | null) =>
       api.put<SsoMigration>(base(row), {
@@ -281,7 +277,7 @@ function TargetStep({
   return (
     <section className="form">
       <label className="field">
-        <span>Doelmethode</span>
+        <span>{t("ssoMigration.targetStep.targetMethod")}</span>
         <select
           value={row.target_overridden ? row.target_method : ""}
           disabled={save.isPending}
@@ -290,7 +286,7 @@ function TargetStep({
           }
         >
           <option value="">
-            Aanbevolen: {METHOD_LABEL[row.recommended_method]}
+            {t("ssoMigration.targetStep.recommended", { value: METHOD_LABEL[row.recommended_method] })}
           </option>
           {(Object.keys(METHOD_LABEL) as SsoMethod[]).map((m) => (
             <option key={m} value={m}>
@@ -314,6 +310,7 @@ function MigrateStep({
   row: SsoMigration;
   onChange: (r: SsoMigration) => void;
 }) {
+  const t = useT();
   const [redirects, setRedirects] = useState(
     row.suggested_redirect_uris.join("\n"),
   );
@@ -349,37 +346,35 @@ function MigrateStep({
 
   return (
     <section className="form">
-      <h3>2. Omzetten</h3>
+      <h3>{t("ssoMigration.migrateStep.2Convert")}</h3>
       {row.upgrade_pending && row.status === "local" && (
         <p className="small info-box">
-          Authentik staat al voor de proxy host (forward-auth). Dat beschermt enkel de toegang; de app
-          zelf meldt nog lokaal aan. Zet ze om naar {METHOD_LABEL[method]} zodat ze zelf via Authentik
-          aanmeldt.
+          {t("ssoMigration.migrateStep.authentikIsAlreadyIn", { value: METHOD_LABEL[method] })}
         </p>
       )}
       {row.status !== "local" ? (
         <p className="small">
-          Omgezet
+          {t("ssoMigration.migrateStep.converted")}
           {row.applied_method
-            ? ` naar ${METHOD_LABEL[row.applied_method as SsoMethod] ?? row.applied_method}`
+            ? t("ssoMigration.migrateStep.to", { value: METHOD_LABEL[row.applied_method as SsoMethod] ?? row.applied_method })
             : ""}
-          {row.applied_at ? ` op ${formatDate(row.applied_at)}` : ""}.{" "}
+          {row.applied_at ? t("ssoMigration.migrateStep.on", { date: formatDate(row.applied_at) }) : ""}.{" "}
           {row.auto_login && (
             <button
               className="btn btn-ghost small"
               onClick={() => setShowConfig(true)}
             >
-              Instellingen tonen
+              {t("ssoMigration.migrateStep.showSettings")}
             </button>
           )}
         </p>
       ) : method === "keep_local" ? (
-        <p className="small muted">Deze app blijft bewust lokaal.</p>
+        <p className="small muted">{t("ssoMigration.migrateStep.thisAppDeliberatelyStays")}</p>
       ) : (
         <>
           {method === "oidc" && (
             <label className="field">
-              <span>Redirect URI's van de app (één per regel)</span>
+              <span>{t("ssoMigration.migrateStep.redirectUrisOfThe")}</span>
               <textarea
                 rows={2}
                 value={redirects}
@@ -389,24 +384,19 @@ function MigrateStep({
                 }}
               />
               <small className="muted">
-                Authentik aanvaardt enkel exact deze URI's.
+                {t("ssoMigration.migrateStep.authentikOnlyAcceptsExactly")}
               </small>
             </label>
           )}
           {method === "forward_auth" && (
             <p className="small">
-              VaultX zet Authentik voor{" "}
-              {row.hosts[0] ? <code>{row.hosts[0]}</code> : "de proxy host"} in
-              NPM, met controle en automatisch terugzetten als de host daarna
-              niet werkt.
+              {t("ssoMigration.migrateStep.vaultxPutsAuthentikIn")}{" "}
+              {row.hosts[0] ? <code>{row.hosts[0]}</code> : t("ssoMigration.migrateStep.theProxyHost")}{" "}{t("ssoMigration.migrateStep.inNpmWithA")}
             </p>
           )}
           {method === "ldap" && (
             <p className="small">
-              LDAP loopt via de LDAP-outpost van deze organisatie (bovenaan de
-              pagina). VaultX controleert dat die opgezet en getest is; daarna
-              stel je de app in met de stappen hieronder en markeert VaultX ze
-              als omgezet.
+              {t("ssoMigration.migrateStep.ldapGoesThroughThe")}
             </p>
           )}
           {method !== "ldap" && (
@@ -417,7 +407,7 @@ function MigrateStep({
                 setAccess(v);
                 reset();
               }}
-              label="Wie mag zich via Authentik aanmelden?"
+              label={t("ssoMigration.migrateStep.whoMaySignIn")}
             />
           )}
           {plan && (
@@ -425,7 +415,7 @@ function MigrateStep({
               <Checks checks={plan.checks} />
               {plan.steps.length > 0 && (
                 <div>
-                  <strong>Dry-run: wat VaultX doet</strong>
+                  <strong>{t("ssoMigration.migrateStep.dryRunWhatVaultx")}</strong>
                   <ol className="steps">
                     {plan.steps.map((s) => (
                       <li key={s}>{s}</li>
@@ -444,19 +434,19 @@ function MigrateStep({
                 disabled={preview.isPending}
                 onClick={() => preview.mutate()}
               >
-                {preview.isPending ? "Bezig…" : "Dry-run"}
+                {preview.isPending ? t("common.busy") : t("ssoMigration.migrateStep.dryRun")}
               </button>
             ) : (
               <>
                 <button className="btn" onClick={reset}>
-                  Opnieuw
+                  {t("ssoMigration.migrateStep.again")}
                 </button>
                 <button
                   className="btn btn-primary"
                   disabled={!plan.can_apply || apply.isPending}
                   onClick={() => apply.mutate()}
                 >
-                  {apply.isPending ? "Bezig, even geduld…" : "Omzetten"}
+                  {apply.isPending ? t("ssoMigration.migrateStep.workingOneMoment") : t("ssoMigration.migrateStep.convert")}
                 </button>
               </>
             )}
@@ -482,6 +472,7 @@ function StatusStep({
   row: SsoMigration;
   onChange: (r: SsoMigration) => void;
 }) {
+  const t = useT();
   const set = useMutation({
     mutationFn: (status: SsoStatus) =>
       api.post<SsoMigration>(`${base(row)}/status`, { status }),
@@ -501,7 +492,7 @@ function StatusStep({
   });
   return (
     <section className="form">
-      <h3>3. Lokaal uitzetten</h3>
+      <h3>{t("ssoMigration.statusStep.3SwitchOffLocal")}</h3>
       <p className="small">{row.disable_local}</p>
       <div className="row wrap">
         {row.status === "sso_active" && (
@@ -510,7 +501,7 @@ function StatusStep({
             disabled={set.isPending}
             onClick={() => set.mutate("local_disabled")}
           >
-            Lokaal uitgezet markeren
+            {t("ssoMigration.statusStep.markLocalLoginAs")}
           </button>
         )}
         {row.status === "local_disabled" && (
@@ -519,7 +510,7 @@ function StatusStep({
             disabled={set.isPending}
             onClick={() => set.mutate("sso_active")}
           >
-            Lokale login staat weer aan
+            {t("ssoMigration.statusStep.localLoginIsOn")}
           </button>
         )}
         {row.status === "local" && row.current_method !== "local" && !row.upgrade_pending && (
@@ -528,7 +519,7 @@ function StatusStep({
             disabled={set.isPending}
             onClick={() => set.mutate("sso_active")}
           >
-            SSO werkt al (buiten VaultX ingericht)
+            {t("ssoMigration.statusStep.ssoAlreadyWorksSet")}
           </button>
         )}
         {row.status !== "local" && !rollbackPlan && (
@@ -537,21 +528,19 @@ function StatusStep({
             disabled={preview.isPending}
             onClick={() => preview.mutate()}
           >
-            {preview.isPending ? "Bezig…" : "SSO terugdraaien…"}
+            {preview.isPending ? t("common.busy") : t("ssoMigration.statusStep.rollBackSso")}
           </button>
         )}
       </div>
       {row.status !== "local" && !rollbackPlan && (
         <small className="muted">
-          Terugdraaien toont eerst wat VaultX weghaalt (de provider in Authentik
-          of de forward-auth in NPM) en zet daarna de status op lokaal. Het
-          break-glass account blijft.
+          {t("ssoMigration.statusStep.rollingBackFirstShows")}
         </small>
       )}
       {rollbackPlan && (
         <div className="card">
           <strong>
-            Terugdraaien naar lokaal ({METHOD_LABEL[rollbackPlan.method]})
+            {t("ssoMigration.statusStep.rollBackToLocal", { value: METHOD_LABEL[rollbackPlan.method] })}
           </strong>
           <Checks checks={rollbackPlan.checks} />
           <ol className="small">
@@ -566,14 +555,14 @@ function StatusStep({
           ))}
           <div className="row wrap">
             <button className="btn" onClick={() => setRollbackPlan(null)}>
-              Annuleren
+              {t("common.cancel")}
             </button>
             <button
               className="btn btn-danger"
               disabled={!rollbackPlan.can_apply || rollback.isPending}
               onClick={() => rollback.mutate()}
             >
-              {rollback.isPending ? "Bezig, even geduld…" : "Terugdraaien"}
+              {rollback.isPending ? t("ssoMigration.statusStep.workingOneMoment") : t("ssoMigration.statusStep.rollBack")}
             </button>
           </div>
         </div>
@@ -591,6 +580,7 @@ function DetailDialog({
   initial: SsoMigration;
   onClose: () => void;
 }) {
+  const t = useT();
   const qc = useQueryClient();
   const [row, setRow] = useState(initial);
   const onChange = (r: SsoMigration) => {
@@ -598,21 +588,21 @@ function DetailDialog({
     void qc.invalidateQueries({ queryKey: KEY });
   };
   return (
-    <Modal title={`SSO-migratie: ${row.name}`} open onClose={onClose} wide>
+    <Modal title={t("ssoMigration.detailDialog.ssoMigration", { name: row.name })} open onClose={onClose} wide>
       <div className="form">
         <dl className="kv">
-          <dt>Nu</dt>
+          <dt>{t("ssoMigration.detailDialog.now")}</dt>
           <dd>
-            <Badge>{row.current_label}</Badge>{" "}
+            <Badge>{currentLabel(row)}</Badge>{" "}
             <span className="small muted">{row.current_detail}</span>
           </dd>
-          <dt>Status</dt>
+          <dt>{t("ssoMigration.detailDialog.status")}</dt>
           <dd>
             <StatusBadge status={row.status} />
           </dd>
           {row.url && (
             <>
-              <dt>URL</dt>
+              <dt>{t("ssoMigration.detailDialog.url")}</dt>
               <dd className="mono small">{row.url}</dd>
             </>
           )}
@@ -624,11 +614,7 @@ function DetailDialog({
         ))}
         {(row.double_login?.length ?? 0) > 0 && (
           <div className="warn-box small">
-            <strong>Dubbele login.</strong> {row.name} meldt zelf aan via Authentik, maar op{" "}
-            {row.double_login!.join(", ")} staat ook nog forward-auth in NPM. Je meldt dan twee keer aan. Haal
-            de forward-auth weg: bij een host die VaultX beschermde met <em>Bescherming weghalen</em> op de
-            NPM-pagina, anders in <em>NPM beheren</em> &gt; de host &gt; <em>Advanced</em> (VaultX vraagt een
-            bevestiging en toont eerst een voorbeeld). De login van de app zelf blijft via Authentik lopen.
+            <strong>{t("ssoMigration.detailDialog.doubleLogin")}</strong>{" "}{t("ssoMigration.detailDialog.signsInThroughAuthentik", { name: row.name, join: row.double_login!.join(", ") })}{" "}<em>{t("ssoMigration.detailDialog.removeProtection")}</em>{" "}{t("ssoMigration.detailDialog.onTheNpmPage")}{" "}<em>{t("ssoMigration.detailDialog.manageNpm")}</em>{" "}{t("ssoMigration.detailDialog.theHost")}{" "}<em>Advanced</em>{" "}{t("ssoMigration.detailDialog.vaultxAsksForConfirmation")}
           </div>
         )}
         {row.status === "local" && <Checks checks={row.blockers} />}
@@ -641,7 +627,7 @@ function DetailDialog({
         />
         {row.app_steps.length > 0 && (
           <section>
-            <strong>In {row.name} zelf</strong>
+            <strong>{t("ssoMigration.detailDialog.inItself", { name: row.name })}</strong>
             <ol className="steps small">
               {row.app_steps.map((s) => (
                 <li key={s}>{s}</li>
@@ -656,6 +642,7 @@ function DetailDialog({
 }
 
 export function SsoMigrationPage() {
+  const t = useT();
   const { data: me } = useMe();
   const [params, setParams] = useSearchParams();
   const orgFilter = params.get("organization_id") ?? "";
@@ -688,14 +675,14 @@ export function SsoMigrationPage() {
   return (
     <>
       <PageHeader
-        title="SSO-migratie"
-        subtitle="Per app van lokale accounts naar Authentik, met een break-glass account in je kluis. OPNsense gaat als laatste."
+        title={t("ssoMigration.ssoMigrationPage.ssoMigration")}
+        subtitle={t("ssoMigration.ssoMigrationPage.perAppFromLocal")}
       />
       {data.data && (
         <div className="stats">
           <div className="stat">
             <div className="stat-value">{items.length}</div>
-            <div className="stat-label">Apps</div>
+            <div className="stat-label">{t("ssoMigration.ssoMigrationPage.apps")}</div>
           </div>
           {(Object.keys(STATUS_INFO) as SsoStatus[]).map((s) => (
             <div key={s} className="stat">
@@ -707,8 +694,7 @@ export function SsoMigrationPage() {
       )}
       {data.data && !data.data.authentik_configured && (
         <div className="warn-box">
-          De Authentik-API is niet ingesteld. Zet de URL en het token bij <a href="/instellingen/integraties">Integraties &gt; Authentik-API</a>. Je kunt break-glass accounts al
-          klaarzetten; omzetten kan pas met het token.
+          {t("ssoMigration.ssoMigrationPage.theAuthentikApiIs")}{" "}<a href="/instellingen/integraties">{t("ssoMigration.ssoMigrationPage.integrationsAuthentikApi")}</a>{t("ssoMigration.ssoMigrationPage.youCanAlreadyPrepare")}
         </div>
       )}
       <SsoInventory items={items} />
@@ -733,7 +719,7 @@ export function SsoMigrationPage() {
                 setParams(next, { replace: true });
               }}
             >
-              <option value="">Alle organisaties</option>
+              <option value="">{t("ssoMigration.ssoMigrationPage.allOrganizations")}</option>
               {orgs.data?.items.map((o) => (
                 <option key={o.id} value={o.id}>
                   {o.name}
@@ -750,8 +736,8 @@ export function SsoMigrationPage() {
           <>
           <Empty>
             {me?.is_admin
-              ? "Nog geen apps in de catalogus. Koppel NPM hieronder of voeg een app toe in de catalogus."
-              : "Geen apps in organisaties die je beheert."}
+              ? t("ssoMigration.ssoMigrationPage.noAppsInThe")
+              : t("ssoMigration.ssoMigrationPage.noAppsInOrganizations")}
           </Empty>
           <QuickNpmSetup />
           </>
@@ -760,13 +746,13 @@ export function SsoMigrationPage() {
             <table>
               <thead>
                 <tr>
-                  <th>App</th>
-                  <th>Nu</th>
-                  <th>Doel</th>
-                  <th>Break-glass</th>
-                  <th>Status</th>
+                  <th>{t("ssoMigration.ssoMigrationPage.app")}</th>
+                  <th>{t("ssoMigration.ssoMigrationPage.now")}</th>
+                  <th>{t("ssoMigration.ssoMigrationPage.target")}</th>
+                  <th>{t("ssoMigration.ssoMigrationPage.breakGlass")}</th>
+                  <th>{t("ssoMigration.ssoMigrationPage.status")}</th>
                   <th>
-                    <span className="sr-only">Acties</span>
+                    <span className="sr-only">{t("ssoMigration.ssoMigrationPage.actions")}</span>
                   </th>
                 </tr>
               </thead>
@@ -780,45 +766,45 @@ export function SsoMigrationPage() {
                         <strong>{r.name}</strong>
                       </Link>
                       {r.last && (
-                        <Badge tone="warn" title="Altijd als laatste omzetten">
-                          laatste
+                        <Badge tone="warn" title={t("ssoMigration.ssoMigrationPage.alwaysConvertLast")}>
+                          {t("ssoMigration.ssoMigrationPage.last")}
                         </Badge>
                       )}
                       {(r.double_login?.length ?? 0) > 0 && (
-                        <Badge tone="warn" title={`Ook forward-auth op ${r.double_login!.join(", ")}: twee keer aanmelden`}>
-                          dubbele login
+                        <Badge tone="warn" title={t("ssoMigration.ssoMigrationPage.alsoForwardAuthOn", { join: r.double_login!.join(", ") })}>
+                          {t("ssoMigration.ssoMigrationPage.doubleLogin")}
                         </Badge>
                       )}
                       {r.stale && (
                         <Badge
-                          title={`Staat niet meer in NPM${r.stale_since ? ` sinds ${formatDate(r.stale_since)}` : ""}. Verwijder de app uit de catalogus als ze echt weg is.`}
+                          title={`Staat niet meer in NPM${r.stale_since ? t("ssoMigration.ssoMigrationPage.since", { date: formatDate(r.stale_since) }) : ""}. Verwijder de app uit de catalogus als ze echt weg is.`}
                         >
-                          verouderd
+                          {t("ssoMigration.ssoMigrationPage.stale")}
                         </Badge>
                       )}
                       {r.cluster.length > 0 && (
                         <Badge
                           tone="info"
-                          title="Nodes van hetzelfde Proxmox-cluster: één realm en één break-glass account voor allemaal"
+                          title={t("ssoMigration.ssoMigrationPage.nodesOfTheSame")}
                         >
-                          cluster · {r.cluster.length + 1} nodes
+                          {t("ssoMigration.ssoMigrationPage.clusterNodes", { length: r.cluster.length + 1 })}
                         </Badge>
                       )}
                       {r.url && <div className="muted small mono">{r.url}</div>}
                       {r.cluster.length > 0 && (
                         <div className="muted small">
-                          Ook: {r.cluster.map((n) => n.name).join(", ")}
+                          {t("ssoMigration.ssoMigrationPage.also", { join: r.cluster.map((n) => n.name).join(", ") })}
                         </div>
                       )}
                     </td>
                     <td title={r.current_detail}>
-                      <Badge>{r.current_label}</Badge>
+                      <Badge>{currentLabel(r)}</Badge>
                     </td>
                     <td title={r.recommended_reason}>
                       {METHOD_LABEL[r.target_method]}
                       {r.target_overridden && (
                         <div className="muted small">
-                          aanbevolen: {METHOD_LABEL[r.recommended_method]}
+                          {t("ssoMigration.ssoMigrationPage.recommended", { value: METHOD_LABEL[r.recommended_method] })}
                         </div>
                       )}
                     </td>
@@ -832,8 +818,8 @@ export function SsoMigrationPage() {
                     <td>
                       <StatusBadge status={r.status} />
                       {r.can_migrate && (
-                        <Badge tone="info" title="Klaar om om te zetten">
-                          klaar
+                        <Badge tone="info" title={t("ssoMigration.ssoMigrationPage.readyToConvert")}>
+                          {t("ssoMigration.ssoMigrationPage.ready")}
                         </Badge>
                       )}
                     </td>
@@ -842,7 +828,7 @@ export function SsoMigrationPage() {
                         className="btn btn-ghost"
                         onClick={() => setOpen(r)}
                       >
-                        Openen
+                        {t("ssoMigration.ssoMigrationPage.open")}
                       </button>
                     </td>
                   </tr>
@@ -853,8 +839,7 @@ export function SsoMigrationPage() {
         )}
         {staleCount > 0 && (
           <label className="row small muted">
-            <input type="checkbox" checked={showStale} onChange={(e) => setShowStale(e.target.checked)} />{" "}
-            Verouderde apps tonen ({staleCount}): ze staan niet meer in NPM en tellen niet mee.
+            <input type="checkbox" checked={showStale} onChange={(e) => setShowStale(e.target.checked)} />{" "}{t("ssoMigration.ssoMigrationPage.showStaleAppsThey", { staleCount })}
           </label>
         )}
       </Card>

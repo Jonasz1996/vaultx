@@ -995,3 +995,25 @@ def test_pins_cli_writes_and_checks(tmp_path, monkeypatch, capsys):
     finally:
         monkeypatch.undo()
         sp.registry.cache_clear()
+
+
+def test_sso_plugin_texts_are_translated_for_the_web_interface():
+    """SSO > SSO-plugins toont naam, beschrijving, bron en uitrolnota in de taal van de gebruiker
+    (frontend/src/i18n/locales/<taal>/ssoPlugins.json, ``registry``). Het Nederlands is de tekst
+    van plugin.json zelf; elke taal heeft elke plugin met dezelfde onderdelen."""
+    import json
+
+    locales = Path(__file__).resolve().parents[2] / "frontend" / "src" / "i18n" / "locales"
+    manifests = {key: p.manifest for key, p in sp.registry().items()}
+    fields = {"name": "name", "description": "description", "source": "source", "deployNote": "deploy_note"}
+    expected = {
+        key: {part: m[src] for part, src in fields.items() if m.get(src)} for key, m in manifests.items()
+    }
+    for code in sorted(d.name for d in locales.iterdir() if d.is_dir()):
+        data = json.loads((locales / code / "ssoPlugins.json").read_text(encoding="utf-8"))
+        assert set(data["registry"]) == set(expected), code
+        for key, parts in expected.items():
+            assert set(data["registry"][key]) == set(parts), (code, key)
+            assert all(v.strip() for v in data["registry"][key].values()), (code, key)
+    nl = json.loads((locales / "nl" / "ssoPlugins.json").read_text(encoding="utf-8"))
+    assert nl["registry"] == expected

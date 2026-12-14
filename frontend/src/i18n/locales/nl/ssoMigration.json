@@ -1,0 +1,306 @@
+{
+  "accessText": {
+    "allAuthentikUsers": "alle Authentik-gebruikers"
+  },
+  "planView": {
+    "whatVaultxDoes": "Wat VaultX doet"
+  },
+  "setupDialog": {
+    "setUpAutomaticLogin": "Automatische login inrichten",
+    "theAppSignsIn": "De app meldt zich zelf aan via Authentik (OpenID Connect). Wie al bij Authentik is aangemeld, komt meteen binnen, zonder tweede login en zonder wachtwoord voor de app. VaultX richt Authentik in; issuer, client ID en secret vul je daarna zelf in de app in.",
+    "urlOfTheApp": "URL van de app",
+    "redirectUrisOfThe": "Redirect URI's van de app (één per regel)",
+    "foundInTheApps": "Staat in de documentatie van de app, bij OpenID Connect of OAuth. Authentik aanvaardt enkel exact deze URI's.",
+    "whoMaySignIn": "Wie mag zich via Authentik aanmelden bij de app?",
+    "viewPreview": "Voorbeeld bekijken",
+    "workingOneMoment": "Bezig, even geduld…",
+    "setUp": "Inrichten"
+  },
+  "configDialog": {
+    "settingsForTheApp": "Instellingen voor de app",
+    "containsTheClientSecret": "Bevat het client secret. Het opvragen staat in de auditlog; zet het secret niet in Git.",
+    "fillThisInUnder": "Vul dit in bij de OpenID Connect- of OAuth-instellingen van de app. Meestal volstaan de discovery-URL (of issuer), client ID en secret. Meld je daarna aan in de app om te testen.",
+    "config": "Config",
+    "unlockYourVaultFirst": "Ontgrendel eerst je kluis.",
+    "ldapBindAccountAuthentik": "LDAP-bindaccount (Authentik)",
+    "ldapSettingsForApps": "LDAP-instellingen voor apps",
+    "containsTheBindPassword": "Bevat het bindwachtwoord. Het opvragen staat in de auditlog.",
+    "settings": "Instellingen",
+    "savedInYourVault": "In je kluis bewaard",
+    "saveInMyVault": "In mijn kluis bewaren",
+    "vaultLocked": "Kluis vergrendeld"
+  },
+  "removeDialog": {
+    "removeAutomaticLogin": "Automatische login weghalen",
+    "vaultxDeletesInAuthentik": "VaultX verwijdert in Authentik de applicatie",
+    "andProviderThenAlso": "en provider '{provider_name}'. Zet de login daarna ook in de app zelf uit: de app kan dan niet meer via Authentik aanmelden.",
+    "remove": "Weghalen"
+  },
+  "autoLoginCard": {
+    "theAuthentikApiIs": "De Authentik-API is niet ingesteld. Zet de URL en het token bij",
+    "integrationsAuthentikApi": "Integraties > Authentik-API",
+    "notSetUpYet": "Nog niet ingericht. Laat {name} zelf via Authentik aanmelden: wie al bij Authentik is aangemeld, komt meteen binnen. De app moet OpenID Connect kennen.",
+    "setUpAutomaticLogin": "Automatische login inrichten",
+    "cleaningUpInAuthentik": "Opruimen in Authentik mislukte: {cleanup_error}. Probeer opnieuw of verwijder het met de hand.",
+    "app": "App",
+    "redirectUri": "Redirect URI",
+    "authentik": "Authentik",
+    "providerApplication": "provider '{provider_name}', applicatie",
+    "client": "client {client_id}",
+    "allowedToSignIn": "Aanmelden mag",
+    "theAppItselfDoesnt": "De app zelf stelt VaultX niet in: vul de instellingen in de app in (Instellingen tonen) en meld je daarna aan om te testen.",
+    "anAdministratorFillsIn": "Een beheerder vult de instellingen in de app in. Daarna meld je je aan via Authentik.",
+    "showSettings": "Instellingen tonen",
+    "remove": "Weghalen",
+    "automaticLogin": "Automatische login"
+  },
+  "checks": {
+    "dryRunWhatVaultx": "Dry-run: wat VaultX in Authentik doet"
+  },
+  "setupForm": {
+    "forAppsWithoutOidc": "Voor apps zonder OIDC (OPNsense, TrueNAS). Ze binden op de LDAP-outpost van Authentik, dus je LDAP-account is je Authentik-account. VaultX maakt een LDAP-provider, een applicatie, een bind-account met enkel zoekrechten en de outpost aan.",
+    "baseDn": "Base DN",
+    "addressOfTheOutpost": "Adres van de outpost (voor de apps en de testknop)",
+    "youCanFillThis": "Mag je later invullen, zodra de outpost draait.",
+    "deploy": "Uitrollen",
+    "yourselfDockerComposeSnippet": "Zelf (docker compose-fragment met token)",
+    "byAuthentikThrough": "Door Authentik via {name}",
+    "verifyTheTlsCertificate": "TLS-certificaat controleren (ldaps)",
+    "whoMayBindOver": "Wie mag via LDAP binden?",
+    "dryRun": "Dry-run",
+    "again": "Opnieuw",
+    "workingOneMoment": "Bezig, even geduld…",
+    "setUpLdapOutpost": "LDAP-outpost opzetten"
+  },
+  "deploymentDialog": {
+    "deployLdapOutpost": "LDAP-outpost uitrollen",
+    "status": "Status",
+    "notConnectedYet": "nog niet verbonden",
+    "containsTheOutpostsToken": "Bevat het token van de outpost. Het opvragen staat in de auditlog.",
+    "startThisOnA": "Start dit op een host op het LAN (bv. naast Authentik). Daarna vul je het adres in (ldaps://host:636) en test je de bind.",
+    "authentikDeploysTheOutpost": "Authentik rolt de outpost zelf uit via de gekozen service connection."
+  },
+  "testBox": {
+    "alsoTestAUser": "Ook een gebruiker testen (optioneel)",
+    "yourAuthentikUsername": "je Authentik-gebruikersnaam",
+    "passwordOfThatUser": "Wachtwoord van die gebruiker",
+    "withTotpPassword123456": "Met TOTP: wachtwoord;123456. Wordt niet bewaard.",
+    "testBind": "Bind testen",
+    "users": "Gebruikers: {join}",
+    "groups": "Groepen: {join}"
+  },
+  "addressForm": {
+    "addressOfTheOutpost": "Adres van de outpost",
+    "verifyTls": "TLS controleren",
+    "saveAddress": "Adres bewaren"
+  },
+  "mfaBox": {
+    "codeAfterThePassword": "code achter het wachtwoord",
+    "duoPush": "Duo-push",
+    "secondFactorForLdap": "Tweede factor bij LDAP-login",
+    "vaultxFlow": "flow van VaultX",
+    "withACodePassword": "Met een code: wachtwoord, puntkomma en de 6 cijfers uit je app (",
+    "withDuoOnlyThe": "). Met Duo: enkel het wachtwoord en dan de push goedkeuren.",
+    "dryRunWhatVaultx": "Dry-run: wat VaultX in Authentik doet",
+    "restoreThePreviousFlow": "Vorige flow terugzetten",
+    "cleanUpTheVaultx": "Flow van VaultX opruimen",
+    "yesMakeMfaRequired": "Ja, MFA verplicht maken",
+    "makeMfaRequired": "MFA verplicht maken…"
+  },
+  "ldapOutpostCard": {
+    "theAuthentikApiIs": "De Authentik-API is niet ingesteld. Zet de URL en het token bij",
+    "integrationsAuthentikApi": "Integraties > Authentik-API",
+    "authentik": "Authentik: {error}",
+    "cleaningUpInAuthentik": "Opruimen in Authentik mislukte: {cleanup_error}",
+    "authentik2": "Authentik",
+    "providerOutpost": "provider '{provider_name}', outpost '{outpost_name}'",
+    "bind": "binden: {join}",
+    "bindDn": "Bind DN",
+    "baseDn": "Base DN",
+    "address": "Adres",
+    "lastTest": "Laatste test",
+    "notTestedYet": "nog niet getest",
+    "monitoring": "Bewaking",
+    "vaultxBindsEvery10": "VaultX bindt elke 10 minuten zelf; nog geen controle gedaan.",
+    "startsOnceTheAddress": "Start zodra het adres ingevuld is.",
+    "doesntAnswer": "antwoordt niet",
+    "since": "sinds {date} · ",
+    "last": "laatst {date}{value}",
+    "deploymentAndStatus": "Uitrollen en status",
+    "showLdapSettings": "LDAP-instellingen tonen",
+    "remove": "Weghalen",
+    "authentikLdapOutpost": "LDAP-outpost van Authentik{value}",
+    "removeLdapOutpost": "LDAP-outpost weghalen",
+    "vaultxDeletesInAuthentik": "VaultX verwijdert in Authentik de outpost, de LDAP-provider, de applicatie en het bind-account. Apps die op LDAP binden, kunnen dan niet meer aanmelden: zet ze eerst terug op hun break-glass account."
+  },
+  "breakglassBadge": {
+    "missing": "ontbreekt",
+    "vaultItemGone": "kluisitem weg",
+    "notTested": "niet getest",
+    "testedOn": "Getest op {date}",
+    "tested": "getest"
+  },
+  "breakglassStep": {
+    "unlockYourVaultFirst": "Ontgrendel eerst je kluis.",
+    "breakGlass": "Break-glass: {name}",
+    "localEmergencyAccountFor": "Lokaal noodaccount voor {name}, aangemaakt door de SSO-migratie van VaultX op ",
+    "onlyUseItWhen": "{toLocaleString}. Enkel gebruiken als aanmelden via Authentik niet werkt.",
+    "1BreakGlassAccount": "1. Break-glass account",
+    "account": "Account",
+    "password": "Wachtwoord",
+    "inYourVault": "In je kluis:",
+    "tested": "Getest",
+    "notYet": "nog niet",
+    "theVaultItemOf": "Het kluisitem van het vorige break-glass account staat niet meer in de kluis.",
+    "aLocalAccountIn": "Een lokaal account in {name} zelf, voor als Authentik niet werkt. VaultX maakt een sterk wachtwoord en bewaart het versleuteld in je kluis; de server ziet het nooit.",
+    "usernameInTheApp": "Gebruikersnaam in de app",
+    "yourVaultIsLocked": "Je kluis is vergrendeld in dit tabblad.",
+    "unlockItOnMy": "Ontgrendel ze op Mijn kluis",
+    "andComeBackAfterwards": "en kom daarna terug.",
+    "createAPasswordAnd": "Wachtwoord maken en in de kluis bewaren",
+    "setThisPasswordIn": "Zet dit wachtwoord nu in {name} voor",
+    "youllFindItIn": ". Je vindt het later terug in je kluis.",
+    "imSignedInTo": "Ik ben met dit account binnen in {name}",
+    "newBreakGlassAccount": "Nieuw break-glass account"
+  },
+  "targetStep": {
+    "targetMethod": "Doelmethode",
+    "recommended": "Aanbevolen: {value}"
+  },
+  "migrateStep": {
+    "2Convert": "2. Omzetten",
+    "authentikIsAlreadyIn": "Authentik staat al voor de proxy host (forward-auth). Dat beschermt enkel de toegang; de app zelf meldt nog lokaal aan. Zet ze om naar {value} zodat ze zelf via Authentik aanmeldt.",
+    "converted": "Omgezet",
+    "to": " naar {value}",
+    "on": " op {date}",
+    "showSettings": "Instellingen tonen",
+    "thisAppDeliberatelyStays": "Deze app blijft bewust lokaal.",
+    "redirectUrisOfThe": "Redirect URI's van de app (één per regel)",
+    "authentikOnlyAcceptsExactly": "Authentik aanvaardt enkel exact deze URI's.",
+    "vaultxPutsAuthentikIn": "VaultX zet Authentik voor",
+    "theProxyHost": "de proxy host",
+    "inNpmWithA": "in NPM, met controle en automatisch terugzetten als de host daarna niet werkt.",
+    "ldapGoesThroughThe": "LDAP loopt via de LDAP-outpost van deze organisatie (bovenaan de pagina). VaultX controleert dat die opgezet en getest is; daarna stel je de app in met de stappen hieronder en markeert VaultX ze als omgezet.",
+    "whoMaySignIn": "Wie mag zich via Authentik aanmelden?",
+    "dryRunWhatVaultx": "Dry-run: wat VaultX doet",
+    "dryRun": "Dry-run",
+    "again": "Opnieuw",
+    "workingOneMoment": "Bezig, even geduld…",
+    "convert": "Omzetten"
+  },
+  "statusStep": {
+    "3SwitchOffLocal": "3. Lokaal uitzetten",
+    "markLocalLoginAs": "Lokaal uitgezet markeren",
+    "localLoginIsOn": "Lokale login staat weer aan",
+    "ssoAlreadyWorksSet": "SSO werkt al (buiten VaultX ingericht)",
+    "rollBackSso": "SSO terugdraaien…",
+    "rollingBackFirstShows": "Terugdraaien toont eerst wat VaultX weghaalt (de provider in Authentik of de forward-auth in NPM) en zet daarna de status op lokaal. Het break-glass account blijft.",
+    "rollBackToLocal": "Terugdraaien naar lokaal ({value})",
+    "workingOneMoment": "Bezig, even geduld…",
+    "rollBack": "Terugdraaien"
+  },
+  "detailDialog": {
+    "ssoMigration": "SSO-migratie: {name}",
+    "now": "Nu",
+    "status": "Status",
+    "url": "URL",
+    "doubleLogin": "Dubbele login.",
+    "signsInThroughAuthentik": "{name} meldt zelf aan via Authentik, maar op {join} staat ook nog forward-auth in NPM. Je meldt dan twee keer aan. Haal de forward-auth weg: bij een host die VaultX beschermde met",
+    "removeProtection": "Bescherming weghalen",
+    "onTheNpmPage": "op de NPM-pagina, anders in",
+    "manageNpm": "NPM beheren",
+    "theHost": "> de host >",
+    "vaultxAsksForConfirmation": "(VaultX vraagt een bevestiging en toont eerst een voorbeeld). De login van de app zelf blijft via Authentik lopen.",
+    "inItself": "In {name} zelf"
+  },
+  "ssoMigrationPage": {
+    "ssoMigration": "SSO-migratie",
+    "perAppFromLocal": "Per app van lokale accounts naar Authentik, met een break-glass account in je kluis. OPNsense gaat als laatste.",
+    "apps": "Apps",
+    "theAuthentikApiIs": "De Authentik-API is niet ingesteld. Zet de URL en het token bij",
+    "integrationsAuthentikApi": "Integraties > Authentik-API",
+    "youCanAlreadyPrepare": ". Je kunt break-glass accounts al klaarzetten; omzetten kan pas met het token.",
+    "allOrganizations": "Alle organisaties",
+    "noAppsInThe": "Nog geen apps in de catalogus. Koppel NPM hieronder of voeg een app toe in de catalogus.",
+    "noAppsInOrganizations": "Geen apps in organisaties die je beheert.",
+    "app": "App",
+    "now": "Nu",
+    "target": "Doel",
+    "breakGlass": "Break-glass",
+    "status": "Status",
+    "actions": "Acties",
+    "alwaysConvertLast": "Altijd als laatste omzetten",
+    "last": "laatste",
+    "alsoForwardAuthOn": "Ook forward-auth op {join}: twee keer aanmelden",
+    "doubleLogin": "dubbele login",
+    "since": " sinds {date}",
+    "stale": "verouderd",
+    "nodesOfTheSame": "Nodes van hetzelfde Proxmox-cluster: één realm en één break-glass account voor allemaal",
+    "clusterNodes": "cluster · {length} nodes",
+    "also": "Ook: {join}",
+    "recommended": "aanbevolen: {value}",
+    "readyToConvert": "Klaar om om te zetten",
+    "ready": "klaar",
+    "open": "Openen",
+    "showStaleAppsThey": "Verouderde apps tonen ({staleCount}): ze staan niet meer in NPM en tellen niet mee."
+  },
+  "methods": {
+    "oidc": "OIDC",
+    "ldap": "LDAP",
+    "forward_auth": "forward-auth",
+    "keep_local": "lokaal laten"
+  },
+  "statuses": {
+    "local": "lokaal",
+    "sso_active": "SSO actief",
+    "local_disabled": "lokaal uitgezet"
+  },
+  "current": {
+    "local": "lokaal",
+    "oidc": "OIDC",
+    "ldap": "LDAP",
+    "forward_auth": "forward-auth"
+  },
+  "ssoInventory": {
+    "title": "SSO-inventaris",
+    "hide": "Verbergen",
+    "showAll": "Alle apps tonen",
+    "downloadCsv": "CSV downloaden",
+    "fileName": "sso-inventaris",
+    "intro": "Voor elke app in de catalogus: OIDC waar de app het kent, anders de LDAP-outpost, anders forward-auth via NPM (ook voor apps zonder eigen login). Apps die SAML kennen, staan erbij; VaultX maakt zelf geen SAML-providers.",
+    "unknown": "{unknown} app(s) herkent VaultX niet: die krijgen forward-auth. Zet een label # vaultx.type = <app> in NPM of kies zelf een doel.",
+    "todo": "{todo} te doen",
+    "unknownKind": "onbekend",
+    "ownLoginOnly": "enkel eigen login",
+    "chosen": "(zelf gekozen)",
+    "targets": {
+      "oidc": {
+        "label": "OIDC",
+        "hint": "De app meldt zelf aan via Authentik"
+      },
+      "ldap": {
+        "label": "LDAP-outpost",
+        "hint": "De app bindt op de LDAP-outpost van Authentik"
+      },
+      "forward_auth": {
+        "label": "forward-auth",
+        "hint": "Authentik voor de proxy host in NPM"
+      },
+      "keep_local": {
+        "label": "lokaal laten",
+        "hint": "Bewust niet omzetten"
+      }
+    },
+    "csv": {
+      "app": "App",
+      "url": "URL",
+      "kind": "Herkend als",
+      "capabilities": "Kent",
+      "current": "Nu",
+      "recommended": "Aanbevolen",
+      "target": "Doel",
+      "status": "Status",
+      "reason": "Reden"
+    }
+  }
+}
