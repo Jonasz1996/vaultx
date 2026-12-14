@@ -1120,6 +1120,52 @@ def main() -> None:
             a11y_check(weak, "/vault/settings (Engels)")
             if shots:
                 weak.screenshot(path=str(shots / "kluis-instellingen-engels.png"), full_page=True)
+
+            step("Mijn kluis > Items in het Engels: ontgrendelen, lijst, nieuw item, details en snelkiezer")
+            weak.goto(f"{ui}/vault")
+            expect(weak.get_by_role("heading", name="Unlock vault")).to_be_visible(timeout=30_000)
+            main = weak.locator("main")
+            expect(main).to_contain_text("Your browser derives your key from your master password")
+            weak.get_by_label("Master password for zwak@example.com").fill(weak_pw)
+            weak.get_by_role("button", name="Unlock", exact=True).click()
+            expect(main).to_contain_text("Pick an item, or create a new one.", timeout=60_000)
+            for label in ("All items", "Favorites", "Secure note", "Identity", "SSH key", "No folder", "Trash"):
+                expect(weak.locator(".wv-nav button", has_text=label).first).to_be_visible()
+            for head in ("Types", "Folders"):
+                expect(weak.locator(".wv-nav-head", has_text=head)).to_be_visible()
+            weak.get_by_role("button", name="+ New").click()
+            weak.get_by_role("menuitem", name="Login").click()
+            detail = weak.locator(".wv-detail")
+            expect(detail.get_by_role("heading", name="New item: Login")).to_be_visible()
+            weak.get_by_label("Name", exact=True).fill("Router")
+            expect(weak.get_by_label("Folder", exact=True)).to_contain_text("No folder")
+            weak.get_by_label("Username", exact=True).fill("admin")
+            weak.get_by_label("Password", exact=True).fill("router-geheim-123")
+            weak.get_by_label("Website 1", exact=True).fill("router.example.com")
+            weak.get_by_role("button", name="+ field").click()
+            expect(weak.get_by_label("Type of field 1")).to_contain_text("Hidden")
+            weak.get_by_label("Type of field 1").select_option("1")
+            weak.get_by_label("Name of field 1").fill("PIN")
+            weak.get_by_label("Value of field 1").fill("1234")
+            weak.get_by_role("button", name="Save", exact=True).click()
+            expect(detail.get_by_role("heading", name="Router")).to_be_visible(timeout=30_000)
+            for text in ("Username", "Password", "Custom fields", "Last modified"):
+                expect(detail).to_contain_text(text)
+            for button in ("Edit", "Clone", "Move to trash", "Add to favorites"):
+                expect(detail.get_by_role("button", name=button, exact=True)).to_be_visible()
+            for dutch in ("Gebruikersnaam", "Wachtwoord", "Eigen velden", "Bewerken", "Klonen", "Laatst gewijzigd", "Tonen"):
+                expect(main).not_to_contain_text(dutch)
+            a11y_check(weak, "/vault (Engels)")
+            if shots:
+                weak.screenshot(path=str(shots / "kluis-items-engels.png"), full_page=True)
+            weak.keyboard.press("Escape")
+            weak.keyboard.press("Control+o")
+            box = weak.get_by_role("combobox", name="Search items by name, username or website")
+            expect(box).to_be_focused()
+            expect(weak.get_by_role("listbox", name="Items", exact=True).get_by_role("option").first).to_contain_text(
+                "admin · router.example.com"
+            )
+            weak.keyboard.press("Escape")
             r = weak.request.put(f"{ui}/api/v1/me/locale", data={"locale": None}, headers=csrf)
             assert r.ok, r.text()
             weak_ctx.close()
