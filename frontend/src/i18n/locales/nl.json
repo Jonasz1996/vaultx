@@ -30,7 +30,13 @@
     "instanceAdmin": "Instantiebeheerder",
     "logout": "Uitloggen",
     "language": "Taal",
-    "languageDefault": "Standaard ({name})"
+    "languageDefault": "Standaard ({name})",
+    "mfaNudge": {
+      "title": "Je beheerdersaccount heeft nog geen tweestapsverificatie (MFA)",
+      "text": "Wie je wachtwoord kent, kan VaultX beheren. Stel een authenticator-app of een beveiligingssleutel in als tweede stap.",
+      "setUp": "Nu instellen",
+      "later": "Later"
+    }
   },
   "nav": {
     "dashboard": "Dashboard",

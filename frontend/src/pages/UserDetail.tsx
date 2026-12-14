@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router";
+import { useEffect, useState } from "react";
+import { Link, useLocation, useParams, useSearchParams } from "react-router";
 import { api } from "../api/client";
 import { useMe } from "../api/hooks";
 import type { AuditPage, Session, UserDetail } from "../api/types";
@@ -23,7 +23,13 @@ export function UserDetailPage() {
   const isSelf = me?.id === userId;
   const [params] = useSearchParams();
   const restored = isSelf && params.has("hersteld");
+  const { hash } = useLocation();
   const user = useQuery({ queryKey: ["user", userId], queryFn: () => api.get<UserDetail>(`/api/v1/users/${userId}`) });
+  // Vanuit de vraag bovenaan voor beheerders zonder MFA: meteen naar de tweede stap.
+  const loaded = !!user.data;
+  useEffect(() => {
+    if (hash === "#tweestap" && loaded) document.getElementById("tweestap")?.scrollIntoView({ block: "start" });
+  }, [hash, loaded]);
   const sessions = useQuery({
     queryKey: ["user", userId, "sessions"],
     queryFn: () => api.get<Session[]>(`/api/v1/users/${userId}/sessions`),
@@ -269,8 +275,12 @@ export function UserDetailPage() {
           </dl>
         </Card>
       )}
-      {isSelf && u.has_password && <LoginAuthenticatorApp />}
-      {isSelf && u.has_password && <LoginSecurityKeys />}
+      {isSelf && u.has_password && (
+        <div id="tweestap">
+          <LoginAuthenticatorApp />
+          <LoginSecurityKeys />
+        </div>
+      )}
       {isSelf && <AuthentikIdentities justLinked={params.get("gekoppeld")} />}
       {isSelf && <ApiKeys isAdmin={!!u.is_admin} />}
       {me?.is_admin && !isSelf && (

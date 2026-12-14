@@ -30,7 +30,13 @@
     "instanceAdmin": "Instance administrator",
     "logout": "Log out",
     "language": "Language",
-    "languageDefault": "Default ({name})"
+    "languageDefault": "Default ({name})",
+    "mfaNudge": {
+      "title": "Your admin account has no two-step verification (MFA) yet",
+      "text": "Anyone who knows your password can manage VaultX. Set up an authenticator app or a security key as a second step.",
+      "setUp": "Set up now",
+      "later": "Later"
+    }
   },
   "nav": {
     "dashboard": "Dashboard",

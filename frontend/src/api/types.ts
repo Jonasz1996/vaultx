@@ -58,6 +58,8 @@ export interface Me extends User {
   /** Gekozen taal; null = de standaardtaal van de installatie. */
   locale: string | null;
   default_locale: string;
+  /** Een tweede stap na het VaultX-wachtwoord (authenticator-app of beveiligingssleutel). */
+  login_second_factor?: boolean;
 }
 
 export interface Session {
