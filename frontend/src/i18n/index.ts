@@ -1,6 +1,9 @@
-// Meertaligheid (i18n). Elke taal is één bestand in ./locales/<code>.json; een taal toevoegen =
-// zo'n bestand toevoegen, niets anders (de lijst van talen leest dit bestand zelf in). Engels (en)
-// is de bron: een sleutel die in een andere taal ontbreekt, valt terug op het Engels.
+// Meertaligheid (i18n). Elke taal is een bestand ./locales/<code>.json (wat elke pagina nodig heeft:
+// menu, knoppen, login) plus per pagina een naamruimte ./locales/<code>/<naam>.json (bv. sso), die
+// pas laadt met de pagina (loadNamespaces, zie page() in App.tsx). Een taal toevoegen = die
+// bestanden toevoegen, niets anders. Engels (en) is de bron: een sleutel die in een andere taal
+// ontbreekt, valt terug op het Engels. t("sso.title") zoekt eerst in de naamruimte sso, dan in het
+// hoofdbestand.
 //
 // Keuze van de taal: wat de gebruiker koos (Mijn account, opgeslagen op de server en in deze
 // browser) > de standaardtaal van de installatie (Instellingen > Integraties > Taal) > en.
@@ -21,6 +24,15 @@ export type Vars = Record<string, string | number>;
 
 const loaders = import.meta.glob<Messages>("./locales/*.json", { import: "default" });
 const codeOf = (path: string) => path.replace(/^.*\/(.+)\.json$/, "$1");
+// "./locales/en/sso.json" -> "en/sso"
+const nsLoaders = import.meta.glob<Messages>("./locales/*/*.json", { import: "default" });
+const NS_LOADERS: Record<string, () => Promise<Messages>> = Object.fromEntries(
+  Object.entries(nsLoaders).map(([path, load]) => [path.replace(/^.*\/([^/]+)\/([^/]+)\.json$/, "$1/$2"), load]),
+);
+/** De naamruimten per taal die al geladen zijn: NAMESPACES.en.sso. */
+export const NAMESPACES: Record<string, Record<string, Messages>> = {};
+/** De naamruimten die een pagina al vroeg (ook voor een taal die later gekozen wordt). */
+const requested = new Set<string>();
 
 export const SOURCE = "en";
 /** De talen die al geladen zijn. */
@@ -44,8 +56,7 @@ const LOADERS: Record<string, () => Promise<Messages>> = Object.fromEntries(
 );
 const STORAGE = "vaultx.locale";
 
-/** Laad een taal (één keer); daarna kan ze getoond worden. Onbekend of mislukt: blijft Engels. */
-export async function loadLocale(code: string): Promise<void> {
+async function loadCore(code: string): Promise<void> {
   if (LOCALES[code] || !LOADERS[code]) return;
   try {
     LOCALES[code] = await LOADERS[code]();
@@ -54,9 +65,47 @@ export async function loadLocale(code: string): Promise<void> {
   }
 }
 
-/** Alle talen laden (tests en de controle die talen gelijk houdt). */
+async function loadNs(code: string, ns: string): Promise<void> {
+  const load = NS_LOADERS[`${code}/${ns}`];
+  if (NAMESPACES[code]?.[ns] || !load) return;
+  try {
+    (NAMESPACES[code] ??= {})[ns] = await load();
+  } catch {
+    /* netwerkfout: de tekst valt terug op het Engels */
+  }
+}
+
+/** Laad een taal (één keer), met de naamruimten die al gevraagd zijn; daarna kan ze getoond worden.
+ *  Onbekend of mislukt: blijft Engels. */
+export async function loadLocale(code: string): Promise<void> {
+  await Promise.all([loadCore(code), ...[...requested].map((ns) => loadNs(code, ns))]);
+}
+
+function loaded(code: string): boolean {
+  return Boolean(LOCALES[code]) && [...requested].every((ns) => NAMESPACES[code]?.[ns] || !NS_LOADERS[`${code}/${ns}`]);
+}
+
+/**
+ * De teksten van een pagina (naamruimten zoals "sso") in de getoonde taal; page() in App.tsx wacht
+ * hierop vóór de pagina rendert. Engels (de terugval) volgt op de achtergrond.
+ */
+export async function loadNamespaces(...names: string[]): Promise<void> {
+  for (const ns of names) requested.add(ns);
+  await Promise.all([...new Set([current, wanted])].flatMap((code) => names.map((ns) => loadNs(code, ns))));
+  if (current !== SOURCE) {
+    void Promise.all(names.map((ns) => loadNs(SOURCE, ns))).then(() => listeners.forEach((l) => l()));
+  }
+}
+
+/** Alle talen met al hun naamruimten laden (tests en de controle die talen gelijk houdt). */
 export async function loadAll(): Promise<void> {
+  for (const key of Object.keys(NS_LOADERS)) requested.add(key.split("/")[1]);
   await Promise.all(Object.keys(LOADERS).map(loadLocale));
+}
+
+/** De naamruimten die er zijn ("sso", ...), voor de tests. */
+export function namespaces(): string[] {
+  return [...new Set(Object.keys(NS_LOADERS).map((key) => key.split("/")[1]))].sort();
 }
 
 /** De talen voor een keuzelijst: code en eigen naam ("English", "Nederlands"), alfabetisch. */
@@ -101,7 +150,7 @@ function show(code: string): void {
 /** Toon een taal zodra ze geladen is; een latere keuze wint van een trage download. */
 function apply(code: string): void {
   wanted = code;
-  if (LOCALES[code]) {
+  if (loaded(code)) {
     show(code);
     return;
   }
@@ -145,13 +194,21 @@ export function setDefaultLocale(fallback: string | null | undefined): void {
   apply(stored() ?? supported(fallback) ?? SOURCE);
 }
 
-function lookup(messages: Messages | undefined, key: string): string | Messages | undefined {
+function walk(messages: Messages | undefined, key: string): string | Messages | undefined {
   let node: string | Messages | undefined = messages;
   for (const part of key.split(".")) {
     if (node === undefined || typeof node === "string") return undefined;
     node = node[part];
   }
   return node;
+}
+
+/** Eerst de naamruimte (het eerste deel van de sleutel), dan het hoofdbestand. */
+function lookup(code: string, key: string): string | Messages | undefined {
+  const dot = key.indexOf(".");
+  const ns = dot > 0 ? NAMESPACES[code]?.[key.slice(0, dot)] : undefined;
+  const found = ns ? walk(ns, key.slice(dot + 1)) : undefined;
+  return found !== undefined ? found : walk(LOCALES[code], key);
 }
 
 function pick(value: string | Messages, code: string, vars?: Vars): string | undefined {
@@ -168,7 +225,7 @@ function pick(value: string | Messages, code: string, vars?: Vars): string | und
 /** Vertaal in een bepaalde taal (tests, of buiten React). */
 export function translate(code: string, key: string, vars?: Vars): string {
   for (const c of [code, SOURCE]) {
-    const v = lookup(LOCALES[c], key);
+    const v = lookup(c, key);
     const text = v === undefined ? undefined : pick(v, c, vars);
     if (text !== undefined) {
       return vars ? text.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m)) : text;
@@ -196,12 +253,46 @@ export function useLocale(): string {
   return useSyncExternalStore(subscribe, locale, locale);
 }
 
-/** Alle sleutels van een vertaalbestand ("about.title", ...), voor de test die talen gelijk houdt. */
+/** Alle sleutels van een vertaalbestand ("about.title", ...), voor de test die talen gelijk houdt; voor een
+ *  naamruimte met haar naam als `prefix`. */
 export function keys(messages: Messages, prefix = ""): string[] {
   return Object.entries(messages).flatMap(([k, v]) => {
     const path = prefix ? `${prefix}.${k}` : k;
     if (typeof v === "string") return [path];
     const plural = Object.keys(v).every((x) => /^(=\d+|zero|one|two|few|many|other)$/.test(x));
     return plural ? [path] : keys(v, path);
+  });
+}
+
+/**
+ * Vaste labels (bv. rollen) als object dat pas vertaalt als je het leest, in de taal van dat moment:
+ * `labels("format.roles", ["owner", ...]).owner` = t("format.roles.owner"). Een onbekende naam geeft
+ * undefined, net als bij een gewoon object.
+ */
+export function labels(prefix: string, names: readonly string[]): Record<string, string> {
+  const known = new Set(names);
+  return new Proxy({} as Record<string, string>, {
+    get: (_target, name) => (typeof name === "string" && known.has(name) ? t(`${prefix}.${name}`) : undefined),
+    has: (_target, name) => typeof name === "string" && known.has(name),
+    ownKeys: () => [...known],
+    getOwnPropertyDescriptor: (_target, name) =>
+      typeof name === "string" && known.has(name)
+        ? { enumerable: true, configurable: true, value: t(`${prefix}.${name}`) }
+        : undefined,
+  });
+}
+
+/** Zoals labels(), voor een toestand met een kleur: `{ label, tone, hint }`, label en hint vertaald. */
+export function described<T extends string>(
+  prefix: string,
+  tones: Record<string, T>,
+): Record<string, { label: string; tone: T; hint: string }> {
+  const entry = (name: string) => ({ label: t(`${prefix}.${name}.label`), tone: tones[name], hint: t(`${prefix}.${name}.hint`) });
+  return new Proxy({} as Record<string, { label: string; tone: T; hint: string }>, {
+    get: (_target, name) => (typeof name === "string" && Object.hasOwn(tones, name) ? entry(name) : undefined),
+    has: (_target, name) => typeof name === "string" && Object.hasOwn(tones, name),
+    ownKeys: () => Object.keys(tones),
+    getOwnPropertyDescriptor: (_target, name) =>
+      typeof name === "string" && Object.hasOwn(tones, name) ? { enumerable: true, configurable: true, value: entry(name) } : undefined,
   });
 }

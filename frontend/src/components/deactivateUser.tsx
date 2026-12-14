@@ -4,6 +4,7 @@ import { useState } from "react";
 import { api, ApiError } from "../api/client";
 import type { UserDetail } from "../api/types";
 import { userLabel } from "../format";
+import { t, useT } from "../i18n";
 import { ErrorBox, Modal } from "./ui";
 
 export interface AuthentikLogout {
@@ -19,31 +20,25 @@ export interface DeactivateOutcome {
   retry: boolean;
 }
 
-function plural(n: number, one: string, many: string): string {
-  return `${n} ${n === 1 ? one : many}`;
-}
-
 /** Wat de pagina na het deactiveren zegt, uit het antwoord van Authentik (of de fout). */
 export function describeLogout(label: string, r: AuthentikLogout | { error: string }): DeactivateOutcome {
   if ("error" in r) {
     return {
       tone: "warn",
-      text: `${label} is gedeactiveerd, maar afmelden in Authentik lukte niet: ${r.error}`,
+      text: t("users.deactivate.logoutFailed", { name: label, error: r.error }),
       retry: true,
     };
   }
   const parts = [
     r.accounts.length
-      ? `${label} is gedeactiveerd en afgemeld in Authentik: ${plural(r.ended, "sessie", "sessies")} beëindigd (${r.accounts.join(", ")}).`
-      : `${label} is gedeactiveerd. In Authentik was er niemand om af te melden.`,
+      ? t("users.deactivate.loggedOut", { name: label, count: r.ended, accounts: r.accounts.join(", ") })
+      : t("users.deactivate.nobody", { name: label }),
   ];
   if (r.skipped.length) {
-    parts.push(`De authentik Default Admin (${r.skipped.join(", ")}) is overgeslagen: die meldt VaultX nooit af.`);
+    parts.push(t("users.deactivate.skipped", { accounts: r.skipped.join(", ") }));
   }
   if (r.not_found) {
-    parts.push(
-      `${plural(r.not_found, "identiteit bestaat", "identiteiten bestaan")} niet (meer) in Authentik.`,
-    );
+    parts.push(t("users.deactivate.notFound", { count: r.not_found }));
   }
   return { tone: "info", text: parts.join(" "), retry: false };
 }
@@ -67,6 +62,7 @@ export function DeactivateDialog({
   onClose: () => void;
   onDone: (outcome: DeactivateOutcome | null) => void;
 }) {
+  const tr = useT();
   const [alsoAuthentik, setAlsoAuthentik] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -96,31 +92,28 @@ export function DeactivateDialog({
   };
 
   return (
-    <Modal title={`${label} deactiveren`} open={open} onClose={close}>
+    <Modal title={tr("users.deactivate.title", { name: label })} open={open} onClose={close}>
       <p>
-        {label} kan dan niet meer inloggen bij VaultX. Alle sessies in VaultX stoppen meteen en de Bitwarden-apps
-        melden zich af. De kluis, de notities en de links blijven bewaard; activeren kan later weer.
+        {tr("users.deactivate.intro", { name: label })}
       </p>
       {viaAuthentik && (
         <>
           <label className="check">
             <input type="checkbox" checked={alsoAuthentik} onChange={(e) => setAlsoAuthentik(e.target.checked)} />
-            Ook overal afmelden in Authentik
+            {tr("users.deactivate.alsoAuthentik")}
           </label>
           <p className="muted small">
-            Beëindigt de sessies van {label} in Authentik, ook van gekoppelde Authentik-accounts: apps achter Authentik
-            vragen dan opnieuw om aan te melden. De authentik Default Admin (akadmin) slaat VaultX altijd over. Het
-            Authentik-account zelf blijft actief; nieuwe aanmeldingen tegenhouden doe je in Authentik.
+            {tr("users.deactivate.authentikHelp", { name: label })}
           </p>
         </>
       )}
       <ErrorBox error={error} />
       <div className="form-actions">
         <button className="btn" type="button" onClick={close} disabled={busy}>
-          Annuleren
+          {tr("common.cancel")}
         </button>
         <button className="btn btn-danger" type="button" onClick={() => void run()} disabled={busy}>
-          {busy ? "Bezig…" : "Deactiveren"}
+          {busy ? tr("common.busy") : tr("users.deactivate.button")}
         </button>
       </div>
     </Modal>

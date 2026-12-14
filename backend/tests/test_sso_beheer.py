@@ -391,7 +391,7 @@ LOCALES = Path(__file__).resolve().parents[2] / "frontend" / "src" / "i18n" / "l
 
 def _nl_check(check: dict) -> str:
     """De tekst die de pagina in het Nederlands toont voor een controle (sso.checks.<code>)."""
-    text = json.loads((LOCALES / "nl.json").read_text())["sso"]["checks"][check["code"]]
+    text = json.loads((LOCALES / "nl" / "sso.json").read_text())["checks"][check["code"]]
     return re.sub(r"\{(\w+)\}", lambda m: str(check["vars"][m.group(1)]), text)
 
 
@@ -402,5 +402,5 @@ def test_every_check_code_has_a_text_in_each_language() -> None:
     codes = set(re.findall(r'(?:add|_check)\(\s*"(?:ok|let_op|fout)",\s*"(\w+)"', source))
     assert {"oidc_ok", "app_down", "timeout", "failed", "not_found"} <= codes
     for code in ("nl", "en"):
-        texts = json.loads((LOCALES / f"{code}.json").read_text())["sso"]["checks"]
+        texts = json.loads((LOCALES / code / "sso.json").read_text())["checks"]
         assert codes <= set(texts), (code, codes - set(texts))

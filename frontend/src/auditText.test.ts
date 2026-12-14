@@ -1,6 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { AuditEntry } from "./api/types";
 import { amount, describeAudit } from "./auditText";
+import { setLocale } from "./i18n";
+
+// De teksten van de auditlog zijn (nog) Nederlands; rollen en zo komen uit de vertaling.
+beforeAll(() => setLocale("nl"));
+afterAll(() => setLocale("en"));
 
 const entry = (action: string, details: Record<string, unknown> = {}, outcome: AuditEntry["outcome"] = "success") => ({
   action,

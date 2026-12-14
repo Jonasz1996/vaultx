@@ -1,7 +1,19 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { setLocale } from "../i18n";
 import { describeLogout } from "./deactivateUser";
 
 describe("deactiveren en afmelden in Authentik (backlog 269)", () => {
+  beforeAll(() => setLocale("nl"));
+  afterAll(() => setLocale("en"));
+
+  it("in het Engels voor wie Engels koos (webcheck 13/12)", () => {
+    setLocale("en");
+    expect(describeLogout("bob", { ended: 1, accounts: ["bob"], skipped: [], not_found: 2 }).text).toBe(
+      "bob is deactivated and signed out in Authentik: 1 session ended (bob). 2 identities no longer exist in Authentik.",
+    );
+    setLocale("nl");
+  });
+
   it("zegt hoeveel sessies van wie, en wie overgeslagen is", () => {
     expect(describeLogout("bob", { ended: 2, accounts: ["bob"], skipped: [], not_found: 0 })).toEqual({
       tone: "info",

@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { useT } from "../i18n";
 import { ErrorBox } from "./ui";
 
 // Gebruikersnaam zoals de backend hem aanvaardt (USERNAME_PATTERN).
@@ -25,11 +26,12 @@ function NewPasswordFields({
   onConfirm: (v: string) => void;
   allowGenerate: boolean;
 }) {
+  const t = useT();
   const [show, setShow] = useState(false);
   return (
     <>
       <label className="field">
-        <span>Nieuw wachtwoord</span>
+        <span>{t("users.accounts.newPassword")}</span>
         <div className="input-row">
           <input
             required
@@ -39,7 +41,7 @@ function NewPasswordFields({
             onChange={(e) => onChange(e.target.value)}
           />
           <button type="button" className="btn" onClick={() => setShow(!show)}>
-            {show ? "Verbergen" : "Tonen"}
+            {show ? t("users.accounts.hide") : t("users.accounts.show")}
           </button>
           {allowGenerate && (
             <button
@@ -52,14 +54,14 @@ function NewPasswordFields({
                 setShow(true);
               }}
             >
-              Genereren
+              {t("users.accounts.generate")}
             </button>
           )}
         </div>
-        <small className="muted">Gebruik niet je master password van de kluis.</small>
+        <small className="muted">{t("users.accounts.notMaster")}</small>
       </label>
       <label className="field">
-        <span>Nogmaals</span>
+        <span>{t("users.accounts.again")}</span>
         <input
           required
           type={show ? "text" : "password"}
@@ -72,8 +74,8 @@ function NewPasswordFields({
   );
 }
 
-function mismatch(a: string, b: string): string | null {
-  return a !== b ? "De twee wachtwoorden zijn niet gelijk." : null;
+function mismatch(a: string, b: string, t: (key: string) => string): string | null {
+  return a !== b ? t("users.accounts.mismatch") : null;
 }
 
 export interface NewAccount {
@@ -93,24 +95,24 @@ export function CreateAccountForm({
   error: unknown;
   pending: boolean;
 }) {
+  const t = useT();
   const [v, setV] = useState({ username: "", email: "", display_name: "", is_admin: false });
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [localError, setLocalError] = useState<string | null>(null);
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    const m = mismatch(password, confirm);
+    const m = mismatch(password, confirm, t);
     setLocalError(m);
     if (!m) onSubmit({ ...v, password });
   };
   return (
     <form className="form" onSubmit={submit}>
       <p className="muted small">
-        Een gewoon account logt in met gebruikersnaam (of e-mail) en wachtwoord, zonder Authentik. Het e-mailadres
-        wordt ook het adres van de kluis.
+        {t("users.accounts.intro")}
       </p>
       <label className="field">
-        <span>Gebruikersnaam</span>
+        <span>{t("users.accounts.username")}</span>
         <input
           required
           pattern={USERNAME_PATTERN}
@@ -120,7 +122,7 @@ export function CreateAccountForm({
         />
       </label>
       <label className="field">
-        <span>E-mail</span>
+        <span>{t("users.accounts.email")}</span>
         <input
           required
           type="email"
@@ -130,7 +132,7 @@ export function CreateAccountForm({
         />
       </label>
       <label className="field">
-        <span>Weergavenaam</span>
+        <span>{t("users.accounts.displayName")}</span>
         <input value={v.display_name} onChange={(e) => setV({ ...v, display_name: e.target.value })} />
       </label>
       <NewPasswordFields
@@ -142,12 +144,12 @@ export function CreateAccountForm({
       />
       <label className="check">
         <input type="checkbox" checked={v.is_admin} onChange={(e) => setV({ ...v, is_admin: e.target.checked })} />
-        Instantiebeheerder
+        {t("users.accounts.admin")}
       </label>
       <ErrorBox error={localError ?? error} />
       <div className="form-actions">
         <button className="btn btn-primary" disabled={pending}>
-          Account aanmaken
+          {t("users.create")}
         </button>
       </div>
     </form>
@@ -168,13 +170,14 @@ export function PasswordForm({
   pending: boolean;
   submitLabel: string;
 }) {
+  const t = useT();
   const [current, setCurrent] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [localError, setLocalError] = useState<string | null>(null);
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    const m = mismatch(password, confirm);
+    const m = mismatch(password, confirm, t);
     setLocalError(m);
     if (!m) onSubmit({ current_password: current, password });
   };
@@ -182,7 +185,7 @@ export function PasswordForm({
     <form className="form" onSubmit={submit}>
       {own && (
         <label className="field">
-          <span>Huidig wachtwoord</span>
+          <span>{t("users.accounts.current")}</span>
           <input
             required
             type="password"

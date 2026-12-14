@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "../api/client";
 import { formatDate, relative } from "../format";
+import { useT } from "../i18n";
 import { Badge, Card, ErrorBox } from "./ui";
 
 const BASE = "/api/v1/me/api-keys";
@@ -20,7 +21,20 @@ interface ApiKey {
   warnings: string[];
 }
 
+// De server geeft de opmerkingen in het Nederlands (ook gebruikt door de doctor en Verloop); hier vertaald.
+function warningText(t: (key: string, vars?: Record<string, string | number>) => string, warning: string): string {
+  const days = /^(\d+) dagen niet gebruikt$/.exec(warning);
+  if (days) return t("users.apiKeys.warnings.unused", { count: Number(days[1]) });
+  const known: Record<string, string> = {
+    "geen vervaldatum": "noExpiry",
+    verlopen: "expired",
+    "nooit gebruikt": "neverUsed",
+  };
+  return known[warning] ? t(`users.apiKeys.warnings.${known[warning]}`) : warning;
+}
+
 export function ApiKeys({ isAdmin }: { isAdmin: boolean }) {
+  const t = useT();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["me", "api-keys"], queryFn: () => api.get<ApiKey[]>(BASE) });
   const [adding, setAdding] = useState(false);
@@ -46,36 +60,34 @@ export function ApiKeys({ isAdmin }: { isAdmin: boolean }) {
   const example = `curl -H "Authorization: Bearer ${token ?? "vxk_..."}" ${window.location.origin}/api/v1/stats`;
   return (
     <Card
-      title="API-sleutels voor je dashboard"
+      title={t("users.apiKeys.title")}
       actions={
         !adding && (
           <button className="btn" onClick={() => setAdding(true)}>
-            Sleutel aanmaken
+            {t("users.apiKeys.create")}
           </button>
         )
       }
     >
       <ErrorBox error={q.error ?? add.error ?? revoke.error} />
       <p className="muted small">
-        Met een sleutel leest een ander programma (bv. je dashboard) statistieken uit VaultX via{" "}
-        <code className="mono">/api/v1/stats</code>: aantal kluisitems per soort, ingelogde toestellen, sessies,
-        apps, links en logins van de laatste 24 uur.{" "}
-        {isAdmin ? "Als beheerder krijg je de cijfers van heel VaultX." : "Je krijgt enkel je eigen cijfers."} Een
-        sleutel kan niets wijzigen en geeft nooit wachtwoorden, notities of links zelf.
+        {t("users.apiKeys.intro.before")} <code className="mono">/api/v1/stats</code>
+        {t("users.apiKeys.intro.after")} {isAdmin ? t("users.apiKeys.intro.admin") : t("users.apiKeys.intro.own")}{" "}
+        {t("users.apiKeys.intro.readOnly")}
       </p>
       {token && (
         <div className="info-box">
           <p>
-            <b>Kopieer deze sleutel nu.</b> VaultX bewaart enkel een hash; je ziet hem maar één keer.
+            <b>{t("users.apiKeys.copyNow")}</b> {t("users.apiKeys.copyNowText")}
           </p>
           <code className="mono recovery-code">{token}</code>{" "}
           <button
             className="btn btn-ghost small"
             onClick={() => void navigator.clipboard?.writeText(token).then(() => setCopied(true))}
           >
-            {copied ? "Gekopieerd" : "Kopiëren"}
+            {copied ? t("common.copied") : t("common.copy")}
           </button>
-          <p className="muted small">Proberen:</p>
+          <p className="muted small">{t("users.apiKeys.try")}</p>
           <code className="mono small">{example}</code>
         </div>
       )}
@@ -89,32 +101,32 @@ export function ApiKeys({ isAdmin }: { isAdmin: boolean }) {
           }}
         >
           <label className="field">
-            <span>Naam (om de sleutel later te herkennen)</span>
+            <span>{t("users.keys.name")}</span>
             <input required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
           </label>
           <label className="field">
-            <span>Geldig</span>
+            <span>{t("users.apiKeys.valid")}</span>
             <select value={days} onChange={(e) => setDays(e.target.value)}>
-              <option value="7">7 dagen</option>
-              <option value="30">30 dagen</option>
-              <option value="90">90 dagen</option>
-              <option value="365">1 jaar</option>
+              <option value="7">{t("users.apiKeys.days", { count: 7 })}</option>
+              <option value="30">{t("users.apiKeys.days", { count: 30 })}</option>
+              <option value="90">{t("users.apiKeys.days", { count: 90 })}</option>
+              <option value="365">{t("users.apiKeys.year")}</option>
             </select>
           </label>
-          <p className="muted small">Elke sleutel verloopt. Maak tijdig een nieuwe en trek de oude dan in.</p>
+          <p className="muted small">{t("users.apiKeys.expires")}</p>
           <div className="row">
             <button className="btn btn-primary" disabled={add.isPending}>
-              Aanmaken
+              {t("users.apiKeys.createShort")}
             </button>
             <button type="button" className="btn btn-ghost" onClick={() => setAdding(false)}>
-              Annuleren
+              {t("common.cancel")}
             </button>
           </div>
         </form>
       )}
       {keys.some((k) => k.warnings.length) && (
         <p className="error-box small">
-          Sommige sleutels verlopen nooit of worden niet gebruikt. Trek ze in als je ze niet meer nodig hebt.
+          {t("users.apiKeys.warning")}
         </p>
       )}
       {keys.length > 0 && (
@@ -122,12 +134,12 @@ export function ApiKeys({ isAdmin }: { isAdmin: boolean }) {
           <table>
             <thead>
               <tr>
-                <th>Naam</th>
-                <th>Sleutel</th>
-                <th>Aangemaakt</th>
-                <th>Verloopt</th>
-                <th>Laatst gebruikt</th>
-                <th><span className="sr-only">Acties</span></th>
+                <th>{t("users.keys.columns.name")}</th>
+                <th>{t("users.apiKeys.columns.key")}</th>
+                <th>{t("users.apiKeys.columns.created")}</th>
+                <th>{t("users.apiKeys.columns.expires")}</th>
+                <th>{t("users.keys.columns.lastUsed")}</th>
+                <th><span className="sr-only">{t("users.keys.columns.actions")}</span></th>
               </tr>
             </thead>
             <tbody>
@@ -137,15 +149,19 @@ export function ApiKeys({ isAdmin }: { isAdmin: boolean }) {
                     {k.name}{" "}
                     {k.warnings.map((w) => (
                       <Badge key={w} tone="warn">
-                        {w}
+                        {warningText(t, w)}
                       </Badge>
                     ))}
                   </td>
                   <td className="mono">{k.prefix}…</td>
                   <td>{formatDate(k.created_at)}</td>
-                  <td>{k.expires_at ? formatDate(k.expires_at) : "nooit"}</td>
+                  <td>{k.expires_at ? formatDate(k.expires_at) : t("format.never")}</td>
                   <td>
-                    {k.last_used_at ? `${relative(k.last_used_at)}${k.last_used_ip ? ` vanaf ${k.last_used_ip}` : ""}` : "nog niet"}
+                    {k.last_used_at
+                      ? k.last_used_ip
+                        ? t("users.apiKeys.usedFrom", { when: relative(k.last_used_at), ip: k.last_used_ip })
+                        : relative(k.last_used_at)
+                      : t("users.keys.notYet")}
                   </td>
                   <td className="right">
                     <button
@@ -153,7 +169,7 @@ export function ApiKeys({ isAdmin }: { isAdmin: boolean }) {
                       disabled={revoke.isPending}
                       onClick={() => revoke.mutate(k.id)}
                     >
-                      Intrekken
+                      {t("users.apiKeys.revoke")}
                     </button>
                   </td>
                 </tr>

@@ -6,10 +6,12 @@ import type { Page, User, UserDetail } from "../api/types";
 import { CreateAccountForm, type NewAccount } from "../components/accounts";
 import { Badge, Card, ErrorBox, Loading, Modal, PageHeader } from "../components/ui";
 import { relative, userLabel } from "../format";
+import { useT } from "../i18n";
 
 const PAGE = 25;
 
 export function UsersPage() {
+  const t = useT();
   const [q, setQ] = useState("");
   const [offset, setOffset] = useState(0);
   const [creating, setCreating] = useState(false);
@@ -35,24 +37,25 @@ export function UsersPage() {
   return (
     <>
       <PageHeader
-        title="Gebruikers"
-        subtitle="Authentik-gebruikers verschijnen bij hun eerste login. Gewone accounts met een VaultX-wachtwoord maak je hier zelf aan."
+        title={t("users.title")}
+        subtitle={t("users.subtitle")}
         actions={
           methods.data?.password && (
             <button className="btn btn-primary" onClick={() => setCreating(true)}>
-              Account aanmaken
+              {t("users.create")}
             </button>
           )
         }
       />
-      <Modal title="Gewoon account aanmaken" open={creating} onClose={() => setCreating(false)}>
+      <Modal title={t("users.createTitle")} open={creating} onClose={() => setCreating(false)}>
         <CreateAccountForm onSubmit={(v) => create.mutate(v)} error={create.error} pending={create.isPending} />
       </Modal>
       <Card
         actions={
           <input
             className="search"
-            placeholder="Zoeken…"
+            placeholder={t("common.search")}
+            aria-label={t("common.searchLabel")}
             value={q}
             onChange={(e) => {
               setQ(e.target.value);
@@ -69,12 +72,12 @@ export function UsersPage() {
             <table>
               <thead>
                 <tr>
-                  <th>Naam</th>
-                  <th>E-mail</th>
-                  <th>Status</th>
-                  <th>Inloggen</th>
-                  <th>Authentik-groepen</th>
-                  <th>Laatste login</th>
+                  <th>{t("users.columns.name")}</th>
+                  <th>{t("users.columns.email")}</th>
+                  <th>{t("users.columns.status")}</th>
+                  <th>{t("users.columns.login")}</th>
+                  <th>{t("users.columns.groups")}</th>
+                  <th>{t("users.columns.lastLogin")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -82,12 +85,19 @@ export function UsersPage() {
                   <tr key={u.id}>
                     <td>
                       <Link to={`/users/${u.id}`}>{userLabel(u)}</Link>
-                      {u.is_admin && <Badge tone="info">admin</Badge>}
+                      {u.is_admin && <Badge tone="info">{t("users.adminBadge")}</Badge>}
                     </td>
                     <td>{u.email}</td>
-                    <td>{u.is_active ? <Badge tone="good">actief</Badge> : <Badge tone="bad">gedeactiveerd</Badge>}</td>
+                    <td>
+                      {u.is_active ? (
+                        <Badge tone="good">{t("common.active")}</Badge>
+                      ) : (
+                        <Badge tone="bad">{t("common.deactivated")}</Badge>
+                      )}
+                    </td>
                     <td className="nowrap">
-                      {u.has_authentik && <Badge tone="info">Authentik</Badge>} {u.has_password && <Badge>wachtwoord</Badge>}
+                      {u.has_authentik && <Badge tone="info">Authentik</Badge>}{" "}
+                      {u.has_password && <Badge>{t("users.passwordBadge")}</Badge>}
                     </td>
                     <td className="small">{u.idp_groups?.join(", ")}</td>
                     <td className="nowrap">{relative(u.last_login_at)}</td>
@@ -100,13 +110,13 @@ export function UsersPage() {
         {data && data.total > PAGE && (
           <div className="pager">
             <button className="btn" disabled={offset === 0} onClick={() => setOffset(offset - PAGE)}>
-              Vorige
+              {t("common.previous")}
             </button>
             <span className="muted">
-              {offset + 1}–{Math.min(offset + PAGE, data.total)} van {data.total}
+              {t("common.range", { from: offset + 1, to: Math.min(offset + PAGE, data.total), total: data.total })}
             </span>
             <button className="btn" disabled={offset + PAGE >= data.total} onClick={() => setOffset(offset + PAGE)}>
-              Volgende
+              {t("common.next")}
             </button>
           </div>
         )}

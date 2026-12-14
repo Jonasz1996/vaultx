@@ -1,0 +1,219 @@
+{
+  "detail": {
+    "pwSetSelf": "Je wachtwoord is ingesteld. Je kan nu ook zonder Authentik inloggen.",
+    "pwSetOther": "Het wachtwoord is ingesteld. Bezorg het veilig aan de gebruiker.",
+    "pwChanged": "Je wachtwoord is gewijzigd. Andere sessies die met je wachtwoord inlogden, zijn afgemeld.",
+    "adminBadge": "instantiebeheerder",
+    "deactivate": "Deactiveren…",
+    "activate": "Activeren",
+    "retryLogout": "Opnieuw afmelden in Authentik",
+    "restored": {
+      "title": "Je account is hersteld.",
+      "before": "Je nieuwe wachtwoord is ingesteld. Stel nu je tweestapsverificatie opnieuw in: een beveiligingssleutel of passkey voor je login (hieronder, bij",
+      "keys": "Beveiligingssleutels voor het wachtwoordlogin",
+      "middle": ") en de tweestapsverificatie van je kluis op",
+      "link": "Mijn kluis",
+      "after": ". Je kluis zelf en je master password zijn niet gewijzigd."
+    },
+    "identity": "Identiteit",
+    "username": "Gebruikersnaam",
+    "login": "Inloggen",
+    "passwordBadge": "VaultX-wachtwoord",
+    "lockedTitle": "Te veel foute wachtwoorden",
+    "lockedUntil": "vergrendeld tot {date}",
+    "groups": "Authentik-groepen",
+    "pwChangedAt": "Wachtwoord gewijzigd",
+    "lastLogin": "Laatste login",
+    "created": "Aangemaakt",
+    "memberships": "Lidmaatschappen",
+    "noMemberships": "Geen lidmaatschappen.",
+    "access": "Toegang",
+    "pwLogin": "Wachtwoordlogin",
+    "pwCan": "Kan inloggen met gebruikersnaam of e-mail en wachtwoord.",
+    "pwNone": "Geen VaultX-wachtwoord.",
+    "changeOwn": "Mijn wachtwoord wijzigen",
+    "reset": "Wachtwoord resetten",
+    "set": "Wachtwoord instellen",
+    "removeConfirm": "Wachtwoordlogin weghalen? Inloggen kan dan enkel nog via Authentik.",
+    "remove": "Wachtwoordlogin weghalen",
+    "adminRights": "Beheerdersrechten",
+    "adminGranted": "Instantiebeheerder, toegekend in VaultX.",
+    "adminViaGroup": "Instantiebeheerder via een Authentik-groep.",
+    "adminNone": "Geen instantiebeheerder.",
+    "revokeAdmin": "Rechten intrekken in VaultX",
+    "makeAdmin": "Beheerder maken in VaultX",
+    "pwHint": "Daarna kan {name} ook zonder Authentik inloggen, met gebruikersnaam {username} en dit wachtwoord. Het blijft hetzelfde account, met dezelfde kluis en notities.",
+    "change": "Wijzigen",
+    "sessions": "Actieve sessies",
+    "signOutOthers": "Alle andere afmelden",
+    "revokeAll": "Alle sessies intrekken",
+    "columns": {
+      "started": "Gestart",
+      "via": "Via",
+      "lastActive": "Laatst actief",
+      "expires": "Verloopt",
+      "browser": "Browser"
+    },
+    "signOut": "Afmelden",
+    "thisSession": "deze sessie",
+    "viaPassword": "wachtwoord",
+    "signOutSession": "Sessie van {date} afmelden",
+    "noSessions": "Geen actieve sessies.",
+    "activity": "Recente activiteit",
+    "noActivity": "Geen activiteit."
+  },
+  "title": "Gebruikers",
+  "subtitle": "Authentik-gebruikers verschijnen bij hun eerste login. Gewone accounts met een VaultX-wachtwoord maak je hier zelf aan.",
+  "create": "Account aanmaken",
+  "createTitle": "Gewoon account aanmaken",
+  "columns": {
+    "name": "Naam",
+    "email": "E-mail",
+    "status": "Status",
+    "login": "Inloggen",
+    "groups": "Authentik-groepen",
+    "lastLogin": "Laatste login"
+  },
+  "adminBadge": "admin",
+  "passwordBadge": "wachtwoord",
+  "accounts": {
+    "newPassword": "Nieuw wachtwoord",
+    "hide": "Verbergen",
+    "show": "Tonen",
+    "generate": "Genereren",
+    "notMaster": "Gebruik niet je master password van de kluis.",
+    "again": "Nogmaals",
+    "mismatch": "De twee wachtwoorden zijn niet gelijk.",
+    "intro": "Een gewoon account logt in met gebruikersnaam (of e-mail) en wachtwoord, zonder Authentik. Het e-mailadres wordt ook het adres van de kluis.",
+    "username": "Gebruikersnaam",
+    "email": "E-mail",
+    "displayName": "Weergavenaam",
+    "admin": "Instantiebeheerder",
+    "current": "Huidig wachtwoord"
+  },
+  "deactivate": {
+    "logoutFailed": "{name} is gedeactiveerd, maar afmelden in Authentik lukte niet: {error}",
+    "loggedOut": {
+      "one": "{name} is gedeactiveerd en afgemeld in Authentik: {count} sessie beëindigd ({accounts}).",
+      "other": "{name} is gedeactiveerd en afgemeld in Authentik: {count} sessies beëindigd ({accounts})."
+    },
+    "nobody": "{name} is gedeactiveerd. In Authentik was er niemand om af te melden.",
+    "skipped": "De authentik Default Admin ({accounts}) is overgeslagen: die meldt VaultX nooit af.",
+    "notFound": {
+      "one": "{count} identiteit bestaat niet (meer) in Authentik.",
+      "other": "{count} identiteiten bestaan niet (meer) in Authentik."
+    },
+    "title": "{name} deactiveren",
+    "intro": "{name} kan dan niet meer inloggen bij VaultX. Alle sessies in VaultX stoppen meteen en de Bitwarden-apps melden zich af. De kluis, de notities en de links blijven bewaard; activeren kan later weer.",
+    "alsoAuthentik": "Ook overal afmelden in Authentik",
+    "authentikHelp": "Beëindigt de sessies van {name} in Authentik, ook van gekoppelde Authentik-accounts: apps achter Authentik vragen dan opnieuw om aan te melden. De authentik Default Admin (akadmin) slaat VaultX altijd over. Het Authentik-account zelf blijft actief; nieuwe aanmeldingen tegenhouden doe je in Authentik.",
+    "button": "Deactiveren"
+  },
+  "identities": {
+    "title": "Authentik-accounts",
+    "link": "Authentik-account koppelen",
+    "onlyThere": "Koppelen kan enkel op het adres waar Authentik-login werkt.",
+    "linked": "Het Authentik-account is gekoppeld.",
+    "own": "Je meldde bij Authentik aan met het account dat al bij dit VaultX-account hoort. Meld bij Authentik af en kies bij het koppelen het andere account (bv. akadmin).",
+    "intro": "Authentik is een extra manier om in te loggen: je e-mail en wachtwoord blijven altijd werken. Koppel hier een tweede Authentik-account (bv. akadmin), dan kom je daarmee in dit account in plaats van in een nieuw, leeg account. Ben je bij Authentik al als een ander account aangemeld, meld daar dan eerst af.",
+    "none": "Nog geen Authentik-account gekoppeld.",
+    "columns": {
+      "account": "Authentik-account",
+      "linked": "Gekoppeld",
+      "lastUsed": "Laatst gebruikt",
+      "actions": "Acties"
+    },
+    "ownBadge": "eigen",
+    "unlink": "Loskoppelen"
+  },
+  "totp": {
+    "title": "Authenticator-app voor het wachtwoordlogin",
+    "on": "aan",
+    "off": "uit",
+    "keepCode": "Bewaar deze herstelcode.",
+    "keepCodeText": "Ben je je telefoon en je sleutels kwijt, dan log je daarmee toch in met je wachtwoord; de tweede stap voor je login gaat dan uit. Je ziet hem maar één keer.",
+    "intro": "Na je VaultX-wachtwoord vraagt de loginpagina een code van 6 cijfers uit een app zoals Aegis, 2FAS of Google Authenticator. Dit werkt op elk adres, ook op het LAN-IP, waar een beveiligingssleutel niet kan. Heb je ook een sleutel, dan kies je bij het inloggen zelf.",
+    "qrAlt": "QR-code voor je authenticator-app",
+    "scan": "Scan de QR-code, of typ de sleutel over:",
+    "code": "Code uit de app",
+    "checking": "Controleren…",
+    "confirm": "Bevestigen en aanzetten",
+    "password": "Je VaultX-wachtwoord",
+    "codeOrRecovery": "Code uit de app of je herstelcode",
+    "next": "Verder",
+    "removeApp": "App weghalen",
+    "remove": "Authenticator-app weghalen",
+    "add": "Authenticator-app koppelen"
+  },
+  "keys": {
+    "notHere": "Je sleutel werkt hier niet. Vul een code uit je app of je herstelcode in.",
+    "title": "Beveiligingssleutels voor het wachtwoordlogin",
+    "on": "aan",
+    "off": "uit",
+    "keepCode": "Bewaar deze herstelcode.",
+    "keepCodeText": "Ben je je sleutel kwijt, dan log je daarmee toch in met je wachtwoord; de sleutels voor je login gaan dan uit. Je ziet hem maar één keer.",
+    "intro": {
+      "before": "Na je VaultX-wachtwoord vraagt de loginpagina dan ook je YubiKey, een andere FIDO2-sleutel of een passkey. Werkt enkel op",
+      "aDomain": "een domeinnaam",
+      "after": "; op een IP-adres log je in met je authenticator-app (hierboven) of je herstelcode. Inloggen via Authentik gebruikt de MFA van Authentik zelf. Sleutels voor je kluis stel je in bij Mijn kluis."
+    },
+    "noDomain": "VaultX heeft geen domeinnaam (VAULTX_PUBLIC_URL is een IP-adres), dus sleutels kunnen hier niet.",
+    "columns": {
+      "name": "Naam",
+      "added": "Gekoppeld",
+      "lastUsed": "Laatst gebruikt",
+      "actions": "Acties"
+    },
+    "passkey": "passkey",
+    "notYet": "nog niet",
+    "remove": "Weghalen",
+    "name": "Naam (om de sleutel later te herkennen)",
+    "password": "Je VaultX-wachtwoord",
+    "proof": "Code uit je authenticator-app of herstelcode (leeg: bevestigen met een gekoppelde sleutel)",
+    "waiting": "Wachten op je sleutel…",
+    "checking": "Controleren…",
+    "link": "Koppelen",
+    "removeKey": "Sleutel weghalen",
+    "unsupported": "Deze browser ondersteunt geen beveiligingssleutels",
+    "add": "Sleutel of passkey toevoegen"
+  },
+  "apiKeys": {
+    "title": "API-sleutels voor je dashboard",
+    "create": "Sleutel aanmaken",
+    "createShort": "Aanmaken",
+    "intro": {
+      "before": "Met een sleutel leest een ander programma (bv. je dashboard) statistieken uit VaultX via",
+      "after": ": aantal kluisitems per soort, ingelogde toestellen, sessies, apps, links en logins van de laatste 24 uur.",
+      "admin": "Als beheerder krijg je de cijfers van heel VaultX.",
+      "own": "Je krijgt enkel je eigen cijfers.",
+      "readOnly": "Een sleutel kan niets wijzigen en geeft nooit wachtwoorden, notities of links zelf."
+    },
+    "copyNow": "Kopieer deze sleutel nu.",
+    "copyNowText": "VaultX bewaart enkel een hash; je ziet hem maar één keer.",
+    "try": "Proberen:",
+    "valid": "Geldig",
+    "days": {
+      "one": "{count} dag",
+      "other": "{count} dagen"
+    },
+    "year": "1 jaar",
+    "expires": "Elke sleutel verloopt. Maak tijdig een nieuwe en trek de oude dan in.",
+    "warning": "Sommige sleutels verlopen nooit of worden niet gebruikt. Trek ze in als je ze niet meer nodig hebt.",
+    "columns": {
+      "key": "Sleutel",
+      "created": "Aangemaakt",
+      "expires": "Verloopt"
+    },
+    "usedFrom": "{when} vanaf {ip}",
+    "revoke": "Intrekken",
+    "warnings": {
+      "noExpiry": "geen vervaldatum",
+      "expired": "verlopen",
+      "neverUsed": "nooit gebruikt",
+      "unused": {
+        "one": "{count} dag niet gebruikt",
+        "other": "{count} dagen niet gebruikt"
+      }
+    }
+  }
+}

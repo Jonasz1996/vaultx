@@ -7,9 +7,9 @@ import { Loading } from "./ui";
 
 /** `label` is een vertaalsleutel. */
 export const SSO_TABS = [
-  { to: "/sso", label: "sso.tabs.overview", plugin: "sso-beheer", end: true, adminOnly: false },
-  { to: "/sso/migratie", label: "sso.tabs.migration", plugin: "sso-migratie", end: false, adminOnly: false },
-  { to: "/sso/plugins", label: "sso.tabs.plugins", plugin: "sso-plugins", end: false, adminOnly: true },
+  { to: "/sso", label: "ssoTabs.overview", plugin: "sso-beheer", end: true, adminOnly: false },
+  { to: "/sso/migratie", label: "ssoTabs.migration", plugin: "sso-migratie", end: false, adminOnly: false },
+  { to: "/sso/plugins", label: "ssoTabs.plugins", plugin: "sso-plugins", end: false, adminOnly: true },
 ];
 
 export function SsoTabsLayout() {

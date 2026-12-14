@@ -5,6 +5,7 @@ import { api } from "../api/client";
 import { usePluginOn } from "../api/hooks";
 import { Badge, Card, Empty, ErrorBox, Loading, PageHeader, Stat } from "../components/ui";
 import { formatDate, relative } from "../format";
+import { t as translate, useT } from "../i18n";
 
 export interface VaultAccountRow {
   user_id: string;
@@ -44,18 +45,19 @@ const PAGE = 100;
 /** Tweestapsverificatie van een kluis in woorden, voor de badge. */
 export function twoFactorLabel(r: Pick<VaultAccountRow, "totp" | "security_keys">): string | null {
   const parts: string[] = [];
-  if (r.totp) parts.push("authenticator-app");
-  if (r.security_keys > 0) parts.push(r.security_keys === 1 ? "1 sleutel" : `${r.security_keys} sleutels`);
+  if (r.totp) parts.push(translate("vaults.twoFa.app"));
+  if (r.security_keys > 0) parts.push(translate("vaults.twoFa.keys", { count: r.security_keys }));
   return parts.length ? parts.join(" + ") : null;
 }
 
 /** Passkeys om de kluis te ontgrendelen in woorden (backlog 274); nooit hun namen. */
 export function unlockLabel(count: number): string | null {
   if (count <= 0) return null;
-  return count === 1 ? "1 passkey om te ontgrendelen" : `${count} passkeys om te ontgrendelen`;
+  return translate("vaults.unlock", { count });
 }
 
 export function VaultsPage() {
+  const t = useT();
   const [q, setQ] = useState("");
   const [onlyVault, setOnlyVault] = useState(true);
   const [offset, setOffset] = useState(0);
@@ -66,24 +68,24 @@ export function VaultsPage() {
       api.get<VaultAdminPage>("/api/v1/admin/vaults", { q, only_vault: onlyVault, limit: PAGE, offset }),
     placeholderData: keepPreviousData,
   });
-  const t = data?.totals;
+  const totals = data?.totals;
   return (
     <>
       <PageHeader
-        title="Kluizen"
-        subtitle="Per gebruiker: kluis, tweestapsverificatie, apparaten en aantallen. VaultX toont hier nooit inhoud of sleutels."
+        title={t("vaults.title")}
+        subtitle={t("vaults.subtitle")}
       />
-      {t && (
+      {totals && (
         <div className="stats">
-          <Stat label="Actieve gebruikers" value={t.users} />
-          <Stat label="Kluizen" value={t.vaults} />
-          <Stat label="Met tweestapsverificatie" value={t.with_2fa} />
-          <Stat label="Zonder tweestapsverificatie" value={t.without_2fa} />
-          {(unlockOn || t.with_unlock_passkey > 0) && (
+          <Stat label={t("vaults.stats.users")} value={totals.users} />
+          <Stat label={t("vaults.stats.vaults")} value={totals.vaults} />
+          <Stat label={t("vaults.stats.with2fa")} value={totals.with_2fa} />
+          <Stat label={t("vaults.stats.without2fa")} value={totals.without_2fa} />
+          {(unlockOn || totals.with_unlock_passkey > 0) && (
             <Stat
-              label="Met passkey om te ontgrendelen"
-              value={t.with_unlock_passkey}
-              hint={unlockOn ? undefined : "plugin uit: ze werken nu niet"}
+              label={t("vaults.stats.withUnlock")}
+              value={totals.with_unlock_passkey}
+              hint={unlockOn ? undefined : t("vaults.stats.pluginOff")}
             />
           )}
         </div>
@@ -100,12 +102,12 @@ export function VaultsPage() {
                   setOffset(0);
                 }}
               />{" "}
-              Enkel met kluis
+              {t("vaults.onlyVault")}
             </label>
             <input
               className="search"
-              placeholder="Zoeken…"
-              aria-label="Zoeken"
+              placeholder={t("common.search")}
+              aria-label={t("common.searchLabel")}
               value={q}
               onChange={(e) => {
                 setQ(e.target.value);
@@ -119,19 +121,19 @@ export function VaultsPage() {
         {isLoading ? (
           <Loading />
         ) : !data?.items.length ? (
-          <Empty>Geen gebruikers gevonden.</Empty>
+          <Empty>{t("vaults.empty")}</Empty>
         ) : (
           <div className="table-wrap">
             <table>
               <thead>
                 <tr>
-                  <th>Gebruiker</th>
-                  <th>Kluis</th>
-                  <th>Tweestapsverificatie</th>
-                  <th>Apparaten</th>
-                  <th>Laatste sync</th>
-                  <th>Items</th>
-                  <th>Overig</th>
+                  <th>{t("vaults.columns.user")}</th>
+                  <th>{t("vaults.columns.vault")}</th>
+                  <th>{t("vaults.columns.twoFa")}</th>
+                  <th>{t("vaults.columns.devices")}</th>
+                  <th>{t("vaults.columns.lastSync")}</th>
+                  <th>{t("vaults.columns.items")}</th>
+                  <th>{t("vaults.columns.other")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -142,49 +144,51 @@ export function VaultsPage() {
                     <tr key={r.user_id}>
                       <td>
                         <Link to={`/users/${r.user_id}`}>{r.name}</Link>
-                        {!r.is_active && <Badge tone="bad">gedeactiveerd</Badge>}
+                        {!r.is_active && <Badge tone="bad">{t("common.deactivated")}</Badge>}
                         <div className="small muted">{r.vault_email ?? r.email}</div>
                       </td>
                       <td className="small">
                         {r.has_vault ? (
                           <>
-                            <Badge tone="good">actief</Badge> sinds {formatDate(r.created_at)}
+                            <Badge tone="good">{t("common.active")}</Badge> {t("vaults.since", { date: formatDate(r.created_at) })}
                             <div className={r.kdf_weak ? "" : "muted"}>
                               {r.kdf}{" "}
                               {r.kdf_weak && (
-                                <Badge tone="warn" title="Lager dan de Bitwarden-standaard. Te wijzigen in de app bij Instellingen > Beveiliging > Sleutels.">
-                                  zwak
+                                <Badge tone="warn" title={t("vaults.weakTitle")}>
+                                  {t("vaults.weak")}
                                 </Badge>
                               )}
                             </div>
                             {unlock && (
-                              <div title="Deze passkeys openen de webkluis, Notities en de Configs-kluis zonder master password. Namen toont VaultX hier nooit.">
+                              <div title={t("vaults.unlockTitle")}>
                                 {unlock}
-                                {!unlockOn && <span className="muted"> (plugin uit)</span>}
+                                {!unlockOn && <span className="muted"> {t("vaults.pluginOff")}</span>}
                               </div>
                             )}
-                            {r.locked_until && <Badge tone="bad">geblokkeerd tot {formatDate(r.locked_until)}</Badge>}
+                            {r.locked_until && <Badge tone="bad">{t("vaults.lockedUntil", { date: formatDate(r.locked_until) })}</Badge>}
                           </>
                         ) : (
-                          <span className="muted">geen kluis</span>
+                          <span className="muted">{t("vaults.noVault")}</span>
                         )}
                       </td>
-                      <td>{r.has_vault && (twoFa ? <Badge tone="good">{twoFa}</Badge> : <Badge tone="warn">uit</Badge>)}</td>
+                      <td>{r.has_vault && (twoFa ? <Badge tone="good">{twoFa}</Badge> : <Badge tone="warn">{t("vaults.off")}</Badge>)}</td>
                       <td>{r.has_vault ? r.devices : ""}</td>
                       <td className="nowrap">{r.has_vault ? relative(r.last_sync_at) : ""}</td>
                       <td>
                         {r.has_vault && (
                           <>
                             {r.items}
-                            {r.trashed > 0 && <span className="small muted"> (+{r.trashed} in prullenbak)</span>}
+                            {r.trashed > 0 && <span className="small muted"> {t("vaults.trashed", { count: r.trashed })}</span>}
                           </>
                         )}
                       </td>
                       <td className="small">
-                        {r.shared_vaults > 0 && <div>{r.shared_vaults} gedeelde kluis(en)</div>}
-                        {r.sends > 0 && <div>{r.sends} Send(s)</div>}
-                        {r.emergency_contacts > 0 && <div>{r.emergency_contacts} noodcontact(en)</div>}
-                        {r.api_key && <div>API-sleutel (CLI)</div>}
+                        {r.shared_vaults > 0 && <div>{t("vaults.other.shared", { count: r.shared_vaults })}</div>}
+                        {r.sends > 0 && <div>{t("vaults.other.sends", { count: r.sends })}</div>}
+                        {r.emergency_contacts > 0 && (
+                          <div>{t("vaults.other.emergency", { count: r.emergency_contacts })}</div>
+                        )}
+                        {r.api_key && <div>{t("vaults.other.apiKey")}</div>}
                       </td>
                     </tr>
                   );
@@ -196,19 +200,19 @@ export function VaultsPage() {
         {data && data.total > PAGE && (
           <div className="pager">
             <button className="btn" disabled={offset === 0} onClick={() => setOffset(offset - PAGE)}>
-              Vorige
+              {t("common.previous")}
             </button>
             <span className="muted">
-              {offset + 1}–{Math.min(offset + PAGE, data.total)} van {data.total}
+              {t("common.range", { from: offset + 1, to: Math.min(offset + PAGE, data.total), total: data.total })}
             </span>
             <button className="btn" disabled={offset + PAGE >= data.total} onClick={() => setOffset(offset + PAGE)}>
-              Volgende
+              {t("common.next")}
             </button>
           </div>
         )}
       </Card>
       <p className="muted small">
-        Tweestapsverificatie van een kluis uitzetten (telefoon en herstelcode kwijt) doe je op de pagina van de gebruiker.
+        {t("vaults.footer")}
       </p>
     </>
   );
