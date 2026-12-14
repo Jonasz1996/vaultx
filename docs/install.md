@@ -47,16 +47,27 @@ cd /opt/vaultx && sudo docker compose exec backend python -m app.cli create-user
 
 ## Requirements
 
-| | Minimum | Recommended |
+| | Without optional parts (minimum) | With everything (recommended) |
 |---|---|---|
+| What you can do | The vault for the Bitwarden apps and VaultX Invuller, the web vault, local login with a second factor; every plugin off | Every plugin on, with real data: Links (readable copies, files, RSS), notes with attachments, Send with files, Authentik and NPM automation, the nightly backup check |
 | CPU | 1 core, 64-bit: amd64 (x86-64) or arm64 | 2 cores |
 | Memory (RAM) | 1 GB; Windows with Docker Desktop: 4 GB | 2 GB; Windows: 8 GB |
-| Free disk space | 2 GB | 10 GB (attachments and backups) |
+| Free disk space | 2 GB | 10 GB, and more as attachments, Links files and backups grow |
 | Software, Linux | Docker Engine with Docker Compose v2 (the installer can install Docker) | the current Docker Engine |
 | Software, Windows | Windows 10 or 11 (64-bit) with Docker Desktop (the installer offers it via winget) | Docker Desktop with the WSL 2 backend |
 
-The installer stops below the minimum and warns below the recommended values. To install anyway,
-set `VAULTX_SKIP_CHECKS=1`, for example
+VaultX has no optional containers: plugins run in the backend, so "with everything" mainly needs
+more disk space, and a bit more memory and CPU for the background jobs.
+
+- **First installation from the source code** (when the images cannot be downloaded): building
+  VaultX temporarily needs about 2 GB of free memory and 6 GB of free disk space.
+- **Cluster** (ClusterForge, 3 nodes): per node about the same as one machine, plus 150 to 250 MB
+  for PostgreSQL with Patroni.
+
+These values are estimates; measured values follow after the first public release.
+
+The installer stops below the left column (the minimum) and warns below the right column (with
+everything). To install anyway, set `VAULTX_SKIP_CHECKS=1`, for example
 `curl -fsSL https://docs.jbogaert.be/vaultx/install.sh | VAULTX_SKIP_CHECKS=1 bash`.
 
 ## Options
@@ -83,7 +94,7 @@ In PowerShell: `$env:VAULTX_HTTP_PORT = "8081"; irm https://docs.jbogaert.be/vau
 When the images cannot be downloaded (before the first published release, or without access to
 `ghcr.io`), the installer builds them on your machine from the source code on GitHub: the release
 tag of `VAULTX_VERSION`, or the branch `main` for `latest`. That takes a few minutes and needs
-about 2 GB of memory, 6 GB of free disk space and Docker Buildx (part of Docker Desktop and of the
+about 2 GB of free memory, 6 GB of free disk space and Docker Buildx (part of Docker Desktop and of the
 packages from get.docker.com). Running the install command again builds the newest version again;
 once the images can be downloaded, it uses those.
 

@@ -12,7 +12,7 @@
 #   5. creates /opt/vaultx/.env with random secrets (mode 600), unless it already exists;
 #   6. runs "docker compose pull" and "docker compose up -d" and shows the address. When the VaultX
 #      images cannot be downloaded (no published release yet, or no access to ghcr.io), it builds
-#      them from the source code on GitHub instead: a few minutes, with about 2 GB memory.
+#      them from the source code on GitHub instead: a few minutes, with about 2 GB free memory.
 #
 # Optional settings (environment variables):
 #   VAULTX_DIR           install directory (default /opt/vaultx)
@@ -32,14 +32,18 @@
 # Everything runs inside main(), so a download that breaks off halfway does nothing.
 set -euo pipefail
 
-# Minimum and recommended requirements. README.md and docs/install.md show the same values.
+# Requirements, the same values as in README.md and docs/install.md: the minimum is VaultX without
+# optional parts (every plugin off), the recommendation is VaultX with everything (every plugin on,
+# with attachments, Links files and backups). Below the minimum the script stops; below the
+# recommendation it warns.
 MIN_CPUS=1
 REC_CPUS=2
 MIN_RAM_MB=1024
 REC_RAM_MB=2048
 MIN_DISK_MB=2048
 REC_DISK_MB=10240
-# Building the images from the source code (only when they cannot be downloaded) needs more.
+# Building the images from the source code (only when they cannot be downloaded) needs more for a
+# while: about 2 GB of free memory on top of what already runs.
 BUILD_RAM_MB=2048
 BUILD_DISK_MB=6144
 
@@ -126,9 +130,19 @@ check_requirements() {
     fi
   fi
 
-  [ "$cpus" -ge "$REC_CPUS" ] || warn "$REC_CPUS CPU cores are recommended."
-  [ $((ram_mb * 10)) -ge $((REC_RAM_MB * 9)) ] || warn "$REC_RAM_MB MB memory is recommended."
-  [ "$disk_mb" -ge "$REC_DISK_MB" ] || warn "$REC_DISK_MB MB free disk space is recommended (attachments and backups)."
+  local short=() list="" s
+  [ "$cpus" -ge "$REC_CPUS" ] || short+=("$REC_CPUS CPU cores")
+  [ $((ram_mb * 10)) -ge $((REC_RAM_MB * 9)) ] || short+=("$REC_RAM_MB MB memory")
+  [ "$disk_mb" -ge "$REC_DISK_MB" ] || short+=("$REC_DISK_MB MB free disk space")
+  if [ "${#short[@]}" -eq 0 ]; then
+    say "Enough for VaultX with everything (every plugin on)."
+    return
+  fi
+  for s in "${short[@]}"; do
+    list="${list:+$list, }$s"
+  done
+  [ "${#problems[@]}" -gt 0 ] || say "Enough for VaultX without optional parts (every plugin off)."
+  warn "with everything (every plugin on, with attachments, Links files and backups) VaultX recommends $list."
 }
 
 ensure_docker() {
@@ -203,9 +217,10 @@ ENV
 build_images() {
   local dir=$1 repo=$2 ref=$3 tmpdir=$4 source_url=${VAULTX_SOURCE_URL:-} sha="" ram_mb disk_mb docker_root
 
-  ram_mb=$(awk '/^MemTotal:/ { print int($2 / 1024) }' /proc/meminfo)
-  [ $((ram_mb * 10)) -ge $((BUILD_RAM_MB * 9)) ] ||
-    warn "building needs about $BUILD_RAM_MB MB memory (this machine has $ram_mb MB): it may fail or be slow."
+  # Free memory now (MemAvailable; very old kernels only know MemFree), not the total.
+  ram_mb=$(awk '/^MemAvailable:/ { a = $2 } /^MemFree:/ { f = $2 } END { print int((a ? a : f) / 1024) }' /proc/meminfo)
+  [ "$ram_mb" -ge "$BUILD_RAM_MB" ] ||
+    warn "building needs about $BUILD_RAM_MB MB free memory for a while ($ram_mb MB free now): it may fail or be slow. Stop other programs or add swap first."
   docker_root=$(as_root docker info --format '{{.DockerRootDir}}' 2>/dev/null || echo /var/lib/docker)
   disk_mb=$(free_mb "$docker_root")
   [ "$disk_mb" -ge "$BUILD_DISK_MB" ] ||

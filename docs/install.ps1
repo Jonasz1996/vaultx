@@ -27,14 +27,20 @@
         [CmdletBinding()]
         param()
 
-        # Minimum and recommended requirements. README.md and docs/install.md show the same values.
-        # Docker Desktop itself needs 4 GB of memory, so Windows needs more than Linux.
+        # Requirements, the same values as in README.md and docs/install.md: the minimum is VaultX
+        # without optional parts (every plugin off), the recommendation is VaultX with everything
+        # (every plugin on, with attachments, Links files and backups). Docker Desktop itself needs
+        # 4 GB of memory, so Windows needs more than Linux.
         $MinCpus = 1
         $RecCpus = 2
         $MinRamGB = 4
         $RecRamGB = 8
         $MinDiskMB = 2048
         $RecDiskMB = 10240
+        # Building the images from the source code (only when they cannot be downloaded) needs more
+        # for a while: about 2 GB of free memory and 6 GB of free disk space.
+        $BuildRamGB = 2
+        $BuildDiskMB = 6144
 
         $DocsUrl = 'https://docs.jbogaert.be/vaultx/'
         # The progress bar of Invoke-WebRequest makes downloads very slow in Windows PowerShell 5.1.
@@ -79,9 +85,16 @@
                 return
             }
         }
-        if ($cpus -lt $RecCpus) { Write-Warning "$RecCpus CPU cores are recommended." }
-        if ($ramGB -lt ($RecRamGB * 0.9)) { Write-Warning "$RecRamGB GB memory is recommended." }
-        if ($diskMB -lt $RecDiskMB) { Write-Warning "$RecDiskMB MB free disk space is recommended (attachments and backups)." }
+        $short = @()
+        if ($cpus -lt $RecCpus) { $short += "$RecCpus CPU cores" }
+        if ($ramGB -lt ($RecRamGB * 0.9)) { $short += "$RecRamGB GB memory" }
+        if ($diskMB -lt $RecDiskMB) { $short += "$RecDiskMB MB free disk space" }
+        if ($short.Count -eq 0) {
+            Write-Step 'Enough for VaultX with everything (every plugin on).'
+        } else {
+            if ($problems.Count -eq 0) { Write-Step 'Enough for VaultX without optional parts (every plugin off).' }
+            Write-Warning ('With everything (every plugin on, with attachments, Links files and backups) VaultX recommends ' + ($short -join ', ') + '.')
+        }
 
         # 2. Docker Desktop
         if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
@@ -199,7 +212,7 @@
                 }
             }
             if (-not $pulled) {
-                if (-not (Build-Images $Repo $version $DocsUrl)) { return }
+                if (-not (Build-Images $Repo $version $DocsUrl $BuildRamGB $BuildDiskMB)) { return }
             }
             Write-Step 'Starting VaultX (database, migrations, backend, web interface)'
             if ((Invoke-Native 'docker' @('compose', 'up', '-d', '--remove-orphans')) -ne 0) {
@@ -246,12 +259,23 @@
 
     # Build the images from the source code when they cannot be downloaded (in the install folder).
     # Returns $true when the images were built.
-    function Build-Images([string]$Repo, [string]$Ref, [string]$DocsUrl) {
+    function Build-Images([string]$Repo, [string]$Ref, [string]$DocsUrl, [double]$BuildRamGB, [int]$BuildDiskMB) {
         $sourceUrl = Get-Setting 'VAULTX_SOURCE_URL' ''
         $sha = ''
         if ((Invoke-Native 'docker' @('buildx', 'version') -Quiet) -ne 0) {
             Write-Fail 'Building the images needs Docker Buildx. Update Docker Desktop and run this command again.'
             return $false
+        }
+        # Free memory now, not the total: Docker Desktop and other programs already use part of it.
+        $freeGB = [Math]::Round((Get-CimInstance -ClassName Win32_OperatingSystem).FreePhysicalMemory / 1MB, 1)
+        if ($freeGB -lt $BuildRamGB) {
+            Write-Warning "Building needs about $BuildRamGB GB free memory for a while ($freeGB GB free now): it may fail or be slow. Close other programs first."
+        }
+        # Docker Desktop keeps its images and build cache on the system drive.
+        $systemRoot = [IO.Path]::GetPathRoot($env:SystemRoot)
+        $systemFreeMB = [Math]::Floor((New-Object IO.DriveInfo $systemRoot).AvailableFreeSpace / 1MB)
+        if ($systemFreeMB -lt $BuildDiskMB) {
+            Write-Warning "Building needs about $BuildDiskMB MB free disk space on $systemRoot ($systemFreeMB MB free now)."
         }
         if (-not $sourceUrl) {
             # The exact commit, so that Settings > About & updates shows it. Not known: built anyway.
