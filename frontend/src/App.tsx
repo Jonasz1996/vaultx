@@ -51,7 +51,7 @@ const ApplicationDetailPage = page(() => import("./pages/ApplicationDetail"), "A
 const AuditPageView = page(() => import("./pages/Audit"), "AuditPageView");
 const CatalogPage = page(() => import("./pages/Catalog"), "CatalogPage");
 const ConfigExportsPage = page(() => import("./pages/ConfigExports"), "ConfigExportsPage");
-const BrowserExtensionsPage = page(() => import("./pages/BrowserExtensions"), "BrowserExtensionsPage");
+const BrowserExtensionsPage = page(() => import("./pages/BrowserExtensions"), "BrowserExtensionsPage", ["extensions"]);
 const IntegrationsPage = page(() => import("./pages/Integrations"), "IntegrationsPage");
 const PluginsPage = page(() => import("./pages/Plugins"), "PluginsPage");
 const SsoPluginsPage = page(() => import("./pages/SsoPlugins"), "SsoPluginsPage");

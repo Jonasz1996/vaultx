@@ -398,12 +398,8 @@
       h("button", { type: "button", class: "nav-line", onclick: () => VXP.go({ view: "export" }) }, icon("download", 16), h("span", {}, t("Kluis exporteren")), icon("chevron", 14)),
       h("a", { class: "nav-line", href: `${status.server}/`, target: "_blank", rel: "noopener" }, icon("external", 16), h("span", {}, t("VaultX openen (importeren, rapporten, gedeelde kluizen)")), icon("chevron", 14)));
 
-    const about = card(t("Over"),
-      h("p", { class: "small" }, t("VaultX Invuller {version}", { version: status.version })),
-      status.latestVersion
-        ? h("p", { class: "warn small" }, t("Nieuwe versie {latest} beschikbaar (je hebt {version}).", { latest: status.latestVersion, version: status.version }), " ",
-            h("a", { href: `${status.server}/browserextensies`, target: "_blank", rel: "noopener" }, t("Naar Browserextensies in VaultX")))
-        : null);
+    // Een nieuwere versie staat bovenaan elk scherm (popup.js, updateBanner).
+    const about = card(t("Over"), h("p", { class: "small" }, t("VaultX Invuller {version}", { version: status.version })));
 
     return { node: h("div", { class: "settings-view" }, account, security, autofill, look, vault, await profileBox(), await shortcutsBox(), about, err) };
   };

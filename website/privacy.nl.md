@@ -16,3 +16,20 @@ Meldingen bevatten nooit geheimen, wachtwoorden of kluisinhoud.
 
 De server bewaart je kluis **versleuteld**; hij ziet nooit je master password of ontsleutelde items.
 Zie `docs/wat-ziet-de-server.md` in de repo voor de volledige lijst van wat de server bewaart.
+
+## Browserextensie (VaultX Invuller)
+
+De extensie praat enkel met de VaultX-server waarvan je zelf het adres invult. Ze heeft geen
+telemetrie of analytics en stuurt niets naar de ontwikkelaars of naar wie dan ook.
+
+- **Je kluis** (logins, kaarten, identiteiten, notities, passkeys) komt versleuteld van je eigen
+  server. De extensie ontsleutelt ze in je browser en houdt de sleutel enkel in het sessiegeheugen.
+- **De pagina waarop je bent**: de extensie leest het adres en het loginformulier om je logins voor
+  te stellen en in te vullen. Ze meldt aan je eigen server enkel de host waar ze een login invulde
+  (te zien op *Mijn kluis*), nooit volledige adressen of de inhoud van de pagina.
+- **Bladwijzers en instellingen** synct ze enkel als je het VaultX-profiel in die browser aanzet,
+  versleuteld met je kluissleutel voor ze de browser verlaten.
+- **Klembord**: ze kopieert enkel als je erom vraagt (kopieerknop, menu of sneltoets) en maakt het
+  klembord daarna leeg. Ze leest nooit wat je plakt.
+- **Updates**: ze vraagt je eigen server welke versie hij aanbiedt, om te melden dat er een nieuwere
+  is.

@@ -3,6 +3,11 @@
 Zie app/models/browser_extension.py. VaultX controleert bij het opladen dat het echt deze
 extensie is (gecko-id), welke versie, en dat Mozilla ze ondertekende (META-INF/mozilla.rsa of
 cose.sig). De handtekening zelf controleert Firefox bij het installeren.
+
+Updatekanaal (client-apps 14/12, punt 1): staat in de ondertekende XPI een update_url naar
+/api/v1/browser-extensions/updates.json (de workflow invuller-firefox-sign.yml zet ze erin), dan
+vraagt Firefox dat adres elke dag en installeert hij zelf de nieuwste ondertekende versie die
+hier opgeladen is.
 """
 
 from __future__ import annotations
@@ -25,6 +30,8 @@ from app.models import BrowserExtensionPackage
 # Zelfde id als browser_specific_settings.gecko.id in extension/manifest.json (een test houdt
 # beide gelijk).
 FIREFOX_ID = "vaultx-invuller@vaultx.local"
+UPDATES_PATH = "/api/v1/browser-extensions/updates.json"
+XPI_PATH = "/api/v1/browser-extensions/firefox.xpi"
 MAX_BYTES = 5 * 1024 * 1024
 VERSION = re.compile(r"^\d{1,4}\.\d{1,4}\.\d{1,4}$")
 SIGNATURES = ("META-INF/mozilla.rsa", "META-INF/cose.sig")
@@ -61,7 +68,21 @@ def inspect_xpi(data: bytes) -> dict[str, Any]:
     return {"version": version, "sha256": hashlib.sha256(data).hexdigest(), "size": len(data)}
 
 
-def _out(p: BrowserExtensionPackage | None) -> dict[str, Any] | None:
+def update_url_of(data: bytes) -> str | None:
+    """De update_url in de manifest van een (eerder gecontroleerde) XPI, of None."""
+    try:
+        manifest = json.loads(zipfile.ZipFile(io.BytesIO(data)).read("manifest.json"))
+    except (zipfile.BadZipFile, KeyError, ValueError):
+        return None
+    gecko = (manifest.get("browser_specific_settings") or manifest.get("applications") or {}).get(
+        "gecko"
+    ) or {}
+    url = gecko.get("update_url")
+    return url if isinstance(url, str) and url else None
+
+
+def _out(p: BrowserExtensionPackage | None, data: bytes | None = None) -> dict[str, Any] | None:
+    """Wat de pagina toont; data = de XPI zelf (anders moet p.data geladen zijn, undefer)."""
     if p is None:
         return None
     return {
@@ -69,6 +90,8 @@ def _out(p: BrowserExtensionPackage | None) -> dict[str, Any] | None:
         "sha256": p.sha256,
         "size": p.size,
         "uploaded_at": p.updated_at.isoformat() if p.updated_at else None,
+        # Werkt deze versie zichzelf bij in Firefox? Enkel met een update_url in de manifest.
+        "update_url": update_url_of(p.data if data is None else data),
     }
 
 
@@ -77,7 +100,22 @@ def _firefox():
 
 
 async def signed_firefox(db: AsyncSession) -> dict[str, Any] | None:
-    return _out(await db.scalar(_firefox()))
+    return _out(await db.scalar(_firefox().options(undefer(BrowserExtensionPackage.data))))
+
+
+async def firefox_updates(db: AsyncSession, public_url: str) -> dict[str, Any]:
+    """updates.json voor Firefox: de ondertekende versie die hier staat, met haar sha256."""
+    row = await db.scalar(_firefox())
+    updates = []
+    if row is not None:
+        updates.append(
+            {
+                "version": row.version,
+                "update_link": f"{public_url.rstrip('/')}{XPI_PATH}",
+                "update_hash": f"sha256:{row.sha256}",
+            }
+        )
+    return {"addons": {FIREFOX_ID: {"updates": updates}}}
 
 
 async def save_firefox(db: AsyncSession, data: bytes, user_id: UUID | None) -> dict[str, Any]:
@@ -92,7 +130,7 @@ async def save_firefox(db: AsyncSession, data: bytes, user_id: UUID | None) -> d
         row.version, row.sha256, row.size = meta["version"], meta["sha256"], meta["size"]
     await db.flush()
     await db.refresh(row)
-    return _out(row) or {}
+    return _out(row, data) or {}
 
 
 async def delete_firefox(db: AsyncSession) -> bool:

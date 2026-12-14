@@ -62,12 +62,23 @@
 
   // ---------------------------------------------------------------- aanmelden en ontgrendelen
 
+  /**
+   * Een nieuwere versie op VaultX (client-apps 14/12, punt 1): bovenaan elk scherm, ook vergrendeld,
+   * met waar je ze haalt. De achtergrond kijkt bij elke synchronisatie en om de 6 uur.
+   */
+  function updateBanner(status) {
+    if (!status?.latestVersion) return null;
+    return h("p", { class: "warn small update-banner", role: "status" },
+      t("Nieuwe versie {latest} beschikbaar (je hebt {version}).", { latest: status.latestVersion, version: status.version }), " ",
+      h("a", { href: `${status.server}/browserextensies`, target: "_blank", rel: "noopener" }, t("Naar Browserextensies in VaultX")));
+  }
+
   function bare(node) {
     runCleanups();
     app.replaceChildren(
       h("div", { class: "shell" },
         h("header", { class: "top" }, h("img", { src: "icons/icon-48.png", alt: "", width: 22, height: 22 }), h("h1", {}, "VaultX Invuller")),
-        h("main", { class: "content pad" }, node)),
+        h("main", { class: "content pad" }, updateBanner(VXP.state.status), node)),
     );
     const first = app.querySelector("input:not([type=checkbox]):not([value]), input[autofocus]");
     if (first) first.focus();
@@ -258,7 +269,7 @@
         h("button", { type: "button", class: v === active ? "on" : "", "aria-current": v === active ? "page" : null, onclick: () => go({ view: v }) }, icon(ic, 20), h("span", {}, t(label))),
       ),
     );
-    const content = h("main", { class: "content" }, out.node);
+    const content = h("main", { class: "content" }, updateBanner(VXP.state.status), out.node);
     app.replaceChildren(h("div", { class: "shell" }, top, content, nav));
     if (TOP_VIEWS.has(route.view)) saveUi({ top: route.view });
     const focus = content.querySelector("[data-autofocus]");

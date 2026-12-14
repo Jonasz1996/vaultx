@@ -9,10 +9,21 @@
 # Het resultaat (artefact vaultx-invuller-firefox-ondertekend) laad je op in VaultX:
 # Browserextensies > Ondertekende Firefox-versie. Daarna installeert elke Firefox-browser de
 # extensie met één klik vanuit VaultX.
+#
+# Zelf bijwerken (client-apps 14/12, punt 1): geef bij "Run workflow" het adres van updates.json
+# van je VaultX (Browserextensies toont het, bv. https://vaultx.example.com/api/v1/browser-extensions/updates.json),
+# of zet het één keer als repository-variabele INVULLER_UPDATE_URL. Dat adres komt in de
+# ondertekende manifest (gecko.update_url); Firefox vraagt het elke dag en installeert zelf elke
+# nieuwere ondertekende versie die je in VaultX oplaadt. Het adres staat niet in de repo zelf.
 name: Invuller ondertekenen voor Firefox
 
 on:
   workflow_dispatch:
+    inputs:
+      update_url:
+        description: "Adres van updates.json van je VaultX (leeg = repository-variabele INVULLER_UPDATE_URL)"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -26,8 +37,16 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: "22"
-      - name: Inpakken (zelfde pakket als de downloads in VaultX)
-        run: node extension/build.mjs dist-extensie --unpacked
+      - name: Inpakken (zelfde pakket als de downloads in VaultX, met update_url)
+        env:
+          UPDATE_URL: ${{ inputs.update_url || vars.INVULLER_UPDATE_URL }}
+        run: |
+          if [ -n "$UPDATE_URL" ]; then
+            node extension/build.mjs dist-extensie --unpacked --update-url "$UPDATE_URL"
+          else
+            echo "::warning::Geen update_url (invoer of variabele INVULLER_UPDATE_URL): Firefox werkt deze versie niet zelf bij."
+            node extension/build.mjs dist-extensie --unpacked
+          fi
       - name: Ondertekenen (unlisted)
         env:
           WEB_EXT_API_KEY: ${{ secrets.AMO_JWT_ISSUER }}

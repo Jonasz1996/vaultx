@@ -41,10 +41,11 @@ alle apps; in VaultX enkel wat specifiek is. Cipher-volgorde en OCSP/CRL op de V
 
 Client-apps 14/12 (Jonas, testronde 14/12): enkel fixen, lokaal testen, mergen zonder CI, eigen SHA en korte testlijst.
 
-293. [ ] **Invuller: updatekanaal en versiecheck**: zelf gehoste update.xml (Chromium, via een policy) en updates.json
-     (Firefox, ondertekend), en een melding in de extensie als er een nieuwere versie is.
-294. [ ] **Firefox-ondertekening (AMO unlisted) klaarzetten**: een workflow die Jonas draait zodra het AMO-account en de
-     sleutels er zijn.
+293. [x] **Invuller: updatekanaal en versiecheck** (#439): updates.json (Firefox, ondertekend met `update_url`) en een
+     store-klaar pakket voor Chrome en Edge (een eigen update.xml werkt daar enkel via een policy op domein- of
+     MDM-toestellen), en een melding in de extensie (↑ op het pictogram, balk in het venster) als er een nieuwere versie is.
+294. [x] **Firefox-ondertekening (AMO unlisted) klaarzetten** (#439): de workflow neemt het updatekanaal mee (invoer
+     `update_url` of variabele `INVULLER_UPDATE_URL`); Jonas draait hem zodra het AMO-account en de sleutels er zijn.
 295. [x] **sha256 bij elke losse download** (#438) (vaultx-notes, vaultx-ssh-agent, Obsidian-plugin, extensie) in de webinterface,
      en `--version` en een updatecheck in de CLI's.
 296. [x] **vaultx-ssh-agent: sleutels met een wachtzin** (#437) vragen de wachtzin in plaats van stil overgeslagen te worden;

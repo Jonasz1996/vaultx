@@ -68,6 +68,13 @@ test("Chromium-zip en Firefox-XPI met elk hun manifest, zelfde code", async () =
     assert.ok(xpi[f], `firefox: ${f}`);
     assert.ok(zip[`vaultx-invuller/${f}`], `chromium: ${f}`);
   }
+  // Winkelpakket (client-apps 14/12, punt 1): dezelfde Chromium-bestanden, manifest bovenaan.
+  const store = unzip(readFileSync(join(dir, info.files.store)));
+  assert.deepEqual(Object.keys(store).sort(), Object.keys(zip).map((n) => n.slice("vaultx-invuller/".length)).sort());
+  for (const [n, d] of Object.entries(store)) assert.equal(String(d), String(zip[`vaultx-invuller/${n}`]), n);
+  assert.equal(JSON.parse(store["manifest.json"]).update_url, undefined);
+  // Zonder --update-url geen update_url in de Firefox-manifest (het adres hoort niet in de repo).
+  assert.equal(fm.browser_specific_settings.gecko.update_url, undefined);
   // Zelfde bron, zelfde bestanden (vaste datums): de sha256 in versie.json klopt en blijft gelijk.
   const again = buildPackages(mkdtempSync(join(tmpdir(), "vx-ext-")));
   assert.deepEqual(again.sha256, info.sha256);
@@ -86,4 +93,17 @@ test("achtergrond: Chrome (importScripts) en Firefox (manifest) laden dezelfde s
   const popup = readFileSync(join(dir, "popup.html"), "utf8");
   for (const m of popup.matchAll(/<script src="([^"]+)"/g)) assert.ok(readFileSync(join(dir, m[1])), m[1]);
   for (const f of manifest.content_scripts.flatMap((c) => c.js)) assert.ok(readFileSync(join(dir, f)), f);
+});
+
+test("--update-url: enkel in de Firefox-manifest, en enkel https", async () => {
+  const { buildPackages, checkUpdateUrl } = await import("../build.mjs");
+  const url = "https://vaultx.example/api/v1/browser-extensions/updates.json";
+  const dir = mkdtempSync(join(tmpdir(), "vx-ext-"));
+  const info = buildPackages(dir, { updateUrl: url });
+  const fm = JSON.parse(unzip(readFileSync(join(dir, info.files.firefox)))["manifest.json"]);
+  assert.equal(fm.browser_specific_settings.gecko.update_url, url);
+  const cm = JSON.parse(unzip(readFileSync(join(dir, info.files.store)))["manifest.json"]);
+  assert.equal(cm.browser_specific_settings, undefined);
+  assert.throws(() => checkUpdateUrl("http://vaultx.example/updates.json"), /https/);
+  assert.throws(() => checkUpdateUrl("geen adres"), /geen geldig adres/);
 });

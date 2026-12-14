@@ -21,6 +21,7 @@ const USERNAME_TTL_MS = 10 * 60_000;
 const MENU_MAX = 25;
 const BADGE_COUNT_COLOR = "#2f5bea";
 const BADGE_PROPOSAL_COLOR = "#c2410c";
+const BADGE_UPDATE_COLOR = "#b45309";
 const action = () => ext.action || ext.browserAction;
 const menus = () => ext.contextMenus || ext.menus;
 
@@ -316,6 +317,11 @@ async function updateBadge(tabId) {
           if (candidates.length) text = candidates.length > 9 ? "9+" : String(candidates.length);
         }
       }
+    }
+    // Niets anders te melden en een nieuwere versie op VaultX: "↑" (client-apps 14/12, punt 1).
+    if (!text && (await updateAvailable())) {
+      text = "↑";
+      color = BADGE_UPDATE_COLOR;
     }
     if (badgeRounds.get(tabId) !== round) return;
     await a.setBadgeText({ tabId, text });

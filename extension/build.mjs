@@ -1,16 +1,21 @@
 #!/usr/bin/env node
 // VaultX Invuller inpakken: één bron (deze map), twee doelen met elk hun eigen manifest.
 //
-//   node extension/build.mjs <uitmap> [--unpacked]
+//   node extension/build.mjs <uitmap> [--unpacked] [--update-url https://vaultx.example/api/v1/browser-extensions/updates.json]
 //
 // maakt in <uitmap>:
 //   vaultx-invuller-<versie>-chromium.zip   Chrome, Edge, Chromium, Brave (map vaultx-invuller/ erin,
 //                                           om uit te pakken en als uitgepakte extensie te laden)
+//   vaultx-invuller-<versie>-store.zip      dezelfde bestanden met manifest.json bovenaan, om op te
+//                                           laden in de Chrome Web Store of Edge Add-ons
+//                                           (docs/invuller-store.md; de winkel werkt de extensie bij)
 //   vaultx-invuller-<versie>-firefox.xpi    Firefox, LibreWolf, Zen (niet ondertekend)
 //   vaultx-invuller-chromium.zip, vaultx-invuller-firefox.xpi   dezelfde, met een vaste naam
-//   versie.json                             versie en bestandsnamen (de pagina Browserextensies en
-//                                           het popupvenster van de extensie lezen dit)
+//   versie.json                             versie, bestandsnamen en sha256 (de pagina
+//                                           Browserextensies en het popupvenster lezen dit)
 // en met --unpacked ook de mappen chromium/ en firefox/ (voor web-ext lint en tests).
+// --update-url zet gecko.update_url in de Firefox-manifest (client-apps 14/12, punt 1): enkel voor
+// de workflow die de XPI laat ondertekenen, want het adres hoort bij jouw VaultX en niet in de repo.
 //
 // Verschillen tussen de twee manifests (de bron-manifest.json werkt in beide om te ontwikkelen):
 //   chromium  background.service_worker; geen browser_specific_settings
@@ -46,8 +51,20 @@ export function sourceFiles(src = SRC) {
   return out;
 }
 
-/** De twee manifests uit de bron-manifest. */
-export function manifests(base) {
+/** Een https-adres voor gecko.update_url, of een fout. */
+export function checkUpdateUrl(url) {
+  let parsed;
+  try {
+    parsed = new URL(url);
+  } catch {
+    throw new Error(`--update-url is geen geldig adres: ${url}`);
+  }
+  if (parsed.protocol !== "https:") throw new Error("--update-url moet https zijn (Firefox weigert anders)");
+  return parsed.href;
+}
+
+/** De twee manifests uit de bron-manifest; updateUrl enkel voor Firefox (ondertekende XPI). */
+export function manifests(base, { updateUrl = null } = {}) {
   const chromium = structuredClone(base);
   chromium.background = { service_worker: base.background.service_worker };
   delete chromium.browser_specific_settings;
@@ -66,6 +83,7 @@ export function manifests(base) {
       // telt dat mee): aanmeldgegevens van de kluis, de bladwijzers van het VaultX-profiel en de
       // host waar ze iets invulde (inzicht op Mijn kluis). Firefox toont dit bij het installeren.
       data_collection_permissions: { required: ["authenticationInfo", "bookmarksInfo", "browsingActivity"] },
+      ...(updateUrl ? { update_url: checkUpdateUrl(updateUrl) } : {}),
     },
   };
   return { chromium, firefox };
@@ -145,24 +163,27 @@ export function zip(files) {
 const sha256 = (buf) => createHash("sha256").update(buf).digest("hex");
 
 /** Beide pakketten en versie.json in outDir. Geeft de inhoud van versie.json terug. */
-export function buildPackages(outDir, { unpacked = false, src = SRC } = {}) {
+export function buildPackages(outDir, { unpacked = false, src = SRC, updateUrl = null } = {}) {
   const files = sourceFiles(src);
   const base = JSON.parse(files.find(([n]) => n === "manifest.json")[1].toString("utf8"));
-  const { chromium, firefox } = manifests(base);
+  const { chromium, firefox } = manifests(base, { updateUrl });
   const withManifest = (m) =>
     files.map(([n, d]) => [n, n === "manifest.json" ? Buffer.from(`${JSON.stringify(m, null, 2)}\n`) : d]);
   const chromiumFiles = withManifest(chromium);
   const firefoxFiles = withManifest(firefox).filter(([n]) => n !== "managed_schema.json");
   const v = base.version;
   const zipBuf = zip(chromiumFiles.map(([n, d]) => [`vaultx-invuller/${n}`, d]));
+  const storeBuf = zip(chromiumFiles);
   const xpiBuf = zip(firefoxFiles);
   mkdirSync(outDir, { recursive: true });
   const names = {
     chromium: `vaultx-invuller-${v}-chromium.zip`,
     firefox: `vaultx-invuller-${v}-firefox.xpi`,
+    store: `vaultx-invuller-${v}-store.zip`,
   };
   writeFileSync(join(outDir, names.chromium), zipBuf);
   writeFileSync(join(outDir, names.firefox), xpiBuf);
+  writeFileSync(join(outDir, names.store), storeBuf);
   writeFileSync(join(outDir, "vaultx-invuller-chromium.zip"), zipBuf);
   writeFileSync(join(outDir, "vaultx-invuller-firefox.xpi"), xpiBuf);
   const info = {
@@ -171,8 +192,8 @@ export function buildPackages(outDir, { unpacked = false, src = SRC } = {}) {
     firefox_id: firefox.browser_specific_settings.gecko.id,
     firefox_min_version: firefox.browser_specific_settings.gecko.strict_min_version,
     files: names,
-    sha256: { chromium: sha256(zipBuf), firefox: sha256(xpiBuf) },
-    size: { chromium: zipBuf.length, firefox: xpiBuf.length },
+    sha256: { chromium: sha256(zipBuf), firefox: sha256(xpiBuf), store: sha256(storeBuf) },
+    size: { chromium: zipBuf.length, firefox: xpiBuf.length, store: storeBuf.length },
   };
   writeFileSync(join(outDir, "versie.json"), `${JSON.stringify(info, null, 2)}\n`);
   if (unpacked) {
@@ -192,11 +213,20 @@ export function buildPackages(outDir, { unpacked = false, src = SRC } = {}) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const out = process.argv[2];
-  if (!out) {
-    console.error("Gebruik: node extension/build.mjs <uitmap> [--unpacked]");
+  const args = process.argv.slice(2);
+  const out = args[0];
+  const at = args.indexOf("--update-url");
+  const updateUrl = at >= 0 ? args[at + 1] || "" : null;
+  if (!out || out.startsWith("--") || updateUrl === "") {
+    console.error("Gebruik: node extension/build.mjs <uitmap> [--unpacked] [--update-url https://…/updates.json]");
     process.exit(2);
   }
-  const info = buildPackages(resolve(out), { unpacked: process.argv.includes("--unpacked") });
+  let info;
+  try {
+    info = buildPackages(resolve(out), { unpacked: args.includes("--unpacked"), updateUrl });
+  } catch (err) {
+    console.error(err.message);
+    process.exit(2);
+  }
   console.log(`VaultX Invuller ${info.version}: ${info.files.chromium} (${info.size.chromium} B), ${info.files.firefox} (${info.size.firefox} B)`);
 }

@@ -1,0 +1,14 @@
+{
+  "signed": {
+    "autoUpdate": "Werkt zichzelf bij",
+    "autoUpdateOn": "ja, Firefox kijkt elke dag op dit adres",
+    "autoUpdateOff": "nee: deze versie is ondertekend zonder updatekanaal",
+    "channel": "Updatekanaal voor Firefox. Start de workflow Invuller ondertekenen voor Firefox met dit adres als update_url (of zet het één keer als repository-variabele INVULLER_UPDATE_URL) en laad het ondertekende .xpi hier op. Vanaf dan kijkt Firefox elke dag zelf of hier een nieuwere ondertekende versie staat en installeert die."
+  },
+  "store": {
+    "title": "Chrome Web Store en Edge Add-ons (beheerder)",
+    "intro": "Chrome en Edge werken een extensie enkel zelf bij als ze uit een winkel komt. Laad dit pakket op in de Chrome Web Store en in Edge Add-ons (eenmalig een ontwikkelaarsaccount). De stappen, de teksten voor de winkelpagina en de uitleg per toestemming staan in docs/invuller-store.md.",
+    "download": "Store-pakket downloaden ({version})",
+    "notice": "Tot de extensie in een winkel staat, meldt ze zelf een nieuwere versie: een ↑ op het pictogram en een balk bovenaan in haar venster."
+  }
+}

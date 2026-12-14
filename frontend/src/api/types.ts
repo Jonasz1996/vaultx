@@ -1392,9 +1392,10 @@ export interface InvullerPackages {
   version: string;
   firefox_id: string;
   firefox_min_version: string;
-  files: { chromium: string; firefox: string };
-  sha256: { chromium: string; firefox: string };
-  size: { chromium: number; firefox: number };
+  // store: zip met manifest.json bovenaan voor de Chrome Web Store en Edge Add-ons (vanaf 0.9.7).
+  files: { chromium: string; firefox: string; store?: string };
+  sha256: { chromium: string; firefox: string; store?: string };
+  size: { chromium: number; firefox: number; store?: number };
 }
 
 export interface SignedXpi {
@@ -1402,11 +1403,15 @@ export interface SignedXpi {
   sha256: string;
   size: number;
   uploaded_at: string | null;
+  // gecko.update_url in de ondertekende XPI: daar kijkt Firefox zelf of er een nieuwere versie is.
+  update_url: string | null;
 }
 
 export interface BrowserExtensionsOut {
   firefox_id: string;
   firefox_signed: SignedXpi | null;
+  // Het updatekanaal van deze VaultX voor Firefox (updates.json), om mee te ondertekenen.
+  updates_url: string;
 }
 
 // Notities publiceren (backlog 263, plugin notities-publiceren): de link zie je enkel in NotePublicationCreated.

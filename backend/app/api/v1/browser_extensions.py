@@ -10,11 +10,13 @@ from __future__ import annotations
 
 import base64
 import binascii
+import json
 
 from fastapi import APIRouter, Response
 from pydantic import BaseModel, Field
 
 from app.api.deps import CurrentPrincipal, DbSession
+from app.core.config import get_settings
 from app.core.errors import InvalidOperationError, NotFoundError
 from app.services import browser_extensions as be
 from app.services.audit import AuditService
@@ -28,7 +30,24 @@ class XpiIn(BaseModel):
 
 @router.get("", summary="Ondertekende Firefox-versie (als een beheerder er een opliet)")
 async def overview(p: CurrentPrincipal, db: DbSession) -> dict:
-    return {"firefox_id": be.FIREFOX_ID, "firefox_signed": await be.signed_firefox(db)}
+    return {
+        "firefox_id": be.FIREFOX_ID,
+        "firefox_signed": await be.signed_firefox(db),
+        "updates_url": f"{get_settings().public_url.rstrip('/')}{be.UPDATES_PATH}",
+    }
+
+
+@router.get(
+    "/updates.json",
+    summary="Updatemanifest voor Firefox (openbaar; de update_url in de ondertekende XPI)",
+)
+async def firefox_updates(db: DbSession) -> Response:
+    body = await be.firefox_updates(db, get_settings().public_url)
+    return Response(
+        json.dumps(body),
+        media_type="application/json",
+        headers={"Cache-Control": "no-cache"},
+    )
 
 
 @router.put("/firefox", summary="Door Mozilla ondertekende XPI opladen (instantiebeheerder)")
