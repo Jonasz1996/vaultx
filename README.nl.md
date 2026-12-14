@@ -114,4 +114,4 @@ De code is grotendeels "gevibecoded" met Claude: ik ontwerp, test en draai het, 
 
 ## Licentie
 
-[GNU AGPL-3.0](LICENSE). Je mag het gebruiken, aanpassen en delen; bied je een aangepaste versie aan als dienst, dan moet je je wijzigingen ook delen.
+[GNU AGPL-3.0](LICENSE), ook voor de browserextensie, de Obsidian-plugin en de CLI's. Je mag het gebruiken, aanpassen en delen; bied je een aangepaste versie aan als dienst, dan moet je je wijzigingen ook delen.

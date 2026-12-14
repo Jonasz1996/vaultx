@@ -4,6 +4,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { dirname, relative, resolve } from "node:path";
 import { type Plugin, build, defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import { licenseHeader } from "./scripts/license-header.mjs";
 import { writeReleaseInfo } from "./scripts/release-info.mjs";
 import { securityTxt } from "./scripts/security-txt.mjs";
 
@@ -42,7 +43,15 @@ function obsidianPlugin(): Plugin {
           sourcemap: false,
           target: "es2022",
           lib: { entry: resolve(src, "src/main.ts"), formats: ["cjs"], fileName: () => "main.js" },
-          rollupOptions: { external: ["obsidian", "electron"], output: { exports: "default", codeSplitting: false } },
+          rollupOptions: {
+            external: ["obsidian", "electron"],
+            output: {
+              exports: "default",
+              codeSplitting: false,
+              // Na het minifiëren, anders haalt de minifier het commentaar weg.
+              postBanner: (chunk) => licenseHeader("VaultX Sync for Obsidian", chunk.moduleIds),
+            },
+          },
         },
       });
       await mkdir(out, { recursive: true });
@@ -63,7 +72,12 @@ function obsidianPlugin(): Plugin {
           ssr: resolve(src, "src/vaultx-notes.ts"),
           rollupOptions: {
             external: [/^node:/],
-            output: { format: "es", entryFileNames: "vaultx-notes.mjs", banner: "#!/usr/bin/env node", codeSplitting: false },
+            output: {
+              format: "es",
+              entryFileNames: "vaultx-notes.mjs",
+              banner: (chunk) => `#!/usr/bin/env node\n${licenseHeader("vaultx-notes", chunk.moduleIds)}`,
+              codeSplitting: false,
+            },
           },
         },
       });
@@ -83,7 +97,12 @@ function obsidianPlugin(): Plugin {
           ssr: resolve(src, "src/vaultx-ssh-agent.ts"),
           rollupOptions: {
             external: [/^node:/],
-            output: { format: "es", entryFileNames: "vaultx-ssh-agent.mjs", banner: "#!/usr/bin/env node", codeSplitting: false },
+            output: {
+              format: "es",
+              entryFileNames: "vaultx-ssh-agent.mjs",
+              banner: (chunk) => `#!/usr/bin/env node\n${licenseHeader("vaultx-ssh-agent", chunk.moduleIds)}`,
+              codeSplitting: false,
+            },
           },
         },
       });
