@@ -1,0 +1,266 @@
+{
+  "sizeText": {
+    "mb": "{bytes} MB",
+    "kb": "{max} kB"
+  },
+  "mediaFirstPush": {
+    "viewStatus": "Status bekijken",
+    "sendingASnapshotTo": "Meteen een snapshot naar media sturen…",
+    "done": "gelukt",
+    "snapshot": "Snapshot",
+    "isOnMedia": "({sizeText}) staat op media.",
+    "failed": "mislukt",
+    "theSnapshotToMedia": "De snapshot naar media lukte niet. Controleer URL, token en wachtzin, en aan de kant van media de rechten op de map."
+  },
+  "groupCard": {
+    "backTo": "Terug naar {env_name}",
+    "clear": "Wissen",
+    "on": "aan",
+    "fallback": "{help} Fallback:",
+    "changed": " Gewijzigd {date}.",
+    "cannotBeReadWith": "niet te lezen met deze VAULTX_SECRET_KEY: vul opnieuw in",
+    "setLeaveEmptyUnchanged": "ingesteld{value}; leeg laten = ongewijzigd",
+    "notSetYet": "nog niet ingesteld",
+    "theStoredValueDoesnt": "De bewaarde waarde gaat niet open met deze VAULTX_SECRET_KEY (sleutel veranderd?): vul ze opnieuw in of kies Wissen. "
+  },
+  "npmRow": {
+    "off": "uit",
+    "error": "fout",
+    "ok": "ok",
+    "notSynchronizedYet": "nog niet gesynchroniseerd",
+    "testConnection": "Verbinding testen",
+    "readAgainNow": "Nu opnieuw uitlezen"
+  },
+  "npmCard": {
+    "vaultxReadsTheProxy": "VaultX leest de proxy hosts uit NPM voor de catalogus en de SSO-migratie, en zet er op jouw vraag Authentik-bescherming op. Het wachtwoord staat versleuteld in de database; instellingen per koppeling wijzig je op de pagina van de koppeling.",
+    "noNpmConnectionYet": "Nog geen NPM-koppeling.",
+    "connection": "Koppeling",
+    "adminUrl": "Beheer-URL",
+    "npmAccount": "NPM-account",
+    "status": "Status",
+    "actions": "Acties",
+    "connectAnotherNpm": "Nog een NPM koppelen",
+    "connectNpmAndFill": "NPM koppelen en catalogus vullen"
+  },
+  "mediaVerify": {
+    "neverChecked": "nooit gecontroleerd",
+    "checkFailed": "controle mislukt",
+    "withRemarks": "met opmerkingen",
+    "checkTooOld": "controle te oud",
+    "snapshotWorks": "snapshot werkt",
+    "check": "Controle:",
+    "vaultxHasntFetchedAnd": "VaultX heeft nog geen snapshot van media gehaald en geopend.",
+    "lastCheck": "laatste controle {date}.",
+    "isTheTimer": "Draait de timer",
+    "stillRunning": "nog?",
+    "aCheckFetchesThe": "Een controle haalt de nieuwste snapshot van media, opent hem met de wachtzin en legt de aantallen naast deze VaultX. Er verandert niets.",
+    "outcomeOfTheCheck": "Uitkomst van de controle",
+    "attention": "let op",
+    "checking": "Bezig met controleren…",
+    "checkNow": "Nu controleren"
+  },
+  "mediaHealth": {
+    "noSuccessfulSnapshotYet": "nog geen gelukte snapshot",
+    "lastSuccessfulSnapshotLess": "laatste gelukte snapshot minder dan een uur geleden",
+    "lastSuccessfulSnapshotHours": "laatste gelukte snapshot {round} uur geleden",
+    "failed": "mislukt",
+    "behind": "achter",
+    "onTime": "op tijd",
+    "largeLookAtLarge": "groot: kijk naar grote bijlagen",
+    "lastError": "Laatste fout: {last_error}"
+  },
+  "pruneText": {
+    "nothingPrunedAtThe": "Bij de laatste push niets opgeruimd: media kent DELETE /snapshots/{id} nog niet.",
+    "pruningAtTheLast": "Opruimen bij de laatste push mislukt: {prune_error}",
+    "nothingNeededPruningAt": "Bij de laatste push hoefde er niets opgeruimd te worden.",
+    "fromTo": " (van {snapshotWhen} tot {snapshotWhen2})",
+    "prunedAtTheLast": "Bij de laatste push opgeruimd: {pruned} oudere snapshot(s){span}."
+  },
+  "mediaSnapshots": {
+    "snapshotSOnMedia": "{total} snapshot(s) op media, nieuwste {value}",
+    "pruningIsOffVaultx": "Opruimen staat uit (VAULTX_MEDIA_SYNC_KEEP_LAST=0): alles blijft op media.",
+    "vaultxKeepsTheLast": "VaultX houdt de laatste {keep_last}, de nieuwste van elke week ({weekly} weken) en van elke maand ({monthly} maanden). De rest gaat weg bij de volgende push.",
+    "snapshot": "Snapshot",
+    "size": "Grootte",
+    "keptAs": "Bewaard als",
+    "goesAtTheNext": "weg bij de volgende push",
+    "andOlderOnes": "En nog {total} oudere."
+  },
+  "mediaRestored": {
+    "restored": "teruggezet",
+    "vaultSItemS": "{vault_accounts} kluis(en), {vault_ciphers} item(s), {vault_notes} notitie(s). Log opnieuw in op je kluis met je master password."
+  },
+  "mediaRestore": {
+    "restoreIntoThisVaultx": "Terugzetten in deze VaultX…",
+    "thisVaultxDoesntHave": "Deze VaultX heeft nog geen enkele kluis, dus je kan hier een snapshot van media terugzetten. Je opent daarna alles met hetzelfde master password als voordien.",
+    "snapshot": "Snapshot",
+    "kb": "{id} ({round} kB)",
+    "fetchingTheSnapshotHeader": "Kop van de snapshot ophalen…",
+    "madeOn": "Gemaakt {date} op",
+    "vaultxSchema": "(VaultX {vaultx_version}, schema",
+    "vaultSItemS": "): {users} kluis(en), {items} item(s), {notes} notitie(s).",
+    "thisSnapshotHasDatabase": "Deze snapshot heeft databaseschema",
+    "thisVaultx": ", deze VaultX",
+    "firstDeployVaultxVersion": ". Zet eerst met ClusterForge de VaultX-versie {vaultx_version} neer en zet dan terug.",
+    "typeTerugzettenToConfirm": "Typ TERUGZETTEN om te bevestigen",
+    "restore": "Terugzetten"
+  },
+  "mediaSyncCard": {
+    "snapshotsOnMedia": "Snapshots op media",
+    "fillInTheUrl": "Vul hierboven de URL, het token en de wachtzin in om snapshots naar media te sturen.",
+    "lastTime": "Laatste keer: {date}",
+    "done": "gelukt",
+    "failed": "mislukt",
+    "noSnapshotSentYet": "Nog geen snapshot verstuurd.",
+    "automaticallyEveryHours": "Automatisch om de {interval_hours} uur.",
+    "onlyWithTheButton": "Enkel met de knop.",
+    "snapshot": "Snapshot",
+    "isOnMedia": "({sizeText}) staat op media.",
+    "sendToMediaNow": "Nu naar media sturen",
+    "downloadTheViewer": "Viewer downloaden",
+    "lostVaultxCompletelySteps": "VaultX helemaal kwijt? Stappen om alles terug te zetten:"
+  },
+  "integrationsPage": {
+    "integrations": "Integraties",
+    "connectionsBetweenVaultxAnd": "Koppelingen van VaultX met andere diensten. Wat je hier instelt, staat versleuteld in de database en geldt meteen op alle nodes; zonder waarde hier geldt de env-variabele.",
+    "otherConnections": "Andere koppelingen",
+    "clusterforgeAndDashboardsUse": "ClusterForge en dashboards gebruiken een API-sleutel die je maakt op je eigen accountpagina (klik op je naam linksonder)."
+  },
+  "source": {
+    "vaultx": "ingesteld in VaultX",
+    "env": "uit env-variabele",
+    "leeg": "niet ingesteld",
+    "onleesbaar": "niet te lezen, vul opnieuw in"
+  },
+  "test": {
+    "testConnection": "Verbinding testen",
+    "sendTest": "Testmelding sturen"
+  },
+  "intro": {
+    "authentik": "VaultX praat met de API van Authentik voor de SSO-migratie, Beschermen met Authentik, de LDAP-outpost en de groepen. Inloggen met Authentik (OIDC) staat hier los van.",
+    "login": "Authentik is een toevoeging: een Authentik-account koppel je altijd zelf aan een bestaand VaultX-account (gebruikersmenu > Authentik-accounts). Enkel de allereerste gebruiker van een lege VaultX komt er vanzelf.",
+    "ntfy": "VaultX stuurt meldingen naar je gsm: logins van buitenaf, nieuwe toestellen, vergrendelde accounts, noodtoegang, back-ups en alles wat op het dashboard als waarschuwing staat, met Opgelost als het weg is. Hoogstens één keer per uur dezelfde melding, nooit geheimen of namen. Zonder token staat melden uit; ClusterForge zet NTFY_URL, NTFY_TOKEN en NTFY_TOPIC.",
+    "push": "De Bitwarden-app op iPhone en Android hoort een wijziging enkel via een pushmelding van Apple of Google, over de relay van Bitwarden. Vraag gratis een installatie-id en -sleutel aan op bitwarden.com/host en kies hier dezelfde regio (Data Region). Test en bewaar ze, en log daarna op je gsm uit en opnieuw in in de Bitwarden-app. Naar Bitwarden gaan enkel willekeurige id's, het pushtoken van de app en het soort wijziging, nooit inhoud, namen of e-mailadressen."
+  },
+  "kept": {
+    "laatste": "laatste",
+    "week": "week",
+    "maand": "maand",
+    "alles": "opruimen uit",
+    "onbekend": "ander formaat"
+  },
+  "groups": {
+    "authentik": "Authentik-API",
+    "login": "Inloggen via Authentik",
+    "ntfy": "Meldingen (ntfy)",
+    "hibp": "Have I Been Pwned",
+    "push": "Pushmeldingen op gsm (Bitwarden-relay)",
+    "media": "Sync met media",
+    "over": "Over & updates",
+    "taal": "Taal"
+  },
+  "fields": {
+    "authentik_api_url": {
+      "label": "URL van Authentik",
+      "help": "Bv. https://authentik.example.com. Leeg = scheme en host van de OIDC-issuer."
+    },
+    "authentik_api_token": {
+      "label": "API-token",
+      "help": "Token van een serviceaccount (Directory > Tokens and App passwords, intent API). Nodig voor de SSO-migratie, Beschermen met Authentik en de LDAP-outpost."
+    },
+    "authentik_public_url": {
+      "label": "Publieke URL",
+      "help": "Zoals browsers en apps Authentik bereiken. Leeg = zoals de URL hierboven."
+    },
+    "authentik_verify_tls": {
+      "label": "TLS-certificaat controleren"
+    },
+    "oidc_new_accounts": {
+      "label": "Nieuwe accounts via Authentik toestaan",
+      "help": "Uit (aanbevolen): een onbekend Authentik-account kan enkel koppelen aan een bestaand account; nieuwe accounts maakt een beheerder aan. Aan: het keuzescherm biedt ook 'Nieuw VaultX-account'."
+    },
+    "ntfy_url": {
+      "label": "Server",
+      "help": "Bv. http://ntfy.lan of https://ntfy.example.com (ClusterForge zet NTFY_URL). Leeg = melden staat uit. Een volledige topic-URL zoals https://ntfy.sh/mijn-geheim-topic kan ook (dan zonder topic hieronder)."
+    },
+    "ntfy_token": {
+      "label": "Access token",
+      "help": "Schrijf-token van het app-account (app-vaultx). Zonder token staat melden uit."
+    },
+    "ntfy_topic": {
+      "label": "Topic",
+      "help": "Leeg = vaultx. Het token mag enkel schrijven op vaultx en vaultx-*."
+    },
+    "ntfy_min_priority": {
+      "label": "Minimale prioriteit",
+      "help": "Meldingen met een lagere prioriteit gaan niet weg. Vaste tabel voor alle apps: 5 dienst plat of dataverlies, 4 degraded of back-up mislukt, 3 waarschuwing, 2 info, 1 gelukt/ruis.",
+      "options": {
+        "1": "1 gelukt/ruis",
+        "2": "2 info",
+        "3": "3 waarschuwing",
+        "4": "4 degraded/back-up mislukt",
+        "5": "5 dienst plat/dataverlies"
+      }
+    },
+    "ntfy_exports": {
+      "label": "Melding bij een volledige export",
+      "help": "Aan (aanbevolen): prioriteit 3 als iemand de hele Configs-kluis, alle notities of een noodkit exporteert, zonder naam of inhoud. Was jij het niet, dan gebruikt iemand anders je sessie."
+    },
+    "ntfy_infra": {
+      "label": "Ook infra melden (zonder ClusterForge)",
+      "help": "Uit (aanbevolen): dienst plat, back-ups, certificaten van hosts en de LDAP-outpost meldt ClusterForge. Enkel aanzetten als VaultX zonder ClusterForge draait."
+    },
+    "hibp_enabled": {
+      "label": "Gelekte wachtwoorden opzoeken",
+      "help": "Wachtwoordgezondheid vraagt api.pwnedpasswords.com (enkel 5 tekens van de hash)."
+    },
+    "push_region": {
+      "label": "Regio",
+      "help": "De Data Region die je op bitwarden.com/host koos: bitwarden.com (VS) of bitwarden.eu (EU).",
+      "options": {
+        "1": "VS (bitwarden.com)",
+        "2": "EU (bitwarden.eu)"
+      }
+    },
+    "push_installation_id": {
+      "label": "Installatie-id",
+      "help": "Gratis aan te vragen op bitwarden.com/host, met een e-mailadres van jou."
+    },
+    "push_installation_key": {
+      "label": "Installatiesleutel",
+      "help": "Hoort bij die installatie-id. Zonder id en sleutel gaat er niets naar Bitwarden."
+    },
+    "media_sync_url": {
+      "label": "URL van media",
+      "help": "Bv. https://media.example.com. VaultX zet daar af en toe een versleutelde, alleen-lezen snapshot van je kluizen en notities (docs/media-sync.md)."
+    },
+    "media_sync_token": {
+      "label": "Token van media",
+      "help": "Aangemaakt in media voor VaultX."
+    },
+    "media_sync_passphrase": {
+      "label": "Wachtzin voor de snapshot",
+      "help": "Versleutelt de hele snapshot (bovenop de kluisversleuteling). Bewaar ze ook buiten VaultX (bv. in je noodkit): zonder kan niemand de snapshot openen, ook jij niet."
+    },
+    "default_locale": {
+      "label": "Standaardtaal",
+      "help": "Taal van de webinterface voor wie zelf niets koos (elke gebruiker kiest zelf onder zijn naam). en = English, nl = Nederlands. Leeg = VAULTX_DEFAULT_LOCALE (standaard en)."
+    },
+    "releases_url": {
+      "label": "Releases op GitHub",
+      "help": "De repo waar de releases van VaultX staan, bv. https://github.com/<organisatie>/vaultx. Over & updates vraagt er enkel naar als een beheerder op Controleren klikt. Leeg = VAULTX_UPDATES_REPO."
+    },
+    "docs_url": {
+      "label": "Documentatie",
+      "help": "Link naar de documentatie (bv. de GitHub Pages-site). Leeg = de map docs/ van de repo hierboven."
+    },
+    "sponsor_url": {
+      "label": "GitHub Sponsors",
+      "help": "Knop *Sponsor on GitHub* onderaan Over & updates, zonder pop-ups. Leeg = VAULTX_SPONSOR_URL (standaard de sponsorpagina van het project)."
+    },
+    "coffee_url": {
+      "label": "Buy me a coffee",
+      "help": "Knop *Buy me a coffee* onderaan Over & updates, zonder pop-ups. Leeg = VAULTX_COFFEE_URL (standaard de pagina van het project)."
+    }
+  }
+}

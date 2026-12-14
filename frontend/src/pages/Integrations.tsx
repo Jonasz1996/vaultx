@@ -17,6 +17,7 @@ import {
   PageHeader,
 } from "../components/ui";
 import { formatDate } from "../format";
+import { labels, t, useT } from "../i18n";
 import type { SyncResult } from "../api/types";
 import { syncSummary } from "./NpmConnections";
 
@@ -43,32 +44,38 @@ interface Group {
   fields: FieldInfo[];
 }
 
-const SOURCE: Record<
-  FieldInfo["source"],
-  { label: string; tone: "good" | "neutral" | "warn" }
-> = {
-  vaultx: { label: "ingesteld in VaultX", tone: "good" },
-  env: { label: "uit env-variabele", tone: "neutral" },
-  leeg: { label: "niet ingesteld", tone: "warn" },
-  onleesbaar: { label: "niet te lezen, vul opnieuw in", tone: "warn" },
+const SOURCE_TONE: Record<FieldInfo["source"], "good" | "neutral" | "warn"> = {
+  vaultx: "good",
+  env: "neutral",
+  leeg: "warn",
+  onleesbaar: "warn",
 };
+const SOURCE = labels("integrations.source", Object.keys(SOURCE_TONE));
+
+/** Groepen en velden komen van de server (Nederlands); de webinterface toont ze in de taal van de gebruiker
+ *  (integrations.groups.<id>, integrations.fields.<sleutel>; een backendtest houdt ze gelijk met
+ *  app/services/integrations.py). Een veld dat nog niet vertaald is, toont de tekst van de server. */
+function serverLabel(key: string, fallback: string): string {
+  const text = t(key);
+  return text === key ? fallback : text;
+}
 
 /** Testknop per groep: welk veld van de aanvraag (sleutel) uit welk formulierveld (waarde) komt. Een leeg
  * veld laat de server de opgeslagen waarde gebruiken; een geheim komt nooit terug naar de browser. */
-const TESTS: Record<string, { path: string; label: string; body: Record<string, string> }> = {
+const TESTS: Record<string, { path: string; label: "testConnection" | "sendTest"; body: Record<string, string> }> = {
   authentik: {
     path: "/api/v1/integrations/authentik/test",
-    label: "Verbinding testen",
+    label: "testConnection",
     body: { url: "authentik_api_url", token: "authentik_api_token" },
   },
   ntfy: {
     path: "/api/v1/integrations/ntfy/test",
-    label: "Testmelding sturen",
+    label: "sendTest",
     body: { url: "ntfy_url", token: "ntfy_token", topic: "ntfy_topic" },
   },
   push: {
     path: "/api/v1/integrations/push/test",
-    label: "Verbinding testen",
+    label: "testConnection",
     body: {
       region: "push_region",
       installation_id: "push_installation_id",
@@ -77,15 +84,8 @@ const TESTS: Record<string, { path: string; label: string; body: Record<string, 
   },
 };
 
-const INTRO: Record<string, string> = {
-  authentik:
-    "VaultX praat met de API van Authentik voor de SSO-migratie, Beschermen met Authentik, de LDAP-outpost en de groepen. Inloggen met Authentik (OIDC) staat hier los van.",
-  login:
-    "Authentik is een toevoeging: een Authentik-account koppel je altijd zelf aan een bestaand VaultX-account (gebruikersmenu > Authentik-accounts). Enkel de allereerste gebruiker van een lege VaultX komt er vanzelf.",
-  ntfy: "VaultX stuurt meldingen naar je gsm: logins van buitenaf, nieuwe toestellen, vergrendelde accounts, noodtoegang, back-ups en alles wat op het dashboard als waarschuwing staat, met Opgelost als het weg is. Hoogstens één keer per uur dezelfde melding, nooit geheimen of namen. Zonder token staat melden uit; ClusterForge zet NTFY_URL, NTFY_TOKEN en NTFY_TOPIC.",
-  hibp: "",
-  push: "De Bitwarden-app op iPhone en Android hoort een wijziging enkel via een pushmelding van Apple of Google, over de relay van Bitwarden. Vraag gratis een installatie-id en -sleutel aan op bitwarden.com/host en kies hier dezelfde regio (Data Region). Test en bewaar ze, en log daarna op je gsm uit en opnieuw in in de Bitwarden-app. Naar Bitwarden gaan enkel willekeurige id's, het pushtoken van de app en het soort wijziging, nooit inhoud, namen of e-mailadressen.",
-};
+/** Uitleg bovenaan een groep (integrations.intro.<id>). */
+const INTRO = new Set(["authentik", "login", "ntfy", "push"]);
 
 interface MediaPush {
   id: string;
@@ -102,31 +102,31 @@ function mediaReady(groups: Group[]): boolean {
 const MEDIA_CARD_ID = "media-sync-status";
 
 function sizeText(bytes: number): string {
-  return bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} kB`;
+  return bytes >= 1024 * 1024 ? t("integrations.sizeText.mb", { bytes: (bytes / 1024 / 1024).toFixed(1) }) : t("integrations.sizeText.kb", { max: Math.max(1, Math.round(bytes / 1024)) });
 }
 
 /** Na Opslaan bij Sync met media: meteen een snapshot proberen en het resultaat hier tonen (de kaart
  * "Snapshots op media" staat lager op de pagina). */
 function MediaFirstPush({ pending, data, error }: { pending: boolean; data?: MediaPush; error: unknown }) {
+  const t = useT();
   const show = () => document.getElementById(MEDIA_CARD_ID)?.scrollIntoView({ behavior: "smooth", block: "start" });
   const more = (
     <button type="button" className="btn btn-ghost small" onClick={show}>
-      Status bekijken
+      {t("integrations.mediaFirstPush.viewStatus")}
     </button>
   );
-  if (pending) return <p className="small muted" role="status">Meteen een snapshot naar media sturen…</p>;
+  if (pending) return <p className="small muted" role="status">{t("integrations.mediaFirstPush.sendingASnapshotTo")}</p>;
   if (data)
     return (
       <div className="info-box small" role="status">
-        <Badge tone="good">gelukt</Badge> Snapshot <code>{data.id}</code> ({sizeText(data.size)}) staat op media. {more}
+        <Badge tone="good">{t("integrations.mediaFirstPush.done")}</Badge>{" "}{t("integrations.mediaFirstPush.snapshot")}{" "}<code>{data.id}</code>{" "}{t("integrations.mediaFirstPush.isOnMedia", { sizeText: sizeText(data.size) })} {more}
       </div>
     );
   if (error)
     return (
       <div role="status">
         <p className="small">
-          <Badge tone="warn">mislukt</Badge> De snapshot naar media lukte niet. Controleer URL, token en wachtzin, en
-          aan de kant van media de rechten op de map. {more}
+          <Badge tone="warn">{t("integrations.mediaFirstPush.failed")}</Badge>{" "}{t("integrations.mediaFirstPush.theSnapshotToMedia")} {more}
         </p>
         <ErrorBox error={error} />
       </div>
@@ -135,6 +135,7 @@ function MediaFirstPush({ pending, data, error }: { pending: boolean; data?: Med
 }
 
 function GroupCard({ group }: { group: Group }) {
+  const t = useT();
   const qc = useQueryClient();
   const isMedia = group.id === "media";
   const mediaOn = usePluginOn("media-sync");
@@ -169,14 +170,14 @@ function GroupCard({ group }: { group: Group }) {
   });
   const test = useMutation({
     mutationFn: () => {
-      const t = TESTS[group.id];
+      const spec = TESTS[group.id];
       const value = (key: string) => {
         const v = draft[key];
         return typeof v === "string" || typeof v === "number" ? v : null;
       };
       return api.post<{ ok: boolean; message: string }>(
-        t.path,
-        Object.fromEntries(Object.entries(t.body).map(([name, key]) => [name, value(key)])),
+        spec.path,
+        Object.fromEntries(Object.entries(spec.body).map(([name, key]) => [name, value(key)])),
       );
     },
     onSuccess: setResult,
@@ -191,14 +192,15 @@ function GroupCard({ group }: { group: Group }) {
   };
 
   return (
-    <Card title={group.label}>
-      {INTRO[group.id] && <p className="muted small">{INTRO[group.id]}</p>}
+    <Card title={serverLabel(`integrations.groups.${group.id}`, group.label)}>
+      {INTRO.has(group.id) && <p className="muted small">{t(`integrations.intro.${group.id}`)}</p>}
       <form className="form" onSubmit={submit}>
         {group.fields.map((f) => {
-          const src = SOURCE[f.source];
+          const label = serverLabel(`integrations.fields.${f.key}.label`, f.label);
+          const help = f.help ? serverLabel(`integrations.fields.${f.key}.help`, f.help) : "";
           const head = (
             <span>
-              {f.label} <Badge tone={src.tone}>{src.label}</Badge>
+              {label} <Badge tone={SOURCE_TONE[f.source]}>{SOURCE[f.source]}</Badge>
             </span>
           );
           const clear =
@@ -208,9 +210,9 @@ function GroupCard({ group }: { group: Group }) {
                 className="btn btn-ghost small"
                 onClick={() => save.mutate({ clear: [f.key] })}
                 disabled={save.isPending}
-                title={`Terug naar ${f.env_name}`}
+                title={t("integrations.groupCard.backTo", { env_name: f.env_name })}
               >
-                Wissen
+                {t("integrations.groupCard.clear")}
               </button>
             ) : null;
           if (f.kind === "bool") {
@@ -226,11 +228,10 @@ function GroupCard({ group }: { group: Group }) {
                     onChange={(e) =>
                       setDraft({ ...draft, [f.key]: e.target.checked })
                     }
-                  />{" "}
-                  aan
+                  />{" "}{t("integrations.groupCard.on")}
                   {clear}
                 </label>
-                {f.help && <small className="muted">{f.help}</small>}
+                {help && <small className="muted">{help}</small>}
               </div>
             );
           }
@@ -247,13 +248,13 @@ function GroupCard({ group }: { group: Group }) {
                 >
                   {(f.options ?? []).map((o) => (
                     <option key={o.value} value={o.value}>
-                      {o.label}
+                      {serverLabel(`integrations.fields.${f.key}.options.${o.value}`, o.label)}
                     </option>
                   ))}
                 </select>
                 <small className="muted">
-                  {f.help} Fallback: <code>{f.env_name}</code>.
-                  {f.updated_at && ` Gewijzigd ${formatDate(f.updated_at)}.`}{" "}
+                  {t("integrations.groupCard.fallback", { help })}{" "}<code>{f.env_name}</code>.
+                  {f.updated_at && t("integrations.groupCard.changed", { date: formatDate(f.updated_at) })}{" "}
                   {clear}
                 </small>
               </label>
@@ -274,10 +275,10 @@ function GroupCard({ group }: { group: Group }) {
                 placeholder={
                   f.kind === "secret"
                     ? f.source === "onleesbaar"
-                      ? "niet te lezen met deze VAULTX_SECRET_KEY: vul opnieuw in"
+                      ? t("integrations.groupCard.cannotBeReadWith")
                       : f.is_set
-                        ? `ingesteld${f.hint ? ` (${f.hint})` : ""}; leeg laten = ongewijzigd`
-                        : "nog niet ingesteld"
+                        ? t("integrations.groupCard.setLeaveEmptyUnchanged", { value: f.hint ? ` (${f.hint})` : "" })
+                        : t("integrations.groupCard.notSetYet")
                     : (f.placeholder ?? "")
                 }
                 value={
@@ -290,9 +291,9 @@ function GroupCard({ group }: { group: Group }) {
               />
               <small className="muted">
                 {f.source === "onleesbaar" &&
-                  "De bewaarde waarde gaat niet open met deze VAULTX_SECRET_KEY (sleutel veranderd?): vul ze opnieuw in of kies Wissen. "}
-                {f.help} Fallback: <code>{f.env_name}</code>.
-                {f.updated_at && ` Gewijzigd ${formatDate(f.updated_at)}.`}{" "}
+                  t("integrations.groupCard.theStoredValueDoesnt")}
+                {t("integrations.groupCard.fallback", { help })}{" "}<code>{f.env_name}</code>.
+                {f.updated_at && t("integrations.groupCard.changed", { date: formatDate(f.updated_at) })}{" "}
                 {clear}
               </small>
             </label>
@@ -313,7 +314,7 @@ function GroupCard({ group }: { group: Group }) {
               onClick={() => test.mutate()}
               disabled={test.isPending}
             >
-              {test.isPending ? "Bezig…" : TESTS[group.id].label}
+              {test.isPending ? t("common.busy") : t(`integrations.test.${TESTS[group.id].label}`)}
             </button>
           )}
           <button
@@ -321,7 +322,7 @@ function GroupCard({ group }: { group: Group }) {
             className="btn btn-primary"
             disabled={!changed || save.isPending}
           >
-            {save.isPending ? "Bezig…" : "Opslaan"}
+            {save.isPending ? t("common.busy") : t("common.save")}
           </button>
         </div>
       </form>
@@ -344,6 +345,7 @@ interface NpmConn {
 }
 
 function NpmRow({ c }: { c: NpmConn }) {
+  const t = useT();
   const qc = useQueryClient();
   const [result, setResult] = useState<{ ok: boolean; message: string } | null>(
     null,
@@ -381,13 +383,13 @@ function NpmRow({ c }: { c: NpmConn }) {
       <td className="small">{c.identity}</td>
       <td>
         {!c.enabled ? (
-          <Badge>uit</Badge>
+          <Badge>{t("integrations.npmRow.off")}</Badge>
         ) : c.last_sync_status === "error" ? (
-          <Badge tone="bad">fout</Badge>
+          <Badge tone="bad">{t("integrations.npmRow.error")}</Badge>
         ) : c.last_sync_status === "ok" ? (
-          <Badge tone="good">ok</Badge>
+          <Badge tone="good">{t("integrations.npmRow.ok")}</Badge>
         ) : (
-          <Badge>nog niet gesynchroniseerd</Badge>
+          <Badge>{t("integrations.npmRow.notSynchronizedYet")}</Badge>
         )}
         {c.last_sync_at && (
           <div className="muted small">{formatDate(c.last_sync_at)}</div>
@@ -411,14 +413,14 @@ function NpmRow({ c }: { c: NpmConn }) {
             onClick={() => test.mutate()}
             disabled={test.isPending}
           >
-            {test.isPending ? "Bezig…" : "Verbinding testen"}
+            {test.isPending ? t("common.busy") : t("integrations.npmRow.testConnection")}
           </button>
           <button
             className="btn small"
             onClick={() => sync.mutate()}
             disabled={sync.isPending}
           >
-            {sync.isPending ? "Bezig…" : "Nu opnieuw uitlezen"}
+            {sync.isPending ? t("common.busy") : t("integrations.npmRow.readAgainNow")}
           </button>
         </div>
       </td>
@@ -427,6 +429,7 @@ function NpmRow({ c }: { c: NpmConn }) {
 }
 
 function NpmCard() {
+  const t = useT();
   const q = useQuery({
     queryKey: ["npm", "integrations"],
     queryFn: () =>
@@ -437,24 +440,21 @@ function NpmCard() {
     <>
       <Card title="Nginx Proxy Manager">
         <p className="muted small">
-          VaultX leest de proxy hosts uit NPM voor de catalogus en de
-          SSO-migratie, en zet er op jouw vraag Authentik-bescherming op. Het
-          wachtwoord staat versleuteld in de database; instellingen per
-          koppeling wijzig je op de pagina van de koppeling.
+          {t("integrations.npmCard.vaultxReadsTheProxy")}
         </p>
         <NpmAccountHint />
         <ErrorBox error={q.error} />
-        {q.data && !conns.length && <Empty>Nog geen NPM-koppeling.</Empty>}
+        {q.data && !conns.length && <Empty>{t("integrations.npmCard.noNpmConnectionYet")}</Empty>}
         {conns.length > 0 && (
           <div className="table-wrap">
             <table>
               <thead>
                 <tr>
-                  <th>Koppeling</th>
-                  <th>Beheer-URL</th>
-                  <th>NPM-account</th>
-                  <th>Status</th>
-                  <th><span className="sr-only">Acties</span></th>
+                  <th>{t("integrations.npmCard.connection")}</th>
+                  <th>{t("integrations.npmCard.adminUrl")}</th>
+                  <th>{t("integrations.npmCard.npmAccount")}</th>
+                  <th>{t("integrations.npmCard.status")}</th>
+                  <th><span className="sr-only">{t("integrations.npmCard.actions")}</span></th>
                 </tr>
               </thead>
               <tbody>
@@ -470,8 +470,8 @@ function NpmCard() {
         always
         title={
           conns.length
-            ? "Nog een NPM koppelen"
-            : "NPM koppelen en catalogus vullen"
+            ? t("integrations.npmCard.connectAnotherNpm")
+            : t("integrations.npmCard.connectNpmAndFill")
         }
       />
     </>
@@ -514,6 +514,7 @@ const VERIFY_MAX_AGE_HOURS = 48;
 
 /** Laatste controle van de snapshot op media (backlog 125), met een knop om nu te controleren. */
 function MediaVerify({ h }: { h: NonNullable<MediaStatus["health"]> }) {
+  const t = useT();
   const qc = useQueryClient();
   const check = useMutation({
     mutationFn: () => api.post<VerifyReport>("/api/v1/media-sync/verify", {}),
@@ -523,42 +524,41 @@ function MediaVerify({ h }: { h: NonNullable<MediaStatus["health"]> }) {
   const old = at !== null && Date.now() - new Date(at).getTime() > VERIFY_MAX_AGE_HOURS * 3_600_000;
   const badge =
     at === null ? (
-      <Badge tone="warn">nooit gecontroleerd</Badge>
+      <Badge tone="warn">{t("integrations.mediaVerify.neverChecked")}</Badge>
     ) : h.last_verify_level === "fail" ? (
-      <Badge tone="bad">controle mislukt</Badge>
+      <Badge tone="bad">{t("integrations.mediaVerify.checkFailed")}</Badge>
     ) : h.last_verify_level === "warn" ? (
-      <Badge tone="warn">met opmerkingen</Badge>
+      <Badge tone="warn">{t("integrations.mediaVerify.withRemarks")}</Badge>
     ) : old ? (
-      <Badge tone="warn">controle te oud</Badge>
+      <Badge tone="warn">{t("integrations.mediaVerify.checkTooOld")}</Badge>
     ) : (
-      <Badge tone="good">snapshot werkt</Badge>
+      <Badge tone="good">{t("integrations.mediaVerify.snapshotWorks")}</Badge>
     );
   return (
     <div className="small media-verify">
       <p>
-        Controle: {badge}{" "}
+        {t("integrations.mediaVerify.check")} {badge}{" "}
         {at === null
-          ? "VaultX heeft nog geen snapshot van media gehaald en geopend."
-          : `laatste controle ${formatDate(at)}.`}
+          ? t("integrations.mediaVerify.vaultxHasntFetchedAnd")
+          : t("integrations.mediaVerify.lastCheck", { date: formatDate(at) })}
         {h.last_verify_level && h.last_verify_level !== "ok" && h.last_verify_error && (
           <span className="muted"> {h.last_verify_error}</span>
         )}
         {old && h.last_verify_level === "ok" && (
-          <span className="muted"> Draait de timer <code>vaultx-media-verify.timer</code> nog?</span>
+          <span className="muted">{" "}{t("integrations.mediaVerify.isTheTimer")}{" "}<code>vaultx-media-verify.timer</code>{" "}{t("integrations.mediaVerify.stillRunning")}</span>
         )}
       </p>
       <p className="muted">
-        Een controle haalt de nieuwste snapshot van media, opent hem met de wachtzin en legt de aantallen
-        naast deze VaultX. Er verandert niets.
+        {t("integrations.mediaVerify.aCheckFetchesThe")}
       </p>
       <ErrorBox error={check.error} />
       {check.data && (
-        <div role="status" aria-label="Uitkomst van de controle">
+        <div role="status" aria-label={t("integrations.mediaVerify.outcomeOfTheCheck")}>
           <ul className="media-verify-findings">
             {check.data.findings.map((f, i) => (
               <li key={i}>
                 <Badge tone={f.level === "fail" ? "bad" : f.level === "warn" ? "warn" : f.level === "ok" ? "good" : "info"}>
-                  {f.level === "fail" ? "fout" : f.level === "warn" ? "let op" : f.level === "ok" ? "ok" : "info"}
+                  {f.level === "fail" ? "fout" : f.level === "warn" ? t("integrations.mediaVerify.attention") : f.level === "ok" ? "ok" : "info"}
                 </Badge>{" "}
                 {f.message}
               </li>
@@ -567,7 +567,7 @@ function MediaVerify({ h }: { h: NonNullable<MediaStatus["health"]> }) {
         </div>
       )}
       <button className="btn" disabled={check.isPending} onClick={() => check.mutate()}>
-        {check.isPending ? "Bezig met controleren…" : "Nu controleren"}
+        {check.isPending ? t("integrations.mediaVerify.checking") : t("integrations.mediaVerify.checkNow")}
       </button>
     </div>
   );
@@ -575,27 +575,28 @@ function MediaVerify({ h }: { h: NonNullable<MediaStatus["health"]> }) {
 
 /** Op tijd, achter of mislukt, uit de stand die VaultX zelf bijhoudt (zonder media te vragen). */
 function MediaHealth({ h }: { h: NonNullable<MediaStatus["health"]> }) {
+  const t = useT();
   const age =
     h.age_hours === null
-      ? "nog geen gelukte snapshot"
+      ? t("integrations.mediaHealth.noSuccessfulSnapshotYet")
       : h.age_hours < 1
-        ? "laatste gelukte snapshot minder dan een uur geleden"
-        : `laatste gelukte snapshot ${Math.round(h.age_hours)} uur geleden`;
+        ? t("integrations.mediaHealth.lastSuccessfulSnapshotLess")
+        : t("integrations.mediaHealth.lastSuccessfulSnapshotHours", { round: Math.round(h.age_hours) });
   const badge =
     h.last_ok === false ? (
-      <Badge tone="bad">mislukt</Badge>
+      <Badge tone="bad">{t("integrations.mediaHealth.failed")}</Badge>
     ) : h.stale ? (
-      <Badge tone="warn">achter</Badge>
+      <Badge tone="warn">{t("integrations.mediaHealth.behind")}</Badge>
     ) : h.last_ok ? (
-      <Badge tone="good">op tijd</Badge>
+      <Badge tone="good">{t("integrations.mediaHealth.onTime")}</Badge>
     ) : null;
   const size = h.size_bytes == null ? null : sizeText(h.size_bytes);
   return (
     <div className="small">
       {badge} {age}
       {size && <> ({size})</>}.{" "}
-      {h.too_big && <Badge tone="warn">groot: kijk naar grote bijlagen</Badge>}
-      {h.last_ok === false && h.last_error && <div className="muted">Laatste fout: {h.last_error}</div>}
+      {h.too_big && <Badge tone="warn">{t("integrations.mediaHealth.largeLookAtLarge")}</Badge>}
+      {h.last_ok === false && h.last_error && <div className="muted">{t("integrations.mediaHealth.lastError", { last_error: h.last_error })}</div>}
     </div>
   );
 }
@@ -607,34 +608,29 @@ function snapshotWhen(id: string): string {
   return formatDate(new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6])).toISOString());
 }
 
-const KEPT: Record<string, string> = {
-  laatste: "laatste",
-  week: "week",
-  maand: "maand",
-  alles: "opruimen uit",
-  onbekend: "ander formaat",
-};
+const KEPT = labels("integrations.kept", ["laatste", "week", "maand", "alles", "onbekend"]);
 
 /** Wat de laatste gelukte push op media opruimde (uit de audit, zonder media te vragen). */
 function pruneText(last: MediaStatus["last"]): string | null {
   if (!last || last.outcome !== "success") return null;
   const d = last.details;
-  if (d.prune_unsupported) return "Bij de laatste push niets opgeruimd: media kent DELETE /snapshots/{id} nog niet.";
-  if (typeof d.prune_error === "string") return `Opruimen bij de laatste push mislukt: ${d.prune_error}`;
+  if (d.prune_unsupported) return t("integrations.pruneText.nothingPrunedAtThe");
+  if (typeof d.prune_error === "string") return t("integrations.pruneText.pruningAtTheLast", { prune_error: d.prune_error });
   if (typeof d.pruned !== "number") return null;
-  if (d.pruned === 0) return "Bij de laatste push hoefde er niets opgeruimd te worden.";
+  if (d.pruned === 0) return t("integrations.pruneText.nothingNeededPruningAt");
   const ids = Array.isArray(d.pruned_ids) ? (d.pruned_ids as string[]) : [];
   const span =
     ids.length > 1
-      ? ` (van ${snapshotWhen(ids[ids.length - 1])} tot ${snapshotWhen(ids[0])})`
+      ? t("integrations.pruneText.fromTo", { snapshotWhen: snapshotWhen(ids[ids.length - 1]), snapshotWhen2: snapshotWhen(ids[0]) })
       : ids.length === 1
         ? ` (${snapshotWhen(ids[0])})`
         : "";
-  return `Bij de laatste push opgeruimd: ${d.pruned} oudere snapshot(s)${span}.`;
+  return t("integrations.pruneText.prunedAtTheLast", { pruned: d.pruned, span });
 }
 
 /** De snapshots op media met waarom elk blijft (backlog 105). */
 function MediaSnapshots({ s }: { s: MediaStatus }) {
+  const t = useT();
   const list = s.snapshots ?? [];
   const total = s.snapshot_count ?? list.length;
   const r = s.retention;
@@ -644,13 +640,13 @@ function MediaSnapshots({ s }: { s: MediaStatus }) {
       {pruned && <p className="muted small">{pruned}</p>}
       <details className="media-snapshots">
         <summary className="small">
-          {total} snapshot(s) op media, nieuwste {list[0] ? snapshotWhen(list[0].id) : "-"}
+          {t("integrations.mediaSnapshots.snapshotSOnMedia", { total, value: list[0] ? snapshotWhen(list[0].id) : "-" })}
         </summary>
         {r && (
           <p className="muted small">
             {r.keep_last <= 0
-              ? "Opruimen staat uit (VAULTX_MEDIA_SYNC_KEEP_LAST=0): alles blijft op media."
-              : `VaultX houdt de laatste ${r.keep_last}, de nieuwste van elke week (${r.weekly} weken) en van elke maand (${r.monthly} maanden). De rest gaat weg bij de volgende push.`}
+              ? t("integrations.mediaSnapshots.pruningIsOffVaultx")
+              : t("integrations.mediaSnapshots.vaultxKeepsTheLast", { keep_last: r.keep_last, weekly: r.weekly, monthly: r.monthly })}
           </p>
         )}
         {list.length > 0 && (
@@ -658,9 +654,9 @@ function MediaSnapshots({ s }: { s: MediaStatus }) {
             <table className="small">
               <thead>
                 <tr>
-                  <th>Snapshot</th>
-                  <th>Grootte</th>
-                  <th>Bewaard als</th>
+                  <th>{t("integrations.mediaSnapshots.snapshot")}</th>
+                  <th>{t("integrations.mediaSnapshots.size")}</th>
+                  <th>{t("integrations.mediaSnapshots.keptAs")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -680,7 +676,7 @@ function MediaSnapshots({ s }: { s: MediaStatus }) {
                           ))}
                         </span>
                       ) : (
-                        <span className="muted">weg bij de volgende push</span>
+                        <span className="muted">{t("integrations.mediaSnapshots.goesAtTheNext")}</span>
                       )}
                     </td>
                   </tr>
@@ -689,7 +685,7 @@ function MediaSnapshots({ s }: { s: MediaStatus }) {
             </table>
           </div>
         )}
-        {total > list.length && <p className="muted small">En nog {total - list.length} oudere.</p>}
+        {total > list.length && <p className="muted small">{t("integrations.mediaSnapshots.andOlderOnes", { total: total - list.length })}</p>}
       </details>
     </>
   );
@@ -710,10 +706,10 @@ interface SnapshotHeader {
 }
 
 function MediaRestored({ r }: { r: Record<string, number> }) {
+  const t = useT();
   return (
     <p className="small" role="status">
-      <Badge tone="good">teruggezet</Badge> {r.vault_accounts ?? 0} kluis(en), {r.vault_ciphers ?? 0} item(s),{" "}
-      {r.vault_notes ?? 0} notitie(s). Log opnieuw in op je kluis met je master password.
+      <Badge tone="good">{t("integrations.mediaRestored.restored")}</Badge>{" "}{t("integrations.mediaRestored.vaultSItemS", { vault_accounts: r.vault_accounts ?? 0, vault_ciphers: r.vault_ciphers ?? 0, vault_notes: r.vault_notes ?? 0 })}
     </p>
   );
 }
@@ -725,6 +721,7 @@ function MediaRestore({
   snapshots: { id: string; size: number }[];
   onDone: (restored: Record<string, number>) => void;
 }) {
+  const t = useT();
   const qc = useQueryClient();
   const [snapshot, setSnapshot] = useState(snapshots[0]?.id ?? "latest");
   const [confirm, setConfirm] = useState("");
@@ -748,41 +745,37 @@ function MediaRestore({
   });
   return (
     <details className="media-restore">
-      <summary>Terugzetten in deze VaultX…</summary>
+      <summary>{t("integrations.mediaRestore.restoreIntoThisVaultx")}</summary>
       <p className="muted small">
-        Deze VaultX heeft nog geen enkele kluis, dus je kan hier een snapshot van media terugzetten. Je opent
-        daarna alles met hetzelfde master password als voordien.
+        {t("integrations.mediaRestore.thisVaultxDoesntHave")}
       </p>
       <label className="field">
-        <span>Snapshot</span>
+        <span>{t("integrations.mediaRestore.snapshot")}</span>
         <select value={snapshot} onChange={(e) => setSnapshot(e.target.value)}>
           {snapshots.map((x) => (
             <option key={x.id} value={x.id}>
-              {x.id} ({Math.round(x.size / 1024)} kB)
+              {t("integrations.mediaRestore.kb", { id: x.id, round: Math.round(x.size / 1024) })}
             </option>
           ))}
         </select>
       </label>
-      {head.isLoading && <p className="muted small">Kop van de snapshot ophalen…</p>}
+      {head.isLoading && <p className="muted small">{t("integrations.mediaRestore.fetchingTheSnapshotHeader")}</p>}
       <ErrorBox error={head.error} />
       {head.data && (
         <div className="small media-snapshot-head">
           <p>
-            Gemaakt {formatDate(head.data.created_at)} op <code>{head.data.instance ?? "?"}</code> (VaultX{" "}
-            {head.data.vaultx_version ?? "?"}, schema <code>{head.data.schema ?? "?"}</code>):{" "}
-            {head.data.users ?? 0} kluis(en), {head.data.items ?? 0} item(s), {head.data.notes ?? 0} notitie(s).
+            {t("integrations.mediaRestore.madeOn", { date: formatDate(head.data.created_at) })}{" "}<code>{head.data.instance ?? "?"}</code>{" "}{t("integrations.mediaRestore.vaultxSchema", { vaultx_version: head.data.vaultx_version ?? "?" })}{" "}<code>{head.data.schema ?? "?"}</code>{t("integrations.mediaRestore.vaultSItemS", { users: head.data.users ?? 0, items: head.data.items ?? 0, notes: head.data.notes ?? 0 })}
           </p>
           {wrongSchema && (
             <div className="warn-box" role="alert">
-              Deze snapshot heeft databaseschema <code>{head.data.schema}</code>, deze VaultX{" "}
-              <code>{head.data.current_schema}</code>. Zet eerst met ClusterForge de VaultX-versie{" "}
-              {head.data.vaultx_version} neer en zet dan terug.
+              {t("integrations.mediaRestore.thisSnapshotHasDatabase")}{" "}<code>{head.data.schema}</code>{t("integrations.mediaRestore.thisVaultx")}{" "}
+              <code>{head.data.current_schema}</code>{t("integrations.mediaRestore.firstDeployVaultxVersion", { vaultx_version: head.data.vaultx_version ?? "?" })}
             </div>
           )}
         </div>
       )}
       <label className="field">
-        <span>Typ TERUGZETTEN om te bevestigen</span>
+        <span>{t("integrations.mediaRestore.typeTerugzettenToConfirm")}</span>
         <input value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="off" />
       </label>
       <ErrorBox error={restore.error} />
@@ -791,7 +784,7 @@ function MediaRestore({
         disabled={confirm !== "TERUGZETTEN" || wrongSchema || restore.isPending}
         onClick={() => restore.mutate()}
       >
-        {restore.isPending ? "Bezig…" : "Terugzetten"}
+        {restore.isPending ? t("common.busy") : t("integrations.mediaRestore.restore")}
       </button>
     </details>
   );
@@ -799,6 +792,7 @@ function MediaRestore({
 
 /** Sync met media: laatste snapshot, nu versturen en de viewer om te testen. */
 function MediaSyncCard() {
+  const t = useT();
   const qc = useQueryClient();
   const [restored, setRestored] = useState<Record<string, number> | null>(null);
   const q = useQuery({
@@ -814,21 +808,21 @@ function MediaSyncCard() {
   if (q.error || !q.data) return null; // plugin uit of geen beheerder
   const s = q.data;
   return (
-    <Card id={MEDIA_CARD_ID} title="Snapshots op media">
+    <Card id={MEDIA_CARD_ID} title={t("integrations.mediaSyncCard.snapshotsOnMedia")}>
       {!s.configured ? (
-        <p className="muted small">Vul hierboven de URL, het token en de wachtzin in om snapshots naar media te sturen.</p>
+        <p className="muted small">{t("integrations.mediaSyncCard.fillInTheUrl")}</p>
       ) : (
         <>
           <p className="small">
             {s.last ? (
               <>
-                Laatste keer: {formatDate(s.last.at)}{" "}
-                {s.last.outcome === "success" ? <Badge tone="good">gelukt</Badge> : <Badge tone="warn">mislukt</Badge>}
+                {t("integrations.mediaSyncCard.lastTime", { date: formatDate(s.last.at) })}{" "}
+                {s.last.outcome === "success" ? <Badge tone="good">{t("integrations.mediaSyncCard.done")}</Badge> : <Badge tone="warn">{t("integrations.mediaSyncCard.failed")}</Badge>}
               </>
             ) : (
-              "Nog geen snapshot verstuurd."
+              t("integrations.mediaSyncCard.noSnapshotSentYet")
             )}{" "}
-            {s.interval_hours > 0 ? `Automatisch om de ${s.interval_hours} uur.` : "Enkel met de knop."}
+            {s.interval_hours > 0 ? t("integrations.mediaSyncCard.automaticallyEveryHours", { interval_hours: s.interval_hours }) : t("integrations.mediaSyncCard.onlyWithTheButton")}
           </p>
           {s.health && <MediaHealth h={s.health} />}
           {s.health && <MediaVerify h={s.health} />}
@@ -844,19 +838,19 @@ function MediaSyncCard() {
           <ErrorBox error={push.error} />
           {push.data && (
             <p className="small" role="status">
-              <Badge tone="good">gelukt</Badge> Snapshot <code>{push.data.id}</code> ({sizeText(push.data.size)}) staat op media.
+              <Badge tone="good">{t("integrations.mediaSyncCard.done")}</Badge>{" "}{t("integrations.mediaSyncCard.snapshot")}{" "}<code>{push.data.id}</code>{" "}{t("integrations.mediaSyncCard.isOnMedia", { sizeText: sizeText(push.data.size) })}
             </p>
           )}
           <div className="row">
             <button className="btn" disabled={push.isPending} onClick={() => push.mutate()}>
-              {push.isPending ? "Bezig…" : "Nu naar media sturen"}
+              {push.isPending ? t("common.busy") : t("integrations.mediaSyncCard.sendToMediaNow")}
             </button>
             <a className="btn btn-ghost" href="/api/v1/media-sync/viewer">
-              Viewer downloaden
+              {t("integrations.mediaSyncCard.downloadTheViewer")}
             </a>
           </div>
           <p className="muted small">
-            VaultX helemaal kwijt? Stappen om alles terug te zetten: <code>docs/runbook-herstel-media.md</code>.
+            {t("integrations.mediaSyncCard.lostVaultxCompletelySteps")}{" "}<code>docs/runbook-herstel-media.md</code>.
           </p>
         </>
       )}
@@ -865,6 +859,7 @@ function MediaSyncCard() {
 }
 
 export function IntegrationsPage() {
+  const t = useT();
   const q = useQuery({
     queryKey: ["integrations"],
     queryFn: () => api.get<{ groups: Group[] }>("/api/v1/integrations"),
@@ -873,8 +868,8 @@ export function IntegrationsPage() {
   return (
     <>
       <PageHeader
-        title="Integraties"
-        subtitle="Koppelingen van VaultX met andere diensten. Wat je hier instelt, staat versleuteld in de database en geldt meteen op alle nodes; zonder waarde hier geldt de env-variabele."
+        title={t("integrations.integrationsPage.integrations")}
+        subtitle={t("integrations.integrationsPage.connectionsBetweenVaultxAnd")}
       />
       <ErrorBox error={q.error} />
       {q.isLoading && <Loading />}
@@ -883,10 +878,9 @@ export function IntegrationsPage() {
       ))}
       {mediaOn && <MediaSyncCard />}
       <NpmCard />
-      <Card title="Andere koppelingen">
+      <Card title={t("integrations.integrationsPage.otherConnections")}>
         <p className="muted small">
-          ClusterForge en dashboards gebruiken een API-sleutel die je maakt op
-          je eigen accountpagina (klik op je naam linksonder).
+          {t("integrations.integrationsPage.clusterforgeAndDashboardsUse")}
         </p>
       </Card>
     </>

@@ -162,7 +162,7 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         "ntfy",
         "Meldingen (ntfy)",
-        "Meldingen naar je gsm via ntfy (standaard de centrale ntfy van ClusterForge, topic vaultx): "
+        "Meldingen naar je gsm via ntfy (je eigen server, in te stellen in Integraties; standaard topic vaultx): "
         "enkel eigen functionele meldingen (logins van buitenaf, nieuwe toestellen, vergrendelde accounts, "
         "noodtoegang, gelekte wachtwoorden, sync met media, SSO-plugins, apps niet meer achter Authentik, "
         "volledige exports), "

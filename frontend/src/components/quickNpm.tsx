@@ -1,11 +1,13 @@
 // Punt 7 (30/11): een lege catalogus in één stap vullen. VaultX probeert eerst of NPM de gegevens
-// aanvaardt, maakt zo nodig de organisatie "Thuis", bewaart de koppeling en synchroniseert meteen.
+// aanvaardt, maakt zo nodig een organisatie ("Home", of "Thuis" in het Nederlands), bewaart de koppeling en
+// synchroniseert meteen. Teksten in de naamruimte npmSetup (Integraties, Catalogus en SSO-migratie laden die).
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router";
 import { api } from "../api/client";
 import { Card, ErrorBox } from "./ui";
+import { useT } from "../i18n";
 
 interface SetupStatus {
   organizations: number;
@@ -17,24 +19,24 @@ interface SetupStatus {
 interface SetupResult {
   organization_id: string;
   organization_created: boolean;
+  organization_name?: string;
   connection_id: string;
   sync: { hosts_total: number; applications_created: number; npm_version: string | null };
 }
 
 /** Aanbevolen: een apart NPM-account voor VaultX, zonder tweestapsverificatie. */
 export function NpmAccountHint() {
+  const t = useT();
   return (
     <div className="info-box small">
-      <strong>Gebruik een apart NPM-account voor VaultX</strong>, zonder tweestapsverificatie (VaultX meldt zich
-      aan zonder code). In NPM: <em>Users</em> &gt; <em>Add User</em>, bv. <code>vaultx@…</code>, geen beheerder.
-      Om enkel de catalogus te vullen volstaat bij <em>Permissions</em>: zichtbaarheid <em>All Items</em> en{" "}
-      <em>View</em> voor Proxy Hosts (alleen-lezen). Voor Beschermen met Authentik, App publiceren en NPM beheren
-      heeft dat account <em>Manage</em> nodig op de onderdelen die je VaultX laat wijzigen.
+      <strong>{t("npmSetup.npmAccountHint.useASeparateNpm")}</strong>{t("npmSetup.npmAccountHint.withoutTwoStepVerification")}{" "}<em>Users</em> &gt; <em>Add User</em>{t("npmSetup.npmAccountHint.eG")}{" "}<code>vaultx@…</code>{t("npmSetup.npmAccountHint.notAnAdministratorTo")}{" "}<em>Permissions</em>{t("npmSetup.npmAccountHint.visibility")}{" "}<em>All Items</em>{" "}{t("npmSetup.npmAccountHint.and")}{" "}
+      <em>View</em>{" "}{t("npmSetup.npmAccountHint.forProxyHostsRead")}{" "}<em>Manage</em>{" "}{t("npmSetup.npmAccountHint.onThePartsYou")}
     </div>
   );
 }
 
 export function QuickNpmSetup({ always = false, title }: { always?: boolean; title?: string }) {
+  const t = useT();
   const qc = useQueryClient();
   const status = useQuery({ queryKey: ["setup"], queryFn: () => api.get<SetupStatus>("/api/v1/setup/status") });
   const [url, setUrl] = useState("http://");
@@ -68,26 +70,24 @@ export function QuickNpmSetup({ always = false, title }: { always?: boolean; tit
   const s = status.data;
   if (done)
     return (
-      <Card title="Catalogus gevuld">
+      <Card title={t("npmSetup.quickNpmSetup.catalogFilled")}>
         <p>
-          VaultX las {done.sync.hosts_total} proxy hosts uit NPM
-          {done.sync.npm_version ? ` (versie ${done.sync.npm_version})` : ""} en maakte er{" "}
-          <b>{done.sync.applications_created} apps</b> van
-          {done.organization_created ? ', in de nieuwe organisatie "Thuis"' : ""}. Vanaf nu werkt VaultX de catalogus
-          bij elke sync zelf bij.
+          {t("npmSetup.quickNpmSetup.vaultxReadProxyHosts", { hosts_total: done.sync.hosts_total })}
+          {done.sync.npm_version ? t("npmSetup.quickNpmSetup.version", { npm_version: done.sync.npm_version }) : ""}{" "}{t("npmSetup.quickNpmSetup.andMade")}{" "}
+          <b>{t("npmSetup.quickNpmSetup.apps", { applications_created: done.sync.applications_created })}</b>{" "}{t("npmSetup.quickNpmSetup.outOfThem")}
+          {done.organization_created ? t("npmSetup.quickNpmSetup.inTheNewOrganization", { organization_name: done.organization_name ?? "" }) : ""}{t("npmSetup.quickNpmSetup.fromNowOnVaultx")}
         </p>
         <p className="muted small">
-          Volgende stap: de <Link to="/sso">SSO-migratiepagina</Link> toont per app hoe je er nu inlogt.
+          {t("npmSetup.quickNpmSetup.nextStepThe")}{" "}<Link to="/sso">{t("npmSetup.quickNpmSetup.ssoMigrationPage")}</Link>{" "}{t("npmSetup.quickNpmSetup.showsPerAppHow")}
         </p>
       </Card>
     );
   if (!s?.can_setup || (s.npm_connections > 0 && !always)) return null;
   return (
-    <Card title={title ?? "Catalogus vullen vanuit Nginx Proxy Manager"}>
+    <Card title={title ?? t("npmSetup.quickNpmSetup.fillTheCatalogFrom")}>
       <p className="muted small" style={{ marginTop: 0 }}>
-        De catalogus is leeg omdat VaultX nog niet met NPM gekoppeld is. Vul de beheer-URL van NPM en een NPM-account
-        in; VaultX leest dan alle proxy hosts in en maakt er apps van. Er wordt niets in NPM gewijzigd.
-        {s.organizations === 0 && ' Er is nog geen organisatie: VaultX maakt "Thuis" aan.'}
+        {t("npmSetup.quickNpmSetup.theCatalogIsEmpty")}
+        {s.organizations === 0 && t("npmSetup.quickNpmSetup.thereIsNoOrganization")}
       </p>
       <NpmAccountHint />
       <form
@@ -99,15 +99,15 @@ export function QuickNpmSetup({ always = false, title }: { always?: boolean; tit
         }}
       >
         <label className="field">
-          <span>Beheer-URL van NPM (bv. http://192.168.1.5:81)</span>
+          <span>{t("npmSetup.quickNpmSetup.npmAdminUrlE")}</span>
           <input required value={url} onChange={(e) => setUrl(e.target.value)} />
         </label>
         <label className="field">
-          <span>E-mailadres van het NPM-account</span>
+          <span>{t("npmSetup.quickNpmSetup.eMailAddressOf")}</span>
           <input required autoComplete="off" value={identity} onChange={(e) => setIdentity(e.target.value)} />
         </label>
         <label className="field">
-          <span>Wachtwoord van dat account</span>
+          <span>{t("npmSetup.quickNpmSetup.passwordOfThatAccount")}</span>
           <input
             required
             type="password"
@@ -118,8 +118,7 @@ export function QuickNpmSetup({ always = false, title }: { always?: boolean; tit
         </label>
         {url.startsWith("https://") && (
           <label className="check">
-            <input type="checkbox" checked={verifyTls} onChange={(e) => setVerifyTls(e.target.checked)} /> Certificaat
-            van NPM controleren (uitzetten bij een zelfondertekend certificaat)
+            <input type="checkbox" checked={verifyTls} onChange={(e) => setVerifyTls(e.target.checked)} />{" "}{t("npmSetup.quickNpmSetup.verifyTheNpmCertificate")}
           </label>
         )}
         <ErrorBox error={go.error ?? test.error} />
@@ -131,10 +130,10 @@ export function QuickNpmSetup({ always = false, title }: { always?: boolean; tit
             disabled={test.isPending || !identity || !secret}
             onClick={() => test.mutate()}
           >
-            {test.isPending ? "Bezig…" : "Verbinding testen"}
+            {test.isPending ? t("common.busy") : t("npmSetup.quickNpmSetup.testConnection")}
           </button>
           <button className="btn btn-primary" disabled={go.isPending}>
-            {go.isPending ? "NPM uitlezen…" : "Koppelen en catalogus vullen"}
+            {go.isPending ? t("npmSetup.quickNpmSetup.readingNpm") : t("npmSetup.quickNpmSetup.connectAndFillThe")}
           </button>
         </div>
       </form>

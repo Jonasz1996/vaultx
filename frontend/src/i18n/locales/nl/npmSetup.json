@@ -1,0 +1,35 @@
+{
+  "npmAccountHint": {
+    "useASeparateNpm": "Gebruik een apart NPM-account voor VaultX",
+    "withoutTwoStepVerification": ", zonder tweestapsverificatie (VaultX meldt zich aan zonder code). In NPM:",
+    "eG": ", bv.",
+    "notAnAdministratorTo": ", geen beheerder. Om enkel de catalogus te vullen volstaat bij",
+    "visibility": ": zichtbaarheid",
+    "and": "en",
+    "forProxyHostsRead": "voor Proxy Hosts (alleen-lezen). Voor Beschermen met Authentik, App publiceren en NPM beheren heeft dat account",
+    "onThePartsYou": "nodig op de onderdelen die je VaultX laat wijzigen."
+  },
+  "quickNpmSetup": {
+    "catalogFilled": "Catalogus gevuld",
+    "vaultxReadProxyHosts": "VaultX las {hosts_total} proxy hosts uit NPM",
+    "version": " (versie {npm_version})",
+    "andMade": "en maakte er",
+    "apps": "{applications_created} apps",
+    "outOfThem": "van",
+    "inTheNewOrganization": ", in de nieuwe organisatie \"{organization_name}\"",
+    "fromNowOnVaultx": ". Vanaf nu werkt VaultX de catalogus bij elke sync zelf bij.",
+    "nextStepThe": "Volgende stap: de",
+    "ssoMigrationPage": "SSO-migratiepagina",
+    "showsPerAppHow": "toont per app hoe je er nu inlogt.",
+    "fillTheCatalogFrom": "Catalogus vullen vanuit Nginx Proxy Manager",
+    "theCatalogIsEmpty": "De catalogus is leeg omdat VaultX nog niet met NPM gekoppeld is. Vul de beheer-URL van NPM en een NPM-account in; VaultX leest dan alle proxy hosts in en maakt er apps van. Er wordt niets in NPM gewijzigd.",
+    "thereIsNoOrganization": " Er is nog geen organisatie: VaultX maakt \"Thuis\" aan.",
+    "npmAdminUrlE": "Beheer-URL van NPM (bv. http://192.168.1.5:81)",
+    "eMailAddressOf": "E-mailadres van het NPM-account",
+    "passwordOfThatAccount": "Wachtwoord van dat account",
+    "verifyTheNpmCertificate": "Certificaat van NPM controleren (uitzetten bij een zelfondertekend certificaat)",
+    "testConnection": "Verbinding testen",
+    "readingNpm": "NPM uitlezen…",
+    "connectAndFillThe": "Koppelen en catalogus vullen"
+  }
+}

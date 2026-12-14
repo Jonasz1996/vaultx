@@ -1,0 +1,266 @@
+{
+  "sizeText": {
+    "mb": "{bytes} MB",
+    "kb": "{max} kB"
+  },
+  "mediaFirstPush": {
+    "viewStatus": "View status",
+    "sendingASnapshotTo": "Sending a snapshot to media right away…",
+    "done": "done",
+    "snapshot": "Snapshot",
+    "isOnMedia": "({sizeText}) is on media.",
+    "failed": "failed",
+    "theSnapshotToMedia": "The snapshot to media failed. Check the URL, token and passphrase, and on the media side the permissions on the folder."
+  },
+  "groupCard": {
+    "backTo": "Back to {env_name}",
+    "clear": "Clear",
+    "on": "on",
+    "fallback": "{help} Fallback:",
+    "changed": " Changed {date}.",
+    "cannotBeReadWith": "cannot be read with this VAULTX_SECRET_KEY: fill it in again",
+    "setLeaveEmptyUnchanged": "set{value}; leave empty = unchanged",
+    "notSetYet": "not set yet",
+    "theStoredValueDoesnt": "The stored value doesn't open with this VAULTX_SECRET_KEY (key changed?): fill it in again or choose Clear. "
+  },
+  "npmRow": {
+    "off": "off",
+    "error": "error",
+    "ok": "ok",
+    "notSynchronizedYet": "not synchronized yet",
+    "testConnection": "Test connection",
+    "readAgainNow": "Read again now"
+  },
+  "npmCard": {
+    "vaultxReadsTheProxy": "VaultX reads the proxy hosts from NPM for the catalog and the SSO migration, and adds Authentik protection to them when you ask. The password is stored encrypted in the database; you change the settings of a connection on that connection's page.",
+    "noNpmConnectionYet": "No NPM connection yet.",
+    "connection": "Connection",
+    "adminUrl": "Admin URL",
+    "npmAccount": "NPM account",
+    "status": "Status",
+    "actions": "Actions",
+    "connectAnotherNpm": "Connect another NPM",
+    "connectNpmAndFill": "Connect NPM and fill the catalog"
+  },
+  "mediaVerify": {
+    "neverChecked": "never checked",
+    "checkFailed": "check failed",
+    "withRemarks": "with remarks",
+    "checkTooOld": "check too old",
+    "snapshotWorks": "snapshot works",
+    "check": "Check:",
+    "vaultxHasntFetchedAnd": "VaultX hasn't fetched and opened a snapshot from media yet.",
+    "lastCheck": "last check {date}.",
+    "isTheTimer": "Is the timer",
+    "stillRunning": "still running?",
+    "aCheckFetchesThe": "A check fetches the newest snapshot from media, opens it with the passphrase and compares the counts with this VaultX. Nothing changes.",
+    "outcomeOfTheCheck": "Outcome of the check",
+    "attention": "attention",
+    "checking": "Checking…",
+    "checkNow": "Check now"
+  },
+  "mediaHealth": {
+    "noSuccessfulSnapshotYet": "no successful snapshot yet",
+    "lastSuccessfulSnapshotLess": "last successful snapshot less than an hour ago",
+    "lastSuccessfulSnapshotHours": "last successful snapshot {round} hours ago",
+    "failed": "failed",
+    "behind": "behind",
+    "onTime": "on time",
+    "largeLookAtLarge": "large: look at large attachments",
+    "lastError": "Last error: {last_error}"
+  },
+  "pruneText": {
+    "nothingPrunedAtThe": "Nothing pruned at the last push: media doesn't know DELETE /snapshots/{id} yet.",
+    "pruningAtTheLast": "Pruning at the last push failed: {prune_error}",
+    "nothingNeededPruningAt": "Nothing needed pruning at the last push.",
+    "fromTo": " (from {snapshotWhen} to {snapshotWhen2})",
+    "prunedAtTheLast": "Pruned at the last push: {pruned} older snapshot(s){span}."
+  },
+  "mediaSnapshots": {
+    "snapshotSOnMedia": "{total} snapshot(s) on media, newest {value}",
+    "pruningIsOffVaultx": "Pruning is off (VAULTX_MEDIA_SYNC_KEEP_LAST=0): everything stays on media.",
+    "vaultxKeepsTheLast": "VaultX keeps the last {keep_last}, the newest of every week ({weekly} weeks) and of every month ({monthly} months). The rest goes at the next push.",
+    "snapshot": "Snapshot",
+    "size": "Size",
+    "keptAs": "Kept as",
+    "goesAtTheNext": "goes at the next push",
+    "andOlderOnes": "And {total} older ones."
+  },
+  "mediaRestored": {
+    "restored": "restored",
+    "vaultSItemS": "{vault_accounts} vault(s), {vault_ciphers} item(s), {vault_notes} note(s). Log in to your vault again with your master password."
+  },
+  "mediaRestore": {
+    "restoreIntoThisVaultx": "Restore into this VaultX…",
+    "thisVaultxDoesntHave": "This VaultX doesn't have a single vault yet, so you can restore a snapshot from media here. Afterwards you open everything with the same master password as before.",
+    "snapshot": "Snapshot",
+    "kb": "{id} ({round} kB)",
+    "fetchingTheSnapshotHeader": "Fetching the snapshot header…",
+    "madeOn": "Made {date} on",
+    "vaultxSchema": "(VaultX {vaultx_version}, schema",
+    "vaultSItemS": "): {users} vault(s), {items} item(s), {notes} note(s).",
+    "thisSnapshotHasDatabase": "This snapshot has database schema",
+    "thisVaultx": ", this VaultX",
+    "firstDeployVaultxVersion": ". First deploy VaultX version {vaultx_version} with ClusterForge, then restore.",
+    "typeTerugzettenToConfirm": "Type TERUGZETTEN to confirm",
+    "restore": "Restore"
+  },
+  "mediaSyncCard": {
+    "snapshotsOnMedia": "Snapshots on media",
+    "fillInTheUrl": "Fill in the URL, the token and the passphrase above to send snapshots to media.",
+    "lastTime": "Last time: {date}",
+    "done": "done",
+    "failed": "failed",
+    "noSnapshotSentYet": "No snapshot sent yet.",
+    "automaticallyEveryHours": "Automatically every {interval_hours} hours.",
+    "onlyWithTheButton": "Only with the button.",
+    "snapshot": "Snapshot",
+    "isOnMedia": "({sizeText}) is on media.",
+    "sendToMediaNow": "Send to media now",
+    "downloadTheViewer": "Download the viewer",
+    "lostVaultxCompletelySteps": "Lost VaultX completely? Steps to restore everything:"
+  },
+  "integrationsPage": {
+    "integrations": "Integrations",
+    "connectionsBetweenVaultxAnd": "Connections between VaultX and other services. What you set here is stored encrypted in the database and applies to all nodes right away; without a value here, the environment variable applies.",
+    "otherConnections": "Other connections",
+    "clusterforgeAndDashboardsUse": "ClusterForge and dashboards use an API key that you create on your own account page (click your name at the bottom left)."
+  },
+  "source": {
+    "vaultx": "set in VaultX",
+    "env": "from environment variable",
+    "leeg": "not set",
+    "onleesbaar": "unreadable, fill in again"
+  },
+  "test": {
+    "testConnection": "Test connection",
+    "sendTest": "Send test notification"
+  },
+  "intro": {
+    "authentik": "VaultX talks to the Authentik API for the SSO migration, Protect with Authentik, the LDAP outpost and the groups. Logging in with Authentik (OIDC) does not depend on this.",
+    "login": "Authentik is an addition: you always link an Authentik account yourself to an existing VaultX account (user menu > Authentik accounts). Only the very first user of an empty VaultX is created automatically.",
+    "ntfy": "VaultX sends notifications to your phone: logins from outside, new devices, locked accounts, emergency access, backups and everything shown as a warning on the dashboard, with Resolved once it is gone. The same notification at most once an hour, never secrets or names. Without a token, notifications are off; ClusterForge sets NTFY_URL, NTFY_TOKEN and NTFY_TOPIC.",
+    "push": "The Bitwarden app on iPhone and Android only hears about a change through a push notification from Apple or Google, over Bitwarden's relay. Request a free installation id and key on bitwarden.com/host and choose the same region (Data Region) here. Test and save them, then log out and back in to the Bitwarden app on your phone. Only random ids, the app's push token and the kind of change go to Bitwarden, never content, names or e-mail addresses."
+  },
+  "kept": {
+    "laatste": "latest",
+    "week": "week",
+    "maand": "month",
+    "alles": "pruning off",
+    "onbekend": "other format"
+  },
+  "groups": {
+    "authentik": "Authentik API",
+    "login": "Logging in through Authentik",
+    "ntfy": "Notifications (ntfy)",
+    "hibp": "Have I Been Pwned",
+    "push": "Push notifications on phones (Bitwarden relay)",
+    "media": "Sync with media",
+    "over": "About & updates",
+    "taal": "Language"
+  },
+  "fields": {
+    "authentik_api_url": {
+      "label": "Authentik URL",
+      "help": "E.g. https://authentik.example.com. Empty = scheme and host of the OIDC issuer."
+    },
+    "authentik_api_token": {
+      "label": "API token",
+      "help": "Token of a service account (Directory > Tokens and App passwords, intent API). Needed for the SSO migration, Protect with Authentik and the LDAP outpost."
+    },
+    "authentik_public_url": {
+      "label": "Public URL",
+      "help": "How browsers and apps reach Authentik. Empty = like the URL above."
+    },
+    "authentik_verify_tls": {
+      "label": "Verify the TLS certificate"
+    },
+    "oidc_new_accounts": {
+      "label": "Allow new accounts through Authentik",
+      "help": "Off (recommended): an unknown Authentik account can only link to an existing account; an administrator creates new accounts. On: the choice screen also offers 'New VaultX account'."
+    },
+    "ntfy_url": {
+      "label": "Server",
+      "help": "E.g. http://ntfy.lan or https://ntfy.example.com (ClusterForge sets NTFY_URL). Empty = notifications are off. A full topic URL such as https://ntfy.sh/my-secret-topic works too (then without a topic below)."
+    },
+    "ntfy_token": {
+      "label": "Access token",
+      "help": "Write token of the app account (app-vaultx). Without a token, notifications are off."
+    },
+    "ntfy_topic": {
+      "label": "Topic",
+      "help": "Empty = vaultx. The token may only write to vaultx and vaultx-*."
+    },
+    "ntfy_min_priority": {
+      "label": "Minimum priority",
+      "help": "Notifications with a lower priority are not sent. Fixed table for all apps: 5 service down or data loss, 4 degraded or backup failed, 3 warning, 2 info, 1 success/noise.",
+      "options": {
+        "1": "1 success/noise",
+        "2": "2 info",
+        "3": "3 warning",
+        "4": "4 degraded/backup failed",
+        "5": "5 service down/data loss"
+      }
+    },
+    "ntfy_exports": {
+      "label": "Notify on a full export",
+      "help": "On (recommended): priority 3 when someone exports the whole Configs vault, all notes or an emergency kit, without name or content. If it wasn't you, someone else is using your session."
+    },
+    "ntfy_infra": {
+      "label": "Also report infrastructure (without ClusterForge)",
+      "help": "Off (recommended): ClusterForge reports service down, backups, host certificates and the LDAP outpost. Only switch this on when VaultX runs without ClusterForge."
+    },
+    "hibp_enabled": {
+      "label": "Look up leaked passwords",
+      "help": "Password health asks api.pwnedpasswords.com (only 5 characters of the hash)."
+    },
+    "push_region": {
+      "label": "Region",
+      "help": "The Data Region you chose on bitwarden.com/host: bitwarden.com (US) or bitwarden.eu (EU).",
+      "options": {
+        "1": "US (bitwarden.com)",
+        "2": "EU (bitwarden.eu)"
+      }
+    },
+    "push_installation_id": {
+      "label": "Installation id",
+      "help": "Free to request on bitwarden.com/host, with an e-mail address of yours."
+    },
+    "push_installation_key": {
+      "label": "Installation key",
+      "help": "Belongs to that installation id. Without id and key nothing goes to Bitwarden."
+    },
+    "media_sync_url": {
+      "label": "Media URL",
+      "help": "E.g. https://media.example.com. Now and then VaultX puts an encrypted, read-only snapshot of your vaults and notes there (docs/media-sync.md)."
+    },
+    "media_sync_token": {
+      "label": "Media token",
+      "help": "Created in media for VaultX."
+    },
+    "media_sync_passphrase": {
+      "label": "Snapshot passphrase",
+      "help": "Encrypts the whole snapshot (on top of the vault encryption). Keep it outside VaultX as well (for example in your emergency kit): without it nobody can open the snapshot, not even you."
+    },
+    "default_locale": {
+      "label": "Default language",
+      "help": "Language of the web interface for anyone who didn't choose one (every user chooses under their own name). en = English, nl = Nederlands. Empty = VAULTX_DEFAULT_LOCALE (default en)."
+    },
+    "releases_url": {
+      "label": "Releases on GitHub",
+      "help": "The repository with the VaultX releases, e.g. https://github.com/<organization>/vaultx. About & updates only asks it when an administrator clicks Check. Empty = VAULTX_UPDATES_REPO."
+    },
+    "docs_url": {
+      "label": "Documentation",
+      "help": "Link to the documentation (e.g. the GitHub Pages site). Empty = the docs/ folder of the repository above."
+    },
+    "sponsor_url": {
+      "label": "GitHub Sponsors",
+      "help": "Button *Sponsor on GitHub* at the bottom of About & updates, without pop-ups. Empty = VAULTX_SPONSOR_URL (by default the project's sponsor page)."
+    },
+    "coffee_url": {
+      "label": "Buy me a coffee",
+      "help": "Button *Buy me a coffee* at the bottom of About & updates, without pop-ups. Empty = VAULTX_COFFEE_URL (by default the project's page)."
+    }
+  }
+}

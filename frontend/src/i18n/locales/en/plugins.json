@@ -14,5 +14,256 @@
   "integrations": "Set up in Integrations",
   "reset": "Back to default",
   "experimental": "Experimental",
-  "experimentalHint": "Not stable yet: it may still change or disappear."
+  "experimentalHint": "Not stable yet: it may still change or disappear.",
+  "categories": {
+    "kluis": "Vault",
+    "kennis": "Notes and links",
+    "integratie": "Integrations",
+    "beheer": "Administration"
+  },
+  "registry": {
+    "npm": {
+      "name": "Nginx Proxy Manager",
+      "description": "NPM connections, reading and managing proxy hosts, the catalog, header login, the maintenance page and the network switch assistant.",
+      "background": "NPM synchronization, app monitoring"
+    },
+    "authentik": {
+      "name": "Authentik automation",
+      "description": "Protect apps with Authentik, automatic login (OIDC per app), teams as Authentik groups, access requests, the Access matrix, who has no second factor, My apps and Authentik events. Logging in to VaultX through Authentik does not depend on this plugin.",
+      "background": "expiring temporary access"
+    },
+    "uitnodigen": {
+      "name": "Invite through Authentik",
+      "description": "Invite someone to a team or an organization: VaultX creates an invitation in Authentik (single use, with an expiry date). Whoever opens the link creates their own Authentik account and is in the team's group right away. Needed: the VaultX enrollment flow in Authentik (a blueprint you import once) and the role VaultX uitnodigen for the token. VaultX shows the link once and never stores, logs or reports it."
+    },
+    "ldap": {
+      "name": "LDAP outpost",
+      "description": "Set up and monitor the Authentik LDAP outpost, LDAP login and the MFA step on the outpost.",
+      "background": "monitoring the LDAP outpost"
+    },
+    "sso-migratie": {
+      "name": "SSO migration",
+      "description": "Move your apps to Authentik one by one, with break-glass accounts, a dry run and rollback, and a cleanup list for Authentik."
+    },
+    "sso-beheer": {
+      "name": "SSO overview",
+      "description": "Menu SSO > Overview: all apps with their real state from Authentik (method, provider, groups, does it work), the account VaultX Invuller fills in (also for apps without SSO, such as NPM) and the emergency login; change settings in Authentik with a preview first. Authentik does the SSO itself; nothing changes in the apps."
+    },
+    "sso-plugins": {
+      "name": "SSO plugins",
+      "description": "Keep your own SSO scripts per app (for example the Authentik button for OPNsense) and roll them out over SSH; you type the SSH password for each rollout and it is never stored.",
+      "background": "daily check of the rolled-out SSO plugins"
+    },
+    "ntfy": {
+      "name": "Notifications (ntfy)",
+      "description": "Notifications to your phone through ntfy (your own server, set in Integrations; topic vaultx by default): only VaultX's own functional notifications (logins from outside, new devices, locked accounts, emergency access, leaked passwords, sync with media, SSO plugins, apps no longer behind Authentik, full exports), each with a fixed problem ID and Resolved with the same ID; infrastructure (service down, backups, certificates) is reported by ClusterForge. A fixed priority table 1-5. The same notification at most once an hour, never secrets or personal data; ntfy being down delays nothing.",
+      "background": "retrying notifications and watching the dashboard"
+    },
+    "app-inventaris": {
+      "name": "Apps in the vault",
+      "description": "Which self-hosted apps (for example passed on by ClusterForge) don't have a vault item yet."
+    },
+    "invuller": {
+      "name": "VaultX Invuller",
+      "description": "Unlock with Authentik on a linked device, insight into automatic filling and the Browser extensions menu (downloads for Chrome/Edge and Firefox, version per browser)."
+    },
+    "app-installeren": {
+      "name": "Install as an app",
+      "description": "The browser can install VaultX as an app (its own window and an icon on your home screen or desktop), after logging in, from the browser's menu. On Android VaultX then appears under Share (with Links on): a shared page opens Add link in Links with the address and title already filled in (you save it yourself). No service worker: nothing is stored offline. Off = no longer installable; an installed app simply stays the web interface."
+    },
+    "vaultx-profiel": {
+      "name": "VaultX profile",
+      "description": "VaultX Invuller syncs your bookmarks (bar and folders) and the extension's settings between your browsers, with VaultX as the source. End-to-end encrypted with your vault key; the server only sees an encrypted blob. The latest versions are kept so you can restore them. Switch it on per browser in the extension's window."
+    },
+    "passkeys": {
+      "name": "Passkeys",
+      "description": "Passkeys (FIDO2) that the Bitwarden apps store in your vault: show and delete them in the web vault, include them in the emergency kit, and sign in with a passkey from the vault through VaultX Invuller. The key stays end-to-end encrypted; only the browser signs."
+    },
+    "verificatiecodes": {
+      "name": "Verification codes",
+      "description": "One overview in the web vault with the current verification code (TOTP) of every item, with the seconds left, search and copy with one click, like Verification codes in the Bitwarden mobile app. Off = the code is still shown with each item."
+    },
+    "gebruikersnamen": {
+      "name": "Generate usernames",
+      "description": "A Generate button next to Username in the web vault editor, like Bitwarden's username generator: a random word (with numbers), a plus-addressed e-mail (you+k3x9q2ma@domain) or a catch-all address (k3x9q2ma@yourdomain), with 8 random characters or the item's website in it. Everything happens in the browser; VaultX sends nothing out and only your choice is kept in this browser. Off = a plain Username field."
+    },
+    "domeinen": {
+      "name": "Equivalent domains",
+      "description": "Your own groups of domains or IP addresses that count as one site when filling, like Bitwarden's domain rules (for example example.com and 192.168.1.10): managed in My vault, sent to the Bitwarden apps when they sync and used by VaultX Invuller. Off = no groups (they are kept)."
+    },
+    "ssh-kluis": {
+      "name": "SSH vault",
+      "description": "SSH keys as vault items: create a new key in the web vault (Ed25519 or RSA), get the public key and fingerprint from a pasted private key, link the key to the logins of the servers it is on, and vaultx-ssh-agent: ssh and git use the keys without them touching the disk. Off = SSH items stay visible, as in Bitwarden, and the agent stops."
+    },
+    "push": {
+      "name": "Push notifications on phones",
+      "description": "The Bitwarden apps on Android and iPhone hear about a change right away, through Bitwarden's push relay (US or EU) with a free installation id and key from bitwarden.com/host. Only random ids, the kind of change and the app's push token go to Bitwarden, never names or content. Off by default. Off = nothing goes to Bitwarden and the apps sync as before."
+    },
+    "bitwarden-sso": {
+      "name": "Bitwarden apps through Authentik",
+      "description": "Single sign-on (SSO) in the Bitwarden apps: the extension, the desktop app, the CLI and the mobile apps sign in through Authentik instead of with the master password; then you unlock the vault with your master password. Only for an Authentik account linked to a VaultX account with a vault (never a new account); the vault's second step still applies. Nothing changes in Authentik. Off by default. Off = only e-mail and master password, as before (that keeps working with the plugin on too)."
+    },
+    "inloggen-met-apparaat": {
+      "name": "Log in with device",
+      "description": "Like Bitwarden: on a device where you signed in before, sign in without the master password. A device where you are already signed in (the web vault, the extension, the desktop app or your phone) shows the request with the device, IP address, time and fingerprint phrase, and approves or denies it. The user key goes encrypted to the new device; VaultX never sees it. Valid for 15 minutes, usable once; the vault's second step still applies. Off by default. Off = the apps don't show the button."
+    },
+    "kluis-passkey": {
+      "name": "Unlock the vault with a passkey",
+      "description": "Like Log in with passkey in Bitwarden: a passkey with PRF (a YubiKey 5, Google Password Manager on Android, iCloud Keychain, Windows Hello on Windows 11) unlocks the web vault, Notes and the Configs vault without the master password. Linking asks for your master password and, if it is on, the vault's second step; unlocking asks for your VaultX session and the passkey with a PIN or biometrics. The browser wraps the vault key with a secret only the passkey knows; VaultX cannot open it. Only works on VaultX's domain name. Changing the master password removes the passkeys. Off by default. Off = only the master password, as before (that always keeps working)."
+    },
+    "gedeelde-kluizen": {
+      "name": "Shared vaults",
+      "description": "Share vaults with your organization like Bitwarden organizations (collections, permissions per person or team). Off = the Bitwarden apps and the web vault only see your own items; nothing is deleted."
+    },
+    "sends": {
+      "name": "Send",
+      "description": "Share text, files and vault items safely with a link, also one-time (also from the Bitwarden apps)."
+    },
+    "noodtoegang": {
+      "name": "Emergency access",
+      "description": "A trusted person gets access to your vault after a waiting period."
+    },
+    "kluis-export": {
+      "name": "Export and import with attachments",
+      "description": "Export your vault in the web vault as a .zip with attachments (like Bitwarden) or as .json, with or without a password, and import such an export (also a Bitwarden export) again, attachments included. Everything happens in your browser; the server sees nothing unencrypted."
+    },
+    "sleutelrotatie": {
+      "name": "Replace your vault key",
+      "description": "When you change your master password, also replace your vault's encryption key, like Bitwarden: the browser encrypts everything again (items, notes, Configs vault, Sends, emergency access, ...) and VaultX replaces it in one go, with a backup for 7 days to undo it. Off = only change the master password."
+    },
+    "wachtwoordgezondheid": {
+      "name": "Password health",
+      "description": "Weak, reused and leaked passwords (Have I Been Pwned with k-anonymity), checked daily, per app and with a notification for a new leak."
+    },
+    "tweestap-mogelijk": {
+      "name": "Where can two-step login be turned on?",
+      "description": "In the web vault under Health: logins without a TOTP key on a site that offers two-step login with an authenticator app, with a link to that site's guide (like Inactive two-step login in Bitwarden). The list comes from 2FA Directory: VaultX fetches it at most once a week, only when someone looks. Your browser compares it with your vault; VaultX doesn't see which sites are in it. Off by default: on = VaultX asks 2FA Directory for the list itself."
+    },
+    "rotatie": {
+      "name": "Rotate passwords",
+      "description": "Replace passwords through the app's API (Proxmox, NPM, OPNsense)."
+    },
+    "notities": {
+      "name": "Notes",
+      "description": "Encrypted notes like Obsidian: links, backlinks, graph, canvas, tasks, attachments."
+    },
+    "configs-kluis": {
+      "name": "Configs vault",
+      "description": "A separate, end-to-end encrypted vault for configs, scripts, text files and templates: folders and subfolders, search in all files, syntax colors, versions with compare, import a whole folder and export everything as a zip."
+    },
+    "obsidian-sync": {
+      "name": "Obsidian (VaultX Sync)",
+      "description": "Download the Obsidian plugin VaultX Sync (or the vaultx-notes command for a plain folder) and sync your notes end-to-end encrypted with an Obsidian vault. Off = the notes API no longer accepts tokens from VaultX Sync or vaultx-notes."
+    },
+    "dataview": {
+      "name": "Dataview lite",
+      "description": "Show Dataview blocks from Obsidian (LIST, TABLE and TASK with FROM, WHERE, SORT, LIMIT) in Notes; tick off tasks from TASK right there, in the note where they are. Off = you see the source, as in Obsidian without the plugin."
+    },
+    "bases": {
+      "name": "Obsidian Bases",
+      "description": "Show Bases from Obsidian (```base blocks and embedded .base files) in Notes as a table, read-only: filters, formulas, sorting, grouping and summaries. What VaultX doesn't know (for example maps) is shown with an explanation. Off = you see the source or the attachment."
+    },
+    "eigenschappen": {
+      "name": "Edit properties",
+      "description": "Like Properties in Obsidian: above a note, a field per frontmatter property according to its type (text, list, number, checkbox, date, date and time, tags, aliases), with the types from .obsidian/types.json. Adding and removing only rewrite the lines of that property. Off = the properties are only shown."
+    },
+    "notities-publiceren": {
+      "name": "Publish notes",
+      "description": "A note as a read-only page through a secret link, like Obsidian Publish: your browser puts the readable version (title, text and images) on the server; the note itself stays encrypted. Links to other notes, attachments, properties and ||secret|| parts don't appear on the page. Updating keeps the same link; every link expires (after a day up to a year), can be revoked and is recorded in the audit log; VaultX only stores a hash, so you see the link once. Search engines don't index the page. Off by default: on = anyone with such a link can read that note."
+    },
+    "dagnotitie": {
+      "name": "Daily note",
+      "description": "Like Daily notes in Obsidian: Today in Notes opens today's note or creates it from a template, in a folder and with a name (format) of your choice. VaultX uses the same settings file as Obsidian (.obsidian/daily-notes.json, encrypted), so VaultX, VaultX Sync and Obsidian create the same note. Calendar shows a month with a dot on every day that has a daily note, like the Calendar plugin. Off = no Today button and no calendar."
+    },
+    "kanban": {
+      "name": "Obsidian Kanban",
+      "description": "Show Kanban boards from Obsidian (a note with kanban-plugin in its properties) in Notes as a board: drag, tick off, add, edit and archive cards. VaultX writes back the same Markdown as the Kanban plugin, so Obsidian opens the board unchanged. Off = you see the Markdown, as in Obsidian without the plugin."
+    },
+    "excalidraw": {
+      "name": "Obsidian Excalidraw",
+      "description": "Show drawings from Obsidian's Excalidraw plugin (X.excalidraw.md and the older X.excalidraw) in Notes, also embedded as ![[X.excalidraw]] and on a canvas. Read-only: the SVG or PNG that Obsidian Excalidraw saves along with it (Auto-export), otherwise a simple rendering of shapes, arrows and text, with the texts below. The drawing module only loads when a note shows a drawing. Off = you see the Markdown, as in Obsidian without the plugin."
+    },
+    "links": {
+      "name": "Links",
+      "description": "Bookmarks and archive like Linkwarden (collections, tags, readable version, import), and saving pages from VaultX Invuller (context menu or popup)."
+    },
+    "links-rss": {
+      "name": "RSS feeds in Links",
+      "description": "Follow RSS and Atom feeds like in Linkwarden: one or more feeds per collection. VaultX fetches them every hour and adds new items as links tagged rss in that collection, with the text from the feed to search in (the 5 newest right away when you follow). Import feeds as OPML (folders become subcollections) and export them. Only public addresses or your own apps from NPM; an administrator may also follow a feed on the LAN. Off by default: on = VaultX fetches those feeds itself.",
+      "background": "fetching RSS feeds (every hour)"
+    },
+    "links-archief": {
+      "name": "Readable copy in Links",
+      "description": "Keep a readable copy per link, like Linkwarden: Save fetches the page and keeps only the text of the article (headings, paragraphs, lists, quotes, code, tables and links; no scripts, styles, forms or external images). So you can read it when the site is gone, and the Links search also finds words from that text. At most 2 MB per page. You choose whether new links are saved automatically (also for links from RSS feeds). Only public addresses or your own apps from NPM; an administrator may also save a page on the LAN. Off by default: on = VaultX fetches those pages itself.",
+      "background": "saving new links if you chose that (every minute, at most 20)"
+    },
+    "links-controle": {
+      "name": "Find broken links",
+      "description": "Once a week VaultX checks whether every link still answers, with the same secured fetch as the readable copy, and shows the Broken filter in Links: HTTP 404 or 410, a host that doesn't exist, or unreachable three times in a row (after a failed attempt, again the next day). Nothing is deleted automatically; Check again works per link. Only public addresses or your own apps from NPM; an administrator's link may also point to the LAN. Off by default: on = VaultX visits every link itself, and those sites see the IP address of VaultX.",
+      "background": "checking links (at most 20 a minute, each link once a week)"
+    },
+    "links-markeringen": {
+      "name": "Highlights in Links",
+      "description": "Highlight text in the readable copy of a link, like the highlights in Linkwarden: select a part, pick a color and add a note. A list per link, and Highlights in the Links sidebar searches all highlights. Works with the readable copies from a Linkwarden import or from the plugin links-archief. Everything stays in VaultX. Off = no highlights shown or made (what you highlighted is kept)."
+    },
+    "links-dubbels": {
+      "name": "Clean up duplicate links",
+      "description": "Duplicates in the Links sidebar shows the links that end up at the same address: without tracking codes (utm_, fbclid, ...), www., a trailing / or the # part, and with http and https treated alike. Per group you choose which link to keep; Merge adds the tags, highlights and readable copies of the others and deletes them. Handy after a few imports. Everything stays in VaultX."
+    },
+    "links-kaarten": {
+      "name": "Card view in Links",
+      "description": "Links as cards instead of a list, like in Linkwarden: per link the preview image from a Linkwarden import, or the image of the page (og:image) that VaultX keeps with a new readable copy when the plugin links-archief is on too: at most 512 KB, only PNG, JPEG or WebP, with the same secured fetch as the icons. Your browser remembers List or Cards. Off = only the list, and VaultX fetches no images of pages."
+    },
+    "links-bestanden": {
+      "name": "Store files in Links",
+      "description": "Upload a PDF or image (PNG, JPEG, WebP, GIF, up to 100 MB) and keep it as a link without an address, like the uploaded files in Linkwarden: Add link > File, or drop the file on Links. The title opens the file in the browser. The browser sends it in chunks of 768 KB, so the default nginx limit is enough. The import from the Linkwarden database then also brings uploaded files along. Everything stays in VaultX. Off = no new files; stored files stay."
+    },
+    "links-leeslijst": {
+      "name": "Reading list in Links",
+      "description": "Put links on Read later, like Pocket and Wallabag: Reading list in the Links sidebar shows what you haven't read yet (latest added first), and Read what you already read. A link is also marked read when you read its readable copy to the end. Also in Select, Add link and Export. Everything stays in VaultX. Off = no reading list (what is on it is kept)."
+    },
+    "links-samenwerken": {
+      "name": "Share collections with people in Links",
+      "description": "Share a collection with a user or a team of your organization, with View or Edit, like the members of a collection in Linkwarden. It also applies to the subcollections. Whoever got a collection shared sees it under Shared with me in the Links sidebar; with Edit they can add, change and delete links in it. Only the owner changes or deletes the collection and shares it further. Your reading list, pinned links and highlights stay yours. Off = nobody sees what was shared any more (the members are kept)."
+    },
+    "links-linkwarden": {
+      "name": "Linkwarden extension",
+      "description": "Save to Links with the official Linkwarden browser extension (Chrome, Edge, Firefox, Safari): in the extension choose the API Key method, with your VaultX address followed by /api/linkwarden and a key you create in Links > Linkwarden extension. VaultX speaks the part of the Linkwarden API the extension uses: choose collections and tags, save a page (also all tabs or through the right-click menu), see whether a page is already saved and upload a screenshot. A key only works for that, expires and can be revoked. The Linkwarden mobile app is experimental: it doesn't work with VaultX yet. Off by default: on = a new way to write to Links with a key."
+    },
+    "links-delen": {
+      "name": "Share collections in Links",
+      "description": "Share a collection through a secret link, like the public collections in Linkwarden: whoever has the link sees, without logging in, the titles, addresses, descriptions and tags of its links (and, if you choose, those of the subcollections). No readable copies, no text of the pages and not who shared it. Every link expires (after a day up to a year), can be revoked and is recorded in the audit log; VaultX only stores a hash, so you see the link once. Search engines don't index the page. Off by default: on = anyone with such a link can read that collection."
+    },
+    "config-backup": {
+      "name": "Config backup",
+      "description": "Nightly export of the NPM and Authentik configuration.",
+      "background": "nightly config export"
+    },
+    "media-sync": {
+      "name": "Sync with media",
+      "description": "Now and then an encrypted, read-only snapshot of vaults and notes to media; with a viewer and restore if VaultX is broken.",
+      "background": "snapshot to media"
+    },
+    "verloopoverzicht": {
+      "name": "Expiry overview",
+      "description": "Everything that expires on one page: certificates (NPM and Authentik), the Authentik token of VaultX, API keys and vault items with an expiry date (field vx:verloopt or a card). Reminders 30, 7 and 1 day ahead through ntfy, and Resolved once it is renewed (certificates are reported by ClusterForge). Of vault items the server only knows the id and the date.",
+      "background": "reminders about what expires (every hour)"
+    },
+    "systeemstatus": {
+      "name": "System status",
+      "description": "Menu System status (instance administrators only): the doctor checks in the web interface (database, migrations, settings, Authentik, NPM, plugins, nodes, ...) with Check again, which node runs which commit, and after an update What's new in this version (the PRs from CHANGELOG.md with what to do on update, also as a notice on the dashboard until Seen). No SSH to a node needed; ClusterForge uses the same checks through GET /api/v1/health/details, also when this plugin is off."
+    },
+    "updates": {
+      "name": "Newer version",
+      "description": "On System status: is there a newer VaultX on GitHub than what runs here? With the PRs it brings (from CHANGELOG.md on GitHub), their migrations and what to do on update, and the commit to set in ClusterForge. Also which version of Authentik and Nginx Proxy Manager runs and whether there is a newer one (Authentik says so itself, otherwise the latest release on GitHub). Only when an administrator looks, remembered for an hour; GitHub down = nothing wrong. Off by default: on = VaultX asks GitHub, without sending anything along."
+    },
+    "over-updates": {
+      "name": "About & updates",
+      "description": "Menu About & updates (instance administrators only): version, commit and build date, the releases on GitHub with their release notes (only after Check), the documentation and the buttons Sponsor on GitHub and Buy me a coffee (all configurable). Without ClusterForge also Update now: backup, update, health check and automatic rollback if it goes wrong (deploy/debian/selfupdate.sh). With ClusterForge: Managed by ClusterForge, no button."
+    },
+    "dashboard-api": {
+      "name": "Dashboard API",
+      "description": "Readable numbers for your own dashboard (GET /api/v1/stats with an API key)."
+    }
+  }
 }
