@@ -31,6 +31,7 @@ from app.services import job_runs
 from app.services.access_overview import MyAppsService, _Directory, authentik_username
 from app.services.audit import AuditService
 from app.services.authentik_client import AuthentikClient, AuthentikError
+from app.services.linked_identities import subjects_of
 from app.services.principal import Actor, Principal
 
 log = logging.getLogger(__name__)
@@ -185,13 +186,15 @@ class AccessRequestService(MyAppsService):
         if days is not None and not 1 <= days <= MAX_DAYS:
             raise InvalidOperationError(f"Kies een einddatum tussen 1 en {MAX_DAYS} dagen.")
         user, app_id = req.user, req.application_id
+        # Webcheck 13/12: ook een gekoppeld Authentik-account (eigen identiteit eerst).
+        subjects = await subjects_of(self.db, user, self.settings.oidc_issuer)
         await self.db.commit()  # geen open transactie tijdens het netwerkverkeer
         if not self.settings.authentik_api_enabled:
             raise InvalidOperationError("De Authentik-API is niet ingesteld (Integraties > Authentik-API).")
         directory, error = await self._directory()
         if directory is None:
             raise UpstreamError(f"Authentik: {error}")
-        username = authentik_username(directory, user, self.settings.oidc_issuer)
+        username = authentik_username(directory, subjects)
         ak_user = (
             next((u for u in directory.users if u.get("username") == username), None) if username else None
         )

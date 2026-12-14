@@ -42,7 +42,8 @@ from app.models import (
 )
 from app.repositories import OrganizationRepository
 from app.services.audit import AuditService
-from app.services.authentik_client import AuthentikClient, AuthentikError
+from app.services.authentik_client import AuthentikClient, AuthentikError, user_for_subject
+from app.services.linked_identities import subjects_of
 from app.services.principal import Principal
 
 AuthentikFactory = Callable[[], AuthentikClient]
@@ -366,21 +367,29 @@ class MyApp:
     note: str
 
 
-def authentik_username(directory: _Directory, user: Any, issuer: str) -> str | None:
-    """De Authentik-gebruikersnaam van een VaultX-gebruiker, via de OIDC-subject (nooit via e-mail)."""
-    if not user.oidc_subject or (user.oidc_issuer or "").rstrip("/") != issuer.rstrip("/"):
-        return None
-    for key in ("uid", "pk", "uuid", "username"):
-        found = [u for u in directory.users if str(u.get(key) or "") == user.oidc_subject]
-        if len(found) == 1:
-            return found[0].get("username")
-    return None
+def authentik_usernames(directory: _Directory, subjects: list[str]) -> list[str]:
+    """De Authentik-gebruikersnamen bij deze OIDC-subjects (eigen identiteit en gekoppelde, zie
+    linked_identities), in die volgorde; nooit via e-mail."""
+    out: list[str] = []
+    for subject in subjects:
+        found = user_for_subject(directory.users, subject)
+        name = found.get("username") if found else None
+        if name and name not in out:
+            out.append(name)
+    return out
 
 
-def my_view(row: AppAccess, me: str | None, authentik_known: bool) -> tuple[str, str] | None:
-    """(login, uitleg) als de gebruiker de app op de startpagina hoort te zien, anders None."""
+def authentik_username(directory: _Directory, subjects: list[str]) -> str | None:
+    """De eerste: de eigen identiteit, anders het eerst gekoppelde Authentik-account."""
+    names = authentik_usernames(directory, subjects)
+    return names[0] if names else None
+
+
+def my_view(row: AppAccess, me: set[str], authentik_known: bool) -> tuple[str, str] | None:
+    """(login, uitleg) als de gebruiker de app op de startpagina hoort te zien, anders None. ``me``: zijn
+    Authentik-gebruikersnamen (eigen en gekoppelde accounts)."""
     ak = [d for d in row.doors if d.kind in ("forward_auth", "oidc", "ldap")]
-    mine = [d for d in ak if d.everyone or (me is not None and me in d.members)]
+    mine = [d for d in ak if d.everyone or not me.isdisjoint(d.members)]
     if mine:
         if any(d.kind in ("forward_auth", "oidc") for d in mine):
             return "authentik", "Je komt binnen via Authentik."
@@ -417,9 +426,11 @@ class MyAppsService(AccessOverviewService):
                 )
             ).all()
         )
+        # Webcheck 13/12: ook een gekoppeld Authentik-account telt (niet enkel users.oidc_subject).
+        subjects = await subjects_of(self.db, user, self.settings.oidc_issuer)
         await self.db.commit()  # geen open transactie tijdens het netwerkverkeer
         directory, error = await self._directory() if orgs else (None, None)
-        me = authentik_username(directory, user, self.settings.oidc_issuer) if directory else None
+        me = set(authentik_usernames(directory, subjects)) if directory else set()
         out: list[MyApp] = []
         requestable: list[dict[str, Any]] = []
         for org_id, org in orgs.items():
@@ -445,7 +456,7 @@ class MyAppsService(AccessOverviewService):
         return {
             "authentik": directory is not None,
             "error": error,
-            "linked": me is not None,
+            "linked": bool(me),
             "apps": out,
             "requestable": requestable,
         }
