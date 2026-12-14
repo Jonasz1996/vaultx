@@ -222,6 +222,8 @@
     "Nooit voor deze site": "Never for this site",
     "{n} veld ingevuld": "{n} field filled",
     "{n} velden ingevuld": "{n} fields filled",
+    "Na het opnieuw starten van de browser opent Authentik de kluis pas weer na één keer je master password of pincode.":
+      "After restarting the browser, Authentik opens the vault again only after you unlock once with your master password or PIN.",
     "Na het opnieuw starten van de browser vraagt VaultX eerst je master password; daarna werkt de pincode weer.": "After the browser restarts, VaultX first asks for your master password; then the PIN works again.",
     "Master password gebruiken": "Use master password",
     "Send": "Send",

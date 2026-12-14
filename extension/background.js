@@ -299,9 +299,11 @@ async function setUnlocked(userKey, via = "password") {
   await session.set("unlock", { key: VXBw.toB64(userKey), at: now, via });
   await session.set("activity", now);
   await ext.storage.session.remove(["lockReason", "manualLock", "signedOut"]);
-  // Na een ontgrendeling met het master password: dit apparaat ook laten ontgrendelen met
-  // Authentik (als dat kan). Op de achtergrond; mislukt het, dan blijft alles gewoon werken.
-  if (via === "password") registerDevice(userKey.slice()).catch(() => undefined);
+  // Na een ontgrendeling met het master password of de pincode: dit apparaat (weer) laten
+  // ontgrendelen met Authentik, als dat kan. Na een herstart van de browser is de toestelhelft weg
+  // (enkel in storage.session) en komt er hier een nieuwe. Op de achtergrond; mislukt het, dan
+  // blijft alles gewoon werken.
+  if (via === "password" || via === "pin") registerDevice(userKey.slice()).catch(() => undefined);
   userKey.fill(0);
   clearCaches();
   await scheduleLock();
@@ -394,7 +396,7 @@ async function logout() {
   try {
     const du = await local.get("deviceUnlock");
     if (du) await webRequest("DELETE", `${UNLOCK_API}/${du.id}`).catch(() => undefined);
-    await local.remove("deviceUnlock");
+    await forgetDevice();
     await local.remove("deviceUnlockInfo");
     await flushFills().catch(() => undefined);
     await local.remove("fillLog");
@@ -418,14 +420,40 @@ async function logout() {
 
 // ------------------------------------------------------------------ ontgrendelen met Authentik
 //
-// De helft van de sleutel op dit apparaat (D, enkel in storage.local), de helft in VaultX (de
-// user key versleuteld met D). Openen vraagt een VaultX-sessie die via Authentik begon, met MFA.
-// De extensie gebruikt de sessie van de browser (cookie); is die er niet, dan meldt ze zich stil
-// aan via Authentik (prompt=none), net zoals de VaultX-webpagina. Lukt dat niet (Authentik plat,
-// geen MFA, apparaat ingetrokken), dan vraagt ze gewoon het master password.
+// De helft van de sleutel op dit apparaat (D), de helft in VaultX (de user key versleuteld met D).
+// Openen vraagt een VaultX-sessie die via Authentik begon, met MFA. De extensie gebruikt de sessie
+// van de browser (cookie); is die er niet, dan meldt ze zich stil aan via Authentik (prompt=none),
+// net zoals de VaultX-webpagina. Lukt dat niet (Authentik plat, geen MFA, apparaat ingetrokken),
+// dan vraagt ze gewoon het master password.
+//
+// Sinds 0.9.12 (Invuller ronde 2, punt 3) staat D enkel nog in storage.session: in het geheugen
+// van de browser, nooit op schijf. Wie het browserprofiel kopieert (met de cookies van de
+// Authentik-sessie), heeft D dus niet. Na een herstart van de browser opent Authentik de kluis
+// pas weer na één keer ontgrendelen met het master password of de pincode; dan komt er een nieuwe
+// D (en een nieuwe blob in VaultX). In storage.local staat enkel het nummer van het apparaat.
 
 const UNLOCK_API = "/api/v1/vault/device-unlock";
 let lastAuthentikTry = 0;
+
+/** Tot 0.9.11 stond D in storage.local: meteen weg van de schijf. Deze browsersessie werkt het nog. */
+async function moveDeviceKey() {
+  const du = await local.get("deviceUnlock");
+  if (!du?.key) return;
+  if (!(await session.get("deviceKey"))) await session.set("deviceKey", du.key);
+  await local.set("deviceUnlock", { id: du.id });
+}
+const deviceKeyMoved = moveDeviceKey().catch(() => undefined);
+
+/** Is D er (in het geheugen van deze browsersessie)? */
+async function hasDeviceKey() {
+  await deviceKeyMoved;
+  return Boolean(await session.get("deviceKey"));
+}
+
+async function forgetDevice() {
+  await local.remove("deviceUnlock");
+  await ext.storage.session.remove("deviceKey");
+}
 
 /** Request naar VaultX met de browsersessie (cookie), niet met het Bitwarden-token. */
 async function webRequest(method, path, body) {
@@ -494,7 +522,7 @@ async function withWebSession(method, path, body) {
 async function registerDevice(userKey) {
   try {
     const existing = await local.get("deviceUnlock");
-    if (existing) return;
+    if (existing && (await hasDeviceKey())) return;
     const st = await withWebSession("GET", UNLOCK_API);
     if (!st?.eligible) {
       await local.set("deviceUnlockInfo", { reason: st?.reason, message: st?.message, at: Date.now() });
@@ -508,7 +536,8 @@ async function registerDevice(userKey) {
       name: `VaultX Invuller (${name[0].toUpperCase()}${name.slice(1)})`,
       blob,
     });
-    await local.set("deviceUnlock", { id: res.id, key: VXBw.toB64(d) });
+    await session.set("deviceKey", VXBw.toB64(d));
+    await local.set("deviceUnlock", { id: res.id });
     await local.remove("deviceUnlockInfo");
     d.fill(0);
   } catch (err) {
@@ -538,6 +567,8 @@ function unlockWithAuthentik(opts = {}) {
 async function tryAuthentikUnlock({ force = false, explicit = false } = {}) {
   const du = await local.get("deviceUnlock");
   if (!du || (await session.get("unlock"))) return Boolean(du && (await session.get("unlock")));
+  // Na een herstart van de browser: eerst het master password of de pincode (nieuwe D).
+  if (!(await hasDeviceKey())) return false;
   if (!explicit && (await session.get("manualLock"))) return false;
   if (!force && Date.now() - lastAuthentikTry < 60_000) return false;
   lastAuthentikTry = Date.now();
@@ -548,11 +579,13 @@ async function tryAuthentikUnlock({ force = false, explicit = false } = {}) {
     if (err.status === 403 || err.status === 404) {
       await local.set("deviceUnlockInfo", { message: err.message, at: Date.now() });
       // Ingetrokken of weg: de apparaatsleutel is waardeloos geworden.
-      if (err.status === 404 || /ingetrokken/i.test(err.message)) await local.remove("deviceUnlock");
+      if (err.status === 404 || /ingetrokken/i.test(err.message)) await forgetDevice();
     }
     return false;
   }
-  const d = VXBw.fromB64(du.key);
+  const stored = await session.get("deviceKey");
+  if (!stored) return false;
+  const d = VXBw.fromB64(stored);
   try {
     const userKey = await VXBw.decryptBytes(res.blob, d);
     if (userKey.length !== 64) throw new Error(t("Onverwachte sleutel"));
@@ -561,7 +594,7 @@ async function tryAuthentikUnlock({ force = false, explicit = false } = {}) {
     sync().catch(() => undefined);
     return true;
   } catch {
-    await local.remove("deviceUnlock");
+    await forgetDevice();
     return false;
   } finally {
     d.fill(0);
@@ -583,7 +616,7 @@ async function checkAuthentikUnlock() {
   } catch (err) {
     if (err.status === 401) await lock(nl("Je bent afgemeld bij Authentik."));
     else if (err.status === 404) {
-      await local.remove("deviceUnlock");
+      await forgetDevice();
       await lock(nl("Dit apparaat werd ingetrokken."));
     }
   }
@@ -1238,11 +1271,14 @@ async function status() {
   let unlocked = Boolean(await userKey());
   if (!unlocked && auth) unlocked = await unlockWithAuthentik({ force: true });
   const du = await local.get("deviceUnlock");
+  const keyHere = Boolean(du) && (await hasDeviceKey());
   const info = await local.get("deviceUnlockInfo");
   const u = await session.get("unlock");
   return {
     authentik: {
-      registered: Boolean(du),
+      registered: keyHere,
+      // Na een herstart van de browser: Authentik opent pas weer na het master password of de pincode.
+      afterRestart: Boolean(du) && !keyHere,
       message: info?.code === "no-session" ? t("niet aangemeld bij VaultX via Authentik. Meld je aan en ontgrendel opnieuw.") : known(info?.message || null),
       via: u?.via || null,
     },

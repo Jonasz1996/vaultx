@@ -102,7 +102,10 @@ sleutelrotatie nog met de vorige sleutel.
   ingetrokken, dan vergrendelt de extensie. Zelf op **Vergrendelen** klikken
   houdt de kluis dicht tot je **Ontgrendelen met Authentik** of je master
   password gebruikt. Zie [Authentik](authentik.md#kluis-openen-met-authentik-vaultx-invuller)
-  voor de regels (MFA, 12 uur, intrekken).
+  voor de regels (MFA, 12 uur, intrekken). Sinds 0.9.12 staat de sleutelhelft van de browser
+  enkel in het geheugen, nooit op schijf: na het opnieuw starten van de browser opent Authentik de
+  kluis pas weer na één keer je master password of pincode (zie *Ontgrendelen met pincode*: een
+  pincode van 6 cijfers kan een herstart overleven).
 - **Invullen** op een pagina met een loginformulier:
   - gebruikersnaam en wachtwoord, dan Enter;
   - een login in twee stappen (eerst gebruikersnaam, dan wachtwoord): elke

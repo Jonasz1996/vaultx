@@ -180,6 +180,14 @@ De sleutel blijft op het apparaat: VaultX bewaart enkel de user key,
 versleuteld met een willekeurige sleutel van de extensie. VaultX alleen kan
 de kluis dus niet openen, en de extensie alleen ook niet.
 
+Sinds Invuller 0.9.12 staat die sleutel enkel in het geheugen van de browser
+(`storage.session`), niet in het browserprofiel op schijf. Wie een kopie van
+het profiel heeft (ook met de cookies van je Authentik-sessie), kan de kluis
+er dus niet mee openen. Na het opnieuw starten van de browser maakt de
+extensie, na één keer ontgrendelen met je master password of pincode, een
+nieuwe sleutel; het apparaat staat dan opnieuw in de lijst (de vorige regel
+krijgt "vervangen").
+
 ## Uitloggen
 
 - Uitloggen in VaultX trekt de VaultX-sessie in en stuurt de browser naar het

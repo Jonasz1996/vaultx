@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import json
 import os
 import secrets
 import subprocess
@@ -134,7 +135,8 @@ def extension(pw, profile: str) -> tuple[BrowserContext, str]:
     worker = extension_worker(ctx)
     # Het popupvenster volgt sinds Invuller 0.6.0 de taal van de browser; deze test leest de
     # Nederlandse teksten, dus de taal van de extensie zelf op Nederlands.
-    worker.evaluate("setSettings({ settings: { language: 'nl' } })")
+    # Sinds 0.9.10 vult een nieuwe site pas na een klik in; deze test gaat over ontgrendelen.
+    worker.evaluate("setSettings({ settings: { language: 'nl', autofill: true } })")
     return ctx, worker.url.split("/")[2]
 
 
@@ -284,6 +286,49 @@ def main() -> None:
             shot(p, "03-ontgrendeld-met-authentik")
             p.close()
             page.goto(f"{api}/api/v1/vault/device-unlock")
+
+            step("Herstart van de browser: de toestelhelft stond enkel in het geheugen; eerst het master password, dan weer Authentik")
+            # Invuller ronde 2 (14/12, punt 3): D staat nooit op schijf (storage.local), enkel in storage.session.
+            sw = ctx.service_workers[0]
+            d = sw.evaluate("session.get('deviceKey')")
+            assert d and sw.evaluate("local.get('deviceUnlock')").keys() == {"id"}
+            assert d not in json.dumps(sw.evaluate("ext.storage.local.get(null)"))
+            # De vorm van vóór 0.9.12 (D in storage.local) gaat meteen naar het geheugen.
+            sw.evaluate(
+                "local.get('deviceUnlock').then((du) => local.set('deviceUnlock', { id: du.id, key: %s }))"
+                ".then(() => ext.storage.session.remove('deviceKey')).then(() => moveDeviceKey())" % json.dumps(d)
+            )
+            assert sw.evaluate("local.get('deviceUnlock')").keys() == {"id"}
+            assert sw.evaluate("session.get('deviceKey')") == d
+            # De herstart nabootsen: storage.session is dan leeg (kluis dicht, geen D).
+            sw.evaluate("lock(null).then(() => ext.storage.session.clear())")
+            before = len(sites.posted("plain"))
+            site = ctx.new_page()
+            site.goto(sites.url("plain"))
+            site.wait_for_timeout(3000)
+            assert site.locator("input[name=password]").input_value() == ""
+            assert len(sites.posted("plain")) == before
+            site.close()
+            p = popup(ctx, ext_id)
+            expect(p.get_by_text("opent Authentik de kluis pas weer na één keer", exact=False)).to_be_visible()
+            shot(p, "03b-na-herstart")
+            p.get_by_label("Master password").fill(MASTER)
+            p.get_by_role("button", name="Ontgrendelen", exact=True).click()
+            unlocked(p)
+            p.close()
+            d2 = None
+            for _ in range(30):
+                d2 = sw.evaluate("session.get('deviceKey')")
+                if d2:
+                    break
+                time.sleep(0.5)
+            assert d2 and d2 != d, "na de herstart een nieuwe toestelhelft"
+            # Vergrendeld zoals na 12 uur; de pauze van 60 s tussen twee pogingen (de vorige stap) overslaan.
+            sw.evaluate("lock('Na 12 uur vergrendeld.').then(() => { lastAuthentikTry = 0; })")
+            site = ctx.new_page()
+            site.goto(sites.url("plain"))
+            expect(site.locator("#ok")).to_have_text("Ingelogd op plain", timeout=30000)
+            site.close()
 
             step("Zonder MFA in Authentik: registreren geweigerd, de extensie zegt waarom")
             ctx2, ext2 = extension(pw, prof2)

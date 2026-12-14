@@ -151,6 +151,9 @@
       status.pin?.set && !status.pin.usable && !withPassword
         ? h("p", { class: "muted small" }, t("Na het opnieuw starten van de browser vraagt VaultX eerst je master password; daarna werkt de pincode weer."))
         : null,
+      status.authentik.afterRestart
+        ? h("p", { class: "muted small" }, t("Na het opnieuw starten van de browser opent Authentik de kluis pas weer na één keer je master password of pincode."))
+        : null,
       err,
       h("button", { class: "primary wide", type: "submit" }, t("Ontgrendelen")),
       h(
