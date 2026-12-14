@@ -528,6 +528,11 @@ voor gegevensverzameling kent (desktop: 140).
 Afmelden wist ook "Dit apparaat 30 dagen onthouden" van de tweestapsverificatie: na opnieuw
 aanmelden typ je de code weer.
 
+### Toestemmingen (0.9.14)
+
+Geen nieuwe. Het keuzemenu, het VaultX-icoon en de vraag *Opslaan in VaultX?* staan in de top
+layer van de browser (zie [Veiligheidsregels](#veiligheidsregels)).
+
 ## LDAP-apps: één login voor allemaal (ESSO)
 
 Apps die via de LDAP-outpost van Authentik aanmelden (OPNsense, TrueNAS, Jellyfin, … zie
@@ -619,13 +624,22 @@ laatste 24 uur.
 - De pagina krijgt enkel de gegevens van het ene item dat ingevuld wordt. Het
   keuzemenu, de melding en de vraag *Opslaan in VaultX?* staan in een gesloten
   shadow root; die vraag toont nooit het wachtwoord.
-- Een muisklik op het keuzemenu of op *Opslaan in VaultX?* telt enkel als de
-  pagina ze niet verbergt of bedekt (0.9.2, tegen clickjacking): niet
+- Een muisklik op het keuzemenu, het VaultX-icoon in het veld of *Opslaan in VaultX?* telt
+  enkel als de pagina ze niet verbergt of bedekt (0.9.2, tegen clickjacking): niet
   doorzichtig, verborgen, gefilterd of bijgesneden (ook `<html>` niet), niet
-  bedekt (dat ziet enkel Chromium, dus ook Edge) en niet in de eerste halve
-  seconde. Anders gebeurt er niets, en zegt het menu dat je met ↓ en Enter kiest;
-  het toetsenbord werkt altijd. Kaarten en identiteiten vult de Invuller enkel in
-  vanuit het popupvenster. Zie [bitwarden-meldingen-2026.md](bitwarden-meldingen-2026.md).
+  bedekt en niet in de eerste halve seconde. Anders gebeurt er niets, en zegt het
+  menu dat je met ↓ en Enter kiest; het toetsenbord werkt altijd. Kaarten en
+  identiteiten vult de Invuller enkel in vanuit het popupvenster. Zie
+  [bitwarden-meldingen-2026.md](bitwarden-meldingen-2026.md).
+- Sinds 0.9.14 staan het menu, het icoon en de vraag in de *top layer* van de
+  browser (popover): geen element van de pagina kan er nog over liggen, hoe hoog
+  zijn `z-index` ook is, en de stijl van de pagina kan ze niet meer doorzichtig,
+  kleiner of verschoven maken. Wat de pagina zelf in de top layer zet, ligt er wel
+  boven. Chromium en Edge zien dat zelf (IntersectionObserver v2). Firefox kent
+  dat niet: daar telt elke open popover, modale `<dialog>`, elk element op
+  volledig scherm van de pagina (ook in een gesloten shadow root) en een lopende
+  view transition als bedekking. Staat het inlogformulier zelf in zo'n modale
+  dialog, dan kies je in Firefox met ↓ en Enter.
 
 ## Als iets plat ligt
 

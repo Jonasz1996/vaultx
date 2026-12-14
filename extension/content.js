@@ -201,68 +201,240 @@
 
   // ---------------------------------------------------------------- keuzemenu en melding
 
+  // Onze elementen in de pagina (een eigen <vaultx-invuller> van de pagina telt nooit mee) en wat
+  // daarvan nu op het scherm staat (keuzemenu, VaultX-icoon, vraag, meldingen).
+  const ours = new WeakSet();
+  const live = new Set();
+
+  // Ons element zelf, vanuit onze gesloten shadow root: een !important daar wint van alles wat de
+  // pagina op <vaultx-invuller> zet, ook van haar eigen !important (CSS Cascade 4, "context"). De
+  // pagina kan het zo niet doorzichtig, kleiner, verschoven, bijgesneden of overtekend maken.
+  const HOST_CSS =
+    ":host{all:initial!important;position:fixed!important;z-index:2147483647!important}" +
+    ":host::before,:host::after{content:none!important;display:none!important}";
+
   function host(styles) {
     const el = document.createElement("vaultx-invuller");
     el.style.cssText = "all:initial;position:fixed;z-index:2147483647;";
+    // In de top layer van de browser (popover; Chromium 114+, Firefox 125+): geen gewoon element van
+    // de pagina kan erover liggen, hoe hoog zijn z-index ook is. Invuller ronde 2, punt 6.
+    el.setAttribute("popover", "manual");
     const shadow = el.attachShadow({ mode: "closed" });
     const style = document.createElement("style");
-    style.textContent = styles;
-    shadow.append(style);
+    style.textContent = HOST_CSS + styles;
+    const pos = document.createElement("style"); // de plaats, zie place()
+    shadow.append(style, pos);
     document.documentElement.append(el);
-    return guard({ el, shadow });
+    ours.add(el);
+    let topLayer = false;
+    try {
+      el.showPopover();
+      topLayer = true;
+    } catch {
+      /* te oude browser: enkel de z-index, zoals vroeger */
+    }
+    return guard({ el, shadow, pos, topLayer });
+  }
+
+  /** Zet `ui` op zijn plaats op het scherm: { left, top, right, bottom } in px. */
+  function place(ui, at) {
+    const css = Object.entries(at).map(([side, px]) => `${side}:${Math.round(px)}px!important`);
+    ui.pos.textContent = `:host{${css.join(";")}}`;
   }
 
   // DOM-clickjacking (CERT VU#516608, DEF CON 33, augustus 2025): een pagina maakt de elementen van
   // een extensie onzichtbaar, of legt er iets over dat de klik doorlaat (pointer-events: none), en
-  // lokt zo een klik uit. Een muisklik in het keuzemenu of op "Opslaan in VaultX?" telt daarom enkel
-  // als die er al even staat, de pagina ze (en <html>) niet doorzichtig, verborgen, gefilterd of
-  // bijgesneden heeft, en de browser ze niet bedekt ziet (IntersectionObserver v2, Chromium; andere
-  // browsers kennen dat niet). Met het toetsenbord (↓ en Enter) volstaat het eigen element.
+  // lokt zo een klik uit. Een muisklik in het keuzemenu, op het VaultX-icoon of op "Opslaan in
+  // VaultX?" telt daarom enkel als het element er al MIN_SHOWN_MS ongestoord staat:
+  // - in de top layer en zoals wij het tekenen (de pagina haalde het er niet uit, <html> is zichtbaar);
+  // - niet bedekt. Chromium ziet dat zelf (IntersectionObserver v2). Firefox kent dat niet: daar
+  //   telt elk element dat de pagina zelf in de top layer zet (een popover, een modale <dialog>,
+  //   volledig scherm), ook in een gesloten shadow root, als bedekking, net als een lopende view
+  //   transition (die tekent een momentopname boven alles). Een login in een modale <dialog> kies
+  //   je in Firefox dus met het toetsenbord;
+  // - de extensie kijkt het elke GUARD_EVERY_MS na, en meteen als de muis over het element beweegt
+  //   of erop drukt. Kon ze dat even niet (tabblad op de achtergrond, een pagina die de browser
+  //   bezighoudt), dan begint de tijd opnieuw.
+  // Met het toetsenbord (↓ en Enter) volstaat het eigen element.
   const MIN_SHOWN_MS = 500;
+  const GUARD_EVERY_MS = 100;
+  const GUARD_GAP_MS = 300;
+  const ROOTS_EVERY_MS = 300;
+  let guardTimer = 0;
+
+  /** Welke selectors voor de top layer deze browser kent. */
+  const TOP_LAYER = [":popover-open", ":modal", ":fullscreen"]
+    .filter((sel) => {
+      try {
+        document.querySelector(sel);
+        return true;
+      } catch {
+        return false;
+      }
+    })
+    .join(",");
+
+  /** Een lopende view transition (Chromium 125+; leeg als de browser de selector niet kent). */
+  const VIEW_TRANSITION = (() => {
+    try {
+      document.documentElement.matches(":active-view-transition");
+      return ":active-view-transition";
+    } catch {
+      return "";
+    }
+  })();
+
+  /** De shadow root van een element van de pagina, ook een gesloten (enkel een extensie ziet die). */
+  function shadowOf(el) {
+    try {
+      if ("openOrClosedShadowRoot" in el) return el.openOrClosedShadowRoot; // Firefox
+      if (ext.dom && ext.dom.openOrClosedShadowRoot) return ext.dom.openOrClosedShadowRoot(el); // Chromium
+      return el.shadowRoot;
+    } catch {
+      return null;
+    }
+  }
+
+  // De document- en schaduwbomen van de pagina. Die allemaal overlopen kost wat: niet vaker dan
+  // elke ROOTS_EVERY_MS, behalve bij een klik of de muis op ons element, en enkel zolang er iets
+  // van ons op het scherm staat (in Chromium na de eerste melding van de browser niet meer).
+  let roots = [document];
+  let rootsAt = -Infinity;
+  function pageRoots(now, fresh) {
+    if (!fresh && now - rootsAt < ROOTS_EVERY_MS) return roots;
+    rootsAt = now;
+    const found = [document];
+    for (let i = 0; i < found.length; i++) {
+      for (const el of found[i].querySelectorAll("*")) {
+        const root = ours.has(el) ? null : shadowOf(el);
+        if (root) found.push(root);
+      }
+    }
+    roots = found;
+    return roots;
+  }
+
+  /** Heeft de pagina nu zelf iets in de top layer (open popover, modale dialog, volledig scherm)? */
+  function pageTopLayer(now, fresh) {
+    const full = document.fullscreenElement;
+    if (full && !ours.has(full)) return true;
+    if (!TOP_LAYER) return false;
+    for (const root of pageRoots(now, fresh)) {
+      for (const el of root.querySelectorAll(TOP_LAYER)) if (!ours.has(el)) return true;
+    }
+    return false;
+  }
+
+  /** Ziet de gebruiker `ui` nu misschien niet zoals wij het tonen? */
+  function hiddenNow(ui, now, fresh) {
+    if (document.hidden || !ui.el.isConnected) return true;
+    if (!untouched(ui.el, true) || !untouched(document.documentElement, false)) return true;
+    if (ui.topLayer && !ui.el.matches(":popover-open")) return true; // de pagina haalde het eruit
+    if (VIEW_TRANSITION && document.documentElement.matches(VIEW_TRANSITION)) return true;
+    if (ui.seesCover) return ui.covered; // Chromium: de browser zegt het zelf
+    return pageTopLayer(now, fresh);
+  }
+
+  /** Eén controle: was `ui` verborgen, of keken we te lang niet, dan begint de tijd opnieuw. */
+  function check(ui, now, fresh) {
+    const hidden = hiddenNow(ui, now, fresh);
+    if (hidden || now - ui.checkedAt > GUARD_GAP_MS) ui.shownAt = now;
+    ui.checkedAt = now;
+    return hidden;
+  }
+
+  function watchLive() {
+    const now = performance.now();
+    for (const ui of live) check(ui, now, false);
+    if (!live.size && guardTimer) {
+      clearInterval(guardTimer);
+      guardTimer = 0;
+    }
+  }
 
   function guard(ui) {
-    ui.shownAt = performance.now();
+    ui.shownAt = ui.checkedAt = performance.now();
     ui.covered = false;
+    ui.seesCover = false;
     try {
       ui.io = new IntersectionObserver(
         (entries) => {
-          for (const en of entries) if (typeof en.isVisible === "boolean") ui.covered = !en.isVisible;
+          for (const en of entries) {
+            if (typeof en.isVisible !== "boolean") continue;
+            ui.seesCover = true;
+            ui.covered = !en.isVisible;
+            // Enkel bij een verandering: bedekt, of weer zichtbaar. Vanaf nu begint de tijd.
+            ui.shownAt = performance.now();
+          }
         },
         { trackVisibility: true, delay: 100 },
       );
       ui.io.observe(ui.el);
     } catch {
-      ui.io = null; // geen IntersectionObserver v2: de andere controles blijven
+      ui.io = null; // geen IntersectionObserver v2: dan de top layer nagaan
     }
+    // De muis op ons element: meteen nakijken (een lokaas dat de klik doorlaat, laat ook de
+    // muisbewegingen door), niet vaker dan elke GUARD_EVERY_MS.
+    ui.pointerAt = -Infinity;
+    const onPointer = (e) => {
+      const now = performance.now();
+      if (e.type !== "pointerdown" && now - ui.pointerAt < GUARD_EVERY_MS) return;
+      ui.pointerAt = now;
+      check(ui, now, true);
+    };
+    for (const type of ["pointermove", "pointerdown"]) ui.shadow.addEventListener(type, onPointer, true);
+    live.add(ui);
+    if (!guardTimer) guardTimer = setInterval(watchLive, GUARD_EVERY_MS);
     return ui;
   }
 
   function unguard(ui) {
-    if (ui && ui.io) ui.io.disconnect();
+    if (!ui) return;
+    if (ui.io) ui.io.disconnect();
+    live.delete(ui);
   }
 
   function untouched(el, all) {
     const st = getComputedStyle(el);
     if (st.opacity !== "1" || st.visibility !== "visible" || st.display === "none") return false;
     if (!all) return true;
+    // Iets dat de pagina vóór of na de inhoud tekent (HOST_CSS verbiedt het al).
+    for (const pseudo of ["::before", "::after"]) {
+      const content = getComputedStyle(el, pseudo).content;
+      if (content && content !== "none" && content !== "normal") return false;
+    }
     return (
       st.filter === "none" &&
       st.clipPath === "none" &&
       (st.maskImage || "none") === "none" &&
-      st.mixBlendMode === "normal"
+      st.mixBlendMode === "normal" &&
+      // Verkleind, gedraaid, verschoven, bijgesneden of overtekend door de pagina.
+      (st.transform || "none") === "none" &&
+      (st.scale || "none") === "none" &&
+      (st.rotate || "none") === "none" &&
+      (st.translate || "none") === "none" &&
+      (st.zoom || "1") === "1" &&
+      (st.contentVisibility || "visible") === "visible" &&
+      (st.clip || "auto") === "auto" &&
+      st.overflowX === "visible" &&
+      st.overflowY === "visible" &&
+      (st.contain || "none") === "none" &&
+      st.outlineStyle === "none"
     );
   }
 
   /**
-   * Telt deze klik op een knop in `ui`? "" = ja; "vroeg" = binnen MIN_SHOWN_MS na het tonen
-   * (stil negeren, nog eens klikken lukt); "verborgen" = de pagina verbergt of bedekt het; "nep".
+   * Telt deze klik op een knop in `ui`? "" = ja; "vroeg" = binnen MIN_SHOWN_MS na het tonen, of na
+   * een moment dat het verborgen of bedekt was (stil negeren, nog eens klikken lukt); "verborgen" =
+   * de pagina verbergt of bedekt het nu; "nep".
    */
   function clickProblem(ui, e) {
     if (!e || !e.isTrusted || !ui || !ui.el.isConnected) return "nep";
     if (!untouched(ui.el, true)) return "verborgen";
     if (e.detail === 0) return ""; // Enter of spatie op de knop met de focus
-    if (performance.now() - ui.shownAt < MIN_SHOWN_MS) return "vroeg";
-    if (ui.covered || !untouched(document.documentElement, false)) return "verborgen";
+    const now = performance.now();
+    if (check(ui, now, true)) return "verborgen";
+    if (now - ui.shownAt < MIN_SHOWN_MS) return "vroeg";
     return "";
   }
 
@@ -297,8 +469,7 @@
     const ui = host(MENU_CSS);
     menu = ui;
     const r = found.field.getBoundingClientRect();
-    menu.el.style.left = `${Math.max(4, r.left)}px`;
-    menu.el.style.top = `${Math.min(window.innerHeight - 40, r.bottom + 4)}px`;
+    place(menu, { left: Math.max(4, r.left), top: Math.min(window.innerHeight - 40, r.bottom + 4) });
     const box = document.createElement("div");
     box.className = "box";
     box.setAttribute("role", "menu");
@@ -413,8 +584,7 @@
     }
     const r = f.getBoundingClientRect();
     const inset = Math.min(8, Math.max(2, (r.height - BADGE_SIZE) / 2));
-    badge.el.style.left = `${Math.round(r.right - BADGE_SIZE - inset)}px`;
-    badge.el.style.top = `${Math.round(r.top + (r.height - BADGE_SIZE) / 2)}px`;
+    place(badge, { left: r.right - BADGE_SIZE - inset, top: r.top + (r.height - BADGE_SIZE) / 2 });
   }
 
   function moveBadge() {
@@ -445,7 +615,11 @@
     b.setAttribute("aria-label", t("VaultX: login kiezen"));
     b.append(badgeIcon());
     b.onclick = (e) => {
-      if (clickProblem(ui, e)) return; // bedekt, verborgen of te vroeg: niets
+      // Het icoon opent enkel het menu (dat kijkt elke klik zelf na). Te vroeg of nep: niets.
+      // Verborgen of bedekt: toch openen, bovenaan in de top layer, zodat de uitleg in het menu
+      // zichtbaar wordt in plaats van een klik die stil niets doet.
+      const problem = clickProblem(ui, e);
+      if (problem === "nep" || problem === "vroeg") return;
       if (menu) closeMenu();
       else open(false);
     };
@@ -469,8 +643,7 @@
     // Voor schermlezers (en de test): de melding zonder itemnaam op het element zelf.
     b.el.setAttribute("role", "alert");
     b.el.setAttribute("aria-label", t("VaultX: inloggen lukte niet. Wachtwoord klopt niet meer?"));
-    b.el.style.top = "12px";
-    b.el.style.right = "12px";
+    place(b, { top: 12, right: 12 });
     const div = document.createElement("div");
     div.className = "b";
     const x = document.createElement("button");
@@ -535,8 +708,7 @@
       padding:8px 12px;box-shadow:0 6px 24px rgba(0,0,0,.2);max-width:360px}`);
     ui.el.setAttribute("role", "status");
     ui.el.setAttribute("aria-label", text);
-    ui.el.style.bottom = "16px";
-    ui.el.style.right = "16px";
+    place(ui, { bottom: 16, right: 16 });
     const div = document.createElement("div");
     div.className = "b";
     div.textContent = text;
@@ -760,8 +932,7 @@
     // Voor schermlezers (en de test): wat er gevraagd wordt, op het element zelf.
     ui.el.setAttribute("role", "dialog");
     ui.el.setAttribute("aria-label", update ? t("VaultX: wachtwoord bijwerken?") : t("VaultX: login opslaan?"));
-    ui.el.style.top = "12px";
-    ui.el.style.right = "12px";
+    place(ui, { top: 12, right: 12 });
     const make = (tag, cls, text) => {
       const el = document.createElement(tag);
       if (cls) el.className = cls;
