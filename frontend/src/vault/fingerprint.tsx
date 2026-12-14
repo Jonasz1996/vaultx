@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ErrorBox } from "../components/ui";
 import { fingerprintPhrase, ownPublicKey, type UserKey } from "./crypto";
 import { loadEffWords } from "./wordList";
+import { useT } from "../i18n";
 
 export interface KeyHolder {
   user_id: string;
@@ -49,10 +50,10 @@ export function Phrase({ value }: { value: string | undefined }) {
 
 /** Waar iemand de eigen zin vindt; past na "… met wat X zelf ziet: ". */
 export function WhereOwnPhrase({ inVaultX }: { inVaultX: string }) {
+  const t = useT();
   return (
     <>
-      in een Bitwarden-app bij <em>Accountbeveiliging</em> &gt; <em>Vingerafdrukzin</em>, of in de webkluis van VaultX
-      bij <em>{inVaultX}</em>
+      {t("sharing.whereOwnPhrase.inBitwarden")}{" "}<em>{t("sharing.whereOwnPhrase.accountSecurity")}</em> &gt; <em>{t("sharing.whereOwnPhrase.fingerprintPhrase")}</em>{t("sharing.whereOwnPhrase.orInVaultX")}{" "}<em>{inVaultX}</em>
     </>
   );
 }
@@ -69,12 +70,13 @@ export function OwnPhrase({
   privateKey: string | null;
   hint: string;
 }) {
+  const t = useT();
   const own = useOwnPhrase(meId, privateKey, userKey);
   if (!meId || !privateKey) return null;
   return (
     <div className="small stack wv-own-phrase">
       <span>
-        Je vingerafdrukzin: <Phrase value={own.data} />
+        {t("sharing.ownPhrase.yours")}{" "}<Phrase value={own.data} />
       </span>
       <span className="muted">{hint}</span>
       <ErrorBox error={own.error} />

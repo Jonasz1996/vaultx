@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { formatDate } from "../format";
 import {
   checkSend,
   downloadSendFile,
@@ -9,6 +10,7 @@ import {
   type OpenedSend,
   type SendTicket,
 } from "../vault/send";
+import { setVisitorLocale, t, useT } from "../i18n";
 
 function saveFile(name: string, data: Uint8Array<ArrayBuffer>) {
   const url = URL.createObjectURL(new Blob([data], { type: "application/octet-stream" }));
@@ -24,14 +26,17 @@ function saveFile(name: string, data: Uint8Array<ArrayBuffer>) {
 const dots = (s: string) => "•".repeat(Math.min(24, Math.max(6, s.length)));
 
 /** Vooraf, bij een link die beperkt opent: eerst een klik, zodat een linkvoorbeeld hem niet opgebruikt. */
-function confirmText(t: SendTicket): string {
-  if (t.once) return "Deze link werkt maar één keer. Na het openen wist VaultX de inhoud van de server.";
-  if (t.remaining === 1) return "Deze link werkt nog maar één keer.";
-  return `Deze link werkt nog ${t.remaining} keer.`;
+function confirmText(ticket: SendTicket): string {
+  if (ticket.once) return t("send.confirmText.onceConfirm");
+  if (ticket.remaining === 1) return t("send.confirmText.oneLeft");
+  return t("send.confirmText.nLeft", { remaining: ticket.remaining ?? 0 });
 }
 
 /** Publieke pagina voor een Send-link (`/#/send/<id>/<sleutel>`): openen zonder account. */
 export function SendReceivePage() {
+  const t = useT();
+  // Wie de link krijgt, heeft meestal geen account: de taal van de browser (tenzij deze browser al koos).
+  useEffect(() => setVisitorLocale(navigator.language), []);
   const [link] = useState(() => parseSendHash(window.location.hash));
   const [send, setSend] = useState<OpenedSend | null>(null);
   const [error, setError] = useState<SendError | null>(null);
@@ -44,7 +49,7 @@ export function SendReceivePage() {
   const [downloaded, setDownloaded] = useState(false);
 
   const fail = (err: unknown, pw: string | null) => {
-    const e = err instanceof SendError ? err : new SendError("De Send kon niet geopend worden.", "other");
+    const e = err instanceof SendError ? err : new SendError(t("send.sendReceivePage.openFailed"), "other");
     if (e.kind === "password") setNeedsPassword(true);
     // Eerste poging zonder wachtwoord: enkel het veld tonen, geen foutmelding.
     if (!(e.kind === "password" && pw === null)) setError(e);
@@ -97,7 +102,7 @@ export function SendReceivePage() {
       saveFile(file.name, file.data);
       setDownloaded(true);
     } catch (err) {
-      setError(err instanceof SendError ? err : new SendError("Het bestand kon niet opgehaald worden.", "other"));
+      setError(err instanceof SendError ? err : new SendError(t("send.sendReceivePage.fileFailed"), "other"));
     } finally {
       setPending(false);
     }
@@ -115,11 +120,11 @@ export function SendReceivePage() {
     <main className="login">
       <div className="login-card send-card">
         <img src="/favicon.svg" alt="" width={48} height={48} />
-        <h1>{send ? send.name : "Gedeelde Send"}</h1>
-        {!link && <p className="error-box">Deze link is onvolledig. Kopieer de volledige link, met alles na het #-teken.</p>}
+        <h1>{send ? send.name : t("send.sendReceivePage.title")}</h1>
+        {!link && <p className="error-box">{t("send.sendReceivePage.incomplete")}</p>}
         {link && pending && !send && (
           <p className="muted" role="status">
-            Openen…
+            {t("send.sendReceivePage.opening")}
           </p>
         )}
         {error && (
@@ -129,10 +134,10 @@ export function SendReceivePage() {
         )}
         {confirm && !send && !error && (
           <>
-            <p className="info-box">{confirmText(confirm)} Open hem pas als je de inhoud nu nodig hebt.</p>
+            <p className="info-box">{t("send.sendReceivePage.openWhenNeeded", { confirmText: confirmText(confirm) })}</p>
             <div className="send-actions">
               <button className="btn btn-primary" disabled={pending} onClick={() => void attempt(null)}>
-                Openen
+                {t("send.sendReceivePage.open")}
               </button>
             </div>
           </>
@@ -140,7 +145,7 @@ export function SendReceivePage() {
         {needsPassword && !send && (
           <form className="login-form recovery" onSubmit={submit}>
             <label>
-              Wachtwoord van de Send
+              {t("send.sendReceivePage.password")}
               <input
                 type="password"
                 autoFocus
@@ -150,35 +155,35 @@ export function SendReceivePage() {
               />
             </label>
             <button className="btn btn-primary btn-wide" disabled={pending || !password}>
-              Openen
+              {t("send.sendReceivePage.open")}
             </button>
           </form>
         )}
         {send?.file && (
           <>
-            {send.creator && <p className="muted small">Gedeeld door {send.creator}</p>}
+            {send.creator && <p className="muted small">{t("send.sendReceivePage.sharedBy", { creator: send.creator })}</p>}
             <p className="send-file">
               <strong>{send.file.name}</strong> <span className="muted">({send.file.sizeName})</span>
             </p>
             <div className="send-actions">
               <button className="btn btn-primary" disabled={pending || (send.once && downloaded)} onClick={() => void download()}>
-                {downloaded ? "Opnieuw downloaden" : "Downloaden"}
+                {downloaded ? t("send.sendReceivePage.downloadAgain") : t("send.sendReceivePage.download")}
               </button>
             </div>
-            {downloaded && <p className="muted small" role="status">Gedownload en ontsleuteld in je browser.</p>}
+            {downloaded && <p className="muted small" role="status">{t("send.sendReceivePage.downloaded")}</p>}
             {send.once && (
               <p className="info-box small">
-                Deze link is eenmalig: na het downloaden wist VaultX het bestand van de server en werkt de link niet meer.
+                {t("send.sendReceivePage.onceFile")}
               </p>
             )}
             {send.expirationDate && (
-              <p className="muted small">Verloopt op {new Date(send.expirationDate).toLocaleString("nl-BE")}</p>
+              <p className="muted small">{t("send.sendReceivePage.expires", { date: formatDate(send.expirationDate) })}</p>
             )}
           </>
         )}
         {send && shared && (
           <>
-            {send.creator && <p className="muted small">Gedeeld door {send.creator}</p>}
+            {send.creator && <p className="muted small">{t("send.sendReceivePage.sharedBy", { creator: send.creator })}</p>}
             {shared.fields.length > 0 && (
               <dl className="send-fields">
                 {shared.fields.map((f, n) => (
@@ -189,9 +194,9 @@ export function SendReceivePage() {
                       <button
                         className="btn"
                         onClick={() => void copy(`f${n}`, f.value)}
-                        aria-label={`${copied === `f${n}` ? "Gekopieerd" : "Kopiëren"}: ${f.label}`}
+                        aria-label={`${copied === `f${n}` ? t("common.copied") : t("common.copy")}: ${f.label}`}
                       >
-                        {copied === `f${n}` ? "Gekopieerd" : "Kopiëren"}
+                        {copied === `f${n}` ? t("common.copied") : t("common.copy")}
                       </button>
                     </dd>
                   </div>
@@ -201,7 +206,7 @@ export function SendReceivePage() {
             {(shared.rest || shared.fields.length === 0) && (
               <textarea
                 className="send-text"
-                aria-label="Inhoud van de Send"
+                aria-label={t("send.sendReceivePage.content")}
                 readOnly
                 rows={Math.min(12, Math.max(3, shared.rest.split("\n").length))}
                 value={shown ? shared.rest : dots(shared.rest)}
@@ -210,27 +215,25 @@ export function SendReceivePage() {
             <div className="send-actions">
               {send.hidden && (
                 <button className="btn btn-ghost" onClick={() => setShown((v) => !v)}>
-                  {shown ? "Verbergen" : "Tonen"}
+                  {shown ? t("send.sendReceivePage.hide") : t("send.sendReceivePage.show")}
                 </button>
               )}
               <button className="btn btn-primary" onClick={() => void copy("all", send.text)}>
-                {copied === "all" ? "Gekopieerd" : shared.fields.length > 0 ? "Alles kopiëren" : "Kopiëren"}
+                {copied === "all" ? t("common.copied") : shared.fields.length > 0 ? t("send.sendReceivePage.copyAll") : t("common.copy")}
               </button>
             </div>
             {send.once && (
               <p className="info-box small" role="status">
-                Deze link was eenmalig: de inhoud is nu van de server gewist en de link werkt niet meer. Kopieer wat je
-                nodig hebt voor je deze pagina sluit.
+                {t("send.sendReceivePage.onceText")}
               </p>
             )}
             {send.expirationDate && (
-              <p className="muted small">Verloopt op {new Date(send.expirationDate).toLocaleString("nl-BE")}</p>
+              <p className="muted small">{t("send.sendReceivePage.expires", { date: formatDate(send.expirationDate) })}</p>
             )}
           </>
         )}
         <p className="muted small">
-          {send?.file ? "Het bestand" : "De tekst"} is versleuteld; de sleutel zit enkel in de link en komt nooit bij
-          de server.
+          {send?.file ? t("send.sendReceivePage.theFile") : t("send.sendReceivePage.theText")}{" "}{t("send.sendReceivePage.encrypted")}
         </p>
       </div>
     </main>

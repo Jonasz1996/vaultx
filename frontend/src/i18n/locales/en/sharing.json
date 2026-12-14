@@ -1,0 +1,331 @@
+{
+  "days": {
+    "one": "1 day",
+    "other": "{count} days"
+  },
+  "statusLabel": {
+    "reconfirm": "confirm again",
+    "awaitingConfirm": "waiting for a new confirmation",
+    "hasAccess": "has access",
+    "requested": "requested, available on {date}",
+    "ready": "ready, waiting period {days}"
+  },
+  "emergencyBanner": {
+    "bannerHasAccess": "has emergency access to your vault.",
+    "bannerRequested": "is requesting emergency access to your vault. Unless you refuse, they get access from {date}.",
+    "closeAccess": "Close access",
+    "refuse": "Refuse",
+    "approveNow": "Approve now",
+    "details": "details"
+  },
+  "emergencyDialog": {
+    "vaultOf": "Vault of {name}",
+    "back": "← back to emergency access",
+    "takeOverOf": "Take over the vault of {name}",
+    "title": "Emergency access",
+    "introBefore": "Give a trusted person access to your vault in case something happens to you. That person requests access; you can refuse until the waiting period is over. After that they can",
+    "introView": "view",
+    "introMiddle": " your items, or, if you allow it,",
+    "introTakeOver": "take over",
+    "introAfter": "your vault with a new master password. Everything stays encrypted: your key is encrypted in your browser for that person only.",
+    "whoMay": "Who may access my vault",
+    "nobodyYet": "Nobody yet.",
+    "mayTakeOver": "may take over",
+    "takenOver": "taken over on {date}",
+    "lastViewed": "last viewed on {date}",
+    "approveNow": "Approve now",
+    "close": "Close access",
+    "refuse": "Refuse",
+    "changeOf": "Change emergency access of {name}",
+    "change": "Change",
+    "reconfirmButton": "Confirm again",
+    "revokeOf": "Revoke emergency access of {name}",
+    "revoke": "Revoke",
+    "whereMay": "Whose vault may I access",
+    "ownPhraseHint": "Whoever adds you as a trusted person sees the same five words. Compare them together, for example on the phone.",
+    "nobodyChoseYou": "Nobody chose you as a trusted person.",
+    "request": "Request access",
+    "viewVault": "View vault",
+    "takeOverVault": "Take over vault…",
+    "withdraw": "Withdraw"
+  },
+  "grantForm": {
+    "titleAdd": "Add trusted person",
+    "vaultEmail": "Email address of the vault",
+    "fetchKey": "Fetch key",
+    "phrase": "Fingerprint phrase:",
+    "compareFirst": "First compare it with what {name} sees:",
+    "where": "Emergency access",
+    "onlyIfMatch": ". Only grant access if the words match; otherwise the key does not belong to that person.",
+    "wait": "Waiting period",
+    "allowed": "What may that person do after approval",
+    "allowView": "View your items",
+    "allowTakeOver": "Take over your vault: set a new master password",
+    "takeOverNote": "After a takeover your current master password no longer works, all your devices are signed out and the two-step verification of your vault is turned off. Your VaultX login through Authentik stays as it is.",
+    "yourMaster": "Your master password",
+    "masterLabel": "Master password for emergency access",
+    "grant": "Grant access",
+    "titleChange": "Change emergency access of {name}",
+    "titleReconfirm": "Confirm emergency access of {name} again"
+  },
+  "takeoverForm": {
+    "noKeyPair": "Your vault has no key pair; sign in once with a Bitwarden app.",
+    "done": "Vault taken over.",
+    "doneBefore": "Sign in to a Bitwarden app with",
+    "doneAfter": "and the new master password. All devices of {name} have been signed out and the two-step verification of that vault is off.",
+    "introBefore": "You choose a new master password for the vault of",
+    "introAfter": ". Your browser wraps the key of that vault again; VaultX does not see the password. After that the old master password no longer works, all devices of {name} are signed out and the two-step verification of that vault is turned off. The owner sees this in the audit log.",
+    "newMaster": "New master password",
+    "again": "Repeat",
+    "mismatch": "The two passwords differ",
+    "understand": "I understand that this cannot be undone",
+    "submit": "Take over vault"
+  },
+  "emergencyVault": {
+    "noKeyPair": "Your vault has no key pair; sign in once with a Bitwarden app.",
+    "empty": "This vault is empty.",
+    "name": "Name",
+    "username": "Username",
+    "password": "Password",
+    "websiteOrNote": "Website or note",
+    "showPassword": "Show password of {name}"
+  },
+  "whereOwnPhrase": {
+    "inBitwarden": "in a Bitwarden app under",
+    "accountSecurity": "Account security",
+    "fingerprintPhrase": "Fingerprint phrase",
+    "orInVaultX": ", or in the VaultX web vault under"
+  },
+  "ownPhrase": {
+    "yours": "Your fingerprint phrase:"
+  },
+  "where": {
+    "ip": "IP address {requestIpAddress}",
+    "ipUnknown": "IP address unknown"
+  },
+  "loginRequestsBanner": {
+    "denied": "Denied: {requestDeviceType} will not sign in.",
+    "one": "A device is asking to sign in",
+    "many": "{length} devices are asking to sign in",
+    "approved": "Approved: {requestDeviceType} is now signing in to your vault."
+  },
+  "loginRequestRow": {
+    "wants": "wants to sign in to your vault without the master password ({where}, {date}, valid for {minutesLeft} more min).",
+    "phrase": "Fingerprint phrase:",
+    "confirmOnly": ". Only confirm if that device shows the same words. Was this not you? Then refuse.",
+    "confirm": "Confirm",
+    "refuse": "Refuse"
+  },
+  "approveDialog": {
+    "title": "Approve sign-in",
+    "receives": "({where}, {date}) receives your vault key, encrypted so that only that device can open it. It then signs in without the master password; the second step of your vault still applies.",
+    "phrase": "Fingerprint phrase:",
+    "otherWords": ". If the device shows other words, cancel and refuse.",
+    "yourMaster": "Your master password",
+    "confirm": "Confirm"
+  },
+  "sendStatus": {
+    "openedErased": "opened, content erased",
+    "notOpened": "not opened yet",
+    "openedOf": "opened {accessCount} of {maxAccessCount} times",
+    "openedTimes": {
+      "one": "opened once",
+      "other": "opened {count} times"
+    },
+    "disabled": "disabled",
+    "expired": "expired",
+    "usedUp": "used up"
+  },
+  "useCreateSend": {
+    "uploadFailed": "Upload failed"
+  },
+  "linkBox": {
+    "linkLabel": "Link to share",
+    "copyLink": "Copy link"
+  },
+  "sendsDialog": {
+    "introBefore": "Share a password, text or file with someone without VaultX: they open the link in their browser. The key is only in the link; the server never sees the content. Sends disappear by themselves after the chosen time. To share a vault item, use",
+    "shareViaLink": "Share via link…",
+    "introAfter": "on the item.",
+    "created": "Send created. Copy the link now and pass it on.",
+    "openLinks": "Open links ({length})",
+    "noOpen": "No links that still work.",
+    "once": "one-time",
+    "password": "password",
+    "createdOn": "created {date} ·",
+    "worksUntil": "works until {date}",
+    "lastOpenedAfter": "· last opened {date}",
+    "copyLink": "Copy link",
+    "revokeName": "Revoke {name}",
+    "revokeHint": "The link stops working immediately and the content is gone",
+    "revoke": "Revoke",
+    "closedLinks": "No longer open ({length})",
+    "clearAll": "Clear all",
+    "closedHint": "Opened, expired and disabled links show up here until they disappear by themselves.",
+    "unreadable": "(Send cannot be decrypted)",
+    "delete": "Delete",
+    "lastOpenedBefore": "last opened {date} ·",
+    "goneOn": "removed on {date}",
+    "deleteName": "Delete {name}"
+  },
+  "newSendForm": {
+    "newSend": "New Send",
+    "name": "Name",
+    "kind": "Type of Send",
+    "shareText": "Share text",
+    "shareFile": "Share file",
+    "text": "Text",
+    "file": "File",
+    "fileLabel": "File to share",
+    "fileNote": "Encrypted in your browser; counts toward your attachment storage.",
+    "once": "One-time: the link works once, then VaultX erases the content",
+    "maxOpen": "Open at most this many times",
+    "passwordOptional": "Password (optional)",
+    "hideText": "Only show the text after a click",
+    "create": "Create Send"
+  },
+  "validSelect": {
+    "valid": "Valid for"
+  },
+  "withRawKey": {
+    "noKey": "You do not have the key of this shared vault."
+  },
+  "pendingMembersBanner": {
+    "oneWaiting": "1 member is waiting",
+    "nWaiting": "{total} members are waiting",
+    "forAccess": "for access to {join}: {join2}.",
+    "confirmMenu": "Confirm…",
+    "confirmAllMenu": "Confirm all…"
+  },
+  "confirmMembersDialog": {
+    "confirmName": "Confirm {name}",
+    "confirmN": "Confirm {length} members",
+    "compareBefore": "First compare the fingerprint phrase with what",
+    "eachMember": "each member",
+    "compareAfter": "sees:",
+    "title": "Shared vaults",
+    "onlyIfMatch": ". Only confirm if the words match; otherwise the key does not belong to that person and someone else could read along.",
+    "phrases": "Fingerprint phrases",
+    "matchOne": "Matches, confirm",
+    "matchAll": "They match, confirm all"
+  },
+  "sharedVaultsDialog": {
+    "title": "Shared vaults",
+    "intro": "A shared vault belongs to an organization in VaultX. Who may access it follows from your Authentik groups (organization and teams); per collection you choose which team or person may read or edit. The Bitwarden apps show the shared items too.",
+    "noOrg": "You are not a member of an organization yet."
+  },
+  "orgPanel": {
+    "unreadable": "(cannot be decrypted)",
+    "noOwnKeyPair": "Your own vault has no key pair; sign in once with a Bitwarden app.",
+    "general": "General",
+    "notEnabled": "The shared vault is not enabled yet. Enabling it makes this browser create an organization key and a first collection \"General\". Then you confirm the members.",
+    "enable": "Enable shared vault",
+    "notEnabledByAdmin": "An administrator of the organization has not enabled the shared vault yet.",
+    "waitingForAdmin": "You are waiting for confirmation by an administrator of the organization.",
+    "ownPhraseHint": "An administrator sees the same five words when confirming. Compare them together, for example on the phone.",
+    "members": "Members",
+    "allConfirmed": "All {length} members are confirmed.",
+    "confirmName": "Confirm {name}",
+    "confirmMenu": "Confirm…",
+    "noVaultYet": "has no vault yet",
+    "confirmAllN": "Confirm all ({length})…",
+    "collections": "Collections",
+    "addCollection": "+ collection",
+    "noCollections": "You do not have access to any collections yet.",
+    "edit": "edit",
+    "confirmDelete": "Delete collection \"{nameOf}\"? The items stay in the shared vault.",
+    "delete": "delete",
+    "adminsOnly": "Administrators only",
+    "team": "team {teamName}",
+    "unknownItem": "an item you can no longer see",
+    "deletedCollection": "a deleted collection",
+    "formerMember": "a former member"
+  },
+  "collectionDialog": {
+    "accessFor": "Access for {label}",
+    "collectionName": "Collection \"{currentName}\"",
+    "newCollection": "New collection",
+    "name": "Name",
+    "adminsSeeAll": "Organization administrators always see everything. If someone has access through several teams, the broadest right applies.",
+    "teams": "Teams",
+    "noTeams": "This organization has no teams.",
+    "people": "People",
+    "save": "Save"
+  },
+  "activity": {
+    "vault.org_enable": "enabled the shared vault",
+    "vault.org_confirm": "confirmed",
+    "vault.org_key_revoke": "removed from the organization and revoked the key of",
+    "vault.org_export": "exported the whole shared vault",
+    "vault.collection_create": "created collection",
+    "vault.collection_update": "changed collection",
+    "vault.collection_delete": "deleted collection",
+    "vault.item.create": "created",
+    "vault.item.share": "shared",
+    "vault.item.update": "changed",
+    "vault.item.collections": "moved to other collections:",
+    "vault.item.trash": "moved to the trash:",
+    "vault.item.restore": "restored from the trash:",
+    "vault.item.delete": "deleted permanently:",
+    "vault.attachment.upload": "added an attachment to",
+    "vault.attachment.delete": "deleted an attachment from"
+  },
+  "shareItemDialog": {
+    "title": "Share via link",
+    "madeOnce": "Link created. It works once, at the latest until {date}; after that the content is gone.",
+    "made": "Link created. It works until {date}.",
+    "passwordBefore": "Pass a password on through a different channel than the link. You can find the link under",
+    "under": "in",
+    "openLinks": "Open links",
+    "passwordAfter": ", and you can revoke it there.",
+    "another": "Create another link",
+    "done": "Done",
+    "intro": "For someone without VaultX: they see the chosen fields in the browser, each with a copy button. The key is only in the link; the server cannot read the content.",
+    "noFields": "This item has no fields to share.",
+    "what": "What do you share?",
+    "nameForRecipient": "Name the recipient sees",
+    "once": "One-time: the link works once, then VaultX erases the content",
+    "passwordOptional": "Password (optional)",
+    "hideContent": "Only show the content after a click",
+    "tooMuch": "Too much to share in one link ({length} characters, at most {SHARE_MAX_CHARS}). Choose fewer fields.",
+    "create": "Create link"
+  },
+  "hours": {
+    "one": "1 hour",
+    "other": "{count} hours"
+  },
+  "levels": {
+    "none": "No access",
+    "read": "Read only",
+    "hidden": "Read, passwords hidden",
+    "edit": "Edit",
+    "manage": "Manage"
+  },
+  "activityList": {
+    "hide": "hide",
+    "show": "show",
+    "someone": "someone",
+    "denied": "denied",
+    "failed": "failed"
+  },
+  "shareParts": {
+    "field": "Field",
+    "username": "Username",
+    "password": "Password",
+    "website": "Website",
+    "websiteN": "Website {n}",
+    "totp": "TOTP secret",
+    "cardholder": "Cardholder name",
+    "brand": "Brand",
+    "number": "Card number",
+    "expiry": "Expiration date",
+    "code": "Security code",
+    "fingerprint": "Fingerprint",
+    "publicKey": "Public key",
+    "privateKey": "Private key",
+    "fieldN": "Field {n}",
+    "notes": "Notes",
+    "yes": "yes",
+    "no": "no"
+  }
+}

@@ -17,6 +17,7 @@ import { openOrgKey, openPrivateKey, takeoverPayload, type UserKey } from "./cry
 import { OwnPhrase, Phrase, phraseKey, usePhrases, WhereOwnPhrase } from "./fingerprint";
 import { decryptCipher, type ItemView, type RawCipher } from "./items";
 import { useWebVault } from "./webSession";
+import { t, useT } from "../i18n";
 
 export const EMERGENCY_KEY = ["webvault", "emergency"];
 const BASE = "/api/v1/me/vault/emergency";
@@ -53,18 +54,18 @@ interface Candidate {
 }
 
 function days(n: number): string {
-  return n === 1 ? "1 dag" : `${n} dagen`;
+  return t("sharing.days", { count: n });
 }
 
 /** Statuslabel vanuit het standpunt van de eigenaar of van de vertrouwde persoon. */
 export function statusLabel(row: EmergencyRow, side: "granted" | "trusted"): { text: string; tone: "neutral" | "warn" | "bad" | "good" } {
   if (!row.key_valid)
     return side === "granted"
-      ? { text: "opnieuw bevestigen", tone: "warn" }
-      : { text: "wacht op nieuwe bevestiging", tone: "warn" };
-  if (row.status === "approved") return { text: "heeft toegang", tone: "bad" };
-  if (row.status === "requested") return { text: `aangevraagd, vrij op ${formatDate(row.auto_approve_at)}`, tone: "warn" };
-  return { text: `klaar, wachttijd ${days(row.wait_days)}`, tone: "neutral" };
+      ? { text: t("sharing.statusLabel.reconfirm"), tone: "warn" }
+      : { text: t("sharing.statusLabel.awaitingConfirm"), tone: "warn" };
+  if (row.status === "approved") return { text: t("sharing.statusLabel.hasAccess"), tone: "bad" };
+  if (row.status === "requested") return { text: t("sharing.statusLabel.requested", { date: formatDate(row.auto_approve_at) }), tone: "warn" };
+  return { text: t("sharing.statusLabel.ready", { days: days(row.wait_days) }), tone: "neutral" };
 }
 
 function useOverview(fresh = false) {
@@ -79,6 +80,7 @@ function useOverview(fresh = false) {
 
 /** Melding bovenaan de webkluis: iemand vraagt noodtoegang tot jouw kluis. */
 export function EmergencyBanner({ onOpen }: { onOpen: () => void }) {
+  const t = useT();
   const qc = useQueryClient();
   const overview = useOverview();
   const decide = useMutation({
@@ -94,26 +96,25 @@ export function EmergencyBanner({ onOpen }: { onOpen: () => void }) {
           <span>
             {r.status === "approved" ? (
               <>
-                <strong>{r.name}</strong> heeft noodtoegang tot je kluis.
+                <strong>{r.name}</strong>{" "}{t("sharing.emergencyBanner.bannerHasAccess")}
               </>
             ) : (
               <>
-                <strong>{r.name}</strong> vraagt noodtoegang tot je kluis. Zonder weigering kan die erbij vanaf{" "}
-                {formatDate(r.auto_approve_at)}.
+                <strong>{r.name}</strong>{" "}{t("sharing.emergencyBanner.bannerRequested", { date: formatDate(r.auto_approve_at) })}
               </>
             )}
           </span>
           <span className="row">
             <button className="btn" disabled={decide.isPending} onClick={() => decide.mutate({ id: r.id, approve: false })}>
-              {r.status === "approved" ? "Toegang dichtzetten" : "Weigeren"}
+              {r.status === "approved" ? t("sharing.emergencyBanner.closeAccess") : t("sharing.emergencyBanner.refuse")}
             </button>
             {r.status === "requested" && (
               <button className="btn btn-ghost" disabled={decide.isPending} onClick={() => decide.mutate({ id: r.id, approve: true })}>
-                Nu goedkeuren
+                {t("sharing.emergencyBanner.approveNow")}
               </button>
             )}
             <button className="btn-link" onClick={onOpen}>
-              details
+              {t("sharing.emergencyBanner.details")}
             </button>
           </span>
         </div>
@@ -132,6 +133,7 @@ export function EmergencyDialog({
   privateKey: string | null;
   onClose: () => void;
 }) {
+  const t = useT();
   const qc = useQueryClient();
   const overview = useOverview(true);
   const me = useMe();
@@ -150,9 +152,9 @@ export function EmergencyDialog({
 
   if (viewing) {
     return (
-      <Modal title={`Kluis van ${viewing.name}`} open onClose={onClose} wide>
+      <Modal title={t("sharing.emergencyDialog.vaultOf", { name: viewing.name })} open onClose={onClose} wide>
         <button className="btn-link" onClick={() => setViewing(null)}>
-          ← terug naar noodtoegang
+          {t("sharing.emergencyDialog.back")}
         </button>
         <EmergencyVault row={viewing} userKey={userKey} privateKey={privateKey} />
       </Modal>
@@ -161,9 +163,9 @@ export function EmergencyDialog({
 
   if (takingOver) {
     return (
-      <Modal title={`Kluis van ${takingOver.name} overnemen`} open onClose={onClose}>
+      <Modal title={t("sharing.emergencyDialog.takeOverOf", { name: takingOver.name })} open onClose={onClose}>
         <button className="btn-link" onClick={() => setTakingOver(null)}>
-          ← terug naar noodtoegang
+          {t("sharing.emergencyDialog.back")}
         </button>
         <TakeoverForm row={takingOver} userKey={userKey} privateKey={privateKey} onDone={() => void refresh()} />
       </Modal>
@@ -172,21 +174,18 @@ export function EmergencyDialog({
 
   const data = overview.data;
   return (
-    <Modal title="Noodtoegang" open onClose={onClose} wide>
+    <Modal title={t("sharing.emergencyDialog.title")} open onClose={onClose} wide>
       <p className="small muted">
-        Geef een vertrouwd persoon toegang tot je kluis voor als jou iets overkomt. Die persoon vraagt toegang aan; jij
-        kan weigeren tot de wachttijd om is. Daarna kan die je items <strong>bekijken</strong>, of als je dat toestaat je
-        kluis <strong>overnemen</strong> met een nieuw master password. Alles blijft versleuteld: je sleutel wordt in je
-        browser versleuteld voor die persoon alleen.
+        {t("sharing.emergencyDialog.introBefore")}{" "}<strong>{t("sharing.emergencyDialog.introView")}</strong>{t("sharing.emergencyDialog.introMiddle")}{" "}<strong>{t("sharing.emergencyDialog.introTakeOver")}</strong>{" "}{t("sharing.emergencyDialog.introAfter")}
       </p>
       {overview.isLoading && <Loading />}
       <ErrorBox error={overview.error ?? act.error} />
       {data && (
         <>
           <section className="stack">
-            <h3>Wie mag bij mijn kluis</h3>
+            <h3>{t("sharing.emergencyDialog.whoMay")}</h3>
             {data.granted.length === 0 ? (
-              <Empty>Nog niemand.</Empty>
+              <Empty>{t("sharing.emergencyDialog.nobodyYet")}</Empty>
             ) : (
               <ul className="plain-list">
                 {data.granted.map((r) => {
@@ -196,30 +195,30 @@ export function EmergencyDialog({
                       <span>
                         {r.name} {r.email && <span className="muted small">({r.email})</span>}{" "}
                         <Badge tone={label.tone}>{label.text}</Badge>{" "}
-                        {r.access_type === "takeover" && <Badge tone="warn">mag overnemen</Badge>}
-                        {r.taken_over_at && <span className="muted small"> overgenomen op {formatDate(r.taken_over_at)}</span>}
-                        {r.last_viewed_at && <span className="muted small"> laatst bekeken {formatDate(r.last_viewed_at)}</span>}
+                        {r.access_type === "takeover" && <Badge tone="warn">{t("sharing.emergencyDialog.mayTakeOver")}</Badge>}
+                        {r.taken_over_at && <span className="muted small">{" "}{t("sharing.emergencyDialog.takenOver", { date: formatDate(r.taken_over_at) })}</span>}
+                        {r.last_viewed_at && <span className="muted small">{" "}{t("sharing.emergencyDialog.lastViewed", { date: formatDate(r.last_viewed_at) })}</span>}
                       </span>
                       <span className="row">
                         {r.status === "requested" && (
                           <button className="btn" onClick={() => act.mutate({ row: r, what: "approve" })}>
-                            Nu goedkeuren
+                            {t("sharing.emergencyDialog.approveNow")}
                           </button>
                         )}
                         {r.status !== "confirmed" && (
                           <button className="btn" onClick={() => act.mutate({ row: r, what: "reject" })}>
-                            {r.status === "approved" ? "Dichtzetten" : "Weigeren"}
+                            {r.status === "approved" ? t("sharing.emergencyDialog.close") : t("sharing.emergencyDialog.refuse")}
                           </button>
                         )}
-                        <button className="btn" onClick={() => setRegrant(r)} aria-label={`Noodtoegang van ${r.name} wijzigen`}>
-                          {r.key_valid ? "Wijzigen" : "Opnieuw bevestigen"}
+                        <button className="btn" onClick={() => setRegrant(r)} aria-label={t("sharing.emergencyDialog.changeOf", { name: r.name })}>
+                          {r.key_valid ? t("sharing.emergencyDialog.change") : t("sharing.emergencyDialog.reconfirmButton")}
                         </button>
                         <button
                           className="btn btn-ghost"
-                          aria-label={`Noodtoegang van ${r.name} intrekken`}
+                          aria-label={t("sharing.emergencyDialog.revokeOf", { name: r.name })}
                           onClick={() => act.mutate({ row: r, what: "revoke" })}
                         >
-                          Intrekken
+                          {t("sharing.emergencyDialog.revoke")}
                         </button>
                       </span>
                     </li>
@@ -231,15 +230,15 @@ export function EmergencyDialog({
           </section>
 
           <section className="stack">
-            <h3>Bij wie mag ik</h3>
+            <h3>{t("sharing.emergencyDialog.whereMay")}</h3>
             <OwnPhrase
               meId={me.data?.id ?? null}
               userKey={userKey}
               privateKey={privateKey}
-              hint="Wie jou als vertrouwd persoon toevoegt, ziet dezelfde vijf woorden. Vergelijk ze samen, bijvoorbeeld aan de telefoon."
+              hint={t("sharing.emergencyDialog.ownPhraseHint")}
             />
             {data.trusted.length === 0 ? (
-              <Empty>Niemand koos jou als vertrouwd persoon.</Empty>
+              <Empty>{t("sharing.emergencyDialog.nobodyChoseYou")}</Empty>
             ) : (
               <ul className="plain-list">
                 {data.trusted.map((r) => {
@@ -249,26 +248,26 @@ export function EmergencyDialog({
                       <span>
                         {r.name} {r.email && <span className="muted small">({r.email})</span>}{" "}
                         <Badge tone={label.tone === "bad" ? "good" : label.tone}>{label.text}</Badge>{" "}
-                        {r.access_type === "takeover" && <Badge tone="info">mag overnemen</Badge>}
+                        {r.access_type === "takeover" && <Badge tone="info">{t("sharing.emergencyDialog.mayTakeOver")}</Badge>}
                       </span>
                       <span className="row">
                         {r.status === "confirmed" && r.key_valid && (
                           <button className="btn" onClick={() => act.mutate({ row: r, what: "request" })}>
-                            Toegang aanvragen
+                            {t("sharing.emergencyDialog.request")}
                           </button>
                         )}
                         {r.status === "approved" && r.key_valid && (
                           <button className="btn btn-primary" onClick={() => setViewing(r)}>
-                            Kluis bekijken
+                            {t("sharing.emergencyDialog.viewVault")}
                           </button>
                         )}
                         {r.status === "approved" && r.key_valid && r.access_type === "takeover" && (
                           <button className="btn" onClick={() => setTakingOver(r)}>
-                            Kluis overnemen…
+                            {t("sharing.emergencyDialog.takeOverVault")}
                           </button>
                         )}
                         <button className="btn btn-ghost" onClick={() => act.mutate({ row: r, what: "revoke" })}>
-                          Afzien
+                          {t("sharing.emergencyDialog.withdraw")}
                         </button>
                       </span>
                     </li>
@@ -284,6 +283,7 @@ export function EmergencyDialog({
 }
 
 function GrantForm({ again, onDone }: { again: EmergencyRow | null; onDone: () => void }) {
+  const t = useT();
   const qc = useQueryClient();
   const { wrapUserKey } = useWebVault();
   const [email, setEmail] = useState("");
@@ -332,16 +332,20 @@ function GrantForm({ again, onDone }: { again: EmergencyRow | null; onDone: () =
 
   return (
     <div className="stack wv-grant">
-      <h4>{again ? `Noodtoegang van ${again.name} ${again.key_valid ? "wijzigen" : "opnieuw bevestigen"}` : "Vertrouwd persoon toevoegen"}</h4>
+      <h4>
+        {again
+          ? t(again.key_valid ? "sharing.grantForm.titleChange" : "sharing.grantForm.titleReconfirm", { name: again.name })
+          : t("sharing.grantForm.titleAdd")}
+      </h4>
       {!candidate ? (
         <form className="row wrap" onSubmit={search}>
           {!again && (
             <label>
-              E-mailadres van de kluis
+              {t("sharing.grantForm.vaultEmail")}
               <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
             </label>
           )}
-          <button className="btn">{again ? "Sleutel ophalen" : "Zoeken"}</button>
+          <button className="btn">{again ? t("sharing.grantForm.fetchKey") : t("common.searchLabel")}</button>
         </form>
       ) : (
         <form className="stack" onSubmit={submit}>
@@ -349,15 +353,14 @@ function GrantForm({ again, onDone }: { again: EmergencyRow | null; onDone: () =
             <strong>{candidate.name}</strong> ({candidate.email})
           </p>
           <p className="small">
-            Vingerafdrukzin: <Phrase value={phrase} />
+            {t("sharing.grantForm.phrase")}{" "}<Phrase value={phrase} />
             <br />
-            Vergelijk die eerst met wat {candidate.name} zelf ziet: <WhereOwnPhrase inVaultX="Noodtoegang" />. Geef enkel
-            toegang als de woorden overeenkomen; anders is de sleutel niet van die persoon.
+            {t("sharing.grantForm.compareFirst", { name: candidate.name })}{" "}<WhereOwnPhrase inVaultX={t("sharing.grantForm.where")} />{t("sharing.grantForm.onlyIfMatch")}
           </p>
           {!again && (
             <label>
-              Wachttijd
-              <select aria-label="Wachttijd" value={wait} onChange={(e) => setWait(Number(e.target.value))}>
+              {t("sharing.grantForm.wait")}
+              <select aria-label={t("sharing.grantForm.wait")} value={wait} onChange={(e) => setWait(Number(e.target.value))}>
                 {WAIT_CHOICES.map((d) => (
                   <option key={d} value={d}>
                     {days(d)}
@@ -367,27 +370,24 @@ function GrantForm({ again, onDone }: { again: EmergencyRow | null; onDone: () =
             </label>
           )}
           <fieldset className="stack">
-            <legend>Wat mag die persoon na goedkeuring</legend>
+            <legend>{t("sharing.grantForm.allowed")}</legend>
             <label className="check">
-              <input type="radio" name="ea-kind" checked={kind === "view"} onChange={() => setKind("view")} /> Je items
-              bekijken
+              <input type="radio" name="ea-kind" checked={kind === "view"} onChange={() => setKind("view")} />{" "}{t("sharing.grantForm.allowView")}
             </label>
             <label className="check">
-              <input type="radio" name="ea-kind" checked={kind === "takeover"} onChange={() => setKind("takeover")} /> Je
-              kluis overnemen: een nieuw master password zetten
+              <input type="radio" name="ea-kind" checked={kind === "takeover"} onChange={() => setKind("takeover")} />{" "}{t("sharing.grantForm.allowTakeOver")}
             </label>
             {kind === "takeover" && (
               <span className="small muted">
-                Na overnemen werkt je huidige master password niet meer, worden al je apparaten afgemeld en gaat de
-                tweestapsverificatie van je kluis uit. Je VaultX-login via Authentik blijft wat hij is.
+                {t("sharing.grantForm.takeOverNote")}
               </span>
             )}
           </fieldset>
           <label>
-            Je master password
+            {t("sharing.grantForm.yourMaster")}
             <input
               type="password"
-              aria-label="Master password voor noodtoegang"
+              aria-label={t("sharing.grantForm.masterLabel")}
               autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -395,7 +395,7 @@ function GrantForm({ again, onDone }: { again: EmergencyRow | null; onDone: () =
           </label>
           <div className="row">
             <button className="btn btn-primary" disabled={grant.isPending || !password || !phrase}>
-              {grant.isPending ? "Bezig…" : "Toegang geven"}
+              {grant.isPending ? t("common.busy") : t("sharing.grantForm.grant")}
             </button>
             <button
               type="button"
@@ -405,7 +405,7 @@ function GrantForm({ again, onDone }: { again: EmergencyRow | null; onDone: () =
                 if (again) onDone();
               }}
             >
-              Annuleren
+              {t("common.cancel")}
             </button>
           </div>
         </form>
@@ -427,12 +427,13 @@ function TakeoverForm({
   privateKey: string | null;
   onDone: () => void;
 }) {
+  const t = useT();
   const [password, setPassword] = useState("");
   const [again, setAgain] = useState("");
   const [sure, setSure] = useState(false);
   const takeover = useMutation({
     mutationFn: async () => {
-      if (!privateKey) throw new Error("Je kluis mist een sleutelpaar; log eens in met een Bitwarden-app.");
+      if (!privateKey) throw new Error(t("sharing.takeoverForm.noKeyPair"));
       const p = await api.get<{
         key_encrypted: string;
         email: string;
@@ -459,37 +460,32 @@ function TakeoverForm({
   if (takeover.data)
     return (
       <div className="info-box stack" role="status">
-        <strong>Kluis overgenomen.</strong>
+        <strong>{t("sharing.takeoverForm.done")}</strong>
         <span>
-          Log in een Bitwarden-app in met <code>{takeover.data.email}</code> en het nieuwe master password. Alle apparaten
-          van {row.name} zijn afgemeld en de tweestapsverificatie van die kluis staat uit.
+          {t("sharing.takeoverForm.doneBefore")}{" "}<code>{takeover.data.email}</code>{" "}{t("sharing.takeoverForm.doneAfter", { name: row.name })}
         </span>
       </div>
     );
   return (
     <form className="stack" onSubmit={submit}>
       <p className="small">
-        Je kiest een nieuw master password voor de kluis van <strong>{row.name}</strong>. Je browser pakt de sleutel van die
-        kluis opnieuw in; VaultX ziet het wachtwoord niet. Daarna werkt het oude master password niet meer, worden alle
-        apparaten van {row.name} afgemeld en gaat de tweestapsverificatie van die kluis uit. De eigenaar ziet dit in de
-        auditlog.
+        {t("sharing.takeoverForm.introBefore")}{" "}<strong>{row.name}</strong>{t("sharing.takeoverForm.introAfter", { name: row.name })}
       </p>
       <label>
-        Nieuw master password
+        {t("sharing.takeoverForm.newMaster")}
         <input type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
       </label>
       <label>
-        Nog eens
+        {t("sharing.takeoverForm.again")}
         <input type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} />
       </label>
-      {mismatch && <Badge tone="bad">De twee wachtwoorden verschillen</Badge>}
+      {mismatch && <Badge tone="bad">{t("sharing.takeoverForm.mismatch")}</Badge>}
       <label className="check">
-        <input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} /> Ik begrijp dat dit niet
-        ongedaan te maken is
+        <input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} />{" "}{t("sharing.takeoverForm.understand")}
       </label>
       <div>
         <button className="btn btn-danger" disabled={takeover.isPending || !password || password !== again || !sure}>
-          {takeover.isPending ? "Bezig…" : "Kluis overnemen"}
+          {takeover.isPending ? t("common.busy") : t("sharing.takeoverForm.submit")}
         </button>
       </div>
       <ErrorBox error={takeover.error} />
@@ -499,13 +495,14 @@ function TakeoverForm({
 
 /** De kluis van de eigenaar, enkel lezen, ontsleuteld in deze browser. */
 function EmergencyVault({ row, userKey, privateKey }: { row: EmergencyRow; userKey: UserKey; privateKey: string | null }) {
+  const t = useT();
   const [shown, setShown] = useState<Set<string>>(new Set());
   const vault = useQuery({
     queryKey: [...EMERGENCY_KEY, row.id, "vault"],
     staleTime: 0,
     gcTime: 0,
     queryFn: async () => {
-      if (!privateKey) throw new Error("Je kluis mist een sleutelpaar; log eens in met een Bitwarden-app.");
+      if (!privateKey) throw new Error(t("sharing.emergencyVault.noKeyPair"));
       const data = await api.get<{ key_encrypted: string; ciphers: RawCipher[] }>(`${BASE}/${row.id}/vault`);
       const key = await openOrgKey(data.key_encrypted, await openPrivateKey(privateKey, userKey));
       const items: ItemView[] = [];
@@ -516,7 +513,7 @@ function EmergencyVault({ row, userKey, privateKey }: { row: EmergencyRow; userK
   if (vault.isLoading) return <Loading />;
   if (vault.error) return <ErrorBox error={vault.error} />;
   const items = vault.data ?? [];
-  if (!items.length) return <Empty>Deze kluis is leeg.</Empty>;
+  if (!items.length) return <Empty>{t("sharing.emergencyVault.empty")}</Empty>;
   const toggle = (id: string) =>
     setShown((s) => {
       const n = new Set(s);
@@ -529,10 +526,10 @@ function EmergencyVault({ row, userKey, privateKey }: { row: EmergencyRow; userK
     <table>
       <thead>
         <tr>
-          <th>Naam</th>
-          <th>Gebruikersnaam</th>
-          <th>Wachtwoord</th>
-          <th>Website of notitie</th>
+          <th>{t("sharing.emergencyVault.name")}</th>
+          <th>{t("sharing.emergencyVault.username")}</th>
+          <th>{t("sharing.emergencyVault.password")}</th>
+          <th>{t("sharing.emergencyVault.websiteOrNote")}</th>
         </tr>
       </thead>
       <tbody>
@@ -544,7 +541,7 @@ function EmergencyVault({ row, userKey, privateKey }: { row: EmergencyRow; userK
               {i.login.password && (
                 <>
                   {shown.has(i.id) ? i.login.password : "••••••••"}{" "}
-                  <button className="btn-link" onClick={() => toggle(i.id)} aria-label={`Wachtwoord van ${i.name} tonen`}>
+                  <button className="btn-link" onClick={() => toggle(i.id)} aria-label={t("sharing.emergencyVault.showPassword", { name: i.name })}>
                     {shown.has(i.id) ? "verbergen" : "tonen"}
                   </button>
                 </>

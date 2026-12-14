@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { isOpen, sendStatus } from "./sendsDialog";
+import { loadAll, setLocale } from "../i18n";
 
 const now = new Date("2026-12-08T12:00:00Z");
 const base = {
@@ -9,6 +10,13 @@ const base = {
   expirationDate: null as string | null,
   deletionDate: "2026-12-09T12:00:00Z",
 };
+
+// Deze tests controleren de Nederlandse teksten; vitest draait standaard in het Engels.
+beforeAll(async () => {
+  await loadAll();
+  setLocale("nl");
+});
+afterAll(() => setLocale("en"));
 
 describe("overzicht van links", () => {
   it("open of niet meer open, zoals de server beslist", () => {
@@ -30,5 +38,17 @@ describe("overzicht van links", () => {
     expect(sendStatus({ ...base, maxAccessCount: 2, accessCount: 2 }, now)).toBe("opgebruikt");
     expect(sendStatus({ ...base, expirationDate: "2026-12-08T11:00:00Z" }, now)).toBe("verlopen");
     expect(sendStatus({ ...base, disabled: true }, now)).toBe("uitgezet");
+  });
+
+  it("status in de taal van de gebruiker", () => {
+    setLocale("en");
+    try {
+      expect(sendStatus({ ...base, accessCount: 1 }, now)).toBe("opened once");
+      expect(sendStatus({ ...base, accessCount: 2 }, now)).toBe("opened 2 times");
+      expect(sendStatus({ ...base, maxAccessCount: 3, accessCount: 1 }, now)).toBe("opened 1 of 3 times");
+      expect(sendStatus({ ...base, disabled: true }, now)).toBe("disabled");
+    } finally {
+      setLocale("nl");
+    }
   });
 });

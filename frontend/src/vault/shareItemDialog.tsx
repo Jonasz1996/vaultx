@@ -6,8 +6,10 @@ import type { UserKey } from "./crypto";
 import type { ItemView } from "./items";
 import { SHARE_MAX_CHARS, shareParts, sharePreview, shareText } from "./shareItem";
 import { LinkBox, useCreateSend, ValidSelect } from "./sendsDialog";
+import { useT } from "../i18n";
 
 export function ShareItemDialog({ item, userKey, onClose }: { item: ItemView; userKey: UserKey; onClose: () => void }) {
+  const t = useT();
   const parts = useMemo(() => shareParts(item), [item]);
   const [picked, setPicked] = useState<Set<string>>(() => new Set(parts.filter((p) => p.preselect).map((p) => p.id)));
   const [name, setName] = useState(item.name);
@@ -39,41 +41,40 @@ export function ShareItemDialog({ item, userKey, onClose }: { item: ItemView; us
   };
 
   return (
-    <Modal title="Delen via link" open onClose={onClose}>
+    <Modal title={t("sharing.shareItemDialog.title")} open onClose={onClose}>
       {made ? (
         <div className="stack">
           <LinkBox
             link={made.link}
             note={
               made.once
-                ? `Link gemaakt. Hij werkt één keer, uiterlijk tot ${formatDate(made.until)}; daarna is de inhoud weg.`
-                : `Link gemaakt. Hij werkt tot ${formatDate(made.until)}.`
+                ? t("sharing.shareItemDialog.madeOnce", { date: formatDate(made.until) })
+                : t("sharing.shareItemDialog.made", { date: formatDate(made.until) })
             }
           />
           <p className="small muted">
-            Geef een wachtwoord via een ander kanaal door dan de link. Je ziet de link bij <em>Sends…</em> onder{" "}
-            <em>Open links</em>, en kan hem daar intrekken.
+            {t("sharing.shareItemDialog.passwordBefore")}{" "}<em>Sends…</em>{" "}{t("sharing.shareItemDialog.under")}{" "}
+            <em>{t("sharing.shareItemDialog.openLinks")}</em>{t("sharing.shareItemDialog.passwordAfter")}
           </p>
           <div className="row">
             <button className="btn" onClick={() => setMade(null)}>
-              Nog een link maken
+              {t("sharing.shareItemDialog.another")}
             </button>
             <button className="btn btn-primary" onClick={onClose}>
-              Klaar
+              {t("sharing.shareItemDialog.done")}
             </button>
           </div>
         </div>
       ) : (
         <form className="stack send-form" onSubmit={submit}>
           <p className="small muted">
-            Voor iemand zonder VaultX: die ziet de gekozen velden in de browser, elk met een kopieerknop. De sleutel zit
-            enkel in de link; de server kan de inhoud niet lezen.
+            {t("sharing.shareItemDialog.intro")}
           </p>
           {parts.length === 0 ? (
-            <p className="muted">Dit item heeft geen velden om te delen.</p>
+            <p className="muted">{t("sharing.shareItemDialog.noFields")}</p>
           ) : (
             <fieldset className="send-share-parts">
-              <legend>Wat deel je?</legend>
+              <legend>{t("sharing.shareItemDialog.what")}</legend>
               {parts.map((p) => (
                 <label key={p.id} className="row">
                   <input type="checkbox" checked={picked.has(p.id)} onChange={(e) => toggle(p.id, e.target.checked)} />{" "}
@@ -83,17 +84,16 @@ export function ShareItemDialog({ item, userKey, onClose }: { item: ItemView; us
             </fieldset>
           )}
           <label>
-            Naam die de ontvanger ziet
+            {t("sharing.shareItemDialog.nameForRecipient")}
             <input value={name} onChange={(e) => setName(e.target.value)} maxLength={200} required />
           </label>
           <label className="row">
-            <input type="checkbox" checked={once} onChange={(e) => setOnce(e.target.checked)} /> Eenmalig: de link werkt
-            één keer, daarna wist VaultX de inhoud
+            <input type="checkbox" checked={once} onChange={(e) => setOnce(e.target.checked)} />{" "}{t("sharing.shareItemDialog.once")}
           </label>
           <div className="row wrap">
             <ValidSelect days={days} onChange={setDays} />
             <label>
-              Wachtwoord (optioneel)
+              {t("sharing.shareItemDialog.passwordOptional")}
               <input
                 type="password"
                 autoComplete="new-password"
@@ -103,17 +103,16 @@ export function ShareItemDialog({ item, userKey, onClose }: { item: ItemView; us
             </label>
           </div>
           <label className="row">
-            <input type="checkbox" checked={hidden} onChange={(e) => setHidden(e.target.checked)} /> Inhoud pas tonen na
-            een klik
+            <input type="checkbox" checked={hidden} onChange={(e) => setHidden(e.target.checked)} />{" "}{t("sharing.shareItemDialog.hideContent")}
           </label>
           {tooLong && (
             <p className="error-box" role="alert">
-              Te veel om in één link te delen ({text.length} tekens, hoogstens {SHARE_MAX_CHARS}). Kies minder velden.
+              {t("sharing.shareItemDialog.tooMuch", { length: text.length, SHARE_MAX_CHARS })}
             </p>
           )}
           <div>
             <button className="btn btn-primary" disabled={create.isPending || !text || tooLong || !name.trim()}>
-              {create.isPending ? "Bezig…" : "Link maken"}
+              {create.isPending ? t("common.busy") : t("sharing.shareItemDialog.create")}
             </button>
           </div>
           <ErrorBox error={create.error} />

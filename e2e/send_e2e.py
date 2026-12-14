@@ -201,6 +201,21 @@ def main() -> None:
             # Enkel de verwachte 400/404's van de mislukte pogingen; geen JavaScript- of CSP-fouten.
             unexpected = [e for e in errors if "status of 400" not in e and "status of 404" not in e]
             assert not unexpected, unexpected
+
+            step("Bezoeker met een Engelse browser: de pagina volgt de taal van de browser")
+            en_ctx = browser.new_context(viewport={"width": 420, "height": 800}, locale="en-US")
+            en_page = en_ctx.new_page()
+            en_page.goto(f"{ui}/#/send/{locked[0]}/{locked[1]}")
+            en_field = en_page.get_by_label("Password of the Send")
+            expect(en_field).to_be_visible(timeout=15_000)
+            en_field.fill("fout")
+            en_page.get_by_role("button", name="Open", exact=True).click()
+            expect(en_page.get_by_role("alert")).to_contain_text("Wrong password", timeout=15_000)
+            expect(en_page.locator("body")).not_to_contain_text("Wachtwoord")
+            en_page.goto(f"{ui}/#/send/{plain[0]}")
+            expect(en_page.get_by_text("This link is incomplete")).to_be_visible(timeout=15_000)
+            en_ctx.close()
+
             step("Jonas maakt zelf een Send in de webkluis en kopieert de link")
             owner_page.goto(f"{ui}/vault")
             expect(owner_page.get_by_role("heading", name="Kluis ontgrendelen")).to_be_visible(timeout=30_000)

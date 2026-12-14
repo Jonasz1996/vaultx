@@ -10,18 +10,18 @@ import type { UserKey } from "./crypto";
 import { localPath } from "./items";
 import { decryptSend, encryptNewSend, encryptSendFile, type NewSend, type RawSend, type SendView } from "./send";
 import { useWebVault } from "./webSession";
+import { t, useT } from "../i18n";
 
 export const SENDS_KEY = ["webvault", "sends"];
 
 /** Hoe lang een link werkt; daarna verwijdert de server de Send (een uur = 1/24 dag). */
-export const VALID_CHOICES = [
-  { days: 1 / 24, label: "1 uur" },
-  { days: 1, label: "1 dag" },
-  { days: 2, label: "2 dagen" },
-  { days: 7, label: "7 dagen" },
-  { days: 14, label: "14 dagen" },
-  { days: 30, label: "30 dagen" },
-];
+export const VALID_CHOICES = [1 / 24, 1, 2, 7, 14, 30].map((days) => ({
+  days,
+  /** "1 uur", "7 dagen": vertaald bij het lezen. */
+  get label(): string {
+    return days < 1 ? t("sharing.hours", { count: Math.round(days * 24) }) : t("sharing.days", { count: days });
+  },
+}));
 
 /** Wat VaultX extra weet per Send (GET /api/vaultx/sends): niet in de Bitwarden-API. */
 export interface SendExtra {
@@ -44,12 +44,12 @@ export function isOpen(s: StatusInput, now = new Date()): boolean {
 }
 
 export function sendStatus(s: StatusInput, now = new Date()): string {
-  if (s.disabled) return "uitgezet";
-  if (s.expirationDate && new Date(s.expirationDate) <= now) return "verlopen";
-  if (s.contentGone) return "geopend, inhoud gewist";
-  if (s.maxAccessCount !== null && s.accessCount >= s.maxAccessCount) return "opgebruikt";
-  if (s.once) return "nog niet geopend";
-  return s.maxAccessCount !== null ? `${s.accessCount} van ${s.maxAccessCount} keer geopend` : `${s.accessCount} keer geopend`;
+  if (s.disabled) return t("sharing.sendStatus.disabled");
+  if (s.expirationDate && new Date(s.expirationDate) <= now) return t("sharing.sendStatus.expired");
+  if (s.contentGone) return t("sharing.sendStatus.openedErased");
+  if (s.maxAccessCount !== null && s.accessCount >= s.maxAccessCount) return t("sharing.sendStatus.usedUp");
+  if (s.once) return t("sharing.sendStatus.notOpened");
+  return s.maxAccessCount !== null ? t("sharing.sendStatus.openedOf", { accessCount: s.accessCount, maxAccessCount: s.maxAccessCount }) : t("sharing.sendStatus.openedTimes", { count: s.accessCount });
 }
 
 type Row = (SendView & { extra: SendExtra | null }) | { id: string; broken: true; raw: RawSend };
@@ -78,7 +78,7 @@ export function useCreateSend(userKey: UserKey) {
         // Half aangemaakt: weer weg, zoals de Bitwarden-apps doen.
         await request("DELETE", `/api/sends/${res.sendResponse.id}`).catch(() => {});
         const err = await up.json().catch(() => ({}));
-        throw new Error((err as { message?: string }).message ?? "Uploaden mislukt");
+        throw new Error((err as { message?: string }).message ?? t("sharing.useCreateSend.uploadFailed"));
       }
       return (await decryptSend(res.sendResponse, userKey, window.location.origin)).link;
     },
@@ -87,6 +87,7 @@ export function useCreateSend(userKey: UserKey) {
 }
 
 export function LinkBox({ link, note }: { link: string; note: string }) {
+  const t = useT();
   const [copied, setCopied] = useState(false);
   const copy = async () => {
     await navigator.clipboard.writeText(link);
@@ -97,9 +98,9 @@ export function LinkBox({ link, note }: { link: string; note: string }) {
     <div className="info-box stack" role="status">
       <span>{note}</span>
       <div className="row wrap">
-        <input className="mono grow" readOnly aria-label="Link om te delen" value={link} onFocus={(e) => e.target.select()} />
+        <input className="mono grow" readOnly aria-label={t("sharing.linkBox.linkLabel")} value={link} onFocus={(e) => e.target.select()} />
         <button type="button" className="btn btn-primary" onClick={() => void copy()}>
-          {copied ? "Gekopieerd" : "Link kopiëren"}
+          {copied ? t("common.copied") : t("sharing.linkBox.copyLink")}
         </button>
       </div>
     </div>
@@ -107,6 +108,7 @@ export function LinkBox({ link, note }: { link: string; note: string }) {
 }
 
 export function SendsDialog({ userKey, onClose }: { userKey: UserKey; onClose: () => void }) {
+  const t = useT();
   const { request } = useWebVault();
   const qc = useQueryClient();
   const [created, setCreated] = useState<string | null>(null);
@@ -152,17 +154,15 @@ export function SendsDialog({ userKey, onClose }: { userKey: UserKey; onClose: (
   return (
     <Modal title="Sends" open onClose={onClose} wide>
       <p className="small muted">
-        Deel een wachtwoord, tekst of bestand met iemand zonder VaultX: die opent de link in de browser. De sleutel zit
-        enkel in de link, de server ziet de inhoud nooit. Sends verdwijnen vanzelf na de gekozen tijd. Een kluisitem deel
-        je met <em>Delen via link…</em> bij het item.
+        {t("sharing.sendsDialog.introBefore")}{" "}<em>{t("sharing.sendsDialog.shareViaLink")}</em>{" "}{t("sharing.sendsDialog.introAfter")}
       </p>
       <NewSendForm userKey={userKey} onCreated={setCreated} />
-      {created && <LinkBox link={created} note="Send gemaakt. Kopieer de link nu en geef hem door." />}
+      {created && <LinkBox link={created} note={t("sharing.sendsDialog.created")} />}
 
       {sends.isLoading && <Loading />}
       <ErrorBox error={sends.error ?? remove.error} />
-      <h3>Open links ({open.length})</h3>
-      {sends.isSuccess && open.length === 0 && <Empty>Geen links die nog werken.</Empty>}
+      <h3>{t("sharing.sendsDialog.openLinks", { length: open.length })}</h3>
+      {sends.isSuccess && open.length === 0 && <Empty>{t("sharing.sendsDialog.noOpen")}</Empty>}
       {open.length > 0 && (
         <ul className="send-links">
           {open.map((s) => (
@@ -175,31 +175,31 @@ export function SendsDialog({ userKey, onClose }: { userKey: UserKey; onClose: (
                     📎 {s.file.name} ({s.file.sizeName})
                   </span>
                 )}{" "}
-                {s.extra?.once && <Badge tone="info">eenmalig</Badge>} <Badge>{sendStatus(status(s))}</Badge>
-                {s.hasPassword && <Badge tone="info">wachtwoord</Badge>}
+                {s.extra?.once && <Badge tone="info">{t("sharing.sendsDialog.once")}</Badge>} <Badge>{sendStatus(status(s))}</Badge>
+                {s.hasPassword && <Badge tone="info">{t("sharing.sendsDialog.password")}</Badge>}
                 <br />
                 <span className="muted small">
-                  {s.extra?.createdAt && <>gemaakt {formatDate(s.extra.createdAt)} · </>}
-                  werkt tot {formatDate(s.expirationDate ?? s.deletionDate)}
-                  {s.extra?.lastAccessAt && <> · laatst geopend {formatDate(s.extra.lastAccessAt)}</>}
+                  {s.extra?.createdAt && <>{t("sharing.sendsDialog.createdOn", { date: formatDate(s.extra.createdAt) })}{" "}</>}
+                  {t("sharing.sendsDialog.worksUntil", { date: formatDate(s.expirationDate ?? s.deletionDate) })}
+                  {s.extra?.lastAccessAt && <>{" "}{t("sharing.sendsDialog.lastOpenedAfter", { date: formatDate(s.extra.lastAccessAt) })}</>}
                 </span>
               </span>
               <span className="row">
                 <button
                   className="btn"
                   onClick={() => void copy(s.link)}
-                  aria-label={`${copied === s.link ? "Gekopieerd" : "Link kopiëren"}: ${s.name}`}
+                  aria-label={`${copied === s.link ? t("common.copied") : t("sharing.sendsDialog.copyLink")}: ${s.name}`}
                 >
-                  {copied === s.link ? "Gekopieerd" : "Link kopiëren"}
+                  {copied === s.link ? t("common.copied") : t("sharing.sendsDialog.copyLink")}
                 </button>
                 <button
                   className="btn btn-ghost btn-danger-text"
                   disabled={remove.isPending}
                   onClick={() => remove.mutate([s.id])}
-                  aria-label={`${s.name} intrekken`}
-                  title="De link werkt meteen niet meer en de inhoud is weg"
+                  aria-label={t("sharing.sendsDialog.revokeName", { name: s.name })}
+                  title={t("sharing.sendsDialog.revokeHint")}
                 >
-                  Intrekken
+                  {t("sharing.sendsDialog.revoke")}
                 </button>
               </span>
             </li>
@@ -207,24 +207,24 @@ export function SendsDialog({ userKey, onClose }: { userKey: UserKey; onClose: (
         </ul>
       )}
       <div className="row wrap">
-        <h3>Niet meer open ({closed.length})</h3>
+        <h3>{t("sharing.sendsDialog.closedLinks", { length: closed.length })}</h3>
         {closed.length > 0 && (
           <button className="btn btn-ghost" disabled={remove.isPending} onClick={() => remove.mutate(closed.map((s) => s.id))}>
-            Alles opruimen
+            {t("sharing.sendsDialog.clearAll")}
           </button>
         )}
       </div>
       {sends.isSuccess && closed.length === 0 && (
-        <Empty>Geopende, verlopen en uitgezette links verschijnen hier tot ze vanzelf verdwijnen.</Empty>
+        <Empty>{t("sharing.sendsDialog.closedHint")}</Empty>
       )}
       {closed.length > 0 && (
         <ul className="send-links">
           {closed.map((s) =>
             "broken" in s ? (
               <li key={s.id}>
-                <span className="muted">(Send niet te ontsleutelen)</span>
+                <span className="muted">{t("sharing.sendsDialog.unreadable")}</span>
                 <button className="btn btn-ghost" onClick={() => remove.mutate([s.id])}>
-                  Verwijderen
+                  {t("sharing.sendsDialog.delete")}
                 </button>
               </li>
             ) : (
@@ -232,20 +232,20 @@ export function SendsDialog({ userKey, onClose }: { userKey: UserKey; onClose: (
                 <span>
                   <strong>{s.name}</strong>
                   {s.file && <span className="muted small"> 📎 {s.file.name}</span>}{" "}
-                  {s.extra?.once && <Badge tone="info">eenmalig</Badge>} <Badge tone="neutral">{sendStatus(status(s))}</Badge>
+                  {s.extra?.once && <Badge tone="info">{t("sharing.sendsDialog.once")}</Badge>} <Badge tone="neutral">{sendStatus(status(s))}</Badge>
                   <br />
                   <span className="muted small">
-                    {s.extra?.lastAccessAt && <>laatst geopend {formatDate(s.extra.lastAccessAt)} · </>}
-                    weg op {formatDate(s.deletionDate)}
+                    {s.extra?.lastAccessAt && <>{t("sharing.sendsDialog.lastOpenedBefore", { date: formatDate(s.extra.lastAccessAt) })}{" "}</>}
+                    {t("sharing.sendsDialog.goneOn", { date: formatDate(s.deletionDate) })}
                   </span>
                 </span>
                 <button
                   className="btn btn-ghost"
                   disabled={remove.isPending}
                   onClick={() => remove.mutate([s.id])}
-                  aria-label={`${s.name} verwijderen`}
+                  aria-label={t("sharing.sendsDialog.deleteName", { name: s.name })}
                 >
-                  Verwijderen
+                  {t("sharing.sendsDialog.delete")}
                 </button>
               </li>
             ),
@@ -257,6 +257,7 @@ export function SendsDialog({ userKey, onClose }: { userKey: UserKey; onClose: (
 }
 
 function NewSendForm({ userKey, onCreated }: { userKey: UserKey; onCreated: (link: string) => void }) {
+  const t = useT();
   const [kind, setKind] = useState<"text" | "file">("text");
   const [file, setFile] = useState<File | null>(null);
   const [name, setName] = useState("");
@@ -299,57 +300,55 @@ function NewSendForm({ userKey, onCreated }: { userKey: UserKey; onCreated: (lin
   };
   return (
     <form className="stack send-form" onSubmit={(e) => void submit(e)}>
-      <h3>Nieuwe Send</h3>
+      <h3>{t("sharing.newSendForm.newSend")}</h3>
       <label>
-        Naam
+        {t("sharing.newSendForm.name")}
         <input value={name} onChange={(e) => setName(e.target.value)} maxLength={200} required />
       </label>
-      <div className="row" role="radiogroup" aria-label="Soort Send">
+      <div className="row" role="radiogroup" aria-label={t("sharing.newSendForm.kind")}>
         <label className="check">
-          <input type="radio" name="send-kind" checked={kind === "text"} onChange={() => setKind("text")} /> Tekst delen
+          <input type="radio" name="send-kind" checked={kind === "text"} onChange={() => setKind("text")} />{" "}{t("sharing.newSendForm.shareText")}
         </label>
         <label className="check">
-          <input type="radio" name="send-kind" checked={kind === "file"} onChange={() => setKind("file")} /> Bestand delen
+          <input type="radio" name="send-kind" checked={kind === "file"} onChange={() => setKind("file")} />{" "}{t("sharing.newSendForm.shareFile")}
         </label>
       </div>
       {kind === "text" ? (
         <label>
-          Tekst
+          {t("sharing.newSendForm.text")}
           <textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} required />
         </label>
       ) : (
         <label>
-          Bestand
-          <input type="file" aria-label="Bestand om te delen" onChange={(e) => setFile(e.target.files?.[0] ?? null)} required />
-          <span className="muted small">Wordt in je browser versleuteld; telt mee in je opslag voor bijlagen.</span>
+          {t("sharing.newSendForm.file")}
+          <input type="file" aria-label={t("sharing.newSendForm.fileLabel")} onChange={(e) => setFile(e.target.files?.[0] ?? null)} required />
+          <span className="muted small">{t("sharing.newSendForm.fileNote")}</span>
         </label>
       )}
       <label className="row">
-        <input type="checkbox" checked={once} onChange={(e) => setOnce(e.target.checked)} /> Eenmalig: de link werkt één
-        keer, daarna wist VaultX de inhoud
+        <input type="checkbox" checked={once} onChange={(e) => setOnce(e.target.checked)} />{" "}{t("sharing.newSendForm.once")}
       </label>
       <div className="row wrap">
         <ValidSelect days={days} onChange={setDays} />
         {!once && (
           <label>
-            Hoogstens zo vaak openen
+            {t("sharing.newSendForm.maxOpen")}
             <input type="number" min={1} value={max} onChange={(e) => setMax(e.target.value)} placeholder="onbeperkt" />
           </label>
         )}
         <label>
-          Wachtwoord (optioneel)
+          {t("sharing.newSendForm.passwordOptional")}
           <input type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
         </label>
       </div>
       {kind === "text" && (
         <label className="row">
-          <input type="checkbox" checked={hidden} onChange={(e) => setHidden(e.target.checked)} /> Tekst pas tonen na een
-          klik
+          <input type="checkbox" checked={hidden} onChange={(e) => setHidden(e.target.checked)} />{" "}{t("sharing.newSendForm.hideText")}
         </label>
       )}
       <div>
         <button className="btn btn-primary" disabled={create.isPending || !name || (kind === "file" ? !file : !text)}>
-          {create.isPending ? "Bezig…" : "Send maken"}
+          {create.isPending ? t("common.busy") : t("sharing.newSendForm.create")}
         </button>
       </div>
       <ErrorBox error={create.error} />
@@ -358,12 +357,13 @@ function NewSendForm({ userKey, onCreated }: { userKey: UserKey; onCreated: (lin
 }
 
 export function ValidSelect({ days, onChange }: { days: number; onChange: (days: number) => void }) {
+  const t = useT();
   return (
     <label>
-      Geldig
-      <select aria-label="Geldig" value={String(days)} onChange={(e) => onChange(Number(e.target.value))}>
+      {t("sharing.validSelect.valid")}
+      <select aria-label={t("sharing.validSelect.valid")} value={String(days)} onChange={(e) => onChange(Number(e.target.value))}>
         {VALID_CHOICES.map((c) => (
-          <option key={c.label} value={String(c.days)}>
+          <option key={c.days} value={String(c.days)}>
             {c.label}
           </option>
         ))}

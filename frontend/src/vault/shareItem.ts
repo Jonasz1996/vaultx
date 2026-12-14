@@ -3,6 +3,7 @@
  * voor een Send. Eerst "Label: waarde"-regels (de publieke pagina geeft elk een kopieerknop, zie
  * parseSharedText), daarna wat over meerdere regels gaat (notities, sleutels) als eigen blok.
  */
+import { t } from "../i18n";
 import { IDENTITY_KEYS, IDENTITY_LABELS, type ItemView } from "./items";
 
 export interface SharePart {
@@ -23,7 +24,7 @@ const ID_NUMBERS = new Set(["ssn", "passportNumber", "licenseNumber"]);
 
 /** Een label zonder ":" (dat scheidt label en waarde op de publieke pagina). */
 function cleanLabel(label: string): string {
-  return label.replace(/:/g, " ").replace(/\s+/g, " ").trim().slice(0, 60) || "Veld";
+  return label.replace(/:/g, " ").replace(/\s+/g, " ").trim().slice(0, 60) || t("sharing.shareParts.field");
 }
 
 /** Alle velden van het item die je kan delen, in de volgorde van de webkluis. */
@@ -33,36 +34,36 @@ export function shareParts(item: ItemView): SharePart[] {
     if (value.trim()) out.push({ id, label: cleanLabel(label), value, secret, preselect });
   };
   if (item.type === 1) {
-    add("username", "Gebruikersnaam", item.login.username);
-    if (item.viewPassword) add("password", "Wachtwoord", item.login.password, true);
-    item.login.uris.forEach((u, n) => add(`uri-${n}`, n === 0 ? "Website" : `Website ${n + 1}`, u.uri));
+    add("username", t("sharing.shareParts.username"), item.login.username);
+    if (item.viewPassword) add("password", t("sharing.shareParts.password"), item.login.password, true);
+    item.login.uris.forEach((u, n) => add(`uri-${n}`, n === 0 ? t("sharing.shareParts.website") : t("sharing.shareParts.websiteN", { n: n + 1 }), u.uri));
     // Het TOTP-geheim geeft blijvend de tweede stap: enkel als je het bewust aanvinkt.
-    if (item.viewPassword) add("totp", "TOTP-geheim", item.login.totp, true, false);
+    if (item.viewPassword) add("totp", t("sharing.shareParts.totp"), item.login.totp, true, false);
   }
   if (item.type === 3) {
-    add("cardholder", "Kaarthouder", item.card.cardholderName);
-    add("brand", "Merk", item.card.brand);
-    add("number", "Kaartnummer", item.card.number, true);
+    add("cardholder", t("sharing.shareParts.cardholder"), item.card.cardholderName);
+    add("brand", t("sharing.shareParts.brand"), item.card.brand);
+    add("number", t("sharing.shareParts.number"), item.card.number, true);
     const month = item.card.expMonth ? item.card.expMonth.padStart(2, "0") : "";
-    add("exp", "Vervaldatum", [month, item.card.expYear].filter(Boolean).join(" / "));
-    add("code", "Beveiligingscode", item.card.code, true);
+    add("exp", t("sharing.shareParts.expiry"), [month, item.card.expYear].filter(Boolean).join(" / "));
+    add("code", t("sharing.shareParts.code"), item.card.code, true);
   }
   if (item.type === 4) {
     for (const key of IDENTITY_KEYS) add(key, IDENTITY_LABELS[key], item.identity[key], false, !ID_NUMBERS.has(key));
   }
   if (item.type === 5) {
-    add("fingerprint", "Vingerafdruk", item.sshKey.keyFingerprint);
-    add("publicKey", "Publieke sleutel", item.sshKey.publicKey);
-    add("privateKey", "Private sleutel", item.sshKey.privateKey, true, false);
+    add("fingerprint", t("sharing.shareParts.fingerprint"), item.sshKey.keyFingerprint);
+    add("publicKey", t("sharing.shareParts.publicKey"), item.sshKey.publicKey);
+    add("privateKey", t("sharing.shareParts.privateKey"), item.sshKey.privateKey, true, false);
   }
   item.fields.forEach((f, n) => {
     // Gekoppelde velden hebben geen eigen waarde; vx:-velden zijn instellingen van VaultX zelf.
     if (f.type === 3 || f.name.toLowerCase().startsWith("vx:")) return;
     if (f.type === 1 && !item.viewPassword) return;
-    const value = f.type === 2 ? (f.value === "true" ? "ja" : "nee") : f.value;
-    add(`field-${n}`, f.name || `Veld ${n + 1}`, value, f.type === 1, false);
+    const value = f.type === 2 ? (f.value === "true" ? t("sharing.shareParts.yes") : t("sharing.shareParts.no")) : f.value;
+    add(`field-${n}`, f.name || t("sharing.shareParts.fieldN", { n: n + 1 }), value, f.type === 1, false);
   });
-  add("notes", "Notities", item.notes, false, item.type === 2);
+  add("notes", t("sharing.shareParts.notes"), item.notes, false, item.type === 2);
   return out;
 }
 

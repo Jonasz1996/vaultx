@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { statusLabel, type EmergencyRow } from "./emergency";
+import { loadAll, setLocale } from "../i18n";
 
 const row: EmergencyRow = {
   id: "1",
@@ -18,6 +19,13 @@ const row: EmergencyRow = {
   created_at: "2026-12-01T00:00:00Z",
 };
 
+// Deze tests controleren de Nederlandse teksten; vitest draait standaard in het Engels.
+beforeAll(async () => {
+  await loadAll();
+  setLocale("nl");
+});
+afterAll(() => setLocale("en"));
+
 describe("noodtoegang: status", () => {
   it("toont wachttijd, aanvraag en toegang", () => {
     expect(statusLabel(row, "granted").text).toBe("klaar, wachttijd 7 dagen");
@@ -29,6 +37,17 @@ describe("noodtoegang: status", () => {
   it("vraagt opnieuw bevestigen na een nieuw sleutelpaar", () => {
     expect(statusLabel({ ...row, key_valid: false }, "granted").text).toBe("opnieuw bevestigen");
     expect(statusLabel({ ...row, key_valid: false }, "trusted").text).toBe("wacht op nieuwe bevestiging");
+  });
+
+  it("volgt de taal van de gebruiker", () => {
+    setLocale("en");
+    try {
+      expect(statusLabel(row, "granted").text).toBe("ready, waiting period 7 days");
+      expect(statusLabel({ ...row, wait_days: 1 }, "granted").text).toBe("ready, waiting period 1 day");
+      expect(statusLabel({ ...row, key_valid: false }, "granted").text).toBe("confirm again");
+    } finally {
+      setLocale("nl");
+    }
   });
 });
 

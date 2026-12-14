@@ -1,0 +1,331 @@
+{
+  "days": {
+    "one": "1 dag",
+    "other": "{count} dagen"
+  },
+  "statusLabel": {
+    "reconfirm": "opnieuw bevestigen",
+    "awaitingConfirm": "wacht op nieuwe bevestiging",
+    "hasAccess": "heeft toegang",
+    "requested": "aangevraagd, vrij op {date}",
+    "ready": "klaar, wachttijd {days}"
+  },
+  "emergencyBanner": {
+    "bannerHasAccess": "heeft noodtoegang tot je kluis.",
+    "bannerRequested": "vraagt noodtoegang tot je kluis. Zonder weigering kan die erbij vanaf {date}.",
+    "closeAccess": "Toegang dichtzetten",
+    "refuse": "Weigeren",
+    "approveNow": "Nu goedkeuren",
+    "details": "details"
+  },
+  "emergencyDialog": {
+    "vaultOf": "Kluis van {name}",
+    "back": "← terug naar noodtoegang",
+    "takeOverOf": "Kluis van {name} overnemen",
+    "title": "Noodtoegang",
+    "introBefore": "Geef een vertrouwd persoon toegang tot je kluis voor als jou iets overkomt. Die persoon vraagt toegang aan; jij kan weigeren tot de wachttijd om is. Daarna kan die je items",
+    "introView": "bekijken",
+    "introMiddle": ", of als je dat toestaat je kluis",
+    "introTakeOver": "overnemen",
+    "introAfter": "met een nieuw master password. Alles blijft versleuteld: je sleutel wordt in je browser versleuteld voor die persoon alleen.",
+    "whoMay": "Wie mag bij mijn kluis",
+    "nobodyYet": "Nog niemand.",
+    "mayTakeOver": "mag overnemen",
+    "takenOver": "overgenomen op {date}",
+    "lastViewed": "laatst bekeken {date}",
+    "approveNow": "Nu goedkeuren",
+    "close": "Dichtzetten",
+    "refuse": "Weigeren",
+    "changeOf": "Noodtoegang van {name} wijzigen",
+    "change": "Wijzigen",
+    "reconfirmButton": "Opnieuw bevestigen",
+    "revokeOf": "Noodtoegang van {name} intrekken",
+    "revoke": "Intrekken",
+    "whereMay": "Bij wie mag ik",
+    "ownPhraseHint": "Wie jou als vertrouwd persoon toevoegt, ziet dezelfde vijf woorden. Vergelijk ze samen, bijvoorbeeld aan de telefoon.",
+    "nobodyChoseYou": "Niemand koos jou als vertrouwd persoon.",
+    "request": "Toegang aanvragen",
+    "viewVault": "Kluis bekijken",
+    "takeOverVault": "Kluis overnemen…",
+    "withdraw": "Afzien"
+  },
+  "grantForm": {
+    "titleAdd": "Vertrouwd persoon toevoegen",
+    "vaultEmail": "E-mailadres van de kluis",
+    "fetchKey": "Sleutel ophalen",
+    "phrase": "Vingerafdrukzin:",
+    "compareFirst": "Vergelijk die eerst met wat {name} zelf ziet:",
+    "where": "Noodtoegang",
+    "onlyIfMatch": ". Geef enkel toegang als de woorden overeenkomen; anders is de sleutel niet van die persoon.",
+    "wait": "Wachttijd",
+    "allowed": "Wat mag die persoon na goedkeuring",
+    "allowView": "Je items bekijken",
+    "allowTakeOver": "Je kluis overnemen: een nieuw master password zetten",
+    "takeOverNote": "Na overnemen werkt je huidige master password niet meer, worden al je apparaten afgemeld en gaat de tweestapsverificatie van je kluis uit. Je VaultX-login via Authentik blijft wat hij is.",
+    "yourMaster": "Je master password",
+    "masterLabel": "Master password voor noodtoegang",
+    "grant": "Toegang geven",
+    "titleChange": "Noodtoegang van {name} wijzigen",
+    "titleReconfirm": "Noodtoegang van {name} opnieuw bevestigen"
+  },
+  "takeoverForm": {
+    "noKeyPair": "Je kluis mist een sleutelpaar; log eens in met een Bitwarden-app.",
+    "done": "Kluis overgenomen.",
+    "doneBefore": "Log in een Bitwarden-app in met",
+    "doneAfter": "en het nieuwe master password. Alle apparaten van {name} zijn afgemeld en de tweestapsverificatie van die kluis staat uit.",
+    "introBefore": "Je kiest een nieuw master password voor de kluis van",
+    "introAfter": ". Je browser pakt de sleutel van die kluis opnieuw in; VaultX ziet het wachtwoord niet. Daarna werkt het oude master password niet meer, worden alle apparaten van {name} afgemeld en gaat de tweestapsverificatie van die kluis uit. De eigenaar ziet dit in de auditlog.",
+    "newMaster": "Nieuw master password",
+    "again": "Nog eens",
+    "mismatch": "De twee wachtwoorden verschillen",
+    "understand": "Ik begrijp dat dit niet ongedaan te maken is",
+    "submit": "Kluis overnemen"
+  },
+  "emergencyVault": {
+    "noKeyPair": "Je kluis mist een sleutelpaar; log eens in met een Bitwarden-app.",
+    "empty": "Deze kluis is leeg.",
+    "name": "Naam",
+    "username": "Gebruikersnaam",
+    "password": "Wachtwoord",
+    "websiteOrNote": "Website of notitie",
+    "showPassword": "Wachtwoord van {name} tonen"
+  },
+  "whereOwnPhrase": {
+    "inBitwarden": "in een Bitwarden-app bij",
+    "accountSecurity": "Accountbeveiliging",
+    "fingerprintPhrase": "Vingerafdrukzin",
+    "orInVaultX": ", of in de webkluis van VaultX bij"
+  },
+  "ownPhrase": {
+    "yours": "Je vingerafdrukzin:"
+  },
+  "where": {
+    "ip": "IP-adres {requestIpAddress}",
+    "ipUnknown": "IP-adres onbekend"
+  },
+  "loginRequestsBanner": {
+    "denied": "Geweigerd: {requestDeviceType} meldt niet aan.",
+    "one": "Een toestel vraagt aan te melden",
+    "many": "{length} toestellen vragen aan te melden",
+    "approved": "Goedgekeurd: {requestDeviceType} meldt nu aan bij je kluis."
+  },
+  "loginRequestRow": {
+    "wants": "wil aanmelden bij je kluis zonder master password ({where}, {date}, nog {minutesLeft} min geldig).",
+    "phrase": "Vingerafdrukzin:",
+    "confirmOnly": ". Bevestig enkel als dat toestel dezelfde woorden toont. Deed jij dit niet? Weiger dan.",
+    "confirm": "Bevestigen",
+    "refuse": "Weigeren"
+  },
+  "approveDialog": {
+    "title": "Aanmelding goedkeuren",
+    "receives": "({where}, {date}) krijgt je kluissleutel, versleuteld zodat enkel dat toestel hem opent. Het meldt daarna aan zonder master password; de tweede stap van je kluis blijft gelden.",
+    "phrase": "Vingerafdrukzin:",
+    "otherWords": ". Toont het toestel andere woorden, annuleer en weiger dan.",
+    "yourMaster": "Je master password",
+    "confirm": "Bevestigen"
+  },
+  "sendStatus": {
+    "openedErased": "geopend, inhoud gewist",
+    "notOpened": "nog niet geopend",
+    "openedOf": "{accessCount} van {maxAccessCount} keer geopend",
+    "openedTimes": {
+      "one": "1 keer geopend",
+      "other": "{count} keer geopend"
+    },
+    "disabled": "uitgezet",
+    "expired": "verlopen",
+    "usedUp": "opgebruikt"
+  },
+  "useCreateSend": {
+    "uploadFailed": "Uploaden mislukt"
+  },
+  "linkBox": {
+    "linkLabel": "Link om te delen",
+    "copyLink": "Link kopiëren"
+  },
+  "sendsDialog": {
+    "introBefore": "Deel een wachtwoord, tekst of bestand met iemand zonder VaultX: die opent de link in de browser. De sleutel zit enkel in de link, de server ziet de inhoud nooit. Sends verdwijnen vanzelf na de gekozen tijd. Een kluisitem deel je met",
+    "shareViaLink": "Delen via link…",
+    "introAfter": "bij het item.",
+    "created": "Send gemaakt. Kopieer de link nu en geef hem door.",
+    "openLinks": "Open links ({length})",
+    "noOpen": "Geen links die nog werken.",
+    "once": "eenmalig",
+    "password": "wachtwoord",
+    "createdOn": "gemaakt {date} ·",
+    "worksUntil": "werkt tot {date}",
+    "lastOpenedAfter": "· laatst geopend {date}",
+    "copyLink": "Link kopiëren",
+    "revokeName": "{name} intrekken",
+    "revokeHint": "De link werkt meteen niet meer en de inhoud is weg",
+    "revoke": "Intrekken",
+    "closedLinks": "Niet meer open ({length})",
+    "clearAll": "Alles opruimen",
+    "closedHint": "Geopende, verlopen en uitgezette links verschijnen hier tot ze vanzelf verdwijnen.",
+    "unreadable": "(Send niet te ontsleutelen)",
+    "delete": "Verwijderen",
+    "lastOpenedBefore": "laatst geopend {date} ·",
+    "goneOn": "weg op {date}",
+    "deleteName": "{name} verwijderen"
+  },
+  "newSendForm": {
+    "newSend": "Nieuwe Send",
+    "name": "Naam",
+    "kind": "Soort Send",
+    "shareText": "Tekst delen",
+    "shareFile": "Bestand delen",
+    "text": "Tekst",
+    "file": "Bestand",
+    "fileLabel": "Bestand om te delen",
+    "fileNote": "Wordt in je browser versleuteld; telt mee in je opslag voor bijlagen.",
+    "once": "Eenmalig: de link werkt één keer, daarna wist VaultX de inhoud",
+    "maxOpen": "Hoogstens zo vaak openen",
+    "passwordOptional": "Wachtwoord (optioneel)",
+    "hideText": "Tekst pas tonen na een klik",
+    "create": "Send maken"
+  },
+  "validSelect": {
+    "valid": "Geldig"
+  },
+  "withRawKey": {
+    "noKey": "Je hebt de sleutel van deze gedeelde kluis niet."
+  },
+  "pendingMembersBanner": {
+    "oneWaiting": "1 lid wacht",
+    "nWaiting": "{total} leden wachten",
+    "forAccess": "op toegang tot {join}: {join2}.",
+    "confirmMenu": "Bevestigen…",
+    "confirmAllMenu": "Allemaal bevestigen…"
+  },
+  "confirmMembersDialog": {
+    "confirmName": "{name} bevestigen",
+    "confirmN": "{length} leden bevestigen",
+    "compareBefore": "Vergelijk eerst de vingerafdrukzin met wat",
+    "eachMember": "elk lid",
+    "compareAfter": "zelf ziet:",
+    "title": "Gedeelde kluizen",
+    "onlyIfMatch": ". Bevestig enkel als de woorden overeenkomen; anders is de sleutel niet van die persoon en kan iemand anders meelezen.",
+    "phrases": "Vingerafdrukzinnen",
+    "matchOne": "Komt overeen, bevestigen",
+    "matchAll": "Komen overeen, allemaal bevestigen"
+  },
+  "sharedVaultsDialog": {
+    "title": "Gedeelde kluizen",
+    "intro": "Een gedeelde kluis hoort bij een organisatie in VaultX. Wie erin mag, volgt uit je Authentik-groepen (organisatie en teams); per collectie kies je welk team of welke persoon mag lezen of bewerken. Ook de Bitwarden-apps tonen de gedeelde items.",
+    "noOrg": "Je bent nog geen lid van een organisatie."
+  },
+  "orgPanel": {
+    "unreadable": "(niet te ontsleutelen)",
+    "noOwnKeyPair": "Je eigen kluis mist een sleutelpaar; log eens in met een Bitwarden-app.",
+    "general": "Algemeen",
+    "notEnabled": "De gedeelde kluis staat nog uit. Bij aanzetten maakt deze browser een organisatiesleutel en een eerste collectie \"Algemeen\". Daarna bevestig je de leden.",
+    "enable": "Gedeelde kluis aanzetten",
+    "notEnabledByAdmin": "Een beheerder van de organisatie heeft de gedeelde kluis nog niet aangezet.",
+    "waitingForAdmin": "Je wacht op bevestiging door een beheerder van de organisatie.",
+    "ownPhraseHint": "Een beheerder ziet bij het bevestigen dezelfde vijf woorden. Vergelijk ze samen, bijvoorbeeld aan de telefoon.",
+    "members": "Leden",
+    "allConfirmed": "Alle {length} leden zijn bevestigd.",
+    "confirmName": "{name} bevestigen",
+    "confirmMenu": "Bevestigen…",
+    "noVaultYet": "heeft nog geen kluis",
+    "confirmAllN": "Allemaal bevestigen ({length})…",
+    "collections": "Collecties",
+    "addCollection": "+ collectie",
+    "noCollections": "Je hebt nog geen toegang tot collecties.",
+    "edit": "wijzigen",
+    "confirmDelete": "Collectie \"{nameOf}\" verwijderen? De items blijven in de gedeelde kluis.",
+    "delete": "verwijderen",
+    "adminsOnly": "Enkel beheerders",
+    "team": "team {teamName}",
+    "unknownItem": "een item dat je niet (meer) ziet",
+    "deletedCollection": "een verwijderde collectie",
+    "formerMember": "een vroeger lid"
+  },
+  "collectionDialog": {
+    "accessFor": "Toegang voor {label}",
+    "collectionName": "Collectie \"{currentName}\"",
+    "newCollection": "Nieuwe collectie",
+    "name": "Naam",
+    "adminsSeeAll": "Beheerders van de organisatie zien altijd alles. Heeft iemand via meerdere teams toegang, dan geldt het ruimste recht.",
+    "teams": "Teams",
+    "noTeams": "Deze organisatie heeft geen teams.",
+    "people": "Personen",
+    "save": "Bewaren"
+  },
+  "activity": {
+    "vault.org_enable": "zette de gedeelde kluis aan",
+    "vault.org_confirm": "bevestigde",
+    "vault.org_key_revoke": "haalde uit de organisatie en trok de sleutel in van",
+    "vault.org_export": "exporteerde de hele gedeelde kluis",
+    "vault.collection_create": "maakte collectie",
+    "vault.collection_update": "wijzigde collectie",
+    "vault.collection_delete": "verwijderde collectie",
+    "vault.item.create": "maakte",
+    "vault.item.share": "deelde",
+    "vault.item.update": "wijzigde",
+    "vault.item.collections": "zette in andere collecties:",
+    "vault.item.trash": "zette in de prullenbak:",
+    "vault.item.restore": "haalde uit de prullenbak:",
+    "vault.item.delete": "verwijderde definitief:",
+    "vault.attachment.upload": "voegde een bijlage toe aan",
+    "vault.attachment.delete": "verwijderde een bijlage van"
+  },
+  "shareItemDialog": {
+    "title": "Delen via link",
+    "madeOnce": "Link gemaakt. Hij werkt één keer, uiterlijk tot {date}; daarna is de inhoud weg.",
+    "made": "Link gemaakt. Hij werkt tot {date}.",
+    "passwordBefore": "Geef een wachtwoord via een ander kanaal door dan de link. Je ziet de link bij",
+    "under": "onder",
+    "openLinks": "Open links",
+    "passwordAfter": ", en kan hem daar intrekken.",
+    "another": "Nog een link maken",
+    "done": "Klaar",
+    "intro": "Voor iemand zonder VaultX: die ziet de gekozen velden in de browser, elk met een kopieerknop. De sleutel zit enkel in de link; de server kan de inhoud niet lezen.",
+    "noFields": "Dit item heeft geen velden om te delen.",
+    "what": "Wat deel je?",
+    "nameForRecipient": "Naam die de ontvanger ziet",
+    "once": "Eenmalig: de link werkt één keer, daarna wist VaultX de inhoud",
+    "passwordOptional": "Wachtwoord (optioneel)",
+    "hideContent": "Inhoud pas tonen na een klik",
+    "tooMuch": "Te veel om in één link te delen ({length} tekens, hoogstens {SHARE_MAX_CHARS}). Kies minder velden.",
+    "create": "Link maken"
+  },
+  "hours": {
+    "one": "1 uur",
+    "other": "{count} uur"
+  },
+  "levels": {
+    "none": "Geen toegang",
+    "read": "Alleen lezen",
+    "hidden": "Lezen, wachtwoorden verborgen",
+    "edit": "Bewerken",
+    "manage": "Beheren"
+  },
+  "activityList": {
+    "hide": "verbergen",
+    "show": "tonen",
+    "someone": "iemand",
+    "denied": "geweigerd",
+    "failed": "mislukt"
+  },
+  "shareParts": {
+    "field": "Veld",
+    "username": "Gebruikersnaam",
+    "password": "Wachtwoord",
+    "website": "Website",
+    "websiteN": "Website {n}",
+    "totp": "TOTP-geheim",
+    "cardholder": "Kaarthouder",
+    "brand": "Merk",
+    "number": "Kaartnummer",
+    "expiry": "Vervaldatum",
+    "code": "Beveiligingscode",
+    "fingerprint": "Vingerafdruk",
+    "publicKey": "Publieke sleutel",
+    "privateKey": "Private sleutel",
+    "fieldN": "Veld {n}",
+    "notes": "Notities",
+    "yes": "ja",
+    "no": "nee"
+  }
+}

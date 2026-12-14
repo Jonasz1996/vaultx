@@ -15,6 +15,7 @@ import {
   importSymmetricKey,
   type UserKey,
 } from "./crypto";
+import { t } from "../i18n";
 
 export const SEND_KDF_ITERATIONS = 100_000;
 
@@ -148,14 +149,13 @@ async function requestToken(id: string, proof: string | null): Promise<SendTicke
       remaining: typeof body.vaultx_remaining === "number" ? body.vaultx_remaining : null,
     };
   const kind = body.send_access_error_type;
-  if (kind === "password_hash_b64_required") throw new SendError("Deze Send is beveiligd met een wachtwoord.", "password");
-  if (kind === "password_hash_b64_invalid") {
-    const model = body.ErrorModel as { Message?: string } | undefined;
-    throw new SendError(model?.Message ?? "Fout wachtwoord.", "password");
-  }
+  if (kind === "password_hash_b64_required") throw new SendError(t("send.requestToken.needsPassword"), "password");
+  // De server zegt het ook in woorden (ErrorModel, voor de Bitwarden-apps); de code volstaat hier, zodat de
+  // melding de taal van de pagina volgt.
+  if (kind === "password_hash_b64_invalid") throw new SendError(t("send.requestToken.wrongPassword"), "password");
   if (kind === "send_id_invalid")
-    throw new SendError("Deze Send bestaat niet meer: verlopen, verwijderd of te vaak geopend.", "gone");
-  throw new SendError("De Send kon niet geopend worden.", "other");
+    throw new SendError(t("send.requestToken.gone"), "gone");
+  throw new SendError(t("send.requestToken.openFailed"), "other");
 }
 
 /**
@@ -172,12 +172,12 @@ export async function checkSend(link: SendLink, password: string | null): Promis
 export async function openSend(link: SendLink, password: string | null): Promise<OpenedSend> {
   const { token, once } = await checkSend(link, password);
   const r = await fetch("/api/sends/access", { method: "POST", headers: { Authorization: `Bearer ${token}` } });
-  if (r.status === 404) throw new SendError("Deze Send bestaat niet meer.", "gone");
-  if (!r.ok) throw new SendError("De Send kon niet geopend worden.", "other");
+  if (r.status === 404) throw new SendError(t("send.openSend.goneShort"), "gone");
+  if (!r.ok) throw new SendError(t("send.openSend.openFailed"), "other");
   const send = (await r.json()) as SendAccess;
   const isFile = send.type === 1 && !!send.file;
   if (!isFile && (send.type !== 0 || !send.text?.text))
-    throw new SendError("Dit soort Send kan VaultX niet tonen.", "other");
+    throw new SendError(t("send.openSend.unsupported"), "other");
   try {
     const key = await sendKey(link.seed);
     return {
@@ -193,7 +193,7 @@ export async function openSend(link: SendLink, password: string | null): Promise
       token,
     };
   } catch {
-    throw new SendError("De sleutel in de link klopt niet. Kopieer de volledige link opnieuw.", "other");
+    throw new SendError(t("send.openSend.badKey"), "other");
   }
 }
 
@@ -229,23 +229,23 @@ export function sameOriginPath(url: string): string {
 
 /** Bestand van een geopende Send ophalen en ontsleutelen. Telt als een keer openen. */
 export async function downloadSendFile(link: SendLink, opened: OpenedSend): Promise<{ name: string; data: Uint8Array<ArrayBuffer> }> {
-  if (!opened.file) throw new SendError("Deze Send bevat geen bestand.", "other");
+  if (!opened.file) throw new SendError(t("send.downloadSendFile.noFile"), "other");
   const r = await fetch(`/api/sends/access/file/${opened.file.id}`, {
     method: "POST",
     headers: { Authorization: `Bearer ${opened.token}` },
   });
   if (r.status === 404 || r.status === 401)
-    throw new SendError("Deze Send bestaat niet meer, of de pagina stond te lang open. Herlaad de pagina.", "gone");
-  if (!r.ok) throw new SendError("Het bestand kon niet opgehaald worden.", "other");
+    throw new SendError(t("send.downloadSendFile.goneReload"), "gone");
+  if (!r.ok) throw new SendError(t("send.downloadSendFile.fileFailed"), "other");
   const { url } = (await r.json()) as { url: string };
   const blob = await fetch(sameOriginPath(url));
-  if (!blob.ok) throw new SendError("Het bestand kon niet opgehaald worden.", "other");
+  if (!blob.ok) throw new SendError(t("send.downloadSendFile.fileFailed"), "other");
   const enc = new Uint8Array(await blob.arrayBuffer());
   try {
     const key = await sendKey(link.seed);
     return { name: opened.file.name, data: await decryptBytes(enc, key) };
   } catch {
-    throw new SendError("Het bestand kon niet ontsleuteld worden.", "other");
+    throw new SendError(t("send.downloadSendFile.decryptFailed"), "other");
   }
 }
 

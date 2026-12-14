@@ -1,7 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { emptyItem, type ItemView } from "./items";
 import { parseSharedText } from "./send";
 import { shareParts, sharePreview, shareText } from "./shareItem";
+import { loadAll, setLocale } from "../i18n";
 
 function login(extra: Partial<ItemView> = {}): ItemView {
   const item = emptyItem(1);
@@ -23,6 +24,13 @@ function login(extra: Partial<ItemView> = {}): ItemView {
   ];
   return Object.assign(item, extra);
 }
+
+// Deze tests controleren de Nederlandse teksten; vitest draait standaard in het Engels.
+beforeAll(async () => {
+  await loadAll();
+  setLocale("nl");
+});
+afterAll(() => setLocale("en"));
 
 describe("kluisitem delen via een link", () => {
   it("kiest standaard gebruikersnaam, wachtwoord en website; TOTP, velden en notities enkel bewust", () => {

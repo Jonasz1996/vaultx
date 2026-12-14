@@ -1,0 +1,49 @@
+{
+  "confirmText": {
+    "onceConfirm": "Deze link werkt maar één keer. Na het openen wist VaultX de inhoud van de server.",
+    "oneLeft": "Deze link werkt nog maar één keer.",
+    "nLeft": "Deze link werkt nog {remaining} keer."
+  },
+  "sendReceivePage": {
+    "openFailed": "De Send kon niet geopend worden.",
+    "fileFailed": "Het bestand kon niet opgehaald worden.",
+    "title": "Gedeelde Send",
+    "incomplete": "Deze link is onvolledig. Kopieer de volledige link, met alles na het #-teken.",
+    "opening": "Openen…",
+    "openWhenNeeded": "{confirmText} Open hem pas als je de inhoud nu nodig hebt.",
+    "open": "Openen",
+    "password": "Wachtwoord van de Send",
+    "sharedBy": "Gedeeld door {creator}",
+    "downloadAgain": "Opnieuw downloaden",
+    "download": "Downloaden",
+    "downloaded": "Gedownload en ontsleuteld in je browser.",
+    "onceFile": "Deze link is eenmalig: na het downloaden wist VaultX het bestand van de server en werkt de link niet meer.",
+    "expires": "Verloopt op {date}",
+    "content": "Inhoud van de Send",
+    "hide": "Verbergen",
+    "show": "Tonen",
+    "copyAll": "Alles kopiëren",
+    "onceText": "Deze link was eenmalig: de inhoud is nu van de server gewist en de link werkt niet meer. Kopieer wat je nodig hebt voor je deze pagina sluit.",
+    "theFile": "Het bestand",
+    "theText": "De tekst",
+    "encrypted": "is versleuteld; de sleutel zit enkel in de link en komt nooit bij de server."
+  },
+  "requestToken": {
+    "needsPassword": "Deze Send is beveiligd met een wachtwoord.",
+    "wrongPassword": "Fout wachtwoord.",
+    "gone": "Deze Send bestaat niet meer: verlopen, verwijderd of te vaak geopend.",
+    "openFailed": "De Send kon niet geopend worden."
+  },
+  "openSend": {
+    "goneShort": "Deze Send bestaat niet meer.",
+    "openFailed": "De Send kon niet geopend worden.",
+    "unsupported": "Dit soort Send kan VaultX niet tonen.",
+    "badKey": "De sleutel in de link klopt niet. Kopieer de volledige link opnieuw."
+  },
+  "downloadSendFile": {
+    "noFile": "Deze Send bevat geen bestand.",
+    "goneReload": "Deze Send bestaat niet meer, of de pagina stond te lang open. Herlaad de pagina.",
+    "fileFailed": "Het bestand kon niet opgehaald worden.",
+    "decryptFailed": "Het bestand kon niet ontsleuteld worden."
+  }
+}
