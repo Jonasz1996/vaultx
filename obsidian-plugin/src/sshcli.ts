@@ -20,9 +20,9 @@ import { NeedsTwoFactor, type Session, VaultXError, login, refreshSession } from
 import { ask, cleanServer, deviceType, nodeHttp, readMasterPassword, say, warnPlainHttp } from "./nodecli";
 import { AgentInUse, type AgentServer, KeyStore, type SignEvent, listen } from "./sshagent";
 import { buildSshConfig, configPath, keyFileName } from "./sshconfig";
-import { type LoadedKey, type VaultKeys, VaultApi, loadKeys } from "./sshvault";
+import { type LoadedKey, MAX_ATTEMPTS, NO_TERMINAL, Passphrases, RESTART, type VaultKeys, VaultApi, loadKeys } from "./sshvault";
 
-export const AGENT_VERSION = "0.1.0";
+export const AGENT_VERSION = "0.2.0";
 /** Bitwarden-Client-Name: zo staat het toestel in Mijn kluis > Apparaten (nooit "ouder dan getest"). */
 export const CLIENT_NAME = "vaultx-ssh-agent";
 /** De pipe waar ssh en git van OpenSSH voor Windows standaard naar kijken. */
@@ -49,8 +49,9 @@ Opties:
   -h, --help              deze uitleg
   -v, --version           versie
 
-De sleutels komen uit de SSH-items van je kluis (ook uit gedeelde kluizen); een sleutel met een
-wachtzin of in PuTTY-formaat slaat de agent over. Een login met een adres ssh://gebruiker@host:poort
+De sleutels komen uit de SSH-items van je kluis (ook uit gedeelde kluizen). Heeft een sleutel een
+wachtzin, dan vraagt de agent die bij het starten in de terminal (enkel in het geheugen; Enter slaat
+de sleutel over). PuTTY-sleutels (.ppk) zet hij zelf om. Een login met een adres ssh://gebruiker@host:poort
 en een gekoppelde sleutel wordt een Host-blok in de ssh_config (Include ... bovenaan ~/.ssh/config).
 Wijzigingen in VaultX komen vanzelf binnen. Uitleg: docs/ssh-kluis.md in de repo van VaultX.`;
 
@@ -263,6 +264,19 @@ function printKeys(loaded: VaultKeys): void {
 
 // --------------------------------------------------------------------------- ontgrendelen
 
+/** De wachtzin van een sleutel vragen in de terminal (verborgen invoer, enkel in het geheugen). */
+export function passphrasePrompt(read: (question: string) => Promise<string> = (q) => ask(q, true)) {
+  let explained = false;
+  return async (name: string, attempt: number): Promise<string> => {
+    if (!explained) {
+      say("Sleutels met een wachtzin: typ de wachtzin (blijft enkel in het geheugen), Enter = overslaan.");
+      explained = true;
+    }
+    if (attempt > 1) say(`  De wachtzin klopt niet (poging ${attempt} van ${MAX_ATTEMPTS}).`);
+    return read(`  Wachtzin voor "${printable(name)}": `);
+  };
+}
+
 const http = nodeHttp({ "Bitwarden-Client-Name": CLIENT_NAME, "Bitwarden-Client-Version": AGENT_VERSION });
 
 async function unlock(cfg: AgentConfig, o: AgentOptions): Promise<Session> {
@@ -329,6 +343,8 @@ async function runStart(o: AgentOptions): Promise<number> {
   let session: Session;
   let revision: string;
   let loaded: VaultKeys;
+  // Enkel bij het starten en in een terminal vragen; daarna onthoudt de agent de geopende sleutels.
+  const passphrases = new Passphrases(process.stdin.isTTY ? passphrasePrompt() : null);
   try {
     session = await unlock(cfg, o);
     cfg.rememberToken = session.credentials.rememberToken;
@@ -338,11 +354,13 @@ async function runStart(o: AgentOptions): Promise<number> {
       throw new VaultXError("De plugin SSH-kluis staat uit in VaultX (Instellingen > Plugins): de agent start niet.");
     }
     revision = await api.revision();
-    loaded = await loadKeys(await api.sync(), session.key);
+    loaded = await loadKeys(await api.sync(), session.key, passphrases);
   } catch (err) {
+    passphrases.clear();
     await server.close();
     throw err;
   }
+  passphrases.stopAsking(process.stdin.isTTY ? RESTART : NO_TERMINAL);
   store.replace(loaded.keys);
   let current = loaded.keys;
   // Overgeslagen items enkel melden als ze nieuw zijn (niet bij elke vernieuwing opnieuw).
@@ -382,6 +400,7 @@ async function runStart(o: AgentOptions): Promise<number> {
       clearInterval(poll);
       clearInterval(idle);
       store.clear();
+      passphrases.clear();
       await server.close();
       if (error) process.stderr.write(`${message}\n`);
       else say(message);
@@ -398,7 +417,7 @@ async function runStart(o: AgentOptions): Promise<number> {
         }
         const now = await api.revision();
         if (!force && now === revision) return;
-        const next = await loadKeys(await api.sync(), session.key);
+        const next = await loadKeys(await api.sync(), session.key, passphrases);
         if (stopped) return;
         revision = now;
         const change = keyChange(current, next.keys);

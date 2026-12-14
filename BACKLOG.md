@@ -47,7 +47,7 @@ Client-apps 14/12 (Jonas, testronde 14/12): enkel fixen, lokaal testen, mergen z
      sleutels er zijn.
 295. [ ] **sha256 bij elke losse download** (vaultx-notes, vaultx-ssh-agent, Obsidian-plugin, extensie) in de webinterface,
      en `--version` en een updatecheck in de CLI's.
-296. [ ] **vaultx-ssh-agent: sleutels met een wachtzin** vragen de wachtzin in plaats van stil overgeslagen te worden;
+296. [x] **vaultx-ssh-agent: sleutels met een wachtzin** (#437) vragen de wachtzin in plaats van stil overgeslagen te worden;
      PuTTY-sleutels (.ppk) omzetten of een duidelijke fout.
 297. [x] **Linkwarden-gsm-app als experimenteel markeren** (#436): in het venster *Linkwarden-extensie*, de plugin en de docs.
 
