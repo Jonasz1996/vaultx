@@ -61,6 +61,9 @@
       }
     };
     const info = p.syncedAt ? t("gesynchroniseerd {when}", { when: ago(p.syncedAt) }) : t("nog niet gesynchroniseerd");
+    // Bladwijzers zijn een optionele toestemming. Vragen in de klik zelf, vóór elke await: Firefox
+    // aanvaardt de vraag enkel rechtstreeks vanuit een handeling van de gebruiker.
+    const askBookmarks = () => ext.permissions.request({ permissions: ["bookmarks"] }).catch(() => false);
     return card(
       t("VaultX-profiel"),
       h(
@@ -71,12 +74,28 @@
           checked: p.on,
           disabled: p.locked,
           title: p.locked ? t("Ingesteld door je beheerder") : null,
-          onchange: (e) => setSettings({ profileSync: e.target.checked }).then(() => VXP.show({ view: "settings" })).catch((ex) => showError(err, ex)),
+          onchange: (e) => {
+            const on = e.target.checked;
+            (on && !p.bookmarksAllowed ? askBookmarks() : Promise.resolve(true))
+              .then(() => setSettings({ profileSync: on }))
+              .then(() => VXP.show({ view: "settings" }))
+              .catch((ex) => showError(err, ex));
+          },
         }),
         ` ${t("Bladwijzers en instellingen syncen met VaultX")}`,
       ),
+      p.on && !p.bookmarksAllowed
+        ? h("div", { class: "muted small" },
+            t("Zonder toestemming voor je bladwijzers synct VaultX enkel de instellingen van de extensie."), " ",
+            h("button", { type: "button", onclick: () => {
+              askBookmarks()
+                .then((ok) => (ok ? call("vx-profile-sync", {}) : null))
+                .then(() => VXP.show({ view: "settings" }))
+                .catch((ex) => showError(err, ex));
+            } }, t("Bladwijzers ook syncen")))
+        : null,
       p.on
-        ? h("p", { class: "muted small" }, `${tn(p.bookmarks, "{n} bladwijzer", "{n} bladwijzers")} · ${info}${p.revision.bladwijzers ? ` · ${t("versie {n}", { n: p.revision.bladwijzers })}` : ""}`)
+        ? h("p", { class: "muted small" }, `${p.bookmarksAllowed ? `${tn(p.bookmarks, "{n} bladwijzer", "{n} bladwijzers")} · ` : ""}${info}${p.revision.bladwijzers ? ` · ${t("versie {n}", { n: p.revision.bladwijzers })}` : ""}`)
         : h("p", { class: "muted small" }, t("Versleuteld met je kluis: VaultX bewaart enkel een blob die alleen jouw browsers kunnen lezen.")),
       p.on && p.skipped ? h("p", { class: "muted small" }, t("{n} bladwijzer(s) kan deze browser niet tonen; ze blijven in VaultX voor je andere browsers.", { n: p.skipped })) : null,
       p.on && p.hold

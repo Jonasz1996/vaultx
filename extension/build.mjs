@@ -85,6 +85,9 @@ export function manifests(base, { updateUrl = null } = {}) {
       data_collection_permissions: { required: ["authenticationInfo", "bookmarksInfo", "browsingActivity"] },
       ...(updateUrl ? { update_url: checkUpdateUrl(updateUrl) } : {}),
     },
+    // Firefox voor Android kent de ingebouwde toestemming voor gegevensverzameling pas vanaf 142
+    // (desktop 140); zonder deze sleutel neemt AMO voor Android de waarde van desktop over.
+    gecko_android: { strict_min_version: "142.0" },
   };
   return { chromium, firefox };
 }

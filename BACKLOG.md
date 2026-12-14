@@ -75,7 +75,8 @@ bestaande extensie. Eerst de bugfixes (299-304), dan de nieuwe functies (305-310
 302. [x] **Ontgrendelen met Authentik: de toestelhelft niet meer in het browserprofiel** (#454, punt 3): enkel in het geheugen.
 303. [x] **Pincode die een herstart overleeft** (#453, punt 4): minstens 6 cijfers, Argon2id, een maximum aantal pogingen.
 304. [ ] **Kleine punten** (punt 6): het 2FA-onthoudtoken wissen bij afmelden, bladwijzers als optionele toestemming,
-     clickjacking-bescherming in Firefox, `strict_min_version` voor Firefox voor Android.
+     clickjacking-bescherming in Firefox, `strict_min_version` voor Firefox voor Android. Klaar in #456: het
+     onthoudtoken, de bladwijzers en Firefox voor Android 142. De andere zes punten van het testrapport volgen.
 305. [ ] **Zwakke, hergebruikte en gelekte wachtwoorden** (punt 7), met de lekcheck van de eigen VaultX (k-anonimiteit).
 306. [ ] **Passkeys aanmaken** (punt 8), niet enkel gebruiken.
 307. [ ] **Zoeken vanuit de adresbalk en een zijpaneel** (punt 9): omnibox `vx …`.

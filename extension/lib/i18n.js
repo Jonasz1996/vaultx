@@ -477,6 +477,9 @@
     "VaultX-profiel": "VaultX profile",
     "Ingesteld door je beheerder": "Set by your administrator",
     "Bladwijzers en instellingen syncen met VaultX": "Sync bookmarks and settings with VaultX",
+    "Zonder toestemming voor je bladwijzers synct VaultX enkel de instellingen van de extensie.":
+      "Without permission for your bookmarks, VaultX only syncs the settings of the extension.",
+    "Bladwijzers ook syncen": "Sync bookmarks too",
     "versie {n}": "version {n}",
     "Versleuteld met je kluis: VaultX bewaart enkel een blob die alleen jouw browsers kunnen lezen.": "Encrypted with your vault: VaultX only keeps a blob that only your browsers can read.",
     "{n} bladwijzer(s) kan deze browser niet tonen; ze blijven in VaultX voor je andere browsers.": "This browser cannot show {n} bookmark(s); they stay in VaultX for your other browsers.",

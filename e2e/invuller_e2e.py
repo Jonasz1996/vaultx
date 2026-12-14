@@ -48,6 +48,7 @@ import html
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -423,6 +424,17 @@ def new_p256() -> tuple[object, bytes]:
 
 
 # ---------------------------------------------------------------------------- kluis vullen
+
+
+def granted_copy(dest: Path) -> Path:
+    """Kopie van de extensie waarin de optionele toestemmingen (bladwijzers, sinds 0.9.13) al gegeven
+    zijn, zoals na "Bladwijzers ook syncen" in het venster: de vraag van de browser zelf kan
+    Playwright niet beantwoorden. De stap "VaultX-profiel zonder toestemming" doet alsof ze ontbreekt."""
+    shutil.copytree(EXTENSION, dest)
+    manifest = json.loads((dest / "manifest.json").read_text(encoding="utf-8"))
+    manifest["permissions"] = [*manifest["permissions"], *manifest.pop("optional_permissions", [])]
+    (dest / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    return dest
 
 
 def extension_worker(ctx):
@@ -1756,7 +1768,8 @@ def main() -> None:
         step("Kluis met testitems (Python-client, itemsleutels zoals de nieuwste Bitwarden-clients)")
         account, headers = seed_vault(api, fake, sites)
 
-        with sync_playwright() as pw, tempfile.TemporaryDirectory() as profile:
+        with sync_playwright() as pw, tempfile.TemporaryDirectory() as profile, tempfile.TemporaryDirectory() as extdir:
+            loaded = granted_copy(Path(extdir) / "vaultx-invuller")
             ctx = pw.chromium.launch_persistent_context(
                 profile,
                 channel="chromium",
@@ -1764,8 +1777,8 @@ def main() -> None:
                 locale="nl-BE",
                 viewport={"width": 1100, "height": 760},
                 args=[
-                    f"--disable-extensions-except={EXTENSION}",
-                    f"--load-extension={EXTENSION}",
+                    f"--disable-extensions-except={loaded}",
+                    f"--load-extension={loaded}",
                     "--lang=nl-BE",
                 ],
             )
@@ -2146,6 +2159,29 @@ def main() -> None:
             # De echte bron is /extensies/versie.json van de webinterface; die is er hier niet: geen melding.
             assert worker.evaluate("refreshLatestVersion().then(() => updateAvailable())") is None
 
+            step("VaultX-profiel zonder toestemming voor bladwijzers (optioneel sinds 0.9.13): enkel de instellingen")
+            # Invuller ronde 2 (14/12, punt 6): zoals vlak na een nieuwe installatie, voor je toestemming gaf.
+            worker.evaluate(
+                "(() => { globalThis.__bm = Object.getOwnPropertyDescriptor(ext, 'bookmarks');"
+                " Object.defineProperty(ext, 'bookmarks', { value: undefined, configurable: true }); })()"
+            )
+            worker.evaluate("setSettings({ settings: { profileSync: true } })")
+            st = worker.evaluate("profileSync()")
+            assert st["bookmarksAllowed"] is False and not st["error"] and not st["revision"].get("bladwijzers"), st
+            raw = worker.evaluate("api('GET', '/api/vaultx/profile')")
+            assert {x["section"] for x in raw["sections"]} == {"instellingen"}, raw
+            popup = open_popup(640)
+            nav(popup, "Instellingen")
+            expect(popup.get_by_text("Zonder toestemming voor je bladwijzers", exact=False)).to_be_visible(timeout=15000)
+            expect(popup.get_by_role("button", name="Bladwijzers ook syncen")).to_be_visible()
+            popup.get_by_text("Zonder toestemming voor je bladwijzers", exact=False).scroll_into_view_if_needed()
+            shot(popup, "20b-profiel-zonder-bladwijzers")
+            popup.close()
+            worker.evaluate(
+                "(() => { delete ext.bookmarks; if (globalThis.__bm) Object.defineProperty(ext, 'bookmarks', globalThis.__bm); })()"
+            )
+            assert worker.evaluate("typeof ext.bookmarks.getTree") == "function"
+
             step("VaultX-profiel: bladwijzers versleuteld naar VaultX, weg, en een versie terugzetten")
             worker.evaluate(
                 "(async () => { await local.set('settings', { ...((await local.get('settings')) || {}), profileSync: true }); })()"
@@ -2198,12 +2234,15 @@ def main() -> None:
             assert sum(i["passkeys"] for i in pk) == 3 and d["passkeys"] == 3, d
 
             step("Afgemeld door VaultX (Overal afmelden, of een nieuwe sleutel): netjes afmelden en zeggen waarom")
+            # "Dit apparaat 30 dagen onthouden" van de tweestapsverificatie: weg na afmelden (ronde 2, punt 6).
+            worker.evaluate("local.set('twoFactorRemember', { 'e2e@example.com': 'onthoud-token' })")
             web.post("/auth/logout-everywhere").raise_for_status()
             worker.evaluate("sync().catch(() => null)")
             wait_until(lambda: worker.evaluate("status()")["configured"] is False, "de extensie meldt af")
             st = worker.evaluate("status()")
             assert st["signedOut"] and st["signedOut"].startswith("Je bent afgemeld bij VaultX"), st
             assert worker.evaluate("local.get('vault')") is None  # de kopie met de vorige sleutel is weg
+            assert worker.evaluate("local.get('twoFactorRemember')") is None
             popup = open_popup(520)
             expect(popup.get_by_text("Je bent afgemeld bij VaultX")).to_be_visible()
             expect(popup.get_by_role("button", name="Aanmelden")).to_be_visible()
