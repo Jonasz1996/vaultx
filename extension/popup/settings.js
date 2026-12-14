@@ -205,11 +205,17 @@
           h("p", { class: "small muted" }, t("Ontgrendel deze browser met een pincode in plaats van je master password. Na 5 foute pincodes is de pincode weg.")),
           h("label", {}, h("span", {}, t("Pincode")), pin),
           h("label", { class: "check small" }, restart, ` ${t("Master password vragen na het opnieuw starten van de browser")}`),
-          h("p", { class: "small muted" }, t("Zonder dit vinkje staat de pincode-sleutel ook op schijf: wie je computer heeft, kan dan pincodes proberen.")),
+          h("p", { class: "small muted" }, t("Zonder dit vinkje overleeft de pincode een herstart van de browser. De versleutelde sleutel staat dan op schijf, dus dan heeft de pincode minstens 6 cijfers.")),
           err,
           h("div", { class: "row end" }, h("button", { type: "button", onclick: () => close(null) }, t("Annuleren")), btn));
         form.addEventListener("submit", async (e) => {
           e.preventDefault();
+          // Zelfde regel als de achtergrond (bg/beveiliging.js), hier al zonder te wachten op Argon2id.
+          if (!restart.checked && !/^\d{6,}$/.test(pin.value)) {
+            showError(err, new Error(t("Een pincode die een herstart overleeft, heeft minstens 6 cijfers (enkel cijfers).")));
+            pin.focus();
+            return;
+          }
           btn.disabled = true;
           showError(err, null);
           try {
@@ -237,7 +243,19 @@
     }
     return h("div", {},
       h("p", { class: "small" }, icon("check", 14), " ",
-        pin.ephemeral ? t("Ontgrendelen met pincode staat aan (master password na het opnieuw starten van de browser).") : t("Ontgrendelen met pincode staat aan.")),
+        pin.ephemeral ? t("Ontgrendelen met pincode staat aan (master password na het opnieuw starten van de browser).") : t("Ontgrendelen met pincode staat aan, ook na het opnieuw starten van de browser.")),
+      pin.tooShort
+        ? [
+            h("p", { class: "warn small" }, t("Je pincode heeft geen 6 cijfers en werkt daarom enkel nog tot de browser opnieuw start. Stel een nieuwe pincode van minstens 6 cijfers in als hij een herstart moet overleven.")),
+            h("button", { type: "button", onclick: async () => {
+              if (await askPin()) {
+                VXP.toast(t("Pincode ingesteld"));
+                await VXP.show({ view: "settings" });
+              }
+            } }, t("Nieuwe pincode instellen")),
+            " ",
+          ]
+        : null,
       h("button", { type: "button", onclick: async () => {
         try {
           await call("vx-pin-remove");

@@ -73,7 +73,7 @@ bestaande extensie. Eerst de bugfixes (299-304), dan de nieuwe functies (305-310
      VaultX-icoon in het veld.
 301. [x] **Een serveradres met http:// weigeren** (#451, punt 2), behalve localhost en 127.0.0.1.
 302. [ ] **Ontgrendelen met Authentik: de toestelhelft versleuteld** (punt 3) in het browserprofiel.
-303. [ ] **Pincode die een herstart overleeft** (punt 4): minstens 6 cijfers, Argon2id, een maximum aantal pogingen.
+303. [x] **Pincode die een herstart overleeft** (#453, punt 4): minstens 6 cijfers, Argon2id, een maximum aantal pogingen.
 304. [ ] **Kleine punten** (punt 6): het 2FA-onthoudtoken wissen bij afmelden, bladwijzers als optionele toestemming,
      clickjacking-bescherming in Firefox, `strict_min_version` voor Firefox voor Android.
 305. [ ] **Zwakke, hergebruikte en gelekte wachtwoorden** (punt 7), met de lekcheck van de eigen VaultX (k-anonimiteit).
