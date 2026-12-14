@@ -35,7 +35,16 @@ Authentik*); met *Instellen* > *In de catalogus zetten* krijgen ze een autofill-
 - SAML: de metadata (`/application/saml/<slug>/metadata/`);
 - forward-auth en LDAP: de provider zit in een outpost;
 - een groep gekoppeld (zonder groep mag iedereen met een Authentik-account erin: *let op*);
-- het adres van de app antwoordt vanaf VaultX.
+- het adres van de app antwoordt vanaf VaultX (enkel de statuscode: een app die eindeloos streamt,
+  zoals een camera of iptv, houdt de controle niet op).
+
+De pagina controleert in stukken van tien apps (twee tegelijk) en vult de kolom in zodra een stuk
+klaar is; de knop toont hoe ver het is (*Controleren… (40/95)*). Eén app duurt nooit langer dan 15
+seconden: daarna staat er *Controle afgebroken* bij die app en gaat de rest door. Een vreemd adres
+(een regex als redirect URI, een ongeldige hostnaam) of een onverwachte fout wordt een *let op* bij
+die ene app. Lukt een heel stuk niet (bv. een proxy ertussen geeft een fout of time-out), dan staat
+er *controle mislukt* met de reden bij die apps en een melding boven de tabel; *Opnieuw controleren*
+probeert alles opnieuw. Na *Toepassen in Authentik* wordt enkel die app opnieuw gecontroleerd.
 
 **Aanpassen in Authentik**: bij *Instellen* per Authentik-app het adres (launch URL), de redirect
 URI's (OIDC), de external host (forward-auth) en de groepen. Eerst *Voorbeeld* (wijzigt niets), dan

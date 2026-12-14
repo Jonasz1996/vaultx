@@ -267,6 +267,82 @@ async def test_live_state_from_authentik_matches_catalog_and_lists_the_rest(
     }
 
 
+async def test_check_in_batches_and_one_odd_app_never_fails_the_rest(admin, fake_authentik, monkeypatch):
+    """Webcheck 13/12: POST /sso-beheer/check gaf een 500 voor alle 95 apps en de kolom "Werkt" bleef op
+    "controleren…" staan. Nu vraagt de pagina in stukken, en een vreemde, trage of falende app wordt
+    een "let op" bij die app; de rest wordt gewoon gecontroleerd."""
+    import asyncio
+
+    await _setup(admin, fake_authentik)
+    _authentik_like_jonas(fake_authentik)
+
+    def oidc(slug: str, redirect: str, mode: str = "strict", launch: str | None = None) -> None:
+        prov = fake_authentik.add_oauth2_provider(
+            {
+                "name": slug,
+                "client_type": "confidential",
+                "redirect_uris": [{"matching_mode": mode, "url": redirect}],
+            }
+        )
+        fake_authentik.add_app(slug, prov["pk"], name=slug.title(), launch=launch)
+
+    oidc("regex-app", "https://.*\\.example\\.com/callback", mode="regex")
+    oidc("idna", "https://idna.example.com/cb", launch="https://exämple..com/")
+    oidc("traag", "https://traag.example.com/cb", launch="https://traag.example.com")
+    oidc("boem", "https://boem.example.com/cb", launch="https://boem.example.com")
+
+    async def web(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "traag.example.com":
+            await asyncio.sleep(5)  # bv. een app die eindeloos streamt of nooit antwoordt
+        if request.url.host == "boem.example.com":
+            raise RuntimeError("onverwacht")
+        return _http(request)
+
+    monkeypatch.setattr(sso_live, "HTTP_TRANSPORT", httpx.MockTransport(web))
+    monkeypatch.setattr(sso_live, "APP_TIMEOUT", 0.5)
+
+    # Het overzicht leest Authentik; de stukken daarna lezen Authentik niet opnieuw.
+    assert (await admin.get("/api/v1/sso-beheer")).status_code == 200
+    reads = len(fake_authentik.requests)
+    wanted = ["traag", "boem", "regex-app", "idna", "proxmoxve", "weg", "proxmoxve"]
+    r = await admin.post_json("/api/v1/sso-beheer/check", {"slugs": wanted})
+    assert r.status_code == 200, r.text
+    assert r.json()["error"] is None
+    res = {x["slug"]: x for x in r.json()["results"]}
+    # Volgorde zoals gevraagd, een dubbele één keer.
+    assert list(res) == ["traag", "boem", "regex-app", "idna", "proxmoxve", "weg"]
+    msgs = {slug: [c["message"] for c in x["checks"]] for slug, x in res.items()}
+    # Traag: wat al gecontroleerd was blijft staan, dan "afgebroken".
+    assert res["traag"]["status"] == "let_op"
+    assert msgs["traag"][0] == "OIDC-discovery van Authentik antwoordt"
+    assert msgs["traag"][-1].startswith("Controle afgebroken na 0.5 s")
+    assert res["boem"]["status"] == "let_op" and msgs["boem"][-1] == "Controle mislukt (RuntimeError)"
+    # Een regex als redirect URI is geen adres om te proberen; een ongeldige hostnaam is "ongeldig adres".
+    assert not any("bereikbaar" in m or "mislukt" in m for m in msgs["regex-app"])
+    assert "App niet bereikbaar vanaf VaultX (ongeldig adres)" in msgs["idna"]
+    assert res["proxmoxve"]["status"] == "let_op" and "Geen groep gekoppeld" in msgs["proxmoxve"][-2]
+    assert msgs["weg"] == ["Niet (meer) gevonden in Authentik; vernieuw de pagina"]
+    assert len(fake_authentik.requests) == reads
+
+    # Een wijziging via VaultX wist het geheugen: de volgende controle ziet de nieuwe groep.
+    fake_authentik.add_group("pve-admins")
+    url = "/api/v1/sso-beheer/authentik/proxmoxve"
+    assert (await _put_json(admin, url, {"groups": ["pve-admins"]})).json()["applied"]
+    r = await admin.post_json("/api/v1/sso-beheer/check", {"slugs": ["proxmoxve"]})
+    assert r.json()["results"][0]["status"] == "ok", r.text
+
+    # Hoogstens 25 apps per aanroep; Authentik plat = een foutmelding, geen 500.
+    r = await admin.post_json("/api/v1/sso-beheer/check", {"slugs": [f"app{i}" for i in range(26)]})
+    assert r.status_code == 422
+    from app.services import sso_beheer
+
+    sso_beheer.forget_live()
+    fake_authentik.down = True
+    r = await admin.post_json("/api/v1/sso-beheer/check", {"slugs": ["proxmoxve"]})
+    assert r.status_code == 200 and r.json()["results"] == [], r.text
+    assert r.json()["error"].startswith("Authentik lezen lukte niet: Applicaties lezen")
+
+
 async def test_change_settings_in_authentik_with_preview(admin, fake_authentik):
     await _setup(admin, fake_authentik)
     _authentik_like_jonas(fake_authentik)

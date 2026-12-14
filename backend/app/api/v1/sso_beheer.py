@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 from app.api.bitwarden.icons import icon_resolver
 from app.api.deps import CurrentPrincipal, DbSession, SettingsDep
 from app.api.v1.sso_migration import SsoDep
-from app.services.sso_beheer import SsoBeheerService
+from app.services.sso_beheer import MAX_CHECK_SLUGS, SsoBeheerService
 from app.services.sso_live import LiveChange
 
 router = APIRouter(tags=["sso-beheer"])
@@ -63,12 +63,20 @@ class LiveChangeIn(BaseModel):
         )
 
 
+class CheckIn(BaseModel):
+    """Webcheck 13/12: de pagina controleert in stukken; zonder ``slugs`` alle apps in één keer."""
+
+    slugs: list[Annotated[str, Field(max_length=255)]] | None = Field(
+        default=None, max_length=MAX_CHECK_SLUGS
+    )
+
+
 @router.post(
     "/sso-beheer/check",
     summary="Werkt de SSO? Per Authentik-app: provider, discovery/metadata, outpost, groep, app bereikbaar",
 )
-async def check(p: CurrentPrincipal, svc: BeheerDep):
-    return await svc.check(p)
+async def check(p: CurrentPrincipal, svc: BeheerDep, data: CheckIn | None = None):
+    return await svc.check(p, data.slugs if data else None)
 
 
 @router.post(

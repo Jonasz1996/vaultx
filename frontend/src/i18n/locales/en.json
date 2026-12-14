@@ -981,5 +981,21 @@
         "sleutelrotatie": "Clean up old key rotations"
       }
     }
+  },
+  "sso": {
+    "check": {
+      "checking": "checking…",
+      "failedShort": "check failed",
+      "again": "Check again",
+      "running": "Checking… ({done}/{total})",
+      "error": "Check: {message}",
+      "failedSummary": {
+        "one": "Checking {count} app failed ({reason}). Try again with \"Check again\".",
+        "other": "Checking {count} apps failed ({reason}). Try again with \"Check again\"."
+      },
+      "timeout": "no answer within {seconds} s",
+      "missing": "no result received",
+      "network": "network error"
+    }
   }
 }
