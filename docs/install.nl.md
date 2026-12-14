@@ -32,7 +32,8 @@ Wat het installatiescript doet:
    wordt **nooit overschreven**.
 6. Het doet `docker compose pull` en `docker compose up -d`: PostgreSQL, de databasemigraties, de
    backend en de webinterface op poort 8080. Daarna toont het het adres en deze documentatie
-   (Windows opent ook de browser).
+   (Windows opent ook de browser). Zijn de images van VaultX niet te downloaden, dan
+   [bouwt het ze uit de broncode](#bouwen-uit-de-broncode).
 
 Maak daarna het eerste account (beheerder) aan; het vraagt het wachtwoord:
 
@@ -72,9 +73,23 @@ installatie; daarna pas je ze aan in `.env`.
 | `NONINTERACTIVE` | | `1`: Docker installeren zonder te vragen (Linux) |
 | `VAULTX_SKIP_CHECKS` | | `1`: doorgaan onder de minimumvereisten |
 | `VAULTX_VERSION` | `latest` | Versie van de images in een nieuwe `.env`, bv. `v0.9.0` om op één release te blijven |
+| `VAULTX_BUILD` | `auto` | `auto`: de images uit de broncode bouwen als ze niet te downloaden zijn; `always`: bouwen zonder eerst te downloaden; `never`: dan stoppen |
+| `VAULTX_REPO`, `VAULTX_BRANCH` | `jbogaert-labs/vaultx`, `main` | Repository en branch van `compose.yaml` en van de broncode om te bouwen |
 
 Voorbeeld: `curl -fsSL https://docs.jbogaert.be/vaultx/install.sh | VAULTX_HTTP_PORT=8081 bash`.
 In PowerShell: `$env:VAULTX_HTTP_PORT = "8081"; irm https://docs.jbogaert.be/vaultx/install.ps1 | iex`.
+
+## Bouwen uit de broncode
+
+Zijn de images niet te downloaden (vóór de eerste gepubliceerde release, of zonder toegang tot
+`ghcr.io`), dan bouwt het script ze op je machine uit de broncode op GitHub: de release-tag van
+`VAULTX_VERSION`, of de branch `main` voor `latest`. Dat duurt enkele minuten en vraagt ongeveer
+2 GB geheugen, 6 GB vrije schijfruimte en Docker Buildx (zit in Docker Desktop en in de pakketten
+van get.docker.com). De installatieopdracht opnieuw uitvoeren bouwt opnieuw de nieuwste versie;
+zodra de images te downloaden zijn, gebruikt het die.
+
+`VAULTX_BUILD=always` bouwt zonder eerst te proberen downloaden, bijvoorbeeld om een branch te
+proberen: `curl -fsSL https://docs.jbogaert.be/vaultx/install.sh | VAULTX_BUILD=always VAULTX_BRANCH=<branch> bash`.
 
 !!! warning "HTTPS"
     De Bitwarden-apps en passkeys hebben HTTPS nodig. Zet VaultX achter een reverse proxy (bv.
@@ -96,7 +111,8 @@ VAULTX_SECRET_KEY=<openssl rand -hex 32>
 VAULTX_COOKIE_SECURE=true
 ```
 
-en doe `docker compose up -d`.
+en doe `docker compose up -d`. In een checkout van de repository bouwt `docker compose up -d --build`
+de images uit die checkout (met dezelfde `.env` naast `compose.yaml`).
 
 ## Debian / LXC zonder Docker
 

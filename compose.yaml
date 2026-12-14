@@ -7,7 +7,19 @@
 # Updating: run the install command again, or "docker compose pull && docker compose up -d"
 # (the migrations run before the backend starts). The installers fetch this file from the branch
 # main: keep it working with the images of the latest release.
+#
+# Building the images from the source code instead: in a checkout of the repository
+# "docker compose up -d --build"; elsewhere "VAULTX_SOURCE=<directory with the source code>
+# docker compose build backend web". The installers do this by themselves when the images cannot be
+# downloaded (no published release yet, or no access to ghcr.io).
 name: vaultx
+
+x-build-backend: &build-backend
+  context: ${VAULTX_SOURCE:-.}
+  dockerfile: docker/backend.Dockerfile
+  args:
+    VAULTX_COMMIT: ${VAULTX_COMMIT:-}
+    VAULTX_BUILD_DATE: ${VAULTX_BUILD_DATE:-}
 
 services:
   db:
@@ -28,6 +40,7 @@ services:
 
   migrate:
     image: ${VAULTX_IMAGE:-ghcr.io/jbogaert-labs/vaultx}-backend:${VAULTX_VERSION:-latest}
+    build: *build-backend
     command: ["alembic", "upgrade", "head"]
     env_file: .env
     environment:
@@ -40,6 +53,7 @@ services:
 
   backend:
     image: ${VAULTX_IMAGE:-ghcr.io/jbogaert-labs/vaultx}-backend:${VAULTX_VERSION:-latest}
+    build: *build-backend
     restart: unless-stopped
     env_file: .env
     environment:
@@ -52,6 +66,9 @@ services:
 
   web:
     image: ${VAULTX_IMAGE:-ghcr.io/jbogaert-labs/vaultx}-web:${VAULTX_VERSION:-latest}
+    build:
+      context: ${VAULTX_SOURCE:-.}
+      dockerfile: docker/frontend.Dockerfile
     restart: unless-stopped
     environment:
       VAULTX_BACKEND: backend:8000
