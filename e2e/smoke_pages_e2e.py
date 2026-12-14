@@ -1601,6 +1601,36 @@ def main() -> None:
             a11y += a11y_problems(page, "/kluizen (passkeys om te ontgrendelen)")
             if shots:
                 page.screenshot(path=str(shots / "kluizen-ontgrendel-passkeys.png"))
+
+            step("Kluizen en Gebruikers in het Engels: ook de inhoud, met de vertaling die met de pagina laadt")
+            r = page.request.put(f"{ui}/api/v1/me/locale", data={"locale": "en"}, headers=CSRF)
+            assert r.ok, r.text()
+            page.goto(f"{ui}/kluizen")
+            bob_vault = page.locator("tr", has_text="bob@example.com")
+            expect(bob_vault).to_contain_text("2 passkeys to unlock (plugin off)", timeout=30_000)
+            expect(bob_vault).to_contain_text("authenticator app + 1 key")
+            expect(page.locator("main thead")).to_contain_text("Two-step verification")
+            expect(page.locator(".stat", has_text="With a passkey to unlock")).to_contain_text(
+                "plugin off: they don't work now"
+            )
+            for dutch in ("Kluizen", "Tweestapsverificatie", "ontgrendelen", "sleutel"):
+                expect(page.locator("main")).not_to_contain_text(dutch)
+            page.goto(f"{ui}/users")
+            expect(page.locator("main h1")).to_have_text("Users", timeout=30_000)
+            page.goto(f"{ui}/users/{me}")
+            sessions_card = page.locator(".card", has=page.get_by_role("heading", name="Active sessions"))
+            expect(sessions_card.locator("tbody tr")).to_have_count(1, timeout=30_000)
+            expect(sessions_card).to_contain_text("this session")
+            keys_card = page.locator(".card", has=page.get_by_role("heading", name="API keys for your dashboard"))
+            expect(keys_card.get_by_role("button", name="Create key")).to_be_visible()
+            for card in (sessions_card, keys_card):
+                for dutch in ("Afmelden", "deze sessie", "Aangemaakt", "Sleutel", "sleutel"):
+                    expect(card).not_to_contain_text(dutch)
+            a11y += a11y_problems(page, "/users/<eigen> (Engels)")
+            if shots:
+                page.screenshot(path=str(shots / "gebruiker-engels.png"), full_page=True)
+            r = page.request.put(f"{ui}/api/v1/me/locale", data={"locale": None}, headers=CSRF)
+            assert r.ok, r.text()
             page.unroute("**/api/v1/admin/vaults*")
 
             step("Via de zijbalk (lazy geladen pagina's na elkaar)")

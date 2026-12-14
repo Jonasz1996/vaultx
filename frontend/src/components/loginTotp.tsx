@@ -5,12 +5,14 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "../api/client";
 import type { LoginKeyStatus } from "../api/types";
+import { useT } from "../i18n";
 import { QrCode } from "./QrCode";
 import { Badge, Card, ErrorBox } from "./ui";
 
 const BASE = "/api/v1/me/login-totp";
 
 export function LoginAuthenticatorApp() {
+  const t = useT();
   const qc = useQueryClient();
   const q = useQuery({
     queryKey: ["me", "security-keys"],
@@ -56,22 +58,19 @@ export function LoginAuthenticatorApp() {
   if (!s?.has_password) return null;
   return (
     <Card
-      title="Authenticator-app voor het wachtwoordlogin"
-      actions={s.totp ? <Badge tone="good">aan</Badge> : <Badge>uit</Badge>}
+      title={t("users.totp.title")}
+      actions={s.totp ? <Badge tone="good">{t("users.totp.on")}</Badge> : <Badge>{t("users.totp.off")}</Badge>}
     >
       {recovery && (
         <div className="info-box">
           <p>
-            <b>Bewaar deze herstelcode.</b> Ben je je telefoon en je sleutels kwijt, dan log je daarmee toch in met je
-            wachtwoord; de tweede stap voor je login gaat dan uit. Je ziet hem maar één keer.
+            <b>{t("users.totp.keepCode")}</b> {t("users.totp.keepCodeText")}
           </p>
           <code className="mono recovery-code">{recovery}</code>
         </div>
       )}
       <p className="muted small">
-        Na je VaultX-wachtwoord vraagt de loginpagina een code van 6 cijfers uit een app zoals Aegis, 2FAS of Google
-        Authenticator. Dit werkt op elk adres, ook op het LAN-IP, waar een beveiligingssleutel niet kan. Heb je ook een
-        sleutel, dan kies je bij het inloggen zelf.
+        {t("users.totp.intro")}
       </p>
       {pending ? (
         <form
@@ -82,12 +81,12 @@ export function LoginAuthenticatorApp() {
             confirm.mutate();
           }}
         >
-          <QrCode text={pending.uri} alt="QR-code voor je authenticator-app" size={200} />
+          <QrCode text={pending.uri} alt={t("users.totp.qrAlt")} size={200} />
           <p className="small">
-            Scan de QR-code, of typ de sleutel over: <code className="mono">{pending.secret}</code>
+            {t("users.totp.scan")} <code className="mono">{pending.secret}</code>
           </p>
           <label className="field">
-            <span>Code uit de app</span>
+            <span>{t("users.totp.code")}</span>
             <input
               required
               autoFocus
@@ -100,10 +99,10 @@ export function LoginAuthenticatorApp() {
           <ErrorBox error={confirm.error} />
           <div className="form-actions">
             <button className="btn btn-primary" disabled={confirm.isPending || !code}>
-              {confirm.isPending ? "Controleren…" : "Bevestigen en aanzetten"}
+              {confirm.isPending ? t("users.totp.checking") : t("users.totp.confirm")}
             </button>
             <button type="button" className="btn btn-ghost" onClick={reset}>
-              Annuleren
+              {t("common.cancel")}
             </button>
           </div>
         </form>
@@ -118,7 +117,7 @@ export function LoginAuthenticatorApp() {
           }}
         >
           <label className="field">
-            <span>Je VaultX-wachtwoord</span>
+            <span>{t("users.totp.password")}</span>
             <input
               type="password"
               autoComplete="current-password"
@@ -129,7 +128,7 @@ export function LoginAuthenticatorApp() {
           </label>
           {mode === "remove" && (
             <label className="field">
-              <span>Code uit de app of je herstelcode</span>
+              <span>{t("users.totp.codeOrRecovery")}</span>
               <input required autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} />
             </label>
           )}
@@ -139,10 +138,10 @@ export function LoginAuthenticatorApp() {
               className={mode === "add" ? "btn btn-primary" : "btn btn-danger"}
               disabled={start.isPending || remove.isPending || !password}
             >
-              {mode === "add" ? "Verder" : "App weghalen"}
+              {mode === "add" ? t("users.totp.next") : t("users.totp.removeApp")}
             </button>
             <button type="button" className="btn btn-ghost" onClick={reset}>
-              Annuleren
+              {t("common.cancel")}
             </button>
           </div>
         </form>
@@ -150,11 +149,11 @@ export function LoginAuthenticatorApp() {
         <div className="form-actions">
           {s.totp ? (
             <button className="btn btn-ghost btn-danger-text" onClick={() => setMode("remove")}>
-              Authenticator-app weghalen
+              {t("users.totp.remove")}
             </button>
           ) : (
             <button className="btn" onClick={() => setMode("add")}>
-              Authenticator-app koppelen
+              {t("users.totp.add")}
             </button>
           )}
         </div>

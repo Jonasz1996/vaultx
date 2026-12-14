@@ -29,7 +29,8 @@ Ronde 27 staat stil tot deze punten opgelost zijn (281 klaar maar niet gemerged)
      aanmeldt, ziet enkel de apps voor iedereen. Ook toegangsaanvragen en teamgroepen. (#431)
 290. [ ] **Engels: de pagina-inhoud blijft Nederlands** (bug 3): het menu is vertaald, de pagina's (bv. *SSO-overzicht*,
      *Gebruikers*, *Kluizen*) nog niet. Deel 1 (#432): de hele SSO-pagina (tabs, dialogen, badges, controles met een code
-     van de server). De rest volgt per groep pagina's, daarna de foutmeldingen van de server, de auditlog en ntfy.
+     van de server). Deel 2 (#435): *Gebruikers*, de gebruikerspagina en *Kluizen*, met vertalingen die per pagina
+     laden. De rest volgt per groep pagina's, daarna de foutmeldingen van de server, de auditlog en ntfy.
 
 Pentest-aanvulling 14/12 (diepe herhaling op d7e65ec): algemeen (headers, TLS, poorten, firewall) doet ClusterForge voor
 alle apps; in VaultX enkel wat specifiek is. Cipher-volgorde en OCSP/CRL op de VIP komen uit de template van ClusterForge.

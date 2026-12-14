@@ -6,12 +6,14 @@ import { useState } from "react";
 import { api } from "../api/client";
 import type { LoginKeyStatus, WebAuthnOptions } from "../api/types";
 import { formatDate, relative } from "../format";
+import { t as translate, useT } from "../i18n";
 import { createCredential, getAssertion, webAuthnSupported } from "../webauthn";
 import { Badge, Card, ErrorBox } from "./ui";
 
 const BASE = "/api/v1/me/security-keys";
 
 export function LoginSecurityKeys() {
+  const t = useT();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["me", "security-keys"], queryFn: () => api.get<LoginKeyStatus>(BASE) });
   const [mode, setMode] = useState<{ kind: "add" } | { kind: "remove"; id: string } | null>(null);
@@ -45,7 +47,7 @@ export function LoginSecurityKeys() {
       if (!given) {
         const { options } = await api.post<{ options: WebAuthnOptions | null }>(`${BASE}/challenge`);
         if (!options || !supported)
-          throw new Error("Je sleutel werkt hier niet. Vul een code uit je app of je herstelcode in.");
+          throw new Error(translate("users.keys.notHere"));
         proof = { security_key: await getAssertion(options) };
       }
       return api.post(`${BASE}/${id}/remove`, { password, ...proof });
@@ -57,27 +59,24 @@ export function LoginSecurityKeys() {
   if (!s?.has_password) return null;
   return (
     <Card
-      title="Beveiligingssleutels voor het wachtwoordlogin"
-      actions={s.keys.length ? <Badge tone="good">aan</Badge> : <Badge>uit</Badge>}
+      title={t("users.keys.title")}
+      actions={s.keys.length ? <Badge tone="good">{t("users.keys.on")}</Badge> : <Badge>{t("users.keys.off")}</Badge>}
     >
       {recovery && (
         <div className="info-box">
           <p>
-            <b>Bewaar deze herstelcode.</b> Ben je je sleutel kwijt, dan log je daarmee toch in met je wachtwoord; de
-            sleutels voor je login gaan dan uit. Je ziet hem maar één keer.
+            <b>{t("users.keys.keepCode")}</b> {t("users.keys.keepCodeText")}
           </p>
           <code className="mono recovery-code">{recovery}</code>
         </div>
       )}
       <p className="muted small">
-        Na je VaultX-wachtwoord vraagt de loginpagina dan ook je YubiKey, een andere FIDO2-sleutel of een passkey.
-        Werkt enkel op <b>{s.rp_id ?? "een domeinnaam"}</b>; op een IP-adres log je in met je authenticator-app (hierboven)
-        of je herstelcode. Inloggen
-        via Authentik gebruikt de MFA van Authentik zelf. Sleutels voor je kluis stel je in bij Mijn kluis.
+        {t("users.keys.intro.before")} <b>{s.rp_id ?? t("users.keys.intro.aDomain")}</b>
+        {t("users.keys.intro.after")}
       </p>
       {!s.available && (
         <div className="error-box small">
-          VaultX heeft geen domeinnaam (VAULTX_PUBLIC_URL is een IP-adres), dus sleutels kunnen hier niet.
+          {t("users.keys.noDomain")}
         </div>
       )}
       {s.keys.length > 0 && (
@@ -85,23 +84,23 @@ export function LoginSecurityKeys() {
           <table>
             <thead>
               <tr>
-                <th>Naam</th>
-                <th>Gekoppeld</th>
-                <th>Laatst gebruikt</th>
-                <th><span className="sr-only">Acties</span></th>
+                <th>{t("users.keys.columns.name")}</th>
+                <th>{t("users.keys.columns.added")}</th>
+                <th>{t("users.keys.columns.lastUsed")}</th>
+                <th><span className="sr-only">{t("users.keys.columns.actions")}</span></th>
               </tr>
             </thead>
             <tbody>
               {s.keys.map((k) => (
                 <tr key={k.id}>
                   <td>
-                    {k.name} {k.backed_up && <Badge>passkey</Badge>}
+                    {k.name} {k.backed_up && <Badge>{t("users.keys.passkey")}</Badge>}
                   </td>
                   <td>{formatDate(k.created_at)}</td>
-                  <td>{k.last_used_at ? relative(k.last_used_at) : "nog niet"}</td>
+                  <td>{k.last_used_at ? relative(k.last_used_at) : t("users.keys.notYet")}</td>
                   <td className="right">
                     <button className="btn btn-ghost btn-danger-text" onClick={() => setMode({ kind: "remove", id: k.id })}>
-                      Weghalen
+                      {t("users.keys.remove")}
                     </button>
                   </td>
                 </tr>
@@ -122,12 +121,12 @@ export function LoginSecurityKeys() {
         >
           {mode.kind === "add" && (
             <label className="field">
-              <span>Naam (om de sleutel later te herkennen)</span>
+              <span>{t("users.keys.name")}</span>
               <input required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
             </label>
           )}
           <label className="field">
-            <span>Je VaultX-wachtwoord</span>
+            <span>{t("users.keys.password")}</span>
             <input
               type="password"
               autoComplete="current-password"
@@ -138,7 +137,7 @@ export function LoginSecurityKeys() {
           </label>
           {mode.kind === "remove" && (
             <label className="field">
-              <span>Code uit je authenticator-app of herstelcode (leeg: bevestigen met een gekoppelde sleutel)</span>
+              <span>{t("users.keys.proof")}</span>
               <input autoComplete="one-time-code" value={recoveryInput} onChange={(e) => setRecoveryInput(e.target.value)} />
             </label>
           )}
@@ -149,15 +148,15 @@ export function LoginSecurityKeys() {
               disabled={add.isPending || remove.isPending || !password}
             >
               {add.isPending
-                ? "Wachten op je sleutel…"
+                ? t("users.keys.waiting")
                 : remove.isPending
-                  ? "Controleren…"
+                  ? t("users.keys.checking")
                   : mode.kind === "add"
-                    ? "Koppelen"
-                    : "Sleutel weghalen"}
+                    ? t("users.keys.link")
+                    : t("users.keys.removeKey")}
             </button>
             <button type="button" className="btn btn-ghost" onClick={() => setMode(null)}>
-              Annuleren
+              {t("common.cancel")}
             </button>
           </div>
         </form>
@@ -166,10 +165,10 @@ export function LoginSecurityKeys() {
           <button
             className="btn"
             disabled={!s.available || !supported}
-            title={supported ? undefined : "Deze browser ondersteunt geen beveiligingssleutels"}
+            title={supported ? undefined : t("users.keys.unsupported")}
             onClick={() => setMode({ kind: "add" })}
           >
-            Sleutel of passkey toevoegen
+            {t("users.keys.add")}
           </button>
         </div>
       )}

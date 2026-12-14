@@ -1,0 +1,59 @@
+{
+  "twoFa": {
+    "app": "authenticator-app",
+    "keys": {
+      "one": "{count} sleutel",
+      "other": "{count} sleutels"
+    }
+  },
+  "unlock": {
+    "one": "{count} passkey om te ontgrendelen",
+    "other": "{count} passkeys om te ontgrendelen"
+  },
+  "title": "Kluizen",
+  "subtitle": "Per gebruiker: kluis, tweestapsverificatie, apparaten en aantallen. VaultX toont hier nooit inhoud of sleutels.",
+  "stats": {
+    "users": "Actieve gebruikers",
+    "vaults": "Kluizen",
+    "with2fa": "Met tweestapsverificatie",
+    "without2fa": "Zonder tweestapsverificatie",
+    "withUnlock": "Met passkey om te ontgrendelen",
+    "pluginOff": "plugin uit: ze werken nu niet"
+  },
+  "onlyVault": "Enkel met kluis",
+  "empty": "Geen gebruikers gevonden.",
+  "columns": {
+    "user": "Gebruiker",
+    "vault": "Kluis",
+    "twoFa": "Tweestapsverificatie",
+    "devices": "Apparaten",
+    "lastSync": "Laatste sync",
+    "items": "Items",
+    "other": "Overig"
+  },
+  "since": "sinds {date}",
+  "weakTitle": "Lager dan de Bitwarden-standaard. Te wijzigen in de app bij Instellingen > Beveiliging > Sleutels.",
+  "weak": "zwak",
+  "unlockTitle": "Deze passkeys openen de webkluis, Notities en de Configs-kluis zonder master password. Namen toont VaultX hier nooit.",
+  "pluginOff": "(plugin uit)",
+  "lockedUntil": "geblokkeerd tot {date}",
+  "noVault": "geen kluis",
+  "off": "uit",
+  "trashed": "(+{count} in prullenbak)",
+  "other": {
+    "shared": {
+      "one": "{count} gedeelde kluis",
+      "other": "{count} gedeelde kluizen"
+    },
+    "sends": {
+      "one": "{count} Send",
+      "other": "{count} Sends"
+    },
+    "emergency": {
+      "one": "{count} noodcontact",
+      "other": "{count} noodcontacten"
+    },
+    "apiKey": "API-sleutel (CLI)"
+  },
+  "footer": "Tweestapsverificatie van een kluis uitzetten (telefoon en herstelcode kwijt) doe je op de pagina van de gebruiker."
+}

@@ -13,9 +13,11 @@ import { LoginSecurityKeys } from "../components/loginKeys";
 import { LoginAuthenticatorApp } from "../components/loginTotp";
 import { Badge, Card, Empty, ErrorBox, Loading, Modal, PageHeader, SourceBadge } from "../components/ui";
 import { formatDate, relative, roleLabels, userLabel } from "../format";
+import { useT } from "../i18n";
 
 export function UserDetailPage() {
   const { userId = "" } = useParams();
+  const t = useT();
   const qc = useQueryClient();
   const { data: me } = useMe();
   const isSelf = me?.id === userId;
@@ -55,8 +57,8 @@ export function UserDetailPage() {
       setPwOpen(null);
       setPwDone(
         isSelf
-          ? "Je wachtwoord is ingesteld. Je kan nu ook zonder Authentik inloggen."
-          : "Het wachtwoord is ingesteld. Bezorg het veilig aan de gebruiker.",
+          ? t("users.detail.pwSetSelf")
+          : t("users.detail.pwSetOther"),
       );
     },
   });
@@ -69,7 +71,7 @@ export function UserDetailPage() {
     onSuccess: () => {
       refresh();
       setPwOpen(null);
-      setPwDone("Je wachtwoord is gewijzigd. Andere sessies die met je wachtwoord inlogden, zijn afgemeld.");
+      setPwDone(t("users.detail.pwChanged"));
     },
   });
   // Backlog 275: op je eigen pagina blijft je huidige sessie staan (alle andere afmelden).
@@ -93,8 +95,12 @@ export function UserDetailPage() {
         title={userLabel(u)}
         subtitle={
           <>
-            {u.email} {u.is_admin && <Badge tone="info">instantiebeheerder</Badge>}{" "}
-            {u.is_active ? <Badge tone="good">actief</Badge> : <Badge tone="bad">gedeactiveerd</Badge>}
+            {u.email} {u.is_admin && <Badge tone="info">{t("users.detail.adminBadge")}</Badge>}{" "}
+            {u.is_active ? (
+              <Badge tone="good">{t("common.active")}</Badge>
+            ) : (
+              <Badge tone="bad">{t("common.deactivated")}</Badge>
+            )}
           </>
         }
         actions={
@@ -109,7 +115,7 @@ export function UserDetailPage() {
               }}
               disabled={toggle.isPending}
             >
-              {u.is_active ? "Deactiveren…" : "Activeren"}
+              {u.is_active ? t("users.detail.deactivate") : t("users.detail.activate")}
             </button>
           )
         }
@@ -131,7 +137,7 @@ export function UserDetailPage() {
                   });
                 }}
               >
-                Opnieuw afmelden in Authentik
+                {t("users.detail.retryLogout")}
               </button>
             </div>
           )}
@@ -140,24 +146,24 @@ export function UserDetailPage() {
       {pwDone && <div className="info-box">{pwDone}</div>}
       {restored && (
         <div className="info-box">
-          <strong>Je account is hersteld.</strong> Je nieuwe wachtwoord is ingesteld. Stel nu je tweestapsverificatie
-          opnieuw in: een beveiligingssleutel of passkey voor je login (hieronder, bij{" "}
-          <em>Beveiligingssleutels voor het wachtwoordlogin</em>) en de tweestapsverificatie van je kluis op{" "}
-          <Link to="/vault/settings">Mijn kluis</Link>. Je kluis zelf en je master password zijn niet gewijzigd.
+          <strong>{t("users.detail.restored.title")}</strong> {t("users.detail.restored.before")}{" "}
+          <em>{t("users.detail.restored.keys")}</em>
+          {t("users.detail.restored.middle")} <Link to="/vault/settings">{t("users.detail.restored.link")}</Link>
+          {t("users.detail.restored.after")}
         </div>
       )}
       <div className="grid-2">
-        <Card title="Identiteit">
+        <Card title={t("users.detail.identity")}>
           <dl className="kv">
-            <dt>Gebruikersnaam</dt>
+            <dt>{t("users.detail.username")}</dt>
             <dd>{u.username}</dd>
-            <dt>Inloggen</dt>
+            <dt>{t("users.detail.login")}</dt>
             <dd>
               {u.has_authentik && <Badge tone="info">Authentik</Badge>}{" "}
-              {u.has_password && <Badge>VaultX-wachtwoord</Badge>}
+              {u.has_password && <Badge>{t("users.detail.passwordBadge")}</Badge>}
               {locked && (
-                <Badge tone="bad" title="Te veel foute wachtwoorden">
-                  vergrendeld tot {formatDate(u.locked_until)}
+                <Badge tone="bad" title={t("users.detail.lockedTitle")}>
+                  {t("users.detail.lockedUntil", { date: formatDate(u.locked_until) })}
                 </Badge>
               )}
             </dd>
@@ -167,25 +173,25 @@ export function UserDetailPage() {
                 <dd className="mono small">{u.oidc_issuer}</dd>
                 <dt>Subject</dt>
                 <dd className="mono small">{u.oidc_subject}</dd>
-                <dt>Authentik-groepen</dt>
+                <dt>{t("users.detail.groups")}</dt>
                 <dd>{u.idp_groups?.length ? u.idp_groups.map((g) => <Badge key={g}>{g}</Badge>) : "—"}</dd>
               </>
             )}
             {u.has_password && (
               <>
-                <dt>Wachtwoord gewijzigd</dt>
+                <dt>{t("users.detail.pwChangedAt")}</dt>
                 <dd>{formatDate(u.password_changed_at)}</dd>
               </>
             )}
-            <dt>Laatste login</dt>
+            <dt>{t("users.detail.lastLogin")}</dt>
             <dd>{formatDate(u.last_login_at)}</dd>
-            <dt>Aangemaakt</dt>
+            <dt>{t("users.detail.created")}</dt>
             <dd>{formatDate(u.created_at)}</dd>
           </dl>
         </Card>
-        <Card title="Lidmaatschappen">
+        <Card title={t("users.detail.memberships")}>
           {u.memberships.length === 0 ? (
-            <Empty>Geen lidmaatschappen.</Empty>
+            <Empty>{t("users.detail.noMemberships")}</Empty>
           ) : (
             <ul className="plain-list">
               {u.memberships.map((m) => (
@@ -206,20 +212,20 @@ export function UserDetailPage() {
         </Card>
       </div>
       {(me?.is_admin || (isSelf && u.has_password)) && (
-        <Card title="Toegang">
+        <Card title={t("users.detail.access")}>
           <dl className="kv">
-            <dt>Wachtwoordlogin</dt>
+            <dt>{t("users.detail.pwLogin")}</dt>
             <dd>
-              {u.has_password ? "Kan inloggen met gebruikersnaam of e-mail en wachtwoord." : "Geen VaultX-wachtwoord."}
+              {u.has_password ? t("users.detail.pwCan") : t("users.detail.pwNone")}
               <div className="actions-inline">
                 {isSelf && u.has_password && (
                   <button className="btn" onClick={() => setPwOpen("own")}>
-                    Mijn wachtwoord wijzigen
+                    {t("users.detail.changeOwn")}
                   </button>
                 )}
                 {me?.is_admin && (
                   <button className="btn" onClick={() => setPwOpen("admin")}>
-                    {u.has_password ? "Wachtwoord resetten" : "Wachtwoord instellen"}
+                    {u.has_password ? t("users.detail.reset") : t("users.detail.set")}
                   </button>
                 )}
                 {me?.is_admin && u.has_password && u.has_authentik && (
@@ -227,25 +233,25 @@ export function UserDetailPage() {
                     className="btn btn-danger"
                     disabled={removePassword.isPending}
                     onClick={() => {
-                      if (confirm("Wachtwoordlogin weghalen? Inloggen kan dan enkel nog via Authentik.")) {
+                      if (confirm(t("users.detail.removeConfirm"))) {
                         removePassword.mutate();
                       }
                     }}
                   >
-                    Wachtwoordlogin weghalen
+                    {t("users.detail.remove")}
                   </button>
                 )}
               </div>
             </dd>
             {me?.is_admin && (
               <>
-                <dt>Beheerdersrechten</dt>
+                <dt>{t("users.detail.adminRights")}</dt>
                 <dd>
                   {u.admin_granted
-                    ? "Instantiebeheerder, toegekend in VaultX."
+                    ? t("users.detail.adminGranted")
                     : adminViaGroup
-                      ? "Instantiebeheerder via een Authentik-groep."
-                      : "Geen instantiebeheerder."}
+                      ? t("users.detail.adminViaGroup")
+                      : t("users.detail.adminNone")}
                   {!(isSelf && u.admin_granted && !adminViaGroup) && (
                     <div className="actions-inline">
                       <button
@@ -253,7 +259,7 @@ export function UserDetailPage() {
                         disabled={setAdmin.isPending}
                         onClick={() => setAdmin.mutate(!u.admin_granted)}
                       >
-                        {u.admin_granted ? "Rechten intrekken in VaultX" : "Beheerder maken in VaultX"}
+                        {u.admin_granted ? t("users.detail.revokeAdmin") : t("users.detail.makeAdmin")}
                       </button>
                     </div>
                   )}
@@ -281,19 +287,18 @@ export function UserDetailPage() {
         />
       )}
       <Modal
-        title={pwOpen === "own" ? "Mijn wachtwoord wijzigen" : u.has_password ? "Wachtwoord resetten" : "Wachtwoord instellen"}
+        title={pwOpen === "own" ? t("users.detail.changeOwn") : u.has_password ? t("users.detail.reset") : t("users.detail.set")}
         open={pwOpen !== null}
         onClose={() => setPwOpen(null)}
       >
         {pwOpen === "admin" && !u.has_password && u.has_authentik && (
           <p className="muted small">
-            Daarna kan {userLabel(u)} ook zonder Authentik inloggen, met gebruikersnaam {u.username ?? u.email} en dit
-            wachtwoord. Het blijft hetzelfde account, met dezelfde kluis en notities.
+            {t("users.detail.pwHint", { name: userLabel(u), username: u.username ?? u.email ?? "" })}
           </p>
         )}
         <PasswordForm
           own={pwOpen === "own"}
-          submitLabel={pwOpen === "own" ? "Wijzigen" : "Opslaan"}
+          submitLabel={pwOpen === "own" ? t("users.detail.change") : t("common.save")}
           error={pwOpen === "own" ? changeOwn.error : setPassword.error}
           pending={pwOpen === "own" ? changeOwn.isPending : setPassword.isPending}
           onSubmit={(v) =>
@@ -304,18 +309,18 @@ export function UserDetailPage() {
         />
       </Modal>
       <Card
-        title="Actieve sessies"
+        title={t("users.detail.sessions")}
         actions={
           isSelf ? (
             (sessions.data ?? []).some((s) => !s.current) && (
               <button className="btn" onClick={() => revoke.mutate()} disabled={revoke.isPending}>
-                Alle andere afmelden
+                {t("users.detail.signOutOthers")}
               </button>
             )
           ) : (
             (sessions.data?.length ?? 0) > 0 && (
               <button className="btn" onClick={() => revoke.mutate()} disabled={revoke.isPending}>
-                Alle sessies intrekken
+                {t("users.detail.revokeAll")}
               </button>
             )
           )
@@ -326,14 +331,14 @@ export function UserDetailPage() {
             <table>
               <thead>
                 <tr>
-                  <th>Gestart</th>
-                  <th>Via</th>
-                  <th>Laatst actief</th>
-                  <th>Verloopt</th>
+                  <th>{t("users.detail.columns.started")}</th>
+                  <th>{t("users.detail.columns.via")}</th>
+                  <th>{t("users.detail.columns.lastActive")}</th>
+                  <th>{t("users.detail.columns.expires")}</th>
                   <th>IP</th>
-                  <th>Browser</th>
+                  <th>{t("users.detail.columns.browser")}</th>
                   <th>
-                    <span className="sr-only">Afmelden</span>
+                    <span className="sr-only">{t("users.detail.signOut")}</span>
                   </th>
                 </tr>
               </thead>
@@ -341,9 +346,9 @@ export function UserDetailPage() {
                 {sessions.data.map((s) => (
                   <tr key={s.id}>
                     <td>
-                      {formatDate(s.created_at)} {s.current && <Badge tone="info">deze sessie</Badge>}
+                      {formatDate(s.created_at)} {s.current && <Badge tone="info">{t("users.detail.thisSession")}</Badge>}
                     </td>
-                    <td>{s.auth_method === "password" ? "wachtwoord" : "Authentik"}</td>
+                    <td>{s.auth_method === "password" ? t("users.detail.viaPassword") : "Authentik"}</td>
                     <td>{relative(s.last_seen_at)}</td>
                     <td>{formatDate(s.expires_at)}</td>
                     <td className="mono small">{s.ip_address}</td>
@@ -354,9 +359,9 @@ export function UserDetailPage() {
                           className="btn small"
                           onClick={() => revokeOne.mutate(s.id)}
                           disabled={revokeOne.isPending}
-                          aria-label={`Sessie van ${formatDate(s.created_at)} afmelden`}
+                          aria-label={t("users.detail.signOutSession", { date: formatDate(s.created_at) })}
                         >
-                          Afmelden
+                          {t("users.detail.signOut")}
                         </button>
                       )}
                     </td>
@@ -366,12 +371,12 @@ export function UserDetailPage() {
             </table>
           </div>
         ) : (
-          <Empty>Geen actieve sessies.</Empty>
+          <Empty>{t("users.detail.noSessions")}</Empty>
         )}
       </Card>
       {me?.is_admin && (
-        <Card title="Recente activiteit">
-          {audit.data?.items.length ? <AuditTable items={audit.data.items} /> : <Empty>Geen activiteit.</Empty>}
+        <Card title={t("users.detail.activity")}>
+          {audit.data?.items.length ? <AuditTable items={audit.data.items} /> : <Empty>{t("users.detail.noActivity")}</Empty>}
         </Card>
       )}
     </>

@@ -1,12 +1,29 @@
-const dtf = new Intl.DateTimeFormat("nl-BE", { dateStyle: "medium", timeStyle: "short" });
-const rtf = new Intl.RelativeTimeFormat("nl", { numeric: "auto" });
+import { described, labels, locale, t } from "./i18n";
+
+// Datums en vaste labels in de taal van de gebruiker (webcheck 13/12): Nederlands zoals in België
+// (13 dec. 2026), Engels zoals de browser het voor die taal doet.
+const formatters = new Map<string, { dtf: Intl.DateTimeFormat; rtf: Intl.RelativeTimeFormat }>();
+
+function formatter(): { dtf: Intl.DateTimeFormat; rtf: Intl.RelativeTimeFormat } {
+  const code = locale();
+  let f = formatters.get(code);
+  if (!f) {
+    f = {
+      dtf: new Intl.DateTimeFormat(code === "nl" ? "nl-BE" : code, { dateStyle: "medium", timeStyle: "short" }),
+      rtf: new Intl.RelativeTimeFormat(code, { numeric: "auto" }),
+    };
+    formatters.set(code, f);
+  }
+  return f;
+}
 
 export function formatDate(value: string | null | undefined): string {
-  return value ? dtf.format(new Date(value)) : "—";
+  return value ? formatter().dtf.format(new Date(value)) : "—";
 }
 
 export function relative(value: string | null | undefined): string {
-  if (!value) return "nooit";
+  if (!value) return t("format.never");
+  const { rtf } = formatter();
   const diff = (new Date(value).getTime() - Date.now()) / 1000;
   const abs = Math.abs(diff);
   if (abs < 60) return rtf.format(Math.round(diff), "second");
@@ -23,61 +40,23 @@ export function formatSize(bytes: number): string {
 }
 
 export function userLabel(u: { display_name: string | null; email: string | null; username: string | null }) {
-  return u.display_name || u.email || u.username || "(onbekend)";
+  return u.display_name || u.email || u.username || t("format.unknownUser");
 }
 
-export const roleLabels: Record<string, string> = {
-  owner: "Eigenaar",
-  admin: "Beheerder",
-  member: "Lid",
-  maintainer: "Maintainer",
-};
+export const roleLabels: Record<string, string> = labels("format.roles", ["owner", "admin", "member", "maintainer"]);
 
-export const authLabels: Record<string, string> = {
-  forward_auth: "Authentik forward auth",
-  oidc: "OIDC",
-  saml: "SAML",
-  header: "Proxy-headers",
-  access_list: "NPM access list",
-  app: "Eigen login",
-  none: "Geen",
-  unknown: "Onbekend",
-};
+export const authLabels: Record<string, string> = labels("format.auth", ["forward_auth", "oidc", "saml", "header", "access_list", "app", "none", "unknown"]);
 
 type Tone = "neutral" | "good" | "warn" | "bad" | "info";
 
-export const statusInfo: Record<string, { label: string; tone: Tone; hint: string }> = {
-  protected: { label: "Beschermd", tone: "good", hint: "Aanmelden verloopt via Authentik" },
-  restricted: { label: "Beperkt", tone: "info", hint: "Afgeschermd, maar niet via Authentik" },
-  unprotected: { label: "Open", tone: "bad", hint: "Bewust zonder aanmelding" },
-  unknown: { label: "Onbekend", tone: "warn", hint: "Aanmelding nog niet bepaald: zet een label of vul het in" },
-  offline: { label: "Offline", tone: "bad", hint: "Host uitgeschakeld of nginx-fout in NPM" },
-  removed: { label: "Verdwenen", tone: "neutral", hint: "Host staat niet meer in NPM" },
-};
+export const statusInfo: Record<string, { label: string; tone: Tone; hint: string }> = described(
+  "format.status",
+  { protected: "good", restricted: "info", unprotected: "bad", unknown: "warn", offline: "bad", removed: "neutral" },
+);
 
-export const changeStatusInfo: Record<string, { label: string; tone: Tone; hint: string }> = {
-  running: { label: "Bezig", tone: "info", hint: "VaultX is de host aan het wijzigen" },
-  applied: { label: "Uitgevoerd", tone: "good", hint: "De wijziging staat in NPM" },
-  rolled_back: { label: "Teruggezet", tone: "warn", hint: "De controle faalde; de vorige config staat er weer" },
-  rollback_failed: {
-    label: "Terugzetten mislukt",
-    tone: "bad",
-    hint: "Zet de vorige config met de hand terug in NPM (zie details)",
-  },
-  refused: { label: "Niet uitgevoerd", tone: "neutral", hint: "VaultX heeft niets gewijzigd" },
-  interrupted: { label: "Onderbroken", tone: "bad", hint: "Kijk de host na in NPM" },
-};
+export const changeStatusInfo: Record<string, { label: string; tone: Tone; hint: string }> = described(
+  "format.changeStatus",
+  { running: "info", applied: "good", rolled_back: "warn", rollback_failed: "bad", refused: "neutral", interrupted: "bad" },
+);
 
-export const actionLabels: Record<string, string> = {
-  protect: "Beschermen",
-  unprotect: "Bescherming weghalen",
-  publish: "Publiceren",
-  unpublish: "Depubliceren",
-  create: "Aanmaken",
-  update: "Bewerken",
-  delete: "Verwijderen",
-  enable: "Aanzetten",
-  disable: "Uitzetten",
-  renew: "Certificaat vernieuwen",
-  upload: "Certificaat opladen",
-};
+export const actionLabels: Record<string, string> = labels("format.actions", ["protect", "unprotect", "publish", "unpublish", "create", "update", "delete", "enable", "disable", "renew", "upload"]);

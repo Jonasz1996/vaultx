@@ -1,0 +1,59 @@
+{
+  "twoFa": {
+    "app": "authenticator app",
+    "keys": {
+      "one": "{count} key",
+      "other": "{count} keys"
+    }
+  },
+  "unlock": {
+    "one": "{count} passkey to unlock",
+    "other": "{count} passkeys to unlock"
+  },
+  "title": "Vaults",
+  "subtitle": "Per user: vault, two-step verification, devices and counts. VaultX never shows content or keys here.",
+  "stats": {
+    "users": "Active users",
+    "vaults": "Vaults",
+    "with2fa": "With two-step verification",
+    "without2fa": "Without two-step verification",
+    "withUnlock": "With a passkey to unlock",
+    "pluginOff": "plugin off: they don't work now"
+  },
+  "onlyVault": "Only with a vault",
+  "empty": "No users found.",
+  "columns": {
+    "user": "User",
+    "vault": "Vault",
+    "twoFa": "Two-step verification",
+    "devices": "Devices",
+    "lastSync": "Last sync",
+    "items": "Items",
+    "other": "Other"
+  },
+  "since": "since {date}",
+  "weakTitle": "Lower than the Bitwarden default. Change it in the app under Settings > Security > Keys.",
+  "weak": "weak",
+  "unlockTitle": "These passkeys open the web vault, Notes and the Configs vault without the master password. VaultX never shows their names here.",
+  "pluginOff": "(plugin off)",
+  "lockedUntil": "blocked until {date}",
+  "noVault": "no vault",
+  "off": "off",
+  "trashed": "(+{count} in the bin)",
+  "other": {
+    "shared": {
+      "one": "{count} shared vault",
+      "other": "{count} shared vaults"
+    },
+    "sends": {
+      "one": "{count} Send",
+      "other": "{count} Sends"
+    },
+    "emergency": {
+      "one": "{count} emergency contact",
+      "other": "{count} emergency contacts"
+    },
+    "apiKey": "API key (CLI)"
+  },
+  "footer": "To turn off a vault's two-step verification (phone and recovery code lost), go to the user's page."
+}

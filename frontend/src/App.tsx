@@ -5,6 +5,7 @@ import { useMe } from "./api/hooks";
 import { Layout } from "./components/Layout";
 import { SsoTabsLayout } from "./components/ssoTabs";
 import { ErrorBox, Loading } from "./components/ui";
+import { loadNamespaces } from "./i18n";
 import { DashboardPage } from "./pages/Dashboard";
 import { LoginPage } from "./pages/Login";
 
@@ -12,10 +13,12 @@ import { LoginPage } from "./pages/Login";
 // pas als je ze opent (Notities met Markdown en grafieken, de kluis met zijn crypto, de
 // beheerpagina's). Na een update kan een open tabblad nog naar oude bestandsnamen vragen: dan één
 // keer de pagina herladen.
-function page<K extends string>(load: () => Promise<Record<K, ComponentType<any>>>, name: K) {
+// `ns`: de naamruimten met de teksten van de pagina (src/i18n/locales/<taal>/<naam>.json); die laden
+// mee, zodat de pagina meteen in de juiste taal rendert.
+function page<K extends string>(load: () => Promise<Record<K, ComponentType<any>>>, name: K, ns: string[] = []) {
   return lazy(() =>
-    load().then(
-      (m) => {
+    Promise.all([load(), loadNamespaces(...ns)]).then(
+      ([m]) => {
         try {
           sessionStorage.removeItem(RELOAD_KEY);
         } catch {
@@ -52,7 +55,7 @@ const BrowserExtensionsPage = page(() => import("./pages/BrowserExtensions"), "B
 const IntegrationsPage = page(() => import("./pages/Integrations"), "IntegrationsPage");
 const PluginsPage = page(() => import("./pages/Plugins"), "PluginsPage");
 const SsoPluginsPage = page(() => import("./pages/SsoPlugins"), "SsoPluginsPage");
-const SsoBeheerPage = page(() => import("./pages/SsoBeheer"), "SsoBeheerPage");
+const SsoBeheerPage = page(() => import("./pages/SsoBeheer"), "SsoBeheerPage", ["sso"]);
 const VerloopPage = page(() => import("./pages/Verloop"), "VerloopPage");
 const SysteemPage = page(() => import("./pages/Systeem"), "SysteemPage");
 const AboutPage = page(() => import("./pages/About"), "AboutPage");
@@ -64,9 +67,9 @@ const OrganizationsPage = page(() => import("./pages/Organizations"), "Organizat
 const SsoMigrationPage = page(() => import("./pages/SsoMigration"), "SsoMigrationPage");
 const TeamDetailPage = page(() => import("./pages/TeamDetail"), "TeamDetailPage");
 const TeamsPage = page(() => import("./pages/Teams"), "TeamsPage");
-const UserDetailPage = page(() => import("./pages/UserDetail"), "UserDetailPage");
-const UsersPage = page(() => import("./pages/Users"), "UsersPage");
-const VaultsPage = page(() => import("./pages/Vaults"), "VaultsPage");
+const UserDetailPage = page(() => import("./pages/UserDetail"), "UserDetailPage", ["users"]);
+const UsersPage = page(() => import("./pages/Users"), "UsersPage", ["users"]);
+const VaultsPage = page(() => import("./pages/Vaults"), "VaultsPage", ["vaults"]);
 const VaultPage = page(() => import("./pages/Vault"), "VaultPage");
 const MyAppsPage = page(() => import("./pages/MyApps"), "MyAppsPage");
 const SendReceivePage = page(() => import("./pages/SendReceive"), "SendReceivePage");

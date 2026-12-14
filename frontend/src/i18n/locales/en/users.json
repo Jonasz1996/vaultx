@@ -1,0 +1,219 @@
+{
+  "detail": {
+    "pwSetSelf": "Your password is set. You can now also sign in without Authentik.",
+    "pwSetOther": "The password is set. Get it to the user safely.",
+    "pwChanged": "Your password has been changed. Other sessions that signed in with your password have been signed out.",
+    "adminBadge": "instance admin",
+    "deactivate": "Deactivate…",
+    "activate": "Activate",
+    "retryLogout": "Sign out in Authentik again",
+    "restored": {
+      "title": "Your account has been restored.",
+      "before": "Your new password is set. Now set up two-step verification again: a security key or passkey for your sign-in (below, under",
+      "keys": "Security keys for password sign-in",
+      "middle": ") and your vault's two-step verification on",
+      "link": "My vault",
+      "after": ". Your vault itself and your master password have not changed."
+    },
+    "identity": "Identity",
+    "username": "Username",
+    "login": "Sign-in",
+    "passwordBadge": "VaultX password",
+    "lockedTitle": "Too many wrong passwords",
+    "lockedUntil": "locked until {date}",
+    "groups": "Authentik groups",
+    "pwChangedAt": "Password changed",
+    "lastLogin": "Last sign-in",
+    "created": "Created",
+    "memberships": "Memberships",
+    "noMemberships": "No memberships.",
+    "access": "Access",
+    "pwLogin": "Password sign-in",
+    "pwCan": "Can sign in with username or email and password.",
+    "pwNone": "No VaultX password.",
+    "changeOwn": "Change my password",
+    "reset": "Reset password",
+    "set": "Set password",
+    "removeConfirm": "Remove password sign-in? Signing in will then only work via Authentik.",
+    "remove": "Remove password sign-in",
+    "adminRights": "Admin rights",
+    "adminGranted": "Instance admin, granted in VaultX.",
+    "adminViaGroup": "Instance admin via an Authentik group.",
+    "adminNone": "Not an instance admin.",
+    "revokeAdmin": "Revoke rights in VaultX",
+    "makeAdmin": "Make admin in VaultX",
+    "pwHint": "Then {name} can also sign in without Authentik, with username {username} and this password. It stays the same account, with the same vault and notes.",
+    "change": "Change",
+    "sessions": "Active sessions",
+    "signOutOthers": "Sign out all others",
+    "revokeAll": "Revoke all sessions",
+    "columns": {
+      "started": "Started",
+      "via": "Via",
+      "lastActive": "Last active",
+      "expires": "Expires",
+      "browser": "Browser"
+    },
+    "signOut": "Sign out",
+    "thisSession": "this session",
+    "viaPassword": "password",
+    "signOutSession": "Sign out session from {date}",
+    "noSessions": "No active sessions.",
+    "activity": "Recent activity",
+    "noActivity": "No activity."
+  },
+  "title": "Users",
+  "subtitle": "Authentik users appear at their first sign-in. Regular accounts with a VaultX password are created here.",
+  "create": "Create account",
+  "createTitle": "Create a regular account",
+  "columns": {
+    "name": "Name",
+    "email": "Email",
+    "status": "Status",
+    "login": "Sign-in",
+    "groups": "Authentik groups",
+    "lastLogin": "Last sign-in"
+  },
+  "adminBadge": "admin",
+  "passwordBadge": "password",
+  "accounts": {
+    "newPassword": "New password",
+    "hide": "Hide",
+    "show": "Show",
+    "generate": "Generate",
+    "notMaster": "Don't use your vault's master password.",
+    "again": "Again",
+    "mismatch": "The two passwords don't match.",
+    "intro": "A regular account signs in with username (or email) and password, without Authentik. The email address also becomes the vault's address.",
+    "username": "Username",
+    "email": "Email",
+    "displayName": "Display name",
+    "admin": "Instance admin",
+    "current": "Current password"
+  },
+  "deactivate": {
+    "logoutFailed": "{name} is deactivated, but signing out in Authentik failed: {error}",
+    "loggedOut": {
+      "one": "{name} is deactivated and signed out in Authentik: {count} session ended ({accounts}).",
+      "other": "{name} is deactivated and signed out in Authentik: {count} sessions ended ({accounts})."
+    },
+    "nobody": "{name} is deactivated. There was nobody to sign out in Authentik.",
+    "skipped": "The authentik Default Admin ({accounts}) was skipped: VaultX never signs it out.",
+    "notFound": {
+      "one": "{count} identity no longer exists in Authentik.",
+      "other": "{count} identities no longer exist in Authentik."
+    },
+    "title": "Deactivate {name}",
+    "intro": "{name} can then no longer sign in to VaultX. All sessions in VaultX stop right away and the Bitwarden apps sign out. The vault, notes and links are kept; you can activate the account again later.",
+    "alsoAuthentik": "Also sign out everywhere in Authentik",
+    "authentikHelp": "Ends the sessions of {name} in Authentik, including linked Authentik accounts: apps behind Authentik then ask to sign in again. VaultX always skips the authentik Default Admin (akadmin). The Authentik account itself stays active; blocking new sign-ins is done in Authentik.",
+    "button": "Deactivate"
+  },
+  "identities": {
+    "title": "Authentik accounts",
+    "link": "Link Authentik account",
+    "onlyThere": "Linking only works on the address where Authentik sign-in works.",
+    "linked": "The Authentik account is linked.",
+    "own": "You signed in to Authentik with the account that already belongs to this VaultX account. Sign out of Authentik and pick the other account (e.g. akadmin) when linking.",
+    "intro": "Authentik is an extra way to sign in: your email and password always keep working. Link a second Authentik account here (e.g. akadmin) and it signs you in to this account instead of a new, empty one. If you're already signed in to Authentik as another account, sign out there first.",
+    "none": "No Authentik account linked yet.",
+    "columns": {
+      "account": "Authentik account",
+      "linked": "Linked",
+      "lastUsed": "Last used",
+      "actions": "Actions"
+    },
+    "ownBadge": "own",
+    "unlink": "Unlink"
+  },
+  "totp": {
+    "title": "Authenticator app for password sign-in",
+    "on": "on",
+    "off": "off",
+    "keepCode": "Keep this recovery code.",
+    "keepCodeText": "If you lose your phone and your keys, it still lets you sign in with your password; the second step for your sign-in is then turned off. You only see it once.",
+    "intro": "After your VaultX password, the sign-in page asks for a 6-digit code from an app such as Aegis, 2FAS or Google Authenticator. This works on every address, including the LAN IP, where a security key can't. If you also have a key, you choose when you sign in.",
+    "qrAlt": "QR code for your authenticator app",
+    "scan": "Scan the QR code, or type the key:",
+    "code": "Code from the app",
+    "checking": "Checking…",
+    "confirm": "Confirm and turn on",
+    "password": "Your VaultX password",
+    "codeOrRecovery": "Code from the app or your recovery code",
+    "next": "Next",
+    "removeApp": "Remove app",
+    "remove": "Remove authenticator app",
+    "add": "Link authenticator app"
+  },
+  "keys": {
+    "notHere": "Your key doesn't work here. Enter a code from your app or your recovery code.",
+    "title": "Security keys for password sign-in",
+    "on": "on",
+    "off": "off",
+    "keepCode": "Keep this recovery code.",
+    "keepCodeText": "If you lose your key, it still lets you sign in with your password; the keys for your sign-in are then turned off. You only see it once.",
+    "intro": {
+      "before": "After your VaultX password, the sign-in page then also asks for your YubiKey, another FIDO2 key or a passkey. Only works on",
+      "aDomain": "a domain name",
+      "after": "; on an IP address you sign in with your authenticator app (above) or your recovery code. Signing in via Authentik uses Authentik's own MFA. Keys for your vault are set up under My vault."
+    },
+    "noDomain": "VaultX has no domain name (VAULTX_PUBLIC_URL is an IP address), so keys can't be used here.",
+    "columns": {
+      "name": "Name",
+      "added": "Added",
+      "lastUsed": "Last used",
+      "actions": "Actions"
+    },
+    "passkey": "passkey",
+    "notYet": "not yet",
+    "remove": "Remove",
+    "name": "Name (to recognise the key later)",
+    "password": "Your VaultX password",
+    "proof": "Code from your authenticator app or recovery code (empty: confirm with a linked key)",
+    "waiting": "Waiting for your key…",
+    "checking": "Checking…",
+    "link": "Link",
+    "removeKey": "Remove key",
+    "unsupported": "This browser doesn't support security keys",
+    "add": "Add a key or passkey"
+  },
+  "apiKeys": {
+    "title": "API keys for your dashboard",
+    "create": "Create key",
+    "createShort": "Create",
+    "intro": {
+      "before": "With a key, another program (such as your dashboard) reads statistics from VaultX via",
+      "after": ": number of vault items per type, signed-in devices, sessions, apps, links and sign-ins of the last 24 hours.",
+      "admin": "As an administrator you get the figures for all of VaultX.",
+      "own": "You only get your own figures.",
+      "readOnly": "A key can't change anything and never returns passwords, notes or links themselves."
+    },
+    "copyNow": "Copy this key now.",
+    "copyNowText": "VaultX only stores a hash; you only see it once.",
+    "try": "Try it:",
+    "valid": "Valid for",
+    "days": {
+      "one": "{count} day",
+      "other": "{count} days"
+    },
+    "year": "1 year",
+    "expires": "Every key expires. Create a new one in time and then revoke the old one.",
+    "warning": "Some keys never expire or aren't used. Revoke them if you no longer need them.",
+    "columns": {
+      "key": "Key",
+      "created": "Created",
+      "expires": "Expires"
+    },
+    "usedFrom": "{when} from {ip}",
+    "revoke": "Revoke",
+    "warnings": {
+      "noExpiry": "no expiry date",
+      "expired": "expired",
+      "neverUsed": "never used",
+      "unused": {
+        "one": "not used for {count} day",
+        "other": "not used for {count} days"
+      }
+    }
+  }
+}
