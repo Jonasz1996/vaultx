@@ -869,7 +869,11 @@ function pageKey(sender, stage) {
 
 // Instellingen (popupvenster > Instellingen), met hun toegelaten waarden. sync: gaat met het
 // VaultX-profiel mee naar je andere browsers; de rest geldt per browser.
-//   autofill, autoEnter   automatisch invullen en zelf op Enter drukken (standaard aan)
+//   autofill              op een site zonder eigen keuze automatisch invullen (aan) of pas na een klik
+//                         op het VaultX-icoon in het veld (uit). Standaard uit sinds 0.9.10 (Invuller
+//                         ronde 2, 14/12, punt 1): wat ingevuld staat, kan een script op de pagina lezen.
+//                         Per site te kiezen (siteFill, popupvenster > Tab of het keuzemenu)
+//   autoEnter             na het invullen zelf op Enter drukken (standaard aan)
 //   notices               meldingen in de pagina (bv. "inloggen lukte niet"). Standaard uit (Jonas
 //                         7/12): meldingen gaan straks via ntfy; een mislukte login staat ook zonder
 //                         melding op Mijn kluis
@@ -892,7 +896,7 @@ function pageKey(sender, stage) {
 //                         moet in VaultX aan staan). Uit in één van beide als ook de Bitwarden-extensie
 //                         in deze browser passkeys gebruikt
 const SETTINGS = {
-  autofill: { type: "bool", def: true, sync: true },
+  autofill: { type: "bool", def: false, sync: true },
   autoEnter: { type: "bool", def: true, sync: true },
   notices: { type: "bool", def: false, sync: true },
   profileSync: { type: "bool", def: false },
@@ -973,6 +977,7 @@ async function settingsLog() {
     const cur = (await local.get("settings")) || {};
     for (const k of SYNCED_SETTINGS) if (validSetting(k, cur[k])) log[`set:${k}`] = { v: cur[k], at: 0 };
     for (const [origin, id] of Object.entries((await local.get("preferred")) || {})) log[`pref:${origin}`] = { v: id, at: 0 };
+    for (const [origin, mode] of Object.entries((await local.get("siteFill")) || {})) log[`fill:${origin}`] = { v: mode, at: 0 };
     await local.set("settingsLog", log);
   }
   return log;
@@ -981,9 +986,11 @@ async function settingsLog() {
 async function logSetting(key, value) {
   const log = await settingsLog();
   log[key] = { v: value, at: Date.now() };
-  // Hoogstens 1000 sites in het logboek (ook vergeten keuzes): de oudste eerst weg.
-  const prefs = Object.keys(log).filter((k) => k.startsWith("pref:")).sort((a, b) => log[a].at - log[b].at);
-  for (const k of prefs.slice(0, Math.max(0, prefs.length - 1000))) delete log[k];
+  // Hoogstens 1000 sites per soort in het logboek (ook vergeten keuzes): de oudste eerst weg.
+  for (const kind of ["pref:", "fill:"]) {
+    const keys = Object.keys(log).filter((k) => k.startsWith(kind)).sort((a, b) => log[a].at - log[b].at);
+    for (const k of keys.slice(0, Math.max(0, keys.length - 1000))) delete log[k];
+  }
   await local.set("settingsLog", log);
   scheduleProfile();
 }
@@ -1021,8 +1028,66 @@ async function forgetSite(tabId) {
   return { ok: true };
 }
 
+// Per site (origin): automatisch invullen ("auto") of pas na een klik op het VaultX-icoon in het veld
+// ("click"), Invuller ronde 2 (14/12, punt 1). Zonder eigen keuze geldt Instellingen > Invullen >
+// "Op nieuwe sites automatisch invullen" (standaard uit). Hoogstens 500 sites, gaat mee met het
+// VaultX-profiel (fill:<origin> in het logboek).
+const SITE_FILL_MAX = 500;
+async function siteMode(url) {
+  const origin = VXMatch.originOf(url);
+  const own = origin ? ((await local.get("siteFill")) || {})[origin] : undefined;
+  if (own === "auto" || own === "click") return { origin, mode: own, own: true };
+  return { origin, mode: (await settings()).autofill ? "auto" : "click", own: false };
+}
+async function setSiteMode(origin, mode) {
+  if (!origin) return;
+  const keep = mode === "auto" || mode === "click";
+  const map = (await local.get("siteFill")) || {};
+  delete map[origin];
+  if (keep) map[origin] = mode;
+  const keys = Object.keys(map);
+  for (const k of keys.slice(0, Math.max(0, keys.length - SITE_FILL_MAX))) delete map[k];
+  await local.set("siteFill", map);
+  await logSetting(`fill:${origin}`, keep ? mode : null);
+}
+
+/** Popupvenster (Tab): de keuze voor de site in dit tabblad. */
+async function tabSiteMode(tabId) {
+  const tab = await ext.tabs.get(tabId);
+  const url = tab?.url && VXMatch.parse(tab.url) ? tab.url : null;
+  if (!url) return { origin: null };
+  return { ...(await siteMode(url)), host: new URL(url).host };
+}
+async function setTabSiteMode({ tabId, mode }) {
+  const tab = await ext.tabs.get(tabId);
+  const origin = tab?.url ? VXMatch.originOf(tab.url) : null;
+  await setSiteMode(origin, mode);
+  return tabSiteMode(tabId);
+}
+/** Instellingen > Keuze per site: alle sites met een eigen keuze. */
+async function siteModes() {
+  const map = (await local.get("siteFill")) || {};
+  return { sites: Object.entries(map).map(([origin, mode]) => ({ origin, mode })).sort((a, b) => a.origin.localeCompare(b.origin)) };
+}
+async function forgetSiteMode({ origin }) {
+  if (typeof origin === "string" && ((await local.get("siteFill")) || {})[origin]) await setSiteMode(origin, null);
+  return siteModes();
+}
+
 function publicItem(i) {
   return { id: i.id, name: i.name || t("(zonder naam)"), username: i.username };
+}
+
+/** Het keuzemenu: het item dat je op deze site koos bovenaan, de rest op naam. */
+function menuItems(candidates, preferredId) {
+  const choices = candidates.filter((i) => !i.reprompt).map(publicItem);
+  choices.sort(
+    (a, b) =>
+      Number(b.id === preferredId) - Number(a.id === preferredId) ||
+      a.name.localeCompare(b.name, "nl") ||
+      (a.username || "").localeCompare(b.username || "", "nl"),
+  );
+  return choices;
 }
 
 async function credentialsFor(item, stage, ldap = false) {
@@ -1096,7 +1161,8 @@ async function formAnswer(msg, sender) {
 
   // Gekozen in het popupvenster of het keuzemenu: dat item, zonder de automatische regels (een
   // item met "master password opnieuw vragen" enkel na het master password in het popupvenster).
-  const chosen = pending.get(sender.tab.id);
+  // Een veld waarin al iets staat (passive): nooit invullen, hoogstens het icoon tonen.
+  const chosen = msg.passive ? null : pending.get(sender.tab.id);
   if (chosen) {
     const item = candidates.find((i) => i.id === chosen.itemId);
     if (item && Date.now() - chosen.at < 60_000) {
@@ -1114,12 +1180,18 @@ async function formAnswer(msg, sender) {
     return { mode: "failed", item: item ? publicItem(item) : null, notify: (await settings()).notices === true };
   }
 
-  const pick = VXMatch.autoPick(candidates, await preferredFor(sender.url), await settings());
+  const preferred = await preferredFor(sender.url);
+  const site = await siteMode(sender.url);
+  if ((site.mode === "click" || msg.passive) && !msg.explicit) {
+    // Pas na een klik (Invuller ronde 2, punt 1): het VaultX-icoon in het veld, het keuzemenu pas
+    // als je erop klikt. Tot dan staat er niets in de pagina dat een script daar kan lezen.
+    const items = menuItems(candidates, preferred);
+    return items.length ? { mode: "icon", items, offerAuto: site.mode === "click" } : { mode: "none", reason: "reprompt" };
+  }
+  const pick = VXMatch.autoPick(candidates, preferred);
   if (pick) return fillAnswer(pick, stage, sender, false, ldap);
   // Meerdere passende items (of items die niet automatisch mogen): het keuzemenu bij het veld.
-  const choices = candidates.filter((i) => !i.reprompt).map(publicItem);
-  choices.sort((a, b) => a.name.localeCompare(b.name, "nl") || (a.username || "").localeCompare(b.username || "", "nl"));
-  return { mode: "choose", items: choices };
+  return { mode: "choose", items: menuItems(candidates, preferred) };
 }
 
 async function fillAnswer(item, stage, sender, chosenByUser, ldap = false, verified = false) {
@@ -1142,6 +1214,8 @@ async function onChoose(msg, sender) {
   const { candidates, ldap } = await candidatesFor(all, sender.url, msg.stage);
   const item = candidates.find((i) => i.id === msg.itemId);
   if (!item) return { mode: "none" };
+  // "Voortaan automatisch invullen op deze site" aangevinkt in het keuzemenu.
+  if (msg.auto === true) await setSiteMode(VXMatch.originOf(sender.url), "auto");
   return { ...(await fillAnswer(item, msg.stage, sender, true, ldap)), lang: VXI18n.getLang() };
 }
 
@@ -1286,8 +1360,13 @@ async function applySettingsLog(log) {
     .filter(([k, e]) => k.startsWith("pref:") && e && typeof e.v === "string")
     .sort((a, b) => a[1].at - b[1].at)
     .slice(-PREFERRED_MAX);
+  const fills = Object.entries(log)
+    .filter(([k, e]) => k.startsWith("fill:") && e && (e.v === "auto" || e.v === "click"))
+    .sort((a, b) => a[1].at - b[1].at)
+    .slice(-SITE_FILL_MAX);
   await local.set("settings", next);
   await local.set("preferred", Object.fromEntries(prefs.map(([k, e]) => [k.slice(5), e.v])));
+  await local.set("siteFill", Object.fromEntries(fills.map(([k, e]) => [k.slice(5), e.v])));
   await local.set("settingsLog", log);
 }
 
@@ -1526,9 +1605,13 @@ const handlers = {
   // content script op de eigen VaultX-pagina (Browserextensies)
   "vx-hello": (m, sender) => hello(sender),
   "vx-forget-site": (m) => forgetSite(m.tabId),
+  "vx-site-mode": (m) => tabSiteMode(m.tabId),
+  "vx-set-site-mode": (m) => setTabSiteMode(m),
+  "vx-site-modes": () => siteModes(),
+  "vx-forget-site-mode": (m) => forgetSiteMode(m),
 };
 // Meer berichten van het popupvenster in bg/kluis.js (die voegt ze hier toe).
-const POPUP_ONLY = new Set(["vx-unlock-authentik", "vx-check-authentik", "vx-status", "vx-login", "vx-unlock", "vx-lock", "vx-logout", "vx-sync", "vx-tab-items", "vx-fill-tab", "vx-settings", "vx-set-settings", "vx-forget-site", "vx-profile", "vx-profile-sync", "vx-profile-versions", "vx-profile-restore"]);
+const POPUP_ONLY = new Set(["vx-unlock-authentik", "vx-check-authentik", "vx-status", "vx-login", "vx-unlock", "vx-lock", "vx-logout", "vx-sync", "vx-tab-items", "vx-fill-tab", "vx-settings", "vx-set-settings", "vx-forget-site", "vx-site-mode", "vx-set-site-mode", "vx-site-modes", "vx-forget-site-mode", "vx-profile", "vx-profile-sync", "vx-profile-versions", "vx-profile-restore"]);
 
 // Eerst de taal zetten, dan pas berichten beantwoorden.
 const ready = applyLanguage().catch(() => undefined);

@@ -281,6 +281,35 @@
     };
   };
 
+  // ---------------------------------------------------------------- automatisch of na een klik, per site
+
+  VXP.views.siteModes = async () => {
+    const err = errorBox();
+    const { sites } = await call("vx-site-modes");
+    const forget = async (origin) => {
+      try {
+        await call("vx-forget-site-mode", { origin });
+        await VXP.show({ view: "siteModes" }, { keepStack: true });
+      } catch (ex) {
+        showError(err, ex);
+      }
+    };
+    return {
+      title: t("Keuze per site"),
+      node: h("div", { class: "item-view" },
+        h("p", { class: "small muted pad-x" }, t("Sites waar je zelf koos hoe VaultX invult. Weghalen: de site volgt weer de instelling voor nieuwe sites.")),
+        h("section", { class: "card" },
+          sites.length
+            ? sites.map((x) => h("div", { class: "line" },
+                h("div", { class: "line-text" },
+                  h("div", { class: "value" }, x.origin),
+                  h("div", { class: "label" }, x.mode === "auto" ? t("Automatisch invullen") : t("Pas na een klik"))),
+                h("div", { class: "line-actions" }, iconButton("trash", t("Weghalen"), () => forget(x.origin)))))
+            : h("p", { class: "muted small" }, t("Nog geen sites."))),
+        err),
+    };
+  };
+
   // ---------------------------------------------------------------- sneltoetsen
 
   async function shortcutsBox() {
@@ -373,7 +402,9 @@
       pinBox(status, err));
 
     const autofill = card(t("Invullen"),
-      toggle("autofill", t("Automatisch invullen als het adres past")),
+      toggle("autofill", t("Op nieuwe sites automatisch invullen")),
+      h("p", { class: "muted small" }, t("Uit: pas invullen na een klik op het VaultX-icoon in het veld, zodat een script op de pagina niets kan lezen voor je kiest. Per site te kiezen op Tab of in het keuzemenu.")),
+      h("button", { type: "button", class: "nav-line", onclick: () => VXP.go({ view: "siteModes" }) }, icon("globe", 16), h("span", {}, t("Keuze per site")), icon("chevron", 14)),
       toggle("autoEnter", t("Daarna zelf op Enter drukken")),
       toggle("notices", t("Meldingen in de pagina tonen (bv. inloggen lukte niet)")),
       toggle("askAdd", t("Vragen om nieuwe logins op te slaan")),

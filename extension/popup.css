@@ -219,3 +219,6 @@ body.passkey-window { width: 100%; height: 100vh; }
 .passkey-one input[type=radio] { display: none; }
 fieldset.choices { border: 0; padding: 0; margin: 0 0 10px; }
 .content > .update-banner { margin: 8px 12px; }
+
+/* Tab: automatisch invullen op deze site, of pas na een klik (Invuller ronde 2, punt 1) */
+.site-mode { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 6px 0 2px; }

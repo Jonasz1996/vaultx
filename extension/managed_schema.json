@@ -12,7 +12,8 @@
       "type": "string"
     },
     "autofill": {
-      "title": "Automatisch invullen",
+      "title": "Op nieuwe sites automatisch invullen",
+      "description": "false (standaard sinds 0.9.10) = pas na een klik op het VaultX-icoon in het veld. Een keuze per site gaat voor.",
       "type": "boolean"
     },
     "autoEnter": {

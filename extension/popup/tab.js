@@ -101,6 +101,28 @@
         p.kind === "add" ? h("button", { type: "button", class: "link small", onclick: never }, t("Nooit voor deze site")) : null));
   }
 
+  /**
+   * Automatisch invullen op deze site, of pas na een klik op het VaultX-icoon in het veld (Invuller
+   * ronde 2, punt 1). Zonder eigen keuze geldt de instelling voor nieuwe sites.
+   */
+  async function siteModeLine(tab) {
+    let site;
+    try {
+      site = await call("vx-site-mode", { tabId: tab.id });
+    } catch {
+      return null;
+    }
+    if (!site?.origin) return null;
+    const set = (mode) => call("vx-set-site-mode", { tabId: tab.id, mode }).then(() => VXP.show({ view: "tab" }));
+    return h("div", { class: "pad-x site-mode" },
+      h("label", { class: "check small" },
+        h("input", { type: "checkbox", checked: site.mode === "auto", onchange: (e) => set(e.target.checked ? "auto" : "click") }),
+        ` ${t("Automatisch invullen op deze site")}`),
+      site.own
+        ? h("button", { type: "button", class: "link small", onclick: () => set(null) }, t("Zoals nieuwe sites"))
+        : h("span", { class: "muted small" }, site.mode === "auto" ? t("(zoals nieuwe sites: automatisch)") : t("(zoals nieuwe sites: pas na een klik)")));
+  }
+
   function section(title, ...children) {
     return h("section", { class: "section" }, h("h2", { class: "section-title" }, title), children);
   }
@@ -144,6 +166,7 @@
         loginRows.length
           ? h("ul", { class: "items" }, loginRows)
           : h("p", { class: "muted small pad-x" }, page ? t("Geen login voor deze pagina (exact dezelfde host en poort als een adres in het item).") : t("Op deze pagina vult VaultX niets in.")),
+        logins.length ? await siteModeLine(tab) : null,
         logins.some((i) => i.preferred)
           ? h("button", { type: "button", class: "link small pad-x", onclick: () => call("vx-forget-site", { tabId: tab.id }).then(() => VXP.show({ view: "tab" })) }, t("Keuze voor deze site vergeten"))
           : null,
