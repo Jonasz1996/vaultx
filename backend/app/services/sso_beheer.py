@@ -16,7 +16,9 @@ geen geheimen over deze routes: van een kluisitem enkel het id.
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import re
+import time
 from typing import Any
 from urllib.parse import urlsplit
 from uuid import UUID
@@ -51,6 +53,7 @@ from app.services.sso_live import (
     apply_change,
     check_all,
     host_of,
+    not_found,
     plan_change,
     read_state,
     read_state_full,
@@ -60,6 +63,20 @@ from app.services.sso_migration import SsoMigrationService
 from app.services.sso_recipes import live_hosts
 
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,254}$")
+
+# Webcheck 13/12: de pagina controleert in stukken (hoogstens MAX_CHECK_SLUGS apps per aanroep, zodat
+# geen enkele aanroep tegen de time-out van een proxy loopt). De stand uit Authentik onthoudt VaultX
+# daarom even: tien aanroepen na elkaar lezen Authentik niet tien keer volledig. Het overzicht (GET)
+# leest altijd vers en vult dit geheugen; een wijziging via VaultX wist het.
+MAX_CHECK_SLUGS = 25
+LIVE_CACHE_SECONDS = 120.0
+_live_cache: dict[str, tuple[float, LiveState]] = {}
+
+
+def forget_live() -> None:
+    _live_cache.clear()
+
+
 LOGIN_TYPE = 1
 
 
@@ -151,14 +168,28 @@ class SsoBeheerService:
     def authentik_on(self) -> bool:
         return plugins.is_enabled("authentik", self.settings) and self.settings.authentik_api_enabled
 
+    def _cache_key(self) -> str:
+        """Per Authentik en token (enkel een hash ervan, en enkel in het geheugen)."""
+        token = self.settings.authentik_api_token
+        secret = token.get_secret_value() if token else ""
+        return f"{self.settings.authentik_base_url}|{hashlib.sha256(secret.encode()).hexdigest()[:16]}"
+
     async def live_full(self) -> tuple[LiveState | None, str | None]:
         if not self.authentik_on:
             return None, None
         try:
             async with self._authentik() as client:
-                return await read_state_full(client), None
+                state = await read_state_full(client)
         except AuthentikError as exc:
             return None, exc.message
+        _live_cache[self._cache_key()] = (time.monotonic(), state)
+        return state, None
+
+    async def _live_recent(self) -> tuple[LiveState | None, str | None]:
+        hit = _live_cache.get(self._cache_key())
+        if hit is not None and time.monotonic() - hit[0] < LIVE_CACHE_SECONDS:
+            return hit[1], None
+        return await self.live_full()
 
     async def live(self) -> tuple[list[LiveApp], str | None]:
         state, error = await self.live_full()
@@ -376,13 +407,32 @@ class SsoBeheerService:
         if not p.is_admin:
             raise PermissionDeniedError("Enkel een instantiebeheerder leest of wijzigt Authentik hier")
 
-    async def check(self, p: Principal) -> dict[str, Any]:
+    async def check(self, p: Principal, slugs: list[str] | None = None) -> dict[str, Any]:
+        """Werkt de SSO? Zonder ``slugs`` alle apps; met ``slugs`` enkel die (de pagina vraagt ze in
+        stukken). Elke gevraagde app krijgt een uitkomst, ook als ze intussen uit Authentik verdween."""
         self._admin(p)
-        live, error = await self.live()
-        if error:
-            return {"error": error, "results": []}
         base = self.settings.authentik_public_base.rstrip("/")
-        return {"error": None, "results": await check_all(live, base)}
+        if slugs is None:
+            live, error = await self.live()
+            if error:
+                return {"error": error, "results": []}
+            return {"error": None, "results": await check_all(live, base)}
+        if len(slugs) > MAX_CHECK_SLUGS:
+            raise InvalidOperationError(f"Hoogstens {MAX_CHECK_SLUGS} apps per controle")
+        if not self.authentik_on:
+            off = "Authentik is niet ingesteld (Integraties) of de plugin staat uit"
+            return {"error": off, "results": []}
+        state, error = await self._live_recent()
+        if error or state is None:
+            return {"error": error or "Authentik lezen lukte niet", "results": []}
+        apps = {a.slug: a for a in state.apps}
+        wanted = list(dict.fromkeys(slugs))
+        found = [apps[s] for s in wanted if s in apps]
+        if not found and state.warnings:
+            # Niets gevonden omdat Authentik (intussen) niet te lezen is, niet omdat de apps weg zijn.
+            return {"error": "Authentik lezen lukte niet: " + "; ".join(state.warnings[:3]), "results": []}
+        done = {r["slug"]: r for r in await check_all(found, base)}
+        return {"error": None, "results": [done.get(s) or not_found(s) for s in wanted]}
 
     async def change_authentik(
         self, p: Principal, slug: str, change: LiveChange, *, apply: bool, icon_for: IconFor | None = None
@@ -395,6 +445,7 @@ class SsoBeheerService:
                 live = await read_state(client)
                 app, steps, actions = await plan_change(client, live, slug, change, icon_for)
                 if apply and actions:
+                    forget_live()
                     await apply_change(client, app, actions)
         except AuthentikError as exc:
             raise InvalidOperationError(exc.message) from exc
@@ -425,6 +476,7 @@ class SsoBeheerService:
                     if url is None:
                         continue
                     if apply:
+                        forget_live()
                         try:
                             await client.set_application_icon(app.slug, url)
                         except AuthentikError as exc:

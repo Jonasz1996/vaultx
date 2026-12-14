@@ -13,6 +13,7 @@ geheimen over deze routes: geen client secrets, enkel client-id's (die zijn publ
 from __future__ import annotations
 
 import asyncio
+import logging
 from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import urlsplit
@@ -28,8 +29,15 @@ from app.services.sso_plugins import registry
 KINDS = {"oauth2": "oidc", "saml": "saml", "proxy": "forward_auth", "ldap": "ldap"}
 METHOD_LABELS = {"oidc": "OIDC", "saml": "SAML", "forward_auth": "forward-auth", "ldap": "LDAP"}
 HTTP_TIMEOUT = 6.0
+# Webcheck 13/12: de controle van één app duurt nooit langer dan dit (discovery + app samen); daarna
+# staat er "afgebroken" bij die app en gaat de rest gewoon door.
+APP_TIMEOUT = 15.0
+# Hoeveel apps tegelijk (per aanroep; de pagina controleert in stukken van een tiental apps).
+PARALLEL = 8
 # Testen gebruiken een eigen transport (httpx.MockTransport).
 HTTP_TRANSPORT: httpx.AsyncBaseTransport | None = None
+
+log = logging.getLogger(__name__)
 
 
 def host_of(url: str | None) -> str | None:
@@ -241,77 +249,135 @@ async def read_state(client: AuthentikClient) -> list[LiveApp]:
 
 
 async def _get(client: httpx.AsyncClient, url: str) -> tuple[int | None, str | None]:
+    """Enkel de statuscode: de inhoud wordt nooit gelezen (een app die eindeloos streamt, zoals een
+    camera of iptv, of een groot bestand houdt de controle zo niet op). Een adres dat httpx niet kan
+    gebruiken (bv. een regex als redirect URI, een ongeldige poort of hostnaam) is een gewone uitkomst
+    voor die app, geen fout voor de hele controle (webcheck 13/12)."""
     try:
-        r = await client.get(url)
-        return r.status_code, None
+        async with client.stream("GET", url) as r:
+            return r.status_code, None
     except httpx.HTTPError as exc:
         return None, exc.__class__.__name__
+    except (httpx.InvalidURL, ValueError):  # ook UnicodeError/IDNAError van een vreemde hostnaam
+        return None, "ongeldig adres"
 
 
-async def check_app(app: LiveApp, public_base: str) -> dict[str, Any]:
-    """Werkt de SSO van deze app? Enkel lezen: Authentik en de app zelf, niets wordt gewijzigd."""
-    checks: list[dict[str, str]] = []
-
-    def add(level: str, message: str) -> None:
-        checks.append({"level": level, "message": message})
-
+def _client() -> httpx.AsyncClient:
     # Interne apps hebben vaak een eigen certificaat; er gaat niets geheims mee.
-    async with httpx.AsyncClient(
+    return httpx.AsyncClient(
         verify=False,  # noqa: S501
         timeout=HTTP_TIMEOUT,
         follow_redirects=False,
         transport=HTTP_TRANSPORT,
-    ) as http:
-        if app.provider_pk is None:
-            add("fout", "Geen provider gekoppeld aan deze Authentik-app")
-        elif app.kind == "oauth2":
-            url = f"{public_base}/application/o/{app.slug}/.well-known/openid-configuration"
-            status, err = await _get(http, url)
-            if status == 200:
-                add("ok", "OIDC-discovery van Authentik antwoordt")
-            else:
-                add("fout", f"OIDC-discovery antwoordt niet ({err or f'HTTP {status}'})")
-            if not app.redirect_uris:
-                add("fout", "Geen redirect URI ingesteld")
-        elif app.kind == "saml":
-            status, err = await _get(http, f"{public_base}/application/saml/{app.slug}/metadata/")
-            if status == 200:
-                add("ok", "SAML-metadata van Authentik antwoordt")
-            else:
-                add("fout", f"SAML-metadata antwoordt niet ({err or f'HTTP {status}'})")
-        elif app.kind in ("proxy", "ldap") and app.in_outpost is not None:
-            if app.in_outpost:
-                add("ok", "Provider zit in een outpost")
-            else:
-                add("fout", "Provider zit in geen enkele outpost: de app is niet bereikbaar via Authentik")
-        if app.provider_pk is not None and app.groups_known and not app.groups:
-            add("let_op", "Geen groep gekoppeld: iedereen met een Authentik-account mag erin")
-        target = app.launch_url or (f"https://{app.external_host}" if app.external_host else None)
-        if not target and app.redirect_uris:
-            parts = urlsplit(app.redirect_uris[0])
-            target = f"{parts.scheme}://{parts.netloc}/"
-        if target and host_of(target):
-            status, err = await _get(http, target)
-            if status is not None and status < 500:
-                add("ok", f"App bereikbaar ({urlsplit(target).netloc}, HTTP {status})")
-            else:
-                add("let_op", f"App niet bereikbaar vanaf VaultX ({err or f'HTTP {status}'})")
-    level = "ok"
+        limits=httpx.Limits(max_connections=PARALLEL * 2, max_keepalive_connections=PARALLEL),
+    )
+
+
+# Tekens die in een hostnaam nooit voorkomen, wel in een redirect URI met matching mode "regex".
+_REGEX_CHARS = frozenset("*\\()|^$?+{}")
+
+
+def _origin(url: str) -> str | None:
+    """Het adres van de app uit een redirect URI, of None (ongeldig, of een regex)."""
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return None
+    if parts.scheme not in ("http", "https") or not parts.netloc or _REGEX_CHARS & set(parts.netloc):
+        return None
+    return f"{parts.scheme}://{parts.netloc}/"
+
+
+def _status(checks: list[dict[str, str]]) -> str:
     if any(c["level"] == "fout" for c in checks):
-        level = "fout"
-    elif any(c["level"] == "let_op" for c in checks):
-        level = "let_op"
-    return {"slug": app.slug, "status": level, "checks": checks}
+        return "fout"
+    if any(c["level"] == "let_op" for c in checks):
+        return "let_op"
+    return "ok"
+
+
+async def _run_checks(
+    app: LiveApp, public_base: str, http: httpx.AsyncClient, checks: list[dict[str, str]]
+) -> None:
+    def add(level: str, message: str) -> None:
+        checks.append({"level": level, "message": message})
+
+    if app.provider_pk is None:
+        add("fout", "Geen provider gekoppeld aan deze Authentik-app")
+    elif app.kind == "oauth2":
+        url = f"{public_base}/application/o/{app.slug}/.well-known/openid-configuration"
+        status, err = await _get(http, url)
+        if status == 200:
+            add("ok", "OIDC-discovery van Authentik antwoordt")
+        else:
+            add("fout", f"OIDC-discovery antwoordt niet ({err or f'HTTP {status}'})")
+        if not app.redirect_uris:
+            add("fout", "Geen redirect URI ingesteld")
+    elif app.kind == "saml":
+        status, err = await _get(http, f"{public_base}/application/saml/{app.slug}/metadata/")
+        if status == 200:
+            add("ok", "SAML-metadata van Authentik antwoordt")
+        else:
+            add("fout", f"SAML-metadata antwoordt niet ({err or f'HTTP {status}'})")
+    elif app.kind in ("proxy", "ldap") and app.in_outpost is not None:
+        if app.in_outpost:
+            add("ok", "Provider zit in een outpost")
+        else:
+            add("fout", "Provider zit in geen enkele outpost: de app is niet bereikbaar via Authentik")
+    if app.provider_pk is not None and app.groups_known and not app.groups:
+        add("let_op", "Geen groep gekoppeld: iedereen met een Authentik-account mag erin")
+    target = app.launch_url or (f"https://{app.external_host}" if app.external_host else None)
+    if not target and app.redirect_uris:
+        target = _origin(app.redirect_uris[0])
+    if target and host_of(target):
+        status, err = await _get(http, target)
+        if status is not None and status < 500:
+            add("ok", f"App bereikbaar ({urlsplit(target).netloc}, HTTP {status})")
+        else:
+            add("let_op", f"App niet bereikbaar vanaf VaultX ({err or f'HTTP {status}'})")
+
+
+async def check_app(app: LiveApp, public_base: str, http: httpx.AsyncClient | None = None) -> dict[str, Any]:
+    """Werkt de SSO van deze app? Enkel lezen: Authentik en de app zelf, niets wordt gewijzigd.
+
+    Nooit een fout naar boven (webcheck 13/12: één vreemde app liet de controle van alle 95 apps
+    mislukken met een 500): een te trage of mislukte controle wordt een "let op" bij deze app, met
+    wat er tot dan wel gecontroleerd was."""
+    checks: list[dict[str, str]] = []
+    try:
+        async with asyncio.timeout(APP_TIMEOUT):
+            if http is None:
+                async with _client() as own:
+                    await _run_checks(app, public_base, own, checks)
+            else:
+                await _run_checks(app, public_base, http, checks)
+    except TimeoutError:
+        slow = f"Controle afgebroken na {APP_TIMEOUT:g} s: Authentik of de app antwoordt te traag"
+        checks.append({"level": "let_op", "message": slow})
+    except Exception as exc:  # noqa: BLE001 - één app mag de controle van de rest nooit laten mislukken
+        log.warning("SSO-controle van %s mislukt", app.slug, exc_info=True)
+        checks.append({"level": "let_op", "message": f"Controle mislukt ({exc.__class__.__name__})"})
+    return {"slug": app.slug, "status": _status(checks), "checks": checks}
+
+
+def not_found(slug: str) -> dict[str, Any]:
+    """Een gevraagde app die (intussen) niet meer in Authentik staat."""
+    return {
+        "slug": slug,
+        "status": "let_op",
+        "checks": [{"level": "let_op", "message": "Niet (meer) gevonden in Authentik; vernieuw de pagina"}],
+    }
 
 
 async def check_all(apps: list[LiveApp], public_base: str) -> list[dict[str, Any]]:
-    sem = asyncio.Semaphore(8)
+    sem = asyncio.Semaphore(PARALLEL)
+    async with _client() as http:
 
-    async def one(a: LiveApp) -> dict[str, Any]:
-        async with sem:
-            return await check_app(a, public_base)
+        async def one(a: LiveApp) -> dict[str, Any]:
+            async with sem:
+                return await check_app(a, public_base, http)
 
-    return list(await asyncio.gather(*(one(a) for a in apps)))
+        return list(await asyncio.gather(*(one(a) for a in apps)))
 
 
 # ---------------------------------------------------------------- aanpassen

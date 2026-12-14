@@ -12,17 +12,18 @@ import { useMe, usePluginOn } from "../api/hooks";
 import type { Organization } from "../api/types";
 import { Badge, Card, Empty, ErrorBox, Loading, Modal, PageHeader, Stat } from "../components/ui";
 import { formatDate } from "../format";
+import { useT } from "../i18n";
 import { originKey } from "../vault/appCoverage";
 import { analyze, knownLeaks, problemsOf } from "../vault/health";
 import { ProblemBadges, useSavedLeaks } from "../vault/healthBadges";
 import type { ItemView } from "../vault/items";
 import { useWebVault } from "../vault/webSession";
+import { slugsOf, useSsoCheck, type SsoCheck } from "./ssoCheck";
 import { loadWebVault, SYNC_KEY } from "./VaultItems";
 import {
   autofillOptions,
   lines,
   worstStatus,
-  type CheckResult,
   type IconPlan,
   type LiveApp,
   type SsoApp,
@@ -110,20 +111,23 @@ function AuthentikCell({ row }: { row: SsoApp }) {
   );
 }
 
-function WorksCell({
-  row,
-  results,
-  onShow,
-}: {
-  row: SsoApp;
-  results: Map<string, CheckResult> | null;
-  onShow: () => void;
-}) {
+function WorksCell({ row, check, onShow }: { row: SsoApp; check: SsoCheck; onShow: () => void }) {
+  const t = useT();
   const slugs = row.authentik_apps.map((a) => a.slug);
   if (!slugs.length) return <span className="muted">—</span>;
-  if (!results) return <span className="muted small">controleren…</span>;
+  if (slugs.some((s) => check.pending.has(s))) return <span className="muted small">{t("sso.check.checking")}</span>;
+  const results = check.results;
   const st = worstStatus(slugs, results);
-  if (!st) return <span className="muted">—</span>;
+  const failed = slugs.flatMap((s) => check.failed.get(s) ?? []);
+  if (!st) {
+    if (!failed.length) return <span className="muted">—</span>;
+    // Webcheck 13/12: de reden tonen in plaats van eeuwig "controleren…".
+    return (
+      <button className="btn-link" onClick={onShow} title={[...new Set(failed)].join("\n")}>
+        <Badge tone="neutral">{t("sso.check.failedShort")}</Badge>
+      </button>
+    );
+  }
   const messages = slugs.flatMap((s) => results.get(s)?.checks ?? []).map((c) => c.message);
   return (
     <button className="btn-link" onClick={onShow} title={messages.join("\n")}>
@@ -132,26 +136,25 @@ function WorksCell({
   );
 }
 
-function ChecksDialog({
-  row,
-  results,
-  onClose,
-}: {
-  row: SsoApp;
-  results: Map<string, CheckResult>;
-  onClose: () => void;
-}) {
+function ChecksDialog({ row, check, onClose }: { row: SsoApp; check: SsoCheck; onClose: () => void }) {
+  const t = useT();
   return (
     <Modal title={`Werkt de SSO? ${row.name}`} open onClose={onClose}>
       {row.authentik_apps.map((a) => (
         <section key={a.slug}>
           <h3 className="mono">{a.slug}</h3>
           <ul className="checks">
-            {(results.get(a.slug)?.checks ?? []).map((c, i) => (
+            {(check.results.get(a.slug)?.checks ?? []).map((c, i) => (
               <li key={i} className={`check-${c.level === "fout" ? "block" : c.level === "let_op" ? "warn" : "ok"}`}>
                 {c.message}
               </li>
             ))}
+            {check.failed.has(a.slug) && (
+              <li className="check-warn">
+                {t("sso.check.failedShort")}: {check.failed.get(a.slug)}
+              </li>
+            )}
+            {check.pending.has(a.slug) && <li className="muted">{t("sso.check.checking")}</li>}
           </ul>
         </section>
       ))}
@@ -163,7 +166,7 @@ function ChecksDialog({
   );
 }
 
-function AuthentikEditor({ app }: { app: LiveApp }) {
+function AuthentikEditor({ app, onApplied }: { app: LiveApp; onApplied: (slug: string) => void }) {
   const qc = useQueryClient();
   const [launch, setLaunch] = useState(app.launch_url ?? "");
   const [redirects, setRedirects] = useState(app.redirect_uris.join("\n"));
@@ -188,7 +191,7 @@ function AuthentikEditor({ app }: { app: LiveApp }) {
     onSuccess: () => {
       setPreview(null);
       void qc.invalidateQueries({ queryKey: KEY });
-      void qc.invalidateQueries({ queryKey: CHECK_KEY });
+      onApplied(app.slug);
     },
   });
   const edit = () => setPreview(null);
@@ -492,15 +495,17 @@ function EditDialog({
   items,
   admin,
   onClose,
+  onApplied,
 }: {
   row: SsoApp;
   items: ItemView[] | null;
   admin: boolean;
   onClose: () => void;
+  onApplied: (slug: string) => void;
 }) {
   return (
     <Modal title={`SSO: ${row.name}`} open onClose={onClose} wide>
-      {admin && row.authentik_apps.map((a) => <AuthentikEditor key={a.slug} app={a} />)}
+      {admin && row.authentik_apps.map((a) => <AuthentikEditor key={a.slug} app={a} onApplied={onApplied} />)}
       {row.application_id ? (
         <VaultxSettings row={row} items={items} onClose={onClose} />
       ) : (
@@ -622,8 +627,6 @@ function VaultxSettings({ row, items, onClose }: { row: SsoApp; items: ItemView[
   );
 }
 
-const CHECK_KEY = ["sso-beheer", "check"];
-
 export function SsoBeheerPage() {
   const data = useQuery({ queryKey: KEY, queryFn: () => api.get<SsoBeheer>("/api/v1/sso-beheer") });
   const { key, request } = useWebVault();
@@ -635,13 +638,11 @@ export function SsoBeheerPage() {
   });
   const me = useMe();
   const admin = Boolean(me.data?.is_admin);
-  const check = useQuery({
-    queryKey: CHECK_KEY,
-    queryFn: () => api.post<{ error: string | null; results: CheckResult[] }>("/api/v1/sso-beheer/check"),
-    enabled: admin && Boolean(data.data?.authentik_live),
-    staleTime: 60_000,
-  });
-  const results = check.data ? new Map(check.data.results.map((r) => [r.slug, r])) : null;
+  const t = useT();
+  // Webcheck 13/12: in stukken van een tiental apps, met de uitkomst zodra ze binnenkomt.
+  const allSlugs = useMemo(() => slugsOf(data.data?.items ?? []), [data.data]);
+  const check = useSsoCheck(allSlugs, admin && Boolean(data.data?.authentik_live));
+  const failedReasons = [...new Set(check.failed.values())];
   const [showStale, setShowStale] = useState(false);
   const [iconsOpen, setIconsOpen] = useState(false);
   const [editing, setEditing] = useState<SsoApp | null>(null);
@@ -671,13 +672,13 @@ export function SsoBeheerPage() {
               </button>
               <button
                 className="btn"
-                disabled={check.isFetching}
+                disabled={check.running}
                 onClick={() => {
-                  void data.refetch();
-                  void check.refetch();
+                  // Eerst de stand uit Authentik vers lezen, dan opnieuw controleren.
+                  void data.refetch().then(() => check.restart());
                 }}
               >
-                {check.isFetching ? "Controleren…" : "Opnieuw controleren"}
+                {check.running ? t("sso.check.running", { done: check.done, total: check.total }) : t("sso.check.again")}
               </button>
             </>
           ) : undefined
@@ -708,7 +709,12 @@ export function SsoBeheerPage() {
           Gelezen uit Authentik: {d.authentik_counts.applicaties} applicaties, {d.authentik_counts.providers} providers.
         </p>
       )}
-      {check.data?.error && <div className="error-box">Controle: {check.data.error}</div>}
+      {check.error && <div className="error-box">{t("sso.check.error", { message: check.error })}</div>}
+      {!check.error && !check.running && check.failed.size > 0 && (
+        <div className="warn-box small">
+          {t("sso.check.failedSummary", { count: check.failed.size, reason: failedReasons.join("; ") })}
+        </div>
+      )}
       {unregistered.length > 0 && (
         <div className="info-box small">
           In Authentik gevonden maar nog niet als toestel geregistreerd:{" "}
@@ -784,7 +790,7 @@ export function SsoBeheerPage() {
                         <AuthentikCell row={r} />
                       </td>
                       <td>
-                        <WorksCell row={r} results={results} onShow={() => setDetails(r)} />
+                        <WorksCell row={r} check={check} onShow={() => setDetails(r)} />
                       </td>
                       <td>
                         <AutofillCell row={r} names={names} problems={problems} />
@@ -828,9 +834,10 @@ export function SsoBeheerPage() {
           admin={admin}
           items={key ? (vault.data?.items ?? null) : null}
           onClose={() => setEditing(null)}
+          onApplied={(slug) => check.recheck([slug])}
         />
       )}
-      {details && results && <ChecksDialog row={details} results={results} onClose={() => setDetails(null)} />}
+      {details && <ChecksDialog row={details} check={check} onClose={() => setDetails(null)} />}
     </>
   );
 }

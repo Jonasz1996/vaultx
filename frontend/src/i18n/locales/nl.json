@@ -981,5 +981,21 @@
         "sleutelrotatie": "Oude sleutelrotaties opruimen"
       }
     }
+  },
+  "sso": {
+    "check": {
+      "checking": "controleren…",
+      "failedShort": "controle mislukt",
+      "again": "Opnieuw controleren",
+      "running": "Controleren… ({done}/{total})",
+      "error": "Controle: {message}",
+      "failedSummary": {
+        "one": "De controle van {count} app lukte niet ({reason}). Probeer opnieuw met \"Opnieuw controleren\".",
+        "other": "De controle van {count} apps lukte niet ({reason}). Probeer opnieuw met \"Opnieuw controleren\"."
+      },
+      "timeout": "geen antwoord binnen {seconds} s",
+      "missing": "geen uitkomst ontvangen",
+      "network": "netwerkfout"
+    }
   }
 }
