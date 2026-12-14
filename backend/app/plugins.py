@@ -54,6 +54,10 @@ class Plugin:
     default_enabled: bool = True
     # Instellingen (velden van Settings, als env VAULTX_<NAAM>) die enkel voor deze plugin dienen.
     env: tuple[str, ...] = ()
+    # Nog niet stabiel (Jonas 14/12): label *Experimental* in de app en in docs/plugins.md; kan nog
+    # veranderen of verdwijnen. Nieuw, nog niet lang in gebruik, of afhankelijk van een protocol of
+    # tegenkant buiten VaultX.
+    experimental: bool = False
 
 
 PLUGINS: tuple[Plugin, ...] = (
@@ -104,6 +108,7 @@ PLUGINS: tuple[Plugin, ...] = (
         "integratie",
         requires=("authentik",),
         default_enabled=False,
+        experimental=True,
     ),
     Plugin(
         "ldap",
@@ -152,6 +157,7 @@ PLUGINS: tuple[Plugin, ...] = (
         pages=("/sso/plugins",),
         background=("dagelijkse controle van de uitgerolde SSO-plugins",),
         env=("sso_plugins_check_hours",),
+        experimental=True,
     ),
     Plugin(
         "ntfy",
@@ -268,6 +274,7 @@ PLUGINS: tuple[Plugin, ...] = (
             "push_relay_uri",
             "push_identity_uri",
         ),
+        experimental=True,
     ),
     Plugin(
         "bitwarden-sso",
@@ -280,6 +287,7 @@ PLUGINS: tuple[Plugin, ...] = (
         "ook met de plugin aan altijd werken).",
         "kluis",
         default_enabled=False,
+        experimental=True,
     ),
     Plugin(
         "inloggen-met-apparaat",
@@ -291,6 +299,7 @@ PLUGINS: tuple[Plugin, ...] = (
         "de tweede stap van de kluis blijft gelden. Standaard uit. Uit = de apps tonen de knop niet.",
         "kluis",
         default_enabled=False,
+        experimental=True,
     ),
     Plugin(
         "kluis-passkey",
@@ -305,6 +314,7 @@ PLUGINS: tuple[Plugin, ...] = (
         "enkel het master password, zoals voorheen (dat blijft altijd werken).",
         "kluis",
         default_enabled=False,
+        experimental=True,
     ),
     Plugin(
         "gedeelde-kluizen",
@@ -440,6 +450,7 @@ PLUGINS: tuple[Plugin, ...] = (
         "kennis",
         requires=("notities",),
         default_enabled=False,
+        experimental=True,
     ),
     Plugin(
         "dagnotitie",
@@ -604,6 +615,7 @@ PLUGINS: tuple[Plugin, ...] = (
         "kennis",
         requires=("links",),
         default_enabled=False,
+        experimental=True,
     ),
     Plugin(
         "links-delen",
@@ -649,6 +661,7 @@ PLUGINS: tuple[Plugin, ...] = (
             "media_sync_keep_weekly",
             "media_sync_keep_monthly",
         ),
+        experimental=True,
     ),
     Plugin(
         "verloopoverzicht",
@@ -744,7 +757,7 @@ def docs_table() -> str:
             + " | ".join(
                 [
                     f"`{p.key}`",
-                    cell(p.name),
+                    cell(p.name) + (" *(experimenteel)*" if p.experimental else ""),
                     cell(p.description),
                     ", ".join(f"`{r}`" for r in p.requires),
                     cell(", ".join(p.background)),
@@ -885,6 +898,7 @@ def overview(settings: Settings) -> list[dict]:
                 "pages": list(p.pages),
                 "integration_groups": list(p.integration_groups),
                 "background": list(p.background),
+                "experimental": p.experimental,
                 "source": source(settings, p.key),
             }
         )

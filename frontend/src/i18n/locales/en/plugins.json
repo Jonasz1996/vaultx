@@ -1,0 +1,18 @@
+{
+  "title": "Plugins",
+  "subtitle": "Switch parts of VaultX on or off. The core (vault, logging in without Authentik, users, organizations, audit, integrations) is always on.",
+  "on": "on",
+  "off": "off",
+  "source": {
+    "vaultx": "set in VaultX",
+    "env": "from VAULTX_PLUGINS_DISABLED",
+    "standaard": "default"
+  },
+  "waitsFor": "waits for",
+  "background": "Background: {list}",
+  "open": "Open",
+  "integrations": "Set up in Integrations",
+  "reset": "Back to default",
+  "experimental": "Experimental",
+  "experimentalHint": "Not stable yet: it may still change or disappear."
+}

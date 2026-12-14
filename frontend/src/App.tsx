@@ -53,7 +53,7 @@ const CatalogPage = page(() => import("./pages/Catalog"), "CatalogPage");
 const ConfigExportsPage = page(() => import("./pages/ConfigExports"), "ConfigExportsPage");
 const BrowserExtensionsPage = page(() => import("./pages/BrowserExtensions"), "BrowserExtensionsPage", ["extensions"]);
 const IntegrationsPage = page(() => import("./pages/Integrations"), "IntegrationsPage");
-const PluginsPage = page(() => import("./pages/Plugins"), "PluginsPage");
+const PluginsPage = page(() => import("./pages/Plugins"), "PluginsPage", ["plugins"]);
 const SsoPluginsPage = page(() => import("./pages/SsoPlugins"), "SsoPluginsPage");
 const SsoBeheerPage = page(() => import("./pages/SsoBeheer"), "SsoBeheerPage", ["sso"]);
 const VerloopPage = page(() => import("./pages/Verloop"), "VerloopPage");

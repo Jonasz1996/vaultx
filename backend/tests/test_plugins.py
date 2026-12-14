@@ -153,6 +153,28 @@ async def test_invuller_reads_enabled_plugins_with_vault_token(admin, make_clien
     assert (await (await make_client()).get("/api/vaultx/plugins")).status_code == 401
 
 
+async def test_experimental_plugins_are_marked(admin):
+    """Jonas 14/12: plugins die nog niet stabiel zijn, krijgen het label Experimental (app en docs)."""
+    body = (await admin.get("/api/v1/plugins")).json()
+    flags = {p["key"]: p["experimental"] for p in body["plugins"]}
+    assert {k for k, v in flags.items() if v} == {
+        "uitnodigen",
+        "sso-plugins",
+        "push",
+        "bitwarden-sso",
+        "inloggen-met-apparaat",
+        "kluis-passkey",
+        "notities-publiceren",
+        "links-linkwarden",
+        "media-sync",
+    }
+    # Wat VaultX belooft (kluis, Invuller, NPM, Authentik, notities, links) is niet experimenteel.
+    for key in ("npm", "authentik", "invuller", "passkeys", "notities", "links", "over-updates"):
+        assert flags[key] is False, key
+    assert "Kluis ontgrendelen met een passkey *(experimenteel)*" in plugins.docs_table()
+    assert "| Nginx Proxy Manager |" in plugins.docs_table()
+
+
 def test_plugin_docs_table_is_generated_and_current(capsys):
     """Backlog 104: de tabel in docs/plugins.md komt uit PLUGINS en veroudert niet."""
     from pathlib import Path
