@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import json
+import re
+from pathlib import Path
+
 from tests.fake_authentik import FakeAuthentik
 from tests.test_plugins import _put
 from tests.test_sso_migration import _breakglass, _cipher, _manual_app, _org, _vault
@@ -312,6 +316,10 @@ async def test_check_in_batches_and_one_odd_app_never_fails_the_rest(admin, fake
     # Volgorde zoals gevraagd, een dubbele één keer.
     assert list(res) == ["traag", "boem", "regex-app", "idna", "proxmoxve", "weg"]
     msgs = {slug: [c["message"] for c in x["checks"]] for slug, x in res.items()}
+    # Elke controle heeft een code; de Nederlandse tekst van de pagina is dezelfde als die van de server.
+    for x in res.values():
+        for c in x["checks"]:
+            assert _nl_check(c) == c["message"], c
     # Traag: wat al gecontroleerd was blijft staan, dan "afgebroken".
     assert res["traag"]["status"] == "let_op"
     assert msgs["traag"][0] == "OIDC-discovery van Authentik antwoordt"
@@ -376,3 +384,23 @@ async def test_change_settings_in_authentik_with_preview(admin, fake_authentik):
     ):
         r = await admin.post_json(url + "/preview", body)
         assert r.status_code == 422 and text in r.text, (body, r.text)
+
+
+LOCALES = Path(__file__).resolve().parents[2] / "frontend" / "src" / "i18n" / "locales"
+
+
+def _nl_check(check: dict) -> str:
+    """De tekst die de pagina in het Nederlands toont voor een controle (sso.checks.<code>)."""
+    text = json.loads((LOCALES / "nl.json").read_text())["sso"]["checks"][check["code"]]
+    return re.sub(r"\{(\w+)\}", lambda m: str(check["vars"][m.group(1)]), text)
+
+
+def test_every_check_code_has_a_text_in_each_language() -> None:
+    """Webcheck 13/12: in het Engels bleef de pagina Nederlands. De controles hebben nu een code en
+    de pagina toont de tekst in de taal van de gebruiker; elke code moet in elke taal bestaan."""
+    source = Path(sso_live.__file__).read_text()
+    codes = set(re.findall(r'(?:add|_check)\(\s*"(?:ok|let_op|fout)",\s*"(\w+)"', source))
+    assert {"oidc_ok", "app_down", "timeout", "failed", "not_found"} <= codes
+    for code in ("nl", "en"):
+        texts = json.loads((LOCALES / f"{code}.json").read_text())["sso"]["checks"]
+        assert codes <= set(texts), (code, codes - set(texts))

@@ -288,7 +288,7 @@ def _origin(url: str) -> str | None:
     return f"{parts.scheme}://{parts.netloc}/"
 
 
-def _status(checks: list[dict[str, str]]) -> str:
+def _status(checks: list[dict[str, Any]]) -> str:
     if any(c["level"] == "fout" for c in checks):
         return "fout"
     if any(c["level"] == "let_op" for c in checks):
@@ -296,45 +296,59 @@ def _status(checks: list[dict[str, str]]) -> str:
     return "ok"
 
 
+def _check(level: str, code: str, message: str, **values: str | int) -> dict[str, Any]:
+    """Eén controle: ``message`` in het Nederlands, ``code`` en ``vars`` zodat de webinterface ze in de
+    taal van de gebruiker toont (webcheck 13/12, sso.checks.<code>)."""
+    return {"level": level, "code": code, "message": message, "vars": values}
+
+
 async def _run_checks(
-    app: LiveApp, public_base: str, http: httpx.AsyncClient, checks: list[dict[str, str]]
+    app: LiveApp, public_base: str, http: httpx.AsyncClient, checks: list[dict[str, Any]]
 ) -> None:
-    def add(level: str, message: str) -> None:
-        checks.append({"level": level, "message": message})
+    def add(level: str, code: str, message: str, **values: str | int) -> None:
+        checks.append(_check(level, code, message, **values))
 
     if app.provider_pk is None:
-        add("fout", "Geen provider gekoppeld aan deze Authentik-app")
+        add("fout", "no_provider", "Geen provider gekoppeld aan deze Authentik-app")
     elif app.kind == "oauth2":
         url = f"{public_base}/application/o/{app.slug}/.well-known/openid-configuration"
         status, err = await _get(http, url)
         if status == 200:
-            add("ok", "OIDC-discovery van Authentik antwoordt")
+            add("ok", "oidc_ok", "OIDC-discovery van Authentik antwoordt")
         else:
-            add("fout", f"OIDC-discovery antwoordt niet ({err or f'HTTP {status}'})")
+            why = err or f"HTTP {status}"
+            add("fout", "oidc_down", f"OIDC-discovery antwoordt niet ({why})", why=why)
         if not app.redirect_uris:
-            add("fout", "Geen redirect URI ingesteld")
+            add("fout", "no_redirect", "Geen redirect URI ingesteld")
     elif app.kind == "saml":
         status, err = await _get(http, f"{public_base}/application/saml/{app.slug}/metadata/")
         if status == 200:
-            add("ok", "SAML-metadata van Authentik antwoordt")
+            add("ok", "saml_ok", "SAML-metadata van Authentik antwoordt")
         else:
-            add("fout", f"SAML-metadata antwoordt niet ({err or f'HTTP {status}'})")
+            why = err or f"HTTP {status}"
+            add("fout", "saml_down", f"SAML-metadata antwoordt niet ({why})", why=why)
     elif app.kind in ("proxy", "ldap") and app.in_outpost is not None:
         if app.in_outpost:
-            add("ok", "Provider zit in een outpost")
+            add("ok", "outpost_ok", "Provider zit in een outpost")
         else:
-            add("fout", "Provider zit in geen enkele outpost: de app is niet bereikbaar via Authentik")
+            add(
+                "fout",
+                "no_outpost",
+                "Provider zit in geen enkele outpost: de app is niet bereikbaar via Authentik",
+            )
     if app.provider_pk is not None and app.groups_known and not app.groups:
-        add("let_op", "Geen groep gekoppeld: iedereen met een Authentik-account mag erin")
+        add("let_op", "no_group", "Geen groep gekoppeld: iedereen met een Authentik-account mag erin")
     target = app.launch_url or (f"https://{app.external_host}" if app.external_host else None)
     if not target and app.redirect_uris:
         target = _origin(app.redirect_uris[0])
     if target and host_of(target):
         status, err = await _get(http, target)
         if status is not None and status < 500:
-            add("ok", f"App bereikbaar ({urlsplit(target).netloc}, HTTP {status})")
+            host = urlsplit(target).netloc
+            add("ok", "app_ok", f"App bereikbaar ({host}, HTTP {status})", host=host, status=status)
         else:
-            add("let_op", f"App niet bereikbaar vanaf VaultX ({err or f'HTTP {status}'})")
+            why = err or f"HTTP {status}"
+            add("let_op", "app_down", f"App niet bereikbaar vanaf VaultX ({why})", why=why)
 
 
 async def check_app(app: LiveApp, public_base: str, http: httpx.AsyncClient | None = None) -> dict[str, Any]:
@@ -343,7 +357,7 @@ async def check_app(app: LiveApp, public_base: str, http: httpx.AsyncClient | No
     Nooit een fout naar boven (webcheck 13/12: één vreemde app liet de controle van alle 95 apps
     mislukken met een 500): een te trage of mislukte controle wordt een "let op" bij deze app, met
     wat er tot dan wel gecontroleerd was."""
-    checks: list[dict[str, str]] = []
+    checks: list[dict[str, Any]] = []
     try:
         async with asyncio.timeout(APP_TIMEOUT):
             if http is None:
@@ -353,20 +367,18 @@ async def check_app(app: LiveApp, public_base: str, http: httpx.AsyncClient | No
                 await _run_checks(app, public_base, http, checks)
     except TimeoutError:
         slow = f"Controle afgebroken na {APP_TIMEOUT:g} s: Authentik of de app antwoordt te traag"
-        checks.append({"level": "let_op", "message": slow})
+        checks.append(_check("let_op", "timeout", slow, seconds=f"{APP_TIMEOUT:g}"))
     except Exception as exc:  # noqa: BLE001 - één app mag de controle van de rest nooit laten mislukken
         log.warning("SSO-controle van %s mislukt", app.slug, exc_info=True)
-        checks.append({"level": "let_op", "message": f"Controle mislukt ({exc.__class__.__name__})"})
+        why = exc.__class__.__name__
+        checks.append(_check("let_op", "failed", f"Controle mislukt ({why})", why=why))
     return {"slug": app.slug, "status": _status(checks), "checks": checks}
 
 
 def not_found(slug: str) -> dict[str, Any]:
     """Een gevraagde app die (intussen) niet meer in Authentik staat."""
-    return {
-        "slug": slug,
-        "status": "let_op",
-        "checks": [{"level": "let_op", "message": "Niet (meer) gevonden in Authentik; vernieuw de pagina"}],
-    }
+    gone = _check("let_op", "not_found", "Niet (meer) gevonden in Authentik; vernieuw de pagina")
+    return {"slug": slug, "status": "let_op", "checks": [gone]}
 
 
 async def check_all(apps: list[LiveApp], public_base: str) -> list[dict[str, Any]]:

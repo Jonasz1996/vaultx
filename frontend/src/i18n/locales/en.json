@@ -8,7 +8,8 @@
     "loading": "Loading…",
     "close": "Close",
     "managedByGroup": "Managed via an Authentik group",
-    "manual": "Manual"
+    "manual": "Manual",
+    "save": "Save"
   },
   "shell": {
     "mainMenu": "Main menu",
@@ -886,6 +887,20 @@
     "leakcheck": {
       "title": "Leak check unavailable.",
       "unreachable": "VaultX can't reach Have I Been Pwned (api.pwnedpasswords.com) right now{reason}. Your vault is fine. Let the nodes reach that address, or turn the leak check off under Settings > Integrations; VaultX tries again by itself."
+    },
+    "problems": {
+      "gelekt": {
+        "label": "leaked",
+        "title": "This password is in a known data breach (Have I Been Pwned)"
+      },
+      "zwak": {
+        "label": "weak",
+        "title": "Short or predictable password"
+      },
+      "hergebruikt": {
+        "label": "reused",
+        "title": "The same password as another item"
+      }
     }
   },
   "access": {
@@ -1000,6 +1015,173 @@
       "timeout": "no answer within {seconds} s",
       "missing": "no result received",
       "network": "network error"
+    },
+    "title": "SSO",
+    "subtitle": "All apps with their real state from Authentik: method, groups and whether it works, plus the account VaultX Invuller fills in and the emergency login. Authentik does the SSO; local login always keeps working.",
+    "iconsButton": "Icons from VaultX…",
+    "notLive": "Authentik is not connected (Settings > Integrations) or the Authentik plugin is off: you only see what VaultX itself knows, not the real state.",
+    "readError": "Reading Authentik failed: {error}",
+    "partial": "Not everything in Authentik could be read (permissions of VaultX's token):",
+    "counts": "Read from Authentik: {apps} applications, {providers} providers.",
+    "unregistered": "Found in Authentik but not yet registered as a device: {list}.",
+    "pluginOnHost": "{plugin} on {host}",
+    "registerLink": "Register on SSO plugins",
+    "stats": {
+      "sso": "via Authentik",
+      "local": "local login",
+      "autofill": "with autofill account",
+      "noAutofill": "without SSO and without autofill",
+      "noAutofillHint": "Pick a vault item so the Invuller fills it in",
+      "noBreakglass": "SSO without emergency login"
+    },
+    "openVault": {
+      "before": "VaultX only stores the id of a vault item.",
+      "link": "Open the web vault",
+      "after": "to see the names and pick accounts."
+    },
+    "showStale": "Show stale apps (no longer in NPM)",
+    "empty": "No apps in the catalog yet.",
+    "columns": {
+      "app": "App",
+      "method": "SSO method",
+      "authentik": "Authentik app",
+      "works": "Works",
+      "autofill": "Autofill account",
+      "breakglass": "Emergency login",
+      "plugin": "SSO plugin",
+      "actions": "Actions"
+    },
+    "stale": "stale",
+    "also": "also: {list}",
+    "onlyAuthentik": "only in Authentik",
+    "setup": "Set up",
+    "setupLabel": "Set up {name}",
+    "pluginStatus": {
+      "nieuw": "new",
+      "geinstalleerd": "installed",
+      "verouderd": "outdated",
+      "fout": "error",
+      "verwijderd": "removed"
+    },
+    "status": {
+      "ok": "works",
+      "let_op": "attention",
+      "fout": "not working"
+    },
+    "method": {
+      "target": "target: {target}",
+      "targetTitle": "Forward-auth protects the proxy host, not the app's own login",
+      "doubleLogin": "double login"
+    },
+    "methods": {
+      "local": "local",
+      "keep_local": "keep local",
+      "none": "no provider",
+      "oidc": "OIDC",
+      "saml": "SAML",
+      "ldap": "LDAP",
+      "forward_auth": "forward-auth"
+    },
+    "app": {
+      "groups": "group: {groups}",
+      "groupsUnknown": "group: unknown",
+      "byVaultx": "created by VaultX"
+    },
+    "checks": {
+      "title": "Does SSO work? {name}",
+      "footer": "VaultX only reads: Authentik (discovery, metadata, outposts, groups) and the app's address. Nothing changes.",
+      "invalidUrl": "invalid address",
+      "no_provider": "No provider linked to this Authentik app",
+      "oidc_ok": "Authentik's OIDC discovery answers",
+      "oidc_down": "OIDC discovery does not answer ({why})",
+      "no_redirect": "No redirect URI set",
+      "saml_ok": "Authentik's SAML metadata answers",
+      "saml_down": "SAML metadata does not answer ({why})",
+      "outpost_ok": "Provider is in an outpost",
+      "no_outpost": "Provider is in no outpost: the app cannot be reached via Authentik",
+      "no_group": "No group linked: everyone with an Authentik account may enter",
+      "app_ok": "App reachable ({host}, HTTP {status})",
+      "app_down": "App not reachable from VaultX ({why})",
+      "timeout": "Check stopped after {seconds} s: Authentik or the app answers too slowly",
+      "failed": "Check failed ({why})",
+      "not_found": "No longer found in Authentik; refresh the page"
+    },
+    "edit": {
+      "inAuthentik": "In Authentik:",
+      "launch": "App address (launch URL)",
+      "redirects": "Redirect URIs (one per line)",
+      "external": "External host",
+      "groups": "Groups with access (commas)",
+      "icon": "Set VaultX's icon (the app has none in Authentik yet)",
+      "clientId": "Client ID",
+      "noSecret": "VaultX never shows the client secret.",
+      "preview": "Preview",
+      "nothing": "Nothing to change.",
+      "willChange": "VaultX changes this in Authentik (the app itself and its local login stay as they are):",
+      "apply": "Apply in Authentik",
+      "applied": "Changed in Authentik."
+    },
+    "icons": {
+      "title": "Icons from VaultX",
+      "intro": "Apps in Authentik without an icon get the icon VaultX knows for the app (the same one as next to your vault items). Authentik shows it from VaultX's address. An icon that is already in Authentik stays.",
+      "done": {
+        "one": "{count} app got an icon in Authentik.",
+        "other": "{count} apps got an icon in Authentik."
+      },
+      "failed": "Failed:",
+      "allHave": "Every app in Authentik already has an icon.",
+      "noneKnown": "VaultX knows no icon for the apps without an icon (or VaultX has no https address).",
+      "apply": "Set in Authentik ({count})"
+    },
+    "inVaultx": "In VaultX",
+    "catalog": {
+      "intro": "This app is only in Authentik. Add it to the catalog to set up an autofill account, emergency login and migration.",
+      "organization": "Organization",
+      "noOrg": "Create an organization first.",
+      "add": "Add to the catalog"
+    },
+    "autofill": {
+      "notSet": "not set",
+      "set": "set"
+    },
+    "itemGone": "vault item gone",
+    "breakglass": {
+      "missing": "missing",
+      "testedOn": "Tested on {date}",
+      "tested": "tested",
+      "untested": "not tested"
+    },
+    "select": {
+      "none": "— none —",
+      "matching": "Matches the app's address",
+      "other": "Other items"
+    },
+    "settings": {
+      "slug": "Authentik app (slug)",
+      "slugPlaceholder": "e.g. proxmoxve",
+      "slugHelp": "The slug of the application in Authentik. Empty = VaultX's own ({slug}).",
+      "none": "none",
+      "locked": {
+        "before": "Your vault is locked in this tab.",
+        "link": "Unlock it on My vault",
+        "after": "to pick the autofill account or the emergency login."
+      },
+      "autofill": "Autofill account (VaultX Invuller fills in this item on this app)",
+      "autofillHelp": "Mainly for apps without SSO, such as NPM. Nothing changes in the app; the Invuller fills in the item, even if the item's address doesn't match exactly. This choice wins over a choice in the extension.",
+      "breakglass": "Emergency login: existing vault item with the local account",
+      "breakglassNew": {
+        "before": "Or create a new break-glass account on",
+        "link": "SSO migration",
+        "after": ". Then confirm there that you can get in with it."
+      },
+      "breakglassSet": "Emergency login:",
+      "changeOn": "change on",
+      "notes": "Note"
+    },
+    "tabs": {
+      "overview": "Overview",
+      "migration": "Migration",
+      "plugins": "SSO plugins"
     }
   }
 }

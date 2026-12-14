@@ -1,4 +1,5 @@
 // Types en hulpfuncties van SSO-beheer (los van de pagina, zodat vitest ze kan testen).
+import type { Vars } from "../i18n";
 import { originKey } from "../vault/appCoverage";
 import type { ItemView } from "../vault/items";
 
@@ -45,7 +46,12 @@ export interface DetectedPlugin {
 export interface CheckResult {
   slug: string;
   status: "ok" | "let_op" | "fout";
-  checks: { level: "ok" | "let_op" | "fout"; message: string }[];
+  checks: {
+    level: "ok" | "let_op" | "fout";
+    message: string;
+    code?: string;
+    vars?: Record<string, string | number>;
+  }[];
 }
 
 export interface SsoApp {
@@ -135,4 +141,36 @@ export function lines(text: string): string[] {
     .split(/[\n,]/)
     .map((l) => l.trim())
     .filter(Boolean);
+}
+
+export type Translate = (key: string, vars?: Vars) => string;
+
+/** De vertaling, of `fallback` als de sleutel niet bestaat (bv. een waarde die de webinterface niet kent). */
+export function orElse(t: Translate, key: string, fallback: string, vars?: Vars): string {
+  const text = t(key, vars);
+  return text === key ? fallback : text;
+}
+
+/** De Nederlandse methodenamen van de server die een vertaling hebben (OIDC, SAML, LDAP en forward-auth niet). */
+const METHOD_CODES: Record<string, string> = { lokaal: "local", "lokaal laten": "keep_local", "geen provider": "none" };
+
+/** Een SSO-methode zoals de server ze toont (ook samengesteld, bv. "OIDC + forward-auth"), in de taal van de gebruiker. */
+export function methodText(t: Translate, label: string): string {
+  return label
+    .split(" + ")
+    .map((part) => (METHOD_CODES[part] ? t(`sso.methods.${METHOD_CODES[part]}`) : part))
+    .join(" + ");
+}
+
+/** Een methode als code (bv. het doel "forward_auth") in de taal van de gebruiker. */
+export function methodName(t: Translate, code: string): string {
+  return orElse(t, `sso.methods.${code}`, code);
+}
+
+/** Een controle in de taal van de gebruiker (webcheck 13/12); zonder code de Nederlandse tekst. */
+export function checkText(t: Translate, c: CheckResult["checks"][number]): string {
+  if (!c.code) return c.message;
+  const vars: Vars = { ...(c.vars ?? {}) };
+  if (vars.why === "ongeldig adres") vars.why = t("sso.checks.invalidUrl");
+  return orElse(t, `sso.checks.${c.code}`, c.message, vars);
 }
