@@ -637,14 +637,14 @@ function Activity({ org, describe }: { org: OrgRow; describe: (e: AuditEntry) =>
   return (
     <>
       <h4 className="row wrap">
-        {t("sharing.activity.activity")}
+        {t("sharing.activityList.title")}
         <button className="btn-link" onClick={() => setOpen(!open)} aria-expanded={open}>
           {open ? t("sharing.activityList.hide") : t("sharing.activityList.show")}
         </button>
       </h4>
       {open && log.isLoading && <Loading />}
       {open && <ErrorBox error={log.error} />}
-      {open && log.data && rows.length === 0 && <p className="small muted">{t("sharing.activity.nothingYet")}</p>}
+      {open && log.data && rows.length === 0 && <p className="small muted">{t("sharing.activityList.nothingYet")}</p>}
       {open && rows.length > 0 && (
         <ul className="plain-list small wv-activity">
           {rows.map((e) => (

@@ -303,6 +303,8 @@
     "manage": "Beheren"
   },
   "activityList": {
+    "title": "Activiteit",
+    "nothingYet": "Nog niets gebeurd.",
     "hide": "verbergen",
     "show": "tonen",
     "someone": "iemand",
