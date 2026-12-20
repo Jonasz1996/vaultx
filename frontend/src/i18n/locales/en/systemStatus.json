@@ -5,6 +5,19 @@
     "theSameChecksAs": "The same checks as vx doctor on a node, and which node runs which version.",
     "checkAgain": "Check again"
   },
+  "checksCard": {
+    "checks": "Checks",
+    "answerFromNode": "Answer from node",
+    "vaultxChecksOfThe": "(VaultX {version}). Checks of the code on disk, such as migrations, apply to that node; behind the VIP that is the active one.",
+    "noFindings": "No findings.",
+    "result": "Result",
+    "check": "Check",
+    "message": "Message",
+    "vaultxCantFixThis": "VaultX can't fix this itself: {join}",
+    "switchOnWebsocketsSupport": "Turn on Websockets Support for this host in NPM",
+    "putTheVaultxWebsockets": "Put the vaultx:websockets block in the Advanced settings of this host",
+    "fix": "Fix…"
+  },
   "checks": {
     "Bereikbaar": "Reachable",
     "Niet bereikbaar: {error}": "Not reachable: {error}",

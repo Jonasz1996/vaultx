@@ -5,6 +5,19 @@
     "theSameChecksAs": "Dezelfde controles als vx doctor op een node, en welke node welke versie draait.",
     "checkAgain": "Opnieuw controleren"
   },
+  "checksCard": {
+    "checks": "Controles",
+    "answerFromNode": "Antwoord van node",
+    "vaultxChecksOfThe": "(VaultX {version}). Controles van de code op schijf, zoals migraties, gelden voor die node; achter het VIP is dat de actieve.",
+    "noFindings": "Geen meldingen.",
+    "result": "Uitslag",
+    "check": "Controle",
+    "message": "Melding",
+    "vaultxCantFixThis": "VaultX kan dit niet zelf herstellen: {join}",
+    "switchOnWebsocketsSupport": "Websockets Support aanzetten bij deze host in NPM",
+    "putTheVaultxWebsockets": "Het blok vaultx:websockets in Advanced van deze host zetten",
+    "fix": "Herstellen…"
+  },
   "checks": {
     "Bereikbaar": "Bereikbaar",
     "Niet bereikbaar: {error}": "Niet bereikbaar: {error}",

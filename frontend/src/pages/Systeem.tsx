@@ -112,7 +112,7 @@ function Checks({ report }: { report: HealthReport }) {
   const [fixing, setFixing] = useState<HubHost | null>(null);
   return (
     <Card
-      title={t("systemStatus.checks.checks")}
+      title={t("systemStatus.checksCard.checks")}
       actions={
         <Badge tone={tone} title={summary(report.counts)}>
           {summary(report.counts)}
@@ -121,17 +121,17 @@ function Checks({ report }: { report: HealthReport }) {
     >
       <p>{headline(report)}</p>
       <p className="muted small">
-        {t("systemStatus.checks.answerFromNode")}{" "}<b>{report.node}</b>{" "}{t("systemStatus.checks.vaultxChecksOfThe", { version: report.version })}
+        {t("systemStatus.checksCard.answerFromNode")}{" "}<b>{report.node}</b>{" "}{t("systemStatus.checksCard.vaultxChecksOfThe", { version: report.version })}
       </p>
       {findings.length === 0 ? (
-        <Empty>{t("systemStatus.checks.noFindings")}</Empty>
+        <Empty>{t("systemStatus.checksCard.noFindings")}</Empty>
       ) : (
         <table>
           <thead>
             <tr>
-              <th>{t("systemStatus.checks.result")}</th>
-              <th>{t("systemStatus.checks.check")}</th>
-              <th>{t("systemStatus.checks.message")}</th>
+              <th>{t("systemStatus.checksCard.result")}</th>
+              <th>{t("systemStatus.checksCard.check")}</th>
+              <th>{t("systemStatus.checksCard.message")}</th>
             </tr>
           </thead>
           <tbody>
@@ -148,18 +148,18 @@ function Checks({ report }: { report: HealthReport }) {
                   {hubHostsFor(f, hub.data).map((h) => (
                     <div key={h.npm_id} className="row wrap small">
                       {h.blocked.length > 0 ? (
-                        <span className="muted">{t("systemStatus.checks.vaultxCantFixThis", { join: h.blocked.join(" ") })}</span>
+                        <span className="muted">{t("systemStatus.checksCard.vaultxCantFixThis", { join: h.blocked.join(" ") })}</span>
                       ) : (
                         <button
                           className="btn"
                           onClick={() => setFixing(h)}
                           title={
                             h.how === "toggle"
-                              ? t("systemStatus.checks.switchOnWebsocketsSupport")
-                              : t("systemStatus.checks.putTheVaultxWebsockets")
+                              ? t("systemStatus.checksCard.switchOnWebsocketsSupport")
+                              : t("systemStatus.checksCard.putTheVaultxWebsockets")
                           }
                         >
-                          {t("systemStatus.checks.fix")}{" "}{h.domains.length > 0 && <span className="muted">({h.domains.join(", ")})</span>}
+                          {t("systemStatus.checksCard.fix")}{" "}{h.domains.length > 0 && <span className="muted">({h.domains.join(", ")})</span>}
                         </button>
                       )}
                     </div>

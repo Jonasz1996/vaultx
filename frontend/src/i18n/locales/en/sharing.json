@@ -303,6 +303,8 @@
     "manage": "Manage"
   },
   "activityList": {
+    "title": "Activity",
+    "nothingYet": "Nothing has happened yet.",
     "hide": "hide",
     "show": "show",
     "someone": "someone",
