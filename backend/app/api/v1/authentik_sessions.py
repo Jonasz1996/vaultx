@@ -17,7 +17,7 @@ def _service(request: Request, db: DbSession, settings: SettingsDep) -> Authenti
     )
 
 
-@router.get("", response_model=AuthentikSessionsOut, summary="Actieve sessies in Authentik, per gebruiker")
+@router.get("", response_model=AuthentikSessionsOut, summary="Active sessions in Authentik, per user")
 async def authentik_sessions(
     request: Request, p: CurrentPrincipal, db: DbSession, settings: SettingsDep
 ) -> AuthentikSessionsOut:
@@ -25,7 +25,7 @@ async def authentik_sessions(
 
 
 @router.delete(
-    "/{session_uuid}", response_model=SessionsEnded, summary="Eén sessie in Authentik beëindigen (afmelden)"
+    "/{session_uuid}", response_model=SessionsEnded, summary="End one session in Authentik (sign out)"
 )
 async def end_authentik_session(
     session_uuid: UUID, request: Request, p: CurrentPrincipal, db: DbSession, settings: SettingsDep
@@ -37,7 +37,7 @@ async def end_authentik_session(
 @router.post(
     "/users/{user_pk}/logout",
     response_model=SessionsEnded,
-    summary="Alle sessies van één gebruiker in Authentik beëindigen",
+    summary="End all sessions of one user in Authentik",
 )
 async def end_authentik_user_sessions(
     request: Request,

@@ -18,6 +18,8 @@ from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
+from app.core.i18n import _
+
 
 def new_token(nbytes: int = 32) -> str:
     """URL-veilig willekeurig token (256 bit standaard)."""
@@ -68,11 +70,11 @@ class SealedSecretError(ValueError):
 
 def open_secret(master: str, sealed: bytes, context: str) -> str:
     if sealed[:1] != _SECRET_BOX_VERSION:
-        raise SealedSecretError("Onbekend formaat van versleuteld geheim")
+        raise SealedSecretError(_("Unknown format of encrypted secret"))
     try:
         plain = AESGCM(_secret_box_key(master)).decrypt(sealed[1:13], sealed[13:], context.encode())
     except (InvalidTag, ValueError) as exc:  # ValueError: te kort (bv. een kapotte rij)
-        raise SealedSecretError("Niet te ontsleutelen met deze VAULTX_SECRET_KEY") from exc
+        raise SealedSecretError(_("Can't decrypt with this VAULTX_SECRET_KEY")) from exc
     return plain.decode()
 
 

@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, api, mutationHeaders } from "../api/client";
 import { decryptText, encryptText, type UserKey } from "../vault/crypto";
 import { MAX_CONTENT, parseConfigDoc, type ConfigDoc, type ConfigFile } from "./model";
+import { t } from "../i18n";
 
 const BASE = "/api/v1/me/configs";
 
@@ -28,13 +29,13 @@ export type SaveResult = { ok: true; file: ConfigFile } | { ok: false; current: 
 
 export class TooLargeError extends Error {
   constructor() {
-    super("Dit bestand is te groot om te bewaren (hoogstens 512 KiB tekst).");
+    super(t("configsUi.store.thisFileIsTooBig"));
   }
 }
 
 async function openDoc(content: string, id: string, key: UserKey): Promise<ConfigDoc> {
   const doc = parseConfigDoc(await decryptText(content, key));
-  if (doc.id !== id) throw new Error("Deze inhoud hoort bij een ander bestand");
+  if (doc.id !== id) throw new Error(t("configsUi.store.thisContentBelongsToAnother"));
   return { ...doc, id };
 }
 
@@ -52,7 +53,7 @@ export async function seal(doc: ConfigDoc, key: UserKey): Promise<string> {
 
 class ConflictError extends Error {
   constructor(public current: EncryptedConfig) {
-    super("Intussen elders gewijzigd");
+    super(t("configsUi.store.changedElsewhereInTheMeantime"));
   }
 }
 
@@ -219,7 +220,7 @@ export function useConfigsStore(key: UserKey) {
       serial(id, async () => {
         for (let attempt = 0; attempt < 3; attempt++) {
           const current = ref.current.get(id);
-          if (!current) throw new Error("Bestand niet gevonden");
+          if (!current) throw new Error(t("configsUi.store.fileNotFound"));
           try {
             const next = change(current);
             const f = await open(await fetchPut(`${BASE}/${id}`, { content: await seal(next, key), base_revision: current.revision }), key);
@@ -230,7 +231,7 @@ export function useConfigsStore(key: UserKey) {
             put([await open(e.current, key)]);
           }
         }
-        throw new Error("Dit bestand werd telkens tegelijk elders gewijzigd");
+        throw new Error(t("configsUi.store.thisFileWasChangedElsewhere"));
       }),
     [key, put, serial],
   );

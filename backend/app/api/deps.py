@@ -11,6 +11,7 @@ from app.core.config import Settings, get_settings
 from app.core.context import RequestMeta
 from app.core.db import get_db
 from app.core.errors import AuthenticationError, PermissionDeniedError
+from app.core.i18n import _, set_user_locale
 from app.core.network import client_ip, from_outside, is_external
 from app.repositories import MembershipRepository, UserRepository
 from app.services.oidc import OIDCError, OIDCProvider
@@ -52,33 +53,35 @@ async def current_principal(
             raise AuthenticationError(exc.message) from exc
         user = await UserRepository(db).by_identity(claims["iss"], str(claims["sub"]))
         if user is None:
-            raise AuthenticationError("Onbekende gebruiker: log eerst één keer in via de webinterface")
+            raise AuthenticationError(_("Unknown user: log in once through the web interface first"))
         if not user.is_active:
-            raise AuthenticationError("Account gedeactiveerd")
+            raise AuthenticationError(_("Account deactivated"))
+        set_user_locale(user.locale)
         memberships = await MembershipRepository(db).for_user(user.id)
         return Principal.build(user, memberships, auth_method="bearer", meta=meta)
 
     token = request.cookies.get(settings.session_cookie_name)
     if not token:
-        raise AuthenticationError("Niet ingelogd")
+        raise AuthenticationError(_("Not logged in"))
     resolved = await SessionService(db, settings).resolve(token)
     if resolved is None:
-        raise AuthenticationError("Sessie verlopen of ingetrokken")
+        raise AuthenticationError(_("Session expired or revoked"))
     method = resolved.session.auth_method
     if method in ("password", "ldap") and from_outside(request, settings):
         # Strenge modus: een sessie van een wachtwoord- of LDAP-login geldt enkel op het thuisnetwerk.
-        raise AuthenticationError("Van buitenaf log je in via Authentik")
+        raise AuthenticationError(_("From outside you log in through Authentik"))
     if (
         method == "ldap"
         or (method == "password" and not resolved.session.mfa and settings.external_login_require_mfa)
     ) and is_external(request, settings):
         # Van buitenaf enkel een wachtwoordsessie mét tweede stap (bv. thuis zonder tweede stap
         # ingelogd en dan dezelfde cookie buitenshuis): opnieuw inloggen.
-        raise AuthenticationError("Van buitenaf log je opnieuw in, met je tweede stap")
+        raise AuthenticationError(_("From outside you log in again, with your second step"))
     if request.method not in SAFE_METHODS and request.headers.get(CSRF_HEADER) != "1":
         # Cookie-authenticatie + wijzigende request: eis een custom header. Die kan een
         # andere site niet meesturen zonder CORS-preflight, en CORS staat uit.
-        raise PermissionDeniedError("CSRF-header ontbreekt")
+        raise PermissionDeniedError(_("CSRF header missing"))
+    set_user_locale(resolved.user.locale)
     memberships = await MembershipRepository(db).for_user(resolved.user.id)
     return Principal.build(
         resolved.user,

@@ -17,7 +17,7 @@ import { openOrgKey, openPrivateKey, takeoverPayload, type UserKey } from "./cry
 import { OwnPhrase, Phrase, phraseKey, usePhrases, WhereOwnPhrase } from "./fingerprint";
 import { decryptCipher, type ItemView, type RawCipher } from "./items";
 import { useWebVault } from "./webSession";
-import { t, useT } from "../i18n";
+import { t, t as tx, useT } from "../i18n";
 
 export const EMERGENCY_KEY = ["webvault", "emergency"];
 const BASE = "/api/v1/me/vault/emergency";
@@ -542,7 +542,7 @@ function EmergencyVault({ row, userKey, privateKey }: { row: EmergencyRow; userK
                 <>
                   {shown.has(i.id) ? i.login.password : "••••••••"}{" "}
                   <button className="btn-link" onClick={() => toggle(i.id)} aria-label={t("sharing.emergencyVault.showPassword", { name: i.name })}>
-                    {shown.has(i.id) ? "verbergen" : "tonen"}
+                    {shown.has(i.id) ? tx("ui.emergency.hide") : tx("ui.emergency.show")}
                   </button>
                 </>
               )}

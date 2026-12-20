@@ -20,11 +20,13 @@
       return;
     }
     if (typeof m.id !== "string" || m.id.length > 64) return;
-    if (m["vaultx-passkey"] === "get") {
+    if (m["vaultx-passkey"] === "get" || m["vaultx-passkey"] === "create") {
+      const type = m["vaultx-passkey"] === "get" ? "vx-passkey-get" : "vx-passkey-create";
+      const errors = ["NotAllowedError", "AbortError", "InvalidStateError"];
       Promise.resolve()
-        .then(() => ext.runtime.sendMessage({ type: "vx-passkey-get", id: m.id, request: m.request }))
+        .then(() => ext.runtime.sendMessage({ type, id: m.id, request: m.request }))
         .then(
-          (answer) => reply(m.id, answer && (answer.credential || answer.error === "NotAllowedError" || answer.error === "AbortError") ? answer : { fallback: true }),
+          (answer) => reply(m.id, answer && (answer.credential || errors.includes(answer.error)) ? answer : { fallback: true }),
           () => reply(m.id, { fallback: true }),
         );
     } else if (m["vaultx-passkey"] === "abort") {

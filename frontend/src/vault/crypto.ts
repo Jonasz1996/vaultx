@@ -355,20 +355,67 @@ export async function wrapUserKeyWithPrf(
 ): Promise<string> {
   if (prf.length < 32) throw new Error(t("vault.crypto.unexpectedPrf"));
   const stretched = await stretchKey(prf);
+  try {
+    return await wrapUserKeyWithKey(masterKey, encUserKey, stretched);
+  } finally {
+    stretched.fill(0);
+  }
+}
+
+/**
+ * De ruwe user key inpakken met een andere sleutel van 64 bytes (32 enc + 32 mac): voor een passkey of
+ * de herstelsleutel. Meteen gecontroleerd: een fout hier mag nooit iets opleveren dat niets opent.
+ */
+export async function wrapUserKeyWithKey(
+  masterKey: Uint8Array<ArrayBuffer>,
+  encUserKey: string,
+  wrapKey: Uint8Array<ArrayBuffer>,
+): Promise<string> {
+  if (wrapKey.length !== 64) throw new Error(t("vault.crypto.unexpectedKeyLength"));
   let raw: Uint8Array<ArrayBuffer> | null = null;
   let check: Uint8Array<ArrayBuffer> | null = null;
   try {
     raw = await decryptType2(encUserKey, await stretchKey(masterKey));
     if (raw.length !== 64) throw new Error(t("vault.crypto.unexpectedUserKey"));
-    const wrapped = await encryptType2(raw, stretched);
-    // Meteen controleren: een fout hier mag nooit een passkey opleveren die niets opent.
-    check = await decryptType2(wrapped, stretched);
+    const wrapped = await encryptType2(raw, wrapKey);
+    check = await decryptType2(wrapped, wrapKey);
     if (!sameBytes(check, raw)) throw new Error(t("vault.crypto.wrappedKeyMismatch"));
     return wrapped;
   } finally {
     raw?.fill(0);
     check?.fill(0);
-    stretched.fill(0);
+  }
+}
+
+/**
+ * Master password vergeten (herstelsleutel): de user key uitpakken met `wrapKey` en opnieuw inpakken met
+ * een nieuw master password, zoals changeMasterPassword maar zonder het oude wachtwoord.
+ */
+export async function newPasswordFromWrapped(
+  wrapped: string,
+  wrapKey: Uint8Array<ArrayBuffer>,
+  salt: string,
+  newPassword: string,
+  next: Omit<UnlockParams, "salt">,
+): Promise<Omit<PasswordChangePayload, "current_master_password_hash">> {
+  const rawUserKey = await decryptType2(wrapped, wrapKey);
+  try {
+    if (rawUserKey.length !== 64) throw new Error(t("vault.crypto.unexpectedUserKey"));
+    const fresh = await deriveLogin({ ...next, salt }, newPassword);
+    try {
+      return {
+        kdf: next.kdf,
+        kdf_iterations: next.iterations,
+        kdf_memory: next.kdf === 1 ? (next.memory ?? null) : null,
+        kdf_parallelism: next.kdf === 1 ? (next.parallelism ?? null) : null,
+        master_password_hash: fresh.loginHash,
+        user_key: await encryptType2(rawUserKey, await stretchKey(fresh.masterKey)),
+      };
+    } finally {
+      fresh.masterKey.fill(0);
+    }
+  } finally {
+    rawUserKey.fill(0);
   }
 }
 

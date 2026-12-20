@@ -22,6 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import plugins
 from app.core.errors import VaultXError
+from app.core.i18n import _
 from app.models import VaultAccount
 from app.services.audit import AuditService
 from app.services.principal import Actor
@@ -48,7 +49,7 @@ def normalize_entry(raw: str) -> str:
             host = host.split(":", 1)[0]
     host = host.rstrip(".")
     if not host or len(host) > 253:
-        raise ValueError("geen domein")
+        raise ValueError(_("no domain"))
     try:
         return str(ipaddress.ip_address(host))
     except ValueError:
@@ -56,12 +57,12 @@ def normalize_entry(raw: str) -> str:
     try:
         host = host.encode("idna").decode("ascii")
     except UnicodeError as exc:
-        raise ValueError("geen geldige domeinnaam") from exc
+        raise ValueError(_("not a valid domain name")) from exc
     if not all(_LABEL.match(label) for label in host.split(".")):
-        raise ValueError("geen geldige domeinnaam")
+        raise ValueError(_("not a valid domain name"))
     # Cijfers achteraan is geen domein maar een onvolledig IP-adres (bv. 192.168.1).
     if host.rsplit(".", 1)[-1].isdigit():
-        raise ValueError("geen geldig IP-adres")
+        raise ValueError(_("not a valid IP address"))
     return host
 
 
@@ -76,20 +77,24 @@ def normalize_groups(groups: list[list[str]] | None) -> list[list[str]]:
             try:
                 entry = normalize_entry(str(raw))
             except ValueError as exc:
-                raise VaultXError(f"Groep {n}: '{str(raw)[:80]}' is {exc}") from None
+                raise VaultXError(
+                    _("Group {n}: '{value}' is {exc}", n=n, value=str(raw)[:80], exc=exc)
+                ) from None
             if entry not in seen:
                 seen.append(entry)
         if not seen:
             continue
         if len(seen) < 2:
             raise VaultXError(
-                f"Groep {n} heeft maar één domein ({seen[0]}); een groep heeft er minstens twee"
+                _("Group {n} has only one domain ({value}); a group has at least two", n=n, value=seen[0])
             )
         if len(seen) > MAX_PER_GROUP:
-            raise VaultXError(f"Groep {n} heeft meer dan {MAX_PER_GROUP} domeinen")
+            raise VaultXError(
+                _("Group {n} has more than {MAX_PER_GROUP} domains", n=n, MAX_PER_GROUP=MAX_PER_GROUP)
+            )
         out.append(seen)
     if len(out) > MAX_GROUPS:
-        raise VaultXError(f"Hoogstens {MAX_GROUPS} groepen")
+        raise VaultXError(_("At most {MAX_GROUPS} groups", MAX_GROUPS=MAX_GROUPS))
     return out
 
 

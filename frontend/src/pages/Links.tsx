@@ -25,7 +25,7 @@ import type {
 } from "../api/types";
 import { Badge, Empty, ErrorBox, Loading, Modal } from "../components/ui";
 import { formatDate, formatSize } from "../format";
-import { useT } from "../i18n";
+import { t as tx, useT } from "../i18n";
 import { CopyActions, SaveCopyChip } from "../links/archive";
 import { archiveUrl } from "../links/archiveUrl";
 import { BrokenChip, summaryText, useCheckSummary } from "../links/check";
@@ -67,12 +67,12 @@ const COLORS = ["#0ea5e9", "#22c55e", "#eab308", "#f97316", "#ef4444", "#a855f7"
 const archiveLabels: Record<LinkArchiveKind, string> = {
   screenshot: "Screenshot",
   pdf: "PDF",
-  readable: "Leesbaar",
-  page: "Pagina",
-  preview: "Voorbeeld",
+  get readable() { return tx("linksUi.links.readable"); },
+  get page() { return tx("linksUi.links.page"); },
+  get preview() { return tx("linksUi.links.preview"); },
 };
 
-type Sort = "newest" | "oldest" | "name" | "name_desc";
+type Sort = "newest" | "oldest" | "name" | "name_desc" | "bar";
 
 interface TreeNode {
   col: LinkCollection;
@@ -94,7 +94,9 @@ function flatten(cols: LinkCollection[]): TreeNode[] {
   }
   const out: TreeNode[] = [];
   const walk = (parent: string | null, depth: number) => {
-    for (const c of (children.get(parent) ?? []).sort((a, b) => a.name.localeCompare(b.name))) {
+    // Plugin links-bladwijzerbalk: mappen van de balk in de volgorde van de balk, de rest op naam.
+    const place = (c: LinkCollection) => c.position ?? Number.MAX_SAFE_INTEGER;
+    for (const c of (children.get(parent) ?? []).sort((a, b) => place(a) - place(b) || a.name.localeCompare(b.name))) {
       out.push({ col: c, depth });
       walk(c.id, depth + 1);
     }
@@ -301,6 +303,16 @@ export function LinksPage() {
   const cols = collections.data ?? NO_COLLECTIONS;
   const tree = useMemo(() => flatten(cols), [cols]);
   const colById = useMemo(() => new Map(cols.map((c) => [c.id, c])), [cols]);
+  // Plugin links-bladwijzerbalk: in de collectie van de balk (of een map erin) standaard de volgorde van de balk.
+  const barIds = useMemo(() => {
+    const bar = cols.find((c) => c.browser_bar);
+    return bar ? descendants(cols, bar.id) : new Set<string>();
+  }, [cols]);
+  const inBar = barIds.has(view);
+  useEffect(() => {
+    if (inBar) setSort("bar");
+    else setSort((s) => (s === "bar" ? "newest" : s));
+  }, [inBar]);
   const items = feed.data?.pages.flatMap((p) => p.items) ?? [];
   const order = items.map((l) => l.id);
   const total = feed.data?.pages[0]?.total ?? 0;
@@ -316,18 +328,18 @@ export function LinksPage() {
   const title = current
     ? current.name
     : view === "unsorted"
-      ? "Zonder collectie"
+      ? tx("linksUi.links.withoutCollection")
       : view === "pinned"
-        ? "Vastgepind"
+        ? tx("linksUi.links.pinned")
         : view === "broken"
-          ? "Kapot"
+          ? tx("linksUi.links.broken")
           : readView
             ? t(readView === "later" ? "links.reading.title" : "links.reading.readTitle")
             : marking
-            ? "Markeringen"
+            ? tx("linksUi.links.highlights")
             : doubles
               ? t("links.duplicates.title")
-              : "Alle links";
+              : tx("linksUi.links.allLinks");
 
   const path = (c: LinkCollection | undefined): string => {
     const parts: string[] = [];
@@ -363,32 +375,32 @@ export function LinksPage() {
 
   return (
     <div className="links-app" onDragOver={onDragOver} onDrop={onDrop}>
-      <aside className="notes-side" aria-label="Lijsten en filters">
+      <aside className="notes-side" aria-label={tx("linksUi.links.listsAndFilters")}>
         <input
           className="search notes-search"
-          placeholder={marking ? "Zoeken in markeringen" : "Zoeken in links"}
-          aria-label={marking ? "Zoeken in markeringen" : "Zoeken in links"}
-          title="Ctrl+O (⌘O): link openen op titel, adres of tag"
+          placeholder={marking ? tx("linksUi.links.searchInHighlights") : tx("linksUi.links.searchInLinks")}
+          aria-label={marking ? tx("linksUi.links.searchInHighlights") : tx("linksUi.links.searchInLinks")}
+          title={tx("linksUi.links.ctrlOOOpenLink")}
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
         <div className="notes-side-actions">
           <button className="btn btn-primary" onClick={() => setEditing("new")}>
-            Link toevoegen
+            {tx("linksUi.links.addLink")}
           </button>
           <button className="btn" onClick={() => setEditingCol("new")}>
-            Collectie
+            {tx("linksUi.links.collection")}
           </button>
         </div>
         <ul className="tree">
           <li>
             <button className={`tree-item${view === "" && !tag ? " active" : ""}`} onClick={() => go("")}>
-              <span>Alle links</span>
+              <span>{tx("linksUi.links.allLinks")}</span>
             </button>
           </li>
           <li>
             <button className={`tree-item${view === "pinned" ? " active" : ""}`} onClick={() => go("pinned")}>
-              <span>★ Vastgepind</span>
+              <span>{tx("linksUi.links.pinned2")}</span>
             </button>
           </li>
           {readingOn && (
@@ -405,7 +417,7 @@ export function LinksPage() {
           )}
           <li>
             <button className={`tree-item${view === "unsorted" ? " active" : ""}`} onClick={() => go("unsorted")}>
-              <span>Zonder collectie</span>
+              <span>{tx("linksUi.links.withoutCollection")}</span>
             </button>
           </li>
           {checkOn && (
@@ -413,9 +425,9 @@ export function LinksPage() {
               <button
                 className={`tree-item${view === "broken" ? " active" : ""}`}
                 onClick={() => go("broken")}
-                title="Links die niet meer antwoorden; VaultX kijkt elke link eens per week na"
+                title={tx("linksUi.links.linksThatNoLongerAnswer")}
               >
-                <span>Kapot</span>
+                <span>{tx("linksUi.links.broken")}</span>
                 <span className="count">{checks?.kapot || ""}</span>
               </button>
             </li>
@@ -425,9 +437,9 @@ export function LinksPage() {
               <button
                 className={`tree-item${marking ? " active" : ""}`}
                 onClick={() => go("markeringen")}
-                title="Wat je markeerde in de leesbare kopieën"
+                title={tx("linksUi.links.whatYouHighlightedInThe")}
               >
-                <span>Markeringen</span>
+                <span>{tx("linksUi.links.highlights")}</span>
               </button>
             </li>
           )}
@@ -443,11 +455,11 @@ export function LinksPage() {
             </li>
           )}
         </ul>
-        <div className="side-label">Collecties</div>
+        <div className="side-label">{tx("linksUi.links.collections")}</div>
         {collections.isLoading ? (
           <Loading />
         ) : tree.length === 0 ? (
-          <p className="muted small">Nog geen collecties.</p>
+          <p className="muted small">{tx("linksUi.links.noCollectionsYet")}</p>
         ) : (
           <ul className="tree">
             {tree.map(({ col, depth }) => (
@@ -462,6 +474,7 @@ export function LinksPage() {
                       <circle cx="5" cy="5" r="5" fill={col.color} />
                     </svg>
                     {col.name}
+                    {col.browser_bar && <span className="muted"> · {tx("linksUi.links.bookmarksBar")}</span>}
                   </span>
                   <span className="count">{col.link_count || ""}</span>
                 </button>
@@ -476,7 +489,7 @@ export function LinksPage() {
           <span>Tags</span>
           {!!tags.data?.length && (
             <button className="btn-link small" onClick={() => setManagingTags(true)}>
-              beheren
+              {tx("linksUi.links.manage")}
             </button>
           )}
         </div>
@@ -490,14 +503,14 @@ export function LinksPage() {
               #{t.name} <span className="muted">{t.link_count}</span>
             </button>
           ))}
-          {tags.data?.length === 0 && <span className="muted small">Nog geen tags.</span>}
+          {tags.data?.length === 0 && <span className="muted small">{tx("linksUi.links.noTagsYet")}</span>}
         </div>
         <div className="notes-side-foot">
           <button className="btn btn-ghost" onClick={() => setImporting(true)}>
-            Importeren
+            {tx("linksUi.links.import")}
           </button>
           <a className="btn btn-ghost" href="/api/v1/links/export" download>
-            Exporteren
+            {tx("linksUi.links.export")}
           </a>
           {feedsOn && (
             <button className="btn btn-ghost" onClick={() => setManagingFeeds(true)}>
@@ -506,12 +519,12 @@ export function LinksPage() {
           )}
           {archiveOn && (
             <button className="btn btn-ghost" onClick={() => setManagingArchive(true)}>
-              Leesbare kopieën
+              {tx("linksUi.links.readableCopies")}
             </button>
           )}
           {shareOn && (
             <button className="btn btn-ghost" onClick={() => setSharing(true)}>
-              Gedeelde links
+              {tx("linksUi.links.sharedLinks")}
             </button>
           )}
           {linkwardenOn && (
@@ -547,22 +560,22 @@ export function LinksPage() {
                   {current.description}
                 </>
               ) : view === "" && !q && !tag ? (
-                `${total} links in ${cols.length} collecties.`
+                tx("linksUi.links.totalLinksInColscountCollections", { total, colsCount: cols.length })
               ) : view === "broken" && !q && !tag ? (
                 summaryText(checks)
               ) : readView ? (
                 t(readView === "later" ? "links.reading.intro" : "links.reading.readIntro")
               ) : marking ? (
-                "Wat je markeerde in de leesbare kopieën, de nieuwste eerst. Zoeken kijkt in de tekst, de notitie en de link."
+                tx("linksUi.links.whatYouHighlightedInThe2")
               ) : doubles ? (
                 t("links.duplicates.intro")
               ) : null}
               {tag && (
                 <>
                   {" "}
-                  Met tag <Badge tone="info">#{tag}</Badge>{" "}
+                  {tx("linksUi.links.withTag")} <Badge tone="info">#{tag}</Badge>{" "}
                   <button className="btn-link small" onClick={() => go(view)}>
-                    wissen
+                    {tx("linksUi.links.clear")}
                   </button>
                 </>
               )}
@@ -573,9 +586,9 @@ export function LinksPage() {
               <select
                 value={markColor}
                 onChange={(e) => setMarkColor(e.target.value as LinkHighlightColor | "")}
-                aria-label="Kleur"
+                aria-label={tx("linksUi.links.color")}
               >
-                <option value="">Alle kleuren</option>
+                <option value="">{tx("linksUi.links.allColors")}</option>
                 {HL_COLORS.map((c) => (
                   <option key={c} value={c}>
                     {HL_LABELS[c]}
@@ -603,12 +616,12 @@ export function LinksPage() {
             )}
             {current && (
               <button className="btn" onClick={() => setEditingCol(current)}>
-                Collectie bewerken
+                {tx("linksUi.links.editCollection")}
               </button>
             )}
             {current && shareOn && (
               <button className="btn" onClick={() => setSharing(true)}>
-                Delen
+                {tx("linksUi.links.share")}
               </button>
             )}
             {current && collabOn && (
@@ -647,13 +660,14 @@ export function LinksPage() {
                     anchor.current = null;
                   }}
                 >
-                  Selecteren
+                  {tx("linksUi.links.select")}
                 </button>
-                <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Sorteren">
-                  <option value="newest">Nieuwste eerst</option>
-                  <option value="oldest">Oudste eerst</option>
-                  <option value="name">Naam A-Z</option>
-                  <option value="name_desc">Naam Z-A</option>
+                <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label={tx("linksUi.links.sort")}>
+                  <option value="newest">{tx("linksUi.links.newestFirst")}</option>
+                  <option value="oldest">{tx("linksUi.links.oldestFirst")}</option>
+                  <option value="name">{tx("linksUi.links.nameAZ")}</option>
+                  <option value="name_desc">{tx("linksUi.links.nameZA")}</option>
+                  {inBar && <option value="bar">{tx("linksUi.links.barOrder")}</option>}
                 </select>
               </>
             )}
@@ -707,10 +721,10 @@ export function LinksPage() {
             {readView && !q && !tag
               ? t(readView === "later" ? "links.reading.emptyLater" : "links.reading.emptyRead")
               : view === "broken" && !q && !tag
-              ? "Geen kapotte links gevonden."
+              ? tx("linksUi.links.noBrokenLinksFound")
               : q || tag || view
-              ? "Geen links gevonden."
-              : "Nog geen links. Voeg er een toe of importeer je Linkwarden-export of browserbladwijzers."}
+              ? tx("linksUi.links.noLinksFound")
+              : tx("linksUi.links.noLinksYetAddOne")}
           </Empty>
         ) : (
           <>
@@ -727,7 +741,7 @@ export function LinksPage() {
                       <input
                         type="checkbox"
                         className="link-pick"
-                        aria-label={`${l.name || l.url} selecteren`}
+                        aria-label={tx("linksUi.links.selectV", { v: l.name || l.url })}
                         checked={picked.has(l.id)}
                         onChange={(e) => {
                           const shift = "shiftKey" in e.nativeEvent && (e.nativeEvent as MouseEvent).shiftKey;
@@ -834,8 +848,8 @@ export function LinksPage() {
                     <div className="link-actions">
                       <button
                         className={`btn-icon${l.pinned ? " pinned" : ""}`}
-                        title={l.pinned ? "Losmaken" : "Vastpinnen"}
-                        aria-label={l.pinned ? "Losmaken" : "Vastpinnen"}
+                        title={l.pinned ? tx("linksUi.links.unpin") : tx("linksUi.links.pin")}
+                        aria-label={l.pinned ? tx("linksUi.links.unpin") : tx("linksUi.links.pin")}
                         onClick={() => update.mutate({ id: l.id, body: { pinned: !l.pinned } })}
                       >
                         {l.pinned ? "★" : "☆"}
@@ -848,15 +862,15 @@ export function LinksPage() {
                         />
                       )}
                       <button className="btn btn-ghost" onClick={() => setEditing(l)}>
-                        Bewerken
+                        {tx("linksUi.links.edit")}
                       </button>
                       <button
                         className="btn btn-ghost btn-danger-text"
                         onClick={() => {
-                          if (confirm(`"${l.name || l.url}" verwijderen?`)) remove.mutate(l.id);
+                          if (confirm(tx("linksUi.links.deleteV", { v: l.name || l.url }))) remove.mutate(l.id);
                         }}
                       >
-                        Verwijderen
+                        {tx("linksUi.links.delete")}
                       </button>
                     </div>
                   </li>
@@ -866,7 +880,7 @@ export function LinksPage() {
             {feed.hasNextPage && (
               <div className="pager">
                 <button className="btn" onClick={() => void feed.fetchNextPage()} disabled={feed.isFetchingNextPage}>
-                  Meer laden
+                  {tx("linksUi.links.loadMore")}
                 </button>
               </div>
             )}
@@ -877,7 +891,7 @@ export function LinksPage() {
       </section>
       )}
 
-      <Modal title={editing === "new" ? "Link toevoegen" : "Link bewerken"} open={editing !== null} onClose={closeEditing}>
+      <Modal title={editing === "new" ? tx("linksUi.links.addLink") : tx("linksUi.links.editLink")} open={editing !== null} onClose={closeEditing}>
         {editing === "new" && filesOn && (
           <div className="row link-layout link-kind" role="group" aria-label={t("links.file.kind")}>
             <button
@@ -928,7 +942,7 @@ export function LinksPage() {
         )}
       </Modal>
       <Modal
-        title={editingCol === "new" ? "Nieuwe collectie" : "Collectie bewerken"}
+        title={editingCol === "new" ? tx("linksUi.links.newCollection") : tx("linksUi.links.editCollection")}
         open={editingCol !== null}
         onClose={() => setEditingCol(null)}
       >
@@ -970,7 +984,7 @@ export function LinksPage() {
           </Suspense>
         )}
       </Modal>
-      <Modal title="Collecties delen" open={sharing} onClose={() => setSharing(false)} wide>
+      <Modal title={tx("linksUi.links.shareCollections")} open={sharing} onClose={() => setSharing(false)} wide>
         {sharing && (
           <Suspense fallback={<Loading />}>
             <ShareManager collections={tree} defaultCollection={current?.id ?? null} />
@@ -996,10 +1010,10 @@ export function LinksPage() {
           </Suspense>
         )}
       </Modal>
-      <Modal title="Tags beheren" open={managingTags} onClose={() => setManagingTags(false)}>
+      <Modal title={tx("linksUi.links.manageTags")} open={managingTags} onClose={() => setManagingTags(false)}>
         <TagManager tags={tags.data ?? []} onChanged={refresh} />
       </Modal>
-      <Modal title="Leesbare kopieën" open={managingArchive} onClose={() => setManagingArchive(false)}>
+      <Modal title={tx("linksUi.links.readableCopies")} open={managingArchive} onClose={() => setManagingArchive(false)}>
         {managingArchive && (
           <Suspense fallback={<Loading />}>
             <ArchiveSettings feedsOn={feedsOn} onChanged={refresh} />
@@ -1007,7 +1021,7 @@ export function LinksPage() {
         )}
       </Modal>
       <Modal
-        title={reading?.name || "Leesbare versie"}
+        title={reading?.name || tx("linksUi.links.readableVersion")}
         open={reading !== null}
         onClose={() => {
           setReading(null);
@@ -1062,9 +1076,9 @@ export function LinksPage() {
       <Modal title={shot?.name || "Screenshot"} open={shot !== null} onClose={() => setShot(null)} wide>
         {shot && (
           <div className="stack">
-            <img className="link-shot" src={archiveUrl(shot, "screenshot")} alt={`Screenshot van ${shot.url}`} />
+            <img className="link-shot" src={archiveUrl(shot, "screenshot")} alt={tx("linksUi.links.screenshotOfUrl", { url: shot.url })} />
             <a className="btn" href={archiveUrl(shot, "screenshot", true)}>
-              Downloaden
+              {tx("linksUi.links.download")}
             </a>
           </div>
         )}
@@ -1171,23 +1185,23 @@ function LinkForm({
         />
       </label>
       <label className="field">
-        <span>Titel</span>
-        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Leeg = de URL" />
+        <span>{tx("linksUi.links.title")}</span>
+        <input value={name} onChange={(e) => setName(e.target.value)} placeholder={tx("linksUi.links.emptyTheUrl")} />
       </label>
       <label className="field">
-        <span>Beschrijving</span>
+        <span>{tx("linksUi.links.description")}</span>
         <textarea rows={3} value={description} onChange={(e) => setDescription(e.target.value)} />
       </label>
       <label className="field">
-        <span>Collectie</span>
-        <CollectionSelect tree={tree} value={collection} onChange={setCollection} emptyLabel="Zonder collectie" />
+        <span>{tx("linksUi.links.collection")}</span>
+        <CollectionSelect tree={tree} value={collection} onChange={setCollection} emptyLabel={tx("linksUi.links.withoutCollection")} />
       </label>
       <label className="field">
-        <span>Tags (komma's ertussen)</span>
+        <span>{tx("linksUi.links.tagsCommasBetweenThem")}</span>
         <input value={tagText} onChange={(e) => setTagText(e.target.value)} placeholder="homelab, docs" />
       </label>
       <label className="check">
-        <input type="checkbox" checked={pinned} onChange={(e) => setPinned(e.target.checked)} /> Vastpinnen
+        <input type="checkbox" checked={pinned} onChange={(e) => setPinned(e.target.checked)} /> {tx("linksUi.links.pin")}
       </label>
       {readingOn && !link && (
         <label className="check">
@@ -1198,7 +1212,7 @@ function LinkForm({
       <ErrorBox error={save.error} />
       <div className="form-actions">
         <button className="btn btn-primary" disabled={save.isPending}>
-          {link ? "Bewaren" : "Toevoegen"}
+          {link ? tx("linksUi.links.save") : tx("linksUi.links.add")}
         </button>
       </div>
     </form>
@@ -1247,25 +1261,25 @@ function CollectionForm({
       }}
     >
       <label className="field">
-        <span>Naam</span>
+        <span>{tx("linksUi.links.name")}</span>
         <input value={name} onChange={(e) => setName(e.target.value)} required autoFocus />
       </label>
       <label className="field">
-        <span>Beschrijving</span>
+        <span>{tx("linksUi.links.description")}</span>
         <textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} />
       </label>
       <label className="field">
-        <span>In collectie</span>
+        <span>{tx("linksUi.links.inCollection")}</span>
         <CollectionSelect
           tree={tree}
           value={parent}
           onChange={setParent}
           exclude={below}
-          emptyLabel="(hoogste niveau)"
+          emptyLabel={tx("linksUi.links.topLevel")}
         />
       </label>
       <div className="field">
-        <span>Kleur</span>
+        <span>{tx("linksUi.links.color")}</span>
         <div className="row wrap">
           {COLORS.map((c) => (
             <button
@@ -1280,7 +1294,7 @@ function CollectionForm({
               </svg>
             </button>
           ))}
-          <input type="color" value={color} onChange={(e) => setColor(e.target.value)} aria-label="Eigen kleur" />
+          <input type="color" value={color} onChange={(e) => setColor(e.target.value)} aria-label={tx("linksUi.links.ownColor")} />
         </div>
       </div>
       <ErrorBox error={save.error ?? remove.error} />
@@ -1291,16 +1305,16 @@ function CollectionForm({
             className="btn btn-danger"
             onClick={() => {
               const extra =
-                inside.length > 1 ? ` met ${inside.length - 1} subcollecties` : "";
-              if (confirm(`"${col.name}"${extra} en ${linkCount} links verwijderen? Dit kan niet ongedaan worden.`))
+                inside.length > 1 ? tx("linksUi.links.withVSubcollections", { v: inside.length - 1 }) : "";
+              if (confirm(tx("linksUi.links.deleteNameExtraAndLinkcount", { name: col.name, extra, linkCount })))
                 remove.mutate();
             }}
           >
-            Verwijderen
+            {tx("linksUi.links.delete")}
           </button>
         )}
         <button className="btn btn-primary" disabled={save.isPending}>
-          {col ? "Bewaren" : "Aanmaken"}
+          {col ? tx("linksUi.links.save") : tx("linksUi.links.create")}
         </button>
       </div>
     </form>
@@ -1318,7 +1332,7 @@ function TagManager({ tags, onChanged }: { tags: LinkTag[]; onChanged: () => voi
   });
   return (
     <div className="stack">
-      <p className="muted small">Hernoem je een tag naar een naam die al bestaat, dan worden beide samengevoegd.</p>
+      <p className="muted small">{tx("linksUi.links.ifYouRenameATag")}</p>
       <ErrorBox error={rename.error ?? remove.error} />
       <ul className="plain-list">
         {tags.map((t) => (
@@ -1329,19 +1343,19 @@ function TagManager({ tags, onChanged }: { tags: LinkTag[]; onChanged: () => voi
             <button
               className="btn btn-ghost"
               onClick={() => {
-                const name = prompt("Nieuwe naam", t.name);
+                const name = prompt(tx("linksUi.links.newName"), t.name);
                 if (name && name.trim() && name.trim() !== t.name) rename.mutate({ id: t.id, name: name.trim() });
               }}
             >
-              Hernoemen
+              {tx("linksUi.links.rename")}
             </button>
             <button
               className="btn btn-ghost btn-danger-text"
               onClick={() => {
-                if (confirm(`Tag #${t.name} verwijderen? De links blijven.`)) remove.mutate(t.id);
+                if (confirm(tx("linksUi.links.deleteTagNameTheLinks", { name: t.name }))) remove.mutate(t.id);
               }}
             >
-              Verwijderen
+              {tx("linksUi.links.delete")}
             </button>
           </li>
         ))}

@@ -22,6 +22,7 @@ import {
 import { isImage, type NoteFile } from "./files";
 import { renderBody, type RenderContext } from "./markdown";
 import { isExcalidraw, notePath, splitFrontmatter, textOf, type Note } from "./model";
+import { t as tx } from "../i18n";
 
 interface Props {
   body: string;
@@ -162,7 +163,7 @@ export function CanvasView({ body, onChange, ctx, files, onContentClick, onOpen 
     add({ type: "file", file: f.name, width: isImage(f.name) ? 400 : 260, height: isImage(f.name) ? 300 : 60 });
   };
   const addLink = () => {
-    const url = prompt("Webadres (https://…)");
+    const url = prompt(tx("notesUi.canvas.webAddressHttps"));
     if (!url || !/^https?:\/\//i.test(url.trim())) return;
     add({ type: "link", url: url.trim(), width: 400, height: 80 });
   };
@@ -349,7 +350,7 @@ export function CanvasView({ body, onChange, ctx, files, onContentClick, onOpen 
     commit({ ...data, nodes: data.nodes.map((n) => (n.id === id ? { ...n, ...patch } : n)) });
 
   const editEdgeLabel = (edge: CanvasEdge) => {
-    const label = prompt("Label van de pijl", edge.label ?? "");
+    const label = prompt(tx("notesUi.canvas.labelOfTheArrow"), edge.label ?? "");
     if (label === null) return;
     commit({ ...data, edges: data.edges.map((e) => (e.id === edge.id ? { ...e, label: label.trim() || undefined } : e)) });
   };
@@ -364,22 +365,22 @@ export function CanvasView({ body, onChange, ctx, files, onContentClick, onOpen 
   return (
     <div className="canvas-wrap">
       <div className="md-toolbar canvas-toolbar">
-        <button onClick={() => add({ type: "text", text: "", width: 250, height: 60 }, true)}>+ Tekst</button>
+        <button onClick={() => add({ type: "text", text: "", width: 250, height: 60 }, true)}>{tx("notesUi.canvas.text")}</button>
         <div className="menu-wrap">
-          <button onClick={() => setPicker(picker === "note" ? null : "note")}>+ Notitie</button>
+          <button onClick={() => setPicker(picker === "note" ? null : "note")}>{tx("notesUi.canvas.note")}</button>
           {picker === "note" && <Picker items={ctx.index.notes.map((n) => ({ key: n.id, label: notePath(n), item: n }))} onPick={addNote} onClose={() => setPicker(null)} />}
         </div>
         <div className="menu-wrap">
-          <button onClick={() => setPicker(picker === "file" ? null : "file")}>+ Bijlage</button>
-          {picker === "file" && <Picker items={files.map((f) => ({ key: f.id, label: f.name, item: f }))} onPick={addFile} onClose={() => setPicker(null)} empty="Nog geen bijlagen." />}
+          <button onClick={() => setPicker(picker === "file" ? null : "file")}>{tx("notesUi.canvas.attachment")}</button>
+          {picker === "file" && <Picker items={files.map((f) => ({ key: f.id, label: f.name, item: f }))} onPick={addFile} onClose={() => setPicker(null)} empty={tx("notesUi.canvas.noAttachmentsYet")} />}
         </div>
         <button onClick={addLink}>+ Link</button>
-        <button onClick={() => add({ type: "group", label: "Groep", width: 600, height: 400 })}>+ Groep</button>
+        <button onClick={() => add({ type: "group", label: tx("notesUi.canvas.group"), width: 600, height: 400 })}>{tx("notesUi.canvas.group2")}</button>
         <span className="canvas-sep" />
         {(selected.size > 0 || selectedEdge) && (
           <>
-            <span className="canvas-colors" role="group" aria-label="Kleur">
-              <button className="canvas-swatch" title="Geen kleur" onClick={() => setColor(undefined)}>
+            <span className="canvas-colors" role="group" aria-label={tx("notesUi.canvas.color")}>
+              <button className="canvas-swatch" title={tx("notesUi.canvas.noColor")} onClick={() => setColor(undefined)}>
                 ∅
               </button>
               {COLORS.map((c) => (
@@ -389,34 +390,34 @@ export function CanvasView({ body, onChange, ctx, files, onContentClick, onOpen 
             {single?.type === "group" && (
               <button
                 onClick={() => {
-                  const label = prompt("Naam van de groep", single.label ?? "");
+                  const label = prompt(tx("notesUi.canvas.nameOfTheGroup"), single.label ?? "");
                   if (label !== null) updateNode(single.id, { label: label.trim() || undefined });
                 }}
               >
-                Naam…
+                {tx("notesUi.canvas.name")}
               </button>
             )}
-            <button className="btn-danger-text" onClick={removeSelected} title="Verwijderen (Delete)">
-              Verwijderen
+            <button className="btn-danger-text" onClick={removeSelected} title={tx("notesUi.canvas.deleteDelete")}>
+              {tx("notesUi.canvas.delete")}
             </button>
           </>
         )}
         <span className="canvas-spacer" />
-        <button onClick={undoLast} title="Ongedaan maken (Ctrl+Z)" disabled={!undo.current.length}>
+        <button onClick={undoLast} title={tx("notesUi.canvas.undoCtrlZ")} disabled={!undo.current.length}>
           ↶
         </button>
-        <button onClick={redoLast} title="Opnieuw (Ctrl+Shift+Z)" disabled={!redo.current.length}>
+        <button onClick={redoLast} title={tx("notesUi.canvas.redoCtrlShiftZ")} disabled={!redo.current.length}>
           ↷
         </button>
-        <button onClick={() => setView((v) => ({ ...v, zoom: Math.max(0.1, v.zoom / 1.25) }))} title="Uitzoomen">
+        <button onClick={() => setView((v) => ({ ...v, zoom: Math.max(0.1, v.zoom / 1.25) }))} title={tx("notesUi.canvas.zoomOut")}>
           −
         </button>
         <span className="muted small canvas-zoom">{Math.round(view.zoom * 100)}%</span>
-        <button onClick={() => setView((v) => ({ ...v, zoom: Math.min(3, v.zoom * 1.25) }))} title="Inzoomen">
+        <button onClick={() => setView((v) => ({ ...v, zoom: Math.min(3, v.zoom * 1.25) }))} title={tx("notesUi.canvas.zoomIn")}>
           +
         </button>
-        <button onClick={fit} title="Alles in beeld">
-          Passend
+        <button onClick={fit} title={tx("notesUi.canvas.fitEverything")}>
+          {tx("notesUi.canvas.fit")}
         </button>
       </div>
       <div
@@ -514,7 +515,7 @@ export function CanvasView({ body, onChange, ctx, files, onContentClick, onOpen 
                 e.stopPropagation();
                 if (n.type === "text") setEditing(n.id);
                 else if (n.type === "link" && n.url) {
-                  const url = prompt("Webadres", n.url);
+                  const url = prompt(tx("notesUi.canvas.webAddress"), n.url);
                   if (url && /^https?:\/\//i.test(url.trim())) updateNode(n.id, { url: url.trim() });
                 }
               }}
@@ -536,8 +537,7 @@ export function CanvasView({ body, onChange, ctx, files, onContentClick, onOpen 
         </div>
         {!data.nodes.length && (
           <div className="canvas-hint muted">
-            Dubbelklik om een kaart te maken, of gebruik de knoppen hierboven. Sleep vanaf een bolletje op de rand om kaarten te
-            verbinden.
+            {tx("notesUi.canvas.doubleClickToCreateA")}
           </div>
         )}
       </div>
@@ -561,9 +561,9 @@ function Handles({
   return (
     <>
       {SIDES.map((s) => (
-        <div key={s} className={`canvas-handle canvas-handle-${s}`} title="Sleep om te verbinden" onPointerDown={(e) => onDown(e, node, s)} />
+        <div key={s} className={`canvas-handle canvas-handle-${s}`} title={tx("notesUi.canvas.dragToConnect")} onPointerDown={(e) => onDown(e, node, s)} />
       ))}
-      <div className="canvas-resize" title="Sleep om de grootte te wijzigen" onPointerDown={(e) => onResize(e, node)} />
+      <div className="canvas-resize" title={tx("notesUi.canvas.dragToResize")} onPointerDown={(e) => onResize(e, node)} />
     </>
   );
 }
@@ -636,12 +636,12 @@ function NodeContent({
       </div>
     );
   if (node.type === "file" && !note && !file)
-    return <div className="canvas-node-content muted small">"{node.file}" niet gevonden.</div>;
+    return <div className="canvas-node-content muted small">"{node.file}{tx("notesUi.canvas.notFound")}</div>;
   return (
     <>
       {note && (
         <div className="canvas-file-title">
-          <button className="wikilink" onClick={() => onOpen(note.id)} title="Notitie openen">
+          <button className="wikilink" onClick={() => onOpen(note.id)} title={tx("notesUi.canvas.openNote")}>
             {note.title}
           </button>
         </div>
@@ -659,14 +659,14 @@ function safeHost(url?: string) {
   }
 }
 
-function Picker<T>({ items, onPick, onClose, empty = "Niets gevonden." }: { items: { key: string; label: string; item: T }[]; onPick: (t: T) => void; onClose: () => void; empty?: string }) {
+function Picker<T>({ items, onPick, onClose, empty = tx("notesUi.canvas.nothingFound") }: { items: { key: string; label: string; item: T }[]; onPick: (t: T) => void; onClose: () => void; empty?: string }) {
   const [q, setQ] = useState("");
   const shown = items.filter((i) => i.label.toLowerCase().includes(q.toLowerCase())).slice(0, 30);
   return (
     <div className="menu canvas-picker">
       <input
         autoFocus
-        placeholder="Zoeken…"
+        placeholder={tx("notesUi.canvas.search")}
         value={q}
         onChange={(e) => setQ(e.target.value)}
         onKeyDown={(e) => {

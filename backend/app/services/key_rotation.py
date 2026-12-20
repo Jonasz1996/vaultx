@@ -43,6 +43,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import Settings
 from app.core.db import get_sessionmaker
 from app.core.errors import ConflictError, InvalidOperationError, NotFoundError
+from app.core.i18n import N_, _
 from app.models import VaultAccount, VaultAuthRequest, VaultKeyRotation, VaultKeyRotationRow
 from app.schemas.bitwarden import MAX_CIPHER_PAYLOAD_BYTES
 from app.schemas.key_rotation import KeyRotationCommit
@@ -101,7 +102,7 @@ KINDS: tuple[Kind, ...] = (
         "vault_cipher_versions",
         "t.user_id = :uid",
         (("data", "jsonb"),),
-        "versies van items",
+        N_("item versions"),
         id_cast="bigint",
         extra=", t.cipher_id::text AS cipher_id",
     ),
@@ -110,7 +111,7 @@ KINDS: tuple[Kind, ...] = (
         "vault_attachments",
         "t.user_id = :uid",
         (("key", "text"), ("file_name", "text")),
-        "bijlagen van items",
+        N_("item attachments"),
         extra=", t.cipher_id::text AS cipher_id",
     ),
     Kind(
@@ -159,7 +160,7 @@ KINDS: tuple[Kind, ...] = (
         "vault_note_versions",
         "t.note_id IN (SELECT n.id FROM vault_notes n WHERE n.user_id = :uid)",
         (("content", "text"),),
-        "versies van notities",
+        N_("note versions"),
         extra=", t.note_id::text AS note_id",
     ),
     Kind(
@@ -167,7 +168,7 @@ KINDS: tuple[Kind, ...] = (
         "vault_note_files",
         "t.user_id = :uid",
         (("name", "text"),),
-        "bijlagen van notities",
+        N_("note attachments"),
         blob="data",
         extra=", t.size AS size",
     ),
@@ -185,7 +186,7 @@ KINDS: tuple[Kind, ...] = (
         "vault_config_versions",
         "t.file_id IN (SELECT f.id FROM vault_config_files f WHERE f.user_id = :uid)",
         (("content", "text"),),
-        "versies van configs",
+        N_("config versions"),
         extra=", t.file_id::text AS file_id",
     ),
     Kind(
@@ -207,7 +208,7 @@ class RotationIncompleteError(ConflictError):
 
     def __init__(self, pending: dict[str, int]) -> None:
         total = sum(pending.values())
-        super().__init__(f"Nog {total} rij(en) opnieuw te versleutelen; zet ze klaar en probeer opnieuw.")
+        super().__init__(_("Still {total} row(s) to re-encrypt; prepare them and try again.", total=total))
         self.extra = {"pending": pending}
 
 
@@ -218,8 +219,10 @@ class KeyRotatedError(ConflictError):
 
     def __init__(self) -> None:
         super().__init__(
-            "De sleutel van je kluis is intussen vervangen. Vergrendel en ontgrendel opnieuw (met je "
-            "huidige master password) en probeer dan opnieuw; je laatste wijziging is niet bewaard."
+            _(
+                "The key of your vault was replaced in the meantime. Lock and unlock again (with your "
+                "current master password) and then try again; your last change was not saved."
+            )
         )
 
 
@@ -248,30 +251,47 @@ def _join(k: Kind) -> str:
 
 
 def _check_value(k: Kind, values: dict[str, Any]) -> dict[str, Any]:
-    names = {c for c, _ in k.columns}
+    names = {c for c, _unused in k.columns}
     if set(values) != names:
-        raise InvalidOperationError(f"{k.name}: verwacht precies {', '.join(sorted(names))}")
+        raise InvalidOperationError(
+            _("{name}: expected exactly {value}", name=k.name, value=", ".join(sorted(names)))
+        )
     for column, sort in k.columns:
         v = values[column]
         if sort == "jsonb":
             name = v.get("name") if isinstance(v, dict) else None
             if not isinstance(name, str) or not ENC_STRING_TYPE2.match(name):
-                raise InvalidOperationError(f"{k.name}.{column}: verwacht itemdata met een versleutelde naam")
+                raise InvalidOperationError(
+                    _(
+                        "{name}.{column}: expected item data with an encrypted name",
+                        name=k.name,
+                        column=column,
+                    )
+                )
             if len(json.dumps(v, default=str)) > MAX_CIPHER_PAYLOAD_BYTES:
-                raise InvalidOperationError(f"{k.name}.{column}: item is te groot")
+                raise InvalidOperationError(_("{name}.{column}: item is too big", name=k.name, column=column))
             continue
         if not isinstance(v, str) or len(v) > MAX_TEXT:
-            raise InvalidOperationError(f"{k.name}.{column}: verwacht een EncString")
+            raise InvalidOperationError(
+                _("{name}.{column}: expected an EncString", name=k.name, column=column)
+            )
         pattern = ENC_STRING_TYPE4 if sort == "enc4" else ENC_STRING_TYPE2
         if not pattern.match(v):
-            raise InvalidOperationError(f"{k.name}.{column}: verwacht een EncString van type {sort[-1:]}")
+            raise InvalidOperationError(
+                _(
+                    "{name}.{column}: expected an EncString of type {value}",
+                    name=k.name,
+                    column=column,
+                    value=sort[-1:],
+                )
+            )
     return values
 
 
 def _check_id(k: Kind, row_id: str) -> str:
     ok = row_id.isdigit() if k.id_cast == "bigint" else bool(UUID_RE.match(row_id))
     if not ok:
-        raise InvalidOperationError(f"{k.name}: ongeldig id {row_id[:40]!r}")
+        raise InvalidOperationError(_("{name}: invalid id {value}", name=k.name, value=f"{row_id[:40]!r}"))
     return row_id.lower()
 
 
@@ -289,11 +309,10 @@ class KeyRotationService:
         out: list[str] = []
         account = await self.db.get(VaultAccount, user_id)
         if account is None:
-            return ["Je hebt nog geen kluis."]
+            return [_("You don't have a vault yet.")]
         if account.account_keys_v2:
             out.append(
-                "Je kluis heeft de nieuwere v2-sleutels van een Bitwarden-app; die kan VaultX nog niet "
-                "roteren."
+                _("Your vault has the newer v2 keys of a Bitwarden app; VaultX can't rotate those yet.")
             )
         legacy = await self.db.scalar(
             text(
@@ -303,9 +322,13 @@ class KeyRotationService:
         )
         if legacy:
             out.append(
-                f"{legacy} item(s) hebben een bijlage in het oude formaat (zonder eigen sleutel). Download "
-                "die "
-                "bijlage, verwijder ze en voeg ze opnieuw toe; dan kan het."
+                _(
+                    (
+                        "{legacy} item(s) have an attachment in the old format (without its own key). "
+                        "Download that attachment, delete it and add it again; then it works."
+                    ),
+                    legacy=legacy,
+                )
             )
         return out
 
@@ -323,7 +346,7 @@ class KeyRotationService:
     async def status(self, p: Principal) -> dict[str, Any]:
         account = await self.db.get(VaultAccount, p.user.id)
         if account is None:
-            raise NotFoundError("Je hebt nog geen kluis")
+            raise NotFoundError(_("You don't have a vault yet"))
         rows = list(
             await self.db.scalars(
                 select(VaultKeyRotation)
@@ -354,15 +377,15 @@ class KeyRotationService:
             q = q.with_for_update()
         row = await self.db.scalar(q)
         if row is None:
-            raise NotFoundError("Deze sleutelrotatie bestaat niet (meer)")
+            raise NotFoundError(_("This key rotation doesn't exist (any more)"))
         return row
 
     async def _staging(self, p: Principal, rotation_id: uuid.UUID, *, lock: str) -> VaultKeyRotation:
         row = await self._rotation(p, rotation_id, lock=lock)
         if row.status != "staging":
-            raise ConflictError("Deze sleutelrotatie is al afgerond")
+            raise ConflictError(_("This key rotation is already finished"))
         if row.expires_at <= datetime.now(UTC):
-            raise ConflictError("Deze sleutelrotatie duurde te lang en is verlopen; begin opnieuw")
+            raise ConflictError(_("This key rotation took too long and expired; start again"))
         return row
 
     async def rows(
@@ -371,9 +394,9 @@ class KeyRotationService:
         """Rijen die nog klaargezet moeten worden, per soort, gesorteerd op id (bladeren met after)."""
         k = BY_NAME.get(kind)
         if k is None:
-            raise InvalidOperationError(f"Onbekende soort {kind!r}")
+            raise InvalidOperationError(_("Unknown kind {kind}", kind=f"{kind!r}"))
         await self._staging(p, rotation_id, lock="share")
-        cols = ", ".join(f"t.{c}" for c, _ in k.columns)
+        cols = ", ".join(f"t.{c}" for c, _unused in k.columns)
         where = _pending_sql(k)
         params: dict[str, Any] = {"uid": p.user.id, "rid": rotation_id, "kind": k.name, "limit": limit}
         if after:
@@ -431,7 +454,10 @@ class KeyRotationService:
         k = BY_NAME.get(kind)
         if k is None or k.blob:
             raise InvalidOperationError(
-                f"Soort {kind!r} kan hier niet (bijlagen van notities: apart opladen)"
+                _(
+                    "Kind {kind} isn't possible here (attachments of notes: upload separately)",
+                    kind=f"{kind!r}",
+                )
             )
         await self._staging(p, rotation_id, lock="share")
         values = []
@@ -439,7 +465,9 @@ class KeyRotationService:
         for r in rows:
             row_id = _check_id(k, str(r["id"]))
             if row_id in seen:
-                raise InvalidOperationError(f"{k.name}: id {row_id} staat er twee keer in")
+                raise InvalidOperationError(
+                    _("{name}: id {row_id} appears twice", name=k.name, row_id=row_id)
+                )
             seen.add(row_id)
             values.append(
                 {
@@ -466,7 +494,7 @@ class KeyRotationService:
         k = BY_NAME["note_file"]
         _check_value(k, {"name": name})
         if len(data) <= FILE_HEADER or data[0] != 2:
-            raise InvalidOperationError("Verwacht een versleutelde bijlage (EncArrayBuffer van type 2)")
+            raise InvalidOperationError(_("Expected an encrypted attachment (EncArrayBuffer of type 2)"))
         await self._staging(p, rotation_id, lock="share")
         stmt = insert(VaultKeyRotationRow).values(
             rotation_id=rotation_id,
@@ -498,7 +526,7 @@ class KeyRotationService:
         return out
 
     async def _apply_kind(self, k: Kind, params: dict[str, Any]) -> int:
-        backup = ", ".join(f"'{c}', t.{c}" for c, _ in k.columns)
+        backup = ", ".join(f"'{c}', t.{c}" for c, _unused in k.columns)
         blob_backup = f", old_blob = t.{k.blob}" if k.blob else ""
         await self.db.execute(
             text(
@@ -651,21 +679,28 @@ class KeyRotationService:
         rotation = await self._rotation(p, rotation_id, lock="update")
         now_utc = datetime.now(UTC)
         if rotation.status != "done" or rotation.backup_until is None or rotation.old is None:
-            raise ConflictError("Van deze sleutelrotatie is geen back-up meer")
+            raise ConflictError(_("There's no longer a backup of this key rotation"))
         if rotation.backup_until <= now_utc:
-            raise ConflictError("De back-up van deze sleutelrotatie is verlopen")
+            raise ConflictError(_("The backup of this key rotation has expired"))
         post = rotation.post or {}
         if account.user_key != post.get("user_key") or account.key_generation != post.get("key_generation"):
             raise ConflictError(
-                "Sinds de rotatie is je master password of je sleutel opnieuw gewijzigd; ongedaan maken "
-                "kan niet meer."
+                _(
+                    "Since the rotation your master password or key changed again; undoing is no "
+                    "longer possible."
+                )
             )
         changed = await self._changed_since(account.user_id, rotation.id)
         if changed:
             what = ", ".join(f"{BY_NAME[k].label} ({n})" for k, n in changed.items())
             raise ConflictError(
-                f"Sinds de rotatie is er iets gewijzigd: {what}. Ongedaan maken zou dat onleesbaar maken "
-                "en kan daarom niet meer."
+                _(
+                    (
+                        "Something changed since the rotation: {what}. Undoing would make that unreadable "
+                        "and is therefore no longer possible."
+                    ),
+                    what=what,
+                )
             )
         now = next_revision(account.revision_date)
         for k in KINDS:
@@ -788,11 +823,11 @@ async def run_scheduler(settings: Settings) -> None:
                 async with get_sessionmaker()() as db:
                     done = await purge(db)
                 if any(done.values()):
-                    log.info("Sleutelrotatie opgeruimd: %s", done)
+                    log.info("Key rotation cleaned up: %s", done)
         except asyncio.CancelledError:
             raise
         except Exception:
-            log.exception("Opruimen van sleutelrotaties mislukt")
+            log.exception("Cleaning up key rotations failed")
         await asyncio.sleep(3600)
 
 

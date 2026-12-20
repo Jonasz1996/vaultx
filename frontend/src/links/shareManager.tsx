@@ -9,6 +9,7 @@ import { ErrorBox, Loading } from "../components/ui";
 import { focusHeading, moveFocus } from "../focus";
 import { formatDate } from "../format";
 import { SHARE_DAYS, shareState } from "./share";
+import { t } from "../i18n";
 
 const SHARES = "/api/v1/links/shares";
 
@@ -60,8 +61,8 @@ export function ShareManager({
     onSuccess: (_, s) => {
       setNotice(
         s.expired
-          ? `Verlopen link naar ${s.collection_name} verwijderd.`
-          : `Link naar ${s.collection_name} ingetrokken: wie hem heeft, ziet niets meer.`,
+          ? t("linksUi.shareManager.expiredLinkToCollectionName", { collection_name: s.collection_name })
+          : t("linksUi.shareManager.linkToCollectionNameRevoked", { collection_name: s.collection_name }),
       );
       if (created?.share.id === s.id) setCreated(null);
       // De rij verdwijnt: de focus naar de kop van de dialoog, de melding hierboven leest een
@@ -98,16 +99,14 @@ export function ShareManager({
   return (
     <div className="stack">
       <p className="small muted">
-        Wie de link heeft, ziet zonder in te loggen de titels, adressen, beschrijvingen en tags van de links in
-        de collectie. Geen leesbare kopieën, geen tekst van de pagina's en niet wie deelde. Zoekmachines nemen
-        de pagina niet op. Elke link verloopt; intrekken kan altijd.
+        {t("linksUi.shareManager.whoeverHasTheLinkSees")}
       </p>
       {collections.length === 0 ? (
-        <p className="small">Maak eerst een collectie: je deelt altijd een collectie.</p>
+        <p className="small">{t("linksUi.shareManager.createACollectionFirstYou")}</p>
       ) : (
         <form ref={form} className="share-form" onSubmit={submit}>
           <label className="field">
-            Collectie
+            {t("linksUi.shareManager.collection")}
             <select
               value={collection}
               required
@@ -125,16 +124,15 @@ export function ShareManager({
           </label>
           {hasChildren && (
             <label className="check">
-              <input type="checkbox" checked={withSub} onChange={(e) => setWithSub(e.target.checked)} /> Ook de
-              subcollecties (ook die er later bijkomen)
+              <input type="checkbox" checked={withSub} onChange={(e) => setWithSub(e.target.checked)} /> {t("linksUi.shareManager.theSubcollectionsTooAlsoThose")}
             </label>
           )}
           <label className="field">
-            Voor wie? (enkel voor jou, om de link later te herkennen)
-            <input value={label} maxLength={200} placeholder="bv. Voor An" onChange={(e) => setLabel(e.target.value)} />
+            {t("linksUi.shareManager.forWhomOnlyForYou")}
+            <input value={label} maxLength={200} placeholder={t("linksUi.shareManager.eGForAn")} onChange={(e) => setLabel(e.target.value)} />
           </label>
           <label className="field">
-            Geldig
+            {t("linksUi.shareManager.valid")}
             <select value={days} onChange={(e) => setDays(Number(e.target.value))}>
               {SHARE_DAYS.map((d) => (
                 <option key={d.days} value={d.days}>
@@ -145,30 +143,30 @@ export function ShareManager({
           </label>
           <div className="form-actions">
             <button className="btn btn-primary" disabled={create.isPending || !collection}>
-              {create.isPending ? "Maken…" : "Geheime link maken"}
+              {create.isPending ? t("linksUi.shareManager.creating") : t("linksUi.shareManager.createSecretLink")}
             </button>
           </div>
         </form>
       )}
       {created && (
         <div className="info-box stack">
-          <strong>Geheime link naar {created.share.collection_name}</strong>
+          <strong>{t("linksUi.shareManager.secretLinkTo")} {created.share.collection_name}</strong>
           <div className="share-url">
             <input
               ref={urlField}
               readOnly
-              aria-label="Geheime link"
+              aria-label={t("linksUi.shareManager.secretLink")}
               value={created.url}
               onFocus={(e) => e.currentTarget.select()}
             />
             <button className="btn" type="button" onClick={() => void copy()}>
-              {copied === "ja" ? "Gekopieerd" : "Kopiëren"}
+              {copied === "ja" ? t("linksUi.shareManager.copied") : t("linksUi.shareManager.copy")}
             </button>
           </div>
           <span className="small" role="status">
             {copied === "zelf"
-              ? "Kopiëren lukte niet vanzelf: de link is geselecteerd, kopieer hem met Ctrl+C (⌘C)."
-              : "Deze link zie je maar één keer: VaultX bewaart enkel een hash. Kwijt? Maak een nieuwe en trek deze in."}
+              ? t("linksUi.shareManager.copyingDidnTWorkBy")
+              : t("linksUi.shareManager.youOnlySeeThisLink")}
           </span>
         </div>
       )}
@@ -179,37 +177,37 @@ export function ShareManager({
       {shares.isLoading ? (
         <Loading />
       ) : !shares.data?.length ? (
-        <p className="muted small">Je deelt nog geen collecties.</p>
+        <p className="muted small">{t("linksUi.shareManager.youArenTSharingAny")}</p>
       ) : (
-        <ul className="share-list" aria-label="Deellinks">
+        <ul className="share-list" aria-label={t("linksUi.shareManager.shareLinks")}>
           {shares.data.map((s) => (
             <li key={s.id} className={s.expired ? "share-expired" : undefined}>
               <div className="feed-main">
                 <strong>
                   {s.collection_name}
-                  {s.include_subcollections && " (met subcollecties)"}
+                  {s.include_subcollections && t("linksUi.shareManager.withSubcollections")}
                 </strong>
                 <span className="small muted">
-                  {s.label || "Zonder naam"} · gemaakt op {formatDate(s.created_at)}
+                  {s.label || t("linksUi.shareManager.withoutAName")} {t("linksUi.shareManager.createdOn")} {formatDate(s.created_at)}
                 </span>
                 <span className="small">{shareState(s, formatDate)}</span>
               </div>
               <button
                 className="btn btn-ghost btn-danger-text"
                 disabled={revoke.isPending}
-                aria-label={`${s.expired ? "Verwijderen" : "Intrekken"}: ${s.collection_name}${s.label ? ` (${s.label})` : ""}`}
+                aria-label={`${s.expired ? t("linksUi.shareManager.delete") : t("linksUi.shareManager.revoke")}: ${s.collection_name}${s.label ? ` (${s.label})` : ""}`}
                 onClick={(e) => {
                   revoking.current = e.currentTarget;
                   const ask = s.expired
-                    ? `Verlopen link naar "${s.collection_name}" verwijderen?`
-                    : `Link naar "${s.collection_name}" intrekken? Wie hem heeft, ziet de collectie dan niet meer.`;
+                    ? t("linksUi.shareManager.deleteExpiredLinkToCollection", { collection_name: s.collection_name })
+                    : t("linksUi.shareManager.revokeLinkToCollectionName", { collection_name: s.collection_name });
                   if (!confirm(ask)) return;
                   setNotice("");
                   create.reset();
                   revoke.mutate(s);
                 }}
               >
-                {s.expired ? "Verwijderen" : "Intrekken"}
+                {s.expired ? t("linksUi.shareManager.delete") : t("linksUi.shareManager.revoke")}
               </button>
             </li>
           ))}

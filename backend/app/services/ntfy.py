@@ -52,6 +52,7 @@ import httpx
 
 from app.core.background import Background
 from app.core.config import Settings
+from app.core.i18n import N_, _
 from app.services import job_runs
 
 log = logging.getLogger(__name__)
@@ -66,16 +67,16 @@ REPEAT = timedelta(hours=1)
 PLAT, DEGRADED, WAARSCHUWING, INFO, GELUKT = 5, 4, 3, 2, 1
 URGENT, HIGH, DEFAULT, LOW, MIN = PLAT, DEGRADED, WAARSCHUWING, INFO, GELUKT  # oude namen
 PRIORITY_LABELS = {
-    1: "gelukt/ruis",
-    2: "info",
-    3: "waarschuwing",
-    4: "degraded/back-up mislukt",
-    5: "dienst plat/dataverlies",
+    1: N_("success/noise"),
+    2: N_("info"),
+    3: N_("warning"),
+    4: N_("degraded/backup failed"),
+    5: N_("service down/data loss"),
 }
 # Opgelost: zichtbaar maar zonder geluid (ntfy 2), ook onder de minimale prioriteit.
 RESOLVED_PRIORITY = INFO
 ID_PREFIX = "vaultx"
-HANDOVER = "VaultX meldt dit niet meer: dit is infra, dat meldt ClusterForge."
+HANDOVER = N_("VaultX no longer reports this: this is infrastructure, ClusterForge reports that.")
 TOPIC_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
 # Wachtrij: zolang na de vorige poging opnieuw proberen (daarna telkens het laatste), opgeven na een dag.
@@ -134,22 +135,24 @@ def resolve_target(
     token = (token or "").strip()
     chosen = ((topic if topic is not None else settings.ntfy_topic) or "").strip()
     if not raw and not DEFAULT_URL:
-        raise NtfyError("Melden staat uit: geen server (NTFY_URL of Integraties > Meldingen)")
+        raise NtfyError(_("Notifications are off: no server (NTFY_URL or Integrations > Notifications)"))
     parts = urlsplit(raw or DEFAULT_URL)
     if parts.scheme not in ("http", "https") or not parts.netloc:
-        raise NtfyError("Ongeldige ntfy-URL: gebruik een adres dat met http:// of https:// begint")
+        raise NtfyError(_("Invalid ntfy URL: use an address that starts with http:// or https://"))
     base = f"{parts.scheme}://{parts.netloc}"
     path = parts.path.rstrip("/")
     if not token and not path:
-        raise NtfyError("Melden staat uit: geen token (NTFY_TOKEN of Integraties > Meldingen)")
+        raise NtfyError(_("Notifications are off: no token (NTFY_TOKEN or Integrations > Notifications)"))
     if path and not chosen:
-        prefix, _, chosen = path.rpartition("/")
+        prefix, _unused, chosen = path.rpartition("/")
         base += prefix
     else:
         base += path
     chosen = chosen or DEFAULT_TOPIC
     if not TOPIC_RE.match(chosen):
-        raise NtfyError(f"Ongeldig topic '{chosen[:64]}': enkel letters, cijfers, - en _ (hoogstens 64)")
+        raise NtfyError(
+            _("Invalid topic '{value}': only letters, digits, - and _ (at most 64)", value=chosen[:64])
+        )
     return Target(base, chosen, token)
 
 
@@ -246,10 +249,10 @@ _LONG = re.compile(r"[A-Za-z0-9_+=-]{32,}")
 
 def scrub(text: str) -> str:
     """Voor de zekerheid: e-mailadressen, tokens en lange willekeurige reeksen eruit."""
-    text = _EMAIL.sub("[e-mailadres]", text)
-    text = _ASSIGNED.sub(lambda m: f"{m.group(1)}{m.group(2)}[weggelaten]", text)
-    text = _BEARER.sub("Bearer [weggelaten]", text)
-    return _LONG.sub("[weggelaten]", text)
+    text = _EMAIL.sub("[email address]", text)
+    text = _ASSIGNED.sub(lambda m: f"{m.group(1)}{m.group(2)}[redacted]", text)
+    text = _BEARER.sub("Bearer [redacted]", text)
+    return _LONG.sub("[redacted]", text)
 
 
 def click_url(settings: Settings, click: str | None) -> str | None:
@@ -265,8 +268,10 @@ def click_url(settings: Settings, click: str | None) -> str | None:
 def _payload(settings: Settings, t: Target, msg: Message) -> dict[str, Any]:
     body: dict[str, Any] = {
         "topic": t.topic,
-        "title": scrub(msg.title)[:250],
-        "message": scrub(msg.text)[:4000],
+        # A constant title (N_) is translated here, in the language of the installation; a text that
+        # was translated when the notification was made stays as it is.
+        "title": scrub(_(msg.title))[:250],
+        "message": scrub(_(msg.text))[:4000],
         "priority": min(URGENT, max(MIN, int(msg.priority))),
     }
     if msg.id:
@@ -295,17 +300,29 @@ async def send(
             async with httpx.AsyncClient(timeout=TIMEOUT, transport=transport or TRANSPORT) as client:
                 r = await client.post(f"{t.base}/", json=_payload(settings, t, msg), headers=headers)
     except (TimeoutError, httpx.TimeoutException) as exc:
-        raise NtfyError(f"Geen verbinding met {t.topic_url} (time-out na {TIMEOUT:g} s)") from exc
+        raise NtfyError(
+            _(
+                "No connection with {topic_url} (timeout after {TIMEOUT} s)",
+                topic_url=t.topic_url,
+                TIMEOUT=f"{TIMEOUT:g}",
+            )
+        ) from exc
     except httpx.HTTPError as exc:
-        raise NtfyError(f"Geen verbinding met {t.topic_url} ({type(exc).__name__})") from exc
+        raise NtfyError(
+            _("No connection with {topic_url} ({name__})", topic_url=t.topic_url, name__=type(exc).__name__)
+        ) from exc
     if r.status_code in (401, 403):
         raise NtfyError(
-            f"ntfy weigert ({r.status_code}): token ongeldig of mag niet schrijven op topic '{t.topic}'"
+            _(
+                "ntfy refuses ({status_code}): token invalid or not allowed to write to topic '{topic}'",
+                status_code=r.status_code,
+                topic=t.topic,
+            )
         )
     if r.status_code == 429:
-        raise NtfyError("ntfy weigert (429): te veel meldingen, VaultX probeert het later opnieuw")
+        raise NtfyError(_("ntfy refuses (429): too many notifications, VaultX tries again later"))
     if r.status_code >= 400:
-        raise NtfyError(f"ntfy antwoordde {r.status_code}")
+        raise NtfyError(_("ntfy answered {status_code}", status_code=r.status_code))
 
 
 async def _deliver(settings: Settings, msg: Message) -> bool:
@@ -317,10 +334,10 @@ async def _deliver(settings: Settings, msg: Message) -> bool:
         await send(settings, msg, to=t)
         return True
     except NtfyError as exc:
-        log.warning("ntfy-melding '%s' niet verstuurd: %s", msg.title[:80], exc.message)
+        log.warning("ntfy notification '%s' not sent: %s", msg.title[:80], exc.message)
         await _enqueue(msg, exc.message)
     except Exception as exc:  # noqa: BLE001
-        log.warning("ntfy-melding '%s' niet verstuurd: %s", msg.title[:80], type(exc).__name__)
+        log.warning("ntfy notification '%s' not sent: %s", msg.title[:80], type(exc).__name__)
         await _enqueue(msg, type(exc).__name__)
     return False
 
@@ -403,11 +420,11 @@ async def event(
         if extra is None:
             return False
         if extra:
-            text += f"\nSinds de vorige melding gebeurde dit nog {extra}×."
+            text += _("\nSince the previous notification this happened {extra}× more.", extra=extra)
         pid = problem_id(key, bundle=True)
         return await _deliver(settings, Message(title, text, priority, (*tags, "melding"), click, pid))
     except Exception as exc:  # noqa: BLE001 - nooit falen op een melding
-        log.warning("ntfy-melding '%s' overgeslagen: %s", title[:80], type(exc).__name__)
+        log.warning("ntfy notification '%s' skipped: %s", title[:80], type(exc).__name__)
         return False
 
 
@@ -448,10 +465,10 @@ async def problem(
         if found is None:
             return False
         pid = problem_id(key)
-        text = f"{text}\nProbleem-ID: {pid}"
+        text = _("{text}\nProblem ID: {pid}", text=text, pid=pid)
         return await _deliver(settings, Message(title, text, priority, (*tags, "probleem"), found[0], pid))
     except Exception as exc:  # noqa: BLE001
-        log.warning("ntfy-melding '%s' overgeslagen: %s", title[:80], type(exc).__name__)
+        log.warning("ntfy notification '%s' skipped: %s", title[:80], type(exc).__name__)
         return False
 
 
@@ -479,8 +496,9 @@ async def resolved(
         title, _priority, old_click = found
         pid = problem_id(key)
         msg = Message(
-            f"Opgelost: {title}",
-            f"{text or 'Het probleem is weg.'}\nProbleem-ID: {pid}",
+            # De titel is bewaard zoals de beller ze gaf (vaak een N_()-constante, Engels): eerst vertalen.
+            _("Resolved: {title}", title=_(title)),
+            _("{value}\nProblem ID: {pid}", value=text or _("The problem is gone."), pid=pid),
             RESOLVED_PRIORITY,
             ("white_check_mark", "opgelost"),
             click or old_click,
@@ -488,7 +506,7 @@ async def resolved(
         )
         return await _deliver(settings, msg)
     except Exception as exc:  # noqa: BLE001
-        log.warning("ntfy-melding 'opgelost' overgeslagen: %s", type(exc).__name__)
+        log.warning("ntfy notification 'resolved' skipped: %s", type(exc).__name__)
         return False
 
 
@@ -524,15 +542,19 @@ def later(
         asyncio.get_running_loop()  # zonder loop: overslaan, hieronder gelogd
         _background.spawn(event(settings, key, title, text, priority=priority, tags=tags, click=click))
     except Exception as exc:  # noqa: BLE001
-        log.warning("ntfy-melding '%s' overgeslagen: %s", title[:80], type(exc).__name__)
+        log.warning("ntfy notification '%s' skipped: %s", title[:80], type(exc).__name__)
 
 
 # Volledige exports (backlog 137): soort -> (titel, wat, auditfilter voor de Click-link).
 EXPORTS: dict[str, tuple[str, str, str]] = {
-    "configs": ("Hele Configs-kluis geëxporteerd", "de hele Configs-kluis", "vault.config.export"),
-    "notities": ("Alle notities geëxporteerd", "alle notities", "vault.note.export"),
-    "noodkit": ("Noodkit gemaakt", "een noodkit (de hele kluis, versleuteld)", "vault.export"),
-    "kluis": ("Kluis geëxporteerd", "de hele kluis", "vault.export"),
+    "configs": (N_("Whole Configs vault exported"), N_("the whole Configs vault"), "vault.config.export"),
+    "notities": (N_("All notes exported"), N_("all notes"), "vault.note.export"),
+    "noodkit": (
+        N_("Emergency kit created"),
+        N_("an emergency kit (the whole vault, encrypted)"),
+        "vault.export",
+    ),
+    "kluis": (N_("Vault exported"), N_("the whole vault"), "vault.export"),
 }
 
 
@@ -548,14 +570,20 @@ def export_done(settings: Settings, kind: str, user_id: object, amount: str) -> 
             settings,
             f"export-{kind}:{user_id}",
             title,
-            f"Iemand exporteerde {what} ({amount}) in de browser. Was jij dit niet? Meld alle sessies af "
-            "en wijzig je wachtwoord. Wie en vanwaar staat in de auditlog.",
+            _(
+                (
+                    "Someone exported {what} ({amount}) in the browser. Wasn't that you? Sign out all "
+                    "sessions and change your password. Who and from where is in the audit log."
+                ),
+                what=what,
+                amount=amount,
+            ),
             priority=WAARSCHUWING,
             tags=("warning", "outbox_tray"),
             click=f"/audit?action={action}",
         )
     except Exception as exc:  # noqa: BLE001 - nooit falen op een melding
-        log.warning("ntfy-melding over een export overgeslagen: %s", type(exc).__name__)
+        log.warning("ntfy notification about an export skipped: %s", type(exc).__name__)
 
 
 def in_background(work: Coroutine[Any, Any, Any]) -> None:
@@ -566,7 +594,7 @@ def in_background(work: Coroutine[Any, Any, Any]) -> None:
         _background.spawn(work)
     except Exception as exc:  # noqa: BLE001
         work.close()
-        log.warning("ntfy-melding overgeslagen: %s", type(exc).__name__)
+        log.warning("ntfy notification skipped: %s", type(exc).__name__)
 
 
 async def drain() -> None:
@@ -593,7 +621,7 @@ async def _enqueue(msg: Message, error: str) -> None:
         async with get_sessionmaker()() as db:
             waiting = await db.scalar(select(func.count()).select_from(NtfyOutbox))
             if (waiting or 0) >= OUTBOX_MAX:
-                log.warning("ntfy-wachtrij vol (%s): melding '%s' vervalt", waiting, msg.title[:80])
+                log.warning("ntfy queue full (%s): notification '%s' dropped", waiting, msg.title[:80])
                 return
             now = datetime.now(UTC)
             db.add(
@@ -607,7 +635,7 @@ async def _enqueue(msg: Message, error: str) -> None:
             )
             await db.commit()
     except Exception as exc:  # noqa: BLE001
-        log.warning("ntfy-melding niet in de wachtrij gezet: %s", type(exc).__name__)
+        log.warning("ntfy notification not queued: %s", type(exc).__name__)
 
 
 def _delayed(msg: Message, created_at: datetime, now: datetime) -> Message:
@@ -616,7 +644,7 @@ def _delayed(msg: Message, created_at: datetime, now: datetime) -> Message:
     when = created_at.astimezone().strftime("%d/%m %H:%M")
     return Message(
         msg.title,
-        f"{msg.text}\n(Vertraagd: eigenlijk van {when}.)",
+        _("{text}\n(Delayed: actually from {when}.)", text=msg.text, when=when),
         msg.priority,
         msg.tags,
         msg.click,
@@ -650,7 +678,7 @@ async def flush_outbox(settings: Settings, *, limit: int = 50) -> int:
         for row in rows:
             msg = Message.from_dict(row.payload)
             if now - row.created_at > GIVE_UP:
-                log.warning("ntfy-melding '%s' opgegeven na %s pogingen", msg.title[:80], row.attempts)
+                log.warning("ntfy notification '%s' given up after %s attempts", msg.title[:80], row.attempts)
                 await db.delete(row)
                 continue
             try:
@@ -691,18 +719,18 @@ WATCH_LOCK_KEY = 7_302_450  # pg_try_advisory_xact_lock: één node tegelijk
 # Soort waarschuwing (DashboardWarning.kind) -> plugin waar ze bij hoort, titel, prioriteit.
 # Enkel wat VaultX zelf doet (Authentik voor apps zetten via NPM, toegangsaanvragen, sync met media).
 KINDS: dict[str, tuple[str | None, str, int]] = {
-    "host_drift": ("npm", "App niet meer achter Authentik", DEGRADED),
-    "host_unprotected": ("npm", "App bereikbaar zonder Authentik", DEGRADED),
-    "access_request": ("authentik", "Toegangsaanvraag wacht", WAARSCHUWING),
-    "media_sync": ("media-sync", "Sync met media: let op", DEGRADED),
+    "host_drift": ("npm", N_("App no longer behind Authentik"), DEGRADED),
+    "host_unprotected": ("npm", N_("App reachable without Authentik"), DEGRADED),
+    "access_request": ("authentik", N_("Access request waiting"), WAARSCHUWING),
+    "media_sync": ("media-sync", N_("Sync with media: attention"), DEGRADED),
     # Infra: meldt ClusterForge (rolverdeling 8/12). Enkel met VAULTX_NTFY_INFRA (zonder ClusterForge).
-    "ldap_outpost": ("ldap", "LDAP-outpost antwoordt niet", DEGRADED),
-    "certificate_expiring": ("npm", "Certificaat verloopt", WAARSCHUWING),
-    "config_export": ("config-backup", "Nachtelijke config-export mislukt", DEGRADED),
-    "nodes": (None, "Nodes draaien verschillende versies", WAARSCHUWING),
-    "clock": (None, "Klok van een node wijkt af", WAARSCHUWING),
+    "ldap_outpost": ("ldap", N_("LDAP outpost doesn't answer"), DEGRADED),
+    "certificate_expiring": ("npm", N_("Certificate expires"), WAARSCHUWING),
+    "config_export": ("config-backup", N_("Nightly config export failed"), DEGRADED),
+    "nodes": (None, N_("Nodes run different versions"), WAARSCHUWING),
+    "clock": (None, N_("Clock of a node is off"), WAARSCHUWING),
 }
-OTHER_HOST = ("npm", "App niet bereikbaar", DEGRADED)  # host_error, host_unreachable, ...
+OTHER_HOST = ("npm", N_("App not reachable"), DEGRADED)  # host_error, host_unreachable, ...
 # Infra-meldingen: dienst up/down, back-ups, certificaten van hosts, de LDAP-outpost. Die meldt
 # ClusterForge naar het kanaal van de app; VaultX dupliceert ze niet.
 INFRA_KINDS = frozenset({"ldap_outpost", "certificate_expiring", "config_export", "nodes", "clock"})
@@ -762,7 +790,7 @@ async def watch_round(settings: Settings) -> dict[str, int]:
             if w.kind in skipped or (not infra and is_infra(w.kind)):
                 continue
             plugin, title, priority = KINDS.get(w.kind) or (
-                OTHER_HOST if w.kind.startswith("host_") else (None, "Let op", DEFAULT)
+                OTHER_HOST if w.kind.startswith("host_") else (None, _("Attention"), DEFAULT)
             )
             if plugin and not plugins.is_enabled(plugin, settings):
                 continue
@@ -777,7 +805,7 @@ async def watch_round(settings: Settings) -> dict[str, int]:
             if kind in skipped:
                 continue  # een ander meldt dit nu: niet als opgelost melden
             # Infra die nog openstond van voor de rolverdeling: één keer sluiten, met wie het nu meldt.
-            text = HANDOVER if not infra and is_infra(kind) else None
+            text = _(HANDOVER) if not infra and is_infra(kind) else None
             if await resolved(settings, key, text):
                 closed += 1
         await db.commit()
@@ -800,7 +828,7 @@ async def run_scheduler(settings: Settings) -> None:
                         last_watch = time.monotonic()
                         await watch_round(settings)
         except Exception as exc:  # noqa: BLE001
-            log.warning("ntfy-ronde mislukt: %s", type(exc).__name__)
+            log.warning("ntfy round failed: %s", type(exc).__name__)
         await asyncio.sleep(60)
 
 

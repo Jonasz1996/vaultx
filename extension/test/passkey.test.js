@@ -189,3 +189,96 @@ test("kluis: passkeys ontsleutelen (zonder private key tenzij gevraagd) en bij d
   const none = await V.encryptCipher({ ...view, login: { ...view.login, fido2: [] } }, raw, uk, {});
   assert.equal(none.login.fido2Credentials, null);
 });
+
+// Minimale CBOR-lezer voor de test (de site kant): ints, bytes, tekst, maps.
+function decodeCbor(buf) {
+  let o = 0;
+  const read = () => {
+    const ib = buf[o++];
+    const major = ib >> 5;
+    let n = ib & 31;
+    if (n === 24) n = buf[o++];
+    else if (n === 25) n = (buf[o++] << 8) | buf[o++];
+    else if (n === 26) n = ((buf[o++] << 24) >>> 0) + ((buf[o++] << 16) | (buf[o++] << 8) | buf[o++]);
+    if (major === 0) return n;
+    if (major === 1) return -1 - n;
+    if (major === 2) return buf.slice(o, (o += n));
+    if (major === 3) return new TextDecoder().decode(buf.slice(o, (o += n)));
+    if (major === 5) {
+      const m = new Map();
+      for (let i = 0; i < n; i++) m.set(read(), read());
+      return m;
+    }
+    throw new Error(`cbor ${major}`);
+  };
+  const v = read();
+  return { value: v, end: o };
+}
+
+test("aanmaken: aanvraag nakijken zoals de browser", () => {
+  const ok = {
+    challenge: P.toB64Url(rand(32)),
+    rp: { id: "example.com", name: "Example" },
+    user: { id: P.toB64Url(new TextEncoder().encode("user-42")), name: "jonas", displayName: "Jonas" },
+    algs: [-8, -7, -257],
+  };
+  const r = P.cleanCreateRequest(ok, "login.example.com");
+  assert.equal(r.rpId, "example.com");
+  assert.equal(r.discoverable, true);
+  assert.equal(P.cleanCreateRequest({ ...ok, rp: { id: "evil.com" } }, "example.com"), null);
+  assert.equal(P.cleanCreateRequest({ ...ok, algs: [-257] }, "example.com"), null, "enkel RSA: de browser");
+  assert.equal(P.cleanCreateRequest({ ...ok, attachment: "cross-platform" }, "example.com"), null);
+  assert.equal(P.cleanCreateRequest({ ...ok, user: { id: "" } }, "example.com"), null);
+  assert.equal(P.cleanCreateRequest({ ...ok, user: { id: P.toB64Url(rand(65)) } }, "example.com"), null);
+  assert.equal(P.cleanCreateRequest({ ...ok, rp: {} }, "example.com").rpId, "example.com");
+});
+
+test("aanmaken: attestation die een site kan lezen, en daarna aanmelden met dezelfde passkey", async () => {
+  const req = P.cleanCreateRequest({
+    challenge: P.toB64Url(rand(32)),
+    rp: { name: "Example" },
+    user: { id: P.toB64Url(new TextEncoder().encode("user-42")), name: "jonas", displayName: "Jonas" },
+    algs: [-7],
+  }, "example.com");
+  const { cred, credential } = await P.createPasskey({ req, origin: "https://example.com" });
+  assert.equal(cred.rpId, "example.com");
+  assert.equal(cred.counter, "0");
+  assert.equal(cred.discoverable, "true");
+  assert.ok(P.parseCredentialId(cred.credentialId));
+
+  const client = JSON.parse(Buffer.from(P.fromB64Url(credential.response.clientDataJSON)).toString());
+  assert.equal(client.type, "webauthn.create");
+  assert.equal(client.origin, "https://example.com");
+  assert.equal(client.challenge, req.challenge);
+
+  const att = decodeCbor(P.fromB64Url(credential.response.attestationObject)).value;
+  assert.equal(att.get("fmt"), "none");
+  assert.equal(att.get("attStmt").size, 0);
+  const authData = att.get("authData");
+  const rpHash = nodeCrypto.createHash("sha256").update("example.com").digest();
+  assert.deepEqual(Buffer.from(authData.slice(0, 32)), rpHash);
+  assert.equal(authData[32] & 0x45, 0x45, "UP, UV en AT");
+  const idLen = (authData[53] << 8) | authData[54];
+  const credId = authData.slice(55, 55 + idLen);
+  assert.equal(P.toB64Url(credId), credential.id);
+  const cose = decodeCbor(authData.slice(55 + idLen)).value;
+  assert.equal(cose.get(1), 2);
+  assert.equal(cose.get(3), -7);
+  const publicKey = nodeCrypto.createPublicKey({
+    key: { kty: "EC", crv: "P-256", x: Buffer.from(cose.get(-2)).toString("base64url"), y: Buffer.from(cose.get(-3)).toString("base64url") },
+    format: "jwk",
+  });
+
+  // Daarna aanmelden: de handtekening klopt met de sleutel uit de attestation.
+  const challenge = P.toB64Url(rand(32));
+  const a = await P.assertion({ cred, rpId: "example.com", origin: "https://example.com", challenge, counter: 0, userVerified: true });
+  const signed = Buffer.concat([
+    Buffer.from(P.fromB64Url(a.response.authenticatorData)),
+    nodeCrypto.createHash("sha256").update(Buffer.from(P.fromB64Url(a.response.clientDataJSON))).digest(),
+  ]);
+  assert.ok(nodeCrypto.verify("sha256", signed, publicKey, Buffer.from(P.fromB64Url(a.response.signature))));
+
+  // Kent de site deze passkey al (excludeCredentials), dan niet nog eens.
+  assert.ok(P.excluded([cred], "example.com", [credential.id]));
+  assert.ok(!P.excluded([cred], "example.com", [P.toB64Url(rand(16))]));
+});

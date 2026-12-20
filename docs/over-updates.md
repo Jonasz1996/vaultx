@@ -8,11 +8,16 @@ Beheer > **Over & updates** (enkel instantiebeheerders) toont:
    (`GET /repos/<eigenaar>/<repo>/releases`), met hun release-notes. Zonder klik vraagt VaultX niets;
    er gaat nooit een token, versie of gebruiker mee. Een uur onthouden; GitHub plat = *niet
    gecontroleerd*, nooit een fout.
-3. **Bijwerken**, afhankelijk van wie de installatie beheert (zie hieronder).
-4. **Hulp**: de documentatie, alle releases, een probleem melden.
-5. Twee knoppen om het project te steunen, **💖 Sponsor on GitHub** en **☕ Buy me a coffee**, met één
+   Na de controle staat bovenaan *Hier draait 0.9.5 · nieuwste v0.9.6*.
+3. **Bijwerken**, afhankelijk van wie de installatie beheert (zie hieronder). Onder elke manier staat
+   ook *Draait VaultX in ClusterForge?*: de stappen voor ClusterForge en waarom je daar nooit op een
+   node zelf bijwerkt (de nodes zouden andere code draaien op dezelfde database).
+4. **VaultX steunen**: twee knoppen, **💖 Sponsor op GitHub** en **☕ Buy me a coffee**, met één
    zin tekst ("Koop me een koffie als je updates, nieuwe features en projecten wil blijven
    ontvangen."). Geen pop-ups.
+5. **Crashrapporten** (plugin `crashrapporten`, standaard uit): aanzetten, bekijken, exporteren en
+   als bug op GitHub melden, zie [crashrapporten.md](crashrapporten.md).
+6. **Hulp**: de documentatie, alle releases, een probleem melden.
 
 ## Instellingen
 
@@ -69,7 +74,10 @@ aanpassen. De knop schrijft enkel een verzoek: de release-tag, in
      (met de nieuwe code, die de downgrade kent); lukt ook dat niet, dan de dump terugzetten. Daarna
      de vorige code, pakketten, webinterface en config, herstarten en opnieuw de healthcheck.
 - De stand staat in `/var/lib/vaultx-selfupdate/status.json` (*bezig*, *gelukt*, *teruggezet*,
-  *mislukt*) met het logboek; de pagina toont die live.
+  *mislukt*). Het logboek leest VaultX uit `update.log` in dezelfde map, dat selfupdate.sh regel per
+  regel schrijft: tijdens de update toont de pagina het **live** (elke 2 seconden, met *Einde volgen*),
+  ook terwijl VaultX zelf herstart. Daarna klapt het logboek dicht, of blijft het open als de update
+  teruggezet werd of mislukte.
 
 Met de hand kan ook: `sudo /opt/vaultx/deploy/debian/selfupdate.sh v1.2.3`.
 

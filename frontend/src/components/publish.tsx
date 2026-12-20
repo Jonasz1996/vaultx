@@ -14,6 +14,7 @@ import type {
 } from "../api/types";
 import { AccessPicker, ChangeResult, renderConfig } from "./npmProtection";
 import { ErrorBox, Loading, Modal } from "./ui";
+import { t } from "../i18n";
 
 function themeFor(template: string | null, name: string): string {
   if (!template) return "";
@@ -129,11 +130,11 @@ export function PublishDialog({
 
   if (apply.data) {
     return (
-      <Modal title={`App publiceren: ${apply.data.domain}`} open onClose={onClose} wide>
+      <Modal title={t("npmUi.publish.publishAppDomain", { domain: apply.data.domain })} open onClose={onClose} wide>
         <ChangeResult change={apply.data} />
         <div className="form-actions">
           <button className="btn" onClick={onClose}>
-            Sluiten
+            {t("npmUi.publish.close")}
           </button>
         </div>
       </Modal>
@@ -144,16 +145,16 @@ export function PublishDialog({
   if (plan) {
     const canVerify = plan.probe_url !== null;
     return (
-      <Modal title={`App publiceren: ${plan.domain}`} open onClose={onClose} wide>
+      <Modal title={t("npmUi.publish.publishAppDomain", { domain: plan.domain })} open onClose={onClose} wide>
         <div className="form">
           <Checks checks={plan.checks} />
           <Steps
-            title={plan.authentik ? "Wat VaultX in Authentik, NPM en de catalogus doet" : "Wat VaultX doet"}
+            title={plan.authentik ? t("npmUi.publish.whatVaultxDoesInAuthentik") : t("npmUi.publish.whatVaultxDoes")}
             steps={plan.steps}
           />
           {plan.can_apply && (
             <details>
-              <summary>Config van de nieuwe host bekijken</summary>
+              <summary>{t("npmUi.publish.viewTheConfigOfThe")}</summary>
               <pre>{renderConfig(plan.host)}</pre>
             </details>
           )}
@@ -166,7 +167,7 @@ export function PublishDialog({
                 onChange={(e) => setVerify(e.target.checked)}
               />
               <span>
-                Controleren en bij een fout alles terugdraaien{" "}
+                {t("npmUi.publish.checkAndRollEverythingBack")}{" "}
                 {canVerify && <span className="muted small mono">{plan.probe_url}</span>}
               </span>
             </label>
@@ -174,14 +175,14 @@ export function PublishDialog({
           <ErrorBox error={apply.error} />
           <div className="form-actions row">
             <button className="btn" onClick={() => preview.reset()} disabled={apply.isPending}>
-              Terug
+              {t("npmUi.publish.back")}
             </button>
             <button
               className="btn btn-primary"
               disabled={!plan.can_apply || apply.isPending}
               onClick={() => apply.mutate(request)}
             >
-              {apply.isPending ? "Bezig, even geduld…" : "Publiceren"}
+              {apply.isPending ? t("npmUi.publish.workingPleaseWait") : t("npmUi.publish.publish")}
             </button>
           </div>
         </div>
@@ -190,19 +191,18 @@ export function PublishDialog({
   }
 
   return (
-    <Modal title="App publiceren" open onClose={onClose} wide>
+    <Modal title={t("npmUi.publish.publishApp")} open onClose={onClose} wide>
       <form className="form" onSubmit={submit}>
         <p className="muted small">
-          VaultX maakt in NPM een nieuwe proxy host aan, beschermt hem met Authentik en zet de app in de
-          catalogus. Je ziet eerst een voorbeeld.
+          {t("npmUi.publish.vaultxCreatesANewProxy")}
         </p>
         <div className="grid-form">
           <label className="field">
-            <span>Naam</span>
+            <span>{t("npmUi.publish.name")}</span>
             <input required placeholder="Proxmox VE" value={form.name} onChange={(e) => set("name", e.target.value)} />
           </label>
           <label className="field">
-            <span>Domein</span>
+            <span>{t("npmUi.publish.domain")}</span>
             <input
               required
               placeholder="pve.example.be"
@@ -232,7 +232,7 @@ export function PublishDialog({
             />
           </label>
           <label className="field">
-            <span>Poort</span>
+            <span>{t("npmUi.publish.port")}</span>
             <input
               required
               type="number"
@@ -244,7 +244,7 @@ export function PublishDialog({
           </label>
         </div>
         <label className="field">
-          <span>Certificaat</span>
+          <span>{t("npmUi.publish.certificate")}</span>
           <select
             value={autoCert}
             onChange={(e) => {
@@ -252,34 +252,34 @@ export function PublishDialog({
               set("certificate_id", Number(e.target.value));
             }}
           >
-            <option value={0}>Geen (enkel http)</option>
-            <option value={LETSENCRYPT}>Nieuw Let's Encrypt-certificaat aanvragen</option>
+            <option value={0}>{t("npmUi.publish.noneHttpOnly")}</option>
+            <option value={LETSENCRYPT}>{t("npmUi.publish.requestANewLetS")}</option>
             {(certs.data ?? []).map((c) => (
               <option key={c.id} value={c.id}>
                 {c.nice_name || c.domain_names.join(", ")}
                 {form.domain && covers(c, form.domain) ? " ✓" : ""}
-                {c.expires_on ? ` (tot ${c.expires_on.slice(0, 10)})` : ""}
+                {c.expires_on ? ` (${t("npmUi.publish.untilDate", { date: c.expires_on.slice(0, 10) })})` : ""}
               </option>
             ))}
           </select>
           <small className="muted">
             {certs.isLoading
-              ? "Certificaten ophalen uit NPM…"
+              ? t("npmUi.publish.fetchingCertificatesFromNpm")
               : autoCert === LETSENCRYPT
-                ? "NPM vraagt het certificaat aan met een HTTP-challenge: het domein moet van op het internet op poort 80 bij NPM uitkomen. Lukt het niet, dan publiceert VaultX niets. Het NPM-account heeft 'Certificates: Manage' nodig."
+                ? t("npmUi.publish.npmRequestsTheCertificateWith")
                 : certs.error
-                  ? "Certificaten niet op te halen (heeft het NPM-account 'Certificates: View'?)."
-                  : "Een certificaat dat al in NPM staat, bv. een wildcard. VaultX kiest er een dat het domein dekt."}
+                  ? t("npmUi.publish.certificatesCanTBeFetched")
+                  : t("npmUi.publish.aCertificateThatSAlready")}
           </small>
         </label>
         {autoCert !== 0 && (
           <label className="check">
             <input type="checkbox" checked={form.ssl_forced} onChange={(e) => set("ssl_forced", e.target.checked)} />
-            TLS afdwingen (http naar https) en HSTS
+            {t("npmUi.publish.enforceTlsHttpToHttps")}
           </label>
         )}
         <label className="field">
-          <span>CSS-thema</span>
+          <span>{t("npmUi.publish.cssTheme")}</span>
           <input
             placeholder="https://css.example.be/app.css"
             value={theme}
@@ -288,34 +288,33 @@ export function PublishDialog({
               set("theme_css_url", e.target.value);
             }}
           />
-          <small className="muted">Optioneel: een stylesheet die in elke pagina van de app komt (sub_filter).</small>
+          <small className="muted">{t("npmUi.publish.optionalAStylesheetThatGoes")}</small>
         </label>
         <label className="field">
-          <span>Omschrijving</span>
+          <span>{t("npmUi.publish.description")}</span>
           <input
-            placeholder="Optioneel, voor de catalogus"
+            placeholder={t("npmUi.publish.optionalForTheCatalog")}
             value={form.description ?? ""}
             onChange={(e) => set("description", e.target.value)}
           />
         </label>
         <fieldset className="form-group">
-          <legend>Toegang</legend>
+          <legend>{t("npmUi.publish.access")}</legend>
           <label className="check">
             <input type="checkbox" checked={form.protect} onChange={(e) => set("protect", e.target.checked)} />
-            Beschermen met Authentik
+            {t("npmUi.publish.protectWithAuthentik")}
           </label>
           {form.protect && conn.authentik_outpost_pk && (
             <AccessPicker orgId={orgId} value={form.access} onChange={(v) => set("access", v)} />
           )}
           {form.protect && !conn.authentik_outpost_pk && (
             <small className="muted">
-              Op deze koppeling staat geen outpost: VaultX maakt in Authentik niets aan. Er moet al een provider
-              zijn die dit domein dekt.
+              {t("npmUi.publish.thereSNoOutpostOn")}
             </small>
           )}
         </fieldset>
         <details>
-          <summary>Meer opties</summary>
+          <summary>{t("npmUi.publish.moreOptions")}</summary>
           <div className="stack">
             <label className="check">
               <input
@@ -323,7 +322,7 @@ export function PublishDialog({
                 checked={form.security_headers}
                 onChange={(e) => set("security_headers", e.target.checked)}
               />
-              Beveiligingsheaders (X-Frame-Options, nosniff, Referrer-Policy, frame-ancestors)
+              {t("npmUi.publish.securityHeaders")} (X-Frame-Options, nosniff, Referrer-Policy, frame-ancestors)
             </label>
             <label className="check">
               <input type="checkbox" checked={form.websockets} onChange={(e) => set("websockets", e.target.checked)} />
@@ -342,10 +341,10 @@ export function PublishDialog({
         <ErrorBox error={preview.error} />
         <div className="form-actions row">
           <button type="button" className="btn" onClick={onClose}>
-            Annuleren
+            {t("npmUi.publish.cancel")}
           </button>
           <button className="btn btn-primary" disabled={preview.isPending}>
-            {preview.isPending ? "Nakijken…" : "Voorbeeld"}
+            {preview.isPending ? t("npmUi.publish.checking") : t("npmUi.publish.preview")}
           </button>
         </div>
       </form>
@@ -380,7 +379,7 @@ export function UnpublishDialog({
         <ChangeResult change={apply.data} />
         <div className="form-actions">
           <button className="btn" onClick={onClose}>
-            Sluiten
+            {t("npmUi.publish.close")}
           </button>
         </div>
       </>
@@ -394,21 +393,21 @@ export function UnpublishDialog({
     body = (
       <div className="form">
         <Checks checks={p.checks} />
-        <Steps title="Wat VaultX doet" steps={p.steps} />
+        <Steps title={t("npmUi.publish.whatVaultxDoes")} steps={p.steps} />
         <ErrorBox error={apply.error} />
         <div className="form-actions row">
           <button className="btn" onClick={onClose}>
-            Annuleren
+            {t("npmUi.publish.cancel")}
           </button>
           <button className="btn btn-danger" disabled={!p.can_apply || apply.isPending} onClick={() => apply.mutate()}>
-            {apply.isPending ? "Bezig…" : "Depubliceren"}
+            {apply.isPending ? t("npmUi.publish.working") : t("npmUi.publish.unpublish")}
           </button>
         </div>
       </div>
     );
   }
   return (
-    <Modal title={`Depubliceren: ${host.domain_names[0]}`} open onClose={onClose} wide>
+    <Modal title={t("npmUi.publish.unpublishV", { v: host.domain_names[0] })} open onClose={onClose} wide>
       {body}
     </Modal>
   );

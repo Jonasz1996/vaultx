@@ -11,6 +11,7 @@ from fastapi import APIRouter, Request, Response
 from app.api.deps import CurrentPrincipal, DbSession
 from app.api.etag import NOT_MODIFIED, etag_matches, not_modified
 from app.core.errors import ConflictError
+from app.core.i18n import _
 from app.models import TwofaDirectory
 from app.schemas.twofa_directory import TwofaDirectoryOut
 from app.services import twofa_directory
@@ -47,13 +48,16 @@ def _tag(row: TwofaDirectory | None) -> str:
 @router.get(
     "/sites",
     response_model=TwofaDirectoryOut,
-    summary="Sites met tweestapsverificatie (TOTP) volgens 2FA Directory",
-    description="De hele lijst; de browser vergelijkt ze zelf met de kluis. Is ze ouder dan een week, dan "
-    "haalt VaultX eerst een nieuwe op. Met ETag: stuur die mee in If-None-Match en je krijgt 304.",
+    summary="Sites with two-step login (TOTP) according to 2FA Directory",
+    description=(
+        "The whole list; the browser compares it with the vault itself. If it's older than a "
+        "week, VaultX fetches a new one first. With ETag: send it along in If-None-Match and "
+        "you get 304."
+    ),
     responses=NOT_MODIFIED,
 )
 async def sites(request: Request, response: Response, p: CurrentPrincipal, db: DbSession):
-    row, _ = await twofa_directory.refresh(db)
+    row, _unused = await twofa_directory.refresh(db)
     tag = _tag(row)
     if etag_matches(request, tag):
         return not_modified(tag, CACHE)
@@ -65,16 +69,16 @@ async def sites(request: Request, response: Response, p: CurrentPrincipal, db: D
 @router.post(
     "/vernieuwen",
     response_model=TwofaDirectoryOut,
-    summary="De lijst nu ophalen bij 2FA Directory (beheerders)",
+    summary="Fetch the list from 2FA Directory now (administrators)",
 )
 async def refresh_now(p: CurrentPrincipal, db: DbSession) -> TwofaDirectoryOut:
     if not p.is_admin:
         raise await AuditService(db).deny(
-            "tweestap.vernieuwen", p.actor, message="Enkel instantiebeheerders halen de lijst opnieuw op."
+            "tweestap.vernieuwen", p.actor, message=_("Only instance administrators fetch the list again.")
         )
     row, outcome = await twofa_directory.refresh(db, force=True)
     if outcome == "bezig":
-        raise ConflictError("Een andere node haalt de lijst net op. Probeer het zo opnieuw.")
+        raise ConflictError(_("Another node is fetching the list right now. Try again in a moment."))
     await AuditService(db).record(
         "tweestap.vernieuwen",
         p.actor,

@@ -10,6 +10,7 @@
 
 import { extractTags, maskCode, splitFrontmatter, textOf, type Note, type NoteIndex } from "./model";
 import { parseTasks, type Task } from "./tasks";
+import { t as tx } from "../i18n";
 
 export type DvValue = string | number | boolean | null | string[];
 
@@ -64,7 +65,7 @@ export function parseQuery(source: string): Query {
   // Clausules mogen op één regel of op aparte regels staan.
   const text = source.replace(/\r/g, "").trim();
   const head = /^(LIST|TABLE|TASK)\b\s*(WITHOUT\s+ID\b)?/i.exec(text);
-  if (!head) throw new Error("Begin met LIST, TABLE of TASK.");
+  if (!head) throw new Error(tx("notesUi.dataview.startWithListTableOr"));
   const q: Query = {
     kind: head[1].toLowerCase() as Query["kind"],
     withoutId: Boolean(head[2]),
@@ -91,8 +92,8 @@ export function parseQuery(source: string): Query {
         const m = /^(.*?)\s+AS\s+"([^"]*)"$/i.exec(c);
         return m ? { field: m[1].trim(), label: m[2] } : { field: c, label: c };
       });
-      if (q.kind === "list" && q.columns.length > 1) throw new Error("LIST toont hoogstens één veld.");
-      if (q.kind === "task" && q.columns.length) throw new Error("TASK toont geen velden: zet ze in WHERE of SORT.");
+      if (q.kind === "list" && q.columns.length > 1) throw new Error(tx("notesUi.dataview.listShowsAtMostOne"));
+      if (q.kind === "task" && q.columns.length) throw new Error(tx("notesUi.dataview.taskShowsNoFieldsPut"));
     } else if (key === "FROM") q.from = b;
     else if (key === "WHERE") q.where = b;
     else if (key === "SORT")
@@ -102,9 +103,9 @@ export function parseQuery(source: string): Query {
       });
     else if (key === "LIMIT") {
       const n = Number.parseInt(b, 10);
-      if (!Number.isFinite(n) || n < 0) throw new Error(`LIMIT verwacht een getal, niet "${b}".`);
+      if (!Number.isFinite(n) || n < 0) throw new Error(tx("notesUi.dataview.limitExpectsANumberNot", { b }));
       q.limit = n;
-    } else throw new Error(`${key} wordt niet ondersteund.`);
+    } else throw new Error(tx("notesUi.dataview.keyIsNotSupported", { key }));
   }
   return q;
 }
@@ -312,7 +313,7 @@ function inSource(src: string, note: Note, index: NoteIndex): boolean {
   } else if (/^\[\[.*\]\]$/.test(s)) {
     const target = index.resolve(s.slice(2, -2).split("|")[0]);
     hit = Boolean(target && (index.backlinks.get(target.id) ?? []).some((b) => b.from.id === note.id));
-  } else throw new Error(`FROM begrijpt "${s}" niet: gebruik #tag, "map" of [[notitie]].`);
+  } else throw new Error(tx("notesUi.dataview.fromDoesnTUnderstandS", { s }));
   return neg ? !hit : hit;
 }
 

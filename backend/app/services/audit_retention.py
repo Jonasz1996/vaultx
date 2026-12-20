@@ -29,6 +29,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import AUDIT_MIN_RETENTION_DAYS, Settings
 from app.core.db import get_sessionmaker
+from app.core.i18n import _
 from app.models import AuditCheckpoint, AuditLog
 from app.repositories.audit import _same_chain, chain_key
 from app.services import job_runs
@@ -67,7 +68,12 @@ class AuditRetention:
     @staticmethod
     def _cutoff(days: int, now: datetime | None) -> datetime:
         if days < AUDIT_MIN_RETENTION_DAYS:
-            raise ValueError(f"Bewaartermijn moet minstens {AUDIT_MIN_RETENTION_DAYS} dagen zijn")
+            raise ValueError(
+                _(
+                    "Retention period must be at least {AUDIT_MIN_RETENTION_DAYS} days",
+                    AUDIT_MIN_RETENTION_DAYS=AUDIT_MIN_RETENTION_DAYS,
+                )
+            )
         return (now or datetime.now(UTC)) - timedelta(days=days)
 
     async def prune_chain(self, organization_id: UUID | None, cutoff: datetime) -> PruneResult:
@@ -80,7 +86,9 @@ class AuditRetention:
             return PruneResult(key, 0)
         check = await self.audit.verify(organization_id, until_id=until_id)
         if not check.valid:
-            return PruneResult(key, 0, until_id, f"keten gebroken bij regel #{check.broken_at_id}")
+            return PruneResult(
+                key, 0, until_id, _("chain broken at entry #{broken_at_id}", broken_at_id=check.broken_at_id)
+            )
         last_hash = await self.db.scalar(select(AuditLog.hash).where(AuditLog.id == until_id))
         await self.db.execute(text("SET LOCAL vaultx.audit_prune = 'on'"))
         res = await self.db.execute(
@@ -114,7 +122,7 @@ class AuditRetention:
             details = {"chain": r.chain, "deleted": r.deleted, "until_id": r.until_id, "days": days}
             if r.refused:
                 details["refused"] = r.refused
-                log.warning("Audit opruimen geweigerd voor keten %s: %s", r.chain, r.refused)
+                log.warning("Audit cleanup refused for chain %s: %s", r.chain, r.refused)
             await self.audit.record(
                 "audit.prune",
                 actor,
@@ -141,7 +149,7 @@ async def run_retention(settings: Settings) -> None:
             async with job_runs.track("audit-opruimen"):
                 await prune_round(settings)
         except Exception:
-            log.exception("Audit opruimen: ronde mislukt")
+            log.exception("Audit cleanup: round failed")
         await asyncio.sleep(6 * 3600)
 
 

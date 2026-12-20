@@ -4,19 +4,23 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
+from app.core.i18n import _
+
 Login = Literal["app", "sso", "none", "unknown"]
 
 
 class ClusterForgeApp(BaseModel):
-    id: str = Field(min_length=1, max_length=255, description="Vaste sleutel van de app in ClusterForge")
+    id: str = Field(min_length=1, max_length=255, description="Fixed key of the app in ClusterForge")
     name: str = Field(min_length=1, max_length=255)
     url: str = Field(
-        min_length=1, max_length=2048, description="Waar je de app opent, bv. https://grafana.lan"
+        min_length=1, max_length=2048, description="Where you open the app, e.g. https://grafana.lan"
     )
-    group: str | None = Field(default=None, max_length=255, description="Cluster of stack, enkel ter info")
+    group: str | None = Field(
+        default=None, max_length=255, description="Cluster or stack, for information only"
+    )
     login: Login = Field(
         default="unknown",
-        description="app = eigen login, sso = via Authentik, none = geen login, unknown = niet bekend",
+        description="app = own login, sso = through Authentik, none = no login, unknown = not known",
     )
 
     @field_validator("url")
@@ -24,7 +28,7 @@ class ClusterForgeApp(BaseModel):
     def _http(cls, v: str) -> str:
         v = v.strip()
         if not v.lower().startswith(("http://", "https://")):
-            raise ValueError("url moet met http:// of https:// beginnen")
+            raise ValueError(_("url must start with http:// or https://"))
         return v
 
 
@@ -36,7 +40,7 @@ class ClusterForgeInventoryIn(BaseModel):
     def _unique(cls, v: list[ClusterForgeApp]) -> list[ClusterForgeApp]:
         ids = [a.id for a in v]
         if len(ids) != len(set(ids)):
-            raise ValueError("elke app heeft een eigen id")
+            raise ValueError(_("every app has its own id"))
         return v
 
 
@@ -54,8 +58,8 @@ class VaultAppOut(BaseModel):
     source: Literal["clusterforge", "catalog"]
     group: str | None = None
     login: Login
-    no_login: bool = Field(description="Door jou of door ClusterForge gemarkeerd als 'geen login'")
-    marked: bool = Field(description="Door jou gemarkeerd (kan je ongedaan maken)")
+    no_login: bool = Field(description="Marked by you or by ClusterForge as 'no login'")
+    marked: bool = Field(description="Marked by you (you can undo it)")
 
 
 class VaultAppsOut(BaseModel):

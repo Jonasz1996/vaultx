@@ -5,6 +5,7 @@
 import { type FormEvent, useEffect, useId, useState } from "react";
 import { ErrorBox, Modal } from "../components/ui";
 import { DEFAULT_FORMAT, type DailySettings, SETTINGS_FILE, dailyTarget } from "./daily";
+import { t } from "../i18n";
 
 export type DailySource = "file" | "vaultx" | "broken";
 
@@ -57,27 +58,24 @@ export function DailyDialog({
   };
 
   return (
-    <Modal title="Dagnotitie instellen" open={open} onClose={onClose} onClosed={onClosed}>
+    <Modal title={t("notesUi.dailyDialog.setUpDailyNote")} open={open} onClose={onClose} onClosed={onClosed}>
       <p className="small muted">
-        Zoals <em>Daily notes</em> in Obsidian: <strong>Vandaag</strong> opent de notitie van vandaag of maakt ze met het
-        sjabloon. VaultX bewaart deze instellingen versleuteld in <code>{SETTINGS_FILE}</code>, het bestand van Obsidian.
-        Synchroniseert VaultX Sync ook <code>.obsidian</code>, dan gebruiken Obsidian en VaultX dezelfde instellingen.
+        {t("notesUi.dailyDialog.like")} <em>Daily notes</em> in Obsidian: <strong>{t("notesUi.dailyDialog.today")}</strong> {t("notesUi.dailyDialog.opensTodaySNoteOr")} <code>{SETTINGS_FILE}</code>{t("notesUi.dailyDialog.obsidianSFileIfVaultx")} <code>.obsidian</code>{t("notesUi.dailyDialog.obsidianAndVaultxUseThe")}
       </p>
       {source === "broken" && (
         <div className="warn-box small">
           <p>
-            <code>{SETTINGS_FILE}</code> is geen geldige JSON. VaultX gebruikt zijn standaard; opslaan overschrijft het
-            bestand.
+            <code>{SETTINGS_FILE}</code> {t("notesUi.dailyDialog.isNotValidJsonVaultx")}
           </p>
         </div>
       )}
       <form className="stack" onSubmit={submit}>
         <label className="field">
-          Map voor nieuwe dagnotities
+          {t("notesUi.dailyDialog.folderForNewDailyNotes")}
           <input
             value={draft.folder}
             list={folderList}
-            placeholder="(de hoofdmap van de kluis)"
+            placeholder={t("notesUi.dailyDialog.theRootFolderOfThe")}
             onChange={(e) => set({ folder: e.target.value })}
           />
           <datalist id={folderList}>
@@ -87,7 +85,7 @@ export function DailyDialog({
           </datalist>
         </label>
         <label className="field">
-          Formaat van de naam
+          {t("notesUi.dailyDialog.formatOfTheName")}
           <input
             value={draft.format}
             placeholder={DEFAULT_FORMAT}
@@ -97,22 +95,21 @@ export function DailyDialog({
           />
         </label>
         <p className="small muted" id={formatHelp}>
-          Zoals in Obsidian (moment.js), bv. <code>YYYY-MM-DD</code> of <code>YYYY/MM/YYYY-MM-DD</code> (een / maakt
-          submappen). Vandaag: <code>{preview}</code>
+          {t("notesUi.dailyDialog.asInObsidianMomentJs")} <code>YYYY-MM-DD</code> of <code>YYYY/MM/YYYY-MM-DD</code> {t("notesUi.dailyDialog.aCreatesSubfoldersToday")} <code>{preview}</code>
         </p>
         <label className="field">
-          Taal van dag- en maandnamen
+          {t("notesUi.dailyDialog.languageOfDayAndMonth")}
           <select value={draft.locale} onChange={(e) => set({ locale: e.target.value === "nl" ? "nl" : "en" })}>
-            <option value="en">Engels (zoals Obsidian standaard)</option>
-            <option value="nl">Nederlands (Obsidian in het Nederlands)</option>
+            <option value="en">{t("notesUi.dailyDialog.englishLikeObsidianByDefault")}</option>
+            <option value="nl">{t("notesUi.dailyDialog.dutchObsidianInDutch")}</option>
           </select>
         </label>
         <label className="field">
-          Sjabloon
+          {t("notesUi.dailyDialog.template")}
           <input
             value={draft.template}
             list={templateList}
-            placeholder="(geen sjabloon)"
+            placeholder={t("notesUi.dailyDialog.noTemplate")}
             spellCheck={false}
             onChange={(e) => set({ template: e.target.value })}
           />
@@ -123,21 +120,20 @@ export function DailyDialog({
           </datalist>
         </label>
         <p className="small muted">
-          Pad van een notitie, bv. <code>Sjablonen/Dagnotitie</code>. Het sjabloon kent <code>{"{{date}}"}</code>,{" "}
+          {t("notesUi.dailyDialog.pathOfANoteE")} <code>{t("notesUi.dailyDialog.templatesDailyNote")}</code>{t("notesUi.dailyDialog.theTemplateKnows")} <code>{"{{date}}"}</code>,{" "}
           <code>{"{{title}}"}</code>, <code>{"{{time}}"}</code>, <code>{"{{date:dddd D MMMM}}"}</code>,{" "}
-          <code>{"{{yesterday}}"}</code> en <code>{"{{tomorrow}}"}</code>, zoals Obsidian.
+          <code>{"{{yesterday}}"}</code> en <code>{"{{tomorrow}}"}</code>{t("notesUi.dailyDialog.likeObsidian")}
         </p>
         <label className="check">
-          <input type="checkbox" checked={draft.autorun} onChange={(e) => set({ autorun: e.target.checked })} /> De
-          dagnotitie openen bij het openen van Notities
+          <input type="checkbox" checked={draft.autorun} onChange={(e) => set({ autorun: e.target.checked })} /> {t("notesUi.dailyDialog.openTheDailyNoteWhen")}
         </label>
         <ErrorBox error={error} />
         <div className="form-actions">
           <button className="btn btn-primary" disabled={busy}>
-            {busy ? "Opslaan…" : "Opslaan"}
+            {busy ? t("notesUi.dailyDialog.saving") : t("notesUi.dailyDialog.save")}
           </button>
           <button type="button" className="btn" onClick={onClose}>
-            Annuleren
+            {t("notesUi.dailyDialog.cancel")}
           </button>
         </div>
       </form>

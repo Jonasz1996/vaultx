@@ -30,6 +30,7 @@ from sqlalchemy.orm import selectinload
 from app import plugins
 from app.core.config import Settings
 from app.core.errors import InvalidOperationError, NotFoundError, PermissionDeniedError
+from app.core.i18n import _
 from app.models import (
     Application,
     AppLogin,
@@ -238,8 +239,8 @@ class SsoBeheerService:
             "sso": a.provider_pk is not None,
             "method": {
                 "current": method,
-                "label": METHOD_LABELS.get(method, "geen provider"),
-                "detail": "Uit Authentik (niet in de catalogus van VaultX)",
+                "label": _(METHOD_LABELS.get(method, _("no provider"))),
+                "detail": _("From Authentik (not in the VaultX catalog)"),
                 "target": method,
                 "status": "sso_active" if a.provider_pk is not None else "local",
                 "double_login": [],
@@ -351,9 +352,9 @@ class SsoBeheerService:
                 continue
             item["sso"] = True
             if item["method"]["current"] == "local":
-                labels = sorted({METHOD_LABELS.get(a.method or "", "geen provider") for a in found})
+                labels = sorted({_(METHOD_LABELS.get(a.method or "", _("no provider"))) for a in found})
                 item["method"]["label"] = " + ".join(labels)
-                item["method"]["detail"] = "Volgens Authentik"
+                item["method"]["detail"] = _("According to Authentik")
             if not item["authentik"]["slug"]:
                 item["authentik"] = {
                     "slug": found[0].slug,
@@ -405,7 +406,7 @@ class SsoBeheerService:
 
     def _admin(self, p: Principal) -> None:
         if not p.is_admin:
-            raise PermissionDeniedError("Enkel een instantiebeheerder leest of wijzigt Authentik hier")
+            raise PermissionDeniedError(_("Only an instance administrator reads or changes Authentik here"))
 
     async def check(self, p: Principal, slugs: list[str] | None = None) -> dict[str, Any]:
         """Werkt de SSO? Zonder ``slugs`` alle apps; met ``slugs`` enkel die (de pagina vraagt ze in
@@ -418,19 +419,21 @@ class SsoBeheerService:
                 return {"error": error, "results": []}
             return {"error": None, "results": await check_all(live, base)}
         if len(slugs) > MAX_CHECK_SLUGS:
-            raise InvalidOperationError(f"Hoogstens {MAX_CHECK_SLUGS} apps per controle")
+            raise InvalidOperationError(
+                _("At most {MAX_CHECK_SLUGS} apps per check", MAX_CHECK_SLUGS=MAX_CHECK_SLUGS)
+            )
         if not self.authentik_on:
-            off = "Authentik is niet ingesteld (Integraties) of de plugin staat uit"
+            off = _("Authentik is not set up (Integrations) or the plugin is off")
             return {"error": off, "results": []}
         state, error = await self._live_recent()
         if error or state is None:
-            return {"error": error or "Authentik lezen lukte niet", "results": []}
+            return {"error": error or _("Reading Authentik failed"), "results": []}
         apps = {a.slug: a for a in state.apps}
         wanted = list(dict.fromkeys(slugs))
         found = [apps[s] for s in wanted if s in apps]
         if not found and state.warnings:
             # Niets gevonden omdat Authentik (intussen) niet te lezen is, niet omdat de apps weg zijn.
-            return {"error": "Authentik lezen lukte niet: " + "; ".join(state.warnings[:3]), "results": []}
+            return {"error": _("Reading Authentik failed: ") + "; ".join(state.warnings[:3]), "results": []}
         done = {r["slug"]: r for r in await check_all(found, base)}
         return {"error": None, "results": [done.get(s) or not_found(s) for s in wanted]}
 
@@ -439,7 +442,7 @@ class SsoBeheerService:
     ) -> dict[str, Any]:
         self._admin(p)
         if not self.authentik_on:
-            raise InvalidOperationError("Authentik is niet ingesteld (Integraties) of de plugin staat uit")
+            raise InvalidOperationError(_("Authentik is not set up (Integrations) or the plugin is off"))
         try:
             async with self._authentik() as client:
                 live = await read_state(client)
@@ -464,7 +467,7 @@ class SsoBeheerService:
         Een pictogram dat al in Authentik staat, blijft altijd staan."""
         self._admin(p)
         if not self.authentik_on:
-            raise InvalidOperationError("Authentik is niet ingesteld (Integraties) of de plugin staat uit")
+            raise InvalidOperationError(_("Authentik is not set up (Integrations) or the plugin is off"))
         found: list[dict[str, Any]] = []
         failed: list[str] = []
         bare: list[LiveApp] = []
@@ -504,10 +507,10 @@ class SsoBeheerService:
 
     async def _app(self, p: Principal, org_id: UUID, app_id: UUID, manage: bool) -> Application:
         if not p.can_view_org(org_id) or await self.orgs.get(org_id) is None:
-            raise NotFoundError("Organisatie niet gevonden")
+            raise NotFoundError(_("Organization not found"))
         app = await self.apps.in_org(org_id, app_id)
         if app is None:
-            raise NotFoundError("Applicatie niet gevonden")
+            raise NotFoundError(_("Application not found"))
         if manage and not p.can_manage_org(org_id):
             raise await self.audit.deny(
                 "sso_beheer.app", p.actor, organization_id=org_id, target_type="application", target_id=app_id
@@ -521,7 +524,7 @@ class SsoBeheerService:
         slug = (authentik_slug or "").strip().lower() or None
         if slug is not None and not SLUG_RE.match(slug):
             raise InvalidOperationError(
-                "Een Authentik-slug bestaat uit kleine letters, cijfers, - en _ (zoals in Authentik)"
+                _("An Authentik slug consists of lowercase letters, digits, - and _ (as in Authentik)")
             )
         note = (notes or "").strip() or None
         s = await self.db.scalar(select(SsoAppSetting).where(SsoAppSetting.application_id == app.id))
@@ -557,9 +560,9 @@ class SsoBeheerService:
         else:
             cipher = await self.db.get(VaultCipher, cipher_id)
             if cipher is None or cipher.user_id != p.user.id or cipher.deleted_at is not None:
-                raise InvalidOperationError("Dat kluisitem staat niet in jouw kluis")
+                raise InvalidOperationError(_("That vault item isn't in your vault"))
             if cipher.type != LOGIN_TYPE:
-                raise InvalidOperationError("Kies een login-item (gebruikersnaam en wachtwoord)")
+                raise InvalidOperationError(_("Choose a login item (username and password)"))
             if row is None:
                 row = SsoAutofillAccount(user_id=p.user.id, application_id=app.id, cipher_id=cipher_id)
                 self.db.add(row)

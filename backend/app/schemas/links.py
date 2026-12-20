@@ -6,6 +6,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, StringConstraints, field_validator, model_validator
 
+from app.core.i18n import _
 from app.schemas.common import ORMModel
 
 COLOR_PATTERN = r"^#[0-9a-fA-F]{6}$"
@@ -33,7 +34,7 @@ def _check_url(v: str) -> str:
     scheme = v.split(":", 1)[0].lower() if ":" in v else ""
     # Geen javascript:/data:-links: die zouden in de webinterface code kunnen uitvoeren.
     if scheme not in {"http", "https", "ftp", "file", "mailto"}:
-        raise ValueError("verwacht een http(s)-adres")
+        raise ValueError(_("expected an http(s) address"))
     return v
 
 
@@ -65,6 +66,9 @@ class CollectionOut(ORMModel):
     created_at: datetime
     updated_at: datetime
     link_count: int = 0
+    # Plugin links-bladwijzerbalk: de collectie van de bladwijzerbalk, en de plaats in haar map.
+    browser_bar: bool = False
+    position: int | None = None
 
 
 class TagOut(BaseModel):
@@ -150,8 +154,10 @@ class LinkBulk(BaseModel):
 
     ids: list[UUID] = Field(min_length=1, max_length=MAX_BULK)
     action: LinkBulkAction
-    collection_id: UUID | None = Field(None, description="Bij move: de collectie; leeg = zonder collectie")
-    tags: list[str] = Field(default_factory=list, max_length=MAX_TAGS, description="Bij tag en untag")
+    collection_id: UUID | None = Field(
+        None, description=("On move: the collection; empty = without collection")
+    )
+    tags: list[str] = Field(default_factory=list, max_length=MAX_TAGS, description="For tag and untag")
 
     @field_validator("tags")
     @classmethod
@@ -161,13 +167,15 @@ class LinkBulk(BaseModel):
     @model_validator(mode="after")
     def _needs_tags(self) -> "LinkBulk":
         if self.action in ("tag", "untag") and not self.tags:
-            raise ValueError("Geef minstens één tag")
+            raise ValueError(_("Give at least one tag"))
         return self
 
 
 class LinkBulkResult(BaseModel):
     changed: int = Field(
-        description="Hoeveel links echt veranderden (al in die collectie of met die tag telt niet)"
+        description=(
+            "How many links really changed (already in that collection or with that tag doesn't count)"
+        )
     )
 
 
@@ -242,16 +250,16 @@ class LinkPage(BaseModel):
 class LinkDuplicateGroup(BaseModel):
     """Backlog 248 (plugin links-dubbels): links die op hetzelfde adres uitkomen."""
 
-    key: str = Field(description="Het opgeschoonde adres waarop ze uitkomen")
-    keep: UUID = Field(description="Voorstel om te houden: vastgepind, dan in een collectie, dan de oudste")
+    key: str = Field(description="The cleaned-up address they end up at")
+    keep: UUID = Field(description="Suggestion to keep: pinned, then in a collection, then the oldest")
     links: list[LinkOut]
 
 
 class LinkDuplicates(BaseModel):
     groups: list[LinkDuplicateGroup]
     total_groups: int
-    total_links: int = Field(description="Links in alle groepen samen (ook die niet getoond zijn)")
-    truncated: bool = Field(description="Er zijn meer groepen dan getoond; na samenvoegen volgen de andere")
+    total_links: int = Field(description="Links in all groups together (also those not shown)")
+    truncated: bool = Field(description="There are more groups than shown; after merging the others follow")
 
 
 class LinkMergeIn(BaseModel):
@@ -260,13 +268,13 @@ class LinkMergeIn(BaseModel):
 
 
 class LinkMergeResult(BaseModel):
-    kept: LinkOut | None = Field(None, description="De link die bleef (enkel bij één groep)")
+    kept: LinkOut | None = Field(None, description="The link that stayed (only with one group)")
     groups: int
     removed: int
     tags_added: int
     highlights_moved: int
     archives_moved: int
-    remaining: int = Field(0, description="Alles samenvoegen: hoeveel groepen er nog over zijn")
+    remaining: int = Field(0, description="Merge everything: how many groups are left")
 
 
 class InvullerLookupIn(BaseModel):
@@ -287,7 +295,7 @@ class InvullerLink(BaseModel):
     tags: list[str]
     pinned: bool
     created_at: datetime
-    exact: bool = Field(True, description="False: enkel een / op het einde of het #-deel verschilt")
+    exact: bool = Field(True, description="False: only a trailing / or the # part differs")
 
     @field_validator("tags", mode="before")
     @classmethod
@@ -304,9 +312,9 @@ class InvullerCollection(BaseModel):
 
 
 class InvullerLookup(BaseModel):
-    items: list[InvullerLink] = Field(description="Links met dit adres (hoogstens 5), het exacte eerst")
+    items: list[InvullerLink] = Field(description="Links with this address (at most 5), the exact one first")
     collections: list[InvullerCollection]
-    tags: list[str] = Field(description="De meest gebruikte tags, als suggesties")
+    tags: list[str] = Field(description="The most used tags, as suggestions")
 
 
 class QuickLink(BaseModel):
@@ -328,7 +336,7 @@ class QuickLinks(BaseModel):
     truncated: bool
 
 
-LinkSort = Literal["newest", "oldest", "name", "name_desc"]
+LinkSort = Literal["newest", "oldest", "name", "name_desc", "bar"]
 
 
 class LinkImportIn(BaseModel):
@@ -353,7 +361,7 @@ class ImportResult(BaseModel):
 def _check_feed_url(v: str) -> str:
     v = v.strip()
     if v.split(":", 1)[0].lower() not in {"http", "https"} or "://" not in v:
-        raise ValueError("verwacht een http(s)-adres van een feed of site")
+        raise ValueError(_("expected an http(s) address of a feed or site"))
     return v
 
 
@@ -398,9 +406,9 @@ class FeedCreated(BaseModel):
 class OpmlImportIn(BaseModel):
     """Backlog 272: feeds uit een OPML-bestand van een andere lezer."""
 
-    opml: str = Field(min_length=1, max_length=1_100_000, description="De inhoud van het OPML-bestand")
-    collection_id: UUID = Field(description="Hierin komen de feeds (en de mappen als subcollecties)")
-    folders: bool = Field(True, description="Mappen uit het bestand als subcollecties")
+    opml: str = Field(min_length=1, max_length=1_100_000, description="The content of the OPML file")
+    collection_id: UUID = Field(description="The feeds go in here (and the folders as subcollections)")
+    folders: bool = Field(True, description="Folders from the file as subcollections")
 
 
 class OpmlSkipped(BaseModel):
@@ -409,7 +417,7 @@ class OpmlSkipped(BaseModel):
 
 
 class OpmlImportOut(BaseModel):
-    added: int = Field(description="Zoveel feeds volgt VaultX nu; ze worden binnen 5 minuten opgehaald")
+    added: int = Field(description="VaultX now follows this many feeds; they're fetched within 5 minutes")
     skipped: list[OpmlSkipped]
     collections_created: int
 
@@ -436,8 +444,8 @@ class LinkCheckSummary(BaseModel):
     """Backlog 215: hoeveel van mijn links kapot zijn (plugin links-controle)."""
 
     kapot: int
-    onbereikbaar: int = Field(description="Nog geen drie keer na elkaar onbereikbaar")
-    overgeslagen: int = Field(description="Adressen die VaultX niet ophaalt (LAN, geen http of https)")
+    onbereikbaar: int = Field(description="Not yet unreachable three times in a row")
+    overgeslagen: int = Field(description="Addresses VaultX doesn't fetch (LAN, no http or https)")
     nagekeken: int
     links: int
 
@@ -447,17 +455,75 @@ class LinkReadingIn(BaseModel):
 
     later: bool | None = Field(
         None,
-        description="True = op de leeslijst (een gelezen link wordt weer ongelezen); False = eraf",
+        description="True = on the reading list (a read link becomes unread again); False = off it",
     )
-    read: bool | None = Field(None, description="True = gelezen; False = ongelezen")
+    read: bool | None = Field(None, description="True = read; False = unread")
 
     @model_validator(mode="after")
     def _something(self) -> "LinkReadingIn":
         if self.later is None and self.read is None:
-            raise ValueError("Geef later of read")
+            raise ValueError(_("Give later or read"))
         return self
 
 
 class LinkReadingSummary(BaseModel):
-    later: int = Field(description="Op de leeslijst: op Later lezen gezet en nog niet gelezen")
-    read: int = Field(description="Gelezen")
+    later: int = Field(description="On the reading list: put on Read later and not read yet")
+    read: int = Field(description="Read")
+
+
+# Plugin links-bladwijzerbalk: de bladwijzerbalk van de browser als collectie in Links. Zelfde vorm als
+# de boom van het VaultX-profiel (extension/lib/profile.js): map { t, c }, bladwijzer { t, u }.
+BAR_MAX_NODES = 20_000
+BAR_MAX_DEPTH = 30
+
+
+class BarNode(BaseModel):
+    t: str = Field(max_length=2000, description="Title of the folder or bookmark")
+    u: str | None = Field(None, max_length=MAX_URL, description="Address (bookmark)")
+    c: list["BarNode"] | None = Field(None, description="Contents (folder)")
+
+    @model_validator(mode="after")
+    def _kind(self) -> "BarNode":
+        if (self.u is None) == (self.c is None):
+            raise ValueError(_("A bookmark has either an address or contents"))
+        if self.c is not None:
+            # Een collectie heeft een naam van 1 tot 255 tekens (zonder spaties ervoor of erna).
+            if not self.t.strip() or len(self.t) > 255 or self.t != self.t.strip():
+                raise ValueError(_("A folder needs a name of at most 255 characters"))
+        elif _check_url(self.u) != self.u:
+            raise ValueError(_("expected an http(s) address"))
+        return self
+
+
+def _bar_check(nodes: list[BarNode]) -> list[BarNode]:
+    count = 0
+    stack = [(n, 1) for n in nodes]
+    while stack:
+        n, depth = stack.pop()
+        count += 1
+        if count > BAR_MAX_NODES:
+            raise ValueError(_("Too many bookmarks (at most {n})", n=BAR_MAX_NODES))
+        if depth > BAR_MAX_DEPTH:
+            raise ValueError(_("Folders nested too deep (at most {n})", n=BAR_MAX_DEPTH))
+        stack.extend((x, depth + 1) for x in n.c or [])
+    return nodes
+
+
+class BarIn(BaseModel):
+    base_revision: str = Field(max_length=64, description="Revision from GET; 409 if it is no longer current")
+    tree: list[BarNode] = Field(default_factory=list)
+
+    @field_validator("tree")
+    @classmethod
+    def _tree(cls, v: list[BarNode]) -> list[BarNode]:
+        return _bar_check(v)
+
+    def plain(self) -> list[dict]:
+        return self.model_dump(exclude_none=True)["tree"]
+
+
+class BarOut(BaseModel):
+    collection_id: UUID | None = Field(description="The collection of the bar; null until the first PUT")
+    name: str | None
+    revision: str
+    tree: list[dict]

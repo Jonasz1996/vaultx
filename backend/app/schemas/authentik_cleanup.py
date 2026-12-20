@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 class CleanupReasonOut(BaseModel):
     code: str = Field(description="host_weg | geen_aanmelding | zonder_app")
     message: str
-    since: datetime | None = Field(None, description="Host weg sinds, of laatste aanmelding")
+    since: datetime | None = Field(None, description="Host gone since, or last sign-in")
 
 
 class CleanupItemOut(BaseModel):
@@ -18,12 +18,12 @@ class CleanupItemOut(BaseModel):
     provider_pk: int | None = None
     method_label: str
     reasons: list[CleanupReasonOut]
-    link: str | None = Field(None, description="Het object in de beheerinterface van Authentik")
+    link: str | None = Field(None, description="The object in the Authentik admin interface")
 
 
 class CleanupCheckedOut(BaseModel):
     applications: int = 0
-    with_events: int = Field(0, description="Apps waarvoor aanmeldingen na te kijken zijn (geen LDAP)")
+    with_events: int = Field(0, description="Apps whose sign-ins can be checked (no LDAP)")
 
 
 class AuthentikCleanupOut(BaseModel):
@@ -32,5 +32,5 @@ class AuthentikCleanupOut(BaseModel):
     items: list[CleanupItemOut] = Field(default_factory=list)
     checked: CleanupCheckedOut = Field(default_factory=CleanupCheckedOut)
     days: int = 90
-    retention_days: float | None = Field(None, description="Hoe lang Authentik gebeurtenissen bewaart")
+    retention_days: float | None = Field(None, description="How long Authentik keeps events")
     warnings: list[str] = Field(default_factory=list)

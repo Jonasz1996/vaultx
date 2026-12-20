@@ -2,7 +2,7 @@
 // elke wijzigende request stuurt de CSRF-header mee die de backend verplicht. Een foutmelding van de server
 // (Nederlands) komt in de taal van de gebruiker als er een sjabloon voor is (i18n/server.ts).
 
-import { t } from "../i18n/core";
+import { locale, t } from "../i18n/core";
 import { serverText } from "../i18n/server";
 
 export class ApiError extends Error {
@@ -32,7 +32,7 @@ export function currentKeyGeneration(): number | null {
 
 /** Headers voor een wijzigende request: de CSRF-header en, na ontgrendelen, de sleutelgeneratie. */
 export function mutationHeaders(): Record<string, string> {
-  const headers: Record<string, string> = { "X-VaultX-CSRF": "1" };
+  const headers: Record<string, string> = { "X-VaultX-CSRF": "1", "X-VaultX-Locale": locale() };
   if (keyGeneration !== null) headers["X-VaultX-Key-Generation"] = String(keyGeneration);
   return headers;
 }
@@ -50,7 +50,12 @@ function withQuery(path: string, query?: Query): string {
 }
 
 async function request<T>(method: string, path: string, body?: unknown, query?: Query): Promise<T> {
-  const headers: Record<string, string> = { Accept: "application/json", ...(method !== "GET" ? mutationHeaders() : {}) };
+  // The server answers (errors, generated texts) in the language shown here.
+  const headers: Record<string, string> = {
+    Accept: "application/json",
+    "X-VaultX-Locale": locale(),
+    ...(method !== "GET" ? mutationHeaders() : {}),
+  };
   if (body !== undefined) headers["Content-Type"] = "application/json";
   // Testknoppen ("Verbinding testen") laden nooit eindeloos: de server geeft na 10 s op, de
   // browser na 15 s (bv. als een proxy ertussen blijft hangen).

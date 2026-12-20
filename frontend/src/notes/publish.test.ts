@@ -1,10 +1,15 @@
 // @vitest-environment jsdom
 // jsdom: in happy-dom geeft DOMPurify de HTML ongefilterd terug (isSupported is daar false).
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { opensWithTitle, publicHtml } from "../pages/PublishedNote";
 import { renderBody, renderNote } from "./markdown";
 import { buildIndex, type Note } from "./model";
 import { byteLength, cleanForPublish, fitImages, MAX_BYTES, preparePublish, publishedToken } from "./publish";
+import { setLocale } from "../i18n";
+
+// These tests check the Dutch texts.
+beforeAll(() => setLocale("nl"));
+afterAll(() => setLocale("en"));
 
 const labels = { secret: "[verborgen]", tooBig: "[afbeelding weggelaten]" };
 const PNG = "data:image/png;base64," + "A".repeat(400);

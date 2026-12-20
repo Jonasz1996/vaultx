@@ -9,6 +9,7 @@ export { looksLikeFile } from "./model";
 export { formatSize } from "../format";
 import { formatSize } from "../format";
 import { decryptBytes, decryptText, encryptBytes, encryptText, type UserKey } from "../vault/crypto";
+import { t } from "../i18n";
 
 const BASE = "/api/v1/me/notes/files";
 
@@ -123,7 +124,7 @@ export function useNoteFiles(key: UserKey) {
       // De server laat de browser een bijlage onbeperkt bewaren (de inhoud onder een id verandert niet),
       // behalve bij een sleutelrotatie: de generatie in de URL haalt dan de nieuwe versie op.
       const res = await fetch(`${BASE}/${id}?g=${currentKeyGeneration() ?? 1}`, { credentials: "same-origin" });
-      if (!res.ok) throw new ApiError(res.status, "error", res.status === 404 ? "Bijlage niet gevonden" : res.statusText);
+      if (!res.ok) throw new ApiError(res.status, "error", res.status === 404 ? t("notesUi.files.attachmentNotFound") : res.statusText);
       return decryptBytes(new Uint8Array(await res.arrayBuffer()), key);
     },
     [key],
@@ -162,7 +163,7 @@ export function useNoteFiles(key: UserKey) {
 
   const upload = useCallback(
     async (blob: Blob, wanted: string): Promise<NoteFile> => {
-      if (blob.size > usage.max) throw new Error(`${wanted} is groter dan ${formatSize(usage.max)}`);
+      if (blob.size > usage.max) throw new Error(t("notesUi.files.wantedIsBiggerThanV", { wanted, v: formatSize(usage.max) }));
       const name = uniqueName(wanted);
       const plain = new Uint8Array(await blob.arrayBuffer());
       const sealed = await encryptBytes(plain, key);
@@ -179,7 +180,7 @@ export function useNoteFiles(key: UserKey) {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const detail = res.status === 413 && typeof data.detail !== "string" ? "Bestand te groot voor de server" : data.detail;
+        const detail = res.status === 413 && typeof data.detail !== "string" ? t("notesUi.files.fileTooBigForThe") : data.detail;
         throw new ApiError(res.status, data.error ?? "error", typeof detail === "string" ? detail : res.statusText);
       }
       const f: NoteFile = { ...(data as EncryptedNoteFile), name };

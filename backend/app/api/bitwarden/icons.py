@@ -107,7 +107,7 @@ def _cache(request: Request) -> IconCache:
     return state.icon_cache
 
 
-@router.get("/{domain}/icon.png", summary="Pictogram van een website (voor de Bitwarden-apps)")
+@router.get("/{domain}/icon.png", summary="Icon of a website (for the Bitwarden apps)")
 async def icon(domain: str, request: Request, db: DbSession, settings: SettingsDep) -> Response:
     name = normalize_domain(domain)
     if not settings.vault_enabled or not settings.vault_icons:

@@ -8,6 +8,7 @@ from sqlalchemy import text
 
 from app.core.config import get_settings
 from app.core.db import get_sessionmaker
+from app.core.i18n import translate
 from app.services import authentik_recovery
 
 URL = "/api/v1/authentik-recovery"
@@ -159,5 +160,10 @@ async def test_only_instance_admins(admin, make_client, fake_authentik, monkeypa
     # Zonder Authentik-API.
     monkeypatch.setattr(get_settings(), "authentik_api_token", None)
     d = (await admin.get(URL)).json()
-    assert d == {"authentik": False, "error": authentik_recovery.NOT_SET, "flow": None, "domain": None}
+    assert d == {
+        "authentik": False,
+        "error": translate("nl", authentik_recovery.NOT_SET),
+        "flow": None,
+        "domain": None,
+    }
     assert (await _create(admin, pk["an"])).status_code == 422

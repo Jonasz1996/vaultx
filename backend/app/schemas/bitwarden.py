@@ -15,6 +15,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.core.i18n import _
 from app.models import User, VaultAccount, VaultCipher, VaultDevice, VaultFolder
 from app.services.vault_auth import PreloginData, TokenGrant
 
@@ -88,14 +89,14 @@ class CipherIn(_CamelIn):
         """`attachments2` (bij delen): per bijlage de opnieuw versleutelde naam en sleutel."""
         raw = (self.model_extra or {}).get("attachments2") or {}
         if not isinstance(raw, dict) or len(raw) > 500:
-            raise ValueError("Ongeldige attachments2")
+            raise ValueError(_("Invalid attachments2"))
         out: dict[str, tuple[str, str | None]] = {}
         for att_id, value in raw.items():
             if not isinstance(value, dict) or not isinstance(value.get("fileName"), str):
-                raise ValueError("Ongeldige attachments2")
+                raise ValueError(_("Invalid attachments2"))
             key = value.get("key")
             if key is not None and not isinstance(key, str):
-                raise ValueError("Ongeldige attachments2")
+                raise ValueError(_("Invalid attachments2"))
             out[str(att_id)] = (value["fileName"], key)
         return out
 
@@ -104,7 +105,7 @@ class CipherIn(_CamelIn):
         raw = self.model_dump(by_alias=True)
         data = {k: v for k, v in raw.items() if k not in SERVER_MANAGED_CIPHER_FIELDS}
         if len(json.dumps(data, default=str)) > MAX_CIPHER_PAYLOAD_BYTES:
-            raise ValueError("Item is te groot")
+            raise ValueError(_("Item is too big"))
         return data
 
 
@@ -207,6 +208,24 @@ def account_keys_json(account: VaultAccount) -> dict[str, Any]:
         },
         "object": "privateKeys",
     }
+    # Bitwarden-v2-account (XAES-256-GCM, signing key, ondertekende security state): zoals
+    # PrivateKeysResponseModel van Bitwarden. VaultX maakt zelf geen v2-accounts (featureStates staat leeg,
+    # dus de apps registreren of upgraden niet naar v2); staat de blob er toch, dan geven we hem volledig
+    # door in plaats van een half account dat de apps als "InconsistentState" weigeren.
+    v2 = account.account_keys_v2 or {}
+    signature = v2.get("signatureKeyPair") or {}
+    state = v2.get("securityState") or {}
+    if signature.get("wrappedSigningKey") and v2.get("signedPublicKey") and state.get("securityState"):
+        keys["publicKeyEncryptionKeyPair"]["signedPublicKey"] = v2["signedPublicKey"]
+        keys["signatureKeyPair"] = {
+            "wrappedSigningKey": signature["wrappedSigningKey"],
+            "verifyingKey": signature.get("verifyingKey"),
+            "object": "signatureKeyPair",
+        }
+        keys["securityState"] = {
+            "securityState": state["securityState"],
+            "securityVersion": int(state.get("securityVersion") or 2),
+        }
     return keys
 
 

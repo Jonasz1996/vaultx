@@ -3,14 +3,19 @@
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
+from app.core.i18n import _
+
 
 class VaultXError(Exception):
     status_code = 400
     code = "bad_request"
 
     def __init__(self, message: str | None = None) -> None:
-        super().__init__(message or self.code)
-        self.message = message or self.code
+        # A text can be a constant marked with N_() (English): translate it here, in the request's language.
+        # A text that is already translated stays as it is.
+        message = _(message) if message else self.code
+        super().__init__(message)
+        self.message = message
 
 
 class NotFoundError(VaultXError):

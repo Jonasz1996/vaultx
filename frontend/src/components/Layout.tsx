@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet } from "react-router";
 import { logout } from "../api/client";
 import { PAGE_PLUGIN, pluginOn, useMe, usePluginOn, usePlugins } from "../api/hooks";
 import { useAppManifest } from "../appManifest";
+import { setCrashReporting } from "../crashReporter";
 import { userLabel } from "../format";
 import { setLocale, useT } from "../i18n";
 import { LocalePicker } from "./LocalePicker";
@@ -45,6 +46,9 @@ export function Layout() {
     if (me) setLocale(me.locale ?? null, me.default_locale);
   }, [me]);
   useAppManifest(usePluginOn("app-installeren"));
+  // Crashrapporten uit de browser: enkel aangemeld en met de plugin aan.
+  const crashOn = usePluginOn("crashrapporten") && !!plugins && !!me;
+  useEffect(() => setCrashReporting(crashOn), [crashOn]);
   return (
     <div className="shell">
       <aside className="sidebar" aria-label={t("shell.mainMenu")}>

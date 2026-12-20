@@ -3,13 +3,14 @@
 
 import { useEffect, useRef } from "react";
 import { useLocation } from "react-router";
+import { t } from "../i18n";
 
 export interface TocItem {
   id: string;
   label: string;
 }
 
-export function PageToc({ items, label = "Op deze pagina" }: { items: TocItem[]; label?: string }) {
+export function PageToc({ items, label = t("ui.pageToc.onThisPage") }: { items: TocItem[]; label?: string }) {
   if (items.length < 3) return null; // twee kaarten zie je zo ook
   return (
     <nav className="page-toc" aria-label={label}>

@@ -54,5 +54,5 @@ async def set_icon_best_effort(
             await client.set_application_icon(slug, url)
         return url
     except Exception as exc:  # noqa: BLE001 - zie hierboven
-        log.info("Pictogram voor Authentik-app %s niet gezet: %s", slug, type(exc).__name__)
+        log.info("Icon for Authentik app %s not set: %s", slug, type(exc).__name__)
         return None

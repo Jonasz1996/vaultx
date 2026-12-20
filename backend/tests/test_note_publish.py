@@ -9,6 +9,7 @@ from urllib.parse import urlsplit
 from sqlalchemy import select, update
 
 from app.core.db import get_sessionmaker
+from app.core.i18n import translate
 from app.models import User, VaultNotePublication
 from app.services import note_publish
 from tests.conftest import PUBLIC_URL
@@ -182,7 +183,7 @@ async def test_checks_on_the_page(make_client, admin):
     for wrong in ("a" * 43, "kort", "met spatie " * 4):
         r = await _open(anon, wrong)
         assert r.status_code in (404, 422), (wrong, r.text)
-    assert (await _open(anon, "a" * 43)).json()["detail"] == note_publish.UNKNOWN
+    assert (await _open(anon, "a" * 43)).json()["detail"] == translate("nl", note_publish.UNKNOWN)
 
 
 async def test_only_own_notes_and_publications(make_client, admin):
@@ -229,7 +230,7 @@ async def test_trash_expiry_owner_and_plugin(make_client, admin):
     # Verlopen: 410, tot de eigenaar bijwerkt (met een nieuwe vervaldatum).
     await _set(pub["id"], expires_at=datetime.now(UTC) - timedelta(minutes=1))
     r = await _open(anon, token)
-    assert r.status_code == 410 and r.json()["detail"] == note_publish.EXPIRED
+    assert r.status_code == 410 and r.json()["detail"] == translate("nl", note_publish.EXPIRED)
     [listed] = (await c.get("/api/v1/me/notes/publications")).json()
     assert listed["expired"] is True
     assert (await _put(c, pub["id"], days=1)).status_code == 200

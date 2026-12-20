@@ -14,10 +14,10 @@ CONTEXT = 64
 
 
 class HighlightIn(BaseModel):
-    text: str = Field(min_length=1, max_length=MAX_TEXT, description="Het gemarkeerde stuk tekst")
-    prefix: str = Field("", max_length=CONTEXT, description="Wat er net voor staat (om het terug te vinden)")
-    suffix: str = Field("", max_length=CONTEXT, description="Wat er net na staat")
-    start: int = Field(0, ge=0, le=50_000_000, description="Waar het begint in de tekst van de kopie")
+    text: str = Field(min_length=1, max_length=MAX_TEXT, description="The highlighted piece of text")
+    prefix: str = Field("", max_length=CONTEXT, description="What comes right before it (to find it again)")
+    suffix: str = Field("", max_length=CONTEXT, description="What comes right after it")
+    start: int = Field(0, ge=0, le=50_000_000, description="Where it starts in the text of the copy")
     color: HighlightColor = "geel"
     note: str = Field("", max_length=MAX_NOTE)
 

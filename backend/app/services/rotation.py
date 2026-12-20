@@ -27,6 +27,7 @@ from urllib.parse import urlsplit
 import httpx
 
 from app.core.errors import InvalidOperationError
+from app.core.i18n import _
 
 KINDS = ("npm", "proxmox", "opnsense")
 # Tests vervangen dit door een httpx.MockTransport.
@@ -65,9 +66,11 @@ class RotationResult:
 def base_url(raw: str) -> str:
     parts = urlsplit(raw.strip())
     if parts.scheme not in ("http", "https") or not parts.hostname:
-        raise InvalidOperationError("Geef het adres van de app als http(s)-URL, bv. https://pve.thuis:8006.")
+        raise InvalidOperationError(
+            _("Give the app's address as an http(s) URL, e.g. https://pve.home:8006.")
+        )
     if parts.username or parts.password:
-        raise InvalidOperationError("Zet geen gebruikersnaam of wachtwoord in de URL.")
+        raise InvalidOperationError(_("Don't put a username or password in the URL."))
     return f"{parts.scheme}://{parts.netloc}"
 
 
@@ -101,12 +104,18 @@ async def _call(client: httpx.AsyncClient, method: str, path: str, **kw: Any) ->
         text = str(exc)
         if "CERTIFICATE_VERIFY_FAILED" in text or "certificate" in text.lower():
             raise RotationError(
-                "Het certificaat van de app wordt niet vertrouwd. Zet in het kluisitem het veld vx:tls op "
-                "'skip' als de app een zelfondertekend certificaat heeft."
+                _(
+                    "The app's certificate isn't trusted. Set the field vx:tls to 'skip' in the vault "
+                    "item if the app has a self-signed certificate."
+                )
             ) from exc
-        raise RotationError(f"De app is niet bereikbaar vanaf VaultX ({exc.__class__.__name__}).") from exc
+        raise RotationError(
+            _("The app is not reachable from VaultX ({name__}).", name__=exc.__class__.__name__)
+        ) from exc
     except httpx.HTTPError as exc:
-        raise RotationError(f"De app is niet bereikbaar vanaf VaultX ({exc.__class__.__name__}).") from exc
+        raise RotationError(
+            _("The app is not reachable from VaultX ({name__}).", name__=exc.__class__.__name__)
+        ) from exc
 
 
 # ------------------------------------------------------------------ NPM
@@ -117,7 +126,7 @@ async def _npm_login(client: httpx.AsyncClient, user: str, password: str) -> str
     if r.status_code in (400, 401, 403):
         return None
     if r.status_code != 200:
-        raise RotationError(f"NPM: aanmelden mislukte ({_detail(r)}).")
+        raise RotationError(_("NPM: signing in failed ({value}).", value=_detail(r)))
     return str(r.json().get("token") or "") or None
 
 
@@ -126,12 +135,12 @@ async def _npm(req: RotationRequest, apply: bool) -> RotationResult:
     async with _client(req) as c:
         token = await _npm_login(c, req.username, req.current)
         if not token:
-            raise RotationError("NPM: aanmelden met het huidige wachtwoord lukt niet.")
-        res.steps.append("Aangemeld bij NPM met het huidige wachtwoord.")
+            raise RotationError(_("NPM: signing in with the current password fails."))
+        res.steps.append(_("Signed in to NPM with the current password."))
         auth = {"Authorization": f"Bearer {token}"}
         me = await _call(c, "GET", "/api/users/me", headers=auth)
         if me.status_code != 200:
-            raise RotationError(f"NPM: eigen gebruiker niet gevonden ({_detail(me)}).")
+            raise RotationError(_("NPM: own user not found ({value}).", value=_detail(me)))
         uid = me.json().get("id")
         if not apply:
             res.ok = True
@@ -140,20 +149,22 @@ async def _npm(req: RotationRequest, apply: bool) -> RotationResult:
         body = {"type": "password", "current": req.current, "secret": req.new}
         r = await _call(c, "PUT", f"/api/users/{uid}/auth", headers=auth, json=body)
         if r.status_code != 200:
-            raise RotationError(f"NPM weigerde het nieuwe wachtwoord ({_detail(r)}).")
+            raise RotationError(_("NPM refused the new password ({value}).", value=_detail(r)))
         res.changed = True
-        res.steps.append("Nieuw wachtwoord gezet in NPM.")
+        res.steps.append(_("New password set in NPM."))
         if await _npm_login(c, req.username, req.new):
             res.verified = res.ok = True
-            res.steps.append("Aangemeld met het nieuwe wachtwoord: werkt.")
+            res.steps.append(_("Signed in with the new password: works."))
             return res
         back = {"type": "password", "current": req.new, "secret": req.current}
         r = await _call(c, "PUT", f"/api/users/{uid}/auth", headers=auth, json=back)
         if r.status_code == 200:
-            raise RotationError("NPM: aanmelden met het nieuwe wachtwoord lukte niet; het oude staat terug.")
+            raise RotationError(_("NPM: signing in with the new password failed; the old one is back."))
         raise RotationError(
-            "NPM: aanmelden met het nieuwe wachtwoord lukte niet en terugzetten ook niet. Het nieuwe "
-            "wachtwoord staat in je kluis.",
+            _(
+                "NPM: signing in with the new password failed and restoring did too. The new password "
+                "is in your vault."
+            ),
             changed=True,
         )
 
@@ -166,12 +177,14 @@ def _pve_user(username: str) -> str:
     realm = user.rsplit("@", 1)[1]
     if realm == "pam":
         raise InvalidOperationError(
-            "Proxmox: gebruikers van realm 'pam' (zoals root@pam, het break-glass account) roteert "
-            "VaultX niet."
+            _("Proxmox: VaultX doesn't rotate users of realm 'pam' (like root@pam, the break-glass account).")
         )
     if realm not in ("pve", "pbs"):
         raise InvalidOperationError(
-            f"Proxmox: realm '{realm}' heeft zijn wachtwoord elders (LDAP/OIDC); enkel 'pve' en 'pbs'."
+            _(
+                "Proxmox: realm '{realm}' has its password elsewhere (LDAP/OIDC); only 'pve' and 'pbs'.",
+                realm=realm,
+            )
         )
     return user
 
@@ -181,7 +194,7 @@ async def _pve_ticket(client: httpx.AsyncClient, prefix: str, user: str, passwor
     if r.status_code in (400, 401, 403):
         return None
     if r.status_code != 200:
-        raise RotationError(f"Proxmox: aanmelden mislukte ({_detail(r)}).")
+        raise RotationError(_("Proxmox: signing in failed ({value}).", value=_detail(r)))
     data = (r.json() or {}).get("data") or None
     return data if data and data.get("ticket") else None
 
@@ -193,8 +206,10 @@ async def _proxmox(req: RotationRequest, apply: bool) -> RotationResult:
         prefix = "/api2/json"
         t = await _pve_ticket(c, prefix, user, req.current)
         if not t:
-            raise RotationError(f"Proxmox: aanmelden als {user} met het huidige wachtwoord lukt niet.")
-        res.steps.append(f"Aangemeld bij Proxmox als {user}.")
+            raise RotationError(
+                _("Proxmox: signing in as {user} with the current password fails.", user=user)
+            )
+        res.steps.append(_("Signed in to Proxmox as {user}.", user=user))
         if not apply:
             res.ok = True
             return res
@@ -211,16 +226,18 @@ async def _proxmox(req: RotationRequest, apply: bool) -> RotationResult:
             },
         )
         if r.status_code != 200:
-            raise RotationError(f"Proxmox weigerde het nieuwe wachtwoord ({_detail(r)}).")
+            raise RotationError(_("Proxmox refused the new password ({value}).", value=_detail(r)))
         res.changed = True
-        res.steps.append("Nieuw wachtwoord gezet in Proxmox.")
+        res.steps.append(_("New password set in Proxmox."))
         if await _pve_ticket(c, prefix, user, req.new):
             res.verified = res.ok = True
-            res.steps.append("Aangemeld met het nieuwe wachtwoord: werkt.")
+            res.steps.append(_("Signed in with the new password: works."))
             return res
         raise RotationError(
-            "Proxmox: het nieuwe wachtwoord is gezet, maar aanmelden ermee lukte niet. "
-            "Het staat in je kluis; controleer de gebruiker in Proxmox.",
+            _(
+                "Proxmox: the new password was set, but signing in with it failed. It's in your vault; "
+                "check the user in Proxmox."
+            ),
             changed=True,
         )
 
@@ -231,34 +248,36 @@ async def _proxmox(req: RotationRequest, apply: bool) -> RotationResult:
 async def _opnsense(req: RotationRequest, apply: bool) -> RotationResult:
     if not (req.api_key and req.api_secret):
         raise InvalidOperationError(
-            "OPNsense: zet in het kluisitem de velden vx:opnsense-key en vx:opnsense-secret "
-            "(een API-sleutel van een beheerder, System > Access > Users > API keys)."
+            _(
+                "OPNsense: set the fields vx:opnsense-key and vx:opnsense-secret in the vault item (an "
+                "administrator's API key, System > Access > Users > API keys)."
+            )
         )
     if req.username == "root":
-        raise InvalidOperationError("OPNsense: root is het break-glass account; dat roteert VaultX niet.")
+        raise InvalidOperationError(
+            _("OPNsense: root is the break-glass account; VaultX doesn't rotate that.")
+        )
     res = RotationResult(ok=False, changed=False, verified=False)
     async with _client(req, auth=(req.api_key, req.api_secret)) as c:
         r = await _call(c, "GET", "/api/auth/user/search", params={"searchPhrase": req.username})
         if r.status_code in (401, 403):
-            raise RotationError("OPNsense: de API-sleutel wordt geweigerd.")
+            raise RotationError(_("OPNsense: the API key is refused."))
         if r.status_code != 200:
-            raise RotationError(f"OPNsense: gebruikers opzoeken mislukte ({_detail(r)}).")
+            raise RotationError(_("OPNsense: looking up users failed ({value}).", value=_detail(r)))
         rows = [x for x in (r.json() or {}).get("rows") or [] if x.get("name") == req.username]
         if len(rows) != 1:
-            raise RotationError(f"OPNsense: lokale gebruiker '{req.username}' niet gevonden.")
+            raise RotationError(_("OPNsense: local user '{username}' not found.", username=req.username))
         uuid = rows[0].get("uuid")
-        res.steps.append(f"Gebruiker '{req.username}' gevonden in OPNsense.")
+        res.steps.append(_("User '{username}' found in OPNsense.", username=req.username))
         if not apply:
             res.ok = True
             return res
         r = await _call(c, "POST", f"/api/auth/user/set/{uuid}", json={"user": {"password": req.new}})
         body = r.json() if r.headers.get("content-type", "").startswith("application/json") else {}
         if r.status_code != 200 or body.get("result") not in ("saved", None):
-            raise RotationError(f"OPNsense weigerde het nieuwe wachtwoord ({_detail(r)}).")
+            raise RotationError(_("OPNsense refused the new password ({value}).", value=_detail(r)))
         res.changed = res.ok = True
-        res.steps.append(
-            "Nieuw wachtwoord gezet in OPNsense. Meld je één keer aan in de webinterface ter controle."
-        )
+        res.steps.append(_("New password set in OPNsense. Sign in once in the web interface to check."))
         return res
 
 
@@ -267,11 +286,11 @@ ADAPTERS = {"npm": _npm, "proxmox": _proxmox, "opnsense": _opnsense}
 
 async def rotate(req: RotationRequest, *, apply: bool) -> RotationResult:
     if req.kind not in ADAPTERS:
-        raise InvalidOperationError("Kies npm, proxmox of opnsense.")
+        raise InvalidOperationError(_("Choose npm, proxmox or opnsense."))
     if not req.username or not req.current:
-        raise InvalidOperationError("Het kluisitem heeft een gebruikersnaam en wachtwoord nodig.")
+        raise InvalidOperationError(_("The vault item needs a username and password."))
     if apply and (not req.new or req.new == req.current):
-        raise InvalidOperationError("Geef een nieuw wachtwoord dat verschilt van het huidige.")
+        raise InvalidOperationError(_("Give a new password that differs from the current one."))
     try:
         return await ADAPTERS[req.kind](req, apply)
     except RotationError as exc:

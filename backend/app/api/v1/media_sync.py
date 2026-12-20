@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 from app.api.deps import CurrentPrincipal, DbSession, SettingsDep
 from app.core.deadline import within
 from app.core.errors import InvalidOperationError, PermissionDeniedError
+from app.core.i18n import _
 from app.models import AuditLog
 from app.services import media_sync
 from app.services.principal import Principal
@@ -21,10 +22,10 @@ router = APIRouter(prefix="/media-sync", tags=["media-sync"])
 
 def _admin(p: Principal) -> None:
     if not p.is_admin:
-        raise PermissionDeniedError("Enkel een instantiebeheerder beheert de sync met media")
+        raise PermissionDeniedError(_("Only an instance administrator manages the sync with media"))
 
 
-@router.get("/status", summary="Ingesteld?, laatste push en de snapshots op media")
+@router.get("/status", summary="Set up?, last push and the snapshots on media")
 async def status(p: CurrentPrincipal, db: DbSession, settings: SettingsDep, remote: bool = True) -> dict:
     from sqlalchemy import select
 
@@ -76,7 +77,7 @@ async def status(p: CurrentPrincipal, db: DbSession, settings: SettingsDep, remo
     return out
 
 
-@router.post("/push", summary="Nu een snapshot naar media sturen")
+@router.post("/push", summary="Send a snapshot to media now")
 async def push(p: CurrentPrincipal, db: DbSession, settings: SettingsDep) -> dict:
     """Met de knop, of meteen na Opslaan bij Integraties. Een mislukte poging komt net als bij de
     geplande push in de status (audit ``media_sync.push`` met de fout), zodat *Snapshots op media*
@@ -94,7 +95,7 @@ async def push(p: CurrentPrincipal, db: DbSession, settings: SettingsDep) -> dic
             raise  # "niet ingesteld": geen poging, geen fout in de status
         error = str(exc)[:300] or type(exc).__name__
         if isinstance(exc, httpx.HTTPError):
-            error = f"Media niet bereikbaar: {error}"
+            error = _("Media not reachable: {error}", error=error)
         await db.rollback()
         await AuditService(db).record(
             "media_sync.push",
@@ -109,7 +110,7 @@ async def push(p: CurrentPrincipal, db: DbSession, settings: SettingsDep) -> dic
         raise
 
 
-@router.post("/verify", summary="De nieuwste snapshot op media nu controleren (zoals media-verify)")
+@router.post("/verify", summary="Check the newest snapshot on media now (like media-verify)")
 async def verify(p: CurrentPrincipal, db: DbSession, settings: SettingsDep) -> dict:
     """Backlog 125: haalt de nieuwste snapshot van media, opent hem met de wachtzin en legt hem naast
     de live database, zoals ``python -m app.cli media-verify``. Wijzigt niets aan de data; de uitkomst
@@ -119,13 +120,13 @@ async def verify(p: CurrentPrincipal, db: DbSession, settings: SettingsDep) -> d
 
     _admin(p)
     if not media_sync.configured(settings):
-        raise InvalidOperationError("Sync met media is niet ingesteld")
+        raise InvalidOperationError(_("Sync with media is not set up"))
     return report(await media_sync.verify(db, settings, p.actor, "latest"))
 
 
 @router.get(
     "/snapshots/{snap_id}/header",
-    summary="Kop van een snapshot op media (datum, instantie, schema, aantallen) vóór het terugzetten",
+    summary="Header of a snapshot on media (date, instance, schema, counts) before restoring",
 )
 async def snapshot_header(
     snap_id: Annotated[str, Path(pattern=r"^[A-Za-z0-9._-]{1,64}$")],
@@ -134,27 +135,27 @@ async def snapshot_header(
 ) -> dict:
     _admin(p)
     if not media_sync.configured(settings):
-        raise InvalidOperationError("Sync met media is niet ingesteld")
+        raise InvalidOperationError(_("Sync with media is not set up"))
     client = media_sync.client_from(settings)
     return media_sync.describe(await within(client.get_snapshot(snap_id), client.url))
 
 
 class RestoreIn(BaseModel):
-    snapshot: str = Field("latest", max_length=64, description="Id van de snapshot op media, of 'latest'")
-    confirm: str = Field(description="Typ TERUGZETTEN")
+    snapshot: str = Field("latest", max_length=64, description="Id of the snapshot on media, or 'latest'")
+    confirm: str = Field(description="Type TERUGZETTEN")
 
 
-@router.post("/restore", summary="Snapshot van media terugzetten in deze (lege) VaultX")
+@router.post("/restore", summary="Restore a snapshot from media into this (empty) VaultX")
 async def restore(body: RestoreIn, p: CurrentPrincipal, db: DbSession, settings: SettingsDep) -> dict:
     _admin(p)
     if body.confirm != "TERUGZETTEN":
-        raise InvalidOperationError("Typ TERUGZETTEN om te bevestigen")
+        raise InvalidOperationError(_("Type TERUGZETTEN to confirm"))
     blob = await media_sync.client_from(settings).get_snapshot(body.snapshot)
     payload = media_sync.open_blob(blob, settings.media_sync_passphrase.get_secret_value())  # type: ignore[union-attr]
     return {"restored": await media_sync.restore(db, settings, payload, p.actor)}
 
 
-@router.get("/viewer", response_class=HTMLResponse, summary="De viewer die op media staat (om te testen)")
+@router.get("/viewer", response_class=HTMLResponse, summary="The viewer that's on media (to test)")
 async def viewer(p: CurrentPrincipal) -> HTMLResponse:
     _admin(p)
     return HTMLResponse(

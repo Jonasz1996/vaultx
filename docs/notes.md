@@ -51,6 +51,10 @@ sleutel van je kluis.
 | Geheim | `\|\|pincode\|\|` blijft wazig tot je erop klikt (handig bij schermdelen) |
 | Zoeken | Links boven: woorden, `"exacte zin"`, `#tag`, `map:Runbooks`, `-uitsluiten` |
 | Snelkiezer | Ctrl+O of Ctrl+K: notitie openen of aanmaken. Zonder zoekterm staan de recent geopende notities bovenaan (per toestel, nieuwste eerst, de open notitie niet: Ctrl+O en Enter springt terug naar de vorige), daarna de rest. De browser bewaart daarvoor enkel de id's van de laatste 30, nooit titels of inhoud. Pijltjes kiezen, Enter opent; een schermlezer leest de gekozen notitie voor (combobox met lijst). |
+| Commandopalet | Ctrl+P (of ⋯ > *Commandopalet*), zoals het kernplugin *Command palette* van Obsidian: alle acties in één lijst, op naam te zoeken (alle woorden tellen, in elke volgorde). Nieuwe notitie, canvas of bord, Vandaag, weergave wisselen, bladwijzer, geschiedenis, publiceren, zoeken en vervangen, een sjabloon invoegen, link kopiëren, importeren, exporteren, vergrendelen, ... Enkel wat nu kan staat erin. Recent gebruikte commando's staan bovenaan; de browser bewaart daarvoor enkel hun id's (zoals `note:new`), nooit titels. |
+| Zoeken en vervangen | In de editor Ctrl+F (zoeken) of Ctrl+H (vervangen), zoals in Obsidian. Alle treffers krijgen een markering, de huidige een andere kleur; Enter en Shift+Enter (of F3) springen verder en terug, Escape sluit en zet de cursor op de treffer. **Aa** telt hoofdletters, **W** enkel hele woorden, **.\*** maakt er een reguliere uitdrukking van (JavaScript, met `$1` en `$<naam>` in de vervanging). *Vervangen* doet de huidige treffer, *Alles vervangen* (of Ctrl+Enter) alles in één keer. *Ongedaan maken* in het paneel zet de laatste vervanging terug zolang je niets anders wijzigde (Ctrl+Z in de editor kent ze niet). |
+| Selectie naar nieuwe notitie | Selecteer tekst in de editor en kies in het commandopalet *Selectie naar nieuwe notitie*, zoals *Note composer* in Obsidian: VaultX stelt de eerste kop (of regel) als titel voor, maakt de notitie in dezelfde map en zet `[[Titel]]` in de plaats van de selectie. |
+| Willekeurige notitie | ⋯ > *Willekeurige notitie openen* of in het commandopalet, zoals het kernplugin *Random note*: nooit de notitie die open staat. |
 | Grafiek | Alle notities en links, optioneel tags en niet-bestaande notities, of enkel rond de huidige notitie. Rechts ook een lokale grafiek. |
 | Dagnotitie | "Vandaag" opent of maakt de notitie van vandaag, zoals *Daily notes* in Obsidian: map, formaat en sjabloon naar keuze. "Kalender" toont een maand met een stip bij elke dag met een dagnotitie, zoals de plugin *Calendar* (plugin `dagnotitie`, zie [Dagnotitie](#dagnotitie)) |
 | Sjablonen | Notities in de map `Sjablonen`; invoegen via de werkbalk. `{{title}}`, `{{date}}`, `{{time}}` worden ingevuld. |
@@ -60,7 +64,7 @@ sleutel van je kluis.
 | Prullenbak | Verwijderen zet in de prullenbak (menu ⋯), terugzetten of definitief verwijderen |
 | Import | Menu ⋯: losse `.md`-bestanden of een hele Obsidian-kluis (map). Andere bestanden (afbeeldingen, pdf's) worden bijlagen met hun pad als naam; `.obsidian` en verborgen mappen worden overgeslagen. |
 | Export | Menu ⋯: zip met één `.md`-bestand per notitie in de mappenstructuur, plus de bijlagen. **Niet versleuteld.** De auditlog krijgt `vault.note.export` met enkel de aantallen. |
-| Sneltoetsen | Ctrl+S bewaren, Ctrl+E lezen/bewerken, Ctrl+B/I vet/cursief, Tab/Shift+Tab inspringen, Enter zet lijsten voort |
+| Sneltoetsen | Ctrl+P commandopalet, Ctrl+O snelkiezer, Ctrl+F zoeken en Ctrl+H vervangen in de notitie, Ctrl+S bewaren, Ctrl+E lezen/bewerken, Ctrl+B/I vet/cursief, Tab/Shift+Tab inspringen, Enter zet lijsten voort |
 
 De editor bewaart automatisch (na een seconde stilte). Wijzig je dezelfde notitie
 in twee tabbladen, dan krijg je de keuze welke versie blijft.
@@ -275,14 +279,23 @@ Wat werkt:
   archief open.
 - Op een kaart werken links, tags, bijlagen, geheimen en taken zoals in een notitie; `@{2026-12-24}`
   en `@@{09:30}` tonen als 📅 en 🕓. Kaarten zijn gewone taken, dus ze staan ook in *Taken*.
+- **Kolommen** beheer je in de kop van een kolom (⋯) en met *+ Kolom toevoegen* rechts, zoals in de
+  plugin: toevoegen (met een naam en optioneel een maximum), hernoemen en het maximum wijzigen (ook met
+  een dubbelklik op de naam), naar links of rechts, *Kaarten hier afvinken* (`**Complete**` aan of uit;
+  kaarten die er al staan, blijven zoals ze zijn) en verwijderen (met de kaarten erin; heeft de kolom
+  kaarten, dan vraagt VaultX het eerst, en de *Geschiedenis* van de notitie houdt ze bij). Een kolom
+  heet niet `Archive`: dat is de naam van het archief. Of een kolom in Obsidian ingeklapt is
+  (`list-collapse` in de instellingen), gaat mee met de kolom.
 - `lane-width` en `hide-card-count` uit de instellingen van het bord tellen mee.
 
-VaultX verandert enkel de regels van de kaart die je verplaatst of wijzigt (afvinken is één teken).
-De rest van het bestand, `%% kanban:settings` inbegrepen, blijft byte voor byte gelijk: Obsidian
-opent het bord zoals het was, en via VaultX Sync gaat de wijziging gewoon mee.
+VaultX verandert enkel de regels van de kaart die je verplaatst of wijzigt (afvinken is één teken), of
+van de kolom die je toevoegt, hernoemt, verplaatst of verwijdert. De rest van het bestand blijft byte
+voor byte gelijk; `%% kanban:settings` enkel als `list-collapse` mee moet, en dan schrijft VaultX de
+JSON op één regel zoals de plugin. Obsidian opent het bord zoals het was, en via VaultX Sync gaat de
+wijziging gewoon mee.
 
-Nog niet in VaultX (dat doe je in Obsidian of in de Markdown): kolommen toevoegen, hernoemen of
-verslepen, de tabel- en lijstweergave van de plugin (VaultX toont altijd het bord), zoeken op het
+Nog niet in VaultX (dat doe je in Obsidian of in de Markdown): kolommen verslepen met de muis (wel
+naar links of rechts via ⋯), de tabel- en lijstweergave van de plugin (VaultX toont altijd het bord), zoeken op het
 bord, een datum kiezen en de instellingen van het bord wijzigen. Staat de plugin uit, dan zie je de
 Markdown, zoals in Obsidian zonder Kanban.
 

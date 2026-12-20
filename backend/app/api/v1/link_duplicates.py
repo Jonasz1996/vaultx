@@ -16,7 +16,7 @@ router = APIRouter(prefix="/links/duplicates", tags=["links"])
 
 
 @router.get(
-    "", response_model=LinkDuplicates, summary="Dubbele links: groepen die op hetzelfde adres uitkomen"
+    "", response_model=LinkDuplicates, summary="Duplicate links: groups that end up at the same address"
 )
 async def list_duplicates(p: CurrentPrincipal, db: DbSession) -> LinkDuplicates:
     """Hetzelfde adres = na het opschonen: zonder volgcodes (utm_*, fbclid, ...), www., de standaardpoort,
@@ -34,7 +34,7 @@ async def list_duplicates(p: CurrentPrincipal, db: DbSession) -> LinkDuplicates:
     )
 
 
-@router.post("/merge", response_model=LinkMergeResult, summary="Een groep dubbele links samenvoegen")
+@router.post("/merge", response_model=LinkMergeResult, summary="Merge a group of duplicate links")
 async def merge_duplicates(body: LinkMergeIn, p: CurrentPrincipal, db: DbSession) -> LinkMergeResult:
     """`remove` gaat op in `keep`: tags, markeringen en leesbare kopieën (de soorten die `keep` nog niet
     heeft) verhuizen, een lege titel of beschrijving wordt aangevuld, daarna gaan de andere weg. Enkel links
@@ -44,7 +44,7 @@ async def merge_duplicates(body: LinkMergeIn, p: CurrentPrincipal, db: DbSession
 
 
 @router.post(
-    "/merge-all", response_model=LinkMergeResult, summary="Alle groepen samenvoegen volgens het voorstel"
+    "/merge-all", response_model=LinkMergeResult, summary="Merge all groups according to the suggestion"
 )
 async def merge_all_duplicates(p: CurrentPrincipal, db: DbSession) -> LinkMergeResult:
     """Elke groep (hoogstens 200 per keer) houdt de voorgestelde link; `remaining` = de groepen die nog

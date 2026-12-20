@@ -25,28 +25,31 @@ import {
   PageHeader,
 } from "../components/ui";
 import { formatDate, relative } from "../format";
+import { t } from "../i18n";
 
 export function SyncStatus({ c }: { c: NpmConnection }) {
-  if (!c.last_sync_status) return <Badge>Nog niet gesynchroniseerd</Badge>;
+  if (!c.last_sync_status) return <Badge>{t("npmUi.npmConnections.notSynchronizedYet")}</Badge>;
   return c.last_sync_status === "ok" ? (
     <Badge tone="good" title={c.last_sync_at ?? ""}>
       OK · {relative(c.last_sync_at)}
     </Badge>
   ) : (
     <Badge tone="bad" title={c.last_sync_error ?? ""}>
-      Fout · {relative(c.last_sync_at)}
+      {t("npmUi.npmConnections.error")} {relative(c.last_sync_at)}
     </Badge>
   );
 }
 
-export const ZERO_HOSTS_HINT =
-  "NPM gaf 0 proxy hosts terug. Mag het NPM-account van VaultX de proxy hosts zien (Proxy Hosts: Alle items, Bekijken)? Pas de rechten in NPM aan en lees daarna opnieuw uit.";
+/** Shown when NPM returned no proxy hosts at all (usually missing rights). */
+export function zeroHostsHint(): string {
+  return t("npmUi.npmConnections.zeroHostsHint");
+}
 
 export function syncSummary(r: SyncResult): string {
   const text =
-    `${r.hosts_total} hosts gelezen (${r.hosts_new} nieuw, ${r.hosts_updated} gewijzigd, ${r.hosts_removed} verdwenen); ` +
-    `${r.applications_created} applicaties aangemaakt, ${r.applications_updated} bijgewerkt.`;
-  return r.hosts_total === 0 ? `${text} ${ZERO_HOSTS_HINT}` : text;
+    t("npmUi.npmConnections.hostsTotalHostsReadHosts", { hosts_total: r.hosts_total, hosts_new: r.hosts_new, hosts_updated: r.hosts_updated, hosts_removed: r.hosts_removed }) +
+    t("npmUi.npmConnections.applicationsCreatedApplicationsCreatedApplications", { applications_created: r.applications_created, applications_updated: r.applications_updated });
+  return r.hosts_total === 0 ? `${text} ${zeroHostsHint()}` : text;
 }
 
 /** Tijdstip, resultaat of fout van de laatste keer uitlezen, voor in een tabelcel of detailpagina. */
@@ -72,7 +75,7 @@ export function LastSync({
       ) : (
         c.last_sync_status === "ok" &&
         c.host_count === 0 && (
-          <div className="small muted">{ZERO_HOSTS_HINT}</div>
+          <div className="small muted">{zeroHostsHint()}</div>
         )
       )}
     </>
@@ -136,7 +139,7 @@ export function NpmConnectionsPage() {
     <>
       <PageHeader
         title="Nginx Proxy Manager"
-        subtitle="VaultX leest de proxy hosts uit NPM en vult er de applicatiecatalogus mee. Er wordt niets in NPM gewijzigd."
+        subtitle={t("npmUi.npmConnections.vaultxReadsTheProxyHosts")}
         actions={
           manageable.length > 0 && (
             <button
@@ -146,7 +149,7 @@ export function NpmConnectionsPage() {
                 setCreating(true);
               }}
             >
-              NPM koppelen
+              {t("npmUi.npmConnections.connectNpm")}
             </button>
           )
         }
@@ -156,8 +159,7 @@ export function NpmConnectionsPage() {
       {!orgs.isLoading && orgList.length === 0 && (
         <Card>
           <Empty>
-            Je bent nog geen lid van een organisatie. Een NPM-koppeling hoort
-            altijd bij een organisatie.
+            {t("npmUi.npmConnections.youArenTAMember")}
           </Empty>
         </Card>
       )}
@@ -169,17 +171,17 @@ export function NpmConnectionsPage() {
             {conns[i]?.isLoading ? (
               <Loading />
             ) : !list.length ? (
-              <Empty>Geen NPM-koppeling voor deze organisatie.</Empty>
+              <Empty>{t("npmUi.npmConnections.noNpmConnectionForThis")}</Empty>
             ) : (
               <div className="table-wrap">
                 <table>
                   <thead>
                     <tr>
-                      <th>Koppeling</th>
+                      <th>{t("npmUi.npmConnections.connection")}</th>
                       <th>NPM</th>
                       <th>Hosts</th>
-                      <th>Laatste sync</th>
-                      <th><span className="sr-only">Acties</span></th>
+                      <th>{t("npmUi.npmConnections.lastSync")}</th>
+                      <th><span className="sr-only">{t("npmUi.npmConnections.actions")}</span></th>
                     </tr>
                   </thead>
                   <tbody>
@@ -189,7 +191,7 @@ export function NpmConnectionsPage() {
                           <Link to={`/npm/${o.id}/${c.id}`}>
                             <strong>{c.name}</strong>
                           </Link>
-                          {!c.enabled && <Badge>Automatisch uit</Badge>}
+                          {!c.enabled && <Badge>{t("npmUi.npmConnections.automaticOff")}</Badge>}
                           <div className="mono small muted">{c.base_url}</div>
                         </td>
                         <td>
@@ -218,8 +220,8 @@ export function NpmConnectionsPage() {
                               onClick={() => sync.mutate(c)}
                             >
                               {sync.isPending && sync.variables?.id === c.id
-                                ? "Bezig…"
-                                : "Nu opnieuw uitlezen"}
+                                ? t("npmUi.npmConnections.working")
+                                : t("npmUi.npmConnections.readAgainNow")}
                             </button>
                           )}
                         </td>
@@ -234,31 +236,23 @@ export function NpmConnectionsPage() {
       })}
       <Card title="Labels in NPM">
         <p className="muted" style={{ marginTop: 0 }}>
-          NPM kent geen labels. Zet ze als commentaar in het veld{" "}
-          <em>Advanced</em> van een proxy host (of van een custom location).
-          nginx negeert commentaar, dus de proxy verandert niet.
+          {t("npmUi.npmConnections.npmDoesnTKnowLabels")}{" "}
+          <em>Advanced</em> {t("npmUi.npmConnections.ofAProxyHostOr")}
         </p>
-        <pre className="snippet">{`# vaultx.app = Grafana
-# vaultx.auth = oidc          # forward_auth, oidc, saml, header, access_list, app, none
-# vaultx.type = grafana
-# vaultx.tags = monitoring, ops
-# vaultx.description = Dashboards van het team
-# vaultx.ignore = true        # niet opnemen in de catalogus`}</pre>
+        <pre className="snippet">{t("npmUi.npmConnections.vaultxAppGrafanaVaultxAuth")}</pre>
         <p className="muted small">
-          Zonder label herkent VaultX Authentik forward auth (
-          <code>auth_request</code> naar de outpost) en NPM access lists zelf,
-          en raadt het applicatietype uit het subdomein, de forward host of de
-          poort.
+          {t("npmUi.npmConnections.withoutALabelVaultxRecognizes")}
+          <code>auth_request</code> {t("npmUi.npmConnections.toTheOutpostAndNpm")}
         </p>
       </Card>
       <Modal
-        title="NPM koppelen"
+        title={t("npmUi.npmConnections.connectNpm")}
         open={creating}
         onClose={() => setCreating(false)}
       >
         {manageable.length > 1 && (
           <label className="field" style={{ marginBottom: 12 }}>
-            <span>Organisatie</span>
+            <span>{t("npmUi.npmConnections.organization")}</span>
             <select
               value={createOrg}
               onChange={(e) => setCreateOrg(e.target.value)}

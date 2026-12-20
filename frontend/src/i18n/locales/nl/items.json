@@ -52,6 +52,8 @@
     "searchLabel": "Zoeken in de kluis",
     "select": "Selecteren",
     "weakHint": "Kort, voorspelbaar of een bekend woord. Dit is enkel een overzicht: VaultX weigert nooit een wachtwoord.",
+    "changePassword": "Wachtwoord wijzigen op de site",
+    "changePasswordOf": "Wachtwoord van {name} wijzigen op de site",
     "reusedHint": "Hetzelfde wachtwoord bij meer dan één item: lekt er één, dan zijn ze allemaal open.",
     "exposedHint": "Opzoeken bij Have I Been Pwned. Enkel de eerste 5 tekens van de SHA-1-hash gaan naar VaultX en HIBP; je wachtwoord en de volledige hash verlaten deze browser niet. Dat gebeurt vanzelf eens per dag als je kluis open is; VaultX onthoudt enkel welke items gelekt zijn en meldt een nieuw lek via ntfy.",
     "lastChecked": "Laatst gecontroleerd: {date}.",
@@ -96,7 +98,9 @@
     "copyCodeOf": "Verificatiecode van {name} kopiëren",
     "listCopied": "{listCopied} gekopieerd (klembord wordt na 30 seconden leeggemaakt)",
     "shortcutsLine": "Sneltoetsen: / zoeken · Ctrl+O openen · n nieuw · j/k volgende/vorige · u/p/t kopiëren · Esc",
-    "pickItem": "Kies een item, of maak een nieuw item aan."
+    "pickItem": "Kies een item, of maak een nieuw item aan.",
+    "duplicates": "Dubbele items",
+    "duplicateHint": " · dubbel"
   },
   "kitDialog": {
     "nItems": {
@@ -438,5 +442,34 @@
     "sshExample": "ssh://gebruiker@host",
     "linkHintAfter": "bij die login zegt waar de sleutel gebruikt wordt.",
     "unlink": "Koppeling met {name} weghalen"
+  },
+  "duplicates": {
+    "hint": "Dezelfde login meer dan één keer: dezelfde gebruikersnaam voor dezelfde site, in dezelfde kluis. Samenvoegen houdt het laatst gewijzigde item en neemt van de andere alles mee (adressen, velden, notities, passkeys, verificatiecode; elk ander wachtwoord gaat in de wachtwoordgeschiedenis). De andere gaan naar de prullenbak. Een item met bijlagen blijft altijd staan.",
+    "count": {
+      "one": "{count} item",
+      "other": "{count} items"
+    },
+    "stays": "blijft",
+    "merge": "Samenvoegen",
+    "mergeAll": {
+      "one": "{count} groep samenvoegen",
+      "other": "Alle {count} groepen samenvoegen"
+    },
+    "confirmOne": {
+      "one": "Samenvoegen in {name}? {count} item gaat naar de prullenbak.",
+      "other": "Samenvoegen in {name}? {count} items gaan naar de prullenbak."
+    },
+    "confirmAll": {
+      "one": "{count} groep samenvoegen? De dubbele items gaan naar de prullenbak.",
+      "other": "{count} groepen samenvoegen? De dubbele items gaan naar de prullenbak."
+    },
+    "done": {
+      "one": "Samengevoegd: {count} item staat in de prullenbak.",
+      "other": "Samengevoegd: {count} items staan in de prullenbak."
+    },
+    "doneKept": {
+      "one": "Samengevoegd: {count} item staat in de prullenbak; {kept} met bijlagen bleef staan.",
+      "other": "Samengevoegd: {count} items staan in de prullenbak; {kept} met bijlagen bleven staan."
+    }
   }
 }

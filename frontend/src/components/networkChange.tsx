@@ -6,6 +6,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "../api/client";
 import { Badge, ErrorBox } from "./ui";
+import { t } from "../i18n";
 
 interface Move {
   kind: "proxy_host" | "stream" | "redirection_host";
@@ -70,35 +71,33 @@ export function NetworkChangeCard({ base, onDone }: { base: string; onDone: () =
   return (
     <div className="form">
       <p className="small muted">
-        Verhuisden je apps naar een ander subnet? VaultX zoekt elk forward-adres in NPM in het oude subnet en zet het op
-        hetzelfde adres in het nieuwe (192.168.0.12 wordt 192.168.1.12). Eerst zie je een voorbeeld. Daarna gaat het
-        één host tegelijk, met journaal en automatisch terugzetten.
+        {t("npmUi.networkChange.didYourAppsMoveTo")}
       </p>
       <div className="row wrap">
         <label className="field">
-          <span>Oud subnet</span>
+          <span>{t("npmUi.networkChange.oldSubnet")}</span>
           <input value={oldNet} onChange={(e) => setOldNet(e.target.value)} placeholder="192.168.0.0/24" />
         </label>
         <label className="field">
-          <span>Nieuw subnet</span>
+          <span>{t("npmUi.networkChange.newSubnet")}</span>
           <input value={newNet} onChange={(e) => setNewNet(e.target.value)} placeholder="192.168.1.0/24" />
         </label>
         <button className="btn" disabled={!oldNet || !newNet || preview.isPending} onClick={() => preview.mutate()}>
-          {preview.isPending ? "Bezig…" : "Voorbeeld"}
+          {preview.isPending ? t("npmUi.networkChange.working") : t("npmUi.networkChange.preview")}
         </button>
       </div>
       <ErrorBox error={preview.error ?? apply.error} />
       {scan && (
         <>
           {scan.moves.length === 0 ? (
-            <p className="small">Geen forward-adressen in {scan.old} gevonden.</p>
+            <p className="small">{t("npmUi.networkChange.noForwardAddressesFoundIn")} {scan.old} {t("npmUi.networkChange.text")}</p>
           ) : (
             <table>
               <thead>
                 <tr>
-                  <th><span className="sr-only">Acties</span></th>
+                  <th><span className="sr-only">{t("npmUi.networkChange.actions")}</span></th>
                   <th>Object</th>
-                  <th>Wijziging</th>
+                  <th>{t("npmUi.networkChange.change")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -133,7 +132,7 @@ export function NetworkChangeCard({ base, onDone }: { base: string; onDone: () =
           )}
           {scan.hints.length > 0 && (
             <div className="warn-box small">
-              <strong>Niet automatisch, doe dit zelf:</strong>
+              <strong>{t("npmUi.networkChange.notAutomaticDoThisYourself")}</strong>
               <ul>
                 {scan.hints.map((h, i) => (
                   <li key={i}>
@@ -148,7 +147,7 @@ export function NetworkChangeCard({ base, onDone }: { base: string; onDone: () =
               <label className="row">
                 <input type="checkbox" checked={verify} onChange={(e) => setVerify(e.target.checked)} />
                 <span className="small">
-                  Na elke wijziging controleren (uitzetten als de apps nog niet verhuisd zijn)
+                  {t("npmUi.networkChange.checkAfterEveryChangeTurn")}
                 </span>
               </label>
               <button
@@ -156,7 +155,7 @@ export function NetworkChangeCard({ base, onDone }: { base: string; onDone: () =
                 disabled={picked.size === 0 || apply.isPending}
                 onClick={() => apply.mutate()}
               >
-                {apply.isPending ? "Bezig, even geduld…" : `Uitvoeren (${picked.size})`}
+                {apply.isPending ? t("npmUi.networkChange.workingPleaseWait") : t("npmUi.networkChange.runSize", { size: picked.size })}
               </button>
             </div>
           )}
@@ -167,7 +166,7 @@ export function NetworkChangeCard({ base, onDone }: { base: string; onDone: () =
           {results.map((r) => (
             <li key={key(r)}>
               <Badge tone={r.status === "applied" ? "good" : r.status === "skipped" ? "neutral" : "bad"}>
-                {r.status === "applied" ? "gelukt" : r.status === "skipped" ? "overgeslagen" : r.status}
+                {r.status === "applied" ? t("npmUi.networkChange.succeeded") : r.status === "skipped" ? t("npmUi.networkChange.skipped") : r.status}
               </Badge>{" "}
               {r.label}
               {r.message && <span className="small muted"> · {r.message}</span>}

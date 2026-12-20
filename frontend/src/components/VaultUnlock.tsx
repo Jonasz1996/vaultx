@@ -89,6 +89,9 @@ export function VaultUnlock({ status, title, subtitle, intro }: { status: VaultS
                 {t("vault.unlock.withPasskey")}
               </button>
             )}
+            <Link className="small" to="/vault/settings#herstelsleutel">
+              {t("vault.unlock.forgot")}
+            </Link>
           </div>
         </form>
       </Card>

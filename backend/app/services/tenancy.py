@@ -8,6 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import ConflictError, InvalidOperationError, NotFoundError
+from app.core.i18n import _
 from app.models import Membership, MembershipSource, Organization, OrgRole, Team
 from app.repositories import MembershipRepository, OrganizationRepository, TeamRepository, UserRepository
 from app.schemas.organizations import (
@@ -39,14 +40,14 @@ class TenancyService:
     async def _org_visible(self, p: Principal, org_id: UUID) -> Organization:
         org = await self.orgs.get(org_id)
         if org is None or not p.can_view_org(org_id):
-            raise NotFoundError("Organisatie niet gevonden")
+            raise NotFoundError(_("Organization not found"))
         return org
 
     async def _team_visible(self, p: Principal, org_id: UUID, team_id: UUID) -> Team:
         await self._org_visible(p, org_id)
         team = await self.teams.in_org(org_id, team_id)
         if team is None:
-            raise NotFoundError("Team niet gevonden")
+            raise NotFoundError(_("Team not found"))
         return team
 
     async def _commit(self, conflict_message: str) -> None:
@@ -79,7 +80,7 @@ class TenancyService:
                 "organization.create", p.actor, target_type="organization", target_id=data.slug
             )
         if await self.orgs.by_slug(data.slug):
-            raise ConflictError(f"Slug '{data.slug}' is al in gebruik")
+            raise ConflictError(_("Slug '{slug}' is already in use", slug=data.slug))
         org = self.orgs.add(Organization(**data.model_dump()))
         await self.db.flush()
         await self.audit.record(
@@ -90,7 +91,7 @@ class TenancyService:
             target_id=org.id,
             details=data.model_dump(),
         )
-        await self._commit(f"Slug '{data.slug}' is al in gebruik")
+        await self._commit(_("Slug '{slug}' is already in use", slug=data.slug))
         return org
 
     async def update_org(self, p: Principal, org_id: UUID, data: OrganizationUpdate) -> Organization:
@@ -115,7 +116,7 @@ class TenancyService:
                 target_id=org.id,
                 details={"changes": changes},
             )
-        await self._commit("Conflict bij bijwerken")
+        await self._commit(_("Conflict while updating"))
         return org
 
     async def delete_org(self, p: Principal, org_id: UUID) -> None:
@@ -144,7 +145,7 @@ class TenancyService:
             details={"slug": org.slug, "name": org.name},
         )
         await self.orgs.delete(org)
-        await self._commit("Organisatie kon niet verwijderd worden")
+        await self._commit(_("Organization could not be deleted"))
 
     # ------------------------------------------------------------ teams
 
@@ -163,7 +164,7 @@ class TenancyService:
                 "team.create", p.actor, organization_id=org_id, target_type="team", target_id=data.slug
             )
         if await self.teams.by_slug(org_id, data.slug):
-            raise ConflictError(f"Team '{data.slug}' bestaat al in deze organisatie")
+            raise ConflictError(_("Team '{slug}' already exists in this organization", slug=data.slug))
         team = self.teams.add(Team(organization_id=org_id, **data.model_dump()))
         await self.db.flush()
         await self.audit.record(
@@ -174,7 +175,7 @@ class TenancyService:
             target_id=team.id,
             details=data.model_dump(),
         )
-        await self._commit(f"Team '{data.slug}' bestaat al in deze organisatie")
+        await self._commit(_("Team '{slug}' already exists in this organization", slug=data.slug))
         return team
 
     async def update_team(self, p: Principal, org_id: UUID, team_id: UUID, data: TeamUpdate) -> Team:
@@ -195,7 +196,7 @@ class TenancyService:
                 target_id=team.id,
                 details={"changes": changes},
             )
-        await self._commit("Conflict bij bijwerken")
+        await self._commit(_("Conflict while updating"))
         return team
 
     async def delete_team(self, p: Principal, org_id: UUID, team_id: UUID) -> None:
@@ -213,7 +214,7 @@ class TenancyService:
             details={"slug": team.slug, "name": team.name},
         )
         await self.teams.delete(team)
-        await self._commit("Team kon niet verwijderd worden")
+        await self._commit(_("Team could not be deleted"))
 
     # ------------------------------------------------------------ lidmaatschappen
 
@@ -246,16 +247,16 @@ class TenancyService:
             )
         user = await self.users.get(user_id)
         if user is None:
-            raise NotFoundError("Gebruiker niet gevonden")
+            raise NotFoundError(_("User not found"))
         if team_id is not None and await self.memberships.org_membership(org_id, user_id) is None:
-            raise InvalidOperationError("Gebruiker moet eerst lid zijn van de organisatie")
+            raise InvalidOperationError(_("User must be a member of the organization first"))
         existing = (
             await self.memberships.org_membership(org_id, user_id)
             if team_id is None
             else await self.memberships.team_membership(team_id, user_id)
         )
         if existing:
-            raise ConflictError("Gebruiker is al lid")
+            raise ConflictError(_("User is already a member"))
         m = self.memberships.add(
             Membership(
                 user_id=user_id,
@@ -274,7 +275,7 @@ class TenancyService:
             target_id=user_id,
             details={"team_id": team_id, "role": role, "membership_id": m.id},
         )
-        await self._commit("Gebruiker is al lid")
+        await self._commit(_("User is already a member"))
         await self.db.refresh(m, ["user"])
         return m
 
@@ -287,7 +288,7 @@ class TenancyService:
             await self._team_visible(p, org_id, team_id)
         m = await self.memberships.in_scope(membership_id, org_id, team_id)
         if m is None:
-            raise NotFoundError("Lidmaatschap niet gevonden")
+            raise NotFoundError(_("Membership not found"))
         allowed = p.can_manage_org(org_id) if team_id is None else p.can_manage_team(org_id, team_id)
         if team_id is None and m.role == OrgRole.owner.value and not p.is_org_owner(org_id):
             allowed = False
@@ -297,7 +298,7 @@ class TenancyService:
             )
         if m.source == MembershipSource.idp.value:
             raise InvalidOperationError(
-                "Dit lidmaatschap komt uit een Authentik-groep; wijzig het in Authentik"
+                _("This membership comes from an Authentik group; change it in Authentik")
             )
         return m
 
@@ -307,7 +308,7 @@ class TenancyService:
             and m.role == OrgRole.owner.value
             and await self.memberships.count_owners(org_id) <= 1
         ):
-            raise InvalidOperationError("De laatste eigenaar van een organisatie kan niet weg")
+            raise InvalidOperationError(_("The last owner of an organization can't leave"))
 
     async def update_member(
         self, p: Principal, org_id: UUID, team_id: UUID | None, membership_id: UUID, role: str
@@ -331,7 +332,7 @@ class TenancyService:
             target_id=m.user_id,
             details={"team_id": team_id, "from": old, "to": role, "source": m.source},
         )
-        await self._commit("Conflict bij bijwerken")
+        await self._commit(_("Conflict while updating"))
         return m
 
     async def remove_member(
@@ -355,4 +356,4 @@ class TenancyService:
             details=details,
         )
         await self.memberships.delete(m)
-        await self._commit("Lidmaatschap kon niet verwijderd worden")
+        await self._commit(_("Membership could not be deleted"))

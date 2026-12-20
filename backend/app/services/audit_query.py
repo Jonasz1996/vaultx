@@ -9,6 +9,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import NotFoundError
+from app.core.i18n import _, _n
 from app.models import (
     AccessRequest,
     AuditLog,
@@ -56,7 +57,7 @@ class AuditQueryService:
                 )
             scope_ids = p.managed_org_ids
             if organization_id is not None and organization_id not in scope_ids:
-                raise NotFoundError("Organisatie niet gevonden")
+                raise NotFoundError(_("Organization not found"))
             if not scope_ids:
                 return []
         return await self.repo.search(
@@ -80,7 +81,7 @@ class AuditQueryService:
                     "audit.verify", p.actor, target_type="audit_chain", target_id="instance"
                 )
         elif not p.can_manage_org(organization_id):
-            raise NotFoundError("Organisatie niet gevonden")
+            raise NotFoundError(_("Organization not found"))
         return await self.audit.verify(organization_id)
 
     async def dashboard(self, p: Principal) -> DashboardOut:
@@ -148,8 +149,11 @@ class AuditQueryService:
             DashboardWarning(
                 kind="ldap_outpost",
                 organization_id=s.organization_id,
-                message=f"De LDAP-outpost van {name} antwoordt niet: "
-                f"{s.last_check_message or 'onbekende fout'}",
+                message=_(
+                    "The LDAP outpost of {name} doesn't answer: {value}",
+                    name=name,
+                    value=s.last_check_message or _("unknown error"),
+                ),
                 since=s.failing_since,
                 link=f"/sso?organization_id={s.organization_id}",
                 ref=str(s.organization_id),
@@ -165,7 +169,11 @@ class AuditQueryService:
                 DashboardWarning(
                     kind="access_request",
                     organization_id=org_id,
-                    message=f"{n} toegangsaanvra{'gen wachten' if n != 1 else 'ag wacht'} op je beslissing.",
+                    message=_n(
+                        "{count} access request is waiting for your decision.",
+                        "{count} access requests are waiting for your decision.",
+                        n,
+                    ),
                     link=f"/toegang?organization_id={org_id}#aanvragen",
                     ref=str(org_id),
                 )
@@ -180,11 +188,14 @@ class AuditQueryService:
                 .limit(1)
             )
             if last is not None and last.status != "ok":
-                first = (last.errors or ["onbekende fout"])[0]
+                first = (last.errors or [_("unknown error")])[0]
                 out.append(
                     DashboardWarning(
                         kind="config_export",
-                        message=f"De nachtelijke export van NPM en Authentik lukte niet helemaal: {first}",
+                        message=_(
+                            "The nightly export of NPM and Authentik didn't fully succeed: {first}",
+                            first=first,
+                        ),
                         since=last.created_at,
                         link="/config-exports",
                         ref="config-export",
@@ -209,13 +220,16 @@ class AuditQueryService:
         ).all()
         out: list[DashboardWarning] = []
         if broken:
-            names = ", ".join(sorted(n for n, _ in broken))
-            since = min((at for _, at in broken if at is not None), default=None)
+            names = ", ".join(sorted(n for n, _unused in broken))
+            since = min((at for _unused, at in broken if at is not None), default=None)
             out.append(
                 DashboardWarning(
                     kind="sso_plugins",
                     message=(
-                        f"SSO-plugin werkt niet op {names}; de gewone login van het toestel blijft werken."
+                        _(
+                            "SSO plugin doesn't work on {names}; the device's normal login keeps working.",
+                            names=names,
+                        )
                     ),
                     since=since,
                     link="/sso-plugins",
@@ -232,10 +246,10 @@ class AuditQueryService:
             out.append(
                 DashboardWarning(
                     kind="sso_plugins",
-                    message="SSO-plugin gewijzigd op het toestel: "
-                    + ", ".join(sorted(n for n, _ in changed))
-                    + ". Opnieuw uitrollen zet de bundel terug.",
-                    since=min((at for _, at in changed if at is not None), default=None),
+                    message=_("SSO plugin changed on the device: ")
+                    + ", ".join(sorted(n for n, _unused in changed))
+                    + _(". Rolling out again restores the bundle."),
+                    since=min((at for _unused, at in changed if at is not None), default=None),
                     link="/sso-plugins",
                     ref="sso-plugins-toestel",
                 )
@@ -250,18 +264,28 @@ class AuditQueryService:
         if not h["enabled"] or not h["configured"]:
             return []
         if h["last_ok"] is False:
-            msg = f"De laatste snapshot naar media lukte niet: {h['last_error']}"
+            msg = _("The last snapshot to media failed: {last_error}", last_error=h["last_error"])
         elif h["stale"]:
-            when = "nog nooit" if h["age_hours"] is None else f"{h['age_hours']:.0f} uur geleden"
-            msg = f"De sync met media loopt achter: laatste gelukte snapshot {when}."
+            when = (
+                _("never yet")
+                if h["age_hours"] is None
+                else _("{age_hours} hours ago", age_hours=f"{h['age_hours']:.0f}")
+            )
+            msg = _("The sync with media is behind: last successful snapshot {when}.", when=when)
         elif h["too_big"]:
             mb = h["size_bytes"] / 1024 / 1024
-            msg = (
-                f"De snapshot naar media is {mb:.0f} MB, groter dan de ingestelde grens. "
-                "Kijk naar grote bijlagen."
+            msg = _(
+                (
+                    "The snapshot to media is {mb} MB, bigger than the configured limit. Look for "
+                    "large attachments."
+                ),
+                mb=f"{mb:.0f}",
             )
         elif h["last_verify_level"] == "fail":
-            msg = f"De snapshot op media kon niet geopend of gecontroleerd worden: {h['last_verify_error']}"
+            msg = _(
+                "The snapshot on media could not be opened or checked: {last_verify_error}",
+                last_verify_error=h["last_verify_error"],
+            )
         else:
             return []
         return [
@@ -293,8 +317,13 @@ class AuditQueryService:
                 DashboardWarning(
                     kind="host_drift",
                     organization_id=h.organization_id,
-                    message=f"{h.primary_domain}: de Authentik-bescherming van VaultX staat niet meer in NPM "
-                    "(aangepast buiten VaultX?). De app is zonder Authentik bereikbaar.",
+                    message=_(
+                        (
+                            "{primary_domain}: the Authentik protection of VaultX is no longer in "
+                            "NPM (changed outside VaultX?). The app is reachable without Authentik."
+                        ),
+                        primary_domain=h.primary_domain,
+                    ),
                     link=f"/catalog/{h.organization_id}/{h.application_id}" if h.application_id else None,
                     ref=str(h.id),
                 )
@@ -332,9 +361,14 @@ class AuditQueryService:
             out.append(
                 DashboardWarning(
                     kind="nodes",
-                    message=f"Niet alle nodes draaien dezelfde versie van VaultX ({st.describe()}). Pas de "
-                    "update in ClusterForge toe op elke node, of herstart de service op de node die "
-                    "achterloopt.",
+                    message=_(
+                        (
+                            "Not all nodes run the same version of VaultX ({value}). Apply the "
+                            "update in ClusterForge to every node, or restart the service on the "
+                            "node that's behind."
+                        ),
+                        value=st.describe(),
+                    ),
                     ref="nodes",
                 )
             )
@@ -344,8 +378,13 @@ class AuditQueryService:
             out.append(
                 DashboardWarning(
                     kind="clock",
-                    message=f"De klok van {listed} wijkt af van die van de database. Aanmelden met een code "
-                    "van tweestapsverificatie kan daar mislukken.",
+                    message=_(
+                        (
+                            "The clock of {listed} differs from the database's. Signing in with a "
+                            "two-step login code may fail there."
+                        ),
+                        listed=listed,
+                    ),
                     link="/systeem",
                     ref="klok",
                 )
@@ -376,23 +415,34 @@ class AuditQueryService:
             assert h.cert_expires_at is not None
             when = h.cert_expires_at.astimezone(UTC).strftime("%d/%m/%Y")
             domains = ", ".join(x.primary_domain for x in hosts[:3]) + (
-                f" en {len(hosts) - 3} andere" if len(hosts) > 3 else ""
+                _(" and {value} others", value=len(hosts) - 3) if len(hosts) > 3 else ""
             )
             if h.cert_expires_at <= now:
-                state = f"is verlopen op {when}"
+                state = _("expired on {when}", when=when)
             else:
                 days = (h.cert_expires_at - now).days
-                state = f"verloopt op {when} (nog {days} dag{'en' if days != 1 else ''})"
+                state = _n(
+                    "expires on {when} ({count} day left)",
+                    "expires on {when} ({count} days left)",
+                    days,
+                    when=when,
+                )
             fix = (
-                "NPM vernieuwde het niet: vernieuw het via NPM beheren en kijk na of poort 80 bereikbaar is."
+                _("NPM didn't renew it: renew it through Manage NPM and check that port 80 is reachable.")
                 if h.cert_provider == "letsencrypt"
-                else "Laad een nieuw certificaat op via NPM beheren."
+                else _("Upload a new certificate through Manage NPM.")
             )
             out.append(
                 DashboardWarning(
                     kind="certificate_expiring",
                     organization_id=h.organization_id,
-                    message=f"Certificaat '{h.cert_name}' {state}, gebruikt door {domains}. {fix}",
+                    message=_(
+                        "Certificate '{cert_name}' {state}, used by {domains}. {fix}",
+                        cert_name=h.cert_name,
+                        state=state,
+                        domains=domains,
+                        fix=fix,
+                    ),
                     link=f"/npm/{h.organization_id}/{h.connection_id}/beheer?tab=certificate",
                     ref=f"{h.connection_id}:{h.cert_id or h.cert_name}",
                 )

@@ -35,6 +35,7 @@ from webauthn.helpers.structs import ResidentKeyRequirement, UserVerificationReq
 
 from app.core.config import Settings
 from app.core.errors import InvalidOperationError, NotFoundError, PermissionDeniedError
+from app.core.i18n import N_, _
 from app.models import WebAuthnCredential
 from app.repositories import VaultAccountRepository
 from app.services import ntfy
@@ -50,10 +51,10 @@ MAX_PASSKEYS = 10
 # Vaste invoer voor PRF. De browser zet er zelf "WebAuthn PRF" en een nulbyte voor en hasht het geheel,
 # dus deze bytes komen nooit rechtstreeks bij de sleutel.
 PRF_SALT = hashlib.sha256(b"VaultX: de kluis ontgrendelen met een passkey (v1)").digest()
-NO_PRF = (
-    "Deze passkey kan je kluis niet ontgrendelen: hij ondersteunt de uitbreiding PRF niet. Een YubiKey 5, "
-    "Google Wachtwoordmanager (Android), de iCloud-sleutelhanger en Windows Hello (Windows 11) kunnen het "
-    "meestal wel."
+NO_PRF = N_(
+    "This passkey can't unlock your vault: it doesn't support the PRF extension. A YubiKey 5, "
+    "Google Password Manager (Android), iCloud Keychain and Windows Hello (Windows 11) usually "
+    "can."
 )
 
 
@@ -100,7 +101,7 @@ class PasskeyUnlockService:
         await self.db.commit()
         if len(await self.passkeys(p.user.id)) >= MAX_PASSKEYS:
             raise InvalidOperationError(
-                f"Je kan hoogstens {MAX_PASSKEYS} passkeys koppelen om te ontgrendelen."
+                _("You can link at most {MAX_PASSKEYS} passkeys to unlock.", MAX_PASSKEYS=MAX_PASSKEYS)
             )
         try:
             options = await self.webauthn.registration_options(
@@ -122,16 +123,16 @@ class PasskeyUnlockService:
         """Stap 2: de nieuwe passkey met de user key die de browser ermee inpakte. De challenge kreeg je
         pas na je master password (en tweede stap), dus die hoeven hier niet opnieuw."""
         if not ENC_STRING_RE.match(wrapped_user_key):
-            raise InvalidOperationError("De ingepakte sleutel moet een versleutelde EncString (type 2) zijn")
+            raise InvalidOperationError(_("The wrapped key must be an encrypted EncString (type 2)"))
         prf = (credential.get("clientExtensionResults") or {}).get("prf") or {}
         if isinstance(prf, dict) and prf.get("enabled") is False:
-            raise InvalidOperationError(NO_PRF)
+            raise InvalidOperationError(_(NO_PRF))
         account = await self.accounts.lock(p.user.id)
         if account is None:
-            raise NotFoundError("Je hebt nog geen kluis")
+            raise NotFoundError(_("You don't have a vault yet"))
         if len(await self.passkeys(p.user.id)) >= MAX_PASSKEYS:
             raise InvalidOperationError(
-                f"Je kan hoogstens {MAX_PASSKEYS} passkeys koppelen om te ontgrendelen."
+                _("You can link at most {MAX_PASSKEYS} passkeys to unlock.", MAX_PASSKEYS=MAX_PASSKEYS)
             )
         try:
             cred = await self.webauthn.register(
@@ -153,10 +154,12 @@ class PasskeyUnlockService:
         ntfy.later(
             self.settings,
             f"passkey-ontgrendelen:{cred.id}",
-            "Passkey om een kluis te ontgrendelen gekoppeld",
-            "Iemand koppelde een passkey waarmee een kluis opengaat zonder master password. Was jij dit "
-            "niet? Verwijder hem bij Mijn kluis > Apps, apparaten en beveiliging en wijzig je master "
-            "password.",
+            _("Passkey to unlock a vault linked"),
+            _(
+                "Someone linked a passkey that opens a vault without the master password. Wasn't that "
+                "you? Remove it at My vault > Apps, devices and security and change your master "
+                "password."
+            ),
             priority=ntfy.WAARSCHUWING,
             tags=("key",),
             click="/vault/settings",
@@ -166,7 +169,7 @@ class PasskeyUnlockService:
     async def remove(self, p: Principal, passkey_id: UUID) -> None:
         cred = await self.db.get(WebAuthnCredential, passkey_id)
         if cred is None or cred.user_id != p.user.id or cred.scope != SCOPE_UNLOCK:
-            raise NotFoundError("Passkey niet gevonden")
+            raise NotFoundError(_("Passkey not found"))
         name = cred.name
         await self.db.delete(cred)
         await self.audit.record(
@@ -184,16 +187,16 @@ class PasskeyUnlockService:
         """Opties voor navigator.credentials.get, met de PRF-invoer. Enkel met een VaultX-sessie: wie de
         passkey heeft maar niet aangemeld is bij VaultX, krijgt geen challenge."""
         if await self.accounts.get(p.user.id) is None:
-            raise NotFoundError("Je hebt nog geen kluis")
+            raise NotFoundError(_("You don't have a vault yet"))
         creds = usable(await self.passkeys(p.user.id))
         if not creds:
-            raise NotFoundError("Je hebt nog geen passkey om je kluis te ontgrendelen")
+            raise NotFoundError(_("You don't have a passkey to unlock your vault yet"))
         options = self.webauthn.assertion_options(
             p.user.id, SCOPE_UNLOCK, creds, user_verification=UserVerificationRequirement.REQUIRED
         )
         if options is None:
             raise InvalidOperationError(
-                "Passkeys werken enkel op de domeinnaam van VaultX. Ontgrendel hier met je master password."
+                _("Passkeys only work on the VaultX domain name. Unlock here with your master password.")
             )
         options["extensions"] = {"prf": {"eval": {"first": b64url(PRF_SALT)}}}
         return options
@@ -203,7 +206,7 @@ class PasskeyUnlockService:
         sleutelgeneratie, zoals ``/me/vault/unlock``). Een fout telt mee voor de vergrendeling."""
         account = await self.accounts.lock(p.user.id)
         if account is None:
-            raise NotFoundError("Je hebt nog geen kluis")
+            raise NotFoundError(_("You don't have a vault yet"))
         now = datetime.now(UTC)
         if account.locked_until is not None and account.locked_until > now:
             await self.audit.record(
@@ -212,15 +215,15 @@ class PasskeyUnlockService:
                 outcome="denied",
                 target_type="vault",
                 target_id=p.user.id,
-                details={"reason": "tijdelijk vergrendeld", "via": "passkey"},
+                details={"reason": _("temporarily locked"), "via": "passkey"},
             )
             await self.db.commit()
-            raise PermissionDeniedError("Te veel mislukte pogingen. Probeer het over enkele minuten opnieuw.")
+            raise PermissionDeniedError(_("Too many failed attempts. Try again in a few minutes."))
         creds = usable(await self.passkeys(p.user.id))
         try:
             cred = await self.webauthn.verify(p.user.id, SCOPE_UNLOCK, credential, creds, require_uv=True)
         except WebAuthnError as exc:
-            details: dict[str, Any] = {"reason": "passkey niet aanvaard", "via": "passkey"}
+            details: dict[str, Any] = {"reason": _("passkey not accepted"), "via": "passkey"}
             if await count_failure(
                 self.db,
                 account,

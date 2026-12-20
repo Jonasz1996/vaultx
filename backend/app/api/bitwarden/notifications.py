@@ -34,6 +34,7 @@ from app.api.deps import SettingsDep
 from app.core.config import get_settings
 from app.core.context import RequestMeta
 from app.core.db import get_sessionmaker
+from app.core.i18n import _
 from app.core.network import client_ip
 from app.models import VaultAuthRequest
 from app.schemas.bitwarden import api_error_json
@@ -52,7 +53,7 @@ def _token(ws: WebSocket) -> str:
     return ws.query_params.get("access_token", "")
 
 
-@router.post("/hub/negotiate", summary="SignalR-negotiatie (enkel WebSockets)")
+@router.post("/hub/negotiate", summary="SignalR negotiation (WebSockets only)")
 async def negotiate(settings: SettingsDep) -> dict[str, Any]:
     vault_enabled(settings)
     return {
@@ -77,22 +78,22 @@ async def _deny(ws: WebSocket, code: int, message: str) -> None:
 async def hub(ws: WebSocket) -> None:
     settings = get_settings()
     if not settings.vault_enabled:
-        await _deny(ws, 404, "De kluis is uitgeschakeld op deze server")
+        await _deny(ws, 404, _("The vault is switched off on this server"))
         return
     token = _token(ws)
     if not token:
-        await _deny(ws, 401, "Geen access token")
+        await _deny(ws, 401, _("No access token"))
         return
     hub: NotificationHub | None = getattr(ws.app.state, "vault_hub", None)
     if hub is None:
-        await _deny(ws, 503, "De notificatie-hub draait niet")
+        await _deny(ws, 503, _("The notification hub isn't running"))
         return
     meta = RequestMeta(ip_address=client_ip(ws), user_agent=ws.headers.get("user-agent"))
     try:
         async with get_sessionmaker()() as db:
             caller = await VaultAuthService(db, settings).authenticate(token, meta)
     except VaultAuthError:
-        await _deny(ws, 401, "Ongeldig of verlopen access token")
+        await _deny(ws, 401, _("Invalid or expired access token"))
         return
 
     await ws.accept()
@@ -114,7 +115,7 @@ async def _handshake(ws: WebSocket) -> Protocol | None:
         protocol = parse_handshake(first.get("bytes") or first.get("text") or "")
     except (TimeoutError, ValueError, WebSocketDisconnect):
         with contextlib.suppress(Exception):
-            await ws.send_text('{"error":"Alleen SignalR met messagepack of json, versie 1"}\x1e')
+            await ws.send_text('{"error":"Only SignalR with messagepack or json, version 1"}')
             await ws.close(code=status.WS_1002_PROTOCOL_ERROR)
         return None
     if protocol.binary:
@@ -144,7 +145,9 @@ async def _serve(ws: WebSocket, conn: Connection, lifetime: float | None = None)
         while not pump.done():
             receive = asyncio.create_task(ws.receive())
             left = None if deadline is None else max(deadline - loop.time(), 0.0)
-            done, _ = await asyncio.wait({receive, pump}, timeout=left, return_when=asyncio.FIRST_COMPLETED)
+            done, _unused = await asyncio.wait(
+                {receive, pump}, timeout=left, return_when=asyncio.FIRST_COMPLETED
+            )
             if receive not in done:
                 receive.cancel()
                 break
@@ -169,29 +172,29 @@ async def anonymous_hub(ws: WebSocket) -> None:
     """Inloggen met apparaat: het nieuwe toestel wacht hier op het antwoord op zijn aanvraag."""
     settings = get_settings()
     if not settings.vault_enabled:
-        await _deny(ws, 404, "De kluis is uitgeschakeld op deze server")
+        await _deny(ws, 404, _("The vault is switched off on this server"))
         return
     if not vault_auth_requests.is_on(settings):
-        await _deny(ws, 404, vault_auth_requests.OFF)
+        await _deny(ws, 404, _(vault_auth_requests.OFF))
         return
     hub: NotificationHub | None = getattr(ws.app.state, "vault_hub", None)
     if hub is None:
-        await _deny(ws, 503, "De notificatie-hub draait niet")
+        await _deny(ws, 503, _("The notification hub isn't running"))
         return
     try:
         request_id = UUID(ws.query_params.get("Token") or ws.query_params.get("token") or "")
     except ValueError:
-        await _deny(ws, 401, "Geen geldige aanmeldaanvraag")
+        await _deny(ws, 401, _("No valid sign-in request"))
         return
     async with get_sessionmaker()() as db:
         row = await db.get(VaultAuthRequest, request_id)
     now = datetime.now(UTC)
     if row is None or row.authentication_date is not None or vault_auth_requests.is_expired(row, now):
-        await _deny(ws, 401, "Geen geldige aanmeldaanvraag")
+        await _deny(ws, 401, _("No valid sign-in request"))
         return
     ip = client_ip(ws)
     if not hub.reserve_anonymous(ip):
-        await _deny(ws, 429, "Te veel open verbindingen vanaf dit adres")
+        await _deny(ws, 429, _("Too many open connections from this address"))
         return
     try:
         await ws.accept()

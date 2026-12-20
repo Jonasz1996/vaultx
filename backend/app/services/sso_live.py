@@ -21,6 +21,7 @@ from urllib.parse import urlsplit
 import httpx
 
 from app.core.errors import InvalidOperationError, NotFoundError, UpstreamError
+from app.core.i18n import _
 from app.services.authentik_client import AuthentikClient, AuthentikError
 from app.services.authentik_icons import IconFor, display_url
 from app.services.sso_plugins import registry
@@ -115,7 +116,7 @@ class LiveApp:
             "slug": self.slug,
             "name": self.name,
             "method": self.method,
-            "method_label": METHOD_LABELS.get(self.method or "", "geen provider"),
+            "method_label": _(METHOD_LABELS.get(self.method or "", _("no provider"))),
             "provider_pk": self.provider_pk,
             "provider_name": self.provider_name,
             "client_id": self.client_id,
@@ -176,19 +177,21 @@ async def read_state_full(client: AuthentikClient) -> LiveState:
     stuk weg (met een waarschuwing). Een provider die aan een app hangt die de applicatielijst niet
     toont (bv. door policy bindings), wordt toch een app via ``assigned_application_slug``."""
     warnings: list[str] = []
-    apps = await _try(warnings, "Applicaties lezen", client.applications(), [])
+    apps = await _try(warnings, _("Reading applications"), client.applications(), [])
     providers: dict[int, tuple[str, dict[str, Any]]] = {}
     per_kind: dict[str, int] = {}
     for kind in KINDS:
-        found = await _try(warnings, f"Providers ({kind}) lezen", client.providers_of(kind), [])
+        found = await _try(
+            warnings, _("Reading providers ({kind})", kind=kind), client.providers_of(kind), []
+        )
         per_kind[kind] = len(found)
         for p in found:
             if isinstance(p.get("pk"), int):
                 providers[p["pk"]] = (kind, p)
-    groups = await _try(warnings, "Groepen lezen", client.all_groups(), [])
+    groups = await _try(warnings, _("Reading groups"), client.all_groups(), [])
     group_names = {g.get("pk"): g.get("name") for g in groups}
-    bindings = await _try(warnings, "Policy bindings lezen", client.bindings(), None)
-    outposts = await _try(warnings, "Outposts lezen", client.outposts(), None)
+    bindings = await _try(warnings, _("Reading policy bindings"), client.bindings(), None)
+    outposts = await _try(warnings, _("Reading outposts"), client.outposts(), None)
     in_outpost: set[int] | None = None
     if outposts is not None:
         in_outpost = set()
@@ -259,7 +262,7 @@ async def _get(client: httpx.AsyncClient, url: str) -> tuple[int | None, str | N
     except httpx.HTTPError as exc:
         return None, exc.__class__.__name__
     except (httpx.InvalidURL, ValueError):  # ook UnicodeError/IDNAError van een vreemde hostnaam
-        return None, "ongeldig adres"
+        return None, "ongeldig adres"  # a code: the web page translates it (sso.checks.invalidUrl)
 
 
 def _client() -> httpx.AsyncClient:
@@ -309,35 +312,35 @@ async def _run_checks(
         checks.append(_check(level, code, message, **values))
 
     if app.provider_pk is None:
-        add("fout", "no_provider", "Geen provider gekoppeld aan deze Authentik-app")
+        add("fout", "no_provider", _("No provider linked to this Authentik app"))
     elif app.kind == "oauth2":
         url = f"{public_base}/application/o/{app.slug}/.well-known/openid-configuration"
         status, err = await _get(http, url)
         if status == 200:
-            add("ok", "oidc_ok", "OIDC-discovery van Authentik antwoordt")
+            add("ok", "oidc_ok", _("Authentik's OIDC discovery answers"))
         else:
             why = err or f"HTTP {status}"
-            add("fout", "oidc_down", f"OIDC-discovery antwoordt niet ({why})", why=why)
+            add("fout", "oidc_down", _("OIDC discovery doesn't answer ({why})", why=why), why=why)
         if not app.redirect_uris:
-            add("fout", "no_redirect", "Geen redirect URI ingesteld")
+            add("fout", "no_redirect", _("No redirect URI set"))
     elif app.kind == "saml":
         status, err = await _get(http, f"{public_base}/application/saml/{app.slug}/metadata/")
         if status == 200:
-            add("ok", "saml_ok", "SAML-metadata van Authentik antwoordt")
+            add("ok", "saml_ok", _("Authentik's SAML metadata answers"))
         else:
             why = err or f"HTTP {status}"
-            add("fout", "saml_down", f"SAML-metadata antwoordt niet ({why})", why=why)
+            add("fout", "saml_down", _("SAML metadata doesn't answer ({why})", why=why), why=why)
     elif app.kind in ("proxy", "ldap") and app.in_outpost is not None:
         if app.in_outpost:
-            add("ok", "outpost_ok", "Provider zit in een outpost")
+            add("ok", "outpost_ok", _("Provider is in an outpost"))
         else:
             add(
                 "fout",
                 "no_outpost",
-                "Provider zit in geen enkele outpost: de app is niet bereikbaar via Authentik",
+                _("Provider is in no outpost: the app cannot be reached via Authentik"),
             )
     if app.provider_pk is not None and app.groups_known and not app.groups:
-        add("let_op", "no_group", "Geen groep gekoppeld: iedereen met een Authentik-account mag erin")
+        add("let_op", "no_group", _("No group linked: everyone with an Authentik account may enter"))
     target = app.launch_url or (f"https://{app.external_host}" if app.external_host else None)
     if not target and app.redirect_uris:
         target = _origin(app.redirect_uris[0])
@@ -345,10 +348,16 @@ async def _run_checks(
         status, err = await _get(http, target)
         if status is not None and status < 500:
             host = urlsplit(target).netloc
-            add("ok", "app_ok", f"App bereikbaar ({host}, HTTP {status})", host=host, status=status)
+            add(
+                "ok",
+                "app_ok",
+                _("App reachable ({host}, HTTP {status})", host=host, status=status),
+                host=host,
+                status=status,
+            )
         else:
             why = err or f"HTTP {status}"
-            add("let_op", "app_down", f"App niet bereikbaar vanaf VaultX ({why})", why=why)
+            add("let_op", "app_down", _("App not reachable from VaultX ({why})", why=why), why=why)
 
 
 async def check_app(app: LiveApp, public_base: str, http: httpx.AsyncClient | None = None) -> dict[str, Any]:
@@ -366,18 +375,21 @@ async def check_app(app: LiveApp, public_base: str, http: httpx.AsyncClient | No
             else:
                 await _run_checks(app, public_base, http, checks)
     except TimeoutError:
-        slow = f"Controle afgebroken na {APP_TIMEOUT:g} s: Authentik of de app antwoordt te traag"
+        slow = _(
+            "Check aborted after {APP_TIMEOUT} s: Authentik or the app answers too slowly",
+            APP_TIMEOUT=f"{APP_TIMEOUT:g}",
+        )
         checks.append(_check("let_op", "timeout", slow, seconds=f"{APP_TIMEOUT:g}"))
     except Exception as exc:  # noqa: BLE001 - één app mag de controle van de rest nooit laten mislukken
-        log.warning("SSO-controle van %s mislukt", app.slug, exc_info=True)
+        log.warning("SSO check of %s failed", app.slug, exc_info=True)
         why = exc.__class__.__name__
-        checks.append(_check("let_op", "failed", f"Controle mislukt ({why})", why=why))
+        checks.append(_check("let_op", "failed", _("Check failed ({why})", why=why), why=why))
     return {"slug": app.slug, "status": _status(checks), "checks": checks}
 
 
 def not_found(slug: str) -> dict[str, Any]:
     """Een gevraagde app die (intussen) niet meer in Authentik staat."""
-    gone = _check("let_op", "not_found", "Niet (meer) gevonden in Authentik; vernieuw de pagina")
+    gone = _check("let_op", "not_found", _("No longer found in Authentik; refresh the page"))
     return {"slug": slug, "status": "let_op", "checks": [gone]}
 
 
@@ -409,7 +421,9 @@ def _url(value: str, what: str) -> str:
     v = value.strip()
     parts = urlsplit(v)
     if parts.scheme not in ("http", "https") or not parts.hostname:
-        raise InvalidOperationError(f"{what}: geef een volledig http(s)-adres, bv. https://app.example.org")
+        raise InvalidOperationError(
+            _("{what}: give a full http(s) address, e.g. https://app.example.org", what=what)
+        )
     return v
 
 
@@ -433,37 +447,44 @@ async def plan_change(
     """Wat er in Authentik zou veranderen: (app, leesbare stappen, acties)."""
     app = next((a for a in apps if a.slug == slug), None)
     if app is None:
-        raise NotFoundError("Die applicatie bestaat niet (meer) in Authentik")
+        raise NotFoundError(_("That application doesn't exist (any more) in Authentik"))
     steps: list[str] = []
     actions: list[tuple[str, Any]] = []
     if change.icon:
         if not app.icon_known:
             raise InvalidOperationError(
-                "Het token van VaultX ziet deze app niet in de applicatielijst van Authentik, en dus ook "
-                "haar pictogram niet"
+                _(
+                    "The VaultX token doesn't see this app in the Authentik application list, and so "
+                    "not its icon either"
+                )
             )
         if app.has_icon:
-            raise InvalidOperationError("Deze app heeft al een pictogram in Authentik; dat laat VaultX staan")
+            raise InvalidOperationError(_("This app already has an icon in Authentik; VaultX leaves that"))
         url = await vaultx_icon(app, icon_for)
         if url is None:
             raise InvalidOperationError(
-                "VaultX kent geen pictogram voor deze app (of VaultX heeft geen https-adres, "
-                "VAULTX_PUBLIC_URL)"
+                _("VaultX knows no icon for this app (or VaultX has no https address, VAULTX_PUBLIC_URL)")
             )
-        steps.append(f"Pictogram: {url}")
+        steps.append(_("Icon: {url}", url=url))
         actions.append(("icon", url))
     if change.launch_url is not None:
-        new = _url(change.launch_url, "Adres") if change.launch_url.strip() else ""
+        new = _url(change.launch_url, _("Address")) if change.launch_url.strip() else ""
         if new != (app.launch_url or ""):
-            steps.append(f"Adres van de app: {app.launch_url or '(leeg)'} → {new or '(leeg)'}")
+            steps.append(
+                _(
+                    "Address of the app: {value} → {value2}",
+                    value=app.launch_url or "(leeg)",
+                    value2=new or "(leeg)",
+                )
+            )
             actions.append(("launch_url", new))
     if change.redirect_uris is not None:
         if app.kind != "oauth2":
-            raise InvalidOperationError("Redirect URI's bestaan enkel bij een OIDC-provider")
+            raise InvalidOperationError(_("Redirect URIs only exist with an OIDC provider"))
         new_list = list(dict.fromkeys(_url(u, "Redirect URI") for u in change.redirect_uris if u.strip()))
         if not new_list:
             raise InvalidOperationError(
-                "Laat minstens één redirect URI staan, anders werkt de login niet meer"
+                _("Keep at least one redirect URI, otherwise the login no longer works")
             )
         if new_list != app.redirect_uris:
             gone = [u for u in app.redirect_uris if u not in new_list]
@@ -475,33 +496,38 @@ async def plan_change(
             actions.append(("redirect_uris", new_list))
     if change.external_host is not None:
         if app.kind != "proxy":
-            raise InvalidOperationError("Een external host bestaat enkel bij forward-auth (proxy-provider)")
+            raise InvalidOperationError(_("An external host only exists with forward auth (proxy provider)"))
         new = _url(change.external_host, "External host")
         if new.rstrip("/") != (app.external_host or "").rstrip("/"):
             steps.append(f"External host: {app.external_host} → {new}")
             actions.append(("external_host", new))
     if change.groups is not None and (not app.pk or not app.groups_known):
         raise InvalidOperationError(
-            "Groepen aanpassen kan hier niet: het Authentik-token van VaultX ziet de applicatie of haar "
-            "policy bindings niet (geef het token leesrechten, of pas de groep aan in Authentik)"
+            _(
+                "Changing groups isn't possible here: the VaultX Authentik token doesn't see the "
+                "application or its policy bindings (give the token read rights, or change the group "
+                "in Authentik)"
+            )
         )
     if change.groups is not None:
         wanted = list(dict.fromkeys(g.strip() for g in change.groups if g.strip()))
         if app.groups and not wanted:
             raise InvalidOperationError(
-                "Laat minstens één groep staan: zonder groep mag iedereen met een Authentik-account erin"
+                _("Keep at least one group: without a group everyone with an Authentik account may get in")
             )
         known = {g.get("name"): g.get("pk") for g in await client.all_groups()}
         missing = [g for g in wanted if g not in known]
         if missing:
-            raise InvalidOperationError(f"Die groep bestaat niet in Authentik: {', '.join(missing)}")
+            raise InvalidOperationError(
+                _("That group doesn't exist in Authentik: {value}", value=", ".join(missing))
+            )
         add = [g for g in wanted if g not in app.groups]
         remove = [b for b in app.bindings if b["group"] not in wanted]
         for g in add:
-            steps.append(f"Groep {g} toegang geven")
+            steps.append(_("Give group {g} access", g=g))
             actions.append(("bind", known[g]))
         for b in remove:
-            steps.append(f"Groep {b['group']} geen toegang meer")
+            steps.append(_("Group {group} no longer has access", group=b["group"]))
             actions.append(("unbind", b["pk"]))
     return app, steps, actions
 
@@ -539,4 +565,4 @@ async def _provider(client: AuthentikClient, kind: str, pk: int | None) -> dict[
     for p in await client.providers_of(kind):
         if p.get("pk") == pk:
             return p
-    raise NotFoundError("De provider bestaat niet meer in Authentik")
+    raise NotFoundError(_("The provider no longer exists in Authentik"))

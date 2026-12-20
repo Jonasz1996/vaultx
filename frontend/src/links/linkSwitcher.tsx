@@ -2,6 +2,7 @@ import { useCallback, useMemo } from "react";
 import type { LinkCollection, QuickLink } from "../api/types";
 import { QuickPicker, type PickerOption } from "../components/QuickPicker";
 import { linkHint, linkLabel, linkPickerItems } from "./quickOpen";
+import { t } from "../i18n";
 
 /**
  * Link openen (Ctrl+O, backlog 170): de gedeelde snelkiezer van Notities, de Configs-kluis en de
@@ -43,20 +44,19 @@ export function LinkSwitcher({
   const byId = useMemo(() => new Map(links.map((l) => [l.id, l])), [links]);
   return (
     <QuickPicker
-      title="Link openen"
+      title={t("linksUi.linkSwitcher.openLink")}
       open={open}
-      inputLabel="Link zoeken op titel, adres of tag"
+      inputLabel={t("linksUi.linkSwitcher.searchLinkByTitleAddress")}
       listLabel="Links"
-      placeholder="Typ een titel, adres of #tag… (Enter opent in een nieuw tabblad)"
+      placeholder={t("linksUi.linkSwitcher.typeATitleAddressOr")}
       options={options}
       empty={(q) =>
-        loading ? "Links laden…" : q.trim() ? "Geen link gevonden." : links.length ? "Geen links." : "Nog geen links."
+        loading ? t("linksUi.linkSwitcher.loadingLinks") : q.trim() ? t("linksUi.linkSwitcher.noLinkFound") : links.length ? t("linksUi.linkSwitcher.noLinks") : t("linksUi.linkSwitcher.noLinksYet")
       }
       footer={
         <>
-          Sneltoets: Ctrl+O (⌘O op Mac). Recent geopende links (op dit toestel) staan bovenaan; #tag zoekt
-          enkel in tags.
-          {truncated && " Je hebt veel links: hier staan de nieuwste 5000, de zoekbalk zoekt in alles."}
+          {t("linksUi.linkSwitcher.shortcutCtrlOOOn")}
+          {truncated && t("linksUi.linkSwitcher.youHaveManyLinksHere")}
         </>
       }
       onPick={(o) => {

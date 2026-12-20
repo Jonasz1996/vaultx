@@ -16,6 +16,7 @@ from sqlalchemy import Select, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import PermissionDeniedError
+from app.core.i18n import _
 from app.models import (
     User,
     VaultAccount,
@@ -65,7 +66,7 @@ def _kdf(account: VaultAccount) -> tuple[str, bool]:
         mem = account.kdf_memory or 0
         label = f"Argon2id, {account.kdf_iterations}×, {mem} MiB, {account.kdf_parallelism or 1} threads"
         return label, mem < MIN_ARGON2_MEMORY_MIB
-    return f"PBKDF2, {account.kdf_iterations:,}".replace(",", ".") + " iteraties", (
+    return f"PBKDF2, {account.kdf_iterations:,}".replace(",", ".") + _(" iterations"), (
         account.kdf_iterations < MIN_PBKDF2_ITERATIONS
     )
 
@@ -147,7 +148,7 @@ class VaultAdminService:
         offset: int = 0,
     ) -> tuple[list[VaultAccountSummary], int, dict[str, int]]:
         if not p.is_admin:
-            raise PermissionDeniedError("Enkel instantiebeheerders zien het kluisoverzicht.")
+            raise PermissionDeniedError(_("Only instance administrators see the vault overview."))
         stmt = self._query(q, only_vault)
         total = await self.db.scalar(select(func.count()).select_from(stmt.order_by(None).subquery())) or 0
         rows = (await self.db.execute(stmt.limit(limit).offset(offset))).all()

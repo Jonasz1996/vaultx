@@ -18,8 +18,8 @@ class BreakglassOut(BaseModel):
     suggested_username: str
     hint: str
     cipher_id: UUID | None
-    owner_id: UUID | None = Field(description="Gebruiker in wiens kluis het item staat")
-    present: bool = Field(description="Staat het kluisitem nog in de kluis (niet verwijderd)?")
+    owner_id: UUID | None = Field(description="User in whose vault the item is")
+    present: bool = Field(description="Is the vault item still in the vault (not deleted)?")
     set_at: datetime | None
     tested_at: datetime | None
 
@@ -35,9 +35,11 @@ class SsoMigrationOut(BaseModel):
     organization_id: UUID
     name: str
     url: str | None
-    kind: str | None = Field(description="Herkende app (bv. proxmox, opnsense)")
-    kind_label: str | None = Field(None, description="Naam van de herkende app (bv. Proxmox VE)")
-    capabilities: list[str] = Field(default_factory=list, description="Wat de app kent: OIDC, SAML, LDAP, …")
+    kind: str | None = Field(description="Recognized app (e.g. proxmox, opnsense)")
+    kind_label: str | None = Field(None, description="Name of the recognized app (e.g. Proxmox VE)")
+    capabilities: list[str] = Field(
+        default_factory=list, description=("What the app supports: OIDC, SAML, LDAP, …")
+    )
     current_method: CurrentLiteral
     current_label: str
     current_detail: str
@@ -46,18 +48,20 @@ class SsoMigrationOut(BaseModel):
     target_method: MethodLiteral
     target_overridden: bool
     status: StatusLiteral
-    last: bool = Field(description="Gaat als laatste (OPNsense)")
-    stale: bool = Field(False, description="Verouderd: geen van de proxy hosts staat nog in NPM")
-    upgrade_pending: bool = Field(False, description="Forward-auth staat er al; doel is native OIDC/LDAP")
+    last: bool = Field(description="Goes last (OPNsense)")
+    stale: bool = Field(False, description="Outdated: none of the proxy hosts is in NPM any more")
+    upgrade_pending: bool = Field(
+        False, description=("Forward auth is already there; target is native OIDC/LDAP")
+    )
     double_login: list[str] = Field(
         default_factory=list,
-        description="Hosts met forward-auth terwijl de app zelf via Authentik aanmeldt (dubbele login)",
+        description="Hosts with forward auth while the app itself signs in through Authentik (double login)",
     )
     cluster: list[SsoClusterNodeOut] = Field(
-        default_factory=list, description="Andere nodes van hetzelfde Proxmox-cluster"
+        default_factory=list, description="Other nodes of the same Proxmox cluster"
     )
-    cluster_of: UUID | None = Field(None, description="Deze app is een node van het cluster van die app")
-    stale_since: datetime | None = Field(None, description="Sinds wanneer de laatste host uit NPM weg is")
+    cluster_of: UUID | None = Field(None, description="This app is a node of that app's cluster")
+    stale_since: datetime | None = Field(None, description="Since when the last host is gone from NPM")
     hosts: list[str]
     auto_login: bool
     suggested_redirect_uris: list[str]
@@ -83,18 +87,18 @@ class SsoOverviewOut(BaseModel):
     authentik_configured: bool
     authentik_url: str
     counts: SsoCountsOut
-    stale: int = Field(0, description="Aantal verouderde apps (niet meegeteld in counts)")
+    stale: int = Field(0, description="Number of outdated apps (not counted in counts)")
     items: list[SsoMigrationOut]
 
 
 class SsoTargetIn(BaseModel):
-    target_method: MethodLiteral | None = Field(None, description="Leeg = de aanbevolen methode")
+    target_method: MethodLiteral | None = Field(None, description="Empty = the recommended method")
     notes: str | None = Field(None, max_length=2000)
 
 
 class BreakglassIn(BaseModel):
     username: str = Field(min_length=1, max_length=255)
-    cipher_id: UUID = Field(description="Id van het kluisitem dat de browser net aanmaakte")
+    cipher_id: UUID = Field(description="Id of the vault item the browser just created")
 
 
 class SsoStatusIn(BaseModel):

@@ -23,6 +23,8 @@
 // WebCrypto in de achtergrond van de extensie.
 (function (root) {
   "use strict";
+  // Messages in the extension language (lib/i18n.js); without that library (tests) in Dutch.
+  const t = (s, v) => (root.VXI18n ? root.VXI18n.t(s, v) : s);
 
   const subtle = () => globalThis.crypto.subtle;
   const enc = new TextEncoder();
@@ -164,7 +166,7 @@
 
   /** ECDSA-handtekening van WebCrypto (r|s, 64 bytes) naar DER, zoals WebAuthn ze verwacht. */
   function derSignature(raw) {
-    if (raw.length !== 64) throw new Error("Onverwachte handtekening");
+    if (raw.length !== 64) throw new Error(t("Onverwachte handtekening"));
     const r = derInteger(raw.slice(0, 32));
     const s = derInteger(raw.slice(32));
     return concat(Uint8Array.of(0x30, r.length + s.length), r, s);
@@ -183,7 +185,7 @@
    */
   async function assertion({ cred, rpId, origin, challenge, counter, userVerified }) {
     const id = parseCredentialId(cred.credentialId);
-    if (!id) throw new Error("Onbekende passkey");
+    if (!id) throw new Error(t("Onbekende passkey"));
     const pkcs8 = fromB64Url(cred.keyValue);
     let key;
     try {
@@ -216,6 +218,158 @@
     };
   }
 
+  // ---------------------------------------------------------------- aanmaken (grote update 18/12, punt 1)
+  //
+  // navigator.credentials.create met een passkey in de kluis, zoals de Bitwarden-extensie: een nieuw
+  // sleutelpaar (ECDSA P-256, WebCrypto), de private key in het item (keyValue, PKCS#8), en voor de
+  // site een attestation zonder attest ("none"), met AAGUID nul: de site weet enkel dat het een
+  // passkey is, niet van welk programma. Vlaggen: aanwezig, geverifieerd (ontgrendelde kluis),
+  // synchroniseerbaar en gesynchroniseerd, met de nieuwe sleutel erbij (AT).
+
+  const FLAG_AT = 0x40;
+  const ES256 = -7;
+
+  /** Minimale CBOR (RFC 8949): gehele getallen, bytes, tekst en maps, genoeg voor WebAuthn. */
+  function cbor(v) {
+    const head = (major, n) => {
+      if (n < 24) return Uint8Array.of((major << 5) | n);
+      if (n < 0x100) return Uint8Array.of((major << 5) | 24, n);
+      if (n < 0x10000) return Uint8Array.of((major << 5) | 25, n >> 8, n & 0xff);
+      return Uint8Array.of((major << 5) | 26, (n >>> 24) & 0xff, (n >>> 16) & 0xff, (n >>> 8) & 0xff, n & 0xff);
+    };
+    if (typeof v === "number") return v >= 0 ? head(0, v) : head(1, -1 - v);
+    if (v instanceof Uint8Array) return concat(head(2, v.length), v);
+    if (typeof v === "string") {
+      const b = enc.encode(v);
+      return concat(head(3, b.length), b);
+    }
+    if (v instanceof Map) {
+      const parts = [head(5, v.size)];
+      for (const [k, val] of v) parts.push(cbor(k), cbor(val));
+      return concat(...parts);
+    }
+    throw new Error("cbor: onbekend type");
+  }
+
+  const cleanText = (v, max) => (typeof v === "string" ? v.slice(0, max) : "");
+
+  /**
+   * Een vraag om een passkey te maken nakijken (alles kan door de pagina verzonnen zijn). Geeft
+   * { rpId, rpName, challenge, user: { id, name, displayName }, exclude, discoverable,
+   *   userVerification, timeout } of null (dan doet de browser het zelf).
+   */
+  function cleanCreateRequest(req, host) {
+    if (!req || typeof req !== "object") return null;
+    const challenge = typeof req.challenge === "string" ? req.challenge : "";
+    if (challenge.length < 16 || challenge.length > 2048 || !B64URL.test(challenge)) return null;
+    const rp = req.rp && typeof req.rp === "object" ? req.rp : {};
+    const rpId = rp.id == null || rp.id === "" ? lower(host) : typeof rp.id === "string" ? lower(rp.id) : "";
+    if (!rpId || rpId.length > 253 || !rpIdAllowed(rpId, host)) return null;
+    const user = req.user && typeof req.user === "object" ? req.user : {};
+    const userId = typeof user.id === "string" ? user.id : "";
+    // user.id: 1 tot 64 bytes (WebAuthn).
+    if (!userId || userId.length > 86 || !B64URL.test(userId)) return null;
+    let idLen = 0;
+    try {
+      idLen = fromB64Url(userId).length;
+    } catch {
+      return null;
+    }
+    if (idLen < 1 || idLen > 64) return null;
+    // Enkel ES256 kunnen we maken; vraagt de site iets anders, dan de browser.
+    const algs = Array.isArray(req.algs) ? req.algs.filter((a) => Number.isInteger(a)) : [];
+    if (algs.length && !algs.includes(ES256)) return null;
+    // Een beveiligingssleutel of telefoon gevraagd: de browser.
+    if (req.attachment === "cross-platform") return null;
+    const excludeIn = Array.isArray(req.exclude) ? req.exclude : [];
+    if (excludeIn.length > 64) return null;
+    const exclude = excludeIn.filter((a) => typeof a === "string" && a.length > 0 && a.length <= 1400 && B64URL.test(a));
+    if (exclude.length !== excludeIn.length) return null;
+    return {
+      rpId,
+      rpName: cleanText(rp.name, 200) || rpId,
+      challenge,
+      user: { id: userId, name: cleanText(user.name, 200), displayName: cleanText(user.displayName, 200) },
+      exclude,
+      discoverable: req.residentKey !== "discouraged" || req.requireResidentKey === true,
+      userVerification: ["required", "preferred", "discouraged"].includes(req.userVerification) ? req.userVerification : "preferred",
+      timeout: Number.isFinite(req.timeout) && req.timeout > 0 ? req.timeout : 0,
+    };
+  }
+
+  /** Staat een van de passkeys die de site al kent (exclude) in deze lijst (ontsleutelde passkeys)? */
+  function excluded(creds, rpId, exclude) {
+    if (!exclude || !exclude.length) return false;
+    return (creds || []).some((c) => {
+      if (lower(c && c.rpId) !== lower(rpId)) return false;
+      const id = parseCredentialId(c.credentialId);
+      return Boolean(id) && exclude.includes(toB64Url(id));
+    });
+  }
+
+  /**
+   * Een nieuwe passkey: { cred } om in het item te bewaren (zoals Bitwarden, alles tekst) en
+   * { credential } voor de pagina (alles base64url).
+   */
+  async function createPasskey({ req, origin, userVerified = true, now = new Date() }) {
+    const pair = await subtle().generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+    const pkcs8 = new Uint8Array(await subtle().exportKey("pkcs8", pair.privateKey));
+    const rawPub = new Uint8Array(await subtle().exportKey("raw", pair.publicKey)); // 0x04 | x | y
+    const spki = new Uint8Array(await subtle().exportKey("spki", pair.publicKey));
+    const credentialId = globalThis.crypto.randomUUID();
+    const idBytes = parseCredentialId(credentialId);
+    const cose = cbor(new Map([[1, 2], [3, ES256], [-1, 1], [-2, rawPub.slice(1, 33)], [-3, rawPub.slice(33, 65)]]));
+    const rpHash = new Uint8Array(await subtle().digest("SHA-256", enc.encode(lower(req.rpId))));
+    const flags = FLAG_UP | (userVerified ? FLAG_UV : 0) | FLAG_BE | FLAG_BS | FLAG_AT;
+    const authData = concat(
+      rpHash,
+      Uint8Array.of(flags, 0, 0, 0, 0),
+      new Uint8Array(16), // AAGUID: nul (attestation "none")
+      Uint8Array.of(idBytes.length >> 8, idBytes.length & 0xff),
+      idBytes,
+      cose,
+    );
+    const attestationObject = cbor(new Map([["fmt", "none"], ["attStmt", new Map()], ["authData", authData]]));
+    const clientData = enc.encode(
+      `{"type":"webauthn.create","challenge":${JSON.stringify(req.challenge)},"origin":${JSON.stringify(origin)},"crossOrigin":false}`,
+    );
+    const cred = {
+      credentialId,
+      keyType: "public-key",
+      keyAlgorithm: "ECDSA",
+      keyCurve: "P-256",
+      keyValue: toB64Url(pkcs8),
+      rpId: req.rpId,
+      rpName: req.rpName,
+      userHandle: req.user.id,
+      userName: req.user.name,
+      userDisplayName: req.user.displayName,
+      counter: "0",
+      discoverable: req.discoverable ? "true" : "false",
+      creationDate: now.toISOString(),
+    };
+    pkcs8.fill(0);
+    const id = toB64Url(idBytes);
+    return {
+      cred,
+      credential: {
+        id,
+        rawId: id,
+        type: "public-key",
+        authenticatorAttachment: "platform",
+        response: {
+          clientDataJSON: toB64Url(clientData),
+          attestationObject: toB64Url(attestationObject),
+          authenticatorData: toB64Url(authData),
+          publicKey: toB64Url(spki),
+          publicKeyAlgorithm: ES256,
+          transports: ["hybrid", "internal"],
+        },
+        clientExtensionResults: { credProps: { rk: req.discoverable } },
+      },
+    };
+  }
+
   const api = {
     toB64Url,
     fromB64Url,
@@ -229,6 +383,10 @@
     derSignature,
     nextCounter,
     assertion,
+    cbor,
+    cleanCreateRequest,
+    excluded,
+    createPasskey,
   };
   root.VXPasskey = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

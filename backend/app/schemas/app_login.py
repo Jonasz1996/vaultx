@@ -14,15 +14,15 @@ class AppLoginIn(BaseModel):
     redirect_uris: list[Annotated[str, Field(max_length=2048)]] = Field(
         default_factory=list,
         max_length=10,
-        description="Redirect URI's van de app (staan in de documentatie van de app)",
+        description="Redirect URIs of the app (in the app's documentation)",
     )
     access: str = Field(
         "organization",
         pattern=ACCESS_PATTERN,
-        description="Wie mag aanmelden: all, organization of team:<slug>",
+        description="Who may sign in: all, organization or team:<slug>",
     )
     app_url: str | None = Field(
-        None, max_length=2048, description="URL waarop gebruikers de app openen; leeg = URL uit de catalogus"
+        None, max_length=2048, description="URL where users open the app; empty = URL from the catalog"
     )
 
 
@@ -45,8 +45,8 @@ class AppLoginOut(ORMModel):
 
 
 class AppLoginStateOut(BaseModel):
-    configured: bool = Field(description="Staat de Authentik-API ingesteld op de VaultX-server?")
-    authentik_url: str = Field(description="Publieke URL van Authentik in de app-config")
+    configured: bool = Field(description="Is the Authentik API set up on the VaultX server?")
+    authentik_url: str = Field(description="Public URL of Authentik in the app config")
     suggested_app_url: str | None
     login: AppLoginOut | None
 
@@ -72,4 +72,4 @@ class AppLoginConfigOut(BaseModel):
     end_session_url: str
     scopes: list[str]
     redirect_uris: list[str]
-    text: str = Field(description="Alles hierboven als tekst om te kopiëren")
+    text: str = Field(description="Everything above as text to copy")

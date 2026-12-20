@@ -18,6 +18,8 @@ from typing import Any
 
 import httpx
 
+from app.core.i18n import _
+
 MAX_ERROR_DETAIL = 300
 PAGE_SIZE = 100
 
@@ -96,31 +98,57 @@ class AuthentikClient:
         try:
             r = await self._http.request(method, path, **kwargs)
         except httpx.TimeoutException as exc:
-            raise AuthentikError(f"Authentik antwoordt niet op tijd ({self.base_url})") from exc
+            raise AuthentikError(
+                _("Authentik doesn't answer in time ({base_url})", base_url=self.base_url)
+            ) from exc
         except httpx.HTTPError as exc:
             raise AuthentikError(
-                f"Authentik is niet bereikbaar op {self.base_url}: {exc.__class__.__name__}"
+                _(
+                    "Authentik is not reachable on {base_url}: {name__}",
+                    base_url=self.base_url,
+                    name__=exc.__class__.__name__,
+                )
             ) from exc
         if r.status_code == 401:
-            raise AuthentikError("Authentik weigert het API-token (401). Controleer het token.", 401)
+            raise AuthentikError(_("Authentik refuses the API token (401). Check the token."), 401)
         if r.status_code == 403:
-            text, _ = _detail(r)
+            text, _unused = _detail(r)
             raise AuthentikError(
-                f"Het Authentik-serviceaccount mag dit niet ({method} {path}): {text}. "
-                "Zie docs/npm.md voor de nodige rechten.",
+                _(
+                    (
+                        "The Authentik service account may not do this ({method} {path}): {text}. See "
+                        "docs/npm.md for the required rights."
+                    ),
+                    method=method,
+                    path=path,
+                    text=text,
+                ),
                 403,
             )
         if r.is_redirect:
-            raise AuthentikError(f"Authentik stuurt door naar {r.headers.get('location')}: controleer de URL")
+            raise AuthentikError(
+                _("Authentik redirects to {value}: check the URL", value=r.headers.get("location"))
+            )
         if r.status_code >= 400:
             text, fields = _detail(r)
-            raise AuthentikError(f"Authentik gaf {r.status_code} op {path}: {text}", r.status_code, fields)
+            raise AuthentikError(
+                _(
+                    "Authentik returned {status_code} on {path}: {text}",
+                    status_code=r.status_code,
+                    path=path,
+                    text=text,
+                ),
+                r.status_code,
+                fields,
+            )
         if r.status_code == 204 or not r.content:
             return None
         try:
             return r.json()
         except ValueError as exc:
-            raise AuthentikError(f"Authentik gaf geen JSON terug op {path}: is dit de juiste URL?") from exc
+            raise AuthentikError(
+                _("Authentik returned no JSON on {path}: is this the right URL?", path=path)
+            ) from exc
 
     async def _list(self, path: str, params: dict[str, Any] | None = None) -> list[dict[str, Any]]:
         """Alle resultaten van een gepagineerde lijst (stopt na 20 pagina's)."""
@@ -131,7 +159,7 @@ class AuthentikClient:
                 "GET", path, params={**(params or {}), "page": page, "page_size": PAGE_SIZE}
             )
             if not isinstance(data, dict) or not isinstance(data.get("results"), list):
-                raise AuthentikError(f"Onverwacht antwoord van Authentik op {path}")
+                raise AuthentikError(_("Unexpected answer from Authentik on {path}", path=path))
             out += [r for r in data["results"] if isinstance(r, dict)]
             if not (data.get("pagination") or {}).get("next"):
                 break
@@ -147,7 +175,7 @@ class AuthentikClient:
         data = await self._request("GET", "/core/users/me/")
         user = data.get("user") if isinstance(data, dict) else None
         if not isinstance(user, dict):
-            raise AuthentikError("Onverwacht antwoord van Authentik op /core/users/me/")
+            raise AuthentikError(_("Unexpected answer from Authentik on /core/users/me/"))
         return user
 
     async def api_tokens(self, username: str) -> list[dict[str, Any]]:
@@ -160,7 +188,7 @@ class AuthentikClient:
             "GET", "/events/events/", params={"action": action, "ordering": "-created", "page_size": limit}
         )
         if not isinstance(data, dict) or not isinstance(data.get("results"), list):
-            raise AuthentikError("Onverwacht antwoord van Authentik op /events/events/")
+            raise AuthentikError(_("Unexpected answer from Authentik on /events/events/"))
         return [r for r in data["results"] if isinstance(r, dict)]
 
     # ------------------------------------------------------------ MFA-toestellen (backlog 200)
@@ -170,7 +198,7 @@ class AuthentikClient:
         leesrecht heeft, laat Authentik stil weg (geen 403): kijk dat eerst na met ``can_list``."""
         data = await self._request("GET", "/authenticators/admin/all/", params={"user": user_pk})
         if not isinstance(data, list):
-            raise AuthentikError("Onverwacht antwoord van Authentik op /authenticators/admin/all/")
+            raise AuthentikError(_("Unexpected answer from Authentik on /authenticators/admin/all/"))
         return [d for d in data if isinstance(d, dict)]
 
     async def can_list(self, path: str) -> bool | None:
@@ -220,7 +248,7 @@ class AuthentikClient:
         }
         data = await self._request("GET", "/core/users/", params=params)
         if not isinstance(data, dict) or not isinstance(data.get("results"), list):
-            raise AuthentikError("Onverwacht antwoord van Authentik op /core/users/")
+            raise AuthentikError(_("Unexpected answer from Authentik on /core/users/"))
         return [u for u in data["results"] if isinstance(u, dict)]
 
     async def current_brand(self) -> dict[str, Any]:
@@ -233,7 +261,7 @@ class AuthentikClient:
                 raise
             data = await self._request("GET", "/core/tenants/current/")
         if not isinstance(data, dict):
-            raise AuthentikError("Onverwacht antwoord van Authentik op /core/brands/current/")
+            raise AuthentikError(_("Unexpected answer from Authentik on /core/brands/current/"))
         return data
 
     async def recovery_link(self, pk: int) -> str:
@@ -248,7 +276,7 @@ class AuthentikClient:
             data = await self._request("GET", path)
         link = data.get("link") if isinstance(data, dict) else None
         if not isinstance(link, str) or not link.startswith(("https://", "http://")) or len(link) > 4000:
-            raise AuthentikError("Authentik gaf geen bruikbare herstellink terug")
+            raise AuthentikError(_("Authentik returned no usable recovery link"))
         return link
 
     # ------------------------------------------------------------ tokens (backlog 213)
@@ -267,7 +295,7 @@ class AuthentikClient:
             "GET", path, params={"ordering": "score", "page": page, "page_size": PAGE_SIZE}
         )
         if not isinstance(data, dict) or not isinstance(data.get("results"), list):
-            raise AuthentikError(f"Onverwacht antwoord van Authentik op {path}")
+            raise AuthentikError(_("Unexpected answer from Authentik on {path}", path=path))
         return {
             "results": [r for r in data["results"] if isinstance(r, dict)],
             "next": bool((data.get("pagination") or {}).get("next")),
@@ -293,14 +321,14 @@ class AuthentikClient:
         params = {"action": action, "ordering": "-created", "page_size": 1, **filters}
         data = await self._request("GET", "/events/events/", params=params)
         if not isinstance(data, dict) or not isinstance(data.get("results"), list):
-            raise AuthentikError("Onverwacht antwoord van Authentik op /events/events/")
+            raise AuthentikError(_("Unexpected answer from Authentik on /events/events/"))
         return next((r for r in data["results"] if isinstance(r, dict)), None)
 
     async def system_settings(self) -> dict[str, Any]:
         """Systeeminstellingen (o.a. ``event_retention``); vraagt beheerrechten."""
         data = await self._request("GET", "/admin/settings/")
         if not isinstance(data, dict):
-            raise AuthentikError("Onverwacht antwoord van Authentik op /admin/settings/")
+            raise AuthentikError(_("Unexpected answer from Authentik on /admin/settings/"))
         return data
 
     # ------------------------------------------------------------ outposts
@@ -563,5 +591,5 @@ class AuthentikClient:
         met ``version_latest_valid`` (false als die controle uit staat of nog niets vond)."""
         data = await self._request("GET", "/admin/version/")
         if not isinstance(data, dict):
-            raise AuthentikError("Onverwacht antwoord van Authentik op /admin/version/")
+            raise AuthentikError(_("Unexpected answer from Authentik on /admin/version/"))
         return data

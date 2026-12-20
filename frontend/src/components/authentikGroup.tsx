@@ -6,6 +6,7 @@ import { useState } from "react";
 import { api } from "../api/client";
 import { Badge, Card, ErrorBox, Loading } from "./ui";
 import { serverText } from "../i18n/server";
+import { t } from "../i18n";
 
 interface Person {
   label: string;
@@ -52,7 +53,7 @@ export function AuthentikGroupCard({ orgId, teamId }: { orgId: string; teamId?: 
   const p = plan.data;
   const pending = p ? p.add.length + remove.size : 0;
   return (
-    <Card title="Groep in Authentik">
+    <Card title={t("authentikUi.authentikGroup.groupInAuthentik")}>
       {plan.isLoading && <Loading />}
       <ErrorBox error={plan.error ?? create.error ?? sync.error} />
       {p && p.error && <div className="warn-box small">Authentik: {serverText(p.error)}</div>}
@@ -60,35 +61,35 @@ export function AuthentikGroupCard({ orgId, teamId }: { orgId: string; teamId?: 
         <div className="form">
           <p className="small">
             <span className="mono">{p.name}</span>{" "}
-            {p.exists ? <Badge tone="good">bestaat</Badge> : <Badge tone="warn">bestaat nog niet</Badge>}
+            {p.exists ? <Badge tone="good">{t("authentikUi.authentikGroup.exists")}</Badge> : <Badge tone="warn">{t("authentikUi.authentikGroup.doesnTExistYet")}</Badge>}
           </p>
           <p className="small muted">
             {p.scope === "team"
-              ? "Wie in dit team zit, komt in deze groep. Geef je een app toegang voor dit team, dan volstaat iemand aan het team toevoegen en hier doorvoeren."
-              : "Wie lid is van de organisatie, komt in deze groep. Teamgroepen hangen eronder, dus een app voor de organisatie laat ook de teamleden binnen."}
+              ? t("authentikUi.authentikGroup.whoeverIsInThisTeam")
+              : t("authentikUi.authentikGroup.whoeverIsAMemberOf")}
           </p>
           {!p.exists && (
             <button className="btn btn-primary" disabled={create.isPending} onClick={() => create.mutate()}>
               {create.isPending
-                ? "Bezig…"
+                ? t("authentikUi.authentikGroup.working")
                 : p.parent_name && !p.parent_pk
-                  ? `Groep aanmaken (met ${p.parent_name})`
-                  : "Groep aanmaken"}
+                  ? t("authentikUi.authentikGroup.createGroupWithParentName", { parent_name: p.parent_name })
+                  : t("authentikUi.authentikGroup.createGroup")}
             </button>
           )}
           {p.exists && (
             <>
               {p.add.length > 0 && (
                 <p className="small">
-                  <strong>Erbij in Authentik:</strong> {p.add.map((x) => x.username ?? x.label).join(", ")}
+                  <strong>{t("authentikUi.authentikGroup.toAddInAuthentik")}</strong> {p.add.map((x) => x.username ?? x.label).join(", ")}
                 </p>
               )}
               {p.in_sync.length > 0 && (
-                <p className="small muted">Al in de groep: {p.in_sync.map((x) => x.username ?? x.label).join(", ")}</p>
+                <p className="small muted">{t("authentikUi.authentikGroup.alreadyInTheGroup")} {p.in_sync.map((x) => x.username ?? x.label).join(", ")}</p>
               )}
               {p.only_in_authentik.length > 0 && (
                 <div className="small">
-                  <strong>Enkel in Authentik in de groep</strong> (niet in VaultX). Vink aan wie eruit moet:
+                  <strong>{t("authentikUi.authentikGroup.onlyInTheGroupIn")}</strong> {t("authentikUi.authentikGroup.notInVaultxTickWho")}
                   {p.only_in_authentik.map((x) => (
                     <label key={x.authentik_pk} className="row">
                       <input
@@ -112,13 +113,13 @@ export function AuthentikGroupCard({ orgId, teamId }: { orgId: string; teamId?: 
                 disabled={pending === 0 || sync.isPending}
                 onClick={() => sync.mutate()}
               >
-                {sync.isPending ? "Bezig…" : pending === 0 ? "Alles staat goed" : `Doorvoeren (${pending})`}
+                {sync.isPending ? t("authentikUi.authentikGroup.working") : pending === 0 ? t("authentikUi.authentikGroup.everythingIsFine") : t("authentikUi.authentikGroup.pushPending", { pending })}
               </button>
             </>
           )}
           {p.unmapped.length > 0 && (
             <p className="small muted">
-              Niet gekoppeld: {p.unmapped.map((x) => `${x.label} (${x.reason})`).join(", ")}
+              {t("authentikUi.authentikGroup.notLinked")} {p.unmapped.map((x) => `${x.label} (${x.reason})`).join(", ")}
             </p>
           )}
         </div>

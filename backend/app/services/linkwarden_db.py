@@ -16,6 +16,7 @@ from typing import Any
 import psycopg
 
 from app.core.errors import VaultXError
+from app.core.i18n import _
 from app.services.link_import import (
     ImportArchive,
     ImportCollection,
@@ -84,7 +85,7 @@ class LinkwardenDatabase:
         try:
             self.conn = psycopg.connect(_dsn(dsn), connect_timeout=15)
         except psycopg.Error as exc:
-            raise VaultXError(f"Kan niet verbinden met de Linkwarden-database: {exc}") from exc
+            raise VaultXError(_("Can't connect to the Linkwarden database: {exc}", exc=exc)) from exc
         self.conn.read_only = True
         # Archiefbestanden die in de database staan maar niet in de opgegeven map.
         self.missing_files = 0
@@ -116,7 +117,9 @@ class LinkwardenDatabase:
 
     def users(self) -> list[LinkwardenUser]:
         if not self._has_table("Link") or not self._has_table("Collection"):
-            raise VaultXError('Dit is geen Linkwarden-database: de tabellen "Link" en "Collection" ontbreken')
+            raise VaultXError(
+                _('This is not a Linkwarden database: the tables "Link" and "Collection" are missing')
+            )
         rows = self._rows(
             "SELECT u.id, u.email, u.username, u.name, "
             '(SELECT count(*) FROM "Collection" c WHERE c."ownerId" = u.id) AS collections '
@@ -134,9 +137,17 @@ class LinkwardenDatabase:
             hits = users if len(users) == 1 else [u for u in users if u.collections]
         if len(hits) != 1:
             listing = ", ".join(
-                f"{u.id}: {u.username or u.email} ({u.collections} collecties)" for u in users
+                _(
+                    "{id}: {value} ({collections} collections)",
+                    id=u.id,
+                    value=u.username or u.email,
+                    collections=u.collections,
+                )
+                for u in users
             )
-            raise VaultXError(f"Kies een Linkwarden-gebruiker met --from. Gevonden: {listing or 'geen'}")
+            raise VaultXError(
+                _("Choose a Linkwarden user with --from. Found: {value}", value=listing or _("none"))
+            )
         return hits[0]
 
     def read(self, user: LinkwardenUser, files: Path | None) -> ImportData:
@@ -154,7 +165,7 @@ class LinkwardenDatabase:
             out.collections.append(
                 ImportCollection(
                     key=str(c["id"]),
-                    name=(c.get("name") or "Naamloos").strip()[:255] or "Naamloos",
+                    name=(c.get("name") or _("Untitled")).strip()[:255] or _("Untitled"),
                     parent=str(parent) if parent in ids else None,
                     description=c.get("description") or "",
                     color=c.get("color")
@@ -269,8 +280,13 @@ class LinkwardenDatabase:
             )
         if with_archives and root is None:
             out.warnings.append(
-                f"{with_archives} links hebben archieven in Linkwarden (screenshot, pdf, ...). "
-                "Geef --files mee met de map van Linkwarden (STORAGE_FOLDER, standaard data) "
-                "om ze mee te nemen."
+                _(
+                    (
+                        "{with_archives} links have archives in Linkwarden (screenshot, pdf, ...). Pass "
+                        "--files with the Linkwarden folder (STORAGE_FOLDER, default data) to bring them "
+                        "along."
+                    ),
+                    with_archives=with_archives,
+                )
             )
         return out

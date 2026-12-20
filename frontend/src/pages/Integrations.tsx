@@ -17,7 +17,7 @@ import {
   PageHeader,
 } from "../components/ui";
 import { formatDate } from "../format";
-import { labels, t, useT } from "../i18n";
+import { labels, t, t as tx, useT } from "../i18n";
 import type { SyncResult } from "../api/types";
 import { syncSummary } from "./NpmConnections";
 
@@ -558,7 +558,7 @@ function MediaVerify({ h }: { h: NonNullable<MediaStatus["health"]> }) {
             {check.data.findings.map((f, i) => (
               <li key={i}>
                 <Badge tone={f.level === "fail" ? "bad" : f.level === "warn" ? "warn" : f.level === "ok" ? "good" : "info"}>
-                  {f.level === "fail" ? "fout" : f.level === "warn" ? t("integrations.mediaVerify.attention") : f.level === "ok" ? "ok" : "info"}
+                  {f.level === "fail" ? tx("ui.integrations.error") : f.level === "warn" ? t("integrations.mediaVerify.attention") : f.level === "ok" ? "ok" : "info"}
                 </Badge>{" "}
                 {f.message}
               </li>

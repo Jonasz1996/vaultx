@@ -163,6 +163,8 @@ def main() -> None:
         "VAULTX_COOKIE_SECURE": "false",
         "VAULTX_NPM_SYNC_INTERVAL_MINUTES": "0",
         "VAULTX_LOG_LEVEL": "WARNING",
+        # De test leest de Nederlandse teksten (sinds 0.9 is Engels de standaardtaal).
+        "VAULTX_DEFAULT_LOCALE": "nl",
     }
     subprocess.run([sys.executable, "-m", "alembic", "downgrade", "base"], cwd=BACKEND, env=env, check=True)
     subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], cwd=BACKEND, env=env, check=True)
@@ -221,7 +223,10 @@ def main() -> None:
                 if "Content Security Policy" in m.text and "inline style" not in m.text
                 else None,
             )
-            page.on("dialog", lambda d: d.accept())
+            def accept_all(d) -> None:
+                d.accept()
+
+            page.on("dialog", accept_all)
 
             step("Inloggen via (nep-)Authentik als beheerder")
             fake.next_claims = {
@@ -534,6 +539,75 @@ def main() -> None:
             page.keyboard.press("Enter")
             expect(page.locator(".note-title")).to_have_value("Boodschappen")
 
+            step("Commandopalet (Ctrl+P), zoeken en vervangen, selectie naar nieuwe notitie, willekeurige notitie")
+            page.keyboard.press("Control+p")
+            box = page.get_by_role("combobox", name="Zoek een commando")
+            expect(box).to_be_focused()
+            box.fill("nieuwe notitie")
+            page.keyboard.press("Enter")
+            title = page.locator(".note-title")
+            expect(title).to_be_focused()
+            title.fill("Paletproef")
+            title.press("Enter")
+            page.get_by_role("button", name="Naast elkaar").click()
+            editor = page.locator("textarea.editor")
+            editor.fill("pve1 en pve2 draaien Proxmox.\n\n## Herstelplan\nStappen voor herstel van pve1.\n")
+            saved(page)
+            page.keyboard.press("Control+p")
+            box.fill("vervang")
+            options = page.get_by_role("listbox", name="Commando's").get_by_role("option")
+            expect(options.first).to_contain_text("Zoeken en vervangen in deze notitie")
+            expect(options.first).to_contain_text("Ctrl+H")
+            a11y_check(page, "notities (commandopalet)")
+            shot(page, "06a2-commandopalet")
+            page.keyboard.press("Enter")
+            find = page.get_by_role("search", name="Zoeken in de notitie")
+            needle = find.get_by_role("searchbox", name="Zoeken")
+            expect(needle).to_be_focused()
+            needle.fill("pve(\\d)")
+            expect(find).to_contain_text("Niets gevonden")
+            find.get_by_role("button", name="Reguliere uitdrukking").click()
+            expect(find).to_contain_text("van 3")
+            expect(page.locator(".editor-marks mark")).to_have_count(3)
+            find.get_by_role("textbox", name="Vervangen door").fill("node-$1")
+            a11y_check(page, "notities (zoeken en vervangen)")
+            shot(page, "06a3-zoeken-vervangen")
+            find.get_by_role("button", name="Alles vervangen").click()
+            expect(find).to_contain_text("3 keer vervangen.")
+            find.get_by_role("button", name="Ongedaan maken").click()
+            expect(editor).to_have_value("pve1 en pve2 draaien Proxmox.\n\n## Herstelplan\nStappen voor herstel van pve1.\n")
+            find.get_by_role("button", name="Alles vervangen").click()
+            expect(find).to_contain_text("3 keer vervangen.")
+            page.keyboard.press("Escape")
+            expect(find).to_have_count(0)
+            expect(editor).to_have_value("node-1 en node-2 draaien Proxmox.\n\n## Herstelplan\nStappen voor herstel van node-1.\n")
+            # Selectie naar nieuwe notitie (Note composer): de kop en de tekst eronder worden een notitie.
+            editor.evaluate("el => { const s = el.value.indexOf('## Herstelplan'); el.focus(); el.setSelectionRange(s, el.value.length); }")
+            page.keyboard.press("Control+p")
+            box.fill("selectie naar")
+            asked: list[str] = []
+            # De vraag om de titel: het voorstel (de kop) zo laten.
+            page.remove_listener("dialog", accept_all)
+            page.once("dialog", lambda d: (asked.append(d.default_value), d.accept(d.default_value)))
+            page.keyboard.press("Enter")
+            expect(editor).to_have_value("node-1 en node-2 draaien Proxmox.\n\n[[Herstelplan]]")
+            assert asked == ["Herstelplan"], asked
+            page.on("dialog", accept_all)
+            expect(page.locator(".toast")).to_contain_text("Herstelplan gemaakt")
+            saved(page)
+            assert body_of(page, "Herstelplan") == "## Herstelplan\nStappen voor herstel van node-1.\n"
+            # Willekeurige notitie: nooit de open notitie.
+            page.keyboard.press("Control+p")
+            box.fill("willekeurige")
+            page.keyboard.press("Enter")
+            expect(page.locator(".note-title")).not_to_have_value("Herstelplan")
+            expect(page.locator(".note-title")).not_to_have_value("")
+            # Recent gebruikt staat bovenaan, zonder zoekterm.
+            page.keyboard.press("Control+p")
+            expect(options.first).to_contain_text("Willekeurige notitie openen")
+            expect(options.first).to_contain_text("recent gebruikt")
+            page.keyboard.press("Escape")
+
             step("Obsidian: VaultX Sync downloaden uit VaultX zelf")
             page.locator("button[aria-label=Meer]").click()
             page.get_by_role("button", name="Obsidian (VaultX Sync)…").click()
@@ -560,8 +634,10 @@ def main() -> None:
             assert version.stdout.strip() == manifest["version"], version
             expect(dialog).to_contain_text(hashlib.sha256(cli.read_bytes()).hexdigest())
             # Met --server ook de update-check: deze VaultX heeft dezelfde versie.
+            # In het Nederlands: vaultx-notes volgt LANG (LC_ALL eerst), zoals gettext.
+            nl_env = {**os.environ, "LC_ALL": "nl_BE.UTF-8"}
             checked = subprocess.run(
-                ["node", str(cli), "--version", "--server", ui], capture_output=True, text=True, check=True
+                ["node", str(cli), "--version", "--server", ui], capture_output=True, text=True, check=True, env=nl_env
             )
             assert checked.stdout.splitlines() == [manifest["version"], f"Dit is de nieuwste versie op {ui}."], checked
             a11y_check(page, "notities (Obsidian-dialoog)")
@@ -808,6 +884,34 @@ def main() -> None:
             expect(page.locator(".note-title")).to_have_value("Grafana runbook")
             value = body_of(page, "Sprintbord")
             assert "\n***\n\n## Archive\n\n- [x] Back-up testen" in value, value
+            # Kolommen beheren zoals de plugin: toevoegen, verplaatsen, hernoemen, verwijderen.
+            page.get_by_role("button", name="Bord", exact=True).click()
+            page.get_by_role("button", name="+ Kolom toevoegen").click()
+            page.get_by_role("textbox", name="Naam van de kolom").fill("Wachten")
+            page.get_by_role("spinbutton", name=re.compile("^Hoogstens zoveel kaarten")).fill("2")
+            page.keyboard.press("Enter")
+            expect(lanes.locator("h2")).to_have_text(["Te doen", "Bezig", "Klaar", "Wachten"])
+            page.get_by_role("button", name="Acties voor kolom Wachten").click()
+            page.get_by_role("button", name="Naar links").click()
+            expect(lanes.locator("h2")).to_have_text(["Te doen", "Bezig", "Wachten", "Klaar"])
+            expect(page.locator(".kanban [aria-live]")).to_contain_text("Wachten staat nu op plaats 3 van 4")
+            page.get_by_role("button", name="Acties voor kolom Te doen").click()
+            page.get_by_role("button", name="Hernoemen en maximum").click()
+            page.get_by_role("textbox", name="Naam van de kolom").fill("Backlog")
+            page.keyboard.press("Enter")
+            expect(lanes.locator("h2")).to_have_text(["Backlog", "Bezig", "Wachten", "Klaar"])
+            a11y_check(page, "notities (kanban-kolommen)")
+            shot(page, "10a-kanban-kolommen")
+            # Backlog is leeg: verwijderen vraagt niets.
+            page.get_by_role("button", name="Acties voor kolom Backlog").click()
+            page.get_by_role("button", name="Kolom verwijderen").click()
+            expect(lanes.locator("h2")).to_have_text(["Bezig", "Wachten", "Klaar"])
+            saved(page)
+            value = body_of(page, "Sprintbord")
+            assert "## Bezig\n\n- [x] Certificaat vernieuwen" in value, value
+            assert "\n\n## Wachten (2)\n\n\n\n## Klaar\n\n**Complete**\n" in value, value
+            assert "Te doen" not in value and "Backlog" not in value, value
+            assert "\n***\n\n## Archive\n\n- [x] Back-up testen" in value, value
 
             step("Excalidraw-tekeningen: eigen weergave, export uit Obsidian en ingesloten (backlog 196)")
             page.locator("button[aria-label=Meer]").click()
@@ -943,8 +1047,8 @@ def main() -> None:
             step("Server ziet enkel versleutelde tekst")
             notes = page.request.get(f"{ui}/api/v1/me/notes").json()
             # 10 notities + het sjabloon "Dag", de dagnotitie van vandaag (backlog 229), die uit de kalender (239)
-            # en Server Pi (250)
-            assert len(notes) == 14 and all(n["content"].startswith("2.") for n in notes), notes
+            # en Server Pi (250), Paletproef en Herstelplan (commandopalet)
+            assert len(notes) == 16 and all(n["content"].startswith("2.") for n in notes), notes
             dsn = DB.replace("postgresql+psycopg://", "postgresql://")
             with psycopg.connect(dsn) as conn:
                 rows = conn.execute(
@@ -975,8 +1079,8 @@ def main() -> None:
             page.locator("input[type=password]").fill(PASSWORD)
             page.get_by_role("button", name="Ontgrendelen").click()
             # + "Dag", de dagnotitie en haar mappen Journaal, jaar en maand (backlog 229) + de dag uit de kalender (239)
-            # + "Server Pi" uit de stap met eigenschappen (250)
-            expect(page.locator(".tree .tree-item")).to_have_count(18, timeout=30_000)
+            # + "Server Pi" uit de stap met eigenschappen (250) + Paletproef en Herstelplan (commandopalet)
+            expect(page.locator(".tree .tree-item")).to_have_count(20, timeout=30_000)
             open_note(page, "Infra-overzicht")
             expect(page.locator(".canvas-node")).to_have_count(2)
             expect(page.locator(".canvas-edge")).to_have_count(1)

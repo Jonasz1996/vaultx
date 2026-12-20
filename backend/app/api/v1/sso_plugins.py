@@ -6,7 +6,7 @@ Enkel instantiebeheerders. Het SSH-wachtwoord zit enkel in de aanvraag van één
 from __future__ import annotations
 
 import hashlib
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
@@ -18,6 +18,7 @@ from app.api.deps import CurrentPrincipal, DbSession, SettingsDep
 from app.api.v1.stats import StatsPrincipal
 from app.core.config import Settings
 from app.core.errors import InvalidOperationError, NotFoundError, UpstreamError
+from app.core.i18n import _
 from app.models import SsoMigration, SsoPluginTarget
 from app.services import sso_plugins as sp
 from app.services.audit import AuditService
@@ -106,18 +107,18 @@ class TargetIn(BaseModel):
     def _url(cls, v: str) -> str:
         v = v.strip().rstrip("/")
         if not v.startswith(("https://", "http://")):
-            raise ValueError("begin met https://")
+            raise ValueError(_("start with https://"))
         return v
 
 
 async def _get(db, target_id: UUID) -> SsoPluginTarget:
     t = await db.get(SsoPluginTarget, target_id)
     if t is None:
-        raise NotFoundError("Doel niet gevonden")
+        raise NotFoundError(_("Target not found"))
     return t
 
 
-@router.get("", summary="Register van SSO-plugins en de toestellen waarop ze staan")
+@router.get("", summary="Register of SSO plugins and the devices they're on")
 async def overview(p: CurrentPrincipal, db: DbSession, settings: SettingsDep) -> dict:
     await _admin(p, db, "list")
     rows = (await db.execute(select(SsoPluginTarget).order_by(SsoPluginTarget.name))).scalars().all()
@@ -152,12 +153,12 @@ def _tar_response(plugin: sp.PluginDef, data: bytes, name: str) -> Response:
 
 @router.get(
     "/{key}/bundle",
-    summary="De bundel van een SSO-plugin als tar.gz (voor ClusterForge of een uitrol met de hand)",
+    summary="The bundle of an SSO plugin as tar.gz (for ClusterForge or a manual rollout)",
     description=(
-        "Met een API-sleutel van een instantiebeheerder (`Authorization: Bearer vxk_...`) of de "
-        "webinterface. Dezelfde bestanden die VaultX zelf via SSH uitrolt; uitpakken en "
-        "`sh <key>/vaultx-install.sh install`. De SHA-256 van de download staat in "
-        "`X-VaultX-Bundle-SHA256`, de hash van de bundel (SHA-256 van `SHA256SUMS`) in "
+        "With an API key of an instance administrator (`Authorization: Bearer vxk_...`) or the web "
+        "interface. The same files VaultX rolls out itself through SSH; unpack and run `sh "
+        "<key>/vaultx-install.sh install`. The SHA-256 of the download is in "
+        "`X-VaultX-Bundle-SHA256`, the hash of the bundle (SHA-256 of `SHA256SUMS`) in "
         "`X-VaultX-Plugin-SHA256`."
     ),
     response_class=Response,
@@ -165,30 +166,30 @@ def _tar_response(plugin: sp.PluginDef, data: bytes, name: str) -> Response:
 async def plugin_bundle(key: str, p: StatsPrincipal, db: DbSession) -> Response:
     await _admin(p, db, "bundle")
     plugin = sp.get_plugin(key)
-    sp.refuse_extern(plugin, "een bundel downloaden")
+    sp.refuse_extern(plugin, _("downloading a bundle"))
     sp.refuse_damaged(plugin)
     return _tar_response(plugin, sp.bundle_tar(plugin), f"{plugin.key}-{plugin.version}.tar.gz")
 
 
 @router.get(
     "/targets/{target_id}/bundle",
-    summary="Bundel plus config.json voor één toestel (zonder geheimen)",
+    summary="Bundle plus config.json for one device (without secrets)",
     response_class=Response,
 )
 async def target_bundle(target_id: UUID, p: StatsPrincipal, db: DbSession, settings: SettingsDep) -> Response:
     await _admin(p, db, "bundle")
     target = await db.get(SsoPluginTarget, target_id)
     if target is None:
-        raise NotFoundError("Toestel niet gevonden")
+        raise NotFoundError(_("Device not found"))
     plugin = sp.get_plugin(target.plugin_key)
-    sp.refuse_extern(plugin, "een bundel downloaden")
+    sp.refuse_extern(plugin, _("downloading a bundle"))
     sp.refuse_damaged(plugin)
     cfg = sp.config_json(plugin, sp.clean_settings(plugin, target.settings or {}, settings))
     name = f"{plugin.key}-{plugin.version}-{_safe(target.name)}.tar.gz"
     return _tar_response(plugin, sp.bundle_tar(plugin, cfg), name)
 
 
-@router.post("/targets", status_code=status.HTTP_201_CREATED, summary="Toestel toevoegen")
+@router.post("/targets", status_code=status.HTTP_201_CREATED, summary="Add device")
 async def create_target(body: TargetIn, p: CurrentPrincipal, db: DbSession, settings: SettingsDep) -> dict:
     await _admin(p, db, "create")
     plugin = sp.get_plugin(body.plugin_key)
@@ -229,7 +230,7 @@ async def create_target(body: TargetIn, p: CurrentPrincipal, db: DbSession, sett
     return _target_out(t, settings)
 
 
-@router.put("/targets/{target_id}", summary="Toestel wijzigen (een ander adres vraagt de host key opnieuw)")
+@router.put("/targets/{target_id}", summary="Change a device (another address asks for the host key again)")
 async def update_target(
     target_id: UUID, body: TargetIn, p: CurrentPrincipal, db: DbSession, settings: SettingsDep
 ) -> dict:
@@ -249,7 +250,7 @@ async def update_target(
     return _target_out(t, settings)
 
 
-@router.delete("/targets/{target_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Uit de lijst halen")
+@router.delete("/targets/{target_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Remove from the list")
 async def delete_target(target_id: UUID, p: CurrentPrincipal, db: DbSession) -> None:
     await _admin(p, db, "delete")
     t = await _get(db, target_id)
@@ -269,7 +270,7 @@ async def delete_target(target_id: UUID, p: CurrentPrincipal, db: DbSession) -> 
     await db.commit()
 
 
-@router.post("/targets/{target_id}/host-key", summary="Host key van het toestel ophalen (nog niet bewaren)")
+@router.post("/targets/{target_id}/host-key", summary="Fetch the device's host key (don't save yet)")
 async def scan_host_key(target_id: UUID, p: CurrentPrincipal, db: DbSession) -> dict:
     await _admin(p, db, "host_key")
     t = await _get(db, target_id)
@@ -282,7 +283,7 @@ class HostKeyIn(BaseModel):
     host_key: str = Field(min_length=20, max_length=8192)
 
 
-@router.put("/targets/{target_id}/host-key", summary="Host key bevestigen")
+@router.put("/targets/{target_id}/host-key", summary="Confirm the host key")
 async def confirm_host_key(
     target_id: UUID, body: HostKeyIn, p: CurrentPrincipal, db: DbSession, settings: SettingsDep
 ) -> dict:
@@ -292,7 +293,7 @@ async def confirm_host_key(
     try:
         fp = sp.fingerprint(body.host_key.strip())
     except Exception as exc:  # noqa: BLE001
-        raise InvalidOperationError("Geen geldige publieke sleutel") from exc
+        raise InvalidOperationError(_("Not a valid public key")) from exc
     t.host_key = body.host_key.strip()
     await AuditService(db).record(
         "sso_plugin.host_key_confirmed",
@@ -316,7 +317,7 @@ class SshLoginIn(BaseModel):
         if not (self.password and self.password.get_secret_value()) and not (
             self.private_key and self.private_key.get_secret_value().strip()
         ):
-            raise ValueError("Geef een SSH-wachtwoord of een private key")
+            raise ValueError(_("Give an SSH password or a private key"))
         return self
 
     def login(self) -> sp.SshLogin:
@@ -347,23 +348,23 @@ async def _breakglass_ok(db, t: SsoPluginTarget, confirmed: bool) -> None:
         if mig is not None:
             if mig.breakglass_tested_at is None:
                 raise InvalidOperationError(
-                    "Test eerst het break-glass account van deze app op de SSO-migratiepagina"
+                    _("First test the break-glass account of this app on the SSO migration page")
                 )
             return
     if not confirmed:
         raise InvalidOperationError(
-            "Bevestig dat je met een lokaal (break-glass) account op het toestel binnenkomt"
+            _("Confirm that you get into the device with a local (break-glass) account")
         )
 
 
-@router.post("/targets/{target_id}/rollout", summary="Plugin uitrollen of verwijderen via SSH")
+@router.post("/targets/{target_id}/rollout", summary="Roll out or remove a plugin through SSH")
 async def rollout(
     target_id: UUID, body: RolloutIn, p: CurrentPrincipal, db: DbSession, settings: SettingsDep
 ) -> dict:
     await _admin(p, db, "rollout")
     t = await _get(db, target_id)
     plugin = sp.get_plugin(t.plugin_key)
-    sp.refuse_extern(plugin, "uitrollen of verwijderen")
+    sp.refuse_extern(plugin, _("rolling out or removing"))
     if body.action == "install":
         await _breakglass_ok(db, t, body.breakglass_confirmed)
     error: str | None = None
@@ -408,12 +409,12 @@ def _notify_changes(settings: Settings, t: SsoPluginTarget) -> None:
 
 @router.post(
     "/targets/{target_id}/inspect",
-    summary="Via SSH nakijken wat er op het toestel staat (installeert niets)",
+    summary="Check through SSH what's on the device (installs nothing)",
     description=(
-        "Kopieert de bundel naar `/root/vaultx-sso/<plugin>/` zoals een uitrol en draait "
-        "`vaultx-install.sh status`: versie, bundel en welke geplaatste bestanden niet meer kloppen "
-        "met de geïnstalleerde bundel (`device_changes`). Daarna dezelfde controle als *Controleren*. "
-        "Het wachtwoord of de sleutel geldt enkel voor deze aanvraag."
+        "Copies the bundle to `/root/vaultx-sso/<plugin>/` like a rollout and runs "
+        "`vaultx-install.sh status`: version, bundle and which placed files no longer match the "
+        "installed bundle (`device_changes`). Then the same check as *Check*. The password or key "
+        "only applies to this request."
     ),
 )
 async def inspect_target(
@@ -467,11 +468,11 @@ class DeviceStatusIn(BaseModel):
 
 @router.post(
     "/targets/{target_id}/report",
-    summary="Het toestel meldt zijn stand (deploy/sso-plugin-install.sh, zonder SSH vanuit VaultX)",
+    summary="The device reports its state (deploy/sso-plugin-install.sh, without SSH from VaultX)",
     description=(
-        "Met een API-sleutel van een instantiebeheerder. Body = de JSON van `vaultx-install.sh status`. "
-        "VaultX bewaart versie, bundel en gewijzigde bestanden; de loginpagina controleert de "
-        "dagelijkse controle of de knop *Controleren*."
+        "With an API key of an instance administrator. Body = the JSON of `vaultx-install.sh "
+        "status`. VaultX stores version, bundle and changed files; the login page is checked by the "
+        "daily check or the *Check* button."
     ),
 )
 async def report_target(
@@ -480,11 +481,11 @@ async def report_target(
     await _admin(p, db, "report")
     t = await _get(db, target_id)
     plugin = sp.get_plugin(t.plugin_key)
-    sp.refuse_extern(plugin, "een stand melden")
+    sp.refuse_extern(plugin, _("reporting a state"))
     known = set(sp.plugin_dests(plugin))
     unknown = [c.path for c in body.changes if c.path not in known]
     if unknown:
-        raise InvalidOperationError(f"Geen bestand van deze plugin: {', '.join(unknown[:3])}")
+        raise InvalidOperationError(_("Not a file of this plugin: {value}", value=", ".join(unknown[:3])))
     sp.apply_device_status(t, plugin, body.model_dump())
     await AuditService(db).record(
         "sso_plugin.report",
@@ -505,10 +506,10 @@ async def report_target(
     return _target_out(t, settings)
 
 
-@router.post("/targets/{target_id}/check", summary="Loginpagina en SSO-knop controleren (zonder SSH)")
+@router.post("/targets/{target_id}/check", summary="Check the login page and SSO button (without SSH)")
 async def check_target(target_id: UUID, p: CurrentPrincipal, db: DbSession, settings: SettingsDep) -> dict:
     await _admin(p, db, "check")
     t = await _get(db, target_id)
     web = await sp.check(t, sp.get_plugin(t.plugin_key))
     await db.commit()
-    return {"web": web, "target": _target_out(t, settings), "checked_at": datetime.now().isoformat()}
+    return {"web": web, "target": _target_out(t, settings), "checked_at": datetime.now(UTC).isoformat()}

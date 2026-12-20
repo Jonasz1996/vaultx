@@ -32,6 +32,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.errors import InvalidOperationError, NotFoundError, UpstreamError
+from app.core.i18n import N_, _
 from app.models import User
 from app.services.audit import AuditService
 from app.services.authentik_client import PAGE_SIZE, AuthentikClient, AuthentikError, user_for_subject
@@ -44,27 +45,27 @@ DELETE_RIGHT = "authentik_core.delete_authenticatedsession"
 USER_RIGHT = "authentik_core.view_user"
 # Zoveel sessies leest VaultX hoogstens (20 pagina's, zoals elke lijst uit Authentik).
 MAX_SESSIONS = 20 * PAGE_SIZE
-NOT_SET = "De Authentik-API is niet ingesteld (Integraties > Authentik-API)."
-NO_DELETE = (
-    "Het Authentik-token mag geen sessies beëindigen. Geef het VaultX-serviceaccount in Authentik het recht "
-    f"{DELETE_RIGHT} (via zijn rol), of gebruik een token van een beheerder."
+NOT_SET = N_("The Authentik API is not set up (Integrations > Authentik API).")
+NO_DELETE = N_(
+    "The Authentik token may not end sessions. Give the VaultX service account in Authentik the "
+    "right {right} (through its role), or use an administrator's token."
 )
-ONLY_OWN = (
-    "Authentik toont enkel sessies van het token van VaultX zelf, of geen. Is er echt niemand anders "
-    f"aangemeld? Zonder het recht {SESSION_RIGHT} toont Authentik enkel de eigen sessies van het token, "
-    "zonder foutmelding. Geef het VaultX-serviceaccount dat recht (via zijn rol), of gebruik een token van "
-    "een beheerder."
+ONLY_OWN = N_(
+    "Authentik only shows sessions of VaultX's own token, or none. Is nobody else really signed in? "
+    "Without the right {right} Authentik only shows the token's own sessions, without an "
+    "error. Give the VaultX service account that right (through its role), or use an administrator's "
+    "token."
 )
-NO_VIEW = (
-    "Het Authentik-token mag de sessies niet lezen. Geef het VaultX-serviceaccount in Authentik het recht "
-    f"{SESSION_RIGHT} (via zijn rol), of gebruik een token van een beheerder."
+NO_VIEW = N_(
+    "The Authentik token may not read the sessions. Give the VaultX service account in Authentik the "
+    "right {right} (through its role), or use an administrator's token."
 )
 
 
 # De ingebouwde beheerder van Authentik (zo heet hij na de installatie).
 DEFAULT_ADMIN_USERNAME = "akadmin"
 DEFAULT_ADMIN_NAME = "authentik default admin"
-NOT_VIA_AUTHENTIK = "Deze gebruiker logt niet in via Authentik: er is niets om af te melden."
+NOT_VIA_AUTHENTIK = N_("This user doesn't log in through Authentik: there is nothing to sign out.")
 
 
 def is_default_admin(user: dict[str, Any]) -> bool:
@@ -152,7 +153,7 @@ async def collect(client: AuthentikClient, public_base: str) -> dict[str, Any]:
         return {
             "authentik": True,
             "missing_rights": missing,
-            "error": "Het Authentik-token mag niet alles lezen wat hiervoor nodig is.",
+            "error": _("The Authentik token may not read everything needed for this."),
         }
     people = group(sessions, {int(u["pk"]): u for u in users if "pk" in u}, public_base)
     # Zonder leesrecht filtert Authentik stil op de eigenaar: dan zie je enkel de sessies van het token.
@@ -162,7 +163,7 @@ async def collect(client: AuthentikClient, public_base: str) -> dict[str, Any]:
         "users": people,
         "total": sum(len(u["sessions"]) for u in people),
         "truncated": len(sessions) >= MAX_SESSIONS,
-        "hint": ONLY_OWN if only_own else None,
+        "hint": _(ONLY_OWN, right=SESSION_RIGHT) if only_own else None,
     }
 
 
@@ -192,7 +193,7 @@ class AuthentikSessionsService:
             raise await self.audit.deny(action, p.actor)
         await self.db.commit()  # geen open transactie tijdens het netwerkverkeer
         if not self.settings.authentik_api_enabled:
-            raise InvalidOperationError(NOT_SET)
+            raise InvalidOperationError(_(NOT_SET))
 
     async def overview(self, p: Principal) -> dict[str, Any]:
         if not p.is_admin:
@@ -208,7 +209,7 @@ class AuthentikSessionsService:
             "hint": None,
         }
         if not self.settings.authentik_api_enabled:
-            return out | {"error": NOT_SET}
+            return out | {"error": _(NOT_SET)}
         try:
             async with self.authentik_factory() as client:
                 return out | await collect(client, self.settings.authentik_public_base)
@@ -229,10 +230,10 @@ class AuthentikSessionsService:
                 except AuthentikError as exc:
                     if exc.status == 404:
                         raise NotFoundError(
-                            "Deze sessie bestaat niet meer in Authentik (al afgemeld of verlopen)"
+                            _("This session no longer exists in Authentik (already signed out or expired)")
                         ) from exc
                     if exc.status == 403:
-                        raise InvalidOperationError(NO_VIEW) from exc
+                        raise InvalidOperationError(_(NO_VIEW, right=SESSION_RIGHT)) from exc
                     raise
                 pk = s.get("user") if isinstance(s.get("user"), int) else None
                 username = await self._username(client, pk)
@@ -261,10 +262,15 @@ class AuthentikSessionsService:
                     user = await client.user(user_pk)
                 except AuthentikError as exc:
                     if exc.status == 404:
-                        raise NotFoundError("Deze gebruiker bestaat niet (meer) in Authentik") from exc
+                        raise NotFoundError(
+                            _("This user doesn't exist (or no longer exists) in Authentik")
+                        ) from exc
                     if exc.status == 403:
                         raise InvalidOperationError(
-                            f"Het Authentik-token mag de gebruikers niet lezen ({USER_RIGHT})."
+                            _(
+                                "The Authentik token may not read the users ({USER_RIGHT}).",
+                                USER_RIGHT=USER_RIGHT,
+                            )
                         ) from exc
                     raise
                 username = str(user.get("username") or username)
@@ -272,7 +278,7 @@ class AuthentikSessionsService:
                     sessions = await client.user_sessions(username)
                 except AuthentikError as exc:
                     if exc.status == 403:
-                        raise InvalidOperationError(NO_VIEW) from exc
+                        raise InvalidOperationError(_(NO_VIEW, right=SESSION_RIGHT)) from exc
                     raise
                 mine = [str(s["uuid"]) for s in sessions if s.get("user") == user_pk and s.get("uuid")]
                 await self._end(client, mine, done)
@@ -301,18 +307,18 @@ class AuthentikSessionsService:
             raise await self.audit.deny(action, p.actor, target_type="user", target_id=user_id)
         user = await self.db.get(User, user_id)
         if user is None:
-            raise NotFoundError("Gebruiker niet gevonden")
+            raise NotFoundError(_("User not found"))
         if user.id == p.user.id:
             raise InvalidOperationError(
-                "Dit kan niet voor je eigen account. Je eigen sessies in Authentik beëindig je bij Toegang."
+                _("This isn't possible for your own account. You end your own Authentik sessions at Access.")
             )
         subjects = await self._subjects(user)
         label = user.username or user.email or str(user.id)
         await self.db.commit()  # geen open transactie tijdens het netwerkverkeer
         if not subjects:
-            raise InvalidOperationError(NOT_VIA_AUTHENTIK)
+            raise InvalidOperationError(_(NOT_VIA_AUTHENTIK))
         if not self.settings.authentik_api_enabled:
-            raise InvalidOperationError(NOT_SET)
+            raise InvalidOperationError(_(NOT_SET))
         out: dict[str, Any] = {"ended": 0, "accounts": [], "skipped": [], "not_found": 0}
         try:
             async with self.authentik_factory() as client:
@@ -323,7 +329,10 @@ class AuthentikSessionsService:
                 except AuthentikError as exc:
                     if exc.status == 403:
                         raise InvalidOperationError(
-                            f"Het Authentik-token mag de gebruikers niet lezen ({USER_RIGHT})."
+                            _(
+                                "The Authentik token may not read the users ({USER_RIGHT}).",
+                                USER_RIGHT=USER_RIGHT,
+                            )
                         ) from exc
                     raise
                 targets: dict[int, dict[str, Any]] = {}
@@ -354,7 +363,7 @@ class AuthentikSessionsService:
                 sessions = await client.user_sessions(username)
             except AuthentikError as exc:
                 if exc.status == 403:
-                    raise InvalidOperationError(NO_VIEW) from exc
+                    raise InvalidOperationError(_(NO_VIEW, right=SESSION_RIGHT)) from exc
                 raise
             mine = [str(s["uuid"]) for s in sessions if s.get("user") == pk and s.get("uuid")]
             await self._end(client, mine, done)
@@ -385,7 +394,7 @@ class AuthentikSessionsService:
                 if exc.status == 404:
                     continue  # intussen al weg (verlopen of elders afgemeld)
                 if exc.status == 403:
-                    raise InvalidOperationError(NO_DELETE) from exc
+                    raise InvalidOperationError(_(NO_DELETE, right=DELETE_RIGHT)) from exc
                 raise
             done.append(session_uuid)
 

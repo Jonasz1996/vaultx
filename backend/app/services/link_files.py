@@ -30,6 +30,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from app import plugins
 from app.core.errors import InvalidOperationError, VaultXError
+from app.core.i18n import _
 from app.models import Link, LinkUploadPart
 from app.models.base import new_uuid
 from app.schemas.links import FILE_MAX_BYTES, FILE_MAX_PARTS, FILE_PART_BYTES, LinkFileIn
@@ -116,11 +117,13 @@ class LinkFiles:
     ) -> None:
         """Stuk ``idx`` van een upload bewaren (of vervangen)."""
         if not 0 <= idx < FILE_MAX_PARTS:
-            raise InvalidOperationError(f"Een bestand heeft hoogstens {FILE_MAX_PARTS} stukken")
+            raise InvalidOperationError(
+                _("A file has at most {FILE_MAX_PARTS} parts", FILE_MAX_PARTS=FILE_MAX_PARTS)
+            )
         if not data:
-            raise InvalidOperationError("Leeg stuk")
+            raise InvalidOperationError(_("Empty part"))
         if len(data) > FILE_PART_BYTES:
-            raise FileTooLargeError(f"Een stuk mag hoogstens {FILE_PART_BYTES // 1024} KB zijn")
+            raise FileTooLargeError(_("A part may be at most {value} KB", value=FILE_PART_BYTES // 1024))
         now = now or datetime.now(UTC)
         await self.db.execute(delete(LinkUploadPart).where(LinkUploadPart.created_at < now - STALE_AFTER))
         this = and_(LinkUploadPart.upload_id == upload_id, LinkUploadPart.idx == idx)
@@ -134,11 +137,12 @@ class LinkFiles:
             )
         ).one()
         if upload + len(data) > FILE_MAX_BYTES:
-            raise FileTooLargeError(f"Een bestand mag hoogstens {FILE_MAX_BYTES // (1024 * 1024)} MB zijn")
+            raise FileTooLargeError(
+                _("A file may be at most {value} MB", value=FILE_MAX_BYTES // (1024 * 1024))
+            )
         if pending + len(data) > MAX_PENDING_BYTES:
             raise FileTooLargeError(
-                "Er wachten al te veel stukken van onafgewerkte uploads. Werk die af of probeer het later "
-                "opnieuw"
+                _("Too many parts of unfinished uploads are already waiting. Finish those or try again later")
             )
         stmt = pg_insert(LinkUploadPart).values(
             user_id=p.user.id, upload_id=upload_id, idx=idx, size=len(data), data=data, created_at=now
@@ -168,12 +172,12 @@ class LinkFiles:
             raise
         now = now or datetime.now(UTC)
         svc = LinksService(self.db)
-        tags, _ = await svc.resolve_tags(p.user.id, data.tags)
+        tags, _unused = await svc.resolve_tags(p.user.id, data.tags)
         link = Link(
             user_id=p.user.id,
             collection_id=data.collection_id,
             url="",
-            name=(data.name.strip() or title_from(data.file_name) or "Bestand")[:2000],
+            name=(data.name.strip() or title_from(data.file_name) or _("File"))[:2000],
             description=data.description,
             pinned=data.pinned,
             source="manual",
@@ -220,7 +224,7 @@ class LinkFiles:
             )
         ).all()
         if [r.idx for r in rows] != list(range(data.parts)) or sum(r.size for r in rows) != data.size:
-            raise InvalidOperationError("Het bestand is niet volledig binnengekomen. Probeer het opnieuw")
+            raise InvalidOperationError(_("The file didn't arrive completely. Try again"))
         head = await self.db.scalar(
             select(func.substring(LinkUploadPart.data, 1, HEAD_BYTES)).where(
                 self._own(p, upload_id), LinkUploadPart.idx == 0
@@ -229,7 +233,7 @@ class LinkFiles:
         found = sniff(bytes(head or b""))
         if found is None:
             raise InvalidOperationError(
-                "Enkel een pdf of een afbeelding (PNG, JPEG, WebP of GIF) kan als bestand in Links"
+                _("Only a PDF or an image (PNG, JPEG, WebP or GIF) can be a file in Links")
             )
         if data.collection_id is not None:
             await LinksService(self.db)._collection(p, data.collection_id)

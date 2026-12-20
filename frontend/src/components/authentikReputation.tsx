@@ -9,6 +9,7 @@ import type { AuthentikReputation, AuthentikReputationScore } from "../api/types
 import { focusHeading } from "../focus";
 import { formatDate, relative } from "../format";
 import { Badge, Card, Empty, ErrorBox, Loading } from "./ui";
+import { t } from "../i18n";
 
 const KEY = ["authentik-reputation"];
 const BASE = "/api/v1/authentik-reputation";
@@ -31,7 +32,7 @@ export function AuthentikReputationCard() {
     mutationFn: (s: AuthentikReputationScore) => api.delete(`${BASE}/${s.pk}`),
     onMutate: () => setDone(null),
     onSuccess: (_, s) => {
-      setDone(`Score van ${s.identifier} op ${s.ip} gewist.`);
+      setDone(t("authentikUi.authentikReputation.scoreOfIdentifierOnIp", { identifier: s.identifier, ip: s.ip }));
       // De rij verdwijnt: de focus naar de kop van de kaart, de melding leest een schermlezer voor.
       focusHeading(origin.current);
       void qc.invalidateQueries({ queryKey: KEY });
@@ -50,15 +51,15 @@ export function AuthentikReputationCard() {
   return (
     <Card
       id="reputatie"
-      title="Mislukte aanmeldingen in Authentik"
+      title={t("authentikUi.authentikReputation.failedSignInsInAuthentik")}
       actions={
         <button
           className="btn small"
           onClick={() => void q.refetch()}
           disabled={q.isFetching}
-          aria-label="Opnieuw laden: mislukte aanmeldingen"
+          aria-label={t("authentikUi.authentikReputation.reloadFailedSignIns")}
         >
-          {q.isFetching ? "Bezig…" : "Opnieuw laden"}
+          {q.isFetching ? t("authentikUi.authentikReputation.working") : t("authentikUi.authentikReputation.reload")}
         </button>
       }
     >
@@ -89,7 +90,7 @@ function ReputationBody({
     return (
       <div className="warn-box small">
         <p>{d.error}</p>
-        <p>Geef het VaultX-serviceaccount in Authentik dit recht (via zijn rol), of gebruik een token van een beheerder:</p>
+        <p>{t("authentikUi.authentikReputation.giveTheVaultxServiceAccount")}</p>
         <ul>
           {d.missing_rights.map((r) => (
             <li key={r}>
@@ -99,28 +100,27 @@ function ReputationBody({
         </ul>
       </div>
     );
-  if (!d.authentik) return <p className="small muted">{d.error ?? "Authentik is niet bereikbaar."}</p>;
+  if (!d.authentik) return <p className="small muted">{d.error ?? t("authentikUi.authentikReputation.authentikIsNotReachable")}</p>;
   return (
     <>
       {d.items.length === 0 ? (
-        <Empty>Geen mislukte aanmeldingen: geen enkele combinatie van gebruikersnaam en IP-adres staat onder 0.</Empty>
+        <Empty>{t("authentikUi.authentikReputation.noFailedSignInsNo")}</Empty>
       ) : (
         <>
           <p className="small">
-            <strong>{count(d.items.length, "combinatie", "combinaties")}</strong> van gebruikersnaam en IP-adres met
-            een negatieve score: {count(d.ips, "IP-adres", "IP-adressen")},{" "}
-            {count(d.identifiers, "gebruikersnaam", "gebruikersnamen")}.
+            <strong>{count(d.items.length, "combinatie", "combinaties")}</strong> {t("authentikUi.authentikReputation.ofUsernameAndIpAddress")} {count(d.ips, t("authentikUi.authentikReputation.ipAddress"), t("authentikUi.authentikReputation.ipAddresses"))},{" "}
+            {count(d.identifiers, t("authentikUi.authentikReputation.username"), t("authentikUi.authentikReputation.usernames"))}.
           </p>
           <div className="table-wrap">
             <table className="ak-reputation">
               <thead>
                 <tr>
-                  <th scope="col">IP-adres</th>
-                  <th scope="col">Gebruikersnaam</th>
+                  <th scope="col">{t("authentikUi.authentikReputation.ipAddress")}</th>
+                  <th scope="col">{t("authentikUi.authentikReputation.username2")}</th>
                   <th scope="col">Score</th>
-                  <th scope="col">Laatste poging</th>
+                  <th scope="col">{t("authentikUi.authentikReputation.lastAttempt")}</th>
                   <th scope="col">
-                    <span className="sr-only">Score wissen</span>
+                    <span className="sr-only">{t("authentikUi.authentikReputation.clearScore")}</span>
                   </th>
                 </tr>
               </thead>
@@ -133,7 +133,7 @@ function ReputationBody({
                         <div className="small muted">{[s.place, s.network].filter(Boolean).join(" · ")}</div>
                       )}
                     </td>
-                    <td>{s.identifier || <span className="muted">(leeg)</span>}</td>
+                    <td>{s.identifier || <span className="muted">{t("authentikUi.authentikReputation.empty")}</span>}</td>
                     <td>
                       <Badge tone={s.score <= -5 ? "bad" : "warn"}>{s.score}</Badge>
                     </td>
@@ -144,9 +144,9 @@ function ReputationBody({
                         disabled={busy}
                         onClick={(e) => ask(s, e.currentTarget)}
                       >
-                        {confirm === s.pk ? "Zeker? Wissen" : "Score wissen"}
+                        {confirm === s.pk ? t("authentikUi.authentikReputation.sureClear") : t("authentikUi.authentikReputation.clearScore")}
                         <span className="sr-only">
-                          : {s.identifier} op {s.ip}
+                          : {t("authentikUi.authentikReputation.identifierOnIp", { identifier: s.identifier, ip: s.ip })}
                         </span>
                       </button>
                     </td>
@@ -155,19 +155,16 @@ function ReputationBody({
               </tbody>
             </table>
           </div>
-          {d.truncated && <p className="small muted">Enkel de laagste 1000 scores zijn gelezen.</p>}
+          {d.truncated && <p className="small muted">{t("authentikUi.authentikReputation.onlyTheLowest1000Scores")}</p>}
         </>
       )}
       <p className="small muted">
-        Authentik verlaagt de score van een gebruikersnaam op een IP-adres met 1 bij elke mislukte aanmelding (ook voor
-        een naam die niet bestaat) en verhoogt ze met 1 bij een gelukte. Met een <em>Reputation Policy</em> in je
-        aanmeldflow vraagt Authentik vanaf een drempel een captcha of weigert het. Score wissen begint die combinatie
-        opnieuw bij 0; elke wissing staat in de auditlog.
+        {t("authentikUi.authentikReputation.authentikLowersTheScoreOf")} <em>Reputation Policy</em> {t("authentikUi.authentikReputation.inYourAuthenticationFlowAuthentik")}
         {d.link && (
           <>
             {" "}
             <a href={d.link} target="_blank" rel="noreferrer">
-              Openen in Authentik
+              {t("authentikUi.authentikReputation.openInAuthentik")}
             </a>
           </>
         )}

@@ -17,6 +17,8 @@ from dataclasses import dataclass
 from importlib import metadata
 from pathlib import Path
 
+from app.core.i18n import _
+
 REQUIREMENTS = Path(__file__).resolve().parents[2] / "requirements.txt"
 
 _LINE = re.compile(r"^(?P<name>[A-Za-z0-9][A-Za-z0-9._-]*)\s*(?:\[[^\]]*\])?\s*(?P<spec>[^;]*)")
@@ -38,9 +40,9 @@ class Mismatch:
     """None = niet geïnstalleerd."""
 
     def describe(self) -> str:
-        want = f" (nodig {self.requirement.spec})" if self.requirement.spec else ""
+        want = _(" (needs {spec})", spec=self.requirement.spec) if self.requirement.spec else ""
         if self.installed is None:
-            return f"{self.requirement.name} ontbreekt{want}"
+            return _("{name} is missing{want}", name=self.requirement.name, want=want)
         return f"{self.requirement.name} {self.installed}{want}"
 
 

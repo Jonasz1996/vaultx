@@ -273,3 +273,31 @@ export function unsecuredSites(items: ItemView[]): Map<string, Unsecured> {
   }
   return out;
 }
+
+/**
+ * Waar je het wachtwoord van een site wijzigt: /.well-known/change-password (W3C). Werkt de site
+ * het niet, dan stuurt ze meestal door naar haar startpagina. Enkel voor http(s)-adressen; een adres
+ * zonder schema geldt als https, zoals bij het invullen. Zelfde regel als extension/lib/health.js.
+ */
+export function changePasswordUrl(uri: string | null | undefined): string | null {
+  let s = String(uri ?? "").trim();
+  if (!s) return null;
+  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(s)) s = `https://${s}`;
+  try {
+    const u = new URL(s);
+    if ((u.protocol !== "https:" && u.protocol !== "http:") || !u.hostname) return null;
+    return `${u.origin}/.well-known/change-password`;
+  } catch {
+    return null;
+  }
+}
+
+/** Het wijzig-adres van een login: het eerste adres van het item dat er een geeft. */
+export function changePasswordUrlFor(item: ItemView): string | null {
+  if (item.type !== 1) return null;
+  for (const u of item.login.uris ?? []) {
+    const url = changePasswordUrl(u.uri);
+    if (url) return url;
+  }
+  return null;
+}

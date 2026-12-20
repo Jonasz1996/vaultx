@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 // Notities > Publiceren (backlog 263, plugin notities-publiceren): van de weergave van een notitie naar
 // de leesbare versie voor een publieke pagina, in de browser. Wat je in *Lezen* ziet, zonder wat naar de
 // rest van je kluis wijst: links naar andere notities en tags worden gewone tekst, bijlagen (behalve
@@ -125,7 +126,7 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error("afbeelding"));
+    img.onerror = () => reject(new Error(t("notesUi.publish.image")));
     img.src = src;
   });
 }

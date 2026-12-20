@@ -24,6 +24,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from app.core.config import Settings
+from app.core.i18n import N_, _
 
 CALLBACK = "/auth/callback"
 LOGGED_OUT = "/login?logged_out=1"
@@ -36,9 +37,9 @@ _VERIFIED_ANY = re.compile(r"email_verified")
 
 # Wat er misloopt zonder een scope die VaultX vraagt.
 SCOPE_EFFECT = {
-    "openid": "geen id_token, dus inloggen via Authentik faalt",
-    "email": "geen e-mailadres, dus een kluis activeren lukt niet",
-    "profile": "geen groepen en naam (beheerders via de groep vaultx-admins, groepen naar teams)",
+    "openid": N_("no id_token, so logging in through Authentik fails"),
+    "email": N_("no email address, so activating a vault fails"),
+    "profile": N_("no groups and name (administrators through the group vaultx-admins, groups to teams)"),
 }
 
 WARN, INFO = "warn", "info"
@@ -56,7 +57,7 @@ class Result:
 
     @property
     def ok(self) -> bool:
-        return not any(level == WARN for level, _ in self.problems)
+        return not any(level == WARN for level, _unused in self.problems)
 
 
 def redirect_entries(provider: dict[str, Any]) -> list[tuple[str, str, str]]:
@@ -120,16 +121,26 @@ def check(provider: dict[str, Any], mappings: list[dict[str, Any]] | None, setti
         main = uri == f"{settings.public_origin}{CALLBACK}"
         res.add(
             WARN,
-            f"Redirect-URI {uri} staat niet bij de provider (Authorization, strict): inloggen via Authentik "
-            + ("faalt met 'Redirect URI Error'" if main else "op dat adres (VAULTX_EXTRA_ORIGINS) faalt")
-            + ". Voeg hem toe in Authentik > Providers > "
-            + f"{provider.get('name') or 'de provider'}; lokaal inloggen werkt wel.",
+            _(
+                (
+                    "Redirect URI {uri} is not on the provider (Authorization, strict): logging in through "
+                    "Authentik "
+                ),
+                uri=uri,
+            )
+            + (
+                _("fails with 'Redirect URI Error'")
+                if main
+                else _("at that address (VAULTX_EXTRA_ORIGINS) fails")
+            )
+            + _(". Add it in Authentik > Providers > ")
+            + _("{value}; local login does work.", value=provider.get("name") or _("the provider")),
         )
 
     scopes = [s for s in settings.oidc_scopes.split() if s]
     attached_pks = {str(pk) for pk in provider.get("property_mappings") or []}
     if mappings is None:
-        res.add(INFO, "Scopes niet nagekeken: het API-token mag de scope-mappings niet lezen.")
+        res.add(INFO, _("Scopes not checked: the API token may not read the scope mappings."))
         attached: list[dict[str, Any]] = []
     else:
         attached = [m for m in mappings if str(m.get("pk")) in attached_pks]
@@ -139,36 +150,53 @@ def check(provider: dict[str, Any], mappings: list[dict[str, Any]] | None, setti
         if lacking and unseen:
             res.add(
                 INFO,
-                f"Scope {', '.join(lacking)} niet te bevestigen: het API-token ziet {len(unseen)} van de "
-                f"{len(attached_pks)} mapping(s) van de provider niet.",
+                _(
+                    (
+                        "Scope {value} can't be confirmed: the API token doesn't see {value2} of the "
+                        "provider's {value3} mapping(s)."
+                    ),
+                    value=", ".join(lacking),
+                    value2=len(unseen),
+                    value3=len(attached_pks),
+                ),
             )
         elif lacking:
             effects = "; ".join(
-                f"{s}: {SCOPE_EFFECT.get(s, 'VaultX vraagt hem (VAULTX_OIDC_SCOPES)')}" for s in lacking
+                f"{s}: {_(SCOPE_EFFECT.get(s, 'VaultX asks for it (VAULTX_OIDC_SCOPES)'))}" for s in lacking
             )
             res.add(
                 WARN,
-                f"Scope {', '.join(lacking)} ontbreekt bij de provider ({effects}). Kies de scope-mapping "
-                "in Authentik > Providers > Advanced protocol settings > Scopes.",
+                _(
+                    (
+                        "Scope {value} is missing on the provider ({effects}). Choose the scope mapping in "
+                        "Authentik > Providers > Advanced protocol settings > Scopes."
+                    ),
+                    value=", ".join(lacking),
+                    effects=effects,
+                ),
             )
 
     if not provider.get("signing_key"):
         res.add(
             WARN,
-            "Geen signing key: Authentik tekent het id_token dan met HS256 en VaultX weigert dat. Kies een "
-            "certificaat, bv. 'authentik Self-signed Certificate'.",
+            _(
+                "No signing key: Authentik then signs the id_token with HS256 and VaultX refuses that. "
+                "Choose a certificate, e.g. 'authentik Self-signed Certificate'."
+            ),
         )
     if provider.get("include_claims_in_id_token") is False:
         res.add(
             WARN,
-            "'Include claims in id_token' staat uit: VaultX leest e-mail, naam en gebruikersnaam uit het "
-            "id_token. Zet het aan.",
+            _(
+                "'Include claims in id_token' is off: VaultX reads email, name and username from the "
+                "id_token. Turn it on."
+            ),
         )
     grants = provider.get("grant_types")
     if isinstance(grants, list) and "authorization_code" not in grants:
         res.add(
             WARN,
-            "Grant type authorization_code staat niet aan: Authentik weigert de login (invalid_request).",
+            _("Grant type authorization_code is not on: Authentik refuses the login (invalid_request)."),
         )
 
     verified = ""
@@ -179,19 +207,25 @@ def check(provider: dict[str, Any], mappings: list[dict[str, Any]] | None, setti
             names = ", ".join(str(m.get("name") or "?") for m in email_maps)
             res.add(
                 INFO,
-                f"De e-mailmapping ({names}) geeft email_verified: false, zoals de standaard van Authentik. "
-                "Een kluis activeren lukt dan enkel voor beheerders en accounts met een VaultX-wachtwoord. "
-                f"Kunnen je gebruikers hun e-mailadres niet zelf wijzigen, zie {DOCS} (E-mailadres als "
-                "geverifieerd melden).",
+                _(
+                    (
+                        "The email mapping ({names}) returns email_verified: false, like the Authentik "
+                        "default. Activating a vault then only works for administrators and accounts with "
+                        "a VaultX password. If your users can't change their email address themselves, see "
+                        "{DOCS} (Report email address as verified)."
+                    ),
+                    names=names,
+                    DOCS=DOCS,
+                ),
             )
 
     no_return = [o for o in places if not allows(entries, "logout", f"{o}{LOGGED_OUT}")]
     if no_return:
         res.add(
             INFO,
-            "Geen Logout-redirect-URI "
+            _("No logout redirect URI ")
             + ", ".join(f"{o}{LOGGED_OUT}" for o in no_return)
-            + ": na het afmelden blijf je op de pagina van Authentik.",
+            + _(": after signing out you stay on the Authentik page."),
         )
     method, uri = provider.get("logout_method"), provider.get("logout_uri")
     if method is not None and (
@@ -199,25 +233,30 @@ def check(provider: dict[str, Any], mappings: list[dict[str, Any]] | None, setti
     ):
         res.add(
             INFO,
-            f"Back-channel logout staat niet op <VaultX>{BACKCHANNEL}: afmelden in Authentik sluit je "
-            "VaultX-sessie niet meteen.",
+            _(
+                (
+                    "Back-channel logout is not set to <VaultX>{BACKCHANNEL}: signing out in Authentik "
+                    "doesn't close your VaultX session right away."
+                ),
+                BACKCHANNEL=BACKCHANNEL,
+            ),
         )
 
     label = {
         "ja": "email_verified: true",
         "nee": "email_verified: false",
-        "mapping": "email_verified uit de mapping",
+        "mapping": _("email_verified from the mapping"),
     }
     uris = "redirect-URI's" if len(places) > 1 else "redirect-URI"
     parts = [
-        f"{uris} voor {', '.join(places)}",
+        _("{uris} for {value}", uris=uris, value=", ".join(places)),
         f"scopes {' '.join(scopes)}" if mappings is not None else "",
         "signing key",
     ]
     res.summary = (
         f"Provider {provider.get('name') or provider.get('pk')} (client-id {provider.get('client_id')}): "
         + ", ".join(p for p in parts if p)
-        + " in orde"
+        + _(" in order")
         + (f"; {label[verified]}" if verified else "")
     )
     return res

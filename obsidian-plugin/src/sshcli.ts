@@ -21,8 +21,9 @@ import { NeedsTwoFactor, type Session, VaultXError, login, refreshSession } from
 import { ask, cleanServer, deviceType, nodeHttp, readMasterPassword, say, warnPlainHttp } from "./nodecli";
 import { AgentInUse, type AgentServer, KeyStore, type SignEvent, listen } from "./sshagent";
 import { buildSshConfig, configPath, keyFileName } from "./sshconfig";
-import { type LoadedKey, MAX_ATTEMPTS, NO_TERMINAL, Passphrases, RESTART, type VaultKeys, VaultApi, loadKeys } from "./sshvault";
+import { type LoadedKey, MAX_ATTEMPTS, Passphrases, type VaultKeys, VaultApi, loadKeys, noTerminal, restart } from "./sshvault";
 import { type ReleaseInfo, latestRelease, updateNotice, versionReport } from "./updatecheck";
+import { numberLocale, pt } from "./texts";
 
 /** Versie van het commando; staat in ssh-agent.json, zodat de webinterface ze bij de download kan tonen. */
 export const AGENT_VERSION = agentInfo.version;
@@ -33,33 +34,8 @@ export const CLIENT_NAME = "vaultx-ssh-agent";
 /** De pipe waar ssh en git van OpenSSH voor Windows standaard naar kijken. */
 export const WINDOWS_PIPE = "\\\\.\\pipe\\openssh-ssh-agent";
 
-const HELP = `vaultx-ssh-agent ${AGENT_VERSION}: een SSH-agent met de SSH-sleutels uit je VaultX-kluis, enkel
-in het geheugen. ssh, git, scp en rsync vragen er een handtekening aan; de private sleutels komen
-nooit op schijf.
-
-Gebruik:
-  node vaultx-ssh-agent.mjs start [opties]   ontgrendelen en blijven lopen tot Ctrl+C
-  node vaultx-ssh-agent.mjs logout           vergeten wat dit toestel onthoudt (ook de ssh_config)
-
-Opties:
-  --server <url>          VaultX-server (de eerste keer; daarna onthouden)
-  --email <adres>         je e-mailadres in VaultX (idem)
-  --socket <pad>          waar de agent luistert; standaard $XDG_RUNTIME_DIR/vaultx-ssh-agent.sock,
-                          op Windows ${WINDOWS_PIPE}
-  --lock-after <uren>     vergrendelen na zoveel uur zonder handtekening, standaard 8 (0 = nooit)
-  --interval <minuten>    hoe vaak de agent wijzigingen in je kluis ophaalt, standaard 5
-  --no-ssh-config         geen ssh_config en publieke sleutels in de configmap
-  --passwordenv <naam>    master password uit deze omgevingsvariabele
-  --passwordfile <pad>    master password uit dit bestand
-  -h, --help              deze uitleg
-  -v, --version           versie, en of je VaultX een nieuwere heeft
-
-De sleutels komen uit de SSH-items van je kluis (ook uit gedeelde kluizen). Heeft een sleutel een
-wachtzin, dan vraagt de agent die bij het starten in de terminal (enkel in het geheugen; Enter slaat
-de sleutel over). PuTTY-sleutels (.ppk) zet hij zelf om. Een login met een adres ssh://gebruiker@host:poort
-en een gekoppelde sleutel wordt een Host-blok in de ssh_config (Include ... bovenaan ~/.ssh/config).
-Wijzigingen in VaultX komen vanzelf binnen; een nieuwere versie van de agent op je VaultX meldt hij
-bij het starten en elke dag (met de sha256). Uitleg: docs/ssh-kluis.md in de repo van VaultX.`;
+/** The --help text, in the chosen language. */
+const help = () => pt("sshcli.help", { version: AGENT_VERSION, pipe: WINDOWS_PIPE });
 
 export interface AgentOptions {
   command: "start" | "logout" | "help" | "version";
@@ -93,14 +69,14 @@ export function parseAgentCli(argv: string[]): AgentOptions {
   try {
     parsed = parseArgs({ args: argv, allowPositionals: true, options: OPTIONS });
   } catch (err) {
-    throw new VaultXError(`Fout gebruik: ${err instanceof Error ? err.message : String(err)} (zie --help)`);
+    throw new VaultXError(pt("sshcli.wrongUseVSeeHelp", { v: err instanceof Error ? err.message : String(err) }));
   }
   const { values, positionals } = parsed;
   const number = (raw: string | undefined, fallback: number, name: string, min: number, max: number) => {
     if (raw === undefined) return fallback;
     const n = Number(raw);
     if (!raw.trim() || !Number.isFinite(n) || n < min || n > max) {
-      throw new VaultXError(`--${name} moet een getal tussen ${min} en ${max} zijn`);
+      throw new VaultXError(pt("sshcli.nameMustBeANumber", { name, min, max }));
     }
     return n;
   };
@@ -120,8 +96,8 @@ export function parseAgentCli(argv: string[]): AgentOptions {
   if (values.version) return { ...base, command: "version" };
   const [command, ...rest] = positionals;
   if (!command) return { ...base, command: "help" };
-  if (command !== "start" && command !== "logout") throw new VaultXError(`Onbekend commando: ${command} (zie --help)`);
-  if (rest.length) throw new VaultXError(`Te veel argumenten: ${rest.join(" ")}`);
+  if (command !== "start" && command !== "logout") throw new VaultXError(pt("sshcli.unknownCommandCommandSeeHelp", { command }));
+  if (rest.length) throw new VaultXError(pt("sshcli.tooManyArgumentsV", { v: rest.join(" ") }));
   return { ...base, command };
 }
 
@@ -144,11 +120,11 @@ const isPipe = (path: string) => path.startsWith("\\\\");
 /** Een reden waarom de agent hier niet kan luisteren, of null. */
 export function socketProblem(path: string): string | null {
   if (isPipe(path)) {
-    return /^\\\\[.?]\\pipe\\[^\\]+$/.test(path) ? null : `Geen geldige named pipe: ${path} (bv. \\\\.\\pipe\\vaultx-ssh-agent)`;
+    return /^\\\\[.?]\\pipe\\[^\\]+$/.test(path) ? null : pt("sshcli.notAValidNamedPipe", { path });
   }
   // Unix-sockets: hoogstens 104 (macOS) tot 108 (Linux) bytes.
   const n = Buffer.byteLength(path);
-  if (n > 100) return `Het pad van de socket is te lang (${n} tekens): kies een korter pad met --socket.`;
+  if (n > 100) return pt("sshcli.theSocketPathIsToo", { n });
   return null;
 }
 
@@ -220,20 +196,23 @@ function clock(): string {
 }
 
 export function duration(hours: number): string {
-  if (hours >= 1) return `${Number.isInteger(hours) ? hours : hours.toLocaleString("nl-BE", { maximumFractionDigits: 2 })} uur`;
+  if (hours >= 1)
+    return pt("sshcli.hours", {
+      hours: Number.isInteger(hours) ? hours : hours.toLocaleString(numberLocale(), { maximumFractionDigits: 2 }),
+    });
   const minutes = Math.round(hours * 60);
-  if (minutes >= 1) return `${minutes} minuten`;
-  return `${Math.max(1, Math.round(hours * 3600))} seconden`;
+  if (minutes >= 1) return pt("sshcli.minutesMinutes", { minutes });
+  return pt("sshcli.vSeconds", { v: Math.max(1, Math.round(hours * 3600)) });
 }
 
-const keyCount = (n: number) => `${n} sleutel${n === 1 ? "" : "s"}`;
+const keyCount = (n: number) => (n === 1 ? pt("sshcli.oneKey") : pt("sshcli.nKeys", { n }));
 
 export function describeSign(e: SignEvent): string {
   const name = `"${printable(e.key.comment)}"`;
-  if (!e.what) return `Ondertekend met ${name}`;
-  if ("user" in e.what) return `Ondertekend met ${name}: SSH-login als ${printable(e.what.user)}`;
-  if (e.what.namespace === "git") return `Ondertekend met ${name}: git-handtekening`;
-  return `Ondertekend met ${name}: handtekening (namespace ${printable(e.what.namespace)})`;
+  if (!e.what) return pt("sshcli.signedWithName", { name });
+  if ("user" in e.what) return pt("sshcli.signedWithNameSshLogin", { name, printable: printable(e.what.user) });
+  if (e.what.namespace === "git") return pt("sshcli.signedWithNameGitSignature", { name });
+  return pt("sshcli.signedWithNameSignatureNamespace", { name, printable: printable(e.what.namespace) });
 }
 
 /** Wat er veranderde tussen twee ladingen, bv. " (nieuw: A; weg: B)". */
@@ -242,7 +221,7 @@ export function keyChange(before: readonly LoadedKey[], after: readonly LoadedKe
   const has = new Set(after.map((k) => k.fingerprint));
   const added = after.filter((k) => !had.has(k.fingerprint)).map((k) => printable(k.comment));
   const removed = before.filter((k) => !has.has(k.fingerprint)).map((k) => printable(k.comment));
-  const parts = [added.length ? `nieuw: ${added.join(", ")}` : "", removed.length ? `weg: ${removed.join(", ")}` : ""];
+  const parts = [added.length ? pt("sshcli.newV", { v: added.join(", ") }) : "", removed.length ? pt("sshcli.gone", { v: removed.join(", ") }) : ""];
   const text = parts.filter(Boolean).join("; ");
   return text ? ` (${text})` : "";
 }
@@ -265,7 +244,7 @@ function printKeys(loaded: VaultKeys): void {
     const targets = targetsOf(k);
     say(`  ${printable(k.comment).padEnd(width)}  ${k.type.padEnd(19)}  ${k.fingerprint}${targets ? `  ${targets}` : ""}`);
   }
-  for (const s of loaded.skipped) say(`  Overgeslagen: ${printable(s.name)} (${printable(s.reason)})`);
+  for (const s of loaded.skipped) say(pt("sshcli.skippedPrintablePrintable2", { printable: printable(s.name), printable2: printable(s.reason) }));
 }
 
 // --------------------------------------------------------------------------- ontgrendelen
@@ -275,11 +254,11 @@ export function passphrasePrompt(read: (question: string) => Promise<string> = (
   let explained = false;
   return async (name: string, attempt: number): Promise<string> => {
     if (!explained) {
-      say("Sleutels met een wachtzin: typ de wachtzin (blijft enkel in het geheugen), Enter = overslaan.");
+      say(pt("sshcli.keysWithAPassphraseType"));
       explained = true;
     }
-    if (attempt > 1) say(`  De wachtzin klopt niet (poging ${attempt} van ${MAX_ATTEMPTS}).`);
-    return read(`  Wachtzin voor "${printable(name)}": `);
+    if (attempt > 1) say(pt("sshcli.thePassphraseIsWrongAttempt", { attempt, MAX_ATTEMPTS }));
+    return read(pt("sshcli.passphraseForPrintable", { printable: printable(name) }));
   };
 }
 
@@ -295,10 +274,10 @@ async function unlock(cfg: AgentConfig, o: AgentOptions): Promise<Session> {
     if (!(err instanceof NeedsTwoFactor)) throw err;
     if (!process.stdin.isTTY) {
       throw new VaultXError(
-        "Je kluis vraagt een code van je authenticator-app. Start de agent één keer in een terminal; daarna onthoudt VaultX dit toestel 30 dagen.",
+        pt("sshcli.yourVaultAsksForA"),
       );
     }
-    const code = (await ask("Code uit je authenticator-app: ")).trim();
+    const code = (await ask(pt("sshcli.codeFromYourAuthenticatorApp"))).trim();
     return login(http, cfg.server, cfg.email, password, credentials, name, deviceType(), code);
   }
 }
@@ -306,12 +285,12 @@ async function unlock(cfg: AgentConfig, o: AgentOptions): Promise<Session> {
 function inUse(message: string, path: string): VaultXError {
   if (path === WINDOWS_PIPE) {
     return new VaultXError(
-      `${message}: waarschijnlijk de Windows-dienst "OpenSSH Authentication Agent". Zet die uit ` +
-        "(PowerShell als beheerder: Stop-Service ssh-agent; Set-Service ssh-agent -StartupType Disabled) " +
-        "of kies een eigen pipe met --socket \\\\.\\pipe\\vaultx-ssh-agent en zet SSH_AUTH_SOCK daarop.",
+      pt("sshcli.messageProbablyTheWindowsService", { message }) +
+        pt("sshcli.powershellAsAdministratorStopService") +
+        pt("sshcli.orChooseYourOwnPipe"),
     );
   }
-  return new VaultXError(`${message}. Loopt er al een vaultx-ssh-agent? Stop die eerst, of kies een ander pad met --socket.`);
+  return new VaultXError(pt("sshcli.messageIsAVaultxSsh", { message }));
 }
 
 // --------------------------------------------------------------------------- start
@@ -322,8 +301,8 @@ async function runStart(o: AgentOptions): Promise<number> {
   const cfg = (await loadAgentConfig(home)) ?? { server: "", email: "", deviceId: randomUUID() };
   if (o.server) cfg.server = cleanServer(o.server);
   if (o.email) cfg.email = o.email.trim();
-  if (!cfg.server) cfg.server = cleanServer(await ask("VaultX-server (bv. https://vaultx.example.com): "));
-  if (!cfg.email) cfg.email = (await ask("E-mailadres in VaultX: ")).trim();
+  if (!cfg.server) cfg.server = cleanServer(await ask(pt("sshcli.vaultxServerEGHttps")));
+  if (!cfg.email) cfg.email = (await ask(pt("sshcli.emailAddressInVaultx"))).trim();
   warnPlainHttp(cfg.server);
 
   const socketPath = o.socket ? (isPipe(o.socket) ? o.socket : resolve(o.socket)) : defaultSocket(home);
@@ -358,7 +337,7 @@ async function runStart(o: AgentOptions): Promise<number> {
     await saveAgentConfig(home, cfg);
     api = new VaultApi(http, cfg.server, session, (s) => refreshSession(http, cfg.server, s));
     if (!(await api.pluginOn())) {
-      throw new VaultXError("De plugin SSH-kluis staat uit in VaultX (Instellingen > Plugins): de agent start niet.");
+      throw new VaultXError(pt("sshcli.theSshVaultPluginIs"));
     }
     revision = await api.revision();
     latest = latestRelease(http, cfg.server, TOOL);
@@ -368,7 +347,7 @@ async function runStart(o: AgentOptions): Promise<number> {
     await server.close();
     throw err;
   }
-  passphrases.stopAsking(process.stdin.isTTY ? RESTART : NO_TERMINAL);
+  passphrases.stopAsking(process.stdin.isTTY ? restart() : noTerminal());
   store.replace(loaded.keys);
   let current = loaded.keys;
   // Overgeslagen items enkel melden als ze nieuw zijn (niet bij elke vernieuwing opnieuw).
@@ -380,19 +359,19 @@ async function runStart(o: AgentOptions): Promise<number> {
   if (!o.sshConfig) await removeSshFiles(home);
   const written = await files(loaded.keys);
 
-  say(`vaultx-ssh-agent ${AGENT_VERSION}: ${keyCount(loaded.keys.length)} uit je kluis, enkel in het geheugen.`);
+  say(pt("sshcli.vaultxSshAgentAgentVersion", { AGENT_VERSION, keyCount: keyCount(loaded.keys.length) }));
   printKeys(loaded);
   if (!loaded.keys.length) {
-    say("  Nog geen SSH-sleutels: maak er een in VaultX (Mijn kluis > + Nieuw > SSH-sleutel); hij komt vanzelf binnen.");
+    say(pt("sshcli.noSshKeysYetMake"));
   }
   say(`Agent: ${socketPath}`);
-  if (socketPath === WINDOWS_PIPE) say("  ssh en git van OpenSSH voor Windows vinden hem vanzelf.");
+  if (socketPath === WINDOWS_PIPE) say(pt("sshcli.sshAndGitFromOpenssh"));
   else if (isPipe(socketPath)) say(`  PowerShell: $env:SSH_AUTH_SOCK = "${socketPath}"`);
   else say(`  export SSH_AUTH_SOCK=${shellWord(socketPath)}`);
   if (written) {
-    say(`SSH-config: ${written.path} (${written.hosts} host${written.hosts === 1 ? "" : "s"})`);
-    say(`  zet bovenaan ~/.ssh/config: Include ${configPath(written.path) ?? written.path}`);
-    for (const s of written.skipped) say(`  Niet in de ssh_config (vreemde tekens): ${s}`);
+    say(`SSH config: ${written.path} (${written.hosts} host${written.hosts === 1 ? "" : "s"})`);
+    say(pt("sshcli.putAtTheTopOf", { configPath: configPath(written.path) ?? written.path }));
+    for (const s of written.skipped) say(pt("sshcli.notInTheSshConfig", { s }));
   }
   // Client-apps 14/12, punt 3: een nieuwere agent op deze VaultX melden, bij het starten en elke dag.
   let told = "";
@@ -406,7 +385,7 @@ async function runStart(o: AgentOptions): Promise<number> {
     }
   };
   await tellUpdate(latest);
-  say(o.lockAfter ? `Vergrendelt na ${duration(o.lockAfter)} zonder handtekening. Stoppen: Ctrl+C.` : "Stoppen: Ctrl+C.");
+  say(o.lockAfter ? pt("sshcli.locksAfterDurationWithoutA", { duration: duration(o.lockAfter) }) : pt("sshcli.stopCtrlC"));
 
   return new Promise<number>((finish) => {
     let running = false;
@@ -432,7 +411,7 @@ async function runStart(o: AgentOptions): Promise<number> {
       running = true;
       try {
         if (!(await api.pluginOn())) {
-          await stop(0, `${clock()} De plugin SSH-kluis staat uit in VaultX: de agent stopt en wist de sleutels.`);
+          await stop(0, pt("sshcli.clockTheSshVaultPlugin", { clock: clock() }));
           return;
         }
         if (Date.now() - checkedAt >= DAY) {
@@ -448,17 +427,17 @@ async function runStart(o: AgentOptions): Promise<number> {
         store.replace(next.keys);
         current = next.keys;
         await files(next.keys);
-        say(`${clock()} Bijgewerkt uit VaultX: ${keyCount(next.keys.length)}${change}`);
+        say(pt("sshcli.clockUpdatedFromVaultxKeycount", { clock: clock(), keyCount: keyCount(next.keys.length), change }));
         for (const s of next.skipped.filter((x) => !skippedBefore.has(skipKey(x)))) {
-          say(`  Overgeslagen: ${printable(s.name)} (${printable(s.reason)})`);
+          say(pt("sshcli.skippedPrintablePrintable2", { printable: printable(s.name), printable2: printable(s.reason) }));
         }
         skippedBefore = new Set(next.skipped.map(skipKey));
       } catch (err) {
         const text = err instanceof Error ? err.message : String(err);
         if (err instanceof VaultXError && err.status === 401) {
-          await stop(1, `${clock()} VaultX: ${text}. De agent stopt en wist de sleutels; start hem opnieuw.`, true);
+          await stop(1, pt("sshcli.clockVaultxTextTheAgent", { clock: clock(), text }), true);
         } else {
-          process.stderr.write(`${clock()} VaultX niet bereikbaar (${text}): de agent werkt verder met de sleutels in het geheugen.\n`);
+          process.stderr.write(pt("sshcli.clockVaultxNotReachableText", { clock: clock(), text }));
         }
       } finally {
         running = false;
@@ -471,17 +450,17 @@ async function runStart(o: AgentOptions): Promise<number> {
       idle = setInterval(
         () => {
           if (Date.now() - lastUse >= lockMs) {
-            void stop(0, `${clock()} Vergrendeld na ${duration(o.lockAfter)} zonder handtekening: sleutels gewist. Opnieuw: node vaultx-ssh-agent.mjs start`);
+            void stop(0, pt("sshcli.clockLockedAfterDurationWithout", { clock: clock(), duration: duration(o.lockAfter) }));
           }
         },
         Math.max(250, Math.min(60_000, lockMs / 4)),
       );
     }
-    process.on("SIGINT", () => void stop(0, "Gestopt: sleutels gewist."));
-    process.on("SIGTERM", () => void stop(0, "Gestopt: sleutels gewist."));
+    process.on("SIGINT", () => void stop(0, pt("sshcli.stoppedKeysWiped")));
+    process.on("SIGTERM", () => void stop(0, pt("sshcli.stoppedKeysWiped")));
     if (platform() !== "win32") {
       // In een terminal: venster dicht = stoppen. In de achtergrond (systemd, nohup): meteen ophalen.
-      process.on("SIGHUP", () => void (process.stdout.isTTY ? stop(0, "Terminal gesloten: sleutels gewist.") : round(true)));
+      process.on("SIGHUP", () => void (process.stdout.isTTY ? stop(0, pt("sshcli.terminalClosedKeysWiped")) : round(true)));
     }
   });
 }
@@ -493,16 +472,16 @@ async function runLogout(): Promise<void> {
   await removeSshFiles(home);
   say(
     cfg
-      ? `Vergeten: server, e-mailadres, onthoud-token en ssh_config (${home}). ` +
-          `Meld het toestel ook af in VaultX: Mijn kluis > Apps, apparaten en beveiliging > Apparaten (${CLIENT_NAME}).`
-      : `Niets onthouden (configmap: ${home}).`,
+      ? pt("sshcli.forgottenServerEmailAddressRemember", { home }) +
+          pt("sshcli.alsoSignTheDeviceOut", { CLIENT_NAME })
+      : pt("sshcli.nothingRememberedConfigFolderHome", { home }),
   );
 }
 
 export async function main(argv: string[]): Promise<number> {
   const major = Number(process.versions.node.split(".")[0]);
   if (major < 20) {
-    process.stderr.write(`vaultx-ssh-agent heeft Node.js 20 of nieuwer nodig (dit is ${process.version}).\n`);
+    process.stderr.write(pt("sshcli.vaultxSshAgentNeedsNode", { version: process.version }));
     return 1;
   }
   let o: AgentOptions;
@@ -513,7 +492,7 @@ export async function main(argv: string[]): Promise<number> {
     return 2;
   }
   if (o.command === "help") {
-    say(HELP);
+    say(help());
     return 0;
   }
   if (o.command === "version") {

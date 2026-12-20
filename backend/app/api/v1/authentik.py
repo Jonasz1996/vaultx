@@ -12,7 +12,7 @@ router = APIRouter(prefix="/organizations/{org_id}/authentik", tags=["authentik"
 @router.get(
     "/outposts",
     response_model=AuthentikOutpostsOut,
-    summary="Proxy-outposts in Authentik, om op een NPM-koppeling te kiezen",
+    summary="Proxy outposts in Authentik, to choose on an NPM connection",
 )
 async def list_outposts(org_id: UUID, request: Request, p: CurrentPrincipal, settings: SettingsDep):
     # Tests zetten app.state.authentik_client_factory om tegen een nep-Authentik te praten.

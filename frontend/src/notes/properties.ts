@@ -5,6 +5,7 @@
 
 import { DATE_RE, DATETIME_RE, inferType, typeOf, type PropertyType, type PropertyTypes, type PropertyValue } from "./propertyTypes";
 import { isMap, keyOfLine, parseYaml, type YamlValue } from "./yaml";
+import { t } from "../i18n";
 
 const isScalar = (v: YamlValue) => v === null || typeof v !== "object";
 
@@ -123,7 +124,7 @@ export function readProperties(body: string, types: PropertyTypes): { props: Pro
     return { props: [], error: e instanceof Error ? e.message : String(e) };
   }
   if (data === null) return { props: [], error: null };
-  if (!isMap(data)) return { props: [], error: "geen lijst van eigenschappen (sleutel: waarde)" };
+  if (!isMap(data)) return { props: [], error: t("notesUi.properties.noListOfPropertiesKey") };
   const props = entries(block.lines)
     .filter((e) => Object.prototype.hasOwnProperty.call(data, e.key))
     .map((e): PropertyView => {

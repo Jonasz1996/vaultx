@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.context import RequestMeta
 from app.core.errors import AuthenticationError, InvalidOperationError, NotFoundError
+from app.core.i18n import _
 from app.core.security import hash_token, new_token
 from app.models import ApiKey, User
 from app.models.base import utcnow
@@ -38,14 +39,14 @@ def key_warnings(key: ApiKey, now: datetime | None = None) -> list[str]:
     now = now or utcnow()
     out = []
     if key.expires_at is None:
-        out.append("geen vervaldatum")
+        out.append(_("no expiry date"))
     elif key.expires_at <= now:
-        out.append("verlopen")
+        out.append(_("expired"))
     if key.last_used_at is None:
         if now - key.created_at >= NEVER_USED_AFTER:
-            out.append("nooit gebruikt")
+            out.append(_("never used"))
     elif now - key.last_used_at >= UNUSED_AFTER:
-        out.append(f"{(now - key.last_used_at).days} dagen niet gebruikt")
+        out.append(_("{days} days not used", days=(now - key.last_used_at).days))
     return out
 
 
@@ -74,9 +75,11 @@ class ApiKeyService:
         self, p: Principal, name: str, expires_in_days: int, prefix: str = TOKEN_PREFIX
     ) -> tuple[ApiKey, str]:
         if not 1 <= expires_in_days <= MAX_EXPIRES_DAYS:
-            raise InvalidOperationError(f"Een sleutel verloopt na 1 tot {MAX_EXPIRES_DAYS} dagen")
+            raise InvalidOperationError(
+                _("A key expires after 1 to {MAX_EXPIRES_DAYS} days", MAX_EXPIRES_DAYS=MAX_EXPIRES_DAYS)
+            )
         if p.auth_method == "api_key":
-            raise InvalidOperationError("Met een API-sleutel kan je geen nieuwe sleutels maken")
+            raise InvalidOperationError(_("You can't create new keys with an API key"))
         count = await self.db.scalar(
             select(func.count())
             .select_from(ApiKey)
@@ -84,7 +87,10 @@ class ApiKeyService:
         )
         if (count or 0) >= MAX_KEYS_PER_USER:
             raise InvalidOperationError(
-                f"Je hebt al {MAX_KEYS_PER_USER} sleutels; trek er eerst een in die je niet meer gebruikt"
+                _(
+                    "You already have {MAX_KEYS_PER_USER} keys; revoke one you no longer use first",
+                    MAX_KEYS_PER_USER=MAX_KEYS_PER_USER,
+                )
             )
         token = prefix + new_token(32)
         key = ApiKey(
@@ -117,7 +123,7 @@ class ApiKeyService:
             )
         )
         if key is None:
-            raise NotFoundError("Sleutel niet gevonden")
+            raise NotFoundError(_("Key not found"))
         key.revoked_at = utcnow()
         await self.audit.record(
             "api_key.revoke",
@@ -131,16 +137,16 @@ class ApiKeyService:
     async def authenticate(self, token: str, meta: RequestMeta, prefix: str = TOKEN_PREFIX) -> User:
         """Zoekt de gebruiker bij een sleutel en werkt "laatst gebruikt" bij."""
         if not token.startswith(prefix):
-            raise AuthenticationError("Ongeldige of ingetrokken API-sleutel")
+            raise AuthenticationError(_("Invalid or revoked API key"))
         key = await self.db.scalar(select(ApiKey).where(ApiKey.token_hash == hash_token(token)))
         now = utcnow()
         if key is None or key.revoked_at is not None:
-            raise AuthenticationError("Ongeldige of ingetrokken API-sleutel")
+            raise AuthenticationError(_("Invalid or revoked API key"))
         if key.expires_at is not None and key.expires_at <= now:
-            raise AuthenticationError("API-sleutel verlopen")
+            raise AuthenticationError(_("API key expired"))
         user = await self.db.get(User, key.user_id)
         if user is None or not user.is_active:
-            raise AuthenticationError("Account gedeactiveerd")
+            raise AuthenticationError(_("Account deactivated"))
         if key.last_used_at is None or now - key.last_used_at >= LAST_USED_RESOLUTION:
             key.last_used_at = now
             key.last_used_ip = meta.ip_address

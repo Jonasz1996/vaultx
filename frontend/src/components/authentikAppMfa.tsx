@@ -4,17 +4,18 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "../api/client";
 import type { AuthentikAppMfa, AuthentikAppMfaApp, MfaVerdict } from "../api/types";
 import { Badge, Card, Empty, ErrorBox, Loading } from "./ui";
+import { t } from "../i18n";
 
 const VERDICT: Record<MfaVerdict, { label: string; tone: "good" | "warn" | "bad" | "neutral"; hint: string }> = {
-  none: { label: "geen", tone: "bad", hint: "Een wachtwoord volstaat." },
+  none: { get label() { return t("authentikUi.authentikAppMfa.none"); }, tone: "bad", get hint() { return t("authentikUi.authentikAppMfa.aPasswordIsEnough"); } },
   optional: {
-    label: "optioneel",
+    get label() { return t("authentikUi.authentikAppMfa.optional"); },
     tone: "warn",
-    hint: "Enkel wie in Authentik een toestel heeft, moet het gebruiken; de rest komt binnen met een wachtwoord.",
+    get hint() { return t("authentikUi.authentikAppMfa.onlyWhoeverHasADevice"); },
   },
-  conditional: { label: "een beleid beslist", tone: "warn", hint: "Een beleid op de MFA-stap beslist of ze loopt." },
-  required: { label: "verplicht", tone: "good", hint: "Zonder tweede factor geen toegang." },
-  unknown: { label: "onbekend", tone: "neutral", hint: "De flow is niet te lezen." },
+  conditional: { get label() { return t("authentikUi.authentikAppMfa.aPolicyDecides"); }, tone: "warn", get hint() { return t("authentikUi.authentikAppMfa.aPolicyOnTheMfa"); } },
+  required: { get label() { return t("authentikUi.authentikAppMfa.required"); }, tone: "good", get hint() { return t("authentikUi.authentikAppMfa.noAccessWithoutASecond"); } },
+  unknown: { get label() { return t("authentikUi.authentikAppMfa.unknown"); }, tone: "neutral", get hint() { return t("authentikUi.authentikAppMfa.theFlowCanTBe"); } },
 };
 
 const CLASSES: Record<string, string> = {
@@ -38,15 +39,15 @@ export function AuthentikAppMfaCard() {
   return (
     <Card
       id="tweede-factor-per-app"
-      title="Tweede factor per app"
+      title={t("authentikUi.authentikAppMfa.secondFactorPerApp")}
       actions={
         <button
           className="btn small"
           onClick={() => void q.refetch()}
           disabled={q.isFetching}
-          aria-label="Opnieuw nakijken: tweede factor per app"
+          aria-label={t("authentikUi.authentikAppMfa.checkAgainSecondFactorPer")}
         >
-          {q.isFetching ? "Bezig…" : "Opnieuw nakijken"}
+          {q.isFetching ? t("authentikUi.authentikAppMfa.working") : t("authentikUi.authentikAppMfa.checkAgain")}
         </button>
       }
     >
@@ -62,7 +63,7 @@ function AppMfaBody({ d }: { d: AuthentikAppMfa }) {
     return (
       <div className="warn-box small">
         <p>{d.error}</p>
-        <p>Geef het VaultX-serviceaccount in Authentik deze leesrechten (via zijn rol), of gebruik een token van een beheerder:</p>
+        <p>{t("authentikUi.authentikAppMfa.giveTheVaultxServiceAccount")}</p>
         <ul>
           {d.missing_rights.map((r) => (
             <li key={r}>
@@ -72,46 +73,45 @@ function AppMfaBody({ d }: { d: AuthentikAppMfa }) {
         </ul>
       </div>
     );
-  if (!d.authentik) return <p className="small muted">{d.error ?? "Authentik is niet bereikbaar."}</p>;
+  if (!d.authentik) return <p className="small muted">{d.error ?? t("authentikUi.authentikAppMfa.authentikIsNotReachable")}</p>;
   const df = d.default_flow;
   const always = d.counts.required ?? 0;
   return (
     <>
       {df && (
         <p className="small">
-          Aanmelden bij Authentik zelf (<code>{df.slug}</code>
-          {df.fallback ? ": de brand heeft geen aanmeldflow, Authentik neemt de eerste" : ""}):{" "}
+          {t("authentikUi.authentikAppMfa.signingInToAuthentikItself")}<code>{df.slug}</code>
+          {df.fallback ? t("authentikUi.authentikAppMfa.theBrandHasNoAuthentication") : ""}):{" "}
           <Badge tone={VERDICT[df.verdict].tone}>{VERDICT[df.verdict].label}</Badge> {VERDICT[df.verdict].hint}
         </p>
       )}
       {d.weakest_flow && (
         <div className="warn-box small">
           <p>
-            De aanmeldflow <code>{d.weakest_flow.slug}</code>
-            {d.weakest_flow.apps.length > 0 && <> (van {d.weakest_flow.apps.join(", ")})</>} vraagt minder dan die
-            van de brand. Wie zich daar aanmeldt, heeft een sessie die ook voor de andere apps geldt.
+            {t("authentikUi.authentikAppMfa.theAuthenticationFlow")} <code>{d.weakest_flow.slug}</code>
+            {d.weakest_flow.apps.length > 0 && <> ({t("authentikUi.authentikAppMfa.ofApps", { apps: d.weakest_flow.apps.join(", ") })})</>} {t("authentikUi.authentikAppMfa.asksForLessThanThe")}
           </p>
         </div>
       )}
       {d.apps.length === 0 ? (
-        <Empty>Geen apps met een provider in Authentik.</Empty>
+        <Empty>{t("authentikUi.authentikAppMfa.noAppsWithAProvider")}</Empty>
       ) : (
         <>
           <p className="small">
             <strong>
-              {always} van {d.apps.length}
+              {t("authentikUi.authentikAppMfa.xOfY", { x: always, y: d.apps.length })}
             </strong>{" "}
-            apps vragen altijd een tweede factor. Apps waar een wachtwoord volstaat, staan bovenaan.
+            {t("authentikUi.authentikAppMfa.appsAlwaysAskForA")}
           </p>
           <div className="table-wrap">
             <table>
               <thead>
                 <tr>
                   <th>App</th>
-                  <th>Soort</th>
+                  <th>{t("authentikUi.authentikAppMfa.kind")}</th>
                   <th>Flow</th>
-                  <th>Tweede factor</th>
-                  <th>Opmerking</th>
+                  <th>{t("authentikUi.authentikAppMfa.secondFactor")}</th>
+                  <th>{t("authentikUi.authentikAppMfa.note")}</th>
                   <th>
                     <span className="sr-only">In Authentik</span>
                   </th>
@@ -127,10 +127,8 @@ function AppMfaBody({ d }: { d: AuthentikAppMfa }) {
         </>
       )}
       <p className="small muted">
-        Alleen lezen. Een Authentik-sessie geldt voor alle apps; LDAP en RADIUS binden elke keer apart. Een tweede
-        factor verplichten doe je in Authentik: in de MFA-stap van de aanmeldflow zet je <em>Not configured action</em>{" "}
-        op <em>Force the user to configure an authenticator</em>. Voor één app zet je een MFA-stap in zijn
-        autorisatieflow: die loopt bij elke toegang.
+        {t("authentikUi.authentikAppMfa.readOnlyAnAuthentikSession")} <em>Not configured action</em>{" "}
+        {t("authentikUi.authentikAppMfa.on")} <em>Force the user to configure an authenticator</em>{t("authentikUi.authentikAppMfa.forOneAppYouPut")}
       </p>
     </>
   );
@@ -151,11 +149,11 @@ function AppRow({ a }: { a: AuthentikAppMfaApp }) {
         {BIND.has(a.kind) ? (
           <div className="muted">bindflow</div>
         ) : (
-          a.own_flow && <div className="muted">eigen aanmeldflow</div>
+          a.own_flow && <div className="muted">{t("authentikUi.authentikAppMfa.ownAuthenticationFlow")}</div>
         )}
       </td>
       <td>
-        <Badge tone={v.tone}>{a.every_visit ? "verplicht, bij elke toegang" : v.label}</Badge>
+        <Badge tone={v.tone}>{a.every_visit ? t("authentikUi.authentikAppMfa.requiredOnEveryAccess") : v.label}</Badge>
         {a.verdict !== "none" && classes && <div className="small muted">{classes}</div>}
       </td>
       <td className="small">
@@ -164,7 +162,7 @@ function AppRow({ a }: { a: AuthentikAppMfaApp }) {
       <td>
         {a.link && (
           <a href={a.link} target="_blank" rel="noreferrer">
-            Openen in Authentik<span className="sr-only">: {a.name}</span>
+            {t("authentikUi.authentikAppMfa.openInAuthentik")}<span className="sr-only">: {a.name}</span>
           </a>
         )}
       </td>

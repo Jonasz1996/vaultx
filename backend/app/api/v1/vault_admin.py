@@ -59,10 +59,7 @@ class VaultAdminPage(BaseModel):
 @router.get(
     "",
     response_model=VaultAdminPage,
-    summary=(
-        "Kluisoverzicht: per gebruiker kluis, tweestapsverificatie, passkeys om te ontgrendelen, apparaten "
-        "(nooit inhoud)"
-    ),
+    summary=("Vault overview: per user vault, two-step login, passkeys to unlock, devices (never content)"),
 )
 async def vault_overview(
     p: CurrentPrincipal,

@@ -8,13 +8,14 @@
 // rekenen met dezelfde posities, ook als er al <mark>s in de kopie staan (die zijn inline).
 
 import type { LinkHighlightColor } from "../api/types";
+import { t as tx } from "../i18n";
 
 export const HL_COLORS: readonly LinkHighlightColor[] = ["geel", "groen", "blauw", "roze"];
 export const HL_LABELS: Record<LinkHighlightColor, string> = {
-  geel: "Geel",
-  groen: "Groen",
-  blauw: "Blauw",
-  roze: "Roze",
+  get geel() { return tx("linksUi.highlights.yellow"); },
+  get groen() { return tx("linksUi.highlights.green"); },
+  get blauw() { return tx("linksUi.highlights.blue"); },
+  get roze() { return tx("linksUi.highlights.pink"); },
 };
 /** Zoveel tekens ervoor en erna bewaart VaultX, om een markering terug te vinden. */
 export const CONTEXT = 32;
@@ -236,5 +237,5 @@ export function excerpt(text: string, max = 80): string {
 
 /** "1 markering", "3 markeringen". */
 export function countLabel(n: number): string {
-  return n === 1 ? "1 markering" : `${n} markeringen`;
+  return n === 1 ? tx("linksUi.highlights.k1Highlight") : tx("linksUi.highlights.nHighlights", { n });
 }

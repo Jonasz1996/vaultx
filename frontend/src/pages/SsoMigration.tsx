@@ -40,7 +40,7 @@ import { useWebVault } from "../vault/webSession";
 import { QuickNpmSetup } from "../components/quickNpm";
 import { SsoInventory, currentLabel } from "../components/ssoInventory";
 import { LdapLoginCard } from "../components/ldapLogin";
-import { labels, useT } from "../i18n";
+import { labels, locale, t as tx, useT } from "../i18n";
 
 const METHOD_LABEL = labels("ssoMigration.methods", ["oidc", "ldap", "forward_auth", "keep_local"]) as Record<
   SsoMethod,
@@ -124,7 +124,7 @@ function BreakglassStep({
       item.login.uris = row.url ? [{ uri: row.url, match: null }] : [];
       item.notes =
         t("ssoMigration.breakglassStep.localEmergencyAccountFor", { name: row.name }) +
-        t("ssoMigration.breakglassStep.onlyUseItWhen", { toLocaleString: new Date().toLocaleString("nl-BE") });
+        t("ssoMigration.breakglassStep.onlyUseItWhen", { toLocaleString: new Date().toLocaleString((locale() === "nl" ? "nl-BE" : locale())) });
       // Niet automatisch invullen: normaal meld je je via Authentik aan (VaultX Invuller).
       item.fields = [
         { name: "vx:invullen", value: "nee", type: 0, linkedId: null },
@@ -777,7 +777,7 @@ export function SsoMigrationPage() {
                       )}
                       {r.stale && (
                         <Badge
-                          title={`Staat niet meer in NPM${r.stale_since ? t("ssoMigration.ssoMigrationPage.since", { date: formatDate(r.stale_since) }) : ""}. Verwijder de app uit de catalogus als ze echt weg is.`}
+                          title={tx("ui.ssoMigration.noLongerInNpmWord", { word: r.stale_since ? t("ssoMigration.ssoMigrationPage.since", { date: formatDate(r.stale_since) }) : "" })}
                         >
                           {t("ssoMigration.ssoMigrationPage.stale")}
                         </Badge>

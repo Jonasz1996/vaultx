@@ -5,6 +5,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator
 
+from app.core.i18n import _
 from app.schemas.common import ORMModel
 from app.services.npm_protect import normalize_outpost_url
 from app.services.npm_publish import THEME_URL_RE, valid_theme_template
@@ -24,7 +25,7 @@ def _check_url(value: str | None) -> str | None:
     if not value:
         return None
     if not value.startswith(("http://", "https://")):
-        raise ValueError("URL moet met http:// of https:// beginnen")
+        raise ValueError(_("URL must start with http:// or https://"))
     return value
 
 
@@ -43,7 +44,7 @@ def _check_outpost_pk(value: str | None) -> str | None:
     try:
         return str(UUID(value.strip()))
     except ValueError as exc:
-        raise ValueError("Ongeldige outpost (verwacht de UUID van de outpost in Authentik)") from exc
+        raise ValueError(_("Invalid outpost (expected the UUID of the outpost in Authentik)")) from exc
 
 
 def _check_probe_host(value: str | None) -> str | None:
@@ -51,7 +52,7 @@ def _check_probe_host(value: str | None) -> str | None:
         return None
     value = value.strip().strip("[]")
     if not PROBE_HOST_RE.fullmatch(value):
-        raise ValueError("Geef enkel een hostnaam of IP-adres op, zonder http:// of poort")
+        raise ValueError(_("Give only a host name or IP address, without http:// or port"))
     return value
 
 
@@ -61,7 +62,10 @@ def _check_theme_template(value: str | None) -> str | None:
     value = value.strip()
     if not valid_theme_template(value):
         raise ValueError(
-            "Geef een http(s)-URL op, met {app} voor de naam van de app, bv. https://css.example.be/{app}.css"
+            _(
+                "Give an http(s) URL, with {app} for the name of the app, e.g. "
+                "https://css.example.be/{app}.css"
+            )
         )
     return value
 
@@ -71,7 +75,7 @@ def _check_theme_url(value: str | None) -> str | None:
         return None
     value = value.strip()
     if not THEME_URL_RE.fullmatch(value):
-        raise ValueError("Het CSS-thema moet een gewone http(s)-URL zijn, zonder spaties of aanhalingstekens")
+        raise ValueError(_("The CSS theme must be a plain http(s) URL, without spaces or quotes"))
     return value
 
 
@@ -86,37 +90,37 @@ class Warning_(BaseModel):
 class NpmConnectionCreate(BaseModel):
     name: str = Field(min_length=1, max_length=255)
     base_url: str = Field(
-        max_length=2048, description="Beheer-URL van NPM, bv. http://npm.lan:81", examples=["http://npm:81"]
+        max_length=2048, description="Admin URL of NPM, e.g. http://npm.lan:81", examples=["http://npm:81"]
     )
-    identity: str = Field(min_length=1, max_length=320, description="E-mailadres van het NPM-account")
-    secret: str = Field(min_length=1, max_length=1024, description="Wachtwoord; wordt nooit teruggegeven")
+    identity: str = Field(min_length=1, max_length=320, description="E-mail address of the NPM account")
+    secret: str = Field(min_length=1, max_length=1024, description="Password; never returned")
     verify_tls: bool = True
     enabled: bool = True
     write_enabled: bool = Field(
-        False, description="VaultX mag Authentik-bescherming zetten (account: Proxy Hosts = Manage)"
+        False, description="VaultX may set Authentik protection (account: Proxy Hosts = Manage)"
     )
     authentik_outpost_url: str | None = Field(
         None,
         max_length=2048,
-        description="Hoe nginx in NPM de Authentik-outpost bereikt",
+        description="How nginx in NPM reaches the Authentik outpost",
         examples=["http://authentik-server:9000"],
     )
     probe_host: str | None = Field(
         None,
         max_length=255,
-        description="Adres waarop VaultX de proxy hosts controleert; leeg = host van base_url",
+        description="Address where VaultX checks the proxy hosts; empty = host of base_url",
     )
     probe_http_port: int = Field(80, ge=1, le=65535)
     probe_https_port: int = Field(443, ge=1, le=65535)
     authentik_outpost_pk: str | None = Field(
         None,
         max_length=64,
-        description="Outpost in Authentik waarop VaultX zelf providers zet; leeg = niets aanmaken",
+        description="Outpost in Authentik where VaultX puts providers itself; empty = create nothing",
     )
     theme_css_template: str | None = Field(
         None,
         max_length=2048,
-        description="Standaard CSS-thema bij publiceren; {app} wordt de naam van de app",
+        description="Default CSS theme when publishing; {app} becomes the name of the app",
         examples=["https://css.example.be/{app}.css"],
     )
 
@@ -262,27 +266,27 @@ class ProtectionPlanOut(BaseModel):
     npm_id: int
     domain: str
     modified_on: str | None = Field(
-        description="Meesturen bij uitvoeren: zo weigert VaultX als de host intussen wijzigde"
+        description="Send along when running: that way VaultX refuses if the host changed in the meantime"
     )
     can_apply: bool
     checks: list[CheckOut]
     steps: list[str]
     before: HostConfigOut
     after: HostConfigOut
-    probe_url: str | None = Field(description="Waar VaultX de host achteraf aanspreekt")
+    probe_url: str | None = Field(description="Where VaultX reaches the host afterwards")
     authentik: dict[str, Any] | None = Field(
-        None, description="Fase 4: wat VaultX in Authentik aanmaakt of opruimt; null = niets"
+        None, description="Phase 4: what VaultX creates or cleans up in Authentik; null = nothing"
     )
 
 
 class ProtectionApply(BaseModel):
     action: ProtectionAction
     expected_modified_on: str | None = None
-    verify: bool = Field(True, description="Host vooraf en achteraf aanspreken; bij een fout terugzetten")
+    verify: bool = Field(True, description="Reach the host before and after; restore on an error")
     access: str = Field(
         "organization",
         pattern=ACCESS_PATTERN,
-        description="Toegang tot de Authentik-applicatie: all, organization of team:<slug>",
+        description="Access to the Authentik application: all, organization or team:<slug>",
     )
 
 
@@ -291,22 +295,22 @@ class ProtectionAccessIn(BaseModel):
 
     access: str = Field(
         pattern=ACCESS_PATTERN,
-        description="Nieuwe toegang tot de Authentik-applicatie: all, organization of team:<slug>",
+        description="New access to the Authentik application: all, organization or team:<slug>",
     )
 
 
 class ProtectionAccessOut(BaseModel):
     domain: str
-    previous: str = Field(description="De toegang nu (all, organization of team:<slug>)")
+    previous: str = Field(description="The access now (all, organization or team:<slug>)")
     previous_label: str
     access: str
     access_label: str
-    can_apply: bool = Field(description="Er is iets te wijzigen en niets houdt het tegen")
+    can_apply: bool = Field(description="There's something to change and nothing blocks it")
     checks: list[CheckOut]
     steps: list[str]
-    groups: list[str] = Field(description="De Authentik-groepen voor de nieuwe toegang")
+    groups: list[str] = Field(description="The Authentik groups for the new access")
     status: Literal["applied", "unchanged", "rolled_back", "rollback_failed", "refused"] | None = Field(
-        None, description="Na uitvoeren: wat er gebeurde; null bij een voorbeeld"
+        None, description="After running: what happened; null for a preview"
     )
     message: str | None = None
 
@@ -351,33 +355,36 @@ PUBLISH_DOMAIN_RE = r"^[A-Za-z0-9.-]{1,253}$"
 
 
 class PublishRequest(BaseModel):
-    name: str = Field(min_length=1, max_length=255, description="Naam in de catalogus en in Authentik")
-    domain: str = Field(pattern=PUBLISH_DOMAIN_RE, description="Eén domeinnaam, bv. app.example.be")
+    name: str = Field(min_length=1, max_length=255, description="Name in the catalog and in Authentik")
+    domain: str = Field(pattern=PUBLISH_DOMAIN_RE, description="One domain name, e.g. app.example.be")
     forward_scheme: Literal["http", "https"] = "http"
-    forward_host: str = Field(min_length=1, max_length=255, description="Hostnaam of IP van de app")
+    forward_host: str = Field(min_length=1, max_length=255, description="Host name or IP of the app")
     forward_port: int = Field(ge=1, le=65535)
-    certificate_id: int = Field(0, ge=0, description="Certificaat in NPM; 0 = geen (enkel http)")
+    certificate_id: int = Field(0, ge=0, description="Certificate in NPM; 0 = none (http only)")
     letsencrypt: bool = Field(
-        False, description="Nieuw Let's Encrypt-certificaat laten aanvragen via NPM (dan certificate_id 0)"
+        False,
+        description=("Have a new Let's Encrypt certificate requested through NPM (then certificate_id 0)"),
     )
-    ssl_forced: bool = Field(True, description="Met certificaat: http omleiden naar https, en HSTS")
+    ssl_forced: bool = Field(True, description="With certificate: redirect http to https, and HSTS")
     websockets: bool = True
     block_exploits: bool = True
     security_headers: bool = Field(True, description="X-Frame-Options, nosniff, Referrer-Policy, CSP ...")
-    theme_css_url: str | None = Field(None, max_length=2048, description="CSS-thema dat in elke pagina komt")
+    theme_css_url: str | None = Field(
+        None, max_length=2048, description="CSS theme that goes into every page"
+    )
     description: str | None = Field(None, max_length=200)
-    protect: bool = Field(True, description="Beschermen met Authentik (forward auth)")
+    protect: bool = Field(True, description="Protect with Authentik (forward auth)")
     access: str = Field(
         "organization",
         pattern=ACCESS_PATTERN,
-        description="Toegang tot de Authentik-applicatie: all, organization of team:<slug>",
+        description="Access to the Authentik application: all, organization or team:<slug>",
     )
 
     _theme = field_validator("theme_css_url")(_check_theme_url)
 
 
 class PublishApply(PublishRequest):
-    verify: bool = Field(True, description="Host achteraf aanspreken; bij een fout alles terugdraaien")
+    verify: bool = Field(True, description="Reach the host afterwards; roll everything back on an error")
 
 
 class CertificateOut(BaseModel):
@@ -393,7 +400,7 @@ class PublishPlanOut(BaseModel):
     can_apply: bool
     checks: list[CheckOut]
     steps: list[str]
-    host: dict[str, Any] = Field(description="De host zoals VaultX hem in NPM aanmaakt")
+    host: dict[str, Any] = Field(description="The host as VaultX creates it in NPM")
     certificate: CertificateOut | None = None
     probe_url: str | None = None
     authentik: dict[str, Any] | None = None
@@ -432,7 +439,7 @@ class ApplicationUpdate(BaseModel):
     tags: list[str] | None = Field(None, max_length=20)
     auto_update: bool | None = Field(
         None,
-        description="Sync mag naam, type, URL en aanmelding bijwerken; gaat uit bij handmatig wijzigen.",
+        description="Sync may update name, type, URL and sign-in; turns off on manual change.",
     )
 
     _url = field_validator("url")(_check_url)
@@ -474,7 +481,7 @@ class ApplicationOut(BaseModel):
     auto_update: bool
     hosts: list[ApplicationHostOut]
     warning_count: int
-    auto_login: bool = Field(False, description="Fase 5: automatische login via Authentik ingericht")
+    auto_login: bool = Field(False, description="Phase 5: automatic login through Authentik set up")
     created_at: datetime
     updated_at: datetime
 
@@ -491,7 +498,7 @@ class AuthentikOutpostOut(BaseModel):
 
 
 class AuthentikOutpostsOut(BaseModel):
-    configured: bool = Field(description="Staat de Authentik-API ingesteld op de VaultX-server?")
+    configured: bool = Field(description="Is the Authentik API set up on the VaultX server?")
     api_url: str
     outposts: list[AuthentikOutpostOut] = Field(default_factory=list)
     error: str | None = None

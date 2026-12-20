@@ -48,10 +48,10 @@ class MyAppOut(BaseModel):
 class MyAppsOut(BaseModel):
     authentik: bool
     error: str | None
-    linked: bool = Field(description="VaultX vond je Authentik-gebruiker (via je OIDC-login)")
+    linked: bool = Field(description="VaultX found your Authentik user (through your OIDC login)")
     apps: list[MyAppOut]
     requestable: list["RequestableOut"] = Field(
-        default_factory=list, description="Apps waar je toegang kan vragen"
+        default_factory=list, description="Apps where you can request access"
     )
 
 

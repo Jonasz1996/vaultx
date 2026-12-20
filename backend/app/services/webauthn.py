@@ -46,6 +46,7 @@ from webauthn.helpers.structs import (
 )
 
 from app.core.config import Settings
+from app.core.i18n import _
 from app.core.security import derive_key
 from app.models import WebAuthnCredential
 from app.repositories import WebAuthnCredentialRepository
@@ -110,14 +111,14 @@ def new_challenge(settings: Settings, user_id: UUID, purpose: str) -> bytes:
 def check_challenge(settings: Settings, user_id: UUID, purpose: str, challenge: bytes) -> int:
     """Controleert een challenge die VaultX zelf uitgaf; geeft het tijdstip (ms) terug."""
     if len(challenge) != 24 + _MAC_BYTES:
-        raise WebAuthnError("Ongeldige challenge. Probeer opnieuw.")
+        raise WebAuthnError(_("Invalid challenge. Try again."))
     body, mac = challenge[:24], challenge[24:]
     if not hmac.compare_digest(mac, _mac(settings, user_id, purpose, body)):
-        raise WebAuthnError("Ongeldige challenge. Probeer opnieuw.")
+        raise WebAuthnError(_("Invalid challenge. Try again."))
     issued_ms = int.from_bytes(body[:8], "big")
     age = time.time() * 1000 - issued_ms
     if age > CHALLENGE_SECONDS * 1000 or age < -60_000:
-        raise WebAuthnError("De aanvraag is verlopen. Probeer opnieuw.")
+        raise WebAuthnError(_("The request has expired. Try again."))
     return issued_ms
 
 
@@ -126,13 +127,13 @@ def parse_credential(raw: str | dict[str, Any]) -> dict[str, Any]:
     clientDataJson met kleine letters; de bibliotheek verwacht clientDataJSON."""
     if isinstance(raw, str):
         if len(raw) > MAX_CREDENTIAL_JSON:
-            raise WebAuthnError("Het antwoord van de sleutel is te groot.")
+            raise WebAuthnError(_("The key's answer is too big."))
         try:
             raw = json.loads(raw)
         except ValueError as exc:
-            raise WebAuthnError("Het antwoord van de sleutel is onleesbaar.") from exc
+            raise WebAuthnError(_("The answer of the key is unreadable.")) from exc
     if not isinstance(raw, dict) or not isinstance(raw.get("response"), dict):
-        raise WebAuthnError("Het antwoord van de sleutel is onleesbaar.")
+        raise WebAuthnError(_("The answer of the key is unreadable."))
     data = dict(raw)
     response = dict(data["response"])
     for alt in ("clientDataJson", "clientdatajson"):
@@ -152,7 +153,7 @@ def _client_challenge(data: dict[str, Any]) -> bytes:
         client_data = json.loads(base64url_to_bytes(data["response"]["clientDataJSON"]))
         return base64url_to_bytes(client_data["challenge"])
     except (KeyError, TypeError, ValueError) as exc:
-        raise WebAuthnError("Het antwoord van de sleutel is onleesbaar.") from exc
+        raise WebAuthnError(_("The answer of the key is unreadable.")) from exc
 
 
 def _transports(values: list[str] | None) -> list[AuthenticatorTransport] | None:
@@ -189,8 +190,10 @@ class WebAuthnService:
         rp = rp_id(self.settings)
         if rp is None:
             raise WebAuthnError(
-                "Beveiligingssleutels werken enkel op een domeinnaam. Stel VAULTX_PUBLIC_URL in op "
-                "het https-adres van VaultX (bv. https://vaultx.example.com)."
+                _(
+                    "Security keys only work on a domain name. Set VAULTX_PUBLIC_URL to the https "
+                    "address of VaultX (e.g. https://vaultx.example.com)."
+                )
             )
         return rp
 
@@ -212,7 +215,7 @@ class WebAuthnService:
         rp = self._rp()
         existing = await self.repo.for_user(user_id, scope)
         if len(existing) >= MAX_KEYS:
-            raise WebAuthnError(f"Je kan hoogstens {MAX_KEYS} sleutels koppelen.")
+            raise WebAuthnError(_("You can link at most {MAX_KEYS} keys.", MAX_KEYS=MAX_KEYS))
         options = generate_registration_options(
             rp_id=rp,
             rp_name="VaultX",
@@ -246,18 +249,18 @@ class WebAuthnService:
                 require_user_verification=require_uv,
             )
         except WebAuthnException as exc:
-            raise WebAuthnError(f"De sleutel kon niet gekoppeld worden: {exc}") from exc
+            raise WebAuthnError(_("The key could not be linked: {exc}", exc=exc)) from exc
         existing = await self.repo.for_user(user_id, scope)
         if any(c.credential_id == verified.credential_id for c in existing):
-            raise WebAuthnError("Deze sleutel is al gekoppeld.")
+            raise WebAuthnError(_("This key is already linked."))
         if len(existing) >= MAX_KEYS:
-            raise WebAuthnError(f"Je kan hoogstens {MAX_KEYS} sleutels koppelen.")
+            raise WebAuthnError(_("You can link at most {MAX_KEYS} keys.", MAX_KEYS=MAX_KEYS))
         transports = data["response"].get("transports")
         cred = self.repo.add(
             WebAuthnCredential(
                 user_id=user_id,
                 scope=scope,
-                name=name.strip()[:100] or "Beveiligingssleutel",
+                name=name.strip()[:100] or _("Security key"),
                 credential_id=verified.credential_id,
                 public_key=verified.credential_public_key,
                 sign_count=verified.sign_count,
@@ -316,13 +319,13 @@ class WebAuthnService:
         try:
             raw_id = base64url_to_bytes(str(data.get("rawId") or data.get("id")))
         except ValueError as exc:
-            raise WebAuthnError("Het antwoord van de sleutel is onleesbaar.") from exc
+            raise WebAuthnError(_("The answer of the key is unreadable.")) from exc
         cred = next((c for c in creds if hmac.compare_digest(c.credential_id, raw_id)), None)
         if cred is None:
-            raise WebAuthnError("Deze sleutel is niet gekoppeld.")
+            raise WebAuthnError(_("This key is not linked."))
         last = max((c.last_challenge_ms or 0 for c in creds), default=0)
         if issued_ms <= last:
-            raise WebAuthnError("Deze aanvraag werd al gebruikt. Probeer opnieuw.")
+            raise WebAuthnError(_("This request was already used. Try again."))
         try:
             verified = verify_authentication_response(
                 credential=data,
@@ -334,7 +337,7 @@ class WebAuthnService:
                 require_user_verification=require_uv,
             )
         except WebAuthnException as exc:
-            raise WebAuthnError(f"De sleutel werd niet aanvaard: {exc}") from exc
+            raise WebAuthnError(_("The key was not accepted: {exc}", exc=exc)) from exc
         cred.sign_count = verified.new_sign_count
         cred.last_used_at = datetime.now(UTC)
         cred.last_challenge_ms = issued_ms

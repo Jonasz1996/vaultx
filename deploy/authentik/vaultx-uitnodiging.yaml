@@ -1,20 +1,20 @@
-# VaultX: inschrijven met een uitnodiging (backlog 261, plugin uitnodigen). Uitleg:
-# docs/teams-authentik.md, "Iemand uitnodigen". Gemaakt met: python -m app.cli authentik-invite-blueprint
+# VaultX: sign up with an invitation (backlog 261, plugin uitnodigen). Explanation:
+# docs/teams-authentik.md, "Invite someone". Made with: python -m app.cli authentik-invite-blueprint
 #
-# Importeren als beheerder in Authentik: open /if/admin/#/blueprints/instances > Import > File upload
-# > dit bestand (VaultX biedt het ook aan op de kaart Uitnodigen, met de teksten in jouw taal).
+# Import as an administrator in Authentik: open /if/admin/#/blueprints/instances > Import > File upload
+# > this file (VaultX also offers it on the Invite card, with the texts in your language).
 #
-# Wat dit maakt: de flow "vaultx-uitnodiging" (inschrijven, enkel zonder aangemeld te zijn) met
-# 1. de uitnodigingsstap (zonder geldige uitnodiging stopt de flow),
-# 2. een formulier: gebruikersnaam, naam, e-mail en twee keer het wachtwoord (geen regels voor de
-#    sterkte van het wachtwoord),
-# 3. het account aanmaken, met een expressiebeleid dat de nieuwe gebruiker in de groepen van de
-#    uitnodiging zet ("vaultx_groups" in de vaste gegevens, enkel groepen die al bestaan),
-# 4. aanmelden.
-# De uitnodigingen zelf maakt VaultX (rol "VaultX uitnodigen" in vaultx-rechten.yaml): die rol kan geen
-# flow, stap of beleid maken. Dit bestand maakt ze één keer, met jouw beheerdersaccount.
+# What this creates: the flow "vaultx-uitnodiging" (enrollment, only without being signed in) with
+# 1. the invitation stage (without a valid invitation the flow stops),
+# 2. a form: username, name, email and the password twice (no rules for the
+#    strength of the password),
+# 3. creating the account, with an expression policy that puts the new user in the groups of the
+#    invitation ("vaultx_groups" in the fixed data, only groups that already exist),
+# 4. signing in.
+# VaultX creates the invitations themselves (role "VaultX uitnodigen" in vaultx-rechten.yaml): that role
+# can't create a flow, stage or policy. This file creates them once, with your administrator account.
 #
-# Opnieuw importeren zet de flow en de stappen terug zoals hier beschreven. Getest met Authentik 2026.8.
+# Importing again restores the flow and the stages as described here. Tested with Authentik 2026.8.
 version: 1
 metadata:
   name: VaultX - uitnodigen
@@ -137,9 +137,9 @@ entries:
       name: vaultx-uitnodiging-groepen
     attrs:
       expression: |
-        # VaultX (backlog 261): de nieuwe gebruiker in de groepen van de uitnodiging zetten. De
-        # uitnodigingsstap zette de uitnodiging in de context; de stap die het account aanmaakt, voegt de
-        # groepen in "groups" toe. Enkel groepen die al bestaan.
+        # VaultX (backlog 261): put the new user in the groups of the invitation. The invitation
+        # stage put the invitation in the context; the stage that creates the account adds the
+        # groups in "groups". Only groups that already exist.
         from authentik.core.models import Group
 
         invitation = request.context.get("invitation")
@@ -167,8 +167,8 @@ entries:
       evaluate_on_plan: true
       re_evaluate_policies: false
 
-  # Het beleid hoort op deze binding en draait pas als de stap aan de beurt is: dan staat de
-  # uitnodiging al in de context.
+  # The policy belongs on this binding and only runs when the stage is due: by then the
+  # invitation is already in the context.
   - model: authentik_flows.flowstagebinding
     id: write-binding
     identifiers:

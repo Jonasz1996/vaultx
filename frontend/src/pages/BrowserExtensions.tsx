@@ -11,7 +11,7 @@ import type { BrowserExtensionsOut, InvullerPackages, VaultStatus } from "../api
 import { Checksums } from "../components/downloads";
 import { Badge, Card, Empty, ErrorBox, Loading, PageHeader } from "../components/ui";
 import { formatDate } from "../format";
-import { t as translate, useT } from "../i18n";
+import { t as translate, t as tx, useT } from "../i18n";
 import { type BrowserInfo, detectBrowser, installState, invullerDevices } from "./browserExtensionsModel";
 
 const SIGNED_XPI = "/api/v1/browser-extensions/firefox.xpi";
@@ -224,7 +224,7 @@ function SignedXpiCard({ data }: { data: BrowserExtensionsOut }) {
       <p className="small muted">
         {t("extensions.admin.howTo.before")}{" "}
         <Code>npx web-ext sign --channel=unlisted --api-key=… --api-secret=…</Code>{" "}
-        {t("extensions.admin.howTo.middle")} <em>Invuller ondertekenen voor Firefox</em>{" "}
+        {t("extensions.admin.howTo.middle")} <em>{tx("ui.browserExtensions.signInvullerForFirefox")}</em>{" "}
         {t("extensions.admin.howTo.after", { id: data.firefox_id })}
       </p>
       <div className="row wrap">

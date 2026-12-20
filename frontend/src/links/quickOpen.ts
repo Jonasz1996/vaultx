@@ -5,6 +5,7 @@
 import type { QuickLink } from "../api/types";
 import { fuzzyScore } from "../fuzzy";
 import { recentStore } from "../recent";
+import { t as tx } from "../i18n";
 
 export const recentLinks = recentStore("vaultx.links.recent");
 
@@ -105,8 +106,8 @@ export function linkHint(link: QuickLink, recent: boolean, collection?: string):
     linkHost(link.url) || link.url,
     collection,
     tags.join(" "),
-    link.pinned ? "vastgepind" : "",
-    recent ? "recent geopend" : "",
+    link.pinned ? tx("linksUi.quickOpen.pinned") : "",
+    recent ? tx("linksUi.quickOpen.recentlyOpened") : "",
   ]
     .filter(Boolean)
     .join(" · ");

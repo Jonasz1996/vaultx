@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.errors import ConflictError, InvalidOperationError, NotFoundError, UpstreamError
+from app.core.i18n import _
 from app.core.security import open_secret, seal_secret
 from app.models import Application, AppSource, DiscoveredHost, NpmConnection
 from app.repositories import (
@@ -78,13 +79,13 @@ class NpmService:
 
     async def _org_visible(self, p: Principal, org_id: UUID) -> None:
         if not p.can_view_org(org_id) or await self.orgs.get(org_id) is None:
-            raise NotFoundError("Organisatie niet gevonden")
+            raise NotFoundError(_("Organization not found"))
 
     async def _conn_visible(self, p: Principal, org_id: UUID, conn_id: UUID) -> NpmConnection:
         await self._org_visible(p, org_id)
         conn = await self.connections.in_org(org_id, conn_id)
         if conn is None:
-            raise NotFoundError("NPM-koppeling niet gevonden")
+            raise NotFoundError(_("NPM connection not found"))
         return conn
 
     async def _require_manage(self, p: Principal, action: str, org_id: UUID, target_id: Any) -> None:
@@ -117,7 +118,7 @@ class NpmService:
         await self._org_visible(p, org_id)
         await self._require_manage(p, "npm_connection.create", org_id, data.name)
         if await self.connections.by_name(org_id, data.name):
-            raise ConflictError(f"Er is al een NPM-koppeling '{data.name}'")
+            raise ConflictError(_("There is already an NPM connection '{name}'", name=data.name))
         conn_id = uuid.uuid4()
         conn = self.connections.add(
             NpmConnection(
@@ -147,7 +148,7 @@ class NpmService:
             target_id=conn.id,
             details=data.model_dump(exclude={"secret"}),
         )
-        await self._commit(f"Er is al een NPM-koppeling '{data.name}'")
+        await self._commit(_("There is already an NPM connection '{name}'", name=data.name))
         return conn
 
     async def update_connection(
@@ -176,7 +177,7 @@ class NpmService:
         )
         if moved and secret is None:
             raise InvalidOperationError(
-                "Vul het NPM-wachtwoord opnieuw in als je de URL, de gebruiker of de TLS-controle wijzigt"
+                _("Fill in the NPM password again if you change the URL, the user or the TLS check")
             )
         for field, change in changes.items():
             setattr(conn, field, change["to"])
@@ -192,7 +193,7 @@ class NpmService:
                 target_id=conn.id,
                 details={"changes": changes},
             )
-        await self._commit("Er is al een NPM-koppeling met die naam")
+        await self._commit(_("There is already an NPM connection with that name"))
         return conn
 
     async def delete_connection(self, p: Principal, org_id: UUID, conn_id: UUID) -> None:
@@ -208,7 +209,7 @@ class NpmService:
         )
         # Hosts verdwijnen mee (cascade); de catalogusitems blijven, zonder host.
         await self.connections.delete(conn)
-        await self._commit("NPM-koppeling kon niet verwijderd worden")
+        await self._commit(_("NPM connection could not be deleted"))
 
     async def list_hosts(self, p: Principal, org_id: UUID, conn_id: UUID) -> list[DiscoveredHost]:
         await self._conn_visible(p, org_id, conn_id)
@@ -220,7 +221,7 @@ class NpmService:
         await self._conn_visible(p, org_id, conn_id)
         host = await self.hosts.in_connection(conn_id, host_id)
         if host is None:
-            raise NotFoundError("Host niet gevonden")
+            raise NotFoundError(_("Host not found"))
         if not p.can_manage_org(org_id):
             raise await self.audit.deny(
                 "npm_host.update", p.actor, organization_id=org_id, target_type="npm_host", target_id=host_id
@@ -248,7 +249,7 @@ class NpmService:
             target_id=host.id,
             details=details,
         )
-        await self._commit("Host kon niet bijgewerkt worden")
+        await self._commit(_("Host could not be updated"))
         await self.db.refresh(host, ["application"])
         return host
 
@@ -267,14 +268,14 @@ class NpmService:
         """
         conn = await self.connections.get(conn_id)
         if conn is None:
-            raise NotFoundError("NPM-koppeling niet gevonden")
+            raise NotFoundError(_("NPM connection not found"))
         org_id = conn.organization_id
         try:
             secret = self._open(conn)
         except Exception as exc:  # cryptography.exceptions.InvalidTag, ValueError
-            message = (
-                "Het opgeslagen NPM-wachtwoord kan niet ontsleuteld worden "
-                "(is VAULTX_SECRET_KEY gewijzigd?). Vul het wachtwoord opnieuw in."
+            message = _(
+                "The stored NPM password can't be decrypted (was VAULTX_SECRET_KEY changed?). Fill "
+                "in the password again."
             )
             await self._record_failure(conn_id, actor, message)
             raise UpstreamError(message) from exc
@@ -293,7 +294,7 @@ class NpmService:
         await self.connections.lock_for_sync(conn_id)
         conn = await self.connections.get(conn_id)
         if conn is None:  # tussendoor verwijderd
-            raise NotFoundError("NPM-koppeling niet gevonden")
+            raise NotFoundError(_("NPM connection not found"))
         await self.db.refresh(conn)
         result = SyncResult(connection_id=conn_id, npm_version=version, hosts_total=len(raw_hosts))
         created_apps, removed_domains = await self._apply(conn, raw_hosts, result)

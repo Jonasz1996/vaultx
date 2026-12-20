@@ -48,7 +48,7 @@ def _out(link: Link) -> InvullerLink:
 @router.post(
     "/lookup",
     response_model=InvullerLookup,
-    summary="VaultX Invuller: staat dit adres al in Links? Met de collecties en tags voor het formulier",
+    summary="VaultX Invuller: is this address already in Links? With the collections and tags for the form",
 )
 async def lookup(body: InvullerLookupIn, c: Caller, db: DbSession) -> InvullerLookup:
     svc = LinksService(db)
@@ -68,12 +68,12 @@ async def lookup(body: InvullerLookupIn, c: Caller, db: DbSession) -> InvullerLo
     "",
     response_model=InvullerLink,
     status_code=status.HTTP_201_CREATED,
-    summary="VaultX Invuller: pagina bewaren in Links",
+    summary="VaultX Invuller: save a page to Links",
 )
 async def create(body: LinkIn, c: Caller, db: DbSession) -> InvullerLink:
     return _out(await LinksService(db).create(_principal(c), body, via="invuller"))
 
 
-@router.patch("/{link_id}", response_model=InvullerLink, summary="VaultX Invuller: link bijwerken")
+@router.patch("/{link_id}", response_model=InvullerLink, summary="VaultX Invuller: update a link")
 async def update(link_id: UUID, body: LinkUpdate, c: Caller, db: DbSession) -> InvullerLink:
     return _out(await LinksService(db).update(_principal(c), link_id, body))

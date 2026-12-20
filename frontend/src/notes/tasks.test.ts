@@ -1,5 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { bucketOf, lineKey, locateTask, parseRule, parseTaskRef, parseTasks, shift, taskRef, toggleTaskAt } from "./tasks";
+import { setLocale } from "../i18n";
+
+// These tests check the Dutch texts.
+beforeAll(() => setLocale("nl"));
+afterAll(() => setLocale("en"));
 
 const note = (body: string) => ({ id: "n1", title: "Notitie", folder: "", body, tags: [] }) as never;
 

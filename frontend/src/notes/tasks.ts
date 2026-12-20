@@ -8,6 +8,7 @@
 // Een ```tasks-blok in een notitie is een zoekopdracht over alle notities (zie runQuery).
 
 import { maskCode } from "./model";
+import { t as tx } from "../i18n";
 
 export type TaskStatus = "todo" | "done" | "doing" | "cancelled";
 
@@ -57,7 +58,7 @@ export const PRIORITIES: { emoji: string; rank: number; name: string; label: str
   { emoji: "🔺", rank: 0, name: "highest", label: "hoogste" },
   { emoji: "⏫", rank: 1, name: "high", label: "hoog" },
   { emoji: "🔼", rank: 2, name: "medium", label: "gemiddeld" },
-  { emoji: "", rank: 3, name: "none", label: "geen" },
+  { emoji: "", rank: 3, name: "none", get label() { return tx("notesUi.tasks.none"); } },
   { emoji: "🔽", rank: 4, name: "low", label: "laag" },
   { emoji: "⏬", rank: 5, name: "lowest", label: "laagste" },
 ];
@@ -417,17 +418,17 @@ function groupName(key: string, t: Task, today: string): string {
     case "start":
     case "happens": {
       const d = dateOf(t, key as DateField);
-      if (!d) return "Geen datum";
-      return d < today ? `${d} (te laat)` : d;
+      if (!d) return tx("notesUi.tasks.noDate");
+      return d < today ? tx("notesUi.tasks.dOverdue", { d }) : d;
     }
     case "priority":
-      return `Prioriteit: ${PRIORITIES.find((p) => p.rank === t.priority)!.label}`;
+      return tx("notesUi.tasks.priorityV", { v: PRIORITIES.find((p) => p.rank === t.priority)!.label });
     case "folder":
-      return t.folder || "(hoofdmap)";
+      return t.folder || tx("notesUi.tasks.rootFolder");
     case "filename":
       return t.noteTitle;
     case "tags":
-      return t.tags.length ? t.tags.map((x) => `#${x}`).join(" ") : "Geen tags";
+      return t.tags.length ? t.tags.map((x) => `#${x}`).join(" ") : tx("notesUi.tasks.noTags");
     default:
       return t.folder ? `${t.folder}/${t.noteTitle}` : t.noteTitle;
   }
@@ -463,7 +464,7 @@ export function runQuery(tasks: Task[], source: string, today: string): QueryRes
       continue;
     }
     const f = compileLine(line, today);
-    if (f === null) errors.push(`Onbekende regel: ${line}`);
+    if (f === null) errors.push(tx("notesUi.tasks.unknownLineLine", { line }));
     else if (f) filters.push(f);
   }
   const order = sorts.length
@@ -500,12 +501,12 @@ export function runQuery(tasks: Task[], source: string, today: string): QueryRes
 export type Bucket = "overdue" | "today" | "week" | "later" | "nodate" | "done";
 
 export const BUCKETS: { key: Bucket; label: string }[] = [
-  { key: "overdue", label: "Te laat" },
-  { key: "today", label: "Vandaag" },
-  { key: "week", label: "Komende 7 dagen" },
+  { key: "overdue", get label() { return tx("notesUi.tasks.overdue"); } },
+  { key: "today", get label() { return tx("notesUi.tasks.today"); } },
+  { key: "week", get label() { return tx("notesUi.tasks.next7Days"); } },
   { key: "later", label: "Later" },
-  { key: "nodate", label: "Zonder datum" },
-  { key: "done", label: "Gedaan (laatste 7 dagen)" },
+  { key: "nodate", get label() { return tx("notesUi.tasks.withoutDate"); } },
+  { key: "done", get label() { return tx("notesUi.tasks.doneLast7Days"); } },
 ];
 
 /** In welk vak van het overzicht een taak hoort; null = niet tonen (lang geleden gedaan). */

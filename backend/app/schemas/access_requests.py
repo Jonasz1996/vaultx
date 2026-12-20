@@ -13,8 +13,8 @@ class AccessRequestCreate(BaseModel):
 
 class AccessRequestDecision(BaseModel):
     approve: bool
-    group: str | None = Field(None, description="Authentik-groep die aan de app gebonden is")
-    days: int | None = Field(None, ge=1, le=365, description="Leeg: zonder einddatum")
+    group: str | None = Field(None, description="Authentik group bound to the app")
+    days: int | None = Field(None, ge=1, le=365, description="Empty: without end date")
 
 
 class AccessRequestOut(BaseModel):
@@ -37,5 +37,5 @@ class AccessRequestOut(BaseModel):
 
 class OrgAccessRequestsOut(BaseModel):
     requests: list[AccessRequestOut]
-    groups: dict[str, list[str]] = Field(description="Per app-id: groepen om bij goedkeuren uit te kiezen")
+    groups: dict[str, list[str]] = Field(description="Per app id: groups to choose from on approval")
     error: str | None = None

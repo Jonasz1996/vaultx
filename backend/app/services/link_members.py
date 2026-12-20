@@ -27,6 +27,7 @@ from sqlalchemy.orm import aliased
 
 from app import plugins
 from app.core.errors import ConflictError, InvalidOperationError, NotFoundError, PermissionDeniedError
+from app.core.i18n import _
 from app.models import (
     Link,
     LinkArchive,
@@ -111,11 +112,9 @@ class LinkMembersService:
         role = (await self.roles(p)).get(collection_id)
         col = await self.db.get(LinkCollection, collection_id) if role else None
         if col is None:
-            raise NotFoundError("Collectie niet gevonden")
+            raise NotFoundError(_("Collection not found"))
         if RANK[role] < RANK[need]:
-            raise PermissionDeniedError(
-                "Deze collectie werd met je gedeeld om te bekijken, niet om te bewerken"
-            )
+            raise PermissionDeniedError(_("This collection was shared with you to view, not to edit"))
         return col
 
     async def _shared_link(self, p: Principal, link_id: UUID, need: str = "view") -> tuple[Link, str]:
@@ -123,17 +122,15 @@ class LinkMembersService:
         roles = await self.roles(p)
         role = roles.get(link.collection_id) if link is not None and link.collection_id else None
         if link is None or role is None:
-            raise NotFoundError("Link niet gevonden")
+            raise NotFoundError(_("Link not found"))
         if RANK[role] < RANK[need]:
-            raise PermissionDeniedError(
-                "Deze collectie werd met je gedeeld om te bekijken, niet om te bewerken"
-            )
+            raise PermissionDeniedError(_("This collection was shared with you to view, not to edit"))
         return link, role
 
     async def _owned(self, p: Principal, collection_id: UUID) -> LinkCollection:
         col = await self.db.get(LinkCollection, collection_id)
         if col is None or col.user_id != p.user.id:
-            raise NotFoundError("Collectie niet gevonden")
+            raise NotFoundError(_("Collection not found"))
         return col
 
     # ------------------------------------------------------------ leden (enkel de eigenaar)
@@ -254,7 +251,7 @@ class LinkMembersService:
         orgs = await self._org_ids(p)
         if data.user_id is not None:
             if data.user_id == p.user.id:
-                raise InvalidOperationError("Je bent zelf de eigenaar van deze collectie")
+                raise InvalidOperationError(_("You are the owner of this collection yourself"))
             user = await self.db.scalar(
                 select(User)
                 .join(Membership, Membership.user_id == User.id)
@@ -266,13 +263,13 @@ class LinkMembersService:
                 .limit(1)
             )
             if user is None:
-                raise NotFoundError("Je kan enkel delen met mensen van je organisaties")
+                raise NotFoundError(_("You can only share with people of your organizations"))
             return "user", user_label(user)
         team = await self.db.scalar(
             select(Team).where(Team.id == data.team_id, Team.organization_id.in_(orgs))
         )
         if team is None:
-            raise NotFoundError("Je kan enkel delen met teams van je organisaties")
+            raise NotFoundError(_("You can only share with teams of your organizations"))
         return "team", team.name
 
     async def add(self, p: Principal, collection_id: UUID, data: MemberIn) -> dict[str, Any]:
@@ -280,7 +277,7 @@ class LinkMembersService:
         kind, label = await self._allowed(p, data)
         for m in await self._members(col.id):
             if (data.user_id and m.user_id == data.user_id) or (data.team_id and m.team_id == data.team_id):
-                raise ConflictError("Deze collectie is al met hen gedeeld")
+                raise ConflictError(_("This collection is already shared with them"))
         member = LinkCollectionMember(
             collection_id=col.id,
             user_id=data.user_id,
@@ -304,7 +301,7 @@ class LinkMembersService:
     async def _member(self, collection_id: UUID, member_id: UUID) -> LinkCollectionMember:
         m = await self.db.get(LinkCollectionMember, member_id)
         if m is None or m.collection_id != collection_id:
-            raise NotFoundError("Lid niet gevonden")
+            raise NotFoundError(_("Member not found"))
         return m
 
     async def set_role(self, p: Principal, collection_id: UUID, member_id: UUID, role: str) -> dict[str, Any]:
@@ -332,11 +329,11 @@ class LinkMembersService:
         """De eigenaar haalt een lid weg, of een gebruiker haalt zichzelf weg (niet zijn team)."""
         col = await self.db.get(LinkCollection, collection_id)
         if col is None:
-            raise NotFoundError("Collectie niet gevonden")
+            raise NotFoundError(_("Collection not found"))
         m = await self._member(col.id, member_id)
         own = col.user_id == p.user.id
         if not own and m.user_id != p.user.id:
-            raise NotFoundError("Lid niet gevonden")
+            raise NotFoundError(_("Member not found"))
         described = (await self._describe([m]))[0]
         await self.db.delete(m)
         await self.audit.record(
@@ -438,7 +435,7 @@ class LinkMembersService:
     async def create(self, p: Principal, collection_id: UUID, data: SharedLinkIn) -> Link:
         col = await self._shared(p, collection_id, "edit")
         # De link (en nieuwe tags) zijn van de eigenaar van de collectie.
-        tags, _ = await LinksService(self.db).resolve_tags(col.user_id, data.tags)
+        tags, _unused = await LinksService(self.db).resolve_tags(col.user_id, data.tags)
         now = datetime.now(UTC)
         link = Link(
             user_id=col.user_id,
@@ -467,14 +464,14 @@ class LinkMembersService:
         return link
 
     async def update(self, p: Principal, link_id: UUID, data: SharedLinkUpdate) -> Link:
-        link, _ = await self._shared_link(p, link_id, "edit")
+        link, _unused = await self._shared_link(p, link_id, "edit")
         if "collection_id" in data.model_fields_set and data.collection_id != link.collection_id:
             if data.collection_id is None:
-                raise InvalidOperationError("Een gedeelde link blijft in een gedeelde collectie")
+                raise InvalidOperationError(_("A shared link stays in a shared collection"))
             target = await self._shared(p, data.collection_id, "edit")
             if target.user_id != link.user_id:
                 raise InvalidOperationError(
-                    "Verplaatsen kan enkel binnen de collecties van dezelfde eigenaar"
+                    _("Moving is only possible within the collections of the same owner")
                 )
             link.collection_id = target.id
         if data.url is not None and data.url != link.url:
@@ -485,13 +482,13 @@ class LinkMembersService:
         if data.description is not None:
             link.description = data.description
         if data.tags is not None:
-            link.tags, _ = await LinksService(self.db).resolve_tags(link.user_id, data.tags)
+            link.tags, _unused = await LinksService(self.db).resolve_tags(link.user_id, data.tags)
         link.updated_at = datetime.now(UTC)
         await self.db.commit()
         return link
 
     async def delete(self, p: Principal, link_id: UUID) -> None:
-        link, _ = await self._shared_link(p, link_id, "edit")
+        link, _unused = await self._shared_link(p, link_id, "edit")
         await self.audit.record(
             "links.link.delete",
             p.actor,
@@ -503,8 +500,8 @@ class LinkMembersService:
         await self.db.commit()
 
     async def archive(self, p: Principal, link_id: UUID, kind: str) -> tuple[Link, LinkArchive]:
-        link, _ = await self._shared_link(p, link_id)
+        link, _unused = await self._shared_link(p, link_id)
         a = await LinkRepository(self.db).archive(link.id, kind)
         if a is None:
-            raise NotFoundError("Dit archief bestaat niet voor deze link")
+            raise NotFoundError(_("This archive doesn't exist for this link"))
         return link, a

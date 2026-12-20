@@ -5,7 +5,7 @@ import { useMe } from "./api/hooks";
 import { Layout } from "./components/Layout";
 import { SsoTabsLayout } from "./components/ssoTabs";
 import { ErrorBox, Loading } from "./components/ui";
-import { loadNamespaces } from "./i18n";
+import { loadNamespaces, t } from "./i18n";
 import { DashboardPage } from "./pages/Dashboard";
 import { LoginPage } from "./pages/Login";
 
@@ -42,39 +42,39 @@ function page<K extends string>(load: () => Promise<Record<K, ComponentType<any>
 }
 const RELOAD_KEY = "vx-chunk-reload";
 
-const NotesPage = page(() => import("./pages/Notes"), "NotesPage");
-const ConfigsPage = page(() => import("./pages/Configs"), "ConfigsPage");
-const LinksPage = page(() => import("./pages/Links"), "LinksPage");
-const ShareToLinksPage = page(() => import("./pages/Links"), "ShareToLinks");
-const AccessPage = page(() => import("./pages/Access"), "AccessPage");
-const ApplicationDetailPage = page(() => import("./pages/ApplicationDetail"), "ApplicationDetailPage", ["audit", "ssoMigration"]);
+const NotesPage = page(() => import("./pages/Notes"), "NotesPage", ["notesUi"]);
+const ConfigsPage = page(() => import("./pages/Configs"), "ConfigsPage", ["configsUi"]);
+const LinksPage = page(() => import("./pages/Links"), "LinksPage", ["linksUi"]);
+const ShareToLinksPage = page(() => import("./pages/Links"), "ShareToLinks", ["linksUi"]);
+const AccessPage = page(() => import("./pages/Access"), "AccessPage", ["authentikUi"]);
+const ApplicationDetailPage = page(() => import("./pages/ApplicationDetail"), "ApplicationDetailPage", ["audit", "ssoMigration", "authentikUi", "npmUi"]);
 const AuditPageView = page(() => import("./pages/Audit"), "AuditPageView", ["audit"]);
 const CatalogPage = page(() => import("./pages/Catalog"), "CatalogPage", ["npmSetup"]);
-const ConfigExportsPage = page(() => import("./pages/ConfigExports"), "ConfigExportsPage");
+const ConfigExportsPage = page(() => import("./pages/ConfigExports"), "ConfigExportsPage", ["configsUi"]);
 const BrowserExtensionsPage = page(() => import("./pages/BrowserExtensions"), "BrowserExtensionsPage", ["extensions"]);
-const IntegrationsPage = page(() => import("./pages/Integrations"), "IntegrationsPage", ["integrations", "npmSetup"]);
+const IntegrationsPage = page(() => import("./pages/Integrations"), "IntegrationsPage", ["integrations", "npmSetup", "npmUi"]);
 const PluginsPage = page(() => import("./pages/Plugins"), "PluginsPage", ["plugins"]);
 const SsoPluginsPage = page(() => import("./pages/SsoPlugins"), "SsoPluginsPage", ["ssoPlugins"]);
-const SsoBeheerPage = page(() => import("./pages/SsoBeheer"), "SsoBeheerPage", ["sso"]);
-const VerloopPage = page(() => import("./pages/Verloop"), "VerloopPage");
+const SsoBeheerPage = page(() => import("./pages/SsoBeheer"), "SsoBeheerPage", ["sso", "notesUi"]);
+const VerloopPage = page(() => import("./pages/Verloop"), "VerloopPage", ["notesUi"]);
 const SysteemPage = page(() => import("./pages/Systeem"), "SysteemPage", ["systemStatus"]);
 const AboutPage = page(() => import("./pages/About"), "AboutPage");
-const NpmConnectionDetailPage = page(() => import("./pages/NpmConnectionDetail"), "NpmConnectionDetailPage");
-const NpmConnectionsPage = page(() => import("./pages/NpmConnections"), "NpmConnectionsPage");
-const NpmManagePage = page(() => import("./pages/NpmManage"), "NpmManagePage");
-const OrganizationDetailPage = page(() => import("./pages/OrganizationDetail"), "OrganizationDetailPage", ["audit"]);
+const NpmConnectionDetailPage = page(() => import("./pages/NpmConnectionDetail"), "NpmConnectionDetailPage", ["npmUi"]);
+const NpmConnectionsPage = page(() => import("./pages/NpmConnections"), "NpmConnectionsPage", ["npmUi"]);
+const NpmManagePage = page(() => import("./pages/NpmManage"), "NpmManagePage", ["npmUi"]);
+const OrganizationDetailPage = page(() => import("./pages/OrganizationDetail"), "OrganizationDetailPage", ["audit", "authentikUi"]);
 const OrganizationsPage = page(() => import("./pages/Organizations"), "OrganizationsPage");
-const SsoMigrationPage = page(() => import("./pages/SsoMigration"), "SsoMigrationPage", ["ssoMigration", "npmSetup"]);
-const TeamDetailPage = page(() => import("./pages/TeamDetail"), "TeamDetailPage");
+const SsoMigrationPage = page(() => import("./pages/SsoMigration"), "SsoMigrationPage", ["ssoMigration", "npmSetup", "authentikUi", "npmUi"]);
+const TeamDetailPage = page(() => import("./pages/TeamDetail"), "TeamDetailPage", ["authentikUi"]);
 const TeamsPage = page(() => import("./pages/Teams"), "TeamsPage");
 const UserDetailPage = page(() => import("./pages/UserDetail"), "UserDetailPage", ["users", "audit"]);
 const UsersPage = page(() => import("./pages/Users"), "UsersPage", ["users"]);
 const VaultsPage = page(() => import("./pages/Vaults"), "VaultsPage", ["vaults"]);
-const VaultPage = page(() => import("./pages/Vault"), "VaultPage", ["myvault", "items", "sharing", "transfer"]);
+const VaultPage = page(() => import("./pages/Vault"), "VaultPage", ["myvault", "items", "sharing", "transfer", "notesUi"]);
 const MyAppsPage = page(() => import("./pages/MyApps"), "MyAppsPage", ["apps"]);
 const SendReceivePage = page(() => import("./pages/SendReceive"), "SendReceivePage", ["send"]);
-const SharedCollectionPage = page(() => import("./pages/SharedCollection"), "SharedCollectionPage");
-const PublishedNotePage = page(() => import("./pages/PublishedNote"), "PublishedNotePage");
+const SharedCollectionPage = page(() => import("./pages/SharedCollection"), "SharedCollectionPage", ["linksUi"]);
+const PublishedNotePage = page(() => import("./pages/PublishedNote"), "PublishedNotePage", ["notesUi"]);
 const NewIdentityPage = page(() => import("./pages/NewIdentity"), "NewIdentityPage");
 
 /** Laat enkel ingelogde gebruikers door; anders naar de loginpagina. */
@@ -91,7 +91,7 @@ function RequireAuth() {
     return (
       <div className="content">
         <ErrorBox error={error} />
-        <a href={loginUrl()}>Opnieuw inloggen</a>
+        <a href={loginUrl()}>{t("ui.app.logInAgain")}</a>
       </div>
     );
   return <Outlet />;

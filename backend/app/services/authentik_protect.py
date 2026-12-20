@@ -20,6 +20,7 @@ from dataclasses import asdict, dataclass, field
 from typing import Any
 from urllib.parse import urlsplit
 
+from app.core.i18n import N_, _
 from app.services.authentik_client import AuthentikClient, AuthentikError
 from app.services.authentik_icons import IconFor, set_icon_best_effort
 from app.services.npm_protect import Check
@@ -34,10 +35,10 @@ NAME_ATTEMPTS = 5
 
 def access_label(access: str, org_slug: str) -> str:
     if access == "all":
-        return "alle Authentik-gebruikers"
+        return _("all Authentik users")
     if access == "organization":
-        return f"leden van organisatie {org_slug}"
-    return f"leden van team {access.split(':', 1)[1]}"
+        return _("members of organization {org_slug}", org_slug=org_slug)
+    return _("members of team {value}", value=access.split(":", 1)[1])
 
 
 def app_slug(domain: str, attempt: int = 0) -> str:
@@ -152,24 +153,40 @@ class AkState:
         steps = []
         if self.outpost_assigned and not self.provider_created:
             steps.append(
-                f"Authentik: provider '{self.provider_name}' van outpost '{self.outpost_name}' halen."
+                _(
+                    "Authentik: remove provider '{provider_name}' from outpost '{outpost_name}'.",
+                    provider_name=self.provider_name,
+                    outpost_name=self.outpost_name,
+                )
             )
         if self.application_created:
             steps.append(
-                f"Authentik: applicatie '{self.application_name}' ({self.application_slug}) verwijderen."
+                _(
+                    "Authentik: delete application '{application_name}' ({application_slug}).",
+                    application_name=self.application_name,
+                    application_slug=self.application_slug,
+                )
             )
         if self.provider_created:
-            steps.append(f"Authentik: proxy provider '{self.provider_name}' verwijderen.")
+            steps.append(
+                _("Authentik: delete proxy provider '{provider_name}'.", provider_name=self.provider_name)
+            )
         return steps
 
     def leftovers(self) -> str:
         parts = []
         if self.application_created:
-            parts.append(f"applicatie {self.application_slug}")
+            parts.append(_("application {application_slug}", application_slug=self.application_slug))
         if self.provider_created:
             parts.append(f"proxy provider '{self.provider_name}'")
         elif self.outpost_assigned:
-            parts.append(f"provider '{self.provider_name}' op outpost '{self.outpost_name}'")
+            parts.append(
+                _(
+                    "provider '{provider_name}' on outpost '{outpost_name}'",
+                    provider_name=self.provider_name,
+                    outpost_name=self.outpost_name,
+                )
+            )
         return ", ".join(parts)
 
 
@@ -208,12 +225,12 @@ class AuthentikProtector:
         external = f"{'https' if https else 'http'}://{domain}" if domain else None
         plan = AkPlan(domain=domain, external_host=external, access=access, app_name=app_name)
         if not ACCESS_RE.fullmatch(access):
-            plan.block("ak_access_invalid", "Ongeldige keuze voor de toegang.")
+            plan.block("ak_access_invalid", _("Invalid choice for the access."))
             return plan
         if not domain or external is None:
             plan.block(
                 "ak_no_domain",
-                "De host heeft enkel wildcard-domeinen; VaultX kan daar geen Authentik-provider voor maken.",
+                _("The host only has wildcard domains; VaultX can't create an Authentik provider for those."),
             )
             return plan
         try:
@@ -222,7 +239,7 @@ class AuthentikProtector:
             if exc.status == 404:
                 plan.block(
                     "ak_outpost_missing",
-                    "De outpost die op de koppeling staat, bestaat niet meer in Authentik. Kies een andere.",
+                    _("The outpost on the connection no longer exists in Authentik. Choose another one."),
                 )
                 return plan
             raise
@@ -232,15 +249,21 @@ class AuthentikProtector:
             "providers": outpost.get("providers") or [],
         }
         if outpost.get("type") != "proxy":
-            plan.block("ak_outpost_type", f"Outpost '{outpost.get('name')}' is geen proxy-outpost.")
+            plan.block(
+                "ak_outpost_type", _("Outpost '{value}' is not a proxy outpost.", value=outpost.get("name"))
+            )
             return plan
         if not (outpost.get("config") or {}).get("authentik_host"):
             plan.warn(
                 "ak_outpost_host",
-                f"Bij outpost '{outpost.get('name')}' is 'authentik_host' niet ingesteld. Dan weet de "
-                "outpost niet naar welke Authentik-URL hij een browser voor de aanmelding moet "
-                "sturen; vul in "
-                "Authentik bij de outpost de publieke URL van Authentik in.",
+                _(
+                    (
+                        "On outpost '{value}' 'authentik_host' is not set. Then the outpost doesn't know "
+                        "which Authentik URL to send a browser to for signing in; fill in the public URL "
+                        "of Authentik on the outpost in Authentik."
+                    ),
+                    value=outpost.get("name"),
+                ),
             )
         on_outpost = set(plan.outpost["providers"])
 
@@ -259,9 +282,14 @@ class AuthentikProtector:
             if found.get("mode") not in {"forward_single", "forward_domain"}:
                 plan.block(
                     "ak_provider_proxy_mode",
-                    f"Provider '{found.get('name')}' voor {domain} staat in proxy-modus, niet in forward "
-                    "auth. VaultX past hem niet aan; zet hem in Authentik op "
-                    "'Forward auth (single application)'.",
+                    _(
+                        (
+                            "Provider '{value}' for {domain} is in proxy mode, not forward auth. VaultX "
+                            "doesn't change it; set it in Authentik to 'Forward auth (single application)'."
+                        ),
+                        value=found.get("name"),
+                        domain=domain,
+                    ),
                 )
                 return plan
             plan.provider = found
@@ -272,11 +300,19 @@ class AuthentikProtector:
             ):
                 plan.warn(
                     "ak_scheme_mismatch",
-                    f"Provider '{found.get('name')}' heeft externe URL {found.get('external_host')}, de host "
-                    f"is {external}. Na de aanmelding stuurt Authentik dan naar het andere schema.",
+                    _(
+                        (
+                            "Provider '{value}' has external URL {value2}, the host is {external}. After "
+                            "signing in Authentik then redirects to the other scheme."
+                        ),
+                        value=found.get("name"),
+                        value2=found.get("external_host"),
+                        external=external,
+                    ),
                 )
             plan.info(
-                "ak_provider_reused", f"Bestaande Authentik-provider '{found.get('name')}' wordt gebruikt."
+                "ak_provider_reused",
+                _("Existing Authentik provider '{value}' is used.", value=found.get("name")),
             )
         elif domain_level:
             found = domain_level[0]
@@ -284,8 +320,15 @@ class AuthentikProtector:
             plan.domain_level = True
             plan.info(
                 "ak_domain_level",
-                f"Domain-level provider '{found.get('name')}' op outpost '{outpost.get('name')}' dekt "
-                f"{domain} al. VaultX maakt in Authentik niets aan.",
+                _(
+                    (
+                        "Domain-level provider '{value}' on outpost '{value2}' already covers {domain}. "
+                        "VaultX creates nothing in Authentik."
+                    ),
+                    value=found.get("name"),
+                    value2=outpost.get("name"),
+                    domain=domain,
+                ),
             )
             return plan
         else:
@@ -296,9 +339,13 @@ class AuthentikProtector:
             if slug:
                 plan.info(
                     "ak_access_existing",
-                    f"Authentik-applicatie "
-                    f"'{plan.provider.get('assigned_application_name') or slug}' bestaat "
-                    "al; VaultX laat de toegang daar zoals ze is.",
+                    _(
+                        (
+                            "Authentik application '{value}' already exists; VaultX leaves the access "
+                            "there as it is."
+                        ),
+                        value=plan.provider.get("assigned_application_name") or slug,
+                    ),
                 )
                 if previous and previous.application_slug == slug:
                     plan.application_owned = previous.application_created
@@ -319,8 +366,14 @@ class AuthentikProtector:
                 if pk is None:
                     plan.block(
                         "ak_flow_missing",
-                        f"Flow '{slug}' bestaat niet in Authentik. Stel VAULTX_AUTHENTIK_"
-                        f"{key.upper()}_FLOW in op een bestaande flow.",
+                        _(
+                            (
+                                "Flow '{slug}' does not exist in Authentik. Set "
+                                "VAULTX_AUTHENTIK_{value}_FLOW to an existing flow."
+                            ),
+                            slug=slug,
+                            value=key.upper(),
+                        ),
                     )
                 plan.flows[key] = pk or ""
 
@@ -328,12 +381,14 @@ class AuthentikProtector:
             if access == "all":
                 plan.warn(
                     "ak_access_all",
-                    "Iedereen met een Authentik-account komt na de aanmelding binnen. Kies een organisatie "
-                    "of team om de toegang te beperken.",
+                    _(
+                        "Everyone with an Authentik account gets in after signing in. Choose an "
+                        "organization or team to limit the access."
+                    ),
                 )
             else:
                 if access.startswith("team:") and access.split(":", 1)[1] not in team_slugs:
-                    plan.block("ak_team_unknown", "Dat team bestaat niet in deze organisatie.")
+                    plan.block("ak_team_unknown", _("That team doesn't exist in this organization."))
                     return plan
                 found_groups = await self.client.groups(f"{group_prefix}{org_slug}")
                 plan.groups = access_groups(found_groups, group_prefix, org_slug, access)
@@ -345,16 +400,28 @@ class AuthentikProtector:
                     )
                     plan.block(
                         "ak_no_group",
-                        f"Geen Authentik-groep gevonden voor {access_label(access, org_slug)} (verwacht: "
-                        f"'{expected}'). Maak die groep aan met 'Groep aanmaken' op de pagina van het team "
-                        "of de organisatie (of in Authentik), of kies 'alle Authentik-gebruikers'.",
+                        _(
+                            (
+                                "No Authentik group found for {value} (expected: '{expected}'). Create "
+                                "that group with 'Create group' on the page of the team or the "
+                                "organization (or in Authentik), or choose 'all Authentik users'."
+                            ),
+                            value=access_label(access, org_slug),
+                            expected=expected,
+                        ),
                     )
 
         if other_domains:
             plan.warn(
                 "ak_extra_domains",
-                f"De host heeft ook {', '.join(other_domains)}. De provider die VaultX maakt, dekt enkel "
-                f"{domain}; op de andere domeinen geeft de outpost een fout.",
+                _(
+                    (
+                        "The host also has {value}. The provider VaultX creates only covers {domain}; on "
+                        "the other domains the outpost returns an error."
+                    ),
+                    value=", ".join(other_domains),
+                    domain=domain,
+                ),
             )
         if plan.blocked:
             return plan
@@ -366,19 +433,33 @@ class AuthentikProtector:
                 attempt += 1
             plan.provider = {"name": provider_name(domain, attempt)}
             plan.steps.append(
-                f"Authentik: proxy provider '{plan.provider['name']}' aanmaken (forward auth, single "
-                f"application, externe URL {external})."
+                _(
+                    (
+                        "Authentik: create proxy provider '{name}' (forward auth, single application, "
+                        "external URL {external})."
+                    ),
+                    name=plan.provider["name"],
+                    external=external,
+                )
             )
         if plan.create_application:
-            plan.steps.append(f"Authentik: applicatie '{app_name}' ({app_slug(domain)}) aanmaken.")
+            plan.steps.append(
+                _(
+                    "Authentik: create application '{app_name}' ({value}).",
+                    app_name=app_name,
+                    value=app_slug(domain),
+                )
+            )
             if plan.groups:
                 plan.steps.append(
-                    "Authentik: toegang enkel voor " + ", ".join(f"'{g['name']}'" for g in plan.groups) + "."
+                    _("Authentik: access only for ") + ", ".join(f"'{g['name']}'" for g in plan.groups) + "."
                 )
             else:
-                plan.steps.append("Authentik: toegang voor alle Authentik-gebruikers (geen groepsbinding).")
+                plan.steps.append(_("Authentik: access for all Authentik users (no group binding)."))
         if plan.assign_outpost:
-            plan.steps.append(f"Authentik: provider toewijzen aan outpost '{outpost.get('name')}'.")
+            plan.steps.append(
+                _("Authentik: assign provider to outpost '{value}'.", value=outpost.get("name"))
+            )
         return plan
 
     # ------------------------------------------------------------ uitvoeren
@@ -443,7 +524,7 @@ class AuthentikProtector:
                     name = provider_name(plan.domain, attempt + 1)
                     continue
                 raise
-        raise AuthentikError("Geen vrije providernaam gevonden")  # pragma: no cover
+        raise AuthentikError(_("No free provider name found"))  # pragma: no cover
 
     async def _create_application(self, plan: AkPlan, provider_pk: int) -> dict[str, Any]:
         assert plan.domain
@@ -453,7 +534,7 @@ class AuthentikProtector:
                 "slug": app_slug(plan.domain, attempt),
                 "provider": provider_pk,
                 "meta_launch_url": plan.external_host,
-                "meta_description": "Aangemaakt door VaultX",
+                "meta_description": "Created by VaultX",
                 "policy_engine_mode": "any",
             }
             try:
@@ -462,7 +543,7 @@ class AuthentikProtector:
                 if exc.status == 400 and exc.field_has("slug", "exists") and attempt < NAME_ATTEMPTS - 1:
                     continue
                 raise
-        raise AuthentikError("Geen vrije applicatie-slug gevonden")  # pragma: no cover
+        raise AuthentikError(_("No free application slug found"))  # pragma: no cover
 
     # ------------------------------------------------------------ terugdraaien / opruimen
 
@@ -509,10 +590,11 @@ class AuthentikProtector:
 # ---------------------------------------------------------------- toegang wijzigen (backlog 247)
 
 
-ACCESS_RIGHTS = (
-    "Het API-token van VaultX mag de groepsbindingen van de applicatie niet lezen of weghalen. Geef de rol "
-    "van VaultX in Authentik ook 'authentik_policies.view_policybinding' en "
-    "'authentik_policies.delete_policybinding' (de blueprint deploy/authentik/vaultx-rechten.yaml heeft ze)."
+ACCESS_RIGHTS = N_(
+    "The VaultX API token may not read or remove the application's group bindings. Also give the "
+    "VaultX role in Authentik 'authentik_policies.view_policybinding' and "
+    "'authentik_policies.delete_policybinding' (the blueprint "
+    "deploy/authentik/vaultx-rechten.yaml has them)."
 )
 
 
@@ -561,10 +643,10 @@ class AccessResult:
 
 def _binding_label(b: dict[str, Any], names: dict[str, str]) -> str:
     if b.get("group"):
-        return f"groep '{names.get(str(b['group']), b['group'])}'"
+        return _("group '{value}'", value=names.get(str(b["group"]), b["group"]))
     if b.get("user") is not None:
         user = b.get("user_obj") or {}
-        return f"gebruiker '{user.get('username') or b['user']}'"
+        return _("user '{value}'", value=user.get("username") or b["user"])
     policy = b.get("policy_obj") or {}
     return f"policy '{policy.get('name') or b.get('policy') or '?'}'"
 
@@ -590,16 +672,21 @@ class AccessChanger:
     ) -> AccessPlan:
         plan = AccessPlan(access=access, previous=state.access)
         if not ACCESS_RE.fullmatch(access):
-            plan.block("ak_access_invalid", "Ongeldige keuze voor de toegang.")
+            plan.block("ak_access_invalid", _("Invalid choice for the access."))
             return plan
         if not state.application_created or not state.application_slug:
             name = state.application_name or state.application_slug
-            where = f"applicatie '{name}'" if name else "de applicatie van de provider"
+            where = _("application '{name}'", name=name) if name else _("the provider's application")
             plan.block(
                 "ak_access_not_owned",
-                f"VaultX maakte {where} niet zelf aan (het hergebruikte wat er in Authentik al stond). De "
-                "toegang daarvan wijzig je in Authentik: Applicaties > de applicatie > Policy / Group / User "
-                "Bindings.",
+                _(
+                    (
+                        "VaultX didn't create {where} itself (it reused what was already in Authentik). "
+                        "You change its access in Authentik: Applications > the application > Policy / "
+                        "Group / User Bindings."
+                    ),
+                    where=where,
+                ),
             )
             return plan
         try:
@@ -608,8 +695,13 @@ class AccessChanger:
             if exc.status == 404:
                 plan.block(
                     "ak_app_missing",
-                    f"De Authentik-applicatie '{state.application_slug}' bestaat niet meer. Haal de "
-                    "bescherming weg en zet ze opnieuw.",
+                    _(
+                        (
+                            "The Authentik application '{application_slug}' no longer exists. Remove the "
+                            "protection and set it again."
+                        ),
+                        application_slug=state.application_slug,
+                    ),
                 )
                 return plan
             raise
@@ -618,7 +710,7 @@ class AccessChanger:
 
         if access != "all":
             if access.startswith("team:") and access.split(":", 1)[1] not in team_slugs:
-                plan.block("ak_team_unknown", "Dat team bestaat niet in deze organisatie.")
+                plan.block("ak_team_unknown", _("That team doesn't exist in this organization."))
                 return plan
             found = await self.client.groups(f"{group_prefix}{org_slug}")
             plan.groups = access_groups(found, group_prefix, org_slug, access)
@@ -630,9 +722,15 @@ class AccessChanger:
                 )
                 plan.block(
                     "ak_no_group",
-                    f"Geen Authentik-groep gevonden voor {access_label(access, org_slug)} (verwacht: "
-                    f"'{expected}'). Maak die groep aan met 'Groep aanmaken' op de pagina van het team of de "
-                    "organisatie (of in Authentik), of kies 'alle Authentik-gebruikers'.",
+                    _(
+                        (
+                            "No Authentik group found for {value} (expected: '{expected}'). Create that "
+                            "group with 'Create group' on the page of the team or the organization (or in "
+                            "Authentik), or choose 'all Authentik users'."
+                        ),
+                        value=access_label(access, org_slug),
+                        expected=expected,
+                    ),
                 )
                 return plan
 
@@ -640,7 +738,7 @@ class AccessChanger:
             bindings = await self.client.bindings_for(plan.app_pk)
         except AuthentikError as exc:
             if exc.status == 403:
-                plan.block("ak_access_rights", ACCESS_RIGHTS)
+                plan.block("ak_access_rights", _(ACCESS_RIGHTS))
                 return plan
             raise
         names = {str(g["pk"]): str(g["name"]) for g in await self.client.all_groups() if g.get("pk")}
@@ -668,38 +766,54 @@ class AccessChanger:
         if others:
             plan.info(
                 "ak_other_bindings",
-                f"Op de applicatie staan ook bindingen die VaultX niet maakte ({', '.join(others)}); die "
-                "blijven.",
+                _(
+                    "The application also has bindings VaultX didn't make ({value}); those stay.",
+                    value=", ".join(others),
+                ),
             )
         if access == "all":
             if others:
                 plan.warn(
                     "ak_access_all_restricted",
-                    "Er blijven andere bindingen staan: dan mag niet iedereen erin, enkel wie aan een van "
-                    "die bindingen voldoet.",
+                    _(
+                        "Other bindings remain: then not everyone may get in, only whoever meets one "
+                        "of those bindings."
+                    ),
                 )
             else:
                 plan.warn(
                     "ak_access_all",
-                    "Iedereen met een Authentik-account komt na de aanmelding binnen. Kies een organisatie "
-                    "of team om de toegang te beperken.",
+                    _(
+                        "Everyone with an Authentik account gets in after signing in. Choose an "
+                        "organization or team to limit the access."
+                    ),
                 )
         if not plan.changes:
             if access == state.access:
-                plan.info("ak_access_same", f"De toegang staat al op {label}.")
+                plan.info("ak_access_same", _("The access is already set to {label}.", label=label))
             else:
-                plan.info("ak_access_nothing", f"De bindingen in Authentik passen al bij {label}.")
+                plan.info(
+                    "ak_access_nothing", _("The bindings in Authentik already match {label}.", label=label)
+                )
             return plan
         if access == state.access:
             plan.info(
                 "ak_access_repair",
-                f"De bindingen in Authentik kloppen niet meer met {label}; VaultX zet ze terug.",
+                _("The bindings in Authentik no longer match {label}; VaultX restores them.", label=label),
             )
         for g in plan.add:
-            plan.steps.append(f"Authentik: groep '{g['name']}' toegang geven tot '{plan.app_name}'.")
+            plan.steps.append(
+                _(
+                    "Authentik: give group '{name}' access to '{app_name}'.",
+                    name=g["name"],
+                    app_name=plan.app_name,
+                )
+            )
         for b in plan.remove:
-            plan.steps.append(f"Authentik: de binding van groep '{b['name']}' weghalen.")
-        plan.steps.append(f"Toegang: van {access_label(state.access, org_slug)} naar {label}.")
+            plan.steps.append(_("Authentik: remove the binding of group '{name}'.", name=b["name"]))
+        plan.steps.append(
+            _("Access: from {value} to {label}.", value=access_label(state.access, org_slug), label=label)
+        )
         return plan
 
     async def apply(self, plan: AccessPlan) -> AccessResult:
@@ -720,21 +834,28 @@ class AccessChanger:
             problem = await self._verify(plan)
             if problem is None:
                 kept = [g["name"] for g in plan.groups if g["name"] not in plan.foreign]
-                return AccessResult("applied", "Toegang gewijzigd.", kept)
+                return AccessResult("applied", _("Access changed."), kept)
             reason = problem
         except AuthentikError as exc:
-            reason = ACCESS_RIGHTS if exc.status == 403 else f"Authentik: {exc.message}"
+            reason = _(ACCESS_RIGHTS) if exc.status == 403 else f"Authentik: {exc.message}"
         errors, left = await self._undo(plan, created, removed)
         if errors:
             # `groups` = de nieuwe bindingen die bleven staan: VaultX blijft ze als de zijne zien, zodat
             # nalezen (dezelfde toegang nog eens kiezen) ze later weghaalt.
             return AccessResult(
                 "rollback_failed",
-                f"{reason} Terugzetten lukte niet helemaal ({'; '.join(errors)}): kijk de bindingen van "
-                f"'{plan.app_name}' in Authentik na.",
+                _(
+                    (
+                        "{reason} Restoring didn't fully succeed ({value}): check the bindings of "
+                        "'{app_name}' in Authentik."
+                    ),
+                    reason=reason,
+                    value="; ".join(errors),
+                    app_name=plan.app_name,
+                ),
                 left,
             )
-        return AccessResult("rolled_back", f"{reason} Alles staat terug zoals het was.")
+        return AccessResult("rolled_back", _("{reason} Everything is back as it was.", reason=reason))
 
     async def _verify(self, plan: AccessPlan) -> str | None:
         bindings = await self.client.bindings_for(plan.app_pk)
@@ -744,10 +865,10 @@ class AccessChanger:
         if missing or left:
             parts = []
             if missing:
-                parts.append(f"geen binding voor {', '.join(missing)}")
+                parts.append(_("no binding for {value}", value=", ".join(missing)))
             if left:
-                parts.append(f"nog een binding voor {', '.join(left)}")
-            return f"Na de wijziging klopt het niet in Authentik: {' en '.join(parts)}."
+                parts.append(_("still a binding for {value}", value=", ".join(left)))
+            return _("After the change it doesn't match in Authentik: {value}.", value=" en ".join(parts))
         return None
 
     async def _undo(
@@ -760,12 +881,16 @@ class AccessChanger:
             try:
                 await self.client.create_binding(plan.app_pk, b["group"], int(b.get("order") or 0))
             except AuthentikError as exc:
-                errors.append(f"binding voor '{b['name']}' terugzetten: {exc.message}")
+                errors.append(
+                    _("restore binding for '{name}': {message}", name=b["name"], message=exc.message)
+                )
         for pk, name in created:
             try:
                 await self.client.delete_binding(pk)
             except AuthentikError as exc:
                 if exc.status != 404:
-                    errors.append(f"nieuwe binding voor '{name}' weghalen: {exc.message}")
+                    errors.append(
+                        _("remove new binding for '{name}': {message}", name=name, message=exc.message)
+                    )
                     left.append(name)
         return errors, left

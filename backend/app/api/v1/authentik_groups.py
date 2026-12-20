@@ -52,7 +52,9 @@ def _out(plan: GroupPlan) -> dict[str, Any]:
     return asdict(plan)
 
 
-@router.get("", response_model=GroupPlanOut, summary="Groep in Authentik: bestaat ze, en wie moet erbij")
+@router.get(
+    "", response_model=GroupPlanOut, summary=("Group in Authentik: does it exist, and who should be in it")
+)
 async def plan(
     org_id: UUID,
     request: Request,
@@ -64,14 +66,14 @@ async def plan(
     return _out(await _svc(request, db, settings).plan(p, org_id, team_id))
 
 
-@router.post("/create", response_model=GroupPlanOut, summary="Groep aanmaken in Authentik")
+@router.post("/create", response_model=GroupPlanOut, summary="Create a group in Authentik")
 async def create(
     org_id: UUID, req: ScopeIn, request: Request, p: CurrentPrincipal, db: DbSession, settings: SettingsDep
 ) -> Any:
     return _out(await _svc(request, db, settings).create(p, org_id, req.team_id))
 
 
-@router.post("/sync", response_model=GroupPlanOut, summary="Leden naar de Authentik-groep doorvoeren")
+@router.post("/sync", response_model=GroupPlanOut, summary="Push members to the Authentik group")
 async def sync(
     org_id: UUID, req: SyncIn, request: Request, p: CurrentPrincipal, db: DbSession, settings: SettingsDep
 ) -> Any:

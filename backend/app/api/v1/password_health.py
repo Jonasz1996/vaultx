@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 
 from app.api.deps import CurrentPrincipal, DbSession, SettingsDep
 from app.core.errors import InvalidOperationError
+from app.core.i18n import _
 from app.services import hibp, leaks
 
 router = APIRouter(prefix="/password-health", tags=["vault"])
@@ -14,11 +15,11 @@ router = APIRouter(prefix="/password-health", tags=["vault"])
 @router.get(
     "/pwned/{prefix}",
     response_class=PlainTextResponse,
-    summary="Gelekte wachtwoorden: HIBP-hashes met dit begin (k-anonimiteit, 5 tekens)",
+    summary="Leaked passwords: HIBP hashes with this prefix (k-anonymity, 5 characters)",
 )
 async def pwned_range(prefix: str, p: CurrentPrincipal, settings: SettingsDep) -> PlainTextResponse:
     if not settings.hibp_enabled:
-        raise InvalidOperationError("Het opzoeken van gelekte wachtwoorden staat uit (zie Integraties).")
+        raise InvalidOperationError(_("Looking up leaked passwords is off (see Integrations)."))
     body = await hibp.range_for(prefix)
     return PlainTextResponse(body, headers={"Cache-Control": "private, max-age=3600"})
 
@@ -29,16 +30,16 @@ class LeaksIn(BaseModel):
     passwords: int = Field(0, ge=0, le=1_000_000)
 
 
-@router.get("/leaks", summary="Welke kluisitems bij de laatste controle gelekt waren; of er een nieuwe mag")
+@router.get("/leaks", summary="Which vault items were leaked at the last check; whether a new one may run")
 async def leaks_current(p: CurrentPrincipal, db: DbSession, settings: SettingsDep) -> dict:
     return await leaks.current(db, settings, p.user.id)
 
 
 @router.put(
     "/leaks",
-    summary="Resultaat van een volledige controle in de webkluis: deze items zijn gelekt (enkel ids)",
+    summary="Result of a full check in the web vault: these items are leaked (only ids)",
 )
 async def leaks_report(body: LeaksIn, p: CurrentPrincipal, db: DbSession, settings: SettingsDep) -> dict:
     if not settings.hibp_enabled:
-        raise InvalidOperationError("Het opzoeken van gelekte wachtwoorden staat uit (zie Integraties).")
+        raise InvalidOperationError(_("Looking up leaked passwords is off (see Integrations)."))
     return await leaks.report(db, settings, p.user, body.items, body.passwords)

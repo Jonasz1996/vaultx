@@ -27,6 +27,7 @@ import {
 } from "./model";
 import type { ConfigVersion } from "./store";
 import { readInput, readZip, type ImportPlan, type Incoming } from "./transfer";
+import { t as tx } from "../i18n";
 
 /** Een bestand in de editor: de tekst en de revisie waarop ze gebaseerd is. */
 export interface Draft {
@@ -122,7 +123,7 @@ export const ConfigTree = memo(function ConfigTree({
             onClick={() => onFolder("")}
             {...dropProps("")}
           >
-            Alle configs
+            {tx("configsUi.panels.allConfigs")}
           </button>
           <ul>{renderFolder(tree, 0)}</ul>
         </li>
@@ -134,9 +135,9 @@ export const ConfigTree = memo(function ConfigTree({
 function Crumbs({ path, onFolder, current }: { path: string; onFolder: (path: string) => void; current?: boolean }) {
   const parts = path ? path.split("/") : [];
   return (
-    <nav className="configs-crumbs small" aria-label="Map">
+    <nav className="configs-crumbs small" aria-label={tx("configsUi.panels.folder")}>
       <button className="link-btn" onClick={() => onFolder("")} aria-current={current && !parts.length ? "page" : undefined}>
-        Alle configs
+        {tx("configsUi.panels.allConfigs")}
       </button>
       {parts.map((p, i) => (
         <span key={i} className="configs-crumb">
@@ -172,19 +173,19 @@ export function RecoveredDraft({
       <span>
         {file ? (
           <>
-            Niet-bewaarde wijzigingen aan <b>{file.path}</b> van {relative(draft.at)}.
+            {tx("configsUi.panels.unsavedChangesTo")} <b>{file.path}</b> {tx("configsUi.panels.from")} {relative(draft.at)}.
           </>
         ) : (
-          <>Niet-bewaarde wijzigingen aan een bestand dat niet meer bestaat.</>
+          <>{tx("configsUi.panels.unsavedChangesToAFile")}</>
         )}
       </span>
       {file && (
         <button className="btn" onClick={() => onResume(file)}>
-          Verder bewerken
+          {tx("configsUi.panels.continueEditing")}
         </button>
       )}
       <button className="btn btn-ghost" onClick={onDiscard}>
-        Weggooien
+        {tx("configsUi.panels.discard")}
       </button>
     </div>
   );
@@ -265,61 +266,61 @@ export function FileView({
         ) : draft ? (
           <div className="configs-actions">
             <label className="configs-lang">
-              <span className="muted small">Taal</span>
+              <span className="muted small">{tx("configsUi.panels.language")}</span>
               <select value={draft.lang} onChange={(e) => onDraft({ lang: e.target.value })}>
-                {LANGUAGES.map(([code, label]) => (
+                {LANGUAGES.map(([code]) => (
                   <option key={code} value={code}>
-                    {code ? label : `Automatisch (${languageName(languageOf(file.path, body, ""))})`}
+                    {code ? languageName(code) : tx("configsUi.panels.automaticV", { v: languageName(languageOf(file.path, body, "")) })}
                   </option>
                 ))}
               </select>
             </label>
-            <span className={`save-state${dirty ? " save-dirty" : ""}`}>{dirty ? "Niet bewaard" : "Bewaard"}</span>
+            <span className={`save-state${dirty ? " save-dirty" : ""}`}>{dirty ? tx("configsUi.panels.notSaved") : tx("configsUi.panels.saved")}</span>
             <button className="btn btn-primary" onClick={() => onSave()} disabled={busy || !dirty}>
-              Bewaren
+              {tx("configsUi.panels.save")}
             </button>
             <button className="btn" onClick={onClose}>
-              {dirty ? "Annuleren" : "Sluiten"}
+              {dirty ? tx("configsUi.panels.cancel") : tx("configsUi.panels.close")}
             </button>
           </div>
         ) : (
           <div className="configs-actions">
             <button className="btn btn-primary" onClick={onEdit}>
-              Bewerken
+              {tx("configsUi.panels.edit")}
             </button>
             <button className="btn" onClick={onCopy}>
-              Kopiëren
+              {tx("configsUi.panels.copy")}
             </button>
             <button className="btn" onClick={onDownload}>
-              Downloaden
+              {tx("configsUi.panels.download")}
             </button>
             <button className="btn" onClick={onVersions}>
-              Versies
+              {tx("configsUi.panels.versions")}
             </button>
             <div className="menu-wrap">
-              <button className="btn btn-ghost" onClick={() => onMenu(!menuOpen)} aria-label="Meer acties voor dit bestand" aria-expanded={menuOpen}>
+              <button className="btn btn-ghost" onClick={() => onMenu(!menuOpen)} aria-label={tx("configsUi.panels.moreActionsForThisFile")} aria-expanded={menuOpen}>
                 ⋯
               </button>
               {menuOpen && (
                 <div className="menu menu-right" onKeyDown={(e) => e.key === "Escape" && onMenu(false)}>
                   {onCompare && (
                     <button className="menu-item" onClick={onCompare}>
-                      Vergelijk met ander bestand…
+                      {tx("configsUi.panels.compareWithAnotherFile")}
                     </button>
                   )}
                   {onFromTemplate && isTemplate(file.path) && (
                     <button className="menu-item" onClick={onFromTemplate}>
-                      Nieuw bestand uit dit template…
+                      {tx("configsUi.panels.newFileFromThisTemplate")}
                     </button>
                   )}
                   <button className="menu-item" onClick={onMove}>
-                    Hernoemen of verplaatsen…
+                    {tx("configsUi.panels.renameOrMove")}
                   </button>
                   <button className="menu-item" onClick={onDuplicate}>
-                    Kopie maken…
+                    {tx("configsUi.panels.makeACopy")}
                   </button>
                   <button className="menu-item btn-danger-text" onClick={onTrash}>
-                    Naar de prullenbak
+                    {tx("configsUi.panels.toTheTrash")}
                   </button>
                 </div>
               )}
@@ -328,39 +329,38 @@ export function FileView({
         )}
       </div>
       <p className="muted small configs-meta">
-        {languageName(lang)} · {lines} {lines === 1 ? "regel" : "regels"} · {sizeLabel(bytes)} · versie {file.revision} · bewaard{" "}
+        {languageName(lang)} · {lines} {lines === 1 ? tx("configsUi.panels.line") : tx("configsUi.panels.lines")} · {sizeLabel(bytes)} · {tx("configsUi.panels.versionN", { n: file.revision })} {tx("configsUi.panels.saved2")}{" "}
         <span title={formatDate(file.updated_at)}>{relative(file.updated_at)}</span>
-        {file.deleted_at && <> · in de prullenbak sinds {relative(file.deleted_at)}</>}
+        {file.deleted_at && <> {tx("configsUi.panels.inTheTrashSince")} {relative(file.deleted_at)}</>}
       </p>
       {conflict && draft && (
         <div className="warn-box small configs-conflict" role="alert">
           <p>
-            Dit bestand werd intussen elders bewaard (versie {conflict.revision}, {relative(conflict.updated_at)}). Je wijzigingen staan nog
-            in de editor.
+            {tx("configsUi.panels.thisFileWasSavedElsewhere")} {conflict.revision}, {relative(conflict.updated_at)}{tx("configsUi.panels.yourChangesAreStillIn")}
           </p>
           <div className="row">
             <button className="btn" onClick={() => onShowConflict(conflict)}>
-              Verschil bekijken
+              {tx("configsUi.panels.viewDifference")}
             </button>
             <button className="btn" onClick={() => onSave(true)}>
-              Toch mijn versie bewaren
+              {tx("configsUi.panels.saveMyVersionAnyway")}
             </button>
             <button className="btn btn-ghost" onClick={() => onDropMine(conflict)}>
-              Mijn wijzigingen weggooien
+              {tx("configsUi.panels.discardMyChanges")}
             </button>
           </div>
-          <p className="muted">Ook als je jouw versie bewaart, blijft de andere bij de versies staan.</p>
+          <p className="muted">{tx("configsUi.panels.evenIfYouSaveYour")}</p>
         </div>
       )}
       {draft ? (
         <>
-          <CodeEditor value={draft.body} lang={lang} onChange={(v) => onDraft({ body: v })} onSave={() => onSave()} label={`Inhoud van ${name}`} />
+          <CodeEditor value={draft.body} lang={lang} onChange={(v) => onDraft({ body: v })} onSave={() => onSave()} label={tx("configsUi.panels.contentsOfName", { name })} />
           <p className="muted small configs-hint">
-            Tab springt in, Shift+Tab terug; Esc en dan Tab verlaat het tekstvak. Ctrl+S bewaart. Elke bewaring blijft als versie bewaard.
+            {tx("configsUi.panels.tabIndentsShiftTabBack")}
           </p>
         </>
       ) : (
-        <CodeView body={file.body} lang={lang} line={line} onLine={onLine} label={`Inhoud van ${name}`} />
+        <CodeView body={file.body} lang={lang} line={line} onLine={onLine} label={tx("configsUi.panels.contentsOfName", { name })} />
       )}
     </div>
   );
@@ -391,34 +391,34 @@ export function FolderView({
   onTrash: () => void;
   onImport: (source: Promise<Incoming[]>) => void;
 }) {
-  if (!node) return <Empty>Deze map bestaat niet (meer).</Empty>;
+  if (!node) return <Empty>{tx("configsUi.panels.thisFolderDoesnTExist")}</Empty>;
   return (
     <div className="configs-folder">
       {path && <Crumbs path={dirName(path)} onFolder={onFolder} />}
       <div className="configs-title-row">
-        <h1 className="configs-title">{path ? baseName(path) : "Alle configs"}</h1>
+        <h1 className="configs-title">{path ? baseName(path) : tx("configsUi.panels.allConfigs")}</h1>
         <div className="configs-actions">
           {path && (
             <>
               <button className="btn" onClick={onNewFile}>
-                + Bestand hier
+                {tx("configsUi.panels.fileHere")}
               </button>
               <button className="btn" onClick={onNewFolder}>
-                + Submap
+                + {tx("configsUi.panels.subfolder")}
               </button>
               <button className="btn" onClick={onMove}>
-                Hernoemen of verplaatsen…
+                {tx("configsUi.panels.renameOrMove")}
               </button>
             </>
           )}
           {!empty && (
             <button className="btn" onClick={onExport}>
-              {path ? "Map exporteren (zip)" : "Alles exporteren (zip)"}
+              {path ? tx("configsUi.panels.exportFolderZip") : tx("configsUi.panels.exportEverythingZip")}
             </button>
           )}
           {path && (
             <button className="btn btn-ghost btn-danger-text" onClick={onTrash}>
-              Map naar de prullenbak
+              {tx("configsUi.panels.folderToTheTrash")}
             </button>
           )}
         </div>
@@ -426,16 +426,16 @@ export function FolderView({
       {empty && !path ? (
         <div className="configs-welcome">
           <p>
-            Bewaar hier je configs, scripts, txt-bestanden en templates: <code>nginx/sites/vaultx.conf</code>, <code>docker/compose.yml</code>,{" "}
-            <code>scripts/backup.sh</code>. Alles wordt in je browser versleuteld met je kluissleutel; de server ziet geen namen en geen inhoud.
+            {tx("configsUi.panels.keepYourConfigsScriptsTxt")} <code>nginx/sites/vaultx.conf</code>, <code>docker/compose.yml</code>,{" "}
+            <code>scripts/backup.sh</code>{tx("configsUi.panels.everythingIsEncryptedInYour")}
           </p>
-          <p>Elke keer dat je een bestand bewaart, blijft de vorige versie bewaard (de laatste 50) en kan je ze vergelijken of terugzetten.</p>
+          <p>{tx("configsUi.panels.everyTimeYouSaveA")}</p>
           <div className="row">
             <button className="btn btn-primary" onClick={onNewFile}>
-              Eerste bestand maken
+              {tx("configsUi.panels.createFirstFile")}
             </button>
             <label className="btn">
-              Map importeren…
+              {tx("configsUi.panels.importFolder")}
               <input
                 type="file"
                 multiple
@@ -445,7 +445,7 @@ export function FolderView({
               />
             </label>
             <label className="btn">
-              Zip importeren…
+              {tx("configsUi.panels.importZip")}
               <input
                 type="file"
                 accept=".zip,application/zip"
@@ -459,15 +459,15 @@ export function FolderView({
           </div>
         </div>
       ) : !node.folders.length && !node.files.length ? (
-        <Empty>Deze map is leeg.</Empty>
+        <Empty>{tx("configsUi.panels.thisFolderIsEmpty")}</Empty>
       ) : (
         <table className="configs-table">
           <thead>
             <tr>
-              <th>Naam</th>
-              <th>Taal</th>
-              <th className="right">Grootte</th>
-              <th>Gewijzigd</th>
+              <th>{tx("configsUi.panels.name")}</th>
+              <th>{tx("configsUi.panels.language")}</th>
+              <th className="right">{tx("configsUi.panels.size")}</th>
+              <th>{tx("configsUi.panels.modified")}</th>
             </tr>
           </thead>
           <tbody>
@@ -478,9 +478,9 @@ export function FolderView({
                     📁 {f.name}
                   </button>
                 </td>
-                <td className="muted">Map</td>
+                <td className="muted">{tx("configsUi.panels.folder")}</td>
                 <td className="right muted">
-                  {countFiles(f)} {countFiles(f) === 1 ? "bestand" : "bestanden"}
+                  {countFiles(f)} {countFiles(f) === 1 ? tx("configsUi.panels.file") : tx("configsUi.panels.files")}
                 </td>
                 <td />
               </tr>
@@ -511,25 +511,25 @@ export function TrashView({ files, onRestore, onRemove }: { files: ConfigFile[];
   return (
     <div className="trash">
       <div className="configs-title-row">
-        <h1 className="configs-title">Prullenbak</h1>
+        <h1 className="configs-title">{tx("configsUi.panels.trash")}</h1>
         {trashed.length > 0 && (
           <div className="configs-actions">
             <button className="btn btn-danger" onClick={() => onRemove(trashed)}>
-              Prullenbak leegmaken
+              {tx("configsUi.panels.emptyTrash")}
             </button>
           </div>
         )}
       </div>
       {!trashed.length ? (
-        <Empty>De prullenbak is leeg.</Empty>
+        <Empty>{tx("configsUi.panels.theTrashIsEmpty")}</Empty>
       ) : (
         <table>
           <thead>
             <tr>
-              <th>Pad</th>
-              <th>Verwijderd</th>
+              <th>{tx("configsUi.panels.path")}</th>
+              <th>{tx("configsUi.panels.deleted")}</th>
               <th>
-                <span className="sr-only">Acties</span>
+                <span className="sr-only">{tx("configsUi.panels.actions")}</span>
               </th>
             </tr>
           </thead>
@@ -546,7 +546,7 @@ export function TrashView({ files, onRestore, onRemove }: { files: ConfigFile[];
                     Terugzetten
                   </button>
                   <button className="btn btn-ghost btn-danger-text" onClick={() => onRemove([f])}>
-                    Definitief verwijderen
+                    {tx("configsUi.panels.deletePermanently")}
                   </button>
                 </td>
               </tr>
@@ -641,9 +641,9 @@ export function PathDialog({
         </datalist>
         {templates && templates.length > 0 && (
           <label className="field">
-            <span>Beginnen met</span>
+            <span>{tx("configsUi.panels.startWith")}</span>
             <select value={template} onChange={(e) => pickTemplate(e.target.value)}>
-              <option value="">Een leeg bestand</option>
+              <option value="">{tx("configsUi.panels.anEmptyFile")}</option>
               {templates.map((t) => (
                 <option key={t.id} value={t.id}>
                   Template {t.path}
@@ -654,10 +654,10 @@ export function PathDialog({
         )}
         {chosen && fields.length > 0 && (
           <fieldset className="form-group">
-            <legend>Invulvelden</legend>
+            <legend>{tx("configsUi.panels.fields")}</legend>
             <label className="check">
               <input type="checkbox" checked={fill} onChange={(e) => setFill(e.target.checked)} />
-              {fields.length === 1 ? "Het invulveld invullen" : `De ${fields.length} invulvelden invullen`}
+              {fields.length === 1 ? tx("configsUi.panels.fillInTheField") : tx("configsUi.panels.fillInTheFieldscountFields", { fieldsCount: fields.length })}
             </label>
             {fill &&
               fields.map((f) => (
@@ -677,16 +677,16 @@ export function PathDialog({
               ))}
             <small className="muted">
               {fill
-                ? "Een leeg veld laat {{" + fields[0].name + "}} gewoon staan."
-                : "Het template komt ongewijzigd in het nieuwe bestand, met de {{…}} erin."}
+                ? tx("configsUi.panels.anEmptyFieldLeaves") + fields[0].name + tx("configsUi.panels.asItIs")
+                : tx("configsUi.panels.theTemplateGoesIntoThe")}
             </small>
           </fieldset>
         )}
-        <p className="muted small">Mappen scheid je met /, bijvoorbeeld nginx/sites/vaultx.conf. Een map die nog niet bestaat, komt er vanzelf.</p>
+        <p className="muted small">{tx("configsUi.panels.youSeparateFoldersWithFor")}</p>
         <ErrorBox error={error} />
         <div className="form-actions">
           <button type="button" className="btn" onClick={onClose}>
-            Annuleren
+            {tx("configsUi.panels.cancel")}
           </button>
           <button className="btn btn-primary" disabled={busy || !value.trim()}>
             {confirmLabel}
@@ -737,22 +737,22 @@ export function VersionsDialog({
   const otherEntry = entries.find((e) => e.revision === other && e !== cur) ?? prev ?? entries[selected - 1];
   // Altijd van oud naar nieuw, wat je ook als eerste koos.
   const [older, newer] = otherEntry && cur && otherEntry.revision > cur.revision ? [cur, otherEntry] : [otherEntry, cur];
-  const newerName = newer === entries[0] ? "nu" : `versie ${newer?.revision}`;
+  const newerName = newer === entries[0] ? tx("configsUi.panels.now") : tx("configsUi.panels.versionN", { n: newer?.revision ?? "" });
   const lang = cur ? languageOf(cur.doc.path, cur.doc.body, cur.doc.lang) : "";
   return (
-    <Modal title={`Versies van ${baseName(file.path)}`} open wide onClose={onClose}>
+    <Modal title={tx("configsUi.panels.versionsOfV", { v: baseName(file.path) })} open wide onClose={onClose}>
       <ErrorBox error={error} />
       {!versions ? (
         <Loading />
       ) : (
         <div className="history configs-history">
-          <ul className="history-list" aria-label="Versies">
+          <ul className="history-list" aria-label={tx("configsUi.panels.versions")}>
             {entries.map((v, i) => (
               <li key={v.revision}>
                 <button className={i === selected ? "active" : undefined} onClick={() => setSelected(i)} aria-current={i === selected ? "true" : undefined}>
-                  <span>{i === 0 ? "Huidige versie" : formatDate(v.saved_at)}</span>
+                  <span>{i === 0 ? tx("configsUi.panels.currentVersion") : formatDate(v.saved_at)}</span>
                   <span className="muted small">
-                    versie {v.revision}
+                    {tx("configsUi.panels.versionN", { n: v.revision })}
                     {i === 0 ? ` · ${relative(v.saved_at)}` : ""}
                     {v.doc.path !== file.path ? ` · was ${v.doc.path}` : ""}
                   </span>
@@ -763,74 +763,74 @@ export function VersionsDialog({
           <div className="history-preview">
             {!versions.length && (
               <p className="muted small">
-                Nog geen eerdere versies. Elke keer dat je dit bestand bewaart, blijft de vorige versie hier staan (de laatste 50).
+                {tx("configsUi.panels.noEarlierVersionsYetEvery")}
               </p>
             )}
             {cur && (
               <>
-                <div className="seg" role="group" aria-label="Weergave">
+                <div className="seg" role="group" aria-label={tx("configsUi.panels.view")}>
                   <button className={compare === "changes" ? "active" : undefined} aria-pressed={compare === "changes"} onClick={() => setCompare("changes")}>
-                    Wijzigingen in deze versie
+                    {tx("configsUi.panels.changesInThisVersion")}
                   </button>
                   {selected > 0 && (
                     <button className={compare === "now" ? "active" : undefined} aria-pressed={compare === "now"} onClick={() => setCompare("now")}>
-                      Verschil met nu
+                      {tx("configsUi.panels.differenceWithNow")}
                     </button>
                   )}
                   {entries.length > 2 && (
                     <button className={compare === "other" ? "active" : undefined} aria-pressed={compare === "other"} onClick={() => setCompare("other")}>
-                      Vergelijk met…
+                      {tx("configsUi.panels.compareWith")}
                     </button>
                   )}
                   <button className={compare === "text" ? "active" : undefined} aria-pressed={compare === "text"} onClick={() => setCompare("text")}>
-                    Volledige tekst
+                    {tx("configsUi.panels.fullText")}
                   </button>
                 </div>
                 {compare === "text" ? (
-                  <CodeView body={cur.doc.body} lang={lang} label={`Versie ${cur.revision}`} />
+                  <CodeView body={cur.doc.body} lang={lang} label={tx("configsUi.panels.versionCap", { n: cur.revision })} />
                 ) : compare === "other" && entries.length > 2 && older && newer ? (
                   <>
                     <label className="configs-lang">
-                      <span className="muted small">Vergelijk versie {cur.revision} met</span>
+                      <span className="muted small">{tx("configsUi.panels.compareVersion")} {cur.revision} {tx("configsUi.panels.with")}</span>
                       <select value={otherEntry?.revision} onChange={(e) => setOther(Number(e.target.value))}>
                         {entries.map((v, i) =>
                           v === cur ? null : (
                             <option key={v.revision} value={v.revision}>
-                              {i === 0 ? `de huidige versie (versie ${v.revision})` : `versie ${v.revision} · ${formatDate(v.saved_at)}`}
+                              {i === 0 ? tx("configsUi.panels.theCurrentVersionVersionRevision", { revision: v.revision }) : `${tx("configsUi.panels.versionN", { n: v.revision })} · ${formatDate(v.saved_at)}`}
                             </option>
                           ),
                         )}
                       </select>
                     </label>
                     <p className="muted small">
-                      Rood staat enkel in versie {older.revision}, groen enkel in {newer === entries[0] ? "de huidige versie" : `versie ${newer.revision}`}.
-                      {older.doc.path !== newer.doc.path ? ` Het pad veranderde van ${older.doc.path} naar ${newer.doc.path}.` : ""}
+                      {tx("configsUi.panels.redIsOnlyInVersion")} {older.revision}{tx("configsUi.panels.greenOnlyIn")} {newer === entries[0] ? tx("configsUi.panels.theCurrentVersion") : tx("configsUi.panels.versionN", { n: newer.revision })}.
+                      {older.doc.path !== newer.doc.path ? tx("configsUi.panels.thePathChangedFromPath", { path: older.doc.path, path2: newer.doc.path }) : ""}
                     </p>
                     <DiffView
                       before={older.doc.body}
                       after={newer.doc.body}
-                      label={`Verschil tussen versie ${older.revision} en ${newerName}`}
+                      label={tx("configsUi.panels.differenceBetweenVersionRevisionAnd", { revision: older.revision, newerName })}
                     />
                   </>
                 ) : compare === "now" && selected > 0 ? (
                   <>
-                    <p className="muted small">Rood staat enkel in versie {cur.revision}, groen enkel in de huidige versie.</p>
-                    <DiffView before={cur.doc.body} after={file.body} label={`Verschil tussen versie ${cur.revision} en nu`} />
+                    <p className="muted small">{tx("configsUi.panels.redIsOnlyInVersion")} {cur.revision}{tx("configsUi.panels.greenOnlyInTheCurrent")}</p>
+                    <DiffView before={cur.doc.body} after={file.body} label={tx("configsUi.panels.differenceBetweenVersionRevisionAnd2", { revision: cur.revision })} />
                   </>
                 ) : prev ? (
                   <>
                     <p className="muted small">
-                      Wat er veranderde ten opzichte van versie {prev.revision}
-                      {prev.doc.path !== cur.doc.path ? ` (pad was ${prev.doc.path})` : ""}.
+                      {tx("configsUi.panels.whatChangedComparedToVersion")} {prev.revision}
+                      {prev.doc.path !== cur.doc.path ? tx("configsUi.panels.pathWasPath", { path: prev.doc.path }) : ""}.
                     </p>
-                    <DiffView before={prev.doc.body} after={cur.doc.body} label={`Wijzigingen in versie ${cur.revision}`} />
+                    <DiffView before={prev.doc.body} after={cur.doc.body} label={tx("configsUi.panels.changesInVersionRevision", { revision: cur.revision })} />
                   </>
                 ) : (
-                  <p className="muted small">Dit is de oudste bewaarde versie; kies Volledige tekst om ze te zien.</p>
+                  <p className="muted small">{tx("configsUi.panels.thisIsTheOldestSaved")}</p>
                 )}
                 <div className="form-actions">
                   <button className="btn" onClick={() => onCopy(cur.doc.body)}>
-                    Tekst kopiëren
+                    {tx("configsUi.panels.copyText")}
                   </button>
                   {selected > 0 && (
                     <button
@@ -842,7 +842,7 @@ export function VersionsDialog({
                         onRestore(file, cur as ConfigVersion).then(onClose, (e) => (setError(e), setBusy(false)));
                       }}
                     >
-                      Deze versie terugzetten
+                      {tx("configsUi.panels.restoreThisVersion")}
                     </button>
                   )}
                 </div>
@@ -882,29 +882,29 @@ export function FileSwitcher({
         .map(({ file, recent: r }) => ({
           key: file.id,
           label: baseName(file.path),
-          hint: [dirName(file.path), r ? "recent geopend" : ""].filter(Boolean).join(" · ") || undefined,
+          hint: [dirName(file.path), r ? tx("configsUi.panels.recentlyOpened") : ""].filter(Boolean).join(" · ") || undefined,
         })),
     [files, recent, currentId, compare],
   );
   return (
     <QuickPicker
-      title={compare ? "Vergelijken met" : "Bestand openen"}
+      title={compare ? tx("configsUi.panels.compareWith2") : tx("configsUi.panels.openFile")}
       open={open}
-      inputLabel="Bestand zoeken op naam of pad"
-      listLabel="Bestanden"
-      placeholder={compare ? "Typ een naam of pad… (Enter vergelijkt)" : "Typ een naam of pad… (Enter opent)"}
+      inputLabel={tx("configsUi.panels.searchFileByNameOr")}
+      listLabel={tx("configsUi.panels.files2")}
+      placeholder={compare ? tx("configsUi.panels.typeANameOrPath") : tx("configsUi.panels.typeANameOrPath2")}
       options={options}
       empty={(q) =>
         q.trim()
-          ? "Geen bestand gevonden."
+          ? tx("configsUi.panels.noFileFound")
           : files.some((f) => f.kind === "file" && !f.deleted_at)
-            ? "Geen andere bestanden."
-            : "Nog geen bestanden."
+            ? tx("configsUi.panels.noOtherFiles")
+            : tx("configsUi.panels.noFilesYet")
       }
       footer={
         compare
-          ? "Kies het bestand om naast dit bestand te leggen. Recent geopende bestanden (op dit toestel) staan bovenaan."
-          : "Sneltoets: Ctrl+O (⌘ op Mac). Recent geopende bestanden (op dit toestel) staan bovenaan; Ctrl+K zoekt ook in de inhoud."
+          ? tx("configsUi.panels.chooseTheFileToPut")
+          : tx("configsUi.panels.shortcutCtrlOOnMac")
       }
       onPick={(o) => onOpen(o.key)}
       onClose={onClose}
@@ -930,17 +930,17 @@ export function CompareDialog({
   const [swapped, setSwapped] = useState(false);
   const [a, b] = swapped ? [second, first] : [first, second];
   return (
-    <Modal title={`${baseName(first.path)} en ${baseName(second.path)} vergelijken`} open wide onClose={onClose}>
+    <Modal title={tx("configsUi.panels.compareVAndV2", { v: baseName(first.path), v2: baseName(second.path) })} open wide onClose={onClose}>
       <p className="muted small">
-        Rood staat enkel in <span className="mono">{a.path}</span>, groen enkel in <span className="mono">{b.path}</span>.
+        {tx("configsUi.panels.redIsOnlyIn")} <span className="mono">{a.path}</span>{tx("configsUi.panels.greenOnlyIn")} <span className="mono">{b.path}</span>.
       </p>
-      <DiffView before={a.body} after={b.body} label={`Verschil tussen ${a.path} en ${b.path}`} />
+      <DiffView before={a.body} after={b.body} label={tx("configsUi.panels.differenceBetweenPathAndPath2", { path: a.path, path2: b.path })} />
       <div className="form-actions">
         <button className="btn" onClick={() => setSwapped((x) => !x)}>
-          Omwisselen
+          {tx("configsUi.panels.swap")}
         </button>
         <button className="btn" onClick={() => onOpen(second.id)}>
-          {baseName(second.path)} openen
+          {baseName(second.path)} {tx("configsUi.panels.open")}
         </button>
       </div>
     </Modal>
@@ -959,10 +959,10 @@ function ImportDiff({ file, body }: { file: ConfigFile; body: string }) {
         <summary>
           <span className="mono">{file.path}</span>{" "}
           <span className="muted small">
-            {lineCount(file.body)} → {lineCount(body)} regels
+            {lineCount(file.body)} → {lineCount(body)} {tx("configsUi.panels.lines")}
           </span>
         </summary>
-        {open && <DiffView before={file.body} after={body} label={`Verschil in ${file.path}`} />}
+        {open && <DiffView before={file.body} after={body} label={tx("configsUi.panels.differenceInPath", { path: file.path })} />}
       </details>
     </li>
   );
@@ -973,42 +973,42 @@ export function ImportDialog({ plan, target, onRun, onClose }: { plan: ImportPla
   const [error, setError] = useState<unknown>(null);
   const work = plan.create.length + plan.update.length;
   return (
-    <Modal title="Importeren" open wide={plan.update.length > 0} onClose={onClose}>
+    <Modal title={tx("configsUi.panels.import")} open wide={plan.update.length > 0} onClose={onClose}>
       <p>
-        Naar <b>{target || "Alle configs"}</b>:
+        {tx("configsUi.panels.to")} <b>{target || tx("configsUi.panels.allConfigs")}</b>:
       </p>
       <ul className="configs-plan">
         {plan.create.length > 0 && (
           <li>
-            <b>{plan.create.length}</b> {plan.create.length === 1 ? "nieuw bestand" : "nieuwe bestanden"}
+            <b>{plan.create.length}</b> {plan.create.length === 1 ? tx("configsUi.panels.newFile") : tx("configsUi.panels.newFiles")}
           </li>
         )}
         {plan.update.length > 0 && (
           <li>
-            <b>{plan.update.length}</b> {plan.update.length === 1 ? "bestaand bestand" : "bestaande bestanden"} met een andere inhoud:{" "}
-            {plan.update.length === 1 ? "wordt" : "worden"} bijgewerkt, de vorige versie blijft bewaard
+            <b>{plan.update.length}</b> {plan.update.length === 1 ? tx("configsUi.panels.existingFile") : tx("configsUi.panels.existingFiles")} {tx("configsUi.panels.withDifferentContents")}{" "}
+            {plan.update.length === 1 ? tx("configsUi.panels.is") : tx("configsUi.panels.are")} {tx("configsUi.panels.updatedThePreviousVersionIs")}
           </li>
         )}
-        {plan.same > 0 && <li>{plan.same} ongewijzigd</li>}
-        {plan.ignored > 0 && <li className="muted">{plan.ignored} uit .git, node_modules of systeembestanden: overgeslagen</li>}
+        {plan.same > 0 && <li>{plan.same} {tx("configsUi.panels.unchanged")}</li>}
+        {plan.ignored > 0 && <li className="muted">{plan.ignored} {tx("configsUi.panels.fromGitNodeModulesOr")}</li>}
       </ul>
       {plan.update.length > 0 && (
         // Backlog 140: wat er per bestand verandert, voor je op Importeren klikt.
         <details className="configs-import-diff">
-          <summary>Verschil per bestand bekijken</summary>
+          <summary>{tx("configsUi.panels.viewDifferencePerFile")}</summary>
           <ul className="configs-diff-list">
             {plan.update.slice(0, DIFF_LIST_MAX).map((u) => (
               <ImportDiff key={u.file.id} file={u.file} body={u.body} />
             ))}
           </ul>
           {plan.update.length > DIFF_LIST_MAX && (
-            <p className="muted small">En nog {plan.update.length - DIFF_LIST_MAX} andere bestanden.</p>
+            <p className="muted small">{tx("configsUi.panels.and")} {plan.update.length - DIFF_LIST_MAX} {tx("configsUi.panels.otherFiles")}</p>
           )}
         </details>
       )}
       {plan.skipped.length > 0 && (
         <details>
-          <summary>{plan.skipped.length} niet geïmporteerd</summary>
+          <summary>{plan.skipped.length} {tx("configsUi.panels.notImported")}</summary>
           <ul className="small configs-skipped">
             {plan.skipped.slice(0, 200).map((s, i) => (
               <li key={i}>
@@ -1021,7 +1021,7 @@ export function ImportDialog({ plan, target, onRun, onClose }: { plan: ImportPla
       <ErrorBox error={error} />
       <div className="form-actions">
         <button className="btn" onClick={onClose}>
-          Annuleren
+          {tx("configsUi.panels.cancel")}
         </button>
         <button
           className="btn btn-primary"
@@ -1031,7 +1031,7 @@ export function ImportDialog({ plan, target, onRun, onClose }: { plan: ImportPla
             onRun().then(onClose, (e) => (setError(e), setBusy(false)));
           }}
         >
-          {busy ? "Importeren…" : work ? `${work} importeren` : "Niets te importeren"}
+          {busy ? tx("configsUi.panels.importing") : work ? tx("configsUi.panels.importWork", { work }) : tx("configsUi.panels.nothingToImport")}
         </button>
       </div>
     </Modal>

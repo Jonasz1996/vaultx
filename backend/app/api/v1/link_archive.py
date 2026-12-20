@@ -19,21 +19,19 @@ def _svc(request: Request, db: DbSession) -> LinkArchiver:
     return LinkArchiver(db, getattr(state, "page_fetcher", None), getattr(state, "preview_fetcher", None))
 
 
-@router.get("/instellingen", response_model=ArchiveSettingsOut, summary="Nieuwe links automatisch bewaren?")
+@router.get("/instellingen", response_model=ArchiveSettingsOut, summary="Save new links automatically?")
 async def get_settings(request: Request, p: CurrentPrincipal, db: DbSession) -> ArchiveSettingsOut:
     return ArchiveSettingsOut(**await _svc(request, db).settings(p))
 
 
-@router.put("/instellingen", response_model=ArchiveSettingsOut, summary="Nieuwe links automatisch bewaren")
+@router.put("/instellingen", response_model=ArchiveSettingsOut, summary="Save new links automatically")
 async def put_settings(
     body: ArchiveSettingsIn, request: Request, p: CurrentPrincipal, db: DbSession
 ) -> ArchiveSettingsOut:
     return ArchiveSettingsOut(**await _svc(request, db).set_auto(p, body.auto))
 
 
-@router.post(
-    "/opnieuw", response_model=ArchiveRetried, summary="Links waarbij bewaren niet lukte, opnieuw proberen"
-)
+@router.post("/opnieuw", response_model=ArchiveRetried, summary="Retry links where saving failed")
 async def retry_failed(request: Request, p: CurrentPrincipal, db: DbSession) -> ArchiveRetried:
     return ArchiveRetried(aantal=await _svc(request, db).retry_failed(p))
 
@@ -41,7 +39,7 @@ async def retry_failed(request: Request, p: CurrentPrincipal, db: DbSession) -> 
 @router.post(
     "/{link_id}",
     response_model=LinkOut,
-    summary="Leesbare kopie bewaren (of vernieuwen): VaultX haalt de pagina nu op",
+    summary="Save (or refresh) a readable copy: VaultX fetches the page now",
 )
 async def save_copy(link_id: UUID, request: Request, p: CurrentPrincipal, db: DbSession) -> LinkOut:
     return (await _links_out(db, [await _svc(request, db).save_now(p, link_id)]))[0]
@@ -50,7 +48,7 @@ async def save_copy(link_id: UUID, request: Request, p: CurrentPrincipal, db: Db
 @router.delete(
     "/{link_id}",
     status_code=status.HTTP_204_NO_CONTENT,
-    summary="Leesbare kopie verwijderen (ook de tekst om in te zoeken)",
+    summary="Delete a readable copy (also the text to search in)",
 )
 async def delete_copy(link_id: UUID, request: Request, p: CurrentPrincipal, db: DbSession) -> Response:
     await _svc(request, db).remove(p, link_id)

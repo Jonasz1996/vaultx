@@ -7,15 +7,16 @@ import { api } from "../api/client";
 import type { LinkArchiveAuto, LinkArchiveSettings } from "../api/types";
 import { ErrorBox, Loading } from "../components/ui";
 import { ARCHIVE_BASE } from "./archive";
+import { t } from "../i18n";
 
 const CHOICES: { value: LinkArchiveAuto; label: string; hint: string }[] = [
-  { value: "uit", label: "Nee", hint: "Enkel als je bij een link op Kopie bewaren klikt." },
+  { value: "uit", get label() { return t("linksUi.archiveSettings.no"); }, get hint() { return t("linksUi.archiveSettings.onlyWhenYouClickSave"); } },
   {
     value: "zelf",
-    label: "Links die ik zelf toevoeg",
-    hint: "In Links of via de API. Een import (Linkwarden, bladwijzers) niet.",
+    get label() { return t("linksUi.archiveSettings.linksIAddMyself"); },
+    get hint() { return t("linksUi.archiveSettings.inLinksOrThroughThe"); },
   },
-  { value: "alles", label: "Ook links uit RSS-feeds", hint: "Elk nieuw item uit een feed die je volgt." },
+  { value: "alles", get label() { return t("linksUi.archiveSettings.linksFromRssFeedsToo"); }, get hint() { return t("linksUi.archiveSettings.everyNewItemFromA"); } },
 ];
 
 /** Links > Leesbare kopieën: nieuwe links automatisch bewaren, en wat er nog wacht of mislukte. */
@@ -28,13 +29,13 @@ export function ArchiveSettings({ feedsOn, onChanged }: { feedsOn: boolean; onCh
     mutationFn: (auto: LinkArchiveAuto) => api.put<LinkArchiveSettings>(`${ARCHIVE_BASE}/instellingen`, { auto }),
     onSuccess: (data) => {
       qc.setQueryData(key, data);
-      setNotice("Bewaard.");
+      setNotice(t("linksUi.archiveSettings.saved"));
     },
   });
   const retry = useMutation({
     mutationFn: () => api.post<{ aantal: number }>(`${ARCHIVE_BASE}/opnieuw`, {}),
     onSuccess: (r) => {
-      setNotice(r.aantal === 1 ? "1 link staat weer in de wachtrij." : `${r.aantal} links staan weer in de wachtrij.`);
+      setNotice(r.aantal === 1 ? t("linksUi.archiveSettings.k1LinkIsBackIn") : t("linksUi.archiveSettings.aantalLinksAreBackIn", { aantal: r.aantal }));
       void qc.invalidateQueries({ queryKey: key });
       onChanged();
     },
@@ -49,12 +50,10 @@ export function ArchiveSettings({ feedsOn, onChanged }: { feedsOn: boolean; onCh
   return (
     <div className="stack">
       <p className="small muted">
-        Een leesbare kopie is de tekst van de pagina zonder menu&apos;s, reclame, scripts of afbeeldingen. Je leest ze in
-        VaultX, ook als de site weg is, en het zoekveld vindt ook woorden uit die tekst. VaultX haalt de pagina zelf op
-        (de site ziet je server, niet je browser), hoogstens 2 MB, enkel publieke adressen of je eigen apps uit NPM.
+        {t("linksUi.archiveSettings.aReadableCopyIsThe")}
       </p>
       <fieldset className="form-group">
-        <legend>Nieuwe links automatisch bewaren</legend>
+        <legend>{t("linksUi.archiveSettings.saveNewLinksAutomatically")}</legend>
         {choices.map((c) => (
           <label key={c.value} className="check">
             <input
@@ -78,17 +77,16 @@ export function ArchiveSettings({ feedsOn, onChanged }: { feedsOn: boolean; onCh
       </fieldset>
       {data.wachtrij > 0 && (
         <p className="small">
-          {data.wachtrij === 1 ? "1 link wacht" : `${data.wachtrij} links wachten`} om bewaard te worden (hoogstens 20
-          per minuut).
+          {data.wachtrij === 1 ? t("linksUi.archiveSettings.k1LinkIsWaiting") : t("linksUi.archiveSettings.wachtrijLinksAreWaiting", { wachtrij: data.wachtrij })} {t("linksUi.archiveSettings.toBeSavedAtMost")}
         </p>
       )}
       {data.mislukt > 0 && (
         <div className="row wrap">
           <span className="small grow">
-            Bij {data.mislukt === 1 ? "1 link" : `${data.mislukt} links`} lukte bewaren niet; de reden staat bij de link.
+            {t("linksUi.archiveSettings.forLinks", { count: data.mislukt })} {t("linksUi.archiveSettings.savingDidnTWorkThe")}
           </span>
           <button className="btn" disabled={retry.isPending} onClick={() => retry.mutate()}>
-            Opnieuw proberen
+            {t("linksUi.archiveSettings.tryAgain")}
           </button>
         </div>
       )}

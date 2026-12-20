@@ -10,6 +10,7 @@ import { SshKeyError, type SshPrivateKey, fingerprintOf, linkedLoginIds, publicK
 import { type Http, type Session, VaultXError } from "./api";
 import type { AgentKey } from "./sshagent";
 import { WrongPassphrase, needsPassphrase, openSshKey } from "./sshdecrypt";
+import { pt } from "./texts";
 
 /** De plugin in VaultX (Instellingen > Plugins); uit = de agent stopt. */
 export const PLUGIN = "ssh-kluis";
@@ -36,8 +37,8 @@ export interface VaultKeys {
 
 /** Hoe vaak de agent een wachtzin vraagt voor hij de sleutel overslaat. */
 export const MAX_ATTEMPTS = 3;
-export const NO_TERMINAL = "heeft een wachtzin: start de agent in een terminal om de wachtzin in te typen";
-export const RESTART = "heeft een wachtzin: start de agent opnieuw om de wachtzin in te typen";
+export const noTerminal = () => pt("sshvault.noTerminal");
+export const restart = () => pt("sshvault.restart");
 
 /** Vraagt de wachtzin voor een item (poging 1 tot MAX_ATTEMPTS); leeg of null = overslaan. */
 export type AskPassphrase = (name: string, attempt: number) => Promise<string | null>;
@@ -55,7 +56,7 @@ export class Passphrases {
 
   constructor(
     private ask: AskPassphrase | null = null,
-    private unasked = NO_TERMINAL,
+    private unasked = noTerminal(),
   ) {}
 
   /** Vanaf nu niet meer vragen; reason komt bij nieuwe sleutels met een wachtzin. */
@@ -74,7 +75,7 @@ export class Passphrases {
     if (!this.ask) throw new SshKeyError(this.unasked);
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
       const given = await this.ask(name, attempt);
-      if (!given) return this.refuse(id, "heeft een wachtzin; niet ingetypt, dus overgeslagen");
+      if (!given) return this.refuse(id, pt("sshvault.hasAPassphraseNotTyped"));
       try {
         const key = await openSshKey(text, given);
         this.opened.set(id, key);
@@ -83,7 +84,7 @@ export class Passphrases {
         if (!(err instanceof WrongPassphrase)) throw err;
       }
     }
-    return this.refuse(id, `de wachtzin klopte ${MAX_ATTEMPTS} keer niet`);
+    return this.refuse(id, pt("sshvault.thePassphraseWasWrongMax", { MAX_ATTEMPTS }));
   }
 
   private refuse(id: string, reason: string): never {
@@ -131,9 +132,9 @@ export class VaultApi {
       r = await call();
     }
     if (r.status === 404 && path.startsWith("/api/vaultx/")) {
-      throw new VaultXError("Deze VaultX kent vaultx-ssh-agent nog niet: werk VaultX eerst bij.", 404);
+      throw new VaultXError(pt("sshvault.thisVaultxDoesNotKnow"), 404);
     }
-    if (r.status !== 200) throw new VaultXError(`VaultX antwoordde HTTP ${r.status} op ${path.split("?")[0]}`, r.status);
+    if (r.status !== 200) throw new VaultXError(pt("sshvault.vaultxAnsweredHttpStatusTo", { status: r.status, word: path.split("?")[0] }), r.status);
     return JSON.parse(r.text) as unknown;
   }
 
@@ -187,14 +188,14 @@ export async function loadKeys(data: SyncResponse, userKey: UserKey, passphrases
   const sshItems = items.filter((i) => i.type === 5);
   for (const item of sshItems) {
     if (item.broken) {
-      skipped.push({ name: item.name, reason: "kon niet ontsleuteld worden" });
+      skipped.push({ name: item.name, reason: pt("sshvault.couldNotBeDecrypted") });
       continue;
     }
     try {
       const k = await passphrases.open(item.sshKey.privateKey, item.name);
       const fingerprint = await fingerprintOf(k.publicBlob);
       if (seen.has(fingerprint)) {
-        skipped.push({ name: item.name, reason: `dezelfde sleutel staat al in een ander item (${fingerprint})` });
+        skipped.push({ name: item.name, reason: pt("sshvault.theSameKeyIsAlready", { fingerprint }) });
         continue;
       }
       seen.add(fingerprint);
@@ -213,7 +214,7 @@ export async function loadKeys(data: SyncResponse, userKey: UserKey, passphrases
         logins,
       });
     } catch (err) {
-      skipped.push({ name: item.name, reason: err instanceof SshKeyError ? err.message : "kon niet gelezen worden" });
+      skipped.push({ name: item.name, reason: err instanceof SshKeyError ? err.message : pt("sshvault.couldNotBeRead") });
     }
   }
   passphrases.keepOnly(sshItems.filter((i) => !i.broken).map((i) => i.sshKey.privateKey));

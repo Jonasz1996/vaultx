@@ -1,7 +1,12 @@
 import { strFromU8, unzipSync } from "fflate";
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { OBSIDIAN_APP_SETTINGS, exportZip, planImport } from "./importExport";
 import { buildIndex, type Note } from "./model";
+import { setLocale } from "../i18n";
+
+// These tests check the Dutch texts.
+beforeAll(() => setLocale("nl"));
+afterAll(() => setLocale("en"));
 
 const note = (title: string, folder = "", body = "", extra: Partial<Note> = {}): Note => ({
   v: 1,

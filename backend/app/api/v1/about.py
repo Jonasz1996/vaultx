@@ -16,6 +16,7 @@ from app import __version__
 from app.api.deps import CurrentPrincipal, DbSession, SettingsDep
 from app.core.build import commit
 from app.core.errors import InvalidOperationError, PermissionDeniedError
+from app.core.i18n import _
 from app.services import about, nodes
 from app.services.audit import AuditService
 
@@ -24,10 +25,10 @@ router = APIRouter(prefix="/about", tags=["over-updates"])
 
 def _admin(p: Any) -> None:
     if not p.is_admin:
-        raise PermissionDeniedError("Enkel instantiebeheerders zien Over & updates.")
+        raise PermissionDeniedError(_("Only instance administrators see About & updates."))
 
 
-@router.get("", summary="Versie, links en wie deze installatie bijwerkt")
+@router.get("", summary="Version, links and who updates this installation")
 async def about_overview(p: CurrentPrincipal, db: DbSession, settings: SettingsDep) -> dict[str, Any]:
     _admin(p)
     state = await nodes.state(db)
@@ -45,11 +46,11 @@ async def about_overview(p: CurrentPrincipal, db: DbSession, settings: SettingsD
     }
 
 
-@router.get("/releases", summary="Releases op GitHub tegenover de versie hier")
+@router.get("/releases", summary="Releases on GitHub compared to the version here")
 async def about_releases(
     p: CurrentPrincipal,
     settings: SettingsDep,
-    vernieuwen: Annotated[bool, Query(description="Nu GitHub vragen (hoogstens 1 keer per minuut)")] = False,
+    vernieuwen: Annotated[bool, Query(description="Ask GitHub now (at most once per minute)")] = False,
 ) -> dict[str, Any]:
     _admin(p)
     if not vernieuwen:
@@ -61,10 +62,10 @@ async def about_releases(
 
 
 class SelfUpdateIn(BaseModel):
-    tag: str = Field(min_length=1, max_length=100, description="Release-tag, bv. v1.2.3")
+    tag: str = Field(min_length=1, max_length=100, description="Release tag, e.g. v1.2.3")
 
 
-@router.post("/selfupdate", summary="Zelfupdate naar een release starten (enkel zonder ClusterForge)")
+@router.post("/selfupdate", summary="Start a self-update to a release (only without ClusterForge)")
 async def start_selfupdate(
     req: SelfUpdateIn, p: CurrentPrincipal, db: DbSession, settings: SettingsDep
 ) -> dict[str, Any]:
@@ -79,7 +80,9 @@ async def start_selfupdate(
             details={"tag": req.tag[:100], "mode": mgmt["mode"]},
         )
         await db.commit()
-        raise InvalidOperationError(f"Geen zelfupdate hier: {mgmt['label']}. {mgmt['how']}")
+        raise InvalidOperationError(
+            _("No self-update here: {label}. {how}", label=mgmt["label"], how=mgmt["how"])
+        )
     about.request(settings, req.tag)
     await AuditService(db).record(
         "system.selfupdate", p.actor, details={"tag": req.tag, "from": __version__, "commit": commit()}
@@ -88,7 +91,7 @@ async def start_selfupdate(
     return {"requested": req.tag, "selfupdate": about.status(settings), "pending": about.pending(settings)}
 
 
-@router.get("/selfupdate", summary="Stand van de zelfupdate")
+@router.get("/selfupdate", summary="State of the self-update")
 async def selfupdate_status(p: CurrentPrincipal, settings: SettingsDep) -> dict[str, Any]:
     _admin(p)
     return {"selfupdate": about.status(settings), "pending": about.pending(settings), "version": __version__}

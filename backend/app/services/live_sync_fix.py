@@ -16,6 +16,7 @@ from uuid import UUID
 from sqlalchemy import select
 
 from app.core.errors import InvalidOperationError, NotFoundError, PermissionDeniedError, UpstreamError
+from app.core.i18n import _
 from app.models import NpmChange, NpmConnection
 from app.services.audit import AuditService
 from app.services.live_sync import HubFix, npm_gap, plan_hub_fix
@@ -40,7 +41,7 @@ class LiveSyncFixService:
     @staticmethod
     def _admin(p: Principal) -> None:
         if not p.is_admin:
-            raise PermissionDeniedError("Enkel instantiebeheerders herstellen de websockets in NPM.")
+            raise PermissionDeniedError(_("Only instance administrators repair the websockets in NPM."))
 
     async def hosts(self, p: Principal) -> list[dict[str, Any]]:
         """De proxy hosts van VaultX waar NPM de upgrade laat vallen, over alle koppelingen heen."""
@@ -92,7 +93,7 @@ class LiveSyncFixService:
         self._admin(p)
         conn = await self.db.get(NpmConnection, conn_id)
         if conn is None:
-            raise NotFoundError("Die NPM-koppeling bestaat niet.")
+            raise NotFoundError(_("That NPM connection doesn't exist."))
         conn = await self.manage._conn(p, conn.organization_id, conn.id, f"websockets_{action}")
         await self.db.commit()
         try:
@@ -103,8 +104,10 @@ class LiveSyncFixService:
             raise UpstreamError(exc.message) from exc
         if not serves_vaultx(host, own_hosts(self.settings)):
             raise InvalidOperationError(
-                "Deze proxy host bedient VaultX niet (VAULTX_PUBLIC_URL of VAULTX_EXTRA_ORIGINS). Andere "
-                "hosts pas je aan via NPM beheren."
+                _(
+                    "This proxy host doesn't serve VaultX (VAULTX_PUBLIC_URL or VAULTX_EXTRA_ORIGINS). "
+                    "You change other hosts through Manage NPM."
+                )
             )
         fix = plan_hub_fix(host)
         if fix.blocked:
@@ -112,7 +115,7 @@ class LiveSyncFixService:
         return conn, host, fix
 
     async def preview(self, p: Principal, conn_id: UUID, npm_id: int) -> tuple[PreviewView, HubFix]:
-        conn, _, fix = await self._plan(p, conn_id, npm_id, "preview")
+        conn, _unused, fix = await self._plan(p, conn_id, npm_id, "preview")
         view = await self.manage.preview(
             p, conn.organization_id, conn.id, "proxy_host", "update", npm_id=npm_id, data=fix.data
         )

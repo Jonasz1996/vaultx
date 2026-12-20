@@ -26,6 +26,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
+from app.core.i18n import N_, _
 from app.models import NpmConnection
 from app.services import updates
 from app.services.authentik_client import AuthentikClient, AuthentikError
@@ -34,8 +35,8 @@ from app.services.npm_client import NPMError
 
 AUTHENTIK_REPO = "goauthentik/authentik"
 NPM_REPO = "NginxProxyManager/nginx-proxy-manager"
-NOT_SET = "De Authentik-API is niet ingesteld (Integraties > Authentik-API)."
-HOW = "VaultX werkt dit niet bij: dat doe je waar het draait, na de release-notes."
+NOT_SET = N_("The Authentik API is not set up (Integrations > Authentik API).")
+HOW = N_("VaultX doesn't update this: you do that where it runs, after the release notes.")
 
 _cache: dict[str, tuple[datetime, dict[str, Any]]] = {}
 
@@ -137,7 +138,7 @@ async def check(
 
         rows = [await _authentik(settings, authentik_factory or _ak_factory(settings), latest)]
         rows += await _npm(conns, npm_factory or default_client_factory(settings), latest)
-    result = {"checked_at": now, "components": rows, "how": HOW}
+    result = {"checked_at": now, "components": rows, "how": _(HOW)}
     _cache["components"] = (now, result)
     return {**result, "cached": False}
 
@@ -147,14 +148,16 @@ async def _latest_release(gh: httpx.AsyncClient, repo: str) -> tuple[str | None,
     try:
         r = await gh.get(f"https://api.github.com/repos/{repo}/releases/latest")
         if r.status_code == 404:
-            return None, f"Geen release gevonden op GitHub ({repo})."
+            return None, _("No release found on GitHub ({repo}).", repo=repo)
         if r.status_code != 200:
-            return None, f"Nieuwste versie op GitHub ({repo}): {updates.why(r)}"
+            return None, _("Newest version on GitHub ({repo}): {value}", repo=repo, value=updates.why(r))
         version = clean(r.json().get("tag_name"))
     except (httpx.HTTPError, ValueError, AttributeError) as exc:
-        return None, f"GitHub niet bereikbaar ({type(exc).__name__}); niets mis met VaultX."
+        return None, _(
+            "GitHub not reachable ({name__}); nothing wrong with VaultX.", name__=type(exc).__name__
+        )
     if version is None:
-        return None, f"GitHub gaf geen versie terug voor {repo}."
+        return None, _("GitHub returned no version for {repo}.", repo=repo)
     return version, None
 
 
@@ -175,7 +178,7 @@ def _ak_factory(settings: Settings) -> Callable[[], AuthentikClient]:
 async def _authentik(settings: Settings, factory: Callable[[], AuthentikClient], latest: Latest) -> dict:
     row = _row("authentik", "Authentik")
     if not settings.authentik_api_enabled:
-        return row | {"status": "niet ingesteld", "message": NOT_SET}
+        return row | {"status": "niet ingesteld", "message": _(NOT_SET)}
     try:
         async with factory() as client:
             info = await client.version_info()
@@ -183,7 +186,7 @@ async def _authentik(settings: Settings, factory: Callable[[], AuthentikClient],
         return row | {"message": f"Authentik: {exc.message}"}
     row["running"] = clean(info.get("version_current"))
     if row["running"] is None:
-        return row | {"message": "Authentik gaf geen versie terug."}
+        return row | {"message": _("Authentik returned no version.")}
     newest = clean(info.get("version_latest")) if info.get("version_latest_valid") is True else None
     if newest is not None:
         row["source"] = "authentik"
@@ -206,7 +209,7 @@ async def _npm(conns: list[NpmConnection], factory: ClientFactory, latest: Lates
             rows.append(row | {"message": f"NPM: {exc.message}"})
             continue
         if row["running"] is None:
-            rows.append(row | {"message": "NPM gaf geen versie terug op /api/."})
+            rows.append(row | {"message": _("NPM returned no version on /api/.")})
             continue
         newest, why = await latest(NPM_REPO)
         row["source"] = "github" if newest else None

@@ -26,6 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import Settings
 from app.core.context import RequestMeta
 from app.core.errors import AuthenticationError, NotFoundError, TooManyAttemptsError, UpstreamError
+from app.core.i18n import N_, _
 from app.core.security import open_secret
 from app.models import LdapSetup, User
 from app.services.audit import AuditService
@@ -34,7 +35,7 @@ from app.services.ldap_probe import ConnectionFactory, find_username, login_bind
 from app.services.login_attempts import Attempts
 from app.services.principal import Actor
 
-WRONG = "Gebruikersnaam of wachtwoord is onjuist"
+WRONG = N_("Username or password is incorrect")
 
 
 @dataclass(slots=True)
@@ -96,7 +97,7 @@ def groups_from_member_of(values: Any) -> list[str]:
 def claims_from_entry(entry: dict[str, Any], issuer: str, username: str) -> dict[str, Any]:
     uid = _first(entry.get("uid"))
     if not uid:
-        raise UpstreamError("De LDAP-outpost gaf geen uid voor deze gebruiker")
+        raise UpstreamError(_("The LDAP outpost returned no uid for this user"))
     return {
         "iss": issuer,
         "sub": uid,
@@ -178,7 +179,7 @@ class LdapLoginService:
     async def login(self, login: str, password: str, code: str | None, meta: RequestMeta) -> User:
         source = await ldap_source(self.db, self.settings)
         if source is None:
-            raise NotFoundError("Inloggen via LDAP is niet ingesteld")
+            raise NotFoundError(_("Logging in through LDAP is not set up"))
         login = login.strip()
         keys = [f"u:{login.lower()}"] + ([f"ip:{meta.ip_address}"] if meta.ip_address else [])
         window = self.settings.ldap_login_lockout_minutes * 60
@@ -186,15 +187,15 @@ class LdapLoginService:
         if ATTEMPTS.blocked(keys[:1], self.settings.ldap_login_max_failed, window) or ATTEMPTS.blocked(
             keys[1:], self.settings.ldap_login_max_failed * 4, window
         ):
-            await self._deny(login, meta, "tijdelijk vergrendeld na te veel foute pogingen", "denied")
-            raise TooManyAttemptsError("Te veel foute pogingen. Probeer het over een kwartier opnieuw.")
+            await self._deny(login, meta, _("temporarily locked after too many failed attempts"), "denied")
+            raise TooManyAttemptsError(_("Too many failed attempts. Try again in a quarter of an hour."))
 
         username = login
         if "@" in login:
             if not (source.bind_dn and source.bind_password):
                 ATTEMPTS.fail(keys)
-                await self._deny(login, meta, "e-mailadres zonder bind-account")
-                raise AuthenticationError("Log via LDAP in met je gebruikersnaam van Authentik")
+                await self._deny(login, meta, _("email address without bind account"))
+                raise AuthenticationError(_("Log in through LDAP with your Authentik username"))
             found = await asyncio.to_thread(
                 find_username,
                 self.factory,
@@ -207,8 +208,8 @@ class LdapLoginService:
             )
             if not found:
                 ATTEMPTS.fail(keys)
-                await self._deny(login, meta, "onbekend e-mailadres")
-                raise AuthenticationError(WRONG)
+                await self._deny(login, meta, _("unknown email address"))
+                raise AuthenticationError(_(WRONG))
             username = found
 
         secret = f"{password};{code.strip()}" if code and code.strip() else password
@@ -218,12 +219,12 @@ class LdapLoginService:
         if res.status == "down":
             await self._deny(login, meta, res.message)
             raise UpstreamError(
-                "De LDAP-outpost van Authentik is niet bereikbaar. Log in met je VaultX-wachtwoord."
+                _("The Authentik LDAP outpost is not reachable. Log in with your VaultX password.")
             )
         if res.status != "ok":
             ATTEMPTS.fail(keys)
-            await self._deny(login, meta, "bind geweigerd")
-            raise AuthenticationError(WRONG)
+            await self._deny(login, meta, _("bind refused"))
+            raise AuthenticationError(_(WRONG))
         ATTEMPTS.clear(keys[:1])
         claims = claims_from_entry(res.entry or {}, self.settings.oidc_issuer, username)
         await self._link_existing(claims)
@@ -233,9 +234,11 @@ class LdapLoginService:
             )
         except UnknownIdentityError:
             await self.db.rollback()
-            await self._deny(login, meta, "onbekende identiteit")
+            await self._deny(login, meta, _("unknown identity"))
             raise AuthenticationError(
-                "Dit Authentik-account hoort nog bij geen VaultX-account. Log in met je VaultX-account en "
-                "koppel het via Authentik-accounts in je gebruikersmenu."
+                _(
+                    "This Authentik account doesn't belong to any VaultX account yet. Log in with your "
+                    "VaultX account and link it through Authentik accounts in your user menu."
+                )
             ) from None
         return result.user

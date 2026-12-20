@@ -24,6 +24,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
+from app.core.i18n import _
 from app.services.audit import AuditService
 from app.services.authentik_client import AuthentikClient, AuthentikError
 from app.services.npm_client import parse_npm_time
@@ -68,7 +69,7 @@ def _user(ev: dict[str, Any]) -> str:
     name = str(user.get("username") or "")
     if name in ANONYMOUS:  # mislukte login: Authentik zet de ingetikte naam in de context
         name = str(ctx.get("username") or (ctx.get("http_request") or {}).get("user") or "")
-    return name or "onbekend"
+    return name or _("unknown")
 
 
 def _app(ev: dict[str, Any]) -> str | None:
@@ -96,14 +97,18 @@ def _message(ev: dict[str, Any], kind: str) -> str:
     ctx = ev.get("context") or {}
     if kind == "login_failed":
         stage = (ctx.get("stage") or {}).get("name")
-        return f"Mislukte login{f' (stap {stage})' if stage else ''}"
+        return _("Failed login{value}", value=_(" (stage {stage})", stage=stage) if stage else "")
     if kind == "denied":
         policy = (ctx.get("binding") or {}).get("policy") or {}
         msgs = ((ctx.get("result") or {}).get("messages")) or []
         why = "; ".join(str(m) for m in msgs)[:200]
         name = policy.get("name") if isinstance(policy, dict) else None
-        return "Toegang geweigerd" + (f" door policy {name}" if name else "") + (f": {why}" if why else "")
-    return str(ctx.get("message") or "Verdacht verzoek")[:200]
+        return (
+            _("Access denied")
+            + (_(" by policy {name}", name=name) if name else "")
+            + (f": {why}" if why else "")
+        )
+    return str(ctx.get("message") or _("Suspicious request"))[:200]
 
 
 def summarize(events_by_action: dict[str, list[dict[str, Any]]], since: datetime) -> dict[str, Any]:
@@ -129,7 +134,7 @@ def summarize(events_by_action: dict[str, list[dict[str, Any]]], since: datetime
             elif action == "policy_execution":
                 if not _denied(ev):
                     continue
-                denied.setdefault(app or "onbekende app", Count(app or "onbekende app")).add(when, user)
+                denied.setdefault(app or _("unknown app"), Count(app or _("unknown app"))).add(when, user)
                 recent.append(EventRow(when, "denied", user, app, ip, _message(ev, "denied")))
             elif action == "suspicious_request":
                 recent.append(EventRow(when, "suspicious", user, app, ip, _message(ev, "suspicious")))
@@ -196,7 +201,7 @@ class AuthentikEventService:
         }
         if not self.settings.authentik_api_enabled:
             return (
-                base | empty | {"error": "De Authentik-API is niet ingesteld (Integraties > Authentik-API)."}
+                base | empty | {"error": _("The Authentik API is not set up (Integrations > Authentik API).")}
             )
         try:
             async with self.authentik_factory() as client:

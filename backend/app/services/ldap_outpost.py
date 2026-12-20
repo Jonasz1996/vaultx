@@ -40,6 +40,7 @@ from app.core.errors import (
     TooManyAttemptsError,
     UpstreamError,
 )
+from app.core.i18n import _
 from app.core.security import open_secret, seal_secret
 from app.models import LdapSetup
 from app.repositories import OrganizationRepository, TeamRepository
@@ -92,39 +93,39 @@ def numbered(base: str, attempt: int) -> str:
 
 
 def compose_snippet(authentik_url: str, token: str, version: str | None) -> str:
-    tag = version or "<versie van je Authentik>"
-    return (
-        "# LDAP-outpost van Authentik, naast je Authentik of op een host op het LAN.\n"
-        "services:\n"
-        "  authentik-ldap:\n"
-        f"    image: ghcr.io/goauthentik/ldap:{tag}\n"
-        "    restart: unless-stopped\n"
-        "    ports:\n"
-        '      - "389:3389"\n'
-        '      - "636:6636"\n'
-        "    environment:\n"
-        f"      AUTHENTIK_HOST: {authentik_url}\n"
-        '      AUTHENTIK_INSECURE: "false"\n'
-        f"      AUTHENTIK_TOKEN: {token}\n"
+    tag = version or _("<version of your Authentik>")
+    return _(
+        (
+            "# Authentik LDAP outpost, next to your Authentik or on a host on the LAN.\nservices:\n  "
+            "authentik-ldap:\n    image: ghcr.io/goauthentik/ldap:{tag}\n    restart: unless-stopped\n    "
+            'ports:\n      - "389:3389"\n      - "636:6636"\n    environment:\n      AUTHENTIK_HOST: '
+            '{authentik_url}\n      AUTHENTIK_INSECURE: "false"\n      AUTHENTIK_TOKEN: {token}\n'
+        ),
+        tag=tag,
+        authentik_url=authentik_url,
+        token=token,
     )
 
 
 def app_settings(setup: LdapSetup, password: str, host: str) -> str:
     """De instellingen voor OPNsense en TrueNAS, als tekst om te kopiëren."""
-    url = setup.ldap_url or "ldaps://<host-van-de-outpost>:636"
+    url = setup.ldap_url or _("ldaps://<host-of-the-outpost>:636")
     parts = urlsplit(url)
     port = parts.port or (636 if parts.scheme == "ldaps" else 389)
     transport = "SSL - Encrypted" if parts.scheme == "ldaps" else "TCP - Standard"
     base = setup.base_dn
     lines = [
-        "# LDAP via Authentik (VaultX). Gebruikers en groepen komen uit Authentik.",
+        _("# LDAP through Authentik (VaultX). Users and groups come from Authentik."),
         f"Server:            {url}",
         f"Base DN:           {base}",
         f"Bind DN:           {setup.bind_dn}",
-        f"Bindwachtwoord:    {password}",
-        f"Gebruikers:        ou=users,{base}  (naam-attribuut: cn, filter: (objectClass=user))",
-        f"Groepen:           ou=groups,{base} (naam-attribuut: cn, lidmaatschap: member / memberOf)",
-        "MFA: wie TOTP heeft, meldt zich aan met wachtwoord;123456 (code achter een puntkomma).",
+        _("Bind password:     {password}", password=password),
+        _("Users:             ou=users,{base}  (name attribute: cn, filter: (objectClass=user))", base=base),
+        _(
+            "Groups:            ou=groups,{base} (name attribute: cn, membership: member / memberOf)",
+            base=base,
+        ),
+        _("MFA: whoever has TOTP signs in with password;123456 (code after a semicolon)."),
         "",
         "# OPNsense: System > Access > Servers > Add",
         "Type: LDAP",
@@ -132,18 +133,18 @@ def app_settings(setup: LdapSetup, password: str, host: str) -> str:
         f"Port value: {port}",
         f"Transport: {transport}",
         "Protocol version: 3",
-        f"Bind credentials: {setup.bind_dn} / bindwachtwoord hierboven",
+        _("Bind credentials: {bind_dn} / bind password above", bind_dn=setup.bind_dn),
         "Search scope: Entire Subtree",
         f"Base DN: {base}",
         f"Authentication containers: ou=users,{base}",
         "User naming attribute: cn",
-        "Read properties: aan. Synchronize groups: aan.",
+        _("Read properties: on. Synchronize groups: on."),
         "",
         "# TrueNAS: Credentials > Directory Services > LDAP",
         f"Hostname: {parts.hostname or host}",
         f"Base DN: {base}",
         f"Bind DN: {setup.bind_dn}",
-        "Bind Password: bindwachtwoord hierboven",
+        _("Bind Password: bind password above"),
         f"Encryption Mode: {'ON' if parts.scheme == 'ldaps' else 'OFF'}",
     ]
     return "\n".join(lines) + "\n"
@@ -215,7 +216,7 @@ class LdapOutpostService:
     async def _org(self, p: Principal, org_id: UUID, action: str):
         org = await self.orgs.get(org_id)
         if org is None or not p.can_view_org(org_id):
-            raise NotFoundError("Organisatie niet gevonden")
+            raise NotFoundError(_("Organization not found"))
         if not p.can_manage_org(org_id):
             raise await self.audit.deny(
                 f"ldap.{action}",
@@ -238,8 +239,10 @@ class LdapOutpostService:
             )
         except Exception as exc:  # InvalidTag, ValueError
             raise UpstreamError(
-                "Het bindwachtwoord kan niet ontsleuteld worden (werd VAULTX_SECRET_KEY gewijzigd?). Haal de "
-                "LDAP-outpost weg en zet hem opnieuw op."
+                _(
+                    "The bind password can't be decrypted (was VAULTX_SECRET_KEY changed?). Remove the "
+                    "LDAP outpost and set it up again."
+                )
             ) from exc
 
     async def state(self, p: Principal, org_id: UUID) -> dict[str, Any]:
@@ -302,20 +305,22 @@ class LdapOutpostService:
         plan.slug = slug_for(org.slug)
         plan.bind_username = bind_username(org.slug)
         if not DN_RE.fullmatch(base_dn):
-            plan.block("ldap_base_dn", "Ongeldige base DN, bv. dc=example,dc=com.")
+            plan.block("ldap_base_dn", _("Invalid base DN, e.g. dc=example,dc=com."))
         if not ACCESS_RE.fullmatch(req.access):
-            plan.block("ak_access_invalid", "Ongeldige keuze voor de toegang.")
+            plan.block("ak_access_invalid", _("Invalid choice for the access."))
         if req.ldap_url and not valid_ldap_url(req.ldap_url):
             plan.block(
-                "ldap_url", "Het adres van de outpost moet ldap://host[:poort] of ldaps://host[:poort] zijn."
+                "ldap_url", _("The outpost address must be ldap://host[:port] or ldaps://host[:port].")
             )
         if plan.blocked:
             return plan
         if req.ldap_url and urlsplit(req.ldap_url).scheme == "ldap":
             plan.warn(
                 "ldap_plain",
-                "ldap:// stuurt wachtwoorden onversleuteld over het netwerk. Gebruik ldaps:// (poort 636) "
-                "als het verkeer niet enkel op een vertrouwd LAN blijft.",
+                _(
+                    "ldap:// sends passwords unencrypted over the network. Use ldaps:// (port 636) if "
+                    "the traffic doesn't stay on a trusted LAN only."
+                ),
             )
         for key, slug in (
             ("bind", self.settings.authentik_ldap_bind_flow),
@@ -325,8 +330,13 @@ class LdapOutpostService:
             if pk is None and key == "bind":
                 plan.block(
                     "ak_flow_missing",
-                    f"Flow '{slug}' bestaat niet in Authentik. Stel VAULTX_AUTHENTIK_LDAP_BIND_FLOW in op je "
-                    "aanmeldflow.",
+                    _(
+                        (
+                            "Flow '{slug}' doesn't exist in Authentik. Set VAULTX_AUTHENTIK_LDAP_BIND_FLOW "
+                            "to your authentication flow."
+                        ),
+                        slug=slug,
+                    ),
                 )
             plan.flows[key] = pk or ""
 
@@ -334,11 +344,14 @@ class LdapOutpostService:
         if req.access == "all":
             plan.warn(
                 "ak_access_all",
-                "Iedereen met een Authentik-account kan via LDAP binden. Kies de organisatie of een team.",
+                _(
+                    "Everyone with an Authentik account can bind through LDAP. Choose the organization "
+                    "or a team."
+                ),
             )
         else:
             if req.access.startswith("team:") and req.access.split(":", 1)[1] not in {t.slug for t in teams}:
-                plan.block("ak_team_unknown", "Dat team bestaat niet in deze organisatie.")
+                plan.block("ak_team_unknown", _("That team doesn't exist in this organization."))
                 return plan
             prefix = self.settings.oidc_group_prefix
             plan.groups = access_groups(
@@ -347,8 +360,13 @@ class LdapOutpostService:
             if not plan.groups:
                 plan.block(
                     "ak_no_group",
-                    f"Geen Authentik-groep gevonden voor {access_label(req.access, org.slug)}. Maak die "
-                    "groep aan in Authentik, of kies 'alle Authentik-gebruikers'.",
+                    _(
+                        (
+                            "No Authentik group found for {value}. Create that group in Authentik, or "
+                            "choose 'all Authentik users'."
+                        ),
+                        value=access_label(req.access, org.slug),
+                    ),
                 )
 
         names = {x.get("name") for x in await client.ldap_providers(PROVIDER_NAME)}
@@ -364,8 +382,13 @@ class LdapOutpostService:
         if await client.users(plan.bind_username):
             plan.block(
                 "ldap_bind_user_exists",
-                f"Er bestaat al een Authentik-gebruiker '{plan.bind_username}'. Verwijder hem in Authentik "
-                "of haal de vorige LDAP-opzet weg.",
+                _(
+                    (
+                        "An Authentik user '{bind_username}' already exists. Delete it in Authentik or "
+                        "remove the previous LDAP setup."
+                    ),
+                    bind_username=plan.bind_username,
+                ),
             )
         plan.service_connections = [
             {"pk": str(c["pk"]), "name": c.get("name") or str(c["pk"])}
@@ -374,34 +397,54 @@ class LdapOutpostService:
         if req.service_connection and req.service_connection not in {
             c["pk"] for c in plan.service_connections
         }:
-            plan.block("ldap_service_connection", "Die service connection bestaat niet (meer) in Authentik.")
+            plan.block(
+                "ldap_service_connection", _("That service connection doesn't exist (any more) in Authentik.")
+            )
 
         plan.steps = [
-            f"Authentik: LDAP-provider '{plan.provider_name}' met base DN {base_dn} (binden en zoeken in "
-            "cached-modus, MFA met wachtwoord;code).",
-            f"Authentik: applicatie '{plan.provider_name}' ({plan.slug}); binden mag enkel "
+            _(
+                (
+                    "Authentik: LDAP provider '{provider_name}' with base DN {base_dn} (bind and search in "
+                    "cached mode, MFA with password;code)."
+                ),
+                provider_name=plan.provider_name,
+                base_dn=base_dn,
+            ),
+            _(
+                "Authentik: application '{provider_name}' ({slug}); binding is only allowed for ",
+                provider_name=plan.provider_name,
+                slug=plan.slug,
+            )
             + (
                 ", ".join(f"'{g['name']}'" for g in plan.groups)
                 if plan.groups
-                else "voor alle Authentik-gebruikers"
+                else _("for all Authentik users")
             )
-            + " en het bind-account.",
-            f"Authentik: serviceaccount '{plan.bind_username}' als bind-account. Het mag enkel de directory "
-            "van deze provider doorzoeken; geen beheerrechten.",
-            f"Authentik: outpost '{plan.outpost_name}' (type LDAP) met deze provider."
-            + (
-                " Authentik rolt hem zelf uit via de gekozen service connection."
-                if req.service_connection
-                else " Je rolt hem zelf uit met het docker compose-fragment dat VaultX daarna toont."
+            + _(" and the bind account."),
+            _(
+                (
+                    "Authentik: service account '{bind_username}' as bind account. It may only search the "
+                    "directory of this provider; no admin rights."
+                ),
+                bind_username=plan.bind_username,
             ),
-            "Daarna: met 'Bind testen' controleert VaultX dat het bind-account gebruikers en groepen ziet.",
+            _(
+                "Authentik: outpost '{outpost_name}' (type LDAP) with this provider.",
+                outpost_name=plan.outpost_name,
+            )
+            + (
+                _(" Authentik rolls it out itself through the chosen service connection.")
+                if req.service_connection
+                else _(" You roll it out yourself with the docker compose snippet VaultX shows afterwards.")
+            ),
+            _("Then: with 'Test bind' VaultX checks that the bind account sees users and groups."),
         ]
         return plan
 
     async def preview(self, p: Principal, org_id: UUID, req: LdapRequest) -> LdapPlan:
         org = await self._org(p, org_id, "setup")
         if not self.settings.authentik_api_enabled:
-            raise InvalidOperationError("De Authentik-API is niet ingesteld op de VaultX-server")
+            raise InvalidOperationError(_("The Authentik API is not set up on the VaultX server"))
         existing = await self.setup_for(org_id)
         await self.db.commit()
         try:
@@ -410,9 +453,7 @@ class LdapOutpostService:
         except AuthentikError as exc:
             raise UpstreamError(f"Authentik: {exc.message}") from exc
         if existing is not None:
-            plan.block(
-                "ldap_exists", "De LDAP-outpost staat al opgezet. Haal hem eerst weg om opnieuw te beginnen."
-            )
+            plan.block("ldap_exists", _("The LDAP outpost is already set up. Remove it first to start over."))
         return plan
 
     # ------------------------------------------------------------ toepassen
@@ -432,9 +473,9 @@ class LdapOutpostService:
                     errors = await self._undo(client, state)
                     message = f"Authentik: {exc.message}"
                     message += (
-                        " Terugdraaien in Authentik lukte niet volledig: " + "; ".join(errors)
+                        _(" Rolling back in Authentik did not fully succeed: ") + "; ".join(errors)
                         if errors
-                        else " VaultX draaide terug wat het in Authentik aanmaakte."
+                        else _(" VaultX rolled back what it created in Authentik.")
                     )
                     await self.audit.record(
                         "ldap.setup",
@@ -479,7 +520,7 @@ class LdapOutpostService:
                     await self._undo(client, state)
             except AuthentikError:
                 pass
-            raise ConflictError("De LDAP-outpost werd net al opgezet.") from exc
+            raise ConflictError(_("The LDAP outpost was just set up.")) from exc
         setup.bind_secret_ciphertext = seal_secret(
             self.settings.secret_key.get_secret_value(), state["password"], self._context(setup.id)
         )
@@ -529,7 +570,7 @@ class LdapOutpostService:
                         "name": state["provider_name"],
                         "slug": slug,
                         "provider": state["provider_pk"],
-                        "meta_description": "LDAP voor apps zonder OIDC, aangemaakt door VaultX",
+                        "meta_description": _("LDAP for apps without OIDC, created by VaultX"),
                         "policy_engine_mode": "any",
                     }
                 )
@@ -548,7 +589,7 @@ class LdapOutpostService:
             password=str(sa.get("token") or ""),
         )
         if not state["password"]:
-            raise AuthentikError("Authentik gaf geen app-wachtwoord terug voor het bind-account")
+            raise AuthentikError(_("Authentik returned no app password for the bind account"))
         # Enkel zoeken in deze ene provider: een eigen rol met dat objectrecht, en enkel het
         # bind-account in die rol.
         role = await client.create_role(state["username"])
@@ -605,7 +646,7 @@ class LdapOutpostService:
         await self._org(p, org_id, action)
         setup = await self.setup_for(org_id)
         if setup is None:
-            raise NotFoundError("Er is nog geen LDAP-outpost opgezet")
+            raise NotFoundError(_("No LDAP outpost has been set up yet"))
         return setup
 
     async def deployment(self, p: Principal, org_id: UUID) -> dict[str, Any]:
@@ -670,7 +711,7 @@ class LdapOutpostService:
         setup = await self._get(p, org_id, "update")
         url = (ldap_url or "").strip() or None
         if url and not valid_ldap_url(url):
-            raise InvalidOperationError("Het adres moet ldap://host[:poort] of ldaps://host[:poort] zijn.")
+            raise InvalidOperationError(_("The address must be ldap://host[:port] or ldaps://host[:port]."))
         before = setup.ldap_url
         setup.ldap_url = url
         setup.verify_tls = verify_tls
@@ -697,12 +738,14 @@ class LdapOutpostService:
     ) -> dict[str, Any]:
         setup = await self._get(p, org_id, "test")
         if not setup.ldap_url:
-            raise InvalidOperationError("Vul eerst in waar de outpost bereikbaar is (ldap:// of ldaps://).")
+            raise InvalidOperationError(
+                _("First fill in where the outpost can be reached (ldap:// or ldaps://).")
+            )
         user = (username or "").strip() or None
         key = [f"{org_id}:{user.lower()}"] if user else []
         if key and LDAP_TEST.blocked(key, LDAP_TEST_LIMIT, LDAP_TEST_WINDOW):
             raise TooManyAttemptsError(
-                f"Te veel foute wachtwoorden voor {user}. Probeer het over een kwartier opnieuw."
+                _("Too many wrong passwords for {user}. Try again in a quarter of an hour.", user=user)
             )
         secret = self.bind_password(setup)
         await self.db.commit()  # geen open transactie tijdens het netwerkverkeer

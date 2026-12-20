@@ -19,6 +19,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
+from app.core.i18n import _
 from app.models import User, VaultCipher, VaultLeakCheck, VaultLeakMark
 from app.services import hibp, ntfy
 from app.services.vault_orgs import visible_cipher_ids
@@ -88,16 +89,21 @@ async def report(
     await db.commit()
     if user.is_admin and ntfy.active(settings):
         if new:
-            word = "gelekt wachtwoord" if len(new) == 1 else "gelekte wachtwoorden"
-            text = (
-                f"{len(new)} nieuw {word} gevonden bij Have I Been Pwned; in totaal {len(allowed)} "
-                "gelekt. Wijzig ze: in de webkluis staan ze onder Gezondheid > Gelekte wachtwoorden."
+            word = _("leaked password") if len(new) == 1 else _("leaked passwords")
+            text = _(
+                (
+                    "{value} new {word} found at Have I Been Pwned; {value2} leaked in total. Change "
+                    "them: in the web vault they are under Health > Leaked passwords."
+                ),
+                value=len(new),
+                word=word,
+                value2=len(allowed),
             )
             ntfy.in_background(
                 ntfy.problem(
                     settings,
                     _key(user.id),
-                    "Gelekt wachtwoord in je kluis",
+                    _("Leaked password in your vault"),
                     text,
                     priority=ntfy.WAARSCHUWING,
                     tags=("warning",),
@@ -106,6 +112,6 @@ async def report(
                 )
             )
         elif not allowed and before:
-            done = "Geen gelekte wachtwoorden meer in je kluis."
+            done = _("No more leaked passwords in your vault.")
             ntfy.in_background(ntfy.resolved(settings, _key(user.id), done))
     return {**await current(db, settings, user.id, now), "new": len(new), "resolved": len(gone)}

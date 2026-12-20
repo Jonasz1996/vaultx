@@ -3,6 +3,7 @@ import { useState } from "react";
 import { api } from "../api/client";
 import type { Page, User } from "../api/types";
 import { userLabel } from "../format";
+import { t } from "../i18n";
 
 /** Zoekveld om een bestaande gebruiker te kiezen (gebruikers ontstaan bij hun eerste login). */
 export function UserPicker({ onPick, exclude }: { onPick: (u: User) => void; exclude: Set<string> }) {
@@ -17,15 +18,15 @@ export function UserPicker({ onPick, exclude }: { onPick: (u: User) => void; exc
     <div className="picker">
       <input
         autoFocus
-        placeholder="Zoek op naam, e-mail of gebruikersnaam…"
+        placeholder={t("ui.userPicker.searchByNameEmailOr")}
         value={q}
         onChange={(e) => setQ(e.target.value)}
       />
       {q.trim().length >= 2 && (
         <ul className="picker-list">
-          {isFetching && <li className="muted">Zoeken…</li>}
+          {isFetching && <li className="muted">{t("ui.userPicker.searching")}</li>}
           {!isFetching && results.length === 0 && (
-            <li className="muted">Geen resultaten. Gebruikers verschijnen na hun eerste login via Authentik.</li>
+            <li className="muted">{t("ui.userPicker.noResultsUsersAppearAfter")}</li>
           )}
           {results.map((u) => (
             <li key={u.id}>

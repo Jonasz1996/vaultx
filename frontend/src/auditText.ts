@@ -268,6 +268,9 @@ const ACTIONS: Record<string, Phrase> = {
   "vault.emergency.revoke": fixed,
   "vault.emergency.view": fixed,
   "vault.emergency.takeover": fixed,
+  "vault.recovery_key.create": fixed,
+  "vault.recovery_key.delete": fixed,
+  "vault.recovery_key.use": fixed,
 
   // Notities en Configs-kluis
   "vault.note.create": fixed,
@@ -333,6 +336,15 @@ const ACTIONS: Record<string, Phrase> = {
       some(d.tags_added, "tagsAdded"),
       some(d.highlights_moved, "highlightsMoved"),
       some(d.archives_moved, "archivesMoved"),
+      strings(d.hosts).length > 0 && strings(d.hosts).slice(0, 5).join(", ") + (strings(d.hosts).length > 5 ? " …" : ""),
+    ),
+  // Plugin links-bladwijzerbalk: een ronde van de Invuller die iets veranderde (enkel hosts, nooit adressen).
+  "links.bar.sync": (d, action) =>
+    sum(
+      act(action),
+      some(d.added, "newLinks"),
+      some(d.removed, "linksRemoved"),
+      some(d.folders, "barFolders"),
       strings(d.hosts).length > 0 && strings(d.hosts).slice(0, 5).join(", ") + (strings(d.hosts).length > 5 ? " …" : ""),
     ),
   "links.check": (d, action) => {
@@ -464,6 +476,8 @@ const ACTIONS: Record<string, Phrase> = {
       strings(d.cleared).length > 0 && w("part.cleared", { keys: strings(d.cleared).join(", ") }),
     ),
   "config_export.create": fixed,
+  "system.crash_reports.clear": (d) =>
+    num(d.deleted) !== null ? act("system.crash_reports.clear/n", { n: num(d.deleted) ?? 0 }) : act("system.crash_reports.clear"),
   "system.selfupdate": (d) =>
     str(d.tag) ? act("system.selfupdate/tag", { tag: str(d.tag) ?? "" }) : act("system.selfupdate"),
   "config_export.download": fixed,

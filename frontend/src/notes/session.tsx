@@ -97,6 +97,6 @@ export function VaultKeyProvider({ children }: { children: ReactNode }) {
 
 export function useVaultKey(): VaultKeyState {
   const ctx = useContext(VaultKeyContext);
-  if (!ctx) throw new Error("VaultKeyProvider ontbreekt");
+  if (!ctx) throw new Error("VaultKeyProvider is missing");
   return ctx;
 }

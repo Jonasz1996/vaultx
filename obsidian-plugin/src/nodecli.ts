@@ -7,6 +7,7 @@ import { platform } from "node:os";
 import { createInterface } from "node:readline";
 import { Writable } from "node:stream";
 import { type Http, VaultXError } from "./api";
+import { pt } from "./texts";
 
 export function say(text: string): void {
   process.stdout.write(`${text}\n`);
@@ -14,7 +15,7 @@ export function say(text: string): void {
 
 export async function ask(question: string, hidden = false): Promise<string> {
   if (!process.stdin.isTTY) {
-    throw new VaultXError(`${question.replace(/[:\s]+$/, "")}: geen terminal om het te vragen (zie --help).`);
+    throw new VaultXError(pt("nodecli.vNoTerminalToAsk", { v: question.replace(/[:\s]+$/, "") }));
   }
   // Verborgen invoer: readline schrijft zijn echo naar een stroom die niets doorlaat.
   const echo = new Writable({
@@ -41,7 +42,7 @@ export interface PasswordSource {
 export async function readMasterPassword(o: PasswordSource): Promise<string> {
   if (o.passwordEnv) {
     const value = process.env[o.passwordEnv];
-    if (!value) throw new VaultXError(`Omgevingsvariabele ${o.passwordEnv} is leeg of bestaat niet.`);
+    if (!value) throw new VaultXError(pt("nodecli.environmentVariablePasswordenvIsEmpty", { passwordEnv: o.passwordEnv }));
     return value;
   }
   if (o.passwordFile) return (await readFile(o.passwordFile, "utf8")).replace(/\r?\n$/, "");
@@ -79,9 +80,9 @@ export function cleanServer(raw: string): string {
   try {
     url = new URL(value);
   } catch {
-    throw new VaultXError(`Geen geldige server: ${raw}`);
+    throw new VaultXError(pt("nodecli.notAValidServerRaw", { raw }));
   }
-  if (url.protocol !== "https:" && url.protocol !== "http:") throw new VaultXError(`Geen http(s)-adres: ${raw}`);
+  if (url.protocol !== "https:" && url.protocol !== "http:") throw new VaultXError(pt("nodecli.notAnHttpSAddress", { raw }));
   return value;
 }
 
@@ -89,6 +90,6 @@ export function cleanServer(raw: string): string {
 export function warnPlainHttp(server: string): void {
   const host = new URL(server).hostname;
   if (server.startsWith("http:") && !["localhost", "127.0.0.1", "::1", "[::1]"].includes(host)) {
-    say("Let op: http zonder TLS. Gebruik https als het kan.");
+    say(pt("nodecli.noteHttpWithoutTlsUse"));
   }
 }

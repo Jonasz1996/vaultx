@@ -27,6 +27,7 @@ from sqlalchemy.orm import undefer
 
 from app.core.config import Settings
 from app.core.errors import InvalidOperationError, NotFoundError
+from app.core.i18n import _
 from app.core.security import derive_key
 from app.models import VaultAttachment, VaultCipher
 from app.services.audit import AuditService
@@ -58,7 +59,7 @@ class AttachmentLinks:
         return f"{self.base}/api/ciphers/{a.cipher_id}/attachment/{a.id}/download?token={token}"
 
     def check(self, attachment_id: UUID, token: str) -> bool:
-        expires_raw, _, sig = token.partition(".")
+        expires_raw, _unused, sig = token.partition(".")
         if not expires_raw.isdigit() or int(expires_raw) < time.time():
             return False
         return hmac.compare_digest(sig, self._sig(attachment_id, int(expires_raw)))
@@ -108,7 +109,7 @@ class AttachmentService:
         found = await self.orgs.find(c, cipher_id)
         if found is None:
             return await self.vault.get_cipher(c, cipher_id)
-        cipher, perm, _ = found
+        cipher, perm, _unused = found
         if edit:
             self.orgs._need_edit(perm)
         return cipher
@@ -150,7 +151,7 @@ class AttachmentService:
             )
         )
         if a is None:
-            raise NotFoundError("Bijlage niet gevonden")
+            raise NotFoundError(_("Attachment not found"))
         return a, cipher
 
     # --- acties -------------------------------------------------------------------------
@@ -164,7 +165,10 @@ class AttachmentService:
         max_bytes = self.settings.vault_attachment_max_mb * 1024 * 1024
         if size <= 0 or size > max_bytes:
             raise InvalidOperationError(
-                f"Bijlagen mogen maximaal {self.settings.vault_attachment_max_mb} MB zijn"
+                _(
+                    "Attachments may be at most {vault_attachment_max_mb} MB",
+                    vault_attachment_max_mb=self.settings.vault_attachment_max_mb,
+                )
             )
         cipher = await self._cipher(c, cipher_id, edit=True)
         now = await self._touch(c, cipher)  # lockt account of organisatie: quotum en revisie in één keer
@@ -179,9 +183,11 @@ class AttachmentService:
         if await self._usage(c, cipher) + size > quota:
             if cipher.organization_id is not None:
                 raise InvalidOperationError(
-                    "De opslag voor bijlagen van deze gedeelde kluis is vol; verwijder eerst andere bijlagen"
+                    _("The attachment storage of this shared vault is full; delete other attachments first")
                 )
-            raise InvalidOperationError("Je opslag voor bijlagen is vol; verwijder eerst andere bijlagen")
+            raise InvalidOperationError(
+                _("Your storage for attachments is full; delete other attachments first")
+            )
         a = VaultAttachment(
             user_id=None if cipher.organization_id else c.account.user_id,
             organization_id=cipher.organization_id,
@@ -202,18 +208,16 @@ class AttachmentService:
     ) -> tuple[VaultAttachment, VaultCipher]:
         a, cipher = await self._owned(c, cipher_id, attachment_id, edit=True)
         if a.uploaded_at is not None:
-            raise InvalidOperationError("Deze bijlage is al geüpload")
+            raise InvalidOperationError(_("This attachment has already been uploaded"))
         return a, cipher
 
     async def upload(self, c: VaultCaller, cipher_id: UUID, attachment_id: UUID, data: bytes) -> None:
         a, cipher = await self._owned(c, cipher_id, attachment_id, edit=True)
         if a.uploaded_at is not None:
-            raise InvalidOperationError("Deze bijlage is al geüpload")
+            raise InvalidOperationError(_("This attachment has already been uploaded"))
         check_enc_file(data)
         if len(data) != a.size:
-            raise InvalidOperationError(
-                "De grootte van het bestand komt niet overeen met wat aangekondigd was"
-            )
+            raise InvalidOperationError(_("The size of the file doesn't match what was announced"))
         now = await self._touch(c, cipher)
         a.data = data
         a.uploaded_at = now
@@ -223,9 +227,9 @@ class AttachmentService:
         await self.db.commit()
 
     async def get(self, c: VaultCaller, cipher_id: UUID, attachment_id: UUID) -> VaultAttachment:
-        a, _ = await self._owned(c, cipher_id, attachment_id, edit=False)
+        a, _unused = await self._owned(c, cipher_id, attachment_id, edit=False)
         if a.uploaded_at is None:
-            raise NotFoundError("Bijlage niet gevonden")
+            raise NotFoundError(_("Attachment not found"))
         return a
 
     async def delete(self, c: VaultCaller, cipher_id: UUID, attachment_id: UUID) -> VaultCipher:
@@ -239,14 +243,14 @@ class AttachmentService:
 
     async def download(self, cipher_id: UUID, attachment_id: UUID, token: str) -> bytes:
         if not AttachmentLinks(self.settings).check(attachment_id, token):
-            raise NotFoundError("Bijlage niet gevonden of link verlopen")
+            raise NotFoundError(_("Attachment not found or link expired"))
         a = await self.db.scalar(
             select(VaultAttachment)
             .options(undefer(VaultAttachment.data))
             .where(VaultAttachment.id == attachment_id, VaultAttachment.cipher_id == cipher_id)
         )
         if a is None or a.data is None:
-            raise NotFoundError("Bijlage niet gevonden of link verlopen")
+            raise NotFoundError(_("Attachment not found or link expired"))
         return a.data
 
 

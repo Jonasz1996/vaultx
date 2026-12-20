@@ -11,6 +11,7 @@
 import { liveIndex, type LiveBody } from "./dataview";
 import { notePath, splitFrontmatter, type Note, type NoteIndex } from "./model";
 import { isMap, parseYaml, YamlError, type YamlValue } from "./yaml";
+import { locale, t as tx } from "../i18n";
 
 // ---------------------------------------------------------------- waarden
 
@@ -97,7 +98,7 @@ function tokenize(src: string): Tok[] {
           s += n === "n" ? "\n" : n === "t" ? "\t" : n;
         } else s += src[j];
       }
-      if (j >= src.length) throw new EvalError("aanhalingsteken niet gesloten");
+      if (j >= src.length) throw new EvalError(tx("notesUi.bases.quoteNotClosed"));
       out.push({ k: "str", v: s });
       i = j + 1;
       continue;
@@ -109,9 +110,9 @@ function tokenize(src: string): Tok[] {
       continue;
     }
     const op = OPS.find((o) => src.startsWith(o, i));
-    if (!op) throw new EvalError(`onbekend teken "${c}"`);
+    if (!op) throw new EvalError(tx("notesUi.bases.unknownCharacterC", { c }));
     if (op === "/" && out.length && out[out.length - 1].k === "op" && !")]".includes(out[out.length - 1].v as string))
-      throw new Unsupported("reguliere uitdrukkingen (/…/) kent VaultX niet");
+      throw new Unsupported(tx("notesUi.bases.vaultxDoesnTKnowRegular"));
     out.push({ k: "op", v: op });
     i += op.length;
   }
@@ -126,7 +127,7 @@ class ExprParser {
 
   parse(): Node {
     const n = this.binary(0);
-    if (this.i < this.toks.length) throw new EvalError(`onverwacht "${String(this.toks[this.i].v)}"`);
+    if (this.i < this.toks.length) throw new EvalError(tx("notesUi.bases.unexpected", { v: String(this.toks[this.i].v) }));
     return n;
   }
 
@@ -136,7 +137,7 @@ class ExprParser {
   }
 
   private expect(op: string): void {
-    if (!this.peekOp(op)) throw new EvalError(`"${op}" verwacht`);
+    if (!this.peekOp(op)) throw new EvalError(tx("notesUi.bases.opExpected", { op }));
     this.i++;
   }
 
@@ -164,7 +165,7 @@ class ExprParser {
       if (this.peekOp(".")) {
         this.i++;
         const t = this.toks[this.i++];
-        if (!t || t.k !== "id") throw new EvalError("naam verwacht na een punt");
+        if (!t || t.k !== "id") throw new EvalError(tx("notesUi.bases.nameExpectedAfterADot"));
         n = { t: "member", obj: n, name: t.v };
       } else if (this.peekOp("(")) {
         this.i++;
@@ -189,7 +190,7 @@ class ExprParser {
 
   private primary(): Node {
     const t = this.toks[this.i++];
-    if (!t) throw new EvalError("uitdrukking onvolledig");
+    if (!t) throw new EvalError(tx("notesUi.bases.expressionIncomplete"));
     if (t.k === "num" || t.k === "str") return { t: "lit", v: t.v };
     if (t.k === "id") {
       if (t.v === "true" || t.v === "false") return { t: "lit", v: t.v === "true" };
@@ -214,7 +215,7 @@ class ExprParser {
       this.expect("]");
       return { t: "call", callee: { t: "id", name: "list" }, args: items.length === 1 ? items : [{ t: "call", callee: { t: "id", name: "__items" }, args: items }] };
     }
-    throw new EvalError(`onverwacht "${t.v}"`);
+    throw new EvalError(tx("notesUi.bases.unexpected", { v: String(t.v) }));
   }
 }
 
@@ -241,12 +242,12 @@ export function parseExpr(src: string): Node {
   const walk = (n: Node): void => {
     if (n.t === "call") {
       if (n.callee.t === "id") {
-        if (NOT_SHOWN.has(n.callee.name)) throw new Unsupported(`${n.callee.name}() toont VaultX niet`);
-        if (!GLOBALS.has(n.callee.name)) throw new Unsupported(`de functie ${n.callee.name}() kent VaultX niet`);
+        if (NOT_SHOWN.has(n.callee.name)) throw new Unsupported(tx("notesUi.bases.vaultxDoesnTShowName", { name: n.callee.name }));
+        if (!GLOBALS.has(n.callee.name)) throw new Unsupported(tx("notesUi.bases.vaultxDoesnTKnowThe", { name: n.callee.name }));
       } else if (n.callee.t === "member") {
-        if (!METHODS.has(n.callee.name)) throw new Unsupported(`.${n.callee.name}() kent VaultX niet`);
+        if (!METHODS.has(n.callee.name)) throw new Unsupported(tx("notesUi.bases.vaultxDoesnTKnowName", { name: n.callee.name }));
         walk(n.callee.obj);
-      } else throw new EvalError("dit kan je niet oproepen");
+      } else throw new EvalError(tx("notesUi.bases.youCanTCallThis"));
       n.args.forEach(walk);
     } else if (n.t === "member") walk(n.obj);
     else if (n.t === "index") {
@@ -323,7 +324,7 @@ function durationParts(s: string): [number, number | "M" | "y"][] | null {
 
 function addDuration(d: BDate, s: string, sign: 1 | -1): BDate {
   const parts = durationParts(s);
-  if (!parts) throw new EvalError(`"${s}" is geen duur (bv. "1 week", "3d", "1M")`);
+  if (!parts) throw new EvalError(tx("notesUi.bases.sIsNotADuration", { s }));
   const date = new Date(d.t);
   let fixed = 0;
   for (const [n, unit] of parts) {
@@ -336,7 +337,7 @@ function addDuration(d: BDate, s: string, sign: 1 | -1): BDate {
 
 function durationMs(s: string): number {
   const parts = durationParts(s);
-  if (!parts) throw new EvalError(`"${s}" is geen duur`);
+  if (!parts) throw new EvalError(tx("notesUi.bases.sIsNotADuration2", { s }));
   return parts.reduce((a, [n, u]) => a + n * (u === "y" ? 365 * DAY : u === "M" ? 30 * DAY : u), 0);
 }
 
@@ -527,19 +528,19 @@ function fileField(note: Note, name: string, run: Run): Val {
     case "file":
       return new BFile(note);
     default:
-      throw new Unsupported(`file.${name} kent VaultX niet`);
+      throw new Unsupported(tx("notesUi.bases.vaultxDoesnTKnowFile", { name }));
   }
 }
 
 function formula(note: Note, name: string, s: Scope): Val {
   const run = s.run;
   const node = run.formulas.get(name);
-  if (!node) throw new EvalError(`formule ${name} bestaat niet`);
+  if (!node) throw new EvalError(tx("notesUi.bases.formulaNameDoesnTExist", { name }));
   if (node instanceof Error) throw node;
   let cache = run.cache.get(note.id);
   if (!cache) run.cache.set(note.id, (cache = new Map()));
   if (cache.has(name)) return cache.get(name)!;
-  if (s.stack.includes(name)) throw new EvalError(`formule ${name} verwijst naar zichzelf`);
+  if (s.stack.includes(name)) throw new EvalError(tx("notesUi.bases.formulaNameRefersToItself", { name }));
   const v = evaluate(node, { run, note, stack: [...s.stack, name] });
   cache.set(name, v);
   return v;
@@ -569,7 +570,7 @@ function member(obj: Any, name: string, s: Scope): Any {
       millisecond: d.getMilliseconds(),
     };
     if (name in fields) return fields[name];
-    throw new EvalError(`een datum heeft geen ${name}`);
+    throw new EvalError(tx("notesUi.bases.aDateHasNoName", { name }));
   }
   if (isObj(obj)) return wrapLinks(obj[name] ?? null, s.run);
   return null;
@@ -610,7 +611,7 @@ function method(recv: Any, name: string, argNodes: Node[], s: Scope): Val {
   const args = () => argNodes.map((a) => evaluate(a, s));
   const arg = (i: number) => evaluate(argNodes[i], s);
   if (recv instanceof BThis) recv = recv.note ? new BFile(recv.note) : null;
-  if (recv instanceof BFormulas) throw new EvalError("formula is geen waarde");
+  if (recv instanceof BFormulas) throw new EvalError(tx("notesUi.bases.formulaIsNotAValue"));
   // Voor elk type.
   if (name === "isTruthy") return truthy(recv);
   if (name === "toString") return text(recv);
@@ -640,7 +641,7 @@ function method(recv: Any, name: string, argNodes: Node[], s: Scope): Val {
       case "isEmpty":
         return false;
       default:
-        throw new EvalError(`.${name}() werkt niet op een bestand`);
+        throw new EvalError(tx("notesUi.bases.nameDoesnTWorkOn", { name }));
     }
   }
   if (recv instanceof BLink) {
@@ -662,9 +663,9 @@ function method(recv: Any, name: string, argNodes: Node[], s: Scope): Val {
         return formatDate(d, "HH:mm:ss");
       case "relative": {
         const diff = d.t - run.now;
-        const rtf = new Intl.RelativeTimeFormat("nl", { numeric: "auto" });
+        const rtf = new Intl.RelativeTimeFormat(locale(), { numeric: "auto" });
         const abs = Math.abs(diff);
-        if (abs < 60_000) return "zonet";
+        if (abs < 60_000) return tx("notesUi.bases.justNow");
         if (abs < 3_600_000) return rtf.format(Math.round(diff / 60_000), "minute");
         if (abs < DAY) return rtf.format(Math.round(diff / 3_600_000), "hour");
         if (abs < 30 * DAY) return rtf.format(Math.round(diff / DAY), "day");
@@ -713,7 +714,7 @@ function method(recv: Any, name: string, argNodes: Node[], s: Scope): Val {
         return acc;
       }
       default:
-        throw new EvalError(`.${name}() werkt niet op een lijst`);
+        throw new EvalError(tx("notesUi.bases.nameDoesnTWorkOn2", { name }));
     }
   }
   if (typeof recv === "number") {
@@ -741,7 +742,7 @@ function method(recv: Any, name: string, argNodes: Node[], s: Scope): Val {
     if (name === "isEmpty") return Object.keys(recv).length === 0;
     if (name === "keys") return Object.keys(recv);
     if (name === "values") return Object.values(recv);
-    throw new EvalError(`.${name}() werkt niet op een object`);
+    throw new EvalError(tx("notesUi.bases.nameDoesnTWorkOn3", { name }));
   }
   if (recv === null) {
     if (name === "isEmpty") return true;
@@ -782,7 +783,7 @@ function method(recv: Any, name: string, argNodes: Node[], s: Scope): Val {
     case "trim":
       return str.trim();
     default:
-      throw new EvalError(`.${name}() werkt niet op tekst`);
+      throw new EvalError(tx("notesUi.bases.nameDoesnTWorkOn4", { name }));
   }
 }
 
@@ -794,7 +795,7 @@ function call(name: string, argNodes: Node[], s: Scope): Val {
     case "date": {
       const v = arg(0);
       const d = parseDate(v);
-      if (!d && v !== null) throw new EvalError(`"${text(v)}" is geen datum (JJJJ-MM-DD of JJJJ-MM-DD UU:mm)`);
+      if (!d && v !== null) throw new EvalError(tx("notesUi.bases.vIsNotADate", { v: text(v) }));
       return d;
     }
     case "now":
@@ -831,7 +832,7 @@ function call(name: string, argNodes: Node[], s: Scope): Val {
     case "random":
       return Math.random();
     default:
-      throw new Unsupported(`de functie ${name}() kent VaultX niet`);
+      throw new Unsupported(tx("notesUi.bases.vaultxDoesnTKnowThe", { name }));
   }
 }
 
@@ -873,7 +874,7 @@ function arith(op: string, a: Val, b: Val): Val {
 function evaluate(n: Node, s: Scope): Val {
   const v = evalAny(n, s);
   if (v instanceof BThis) return v.note ? new BFile(v.note) : null;
-  if (v instanceof BFormulas) throw new EvalError("formula is geen waarde");
+  if (v instanceof BFormulas) throw new EvalError(tx("notesUi.bases.formulaIsNotAValue"));
   return v;
 }
 
@@ -905,7 +906,7 @@ function evalAny(n: Node, s: Scope): Any {
     case "call": {
       if (n.callee.t === "id") return call(n.callee.name, n.args, s);
       if (n.callee.t === "member") return method(evalAny(n.callee.obj, s), n.callee.name, n.args, s);
-      throw new EvalError("dit kan je niet oproepen");
+      throw new EvalError(tx("notesUi.bases.youCanTCallThis"));
     }
     case "unary": {
       const v = evaluate(n.arg, s);
@@ -946,7 +947,7 @@ function compileFilter(v: YamlValue, where: string, notices: string[]): Filter |
     try {
       return { op: "expr", node: parseExpr(v), src: v, where };
     } catch (e) {
-      notices.push(`${where}: "${v}" telt niet mee: ${(e as Error).message}.`);
+      notices.push(tx("notesUi.bases.whereVDoesnTCount", { where, v, v2: (e as Error).message }));
       return null;
     }
   }
@@ -959,7 +960,7 @@ function compileFilter(v: YamlValue, where: string, notices: string[]): Filter |
       return { op, items: list.map((x) => compileFilter(x, where, notices)).filter((x): x is Filter => x !== null) };
     }
   }
-  notices.push(`${where}: deze vorm kent VaultX niet (verwacht and, or of not met een lijst); telt niet mee.`);
+  notices.push(tx("notesUi.bases.whereVaultxDoesnTKnow", { where }));
   return null;
 }
 
@@ -969,7 +970,7 @@ function passes(f: Filter, s: Scope): boolean {
       return truthy(evaluate(f.node, s));
     } catch (e) {
       // Zoals Obsidian: die notitie valt weg. De eerste fout komt in de uitleg.
-      f.failed ??= `${f.where}: "${f.src}" gaf een fout bij ${s.note.title}: ${(e as Error).message}.`;
+      f.failed ??= tx("notesUi.bases.whereSrcGaveAnError", { where: f.where, src: f.src, title: s.note.title, v: (e as Error).message });
       return false;
     }
   }
@@ -1011,18 +1012,18 @@ export interface BaseResult {
 }
 
 const FILE_LABELS: Record<string, string> = {
-  "file.name": "Naam",
-  "file.basename": "Naam",
-  "file.path": "Pad",
-  "file.folder": "Map",
-  "file.ext": "Extensie",
-  "file.size": "Grootte",
-  "file.ctime": "Aangemaakt",
-  "file.mtime": "Gewijzigd",
+  get "file.name"() { return tx("notesUi.bases.name"); },
+  get "file.basename"() { return tx("notesUi.bases.name"); },
+  get "file.path"() { return tx("notesUi.bases.path"); },
+  get "file.folder"() { return tx("notesUi.bases.folder"); },
+  get "file.ext"() { return tx("notesUi.bases.extension"); },
+  get "file.size"() { return tx("notesUi.bases.size"); },
+  get "file.ctime"() { return tx("notesUi.bases.created"); },
+  get "file.mtime"() { return tx("notesUi.bases.modified"); },
   "file.tags": "Tags",
   "file.links": "Links",
   "file.backlinks": "Backlinks",
-  "file.embeds": "Ingesloten",
+  get "file.embeds"() { return tx("notesUi.bases.embedded"); },
 };
 
 export const propId = (p: string) => (/^(note|file|formula)\./.test(p) ? p : `note.${p}`);
@@ -1031,20 +1032,20 @@ export const propId = (p: string) => (/^(note|file|formula)\./.test(p) ? p : `no
 const LOOKS = new Set(["columnSize", "rowHeight", "image", "imageFit", "imageAspectRatio", "cardSize", "markers", "indentProperties", "separator", "coordinates", "center", "defaultZoom"]);
 
 const SUMMARIES: Record<string, string> = {
-  Average: "Gemiddelde",
+  get Average() { return tx("notesUi.bases.average"); },
   Min: "Min",
   Max: "Max",
-  Sum: "Som",
-  Range: "Bereik",
-  Median: "Mediaan",
-  Stddev: "Standaardafwijking",
-  Earliest: "Vroegste",
-  Latest: "Laatste",
-  Checked: "Aangevinkt",
-  Unchecked: "Niet aangevinkt",
-  Empty: "Leeg",
-  Filled: "Ingevuld",
-  Unique: "Uniek",
+  get Sum() { return tx("notesUi.bases.sum"); },
+  get Range() { return tx("notesUi.bases.range"); },
+  get Median() { return tx("notesUi.bases.median"); },
+  get Stddev() { return tx("notesUi.bases.stddev"); },
+  get Earliest() { return tx("notesUi.bases.earliest"); },
+  get Latest() { return tx("notesUi.bases.latest"); },
+  get Checked() { return tx("notesUi.bases.checked"); },
+  get Unchecked() { return tx("notesUi.bases.unchecked"); },
+  get Empty() { return tx("notesUi.bases.empty"); },
+  get Filled() { return tx("notesUi.bases.filled"); },
+  get Unique() { return tx("notesUi.bases.unique"); },
 };
 
 function summarize(kind: string, values: Val[]): string | null {
@@ -1064,7 +1065,7 @@ function summarize(kind: string, values: Val[]): string | null {
     case "Range":
       if (dates.length && dates.length === filled.length) {
         const ts = dates.map((d) => d.t);
-        return `${Math.round((Math.max(...ts) - Math.min(...ts)) / DAY)} dagen`;
+        return tx("notesUi.bases.vDays", { v: Math.round((Math.max(...ts) - Math.min(...ts)) / DAY) });
       }
       return nums.length ? fmt(Math.max(...nums) - Math.min(...nums)) : null;
     case "Median": {
@@ -1141,14 +1142,14 @@ export function runBase(source: string, saved: NoteIndex, opts: BaseOptions = {}
   try {
     cfg = parseYaml(source);
   } catch (e) {
-    return empty(e instanceof YamlError ? `YAML niet te lezen, ${e.message}` : String(e));
+    return empty(e instanceof YamlError ? tx("notesUi.bases.yamlCanTBeRead", { message: e.message }) : String(e));
   }
   if (cfg === null) cfg = {};
-  if (!isMap(cfg)) return empty("Een base begint met sleutels zoals filters en views.");
+  if (!isMap(cfg)) return empty(tx("notesUi.bases.aBaseStartsWithKeys"));
   const notices: string[] = [];
   for (const key of Object.keys(cfg)) {
     if (!["filters", "formulas", "properties", "views", "summaries"].includes(key))
-      notices.push(`De sleutel ${key} kent VaultX niet; die telt niet mee.`);
+      notices.push(tx("notesUi.bases.vaultxDoesnTKnowThe2", { key }));
   }
   const index = liveIndex(saved, opts.live);
   const run: Run = {
@@ -1171,28 +1172,28 @@ export function runBase(source: string, saved: NoteIndex, opts: BaseOptions = {}
       } catch (e) {
         const msg = (e as Error).message;
         run.formulas.set(name, e instanceof Unsupported ? new Unsupported(msg) : new EvalError(msg));
-        notices.push(`Formule ${name}: ${msg}; die kolom blijft leeg.`);
+        notices.push(tx("notesUi.bases.formulaNameMsgThatColumn", { name, msg }));
       }
     }
   }
   if (isMap(cfg.summaries) && Object.keys(cfg.summaries).length)
-    notices.push(`Eigen samenvattingen (${Object.keys(cfg.summaries).join(", ")}) kent VaultX niet; enkel de vaste zoals Sum en Average.`);
+    notices.push(tx("notesUi.bases.vaultxDoesnTKnowOwn", { v: Object.keys(cfg.summaries).join(", ") }));
   const props = isMap(cfg.properties) ? cfg.properties : {};
   const global = compileFilter(cfg.filters ?? null, "Filter", notices);
 
   const views = Array.isArray(cfg.views) ? cfg.views.filter(isMap) : [];
-  const names = views.map((v, i) => (typeof v.name === "string" && v.name ? v.name : `Weergave ${i + 1}`));
+  const names = views.map((v, i) => (typeof v.name === "string" && v.name ? v.name : tx("notesUi.bases.viewV", { v: i + 1 })));
   const wanted = opts.view ? names.findIndex((n) => n.toLowerCase() === opts.view!.toLowerCase()) : 0;
-  if (opts.view && wanted < 0) notices.push(`De weergave "${opts.view}" staat niet in deze base; dit is de eerste.`);
+  if (opts.view && wanted < 0) notices.push(tx("notesUi.bases.theViewViewIsnT", { view: opts.view }));
   const at = Math.max(0, wanted);
   const view: { [key: string]: YamlValue } = views[at] ?? { type: "table" };
   const type = typeof view.type === "string" ? view.type : "table";
-  if (type !== "table") notices.push(`De weergave "${type}" toont VaultX als tabel.`);
+  if (type !== "table") notices.push(tx("notesUi.bases.vaultxShowsTheViewType", { type }));
   for (const key of Object.keys(view)) {
     if (!["type", "name", "filters", "order", "sort", "groupBy", "limit", "summaries", "groupOrder"].includes(key) && !LOOKS.has(key))
-      notices.push(`De instelling ${key} van de weergave kent VaultX niet; die telt niet mee.`);
+      notices.push(tx("notesUi.bases.vaultxDoesnTKnowThe3", { key }));
   }
-  const local = compileFilter(view.filters ?? null, "Filter van de weergave", notices);
+  const local = compileFilter(view.filters ?? null, tx("notesUi.bases.filterOfTheView"), notices);
 
   // Kolommen
   const order = (Array.isArray(view.order) ? view.order : []).map((x) => propId(text(x as Val))).filter((x) => x !== "note.");
@@ -1293,7 +1294,7 @@ export function runBase(source: string, saved: NoteIndex, opts: BaseOptions = {}
       const kind = conf[id];
       if (!kind) return null;
       if (!Object.hasOwn(SUMMARIES, kind)) {
-        notices.push(`De samenvatting ${kind} kent VaultX niet.`);
+        notices.push(tx("notesUi.bases.vaultxDoesnTKnowThe4", { kind }));
         return null;
       }
       return { label: SUMMARIES[kind], value: summarize(kind, limited.map((s) => key(s, id))) };
@@ -1304,12 +1305,12 @@ export function runBase(source: string, saved: NoteIndex, opts: BaseOptions = {}
   // Formules met een fout per rij: één uitleg per kolom.
   for (const [i, col] of columns.entries()) {
     const err = groups.flatMap((g) => g.rows).find((r) => r.cells[i].error)?.cells[i].error;
-    if (err && !notices.some((n) => n.includes(err))) notices.push(`Kolom ${col.label}: ${err}.`);
+    if (err && !notices.some((n) => n.includes(err))) notices.push(tx("notesUi.bases.columnError", { label: col.label, err }));
   }
 
   return {
     views: names,
-    view: names[at] ?? "Tabel",
+    view: names[at] ?? tx("notesUi.bases.table"),
     type,
     columns,
     groups,

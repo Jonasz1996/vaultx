@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "../api/client";
 import { Badge, ErrorBox } from "./ui";
+import { t } from "../i18n";
 
 interface HeaderState {
   protected: boolean;
@@ -50,7 +51,7 @@ export function HeaderLoginCard({ base, npmId }: { base: string; npmId: number }
     },
   });
 
-  if (state.isLoading) return <p className="small muted">Inloggen via header: NPM lezen…</p>;
+  if (state.isLoading) return <p className="small muted">{t("authentikUi.headerLogin.loginThroughAHeaderReading")}</p>;
   if (state.error) return <ErrorBox error={state.error} />;
   if (!s?.protected) return null;
   const pending = preview.variables;
@@ -58,19 +59,18 @@ export function HeaderLoginCard({ base, npmId }: { base: string; npmId: number }
   return (
     <div className="form small">
       <div className="row wrap">
-        <strong>Inloggen via header</strong>
+        <strong>{t("authentikUi.headerLogin.loginThroughAHeader")}</strong>
         {s.enabled ? (
           <Badge tone="good">
             {s.header} = {s.fields[s.field ?? ""] ?? s.field}
           </Badge>
         ) : (
-          <Badge>uit</Badge>
+          <Badge>{t("authentikUi.headerLogin.off")}</Badge>
         )}
-        {s.guarded && <span className="muted">{s.header} van buitenaf wordt geweigerd</span>}
+        {s.guarded && <span className="muted">{s.header} {t("authentikUi.headerLogin.fromOutsideIsRefused")}</span>}
       </div>
       <p className="muted">
-        Voor apps die een header als login aanvaarden achter een vertrouwde proxy. NPM zet de header op de gebruiker uit
-        Authentik en weigert een verzoek dat dezelfde header zelf meestuurt.
+        {t("authentikUi.headerLogin.forAppsThatAcceptA")}
       </p>
       <div className="row wrap">
         <label className="field">
@@ -83,7 +83,7 @@ export function HeaderLoginCard({ base, npmId }: { base: string; npmId: number }
           </datalist>
         </label>
         <label className="field">
-          <span>Waarde</span>
+          <span>{t("authentikUi.headerLogin.value")}</span>
           <select value={f} onChange={(e) => setField(e.target.value)}>
             {Object.entries(s.fields).map(([k, label]) => (
               <option key={k} value={k}>
@@ -93,11 +93,11 @@ export function HeaderLoginCard({ base, npmId }: { base: string; npmId: number }
           </select>
         </label>
         <button className="btn" disabled={preview.isPending} onClick={() => preview.mutate(true)}>
-          Voorbeeld
+          {t("authentikUi.headerLogin.preview")}
         </button>
         {s.enabled && (
           <button className="btn btn-ghost" disabled={preview.isPending} onClick={() => preview.mutate(false)}>
-            Uitzetten…
+            {t("authentikUi.headerLogin.turnOff")}
           </button>
         )}
       </div>
@@ -121,7 +121,7 @@ export function HeaderLoginCard({ base, npmId }: { base: string; npmId: number }
             disabled={!preview.data.can_apply || apply.isPending}
             onClick={() => apply.mutate(pending)}
           >
-            {apply.isPending ? "Bezig…" : pending ? "Toepassen" : "Uitzetten"}
+            {apply.isPending ? t("authentikUi.headerLogin.working") : pending ? "Toepassen" : t("authentikUi.headerLogin.turnOff2")}
           </button>
         </div>
       )}

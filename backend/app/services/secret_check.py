@@ -20,6 +20,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
+from app.core.i18n import N_
 from app.core.security import SealedSecretError, open_secret
 from app.models import AppLogin, IntegrationSetting, LdapSetup, NpmConnection, User, VaultAccount, VaultSend
 
@@ -36,29 +37,29 @@ class Kind:
 KINDS: tuple[Kind, ...] = (
     Kind(
         "integraties",
-        "Integraties",
-        "vul ze opnieuw in bij Instellingen > Integraties",
+        N_("Integrations"),
+        N_("fill them in again at Settings > Integrations"),
         lambda: select(IntegrationSetting.key, IntegrationSetting.value_ciphertext),
         lambda key: f"integration:{key}",
     ),
     Kind(
         "npm",
-        "NPM-koppelingen",
-        "vul het wachtwoord opnieuw in bij de NPM-koppeling",
+        N_("NPM connections"),
+        N_("fill in the password again on the NPM connection"),
         lambda: select(NpmConnection.id, NpmConnection.secret_ciphertext),
         lambda key: f"npm:{key}",
     ),
     Kind(
         "automatische-login",
-        "automatische login van apps",
-        "haal die login weg en richt ze opnieuw in",
+        N_("automatic login of apps"),
+        N_("remove that login and set it up again"),
         lambda: select(AppLogin.id, AppLogin.client_secret_ciphertext),
         lambda key: f"app-login:{key}",
     ),
     Kind(
         "ldap-bind",
-        "bindwachtwoord van de LDAP-outpost",
-        "haal de LDAP-outpost weg en zet hem opnieuw op",
+        N_("bind password of the LDAP outpost"),
+        N_("remove the LDAP outpost and set it up again"),
         lambda: select(LdapSetup.id, LdapSetup.bind_secret_ciphertext).where(
             func.length(LdapSetup.bind_secret_ciphertext) > 0
         ),
@@ -66,8 +67,8 @@ KINDS: tuple[Kind, ...] = (
     ),
     Kind(
         "kluis-2fa",
-        "authenticator-app van kluizen",
-        "aanmelden met de herstelcode, of python -m app.cli reset-vault-2fa <e-mail>",
+        N_("authenticator app of vaults"),
+        N_("sign in with the recovery code, or python -m app.cli reset-vault-2fa <email>"),
         lambda: select(VaultAccount.user_id, VaultAccount.totp_secret).where(
             VaultAccount.totp_secret.is_not(None)
         ),
@@ -75,15 +76,15 @@ KINDS: tuple[Kind, ...] = (
     ),
     Kind(
         "kluis-api-sleutel",
-        "API-sleutels van kluizen (bw login --apikey)",
-        "Vernieuwen in de webkluis",
+        N_("API keys of vaults (bw login --apikey)"),
+        N_("Renew in the web vault"),
         lambda: select(VaultAccount.user_id, VaultAccount.api_key).where(VaultAccount.api_key.is_not(None)),
         lambda key: f"vault-api-key:{key}",
     ),
     Kind(
         "login-2fa",
-        "authenticator-app van VaultX-logins",
-        "aanmelden met de herstelcode, of python -m app.cli reset-login-2fa <gebruiker>",
+        N_("authenticator app of VaultX logins"),
+        N_("sign in with the recovery code, or python -m app.cli reset-login-2fa <user>"),
         lambda: select(User.id, User.login_totp_secret).where(User.login_totp_secret.is_not(None)),
         lambda key: f"login-totp:{key}",
     ),

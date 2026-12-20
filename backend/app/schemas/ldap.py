@@ -53,7 +53,7 @@ class LdapIn(BaseModel):
     access: str = Field("organization", pattern=ACCESS_PATTERN)
     ldap_url: str | None = Field(None, max_length=2048, description="ldap://host:389 of ldaps://host:636")
     verify_tls: bool = True
-    service_connection: str | None = Field(None, max_length=64, description="Leeg = zelf uitrollen")
+    service_connection: str | None = Field(None, max_length=64, description="Empty = roll out yourself")
 
 
 class LdapPlanOut(BaseModel):
@@ -74,9 +74,7 @@ class LdapUpdateIn(BaseModel):
 
 
 class LdapTestIn(BaseModel):
-    username: str | None = Field(
-        None, max_length=255, description="Optioneel: ook deze gebruiker laten binden"
-    )
+    username: str | None = Field(None, max_length=255, description="Optional: also let this user bind")
     password: str | None = Field(None, max_length=1024)
 
 
@@ -100,9 +98,7 @@ class OutpostHealthOut(BaseModel):
 class LdapDeploymentOut(BaseModel):
     service_connection: str | None
     health: list[OutpostHealthOut]
-    compose: str | None = Field(
-        description="docker compose-fragment met het outpost-token (handmatig uitrollen)"
-    )
+    compose: str | None = Field(description="docker compose snippet with the outpost token (manual rollout)")
 
 
 class LdapConfigOut(BaseModel):

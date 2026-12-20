@@ -35,6 +35,7 @@ from psycopg import sql
 from psycopg.conninfo import make_conninfo
 from sqlalchemy.engine import URL, make_url
 
+from app.core.i18n import N_, _
 from app.core.security import open_secret
 from app.services.doctor import BACKEND_DIR, FAIL, INFO, OK, WARN, Finding, known_migrations
 
@@ -51,37 +52,37 @@ ENC_STRING = r"^[0-9]+\."
 # EncString zijn. Vaste tekst uit de code, geen invoer: veilig in de query.
 _LOGIN = ("data->>'notes'", "data#>>'{login,username}'", "data#>>'{login,password}'", "data#>>'{login,totp}'")
 E2E_TEXT: tuple[tuple[str, str, tuple[str, ...], tuple[str, ...]], ...] = (
-    ("kluisitems", "vault_ciphers", ("data->>'name'",), _LOGIN),
-    ("versies van kluisitems", "vault_cipher_versions", (), ("data->>'name'", *_LOGIN)),
-    ("sleutels van kluizen", "vault_accounts", ("user_key",), ("private_key",)),
-    ("mappen", "vault_folders", (), ("name",)),
-    ("bijlagen", "vault_attachments", (), ("file_name", "key")),
+    (N_("vault items"), "vault_ciphers", ("data->>'name'",), _LOGIN),
+    (N_("versions of vault items"), "vault_cipher_versions", (), ("data->>'name'", *_LOGIN)),
+    (N_("vault keys"), "vault_accounts", ("user_key",), ("private_key",)),
+    (N_("folders"), "vault_folders", (), ("name",)),
+    (N_("attachments"), "vault_attachments", (), ("file_name", "key")),
     ("notities", "vault_notes", (), ("content",)),
-    ("versies van notities", "vault_note_versions", (), ("content",)),
-    ("bijlagen van notities", "vault_note_files", (), ("name",)),
-    ("Configs-kluis", "vault_config_files", (), ("content",)),
-    ("versies in de Configs-kluis", "vault_config_versions", (), ("content",)),
+    (N_("note versions"), "vault_note_versions", (), ("content",)),
+    (N_("note attachments"), "vault_note_files", (), ("name",)),
+    (N_("Configs vault"), "vault_config_files", (), ("content",)),
+    (N_("versions in the Configs vault"), "vault_config_versions", (), ("content",)),
     ("Sends", "vault_sends", (), ("name", "key", "text", "notes", "file_name")),
     ("VaultX-profiel", "browser_profile_versions", (), ("data",)),
     ("noodtoegang", "vault_emergency_access", (), ("key_encrypted",)),
     ("organisatiesleutels", "vault_org_keys", (), ("key",)),
-    ("collecties", "vault_collections", (), ("name",)),
-    ("ontgrendelen met Authentik", "vault_device_unlock", (), ("blob",)),
-    ("inloggen met apparaat", "vault_auth_requests", (), ("key",)),
+    (N_("collections"), "vault_collections", (), ("name",)),
+    (N_("unlock with Authentik"), "vault_device_unlock", (), ("blob",)),
+    (N_("log in with device"), "vault_auth_requests", (), ("key",)),
 )
 # Versleutelde bestanden (EncArrayBuffer): de eerste byte is het type (0 tot 7; Bitwarden gebruikt 2).
 # Een pdf, afbeelding, zip of tekst begint met een hogere byte. Enkel die ene byte wordt gelezen.
 E2E_FILES: tuple[tuple[str, str, str], ...] = (
-    ("bijlagen (inhoud)", "vault_attachments", "data"),
-    ("bijlagen van notities (inhoud)", "vault_note_files", "data"),
-    ("Send-bestanden", "vault_sends", "file_data"),
+    (N_("attachments (content)"), "vault_attachments", "data"),
+    (N_("note attachments (content)"), "vault_note_files", "data"),
+    (N_("Send files"), "vault_sends", "file_data"),
 )
 
 COUNTS = [
-    ("gebruikers", "SELECT count(*) FROM users"),
-    ("kluizen", "SELECT count(*) FROM vault_accounts"),
-    ("kluisitems", "SELECT count(*) FROM vault_ciphers WHERE deleted_at IS NULL"),
-    ("bijlagen", "SELECT count(*) FROM vault_attachments"),
+    (N_("users"), "SELECT count(*) FROM users"),
+    (N_("vaults"), "SELECT count(*) FROM vault_accounts"),
+    (N_("vault items"), "SELECT count(*) FROM vault_ciphers WHERE deleted_at IS NULL"),
+    (N_("attachments"), "SELECT count(*) FROM vault_attachments"),
     ("Sends", "SELECT count(*) FROM vault_sends"),
     ("notities", "SELECT count(*) FROM vault_notes"),
     # Bestanden en mappen samen: wat wat is, staat in de versleutelde inhoud.
@@ -98,7 +99,7 @@ def _tool(name: str) -> str:
     found = shutil.which(name)
     if not found:
         raise VerifyError(
-            f"`{name}` niet gevonden. Installeer de PostgreSQL-clienttools (postgresql-client)."
+            _("`{name}` not found. Install the PostgreSQL client tools (postgresql-client).", name=name)
         )
     return found
 
@@ -120,12 +121,12 @@ def _conninfo(url: URL, database: str | None = None, *, password: bool = True) -
 def read_archive(dump: Path) -> tuple[datetime | None, str | None]:
     """(gemaakt op, naam van de bron-database) uit de kop van een pg_dump -Fc-bestand."""
     if not dump.is_file():
-        raise VerifyError(f"{dump}: bestand niet gevonden")
+        raise VerifyError(_("{dump}: file not found", dump=dump))
     cmd = [_tool("pg_restore"), "--list", str(dump)]
     res = subprocess.run(cmd, capture_output=True, text=True, check=False)  # noqa: S603
     if res.returncode != 0:
         msg = (res.stderr.strip().splitlines() or ["onleesbaar"])[-1]
-        raise VerifyError(f"{dump.name} is geen leesbare pg_dump (-Fc): {msg}")
+        raise VerifyError(_("{name} is not a readable pg_dump (-Fc): {msg}", name=dump.name, msg=msg))
     created = source = None
     for line in res.stdout.splitlines():
         if m := re.match(r";\s+Archive created at (.+)$", line):
@@ -153,7 +154,11 @@ class BackupVerifier:
     def _guard(self, name: str) -> None:
         if not name.startswith(PREFIX) or name == self.live.database:
             raise VerifyError(
-                f"Terugzetten enkel in een database die met {PREFIX} begint, nooit in {self.live.database}."
+                _(
+                    "Restore only into a database whose name starts with {PREFIX}, never into {database}.",
+                    PREFIX=PREFIX,
+                    database=self.live.database,
+                )
             )
 
     def _create(self, name: str) -> None:
@@ -162,9 +167,15 @@ class BackupVerifier:
                 conn.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(name)))
         except psycopg.errors.InsufficientPrivilege as exc:
             raise VerifyError(
-                f"De databasegebruiker {self.admin.username} mag geen database aanmaken. Ofwel eenmalig "
-                f"`ALTER ROLE {self.admin.username} CREATEDB;`, ofwel een lege database `{PREFIX}` aanmaken "
-                f"met eigenaar {self.admin.username} en `--into {PREFIX}` gebruiken."
+                _(
+                    (
+                        "The database user {username} may not create a database. Either once `ALTER ROLE "
+                        "{username} CREATEDB;`, or create an empty database `{PREFIX}` owned by {username} "
+                        "and use `--into {PREFIX}`."
+                    ),
+                    username=self.admin.username,
+                    PREFIX=PREFIX,
+                )
             ) from exc
 
     def _empty(self, name: str) -> None:
@@ -194,8 +205,8 @@ class BackupVerifier:
             env["PGPASSWORD"] = str(self.admin.password)
         res = subprocess.run(cmd, capture_output=True, text=True, check=False, env=env)  # noqa: S603
         if res.returncode != 0:
-            msg = (res.stderr.strip().splitlines() or ["onbekende fout"])[-1]
-            raise VerifyError(f"Terugzetten mislukt: {msg}")
+            msg = (res.stderr.strip().splitlines() or [_("unknown error")])[-1]
+            raise VerifyError(_("Restore failed: {msg}", msg=msg))
 
     # --- controles -------------------------------------------------------------------------
 
@@ -207,22 +218,32 @@ class BackupVerifier:
             current = set()
         heads, known = known_migrations()
         if not current:
-            self._add("schema", FAIL, "Geen VaultX-schema in de dump (alembic_version ontbreekt)")
+            self._add("schema", FAIL, _("No VaultX schema in the dump (alembic_version is missing)"))
         elif current == heads:
-            self._add("schema", OK, f"Op de nieuwste migratie van deze code ({', '.join(sorted(heads))})")
+            self._add(
+                "schema", OK, _("At this code's newest migration ({value})", value=", ".join(sorted(heads)))
+            )
         elif current <= known:
             self._add(
                 "schema",
                 INFO,
-                f"Staat op {', '.join(sorted(current))}, deze code verwacht {', '.join(sorted(heads))}. "
-                "Bij terugzetten voert de update de ontbrekende migraties uit (test dat met --upgrade).",
+                _(
+                    (
+                        "At {value}, this code expects {value2}. On restore the update runs the missing "
+                        "migrations (test that with --upgrade)."
+                    ),
+                    value=", ".join(sorted(current)),
+                    value2=", ".join(sorted(heads)),
+                ),
             )
         else:
             self._add(
                 "schema",
                 WARN,
-                f"Staat op {', '.join(sorted(current))}, nieuwer dan deze code. Zet hem terug met dezelfde "
-                "of een nieuwere VaultX-versie.",
+                _(
+                    "At {value}, newer than this code. Restore it with the same or a newer VaultX version.",
+                    value=", ".join(sorted(current)),
+                ),
             )
         return current
 
@@ -230,13 +251,13 @@ class BackupVerifier:
         counts = []
         for label, query in COUNTS:
             try:
-                counts.append(f"{conn.execute(query).fetchone()[0]} {label}")
+                counts.append(f"{conn.execute(query).fetchone()[0]} {_(label)}")
             except psycopg.errors.UndefinedTable:
                 conn.rollback()
-        self._add("inhoud", OK if counts else FAIL, ", ".join(counts) or "Geen tabellen gevonden")
+        self._add("inhoud", OK if counts else FAIL, ", ".join(counts) or _("No tables found"))
         users = conn.execute("SELECT count(*) FROM users").fetchone()[0] if counts else 0
         if counts and users == 0:
-            self._add("inhoud", FAIL, "Geen enkele gebruiker in de dump")
+            self._add("inhoud", FAIL, _("Not a single user in the dump"))
         self._check_encryption(conn)
 
     def _count(self, conn: psycopg.Connection, query: str, params: tuple = ()) -> int | None:
@@ -266,21 +287,30 @@ class BackupVerifier:
             n = self._count(conn, query)
             if n is not None:
                 bad[label] = n
-        problems = [f"{label}: {n}" for label, n in bad.items() if n]
+        problems = [f"{_(label)}: {n}" for label, n in bad.items() if n]
         if problems:
             self._add(
                 "versleuteling",
                 FAIL,
-                "Ziet er niet versleuteld uit (aantal rijen): " + "; ".join(problems) + ". Een client of "
-                "script schreef daar iets zonder EncString; bekijk wie die onderdelen het laatst wijzigde.",
+                _("Doesn't look encrypted (number of rows): ")
+                + "; ".join(problems)
+                + _(
+                    ". A client or script wrote something there without "
+                    "EncString; check who last changed those parts."
+                ),
             )
         else:
             self._add(
                 "versleuteling",
                 OK,
-                f"Alles wat end-to-end versleuteld hoort, is versleuteld ({len(bad)} onderdelen: kluis, "
-                "notities, Configs-kluis, Sends, VaultX-profiel, noodtoegang, gedeelde kluizen, ontgrendelen "
-                "met Authentik en bestanden)",
+                _(
+                    (
+                        "Everything that should be end-to-end encrypted is encrypted ({value} parts: "
+                        "vault, notes, Configs vault, Sends, VaultX profile, emergency access, shared "
+                        "vaults, unlock with Authentik and files)"
+                    ),
+                    value=len(bad),
+                ),
             )
 
     def _check_secret_key(self, conn: psycopg.Connection) -> None:
@@ -313,33 +343,49 @@ class BackupVerifier:
             total += len(rows)
             failed += bad
             if bad:
-                unreadable.append(f"{kind.label}: {bad} van {len(rows)}")
+                unreadable.append(
+                    _("{label}: {bad} of {value}", label=_(kind.label), bad=bad, value=len(rows))
+                )
         if not total:
             self._add(
                 "geheime sleutel",
                 INFO,
-                "Geen versleutelde geheimen in de dump om VAULTX_SECRET_KEY mee te toetsen",
+                _("No encrypted secrets in the dump to test VAULTX_SECRET_KEY with"),
             )
         elif not self.secret_key:
-            self._add("geheime sleutel", WARN, "VAULTX_SECRET_KEY niet gezet: niet te controleren")
+            self._add("geheime sleutel", WARN, _("VAULTX_SECRET_KEY not set: cannot be checked"))
         elif failed == total:
             self._add(
                 "geheime sleutel",
                 FAIL,
-                f"Geen van de {total} geheimen in de dump gaat open met de huidige VAULTX_SECRET_KEY. "
-                "Bewaar de .env van dezelfde nacht naast de dump (backup.sh doet dat).",
+                _(
+                    (
+                        "None of the {total} secrets in the dump opens with the current VAULTX_SECRET_KEY. "
+                        "Keep the .env of the same night next to the dump (backup.sh does that)."
+                    ),
+                    total=total,
+                ),
             )
         elif failed:
             self._add(
                 "geheime sleutel",
                 WARN,
-                f"{failed} van {total} geheimen gaan niet open met de huidige VAULTX_SECRET_KEY "
-                f"({'; '.join(unreadable)}); de rest wel. Die gaan dan ook op de server niet open: zie "
-                "doctor --only geheime-sleutel en docs/backup.md.",
+                _(
+                    (
+                        "{failed} of {total} secrets don't open with the current VAULTX_SECRET_KEY "
+                        "({value}); the rest do. Those then don't open on the server either: see doctor "
+                        "--only geheime-sleutel and docs/backup.md."
+                    ),
+                    failed=failed,
+                    total=total,
+                    value="; ".join(unreadable),
+                ),
             )
         else:
             self._add(
-                "geheime sleutel", OK, f"De huidige VAULTX_SECRET_KEY opent alle {total} geheimen in de dump"
+                "geheime sleutel",
+                OK,
+                _(("The current VAULTX_SECRET_KEY opens all {total} secrets in the dump"), total=total),
             )
 
     def _upgrade(self, name: str) -> None:
@@ -354,10 +400,10 @@ class BackupVerifier:
             check=False,
         )
         if res.returncode == 0:
-            self._add("migraties", OK, "Migraties van deze code lopen zonder fout op de teruggezette data")
+            self._add("migraties", OK, _("This code's migrations run without errors on the restored data"))
         else:
-            msg = (res.stderr.strip().splitlines() or ["onbekende fout"])[-1]
-            self._add("migraties", FAIL, f"Migreren van de teruggezette data mislukt: {msg[:300]}")
+            msg = (res.stderr.strip().splitlines() or [_("unknown error")])[-1]
+            self._add("migraties", FAIL, _("Migrating the restored data failed: {value}", value=msg[:300]))
 
     # --- alles samen -----------------------------------------------------------------------
 
@@ -373,7 +419,7 @@ class BackupVerifier:
     ) -> list[Finding]:
         created, source = read_archive(dump)
         size = dump.stat().st_size
-        when = f", gemaakt {created:%d/%m/%Y %H:%M} UTC" if created else ""
+        when = _(", created {created} UTC", created=f"{created:%d/%m/%Y %H:%M}") if created else ""
         self._add("dump", OK, f"{dump.name}: {size / 1_048_576:.1f} MiB, database {source or '?'}{when}")
         if created:
             age = ((now or datetime.now(UTC)) - created).total_seconds() / 3600
@@ -381,7 +427,11 @@ class BackupVerifier:
                 self._add(
                     "dump",
                     WARN,
-                    f"{age:.0f} uur oud (meer dan {max_age_hours}): draait de nachtelijke back-up?",
+                    _(
+                        "{age} hours old (more than {max_age_hours}): is the nightly backup running?",
+                        age=f"{age:.0f}",
+                        max_age_hours=max_age_hours,
+                    ),
                 )
 
         name = into or f"{PREFIX}_{datetime.now(UTC):%Y%m%d%H%M%S}"
@@ -392,7 +442,7 @@ class BackupVerifier:
             self._create(name)
         try:
             self._restore(dump, name)
-            self._add("terugzetten", OK, f"Teruggezet in database {name}")
+            self._add("terugzetten", OK, _("Restored into database {name}", name=name))
             with psycopg.connect(_conninfo(self.admin, name)) as conn:
                 self._check_schema(conn)
                 self._check_content(conn)
@@ -405,5 +455,7 @@ class BackupVerifier:
             if not into and not keep:
                 self._drop(name)
             elif keep and not into:
-                self._add("terugzetten", INFO, f"Database {name} blijft staan (--keep); verwijder hem zelf")
+                self._add(
+                    "terugzetten", INFO, _("Database {name} stays (--keep); delete it yourself", name=name)
+                )
         return self.findings

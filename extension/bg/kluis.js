@@ -432,11 +432,16 @@ async function addGenHistory({ value, kind }) {
   return { ok: true };
 }
 
-/** Sneltoets of contextmenu: een wachtwoord met de laatst gekozen instellingen. */
-async function generateWithSaved() {
+/**
+ * Sneltoets of contextmenu: een wachtwoord met de laatst gekozen instellingen, binnen de regels
+ * van het veld (field: maxLength, minLength, pattern, passwordrules uit de pagina) als die er zijn.
+ */
+async function generateWithSaved(field) {
   const opts = VXGenerator.normalize(await local.get("genOptions"));
+  // Een wachtwoordveld krijgt nooit een gebruikersnaam, ook als die laatst in de generator gekozen werd.
+  if (field?.password && opts.kind === "username") opts.kind = "password";
   if (opts.kind === "username" && !opts.username.email) opts.username.email = ((await local.get("cfg")) || {}).email || "";
-  const value = VXGenerator.generate(opts);
+  const value = VXGenerator.generate(opts, field ? VXGenerator.fieldRules(field) : null);
   await addGenHistory({ value, kind: opts.kind });
   return value;
 }
@@ -450,7 +455,7 @@ async function writeClipboard(text) {
   if (ext.offscreen?.createDocument) {
     const open = await ext.runtime.getContexts?.({ contextTypes: ["OFFSCREEN_DOCUMENT"] }).catch(() => []);
     if (!open?.length) {
-      await ext.offscreen.createDocument({ url: "offscreen.html", reasons: ["CLIPBOARD"], justification: "Kopiëren en het klembord leegmaken" });
+      await ext.offscreen.createDocument({ url: "offscreen.html", reasons: ["CLIPBOARD"], justification: t("Kopiëren en het klembord leegmaken") });
     }
     await ext.runtime.sendMessage({ type: "vx-offscreen-clipboard", text });
     return;

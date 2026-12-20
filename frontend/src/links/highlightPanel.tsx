@@ -21,6 +21,7 @@ import {
   firstMark,
   type Anchor,
 } from "./highlights";
+import { t } from "../i18n";
 
 export const HIGHLIGHTS = "/api/v1/links/markeringen";
 const NONE: LinkHighlight[] = [];
@@ -175,7 +176,7 @@ export function HighlightPanel({
       api.post<LinkHighlight>(`${HIGHLIGHTS}/link/${linkId}`, { ...v.anchor, color: v.color, note: v.note }),
     onSuccess: (h) => {
       setUndo(null);
-      setStatus(`Gemarkeerd in het ${HL_LABELS[h.color].toLowerCase()}.`);
+      setStatus(t("linksUi.highlightPanel.highlightedInV", { v: HL_LABELS[h.color].toLowerCase() }));
       // De balk verdwijnt. Stond de focus erin (toetsenbord), dan naar de kop van de lijst, zonder te
       // scrollen: wie met de muis markeerde, leest gewoon verder waar hij was.
       const active = document.activeElement;
@@ -191,7 +192,7 @@ export function HighlightPanel({
       returnTo.current = h.id;
       setEditing(null);
       setUndo(null);
-      setStatus("Markering bewaard.");
+      setStatus(t("linksUi.highlightPanel.highlightSaved"));
       changed();
     },
   });
@@ -199,7 +200,7 @@ export function HighlightPanel({
     mutationFn: (h: LinkHighlight) => api.delete(`${HIGHLIGHTS}/${h.id}`),
     onSuccess: (_, h) => {
       setUndo(h);
-      setStatus("Markering weggehaald.");
+      setStatus(t("linksUi.highlightPanel.highlightRemoved"));
       setEditing((e) => (e === h.id ? null : e));
       // De rij verdwijnt: de focus naar de kop van de lijst (backlog 230).
       moveFocus(heading.current, listBox.current);
@@ -218,7 +219,7 @@ export function HighlightPanel({
       }),
     onSuccess: () => {
       setUndo(null);
-      setStatus("Markering teruggezet.");
+      setStatus(t("linksUi.highlightPanel.highlightRestored"));
       moveFocus(heading.current, statusRow.current);
       changed();
     },
@@ -234,7 +235,7 @@ export function HighlightPanel({
           ref={bar}
           className="vx-hl-bar"
           role="group"
-          aria-label="Markeren"
+          aria-label={t("linksUi.highlightPanel.highlight")}
           onKeyDown={(e) => {
             if (e.key !== "Escape") return;
             e.preventDefault();
@@ -244,17 +245,17 @@ export function HighlightPanel({
         >
           <span className="vx-hl-bar-text small">“{excerpt(pending.text, 90)}”</span>
           {tooLong ? (
-            <span className="small">Te lang om te markeren: hoogstens {MAX_TEXT} tekens.</span>
+            <span className="small">{t("linksUi.highlightPanel.tooLongToHighlightAt")} {MAX_TEXT} {t("linksUi.highlightPanel.characters")}</span>
           ) : (
             <>
               <input
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 maxLength={MAX_TEXT}
-                placeholder="Notitie (niet verplicht)"
-                aria-label="Notitie bij de markering (niet verplicht)"
+                placeholder={t("linksUi.highlightPanel.noteOptional")}
+                aria-label={t("linksUi.highlightPanel.noteOnTheHighlightOptional")}
               />
-              <span className="small muted">Markeren in</span>
+              <span className="small muted">{t("linksUi.highlightPanel.highlightIn")}</span>
               {HL_COLORS.map((c) => (
                 <button
                   key={c}
@@ -271,13 +272,13 @@ export function HighlightPanel({
             </>
           )}
           <button type="button" className="btn btn-ghost" onClick={cancel}>
-            Annuleren
+            {t("linksUi.highlightPanel.cancel")}
           </button>
         </div>
       )}
       <section className="vx-hl-list" aria-labelledby={headingId}>
         <h3 id={headingId} ref={heading} tabIndex={-1}>
-          Markeringen{items.length ? ` (${items.length})` : ""}
+          {t("linksUi.highlightPanel.highlights")}{items.length ? ` (${items.length})` : ""}
         </h3>
         <div className="row wrap" ref={statusRow}>
           <p role="status" className="small vx-hl-status">
@@ -285,13 +286,13 @@ export function HighlightPanel({
           </p>
           {undo && (
             <button className="btn-link small" onClick={() => restore.mutate(undo)} disabled={restore.isPending}>
-              Ongedaan maken
+              {t("linksUi.highlightPanel.undo")}
             </button>
           )}
         </div>
         <ErrorBox error={list.error ?? create.error ?? update.error ?? remove.error ?? restore.error} />
         {!list.isLoading && items.length === 0 && (
-          <p className="muted small">Selecteer tekst in de kopie om ze te markeren, met een kleur en een notitie.</p>
+          <p className="muted small">{t("linksUi.highlightPanel.selectTextInTheCopy")}</p>
         )}
         <ul className="vx-hl-items" ref={listBox}>
           {items.map((h) =>
@@ -311,33 +312,33 @@ export function HighlightPanel({
                 <blockquote className="vx-hl-quote">{h.text}</blockquote>
                 {h.note && <p className="vx-hl-note">{h.note}</p>}
                 {found && !found.has(h.id) && (
-                  <p className="muted small">Niet meer gevonden in deze kopie: de tekst veranderde.</p>
+                  <p className="muted small">{t("linksUi.highlightPanel.noLongerFoundInThis")}</p>
                 )}
                 <div className="row wrap">
                   {found?.has(h.id) && (
                     <button
                       className="btn-link small"
                       onClick={() => showMark(box.current, h.id)}
-                      aria-label={`Tonen in de kopie: ${excerpt(h.text, 40)}`}
+                      aria-label={t("linksUi.highlightPanel.showInTheCopyV", { v: excerpt(h.text, 40) })}
                     >
-                      Tonen
+                      {t("linksUi.highlightPanel.show")}
                     </button>
                   )}
                   <button
                     className="btn-link small"
                     data-edit={h.id}
                     onClick={() => setEditing(h.id)}
-                    aria-label={`Bewerken: ${excerpt(h.text, 40)}`}
+                    aria-label={t("linksUi.highlightPanel.editV", { v: excerpt(h.text, 40) })}
                   >
-                    Bewerken
+                    {t("linksUi.highlightPanel.edit")}
                   </button>
                   <button
                     className="btn-link small btn-danger-text"
                     onClick={() => remove.mutate(h)}
                     disabled={remove.isPending}
-                    aria-label={`Weghalen: ${excerpt(h.text, 40)}`}
+                    aria-label={t("linksUi.highlightPanel.removeV", { v: excerpt(h.text, 40) })}
                   >
-                    Weghalen
+                    {t("linksUi.highlightPanel.remove")}
                   </button>
                 </div>
               </li>
@@ -386,7 +387,7 @@ function HighlightEditor({
         }}
       >
         <fieldset className="vx-hl-colors">
-          <legend className="small">Kleur</legend>
+          <legend className="small">{t("linksUi.highlightPanel.color")}</legend>
           {HL_COLORS.map((c) => (
             <label key={c} className="vx-hl-choice small">
               <input type="radio" name={`kleur-${h.id}`} checked={color === c} onChange={() => setColor(c)} />
@@ -396,15 +397,15 @@ function HighlightEditor({
           ))}
         </fieldset>
         <label className="field small" htmlFor={noteId}>
-          Notitie
+          {t("linksUi.highlightPanel.note")}
         </label>
         <textarea id={noteId} ref={area} rows={3} value={note} maxLength={MAX_TEXT} onChange={(e) => setNote(e.target.value)} />
         <div className="row">
           <button className="btn btn-primary" type="submit" disabled={busy}>
-            Bewaren
+            {t("linksUi.highlightPanel.save")}
           </button>
           <button className="btn" type="button" onClick={onCancel}>
-            Annuleren
+            {t("linksUi.highlightPanel.cancel")}
           </button>
         </div>
       </form>

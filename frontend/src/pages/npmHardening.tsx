@@ -17,6 +17,7 @@ import {
   toggle,
   updateBody,
 } from "./npmHardeningModel";
+import { t } from "../i18n";
 
 type HostState = { plan?: Plan; result?: ManageChange; error?: string };
 type Phase = "choose" | "preview" | "done";
@@ -91,17 +92,15 @@ export function HardeningCard({
   }
 
   return (
-    <Card title="Beveiliging van proxy hosts">
+    <Card title={t("npmUi.npmHardening.securityOfProxyHosts")}>
       <p className="small">
-        NPM heeft per proxy host vier beveiligingsinstellingen. Hieronder staan de actieve hosts waar er een of meer
-        uit staan. Vink aan wat je wil aanzetten: VaultX toont eerst per host een voorbeeld en zet daarna elke host
-        apart om, met dezelfde controle en hetzelfde terugzetten als een gewone wijziging.
+        {t("npmUi.npmHardening.npmHasFourSecuritySettings")}
       </p>
       {!write && (
-        <p className="warn-box small">Alleen lezen: zet eerst <strong>VaultX mag wijzigen</strong> aan op de koppeling.</p>
+        <p className="warn-box small">{t("npmUi.npmHardening.readOnlyFirstTurnOn")} <strong>{t("npmUi.npmHardening.vaultxMayChange")}</strong> {t("npmUi.npmHardening.onTheConnection")}</p>
       )}
       {open.length === 0 ? (
-        <Empty>Alle actieve proxy hosts hebben de beveiligingsinstellingen van NPM aan.</Empty>
+        <Empty>{t("npmUi.npmHardening.allActiveProxyHostsHave")}</Empty>
       ) : (
         <div className="table-wrap">
           <table>
@@ -111,7 +110,7 @@ export function HardeningCard({
                 {SETTINGS.map((s) => (
                   <th key={s.key}>{s.label}</th>
                 ))}
-                <th>Resultaat</th>
+                <th>{t("npmUi.npmHardening.result")}</th>
               </tr>
             </thead>
             <tbody>
@@ -122,13 +121,12 @@ export function HardeningCard({
                     {c.noCert && (
                       <>
                         {" "}
-                        <Badge title="Zonder certificaat doen TLS afdwingen, HTTP/2 en HSTS niets in NPM.">geen certificaat</Badge>
+                        <Badge title={t("npmUi.npmHardening.withoutACertificateForcingTls")}>{t("npmUi.npmHardening.noCertificate")}</Badge>
                       </>
                     )}
                     {c.loginRisk && (
                       <div className="small muted">
-                        Authentik forward auth over http: Block Common Exploits zou de aanmelding breken (NPM weigert
-                        de aanmeldredirect). Daarom niet vooraf aangevinkt.
+                        {t("npmUi.npmHardening.authentikForwardAuthOverHttp")}
                       </div>
                     )}
                   </td>
@@ -156,22 +154,22 @@ export function HardeningCard({
         <div className="form-actions row">
           {phase === "choose" && (
             <button className="btn btn-primary" disabled={busy || chosen.length === 0} onClick={() => void previewAll()}>
-              {busy ? "Voorbeeld maken…" : `Voorbeeld voor ${chosen.length} host(s)`}
+              {busy ? t("npmUi.npmHardening.creatingPreview") : t("npmUi.npmHardening.previewForChosencountHostS", { chosenCount: chosen.length })}
             </button>
           )}
           {phase === "preview" && (
             <>
               <button className="btn" disabled={busy} onClick={() => setPhase("choose")}>
-                Terug
+                {t("npmUi.npmHardening.back")}
               </button>
               <button className="btn btn-primary" disabled={busy || ready.length === 0} onClick={() => void applyAll()}>
-                {busy ? "Bezig…" : `Toepassen op ${ready.length} host(s)`}
+                {busy ? t("npmUi.npmHardening.working") : t("npmUi.npmHardening.applyToReadycountHostS", { readyCount: ready.length })}
               </button>
             </>
           )}
           {phase === "done" && (
             <button className="btn" onClick={restart}>
-              Opnieuw bekijken
+              {t("npmUi.npmHardening.reviewAgain")}
             </button>
           )}
         </div>
@@ -186,10 +184,10 @@ export function HardeningCard({
       </dl>
       {skipped.length > 0 && (
         <p className="small muted">
-          Bewust zo (<code># vaultx.hardening = nee</code> in Advanced): {skipped.join(", ")}.
+          {t("npmUi.npmHardening.deliberatelyLikeThis")}<code># vaultx.hardening = nee</code> in Advanced): {skipped.join(", ")}.
         </p>
       )}
-      {disabled > 0 && <p className="small muted">{disabled} uitgeschakelde host(s) niet meegeteld.</p>}
+      {disabled > 0 && <p className="small muted">{disabled} {t("npmUi.npmHardening.disabledHostSNotCounted")}</p>}
     </Card>
   );
 }
@@ -209,11 +207,11 @@ function SettingCell({
 }) {
   if (!c.missing.includes(setting)) {
     return c.noCert && setting !== "block_exploits" ? (
-      <span className="muted" title="Doet niets zonder certificaat">
+      <span className="muted" title={t("npmUi.npmHardening.doesNothingWithoutACertificate")}>
         –
       </span>
     ) : (
-      <span className="muted">aan</span>
+      <span className="muted">{t("npmUi.npmHardening.on")}</span>
     );
   }
   return (
@@ -222,13 +220,13 @@ function SettingCell({
       checked={checked}
       disabled={disabled}
       onChange={onToggle}
-      aria-label={`${c.label}: ${settingLabel(setting)} aanzetten`}
+      aria-label={t("npmUi.npmHardening.labelTurnOnV", { label: c.label, v: settingLabel(setting) })}
     />
   );
 }
 
 function HostOutcome({ st, chosen }: { st?: HostState; chosen: boolean }) {
-  if (!st) return <span className="muted small">{chosen ? "" : "niets gekozen"}</span>;
+  if (!st) return <span className="muted small">{chosen ? "" : t("npmUi.npmHardening.nothingChosen")}</span>;
   if (st.result)
     return (
       <>
@@ -244,9 +242,9 @@ function HostOutcome({ st, chosen }: { st?: HostState; chosen: boolean }) {
   return (
     <div className="small">
       {blocks.length > 0 ? (
-        <Badge tone="bad">kan niet</Badge>
+        <Badge tone="bad">{t("npmUi.npmHardening.canT")}</Badge>
       ) : (
-        <Badge tone="good">klaar om toe te passen</Badge>
+        <Badge tone="good">{t("npmUi.npmHardening.readyToApply")}</Badge>
       )}
       {[...blocks, ...warns].map((k) => (
         <div key={k.code} className={k.level === "block" ? "error-text" : "muted"}>

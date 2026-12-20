@@ -21,7 +21,7 @@ import { PublishDialog, UnpublishDialog } from "../components/publish";
 import { Badge, Card, Empty, ErrorBox, Loading, Modal, PageHeader } from "../components/ui";
 import { moveFocus } from "../focus";
 import { formatDate, relative } from "../format";
-import { useT } from "../i18n";
+import { t as tx, useT } from "../i18n";
 import { SyncStatus, syncSummary } from "./NpmConnections";
 
 export function NpmConnectionDetailPage() {
@@ -128,27 +128,27 @@ export function NpmConnectionDetailPage() {
           manage && (
             <>
               <Link className="btn" to={`/npm/${orgId}/${connId}/beheer`}>
-                NPM beheren
+                {tx("npmUi.npmConnectionDetail.manageNpm")}
               </Link>
               {c.write_enabled && (
                 <button className="btn btn-primary" onClick={() => setPublishing(true)}>
-                  App publiceren
+                  {tx("npmUi.npmConnectionDetail.publishApp")}
                 </button>
               )}
               <button className="btn" onClick={() => sync.mutate()} disabled={sync.isPending}>
-                {sync.isPending ? "Bezig…" : "Nu opnieuw uitlezen"}
+                {sync.isPending ? tx("npmUi.npmConnectionDetail.working") : tx("npmUi.npmConnectionDetail.readAgainNow")}
               </button>
               <button className="btn" onClick={() => setEditing(true)}>
-                Bewerken
+                {tx("npmUi.npmConnectionDetail.edit")}
               </button>
               <button
                 className="btn btn-danger"
                 onClick={() => {
-                  if (confirm(`Koppeling '${c.name}' verwijderen? De catalogusitems blijven bestaan, zonder host.`))
+                  if (confirm(tx("npmUi.npmConnectionDetail.deleteConnectionNameTheCatalog", { name: c.name })))
                     remove.mutate();
                 }}
               >
-                Verwijderen
+                {tx("npmUi.npmConnectionDetail.delete")}
               </button>
             </>
           )
@@ -156,56 +156,56 @@ export function NpmConnectionDetailPage() {
       />
       <ErrorBox error={sync.error ?? remove.error ?? ignore.error} />
       {summary && !sync.error && <div className="info-box">{summary}</div>}
-      <Card title="Koppeling">
+      <Card title={tx("npmUi.npmConnectionDetail.connection")}>
         <dl className="kv">
-          <dt>Laatste sync</dt>
+          <dt>{tx("npmUi.npmConnectionDetail.lastSync")}</dt>
           <dd>
             <SyncStatus c={c} />
             {c.last_sync_at && <span className="muted small">{formatDate(c.last_sync_at)}</span>}
           </dd>
           {c.last_sync_error && (
             <>
-              <dt>Fout</dt>
+              <dt>{tx("npmUi.npmConnectionDetail.error")}</dt>
               <dd style={{ color: "var(--bad-fg)" }}>{c.last_sync_error}</dd>
             </>
           )}
-          <dt>NPM-versie</dt>
+          <dt>{tx("npmUi.npmConnectionDetail.npmVersion")}</dt>
           <dd className="mono">{c.npm_version ?? "—"}</dd>
           <dt>Account</dt>
           <dd>{c.identity}</dd>
-          <dt>TLS controleren</dt>
-          <dd>{c.verify_tls ? "ja" : <Badge tone="warn">nee</Badge>}</dd>
-          <dt>Automatisch</dt>
-          <dd>{c.enabled ? "ja, periodiek" : "nee, enkel handmatig"}</dd>
+          <dt>{tx("npmUi.npmConnectionDetail.checkTls")}</dt>
+          <dd>{c.verify_tls ? tx("npmUi.npmConnectionDetail.yes") : <Badge tone="warn">{tx("npmUi.npmConnectionDetail.no")}</Badge>}</dd>
+          <dt>{tx("npmUi.npmConnectionDetail.automatic")}</dt>
+          <dd>{c.enabled ? tx("npmUi.npmConnectionDetail.yesPeriodically") : tx("npmUi.npmConnectionDetail.noOnlyByHand")}</dd>
           <dt>Wijzigen in NPM</dt>
           <dd>
             {c.write_enabled ? (
-              <Badge tone="info">aan</Badge>
+              <Badge tone="info">{tx("npmUi.npmConnectionDetail.on")}</Badge>
             ) : (
-              <span className="muted">uit{manage && ", aanzetten via Bewerken"}</span>
+              <span className="muted">{tx("npmUi.npmConnectionDetail.off")}{manage && tx("npmUi.npmConnectionDetail.turnOnThroughEdit")}</span>
             )}
           </dd>
           {(c.write_enabled || c.authentik_outpost_url) && (
             <>
               <dt>Authentik-outpost</dt>
-              <dd className="mono">{c.authentik_outpost_url ?? <Badge tone="warn">niet ingesteld</Badge>}</dd>
-              <dt>Authentik-kant</dt>
+              <dd className="mono">{c.authentik_outpost_url ?? <Badge tone="warn">{tx("npmUi.npmConnectionDetail.notSet")}</Badge>}</dd>
+              <dt>{tx("npmUi.npmConnectionDetail.authentikSide")}</dt>
               <dd>
                 {c.authentik_outpost_pk ? (
                   <>
-                    VaultX maakt provider en applicatie aan op outpost{" "}
+                    {tx("npmUi.npmConnectionDetail.vaultxCreatesProviderAndApplication")}{" "}
                     <strong>
                       {outposts.data?.outposts.find((o) => o.pk === c.authentik_outpost_pk)?.name ??
                         c.authentik_outpost_pk}
                     </strong>
                   </>
                 ) : (
-                  <span className="muted">met de hand in Authentik{manage && " (automatisch: via Bewerken)"}</span>
+                  <span className="muted">{tx("npmUi.npmConnectionDetail.byHandInAuthentik")}{manage && tx("npmUi.npmConnectionDetail.automaticThroughEdit")}</span>
                 )}
               </dd>
-              <dt>Controleadres</dt>
+              <dt>{tx("npmUi.npmConnectionDetail.checkAddress")}</dt>
               <dd className="mono">
-                {c.probe_host ?? new URL(c.base_url).hostname}, poort {c.probe_http_port} / {c.probe_https_port}
+                {c.probe_host ?? new URL(c.base_url).hostname}{tx("npmUi.npmConnectionDetail.port")} {c.probe_http_port} / {c.probe_https_port}
               </dd>
             </>
           )}
@@ -217,7 +217,7 @@ export function NpmConnectionDetailPage() {
           removedCount > 0 && (
             <label className="check">
               <input type="checkbox" checked={showRemoved} onChange={(e) => setShowRemoved(e.target.checked)} />
-              Ook {removedCount} verdwenen host{removedCount > 1 ? "s" : ""} tonen
+              {tx("npmUi.npmConnectionDetail.alsoN", { count: removedCount })} {tx("npmUi.npmConnectionDetail.removedHost")}{removedCount > 1 ? "s" : ""} {tx("npmUi.npmConnectionDetail.show")}
             </label>
           )
         }
@@ -225,7 +225,7 @@ export function NpmConnectionDetailPage() {
         {hosts.isLoading ? (
           <Loading />
         ) : !shown.length ? (
-          <Empty>{c.last_sync_status ? "Geen proxy hosts gevonden." : "Nog niet gesynchroniseerd."}</Empty>
+          <Empty>{c.last_sync_status ? tx("npmUi.npmConnectionDetail.noProxyHostsFound") : tx("npmUi.npmConnectionDetail.notSynchronizedYet")}</Empty>
         ) : (
           <>
             {selectable.length > 0 && (
@@ -273,10 +273,10 @@ export function NpmConnectionDetailPage() {
                       </th>
                     )}
                     <th>Host</th>
-                    <th>Doel</th>
-                    <th>Gedetecteerd</th>
-                    <th>Waarschuwingen</th>
-                    <th>Catalogus</th>
+                    <th>{tx("npmUi.npmConnectionDetail.target")}</th>
+                    <th>{tx("npmUi.npmConnectionDetail.detected")}</th>
+                    <th>{tx("npmUi.npmConnectionDetail.warnings")}</th>
+                    <th>{tx("npmUi.npmConnectionDetail.catalog")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -302,10 +302,10 @@ export function NpmConnectionDetailPage() {
                         </div>
                         <div className="row wrap small">
                           <span className="muted">#{h.npm_id}</span>
-                          {h.removed_at && <Badge>verdwenen {relative(h.removed_at)}</Badge>}
-                          {!h.enabled && <Badge tone="bad">uitgeschakeld</Badge>}
-                          {!h.nginx_online && <Badge tone="bad">nginx-fout</Badge>}
-                          {h.ssl ? <Badge tone="good">TLS</Badge> : <Badge tone="warn">geen TLS</Badge>}
+                          {h.removed_at && <Badge>{tx("npmUi.npmConnectionDetail.removed")} {relative(h.removed_at)}</Badge>}
+                          {!h.enabled && <Badge tone="bad">{tx("npmUi.npmConnectionDetail.disabled")}</Badge>}
+                          {!h.nginx_online && <Badge tone="bad">{tx("npmUi.npmConnectionDetail.nginxError")}</Badge>}
+                          {h.ssl ? <Badge tone="good">TLS</Badge> : <Badge tone="warn">{tx("npmUi.npmConnectionDetail.noTls")}</Badge>}
                         </div>
                       </td>
                       <td className="mono small">
@@ -314,13 +314,13 @@ export function NpmConnectionDetailPage() {
                       <td>
                         <AuthLabel method={h.detected_auth} />
                         {h.vaultx_managed && (
-                          <Badge tone="info" title="Authentik-config gezet door VaultX">
-                            door VaultX
+                          <Badge tone="info" title={tx("npmUi.npmConnectionDetail.authentikConfigSetByVaultx")}>
+                            {tx("npmUi.npmConnectionDetail.byVaultx")}
                           </Badge>
                         )}
                         {h.vaultx_published && (
-                          <Badge tone="info" title="Deze host werd aangemaakt via 'App publiceren'">
-                            gepubliceerd door VaultX
+                          <Badge tone="info" title={tx("npmUi.npmConnectionDetail.thisHostWasCreatedThrough")}>
+                            {tx("npmUi.npmConnectionDetail.publishedByVaultx")}
                           </Badge>
                         )}
                         {h.access_list && <div className="muted small">access list: {h.access_list}</div>}
@@ -328,7 +328,7 @@ export function NpmConnectionDetailPage() {
                         {Object.keys(h.labels).length > 0 && (
                           <div className="row wrap">
                             {Object.entries(h.labels).map(([k, v]) => (
-                              <Badge key={k} tone="info" title="Label uit Advanced">
+                              <Badge key={k} tone="info" title={tx("npmUi.npmConnectionDetail.labelFromAdvanced")}>
                                 {k}={v}
                               </Badge>
                             ))}
@@ -347,7 +347,7 @@ export function NpmConnectionDetailPage() {
                                   className="btn btn-ghost small btn-danger-text"
                                   onClick={() => setProtecting({ host: h, action: "unprotect" })}
                                 >
-                                  Bescherming weghalen
+                                  {tx("npmUi.npmConnectionDetail.removeProtection")}
                                 </button>
                               </>
                             ) : (
@@ -356,7 +356,7 @@ export function NpmConnectionDetailPage() {
                                   className="btn btn-ghost small"
                                   onClick={() => setProtecting({ host: h, action: "protect" })}
                                 >
-                                  Beschermen met Authentik
+                                  {tx("npmUi.npmConnectionDetail.protectWithAuthentik")}
                                 </button>
                               )
                             )}
@@ -365,7 +365,7 @@ export function NpmConnectionDetailPage() {
                                 className="btn btn-ghost small btn-danger-text"
                                 onClick={() => setUnpublishing(h)}
                               >
-                                Depubliceren
+                                {tx("npmUi.npmConnectionDetail.unpublish")}
                               </button>
                             )}
                           </div>
@@ -378,9 +378,9 @@ export function NpmConnectionDetailPage() {
                         {h.application ? (
                           <Link to={`/catalog/${orgId}/${h.application.id}`}>{h.application.name}</Link>
                         ) : h.ignored ? (
-                          <Badge>genegeerd</Badge>
+                          <Badge>{tx("npmUi.npmConnectionDetail.ignored")}</Badge>
                         ) : h.labels.ignore ? (
-                          <Badge title="Label vaultx.ignore">genegeerd (label)</Badge>
+                          <Badge title="Label vaultx.ignore">{tx("npmUi.npmConnectionDetail.ignoredLabel")}</Badge>
                         ) : (
                           <span className="muted">—</span>
                         )}
@@ -392,12 +392,12 @@ export function NpmConnectionDetailPage() {
                               onClick={() => {
                                 if (
                                   h.ignored ||
-                                  confirm(`${h.domain_names[0]} negeren? Een automatisch aangemaakt catalogusitem verdwijnt.`)
+                                  confirm(tx("npmUi.npmConnectionDetail.ignoreVAnAutomaticallyCreated", { v: h.domain_names[0] }))
                                 )
                                   ignore.mutate(h);
                               }}
                             >
-                              {h.ignored ? "Weer opnemen" : "Negeren"}
+                              {h.ignored ? tx("npmUi.npmConnectionDetail.includeAgain") : tx("npmUi.npmConnectionDetail.ignore")}
                             </button>
                           </div>
                         )}
@@ -411,12 +411,12 @@ export function NpmConnectionDetailPage() {
         )}
       </Card>
       {manage && c.write_enabled && (
-        <Card title="Netwerkwissel">
+        <Card title={tx("npmUi.npmConnectionDetail.networkChange")}>
           <NetworkChangeCard base={base} onDone={invalidate} />
         </Card>
       )}
       {manage && (c.write_enabled || hasChanges(all)) && (
-        <Card title="Wijzigingen door VaultX">
+        <Card title={tx("npmUi.npmConnectionDetail.changesByVaultx")}>
           <ChangeJournal base={base} />
         </Card>
       )}
@@ -462,7 +462,7 @@ export function NpmConnectionDetailPage() {
           onDone={invalidate}
         />
       )}
-      <Modal title="Koppeling bewerken" open={editing} onClose={() => setEditing(false)}>
+      <Modal title={tx("npmUi.npmConnectionDetail.editConnection")} open={editing} onClose={() => setEditing(false)}>
         <ConnectionForm
           orgId={orgId}
           initial={c}

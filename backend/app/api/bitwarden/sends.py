@@ -14,6 +14,7 @@ from app import plugins
 from app.api.bitwarden.deps import BitwardenRoute, Caller, vault_enabled
 from app.api.deps import DbSession, MetaDep, SettingsDep
 from app.core.errors import InvalidOperationError
+from app.core.i18n import _
 from app.models import VaultSend
 from app.schemas.bitwarden import _CamelIn, iso, list_json
 from app.services.attachments import size_name
@@ -147,20 +148,22 @@ def send_access_json(send: Opened) -> dict[str, Any]:
     }
 
 
-@router.get("/sends", summary="Alle Sends van de gebruiker")
+@router.get("/sends", summary="All Sends of the user")
 async def list_sends(c: Caller, db: DbSession, settings: SettingsDep) -> dict[str, Any]:
     return list_json([send_json(s) for s in await SendService(db, settings).list(c.account.user_id)])
 
 
 @router.get(
     "/vaultx/sends",
-    summary="Webkluis: per Send of hij eenmalig is, wanneer gemaakt en laatst geopend (overzicht van links)",
+    summary=(
+        "Web vault: per Send whether it's one-time, when it was created and last opened (overview of links)"
+    ),
 )
 async def send_status(c: Caller, db: DbSession, settings: SettingsDep) -> dict[str, Any]:
     return {"sends": await SendService(db, settings).status(c.account.user_id)}
 
 
-@router.post("/sends", summary="Nieuwe tekst-Send")
+@router.post("/sends", summary="New text Send")
 async def create_send(body: SendIn, c: Caller, db: DbSession, settings: SettingsDep) -> dict[str, Any]:
     return send_json(await SendService(db, settings).create(c, body.to_input()))
 
@@ -170,13 +173,13 @@ def _download_json(send: VaultSend, url: str) -> dict[str, Any]:
     return {"id": str(send.file_id), "url": url, "object": "send-fileDownload"}
 
 
-@router.post("/sends/access/file/{file_id}", summary="Download-URL van het bestand (met een Send-token)")
+@router.post("/sends/access/file/{file_id}", summary="Download URL of the file (with a Send token)")
 async def access_send_file(
     file_id: UUID, request: Request, db: DbSession, settings: SettingsDep, meta: MetaDep
 ) -> dict[str, Any]:
     authz = request.headers.get("authorization", "")
     if not authz.lower().startswith("bearer "):
-        raise VaultAuthError("Send-token ontbreekt")
+        raise VaultAuthError(_("Send token is missing"))
     send, url = await SendAccessService(db, settings).open_file(authz[7:].strip(), file_id, meta)
     return _download_json(send, url)
 
@@ -197,7 +200,7 @@ async def access_send_file_legacy(
         except ValueError:
             sid = None
     if sid is None:
-        raise VaultAuthError("Deze Send bestaat niet (meer)")
+        raise VaultAuthError(_("This Send doesn't exist (any more)"))
     password = body.password if body else None
     send, url = await SendAccessService(db, settings).open_file_legacy(sid, file_id, password, meta)
     return _download_json(send, url)
@@ -205,7 +208,7 @@ async def access_send_file_legacy(
 
 @router.get(
     "/sends/{send_id}/{file_id}/download",
-    summary="Versleuteld bestand (zonder login, met het token uit de download-URL)",
+    summary="Encrypted file (without login, with the token from the download URL)",
 )
 async def download_send_file(
     send_id: UUID, file_id: UUID, token: str, db: DbSession, settings: SettingsDep
@@ -227,24 +230,24 @@ def _upload_json(send: VaultSend, settings) -> dict[str, Any]:
     }
 
 
-@router.post("/sends/file/v2", summary="Bestand-Send aankondigen (naam, grootte)")
+@router.post("/sends/file/v2", summary="Announce a file Send (name, size)")
 async def create_file_send(body: SendIn, c: Caller, db: DbSession, settings: SettingsDep) -> dict[str, Any]:
     return _upload_json(await SendService(db, settings).create_file(c, body.to_input()), settings)
 
 
 @router.post("/sends/file", include_in_schema=False)
 async def create_file_send_legacy(c: Caller) -> None:
-    raise InvalidOperationError("Werk je Bitwarden-app bij: deze manier van bestanden delen is verouderd")
+    raise InvalidOperationError(_("Update your Bitwarden app: this way of sharing files is outdated"))
 
 
-@router.get("/sends/{send_id}/file/{file_id}", summary="Upload-URL van een bestand-Send opnieuw opvragen")
+@router.get("/sends/{send_id}/file/{file_id}", summary="Request the upload URL of a file Send again")
 async def renew_send_file(
     send_id: UUID, file_id: UUID, c: Caller, db: DbSession, settings: SettingsDep
 ) -> dict[str, Any]:
     return _upload_json(await SendService(db, settings).renew(c, send_id, file_id), settings)
 
 
-@router.post("/sends/{send_id}/file/{file_id}", status_code=200, summary="Versleuteld bestand uploaden")
+@router.post("/sends/{send_id}/file/{file_id}", status_code=200, summary="Upload an encrypted file")
 async def upload_send_file(
     send_id: UUID, file_id: UUID, request: Request, c: Caller, db: DbSession, settings: SettingsDep
 ) -> None:
@@ -252,14 +255,19 @@ async def upload_send_file(
     form = await request.form(max_files=1, max_fields=5, max_part_size=limit + 1024)
     upload = form.get("data")
     if not isinstance(upload, StarletteUploadFile):
-        raise InvalidOperationError("Veld 'data' met het versleutelde bestand ontbreekt")
+        raise InvalidOperationError(_("Field 'data' with the encrypted file is missing"))
     data = await upload.read(limit + 1)
     if len(data) > limit:
-        raise InvalidOperationError(f"Bestanden mogen maximaal {settings.vault_attachment_max_mb} MB zijn")
+        raise InvalidOperationError(
+            _(
+                "Files may be at most {vault_attachment_max_mb} MB",
+                vault_attachment_max_mb=settings.vault_attachment_max_mb,
+            )
+        )
     await SendService(db, settings).upload(c, send_id, file_id, data)
 
 
-@router.get("/sends/{send_id}", summary="Eén Send")
+@router.get("/sends/{send_id}", summary="One Send")
 async def get_send(send_id: UUID, c: Caller, db: DbSession, settings: SettingsDep) -> dict[str, Any]:
     return send_json(await SendService(db, settings).get(c, send_id))
 
@@ -271,30 +279,30 @@ async def update_send(
     return send_json(await SendService(db, settings).update(c, send_id, body.to_input()))
 
 
-@router.put("/sends/{send_id}/remove-password", summary="Wachtwoord van een Send weghalen")
+@router.put("/sends/{send_id}/remove-password", summary="Remove the password of a Send")
 async def remove_send_password(
     send_id: UUID, c: Caller, db: DbSession, settings: SettingsDep
 ) -> dict[str, Any]:
     return send_json(await SendService(db, settings).remove_password(c, send_id))
 
 
-@router.delete("/sends/{send_id}", summary="Send verwijderen")
+@router.delete("/sends/{send_id}", summary="Delete Send")
 async def delete_send(send_id: UUID, c: Caller, db: DbSession, settings: SettingsDep) -> Response:
     await SendService(db, settings).delete(c, send_id)
     return Response(status_code=200)
 
 
-@router.post("/sends/access", summary="Send openen met een Send-token (uit grant_type=send_access)")
+@router.post("/sends/access", summary="Open a Send with a Send token (from grant_type=send_access)")
 async def access_send(
     request: Request, db: DbSession, settings: SettingsDep, meta: MetaDep
 ) -> dict[str, Any]:
     authz = request.headers.get("authorization", "")
     if not authz.lower().startswith("bearer "):
-        raise VaultAuthError("Send-token ontbreekt")
+        raise VaultAuthError(_("Send token is missing"))
     return send_access_json(await SendAccessService(db, settings).open(authz[7:].strip(), meta))
 
 
-@router.post("/sends/access/{send_access_id}", summary="Send openen (oud pad, wachtwoord in de body)")
+@router.post("/sends/access/{send_access_id}", summary="Open a Send (old path, password in the body)")
 async def access_send_legacy(
     send_access_id: str, db: DbSession, settings: SettingsDep, meta: MetaDep, body: SendAccessIn | None = None
 ) -> dict[str, Any]:

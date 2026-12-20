@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   MARK_ATTR,
   anchorFor,
@@ -12,6 +12,11 @@ import {
   textMap,
   type Placeable,
 } from "./highlights";
+import { setLocale } from "../i18n";
+
+// These tests check the Dutch texts.
+beforeAll(() => setLocale("nl"));
+afterAll(() => setLocale("en"));
 
 const ARTICLE =
   "<h2>Containers beheren</h2>\n<p>Portainer is een <b>webinterface</b> voor Docker.</p>\n" +

@@ -11,7 +11,7 @@ import { MAINTENANCE_BLOCK, MaintenanceBadge, MaintenanceDialog } from "../compo
 import { ChangeStatusBadge } from "../components/npmProtection";
 import { Badge, Card, Empty, ErrorBox, Loading, Modal, PageHeader } from "../components/ui";
 import { formatDate, relative } from "../format";
-import { useT } from "../i18n";
+import { t as tx, useT } from "../i18n";
 import { HardeningCard } from "./npmHardening";
 import { type HardeningInfo, candidates } from "./npmHardeningModel";
 
@@ -84,35 +84,35 @@ interface DnsProvider {
 }
 
 const KINDS: { key: Kind; tab: string; one: string; nieuw: string }[] = [
-  { key: "proxy_host", tab: "Proxy hosts", one: "proxy host", nieuw: "Nieuwe proxy host" },
-  { key: "redirection_host", tab: "Redirects", one: "redirection host", nieuw: "Nieuwe redirect" },
-  { key: "dead_host", tab: "404-hosts", one: "404-host", nieuw: "Nieuwe 404-host" },
-  { key: "stream", tab: "Streams", one: "stream", nieuw: "Nieuwe stream" },
-  { key: "access_list", tab: "Access lists", one: "access list", nieuw: "Nieuwe access list" },
-  { key: "certificate", tab: "Certificaten", one: "certificaat", nieuw: "Nieuw certificaat" },
+  { key: "proxy_host", tab: "Proxy hosts", one: "proxy host", get nieuw() { return tx("npmUi.npmManage.newProxyHost"); } },
+  { key: "redirection_host", tab: "Redirects", one: "redirection host", get nieuw() { return tx("npmUi.npmManage.newRedirect"); } },
+  { key: "dead_host", tab: "404-hosts", one: "404-host", get nieuw() { return tx("npmUi.npmManage.new404Host"); } },
+  { key: "stream", tab: "Streams", one: "stream", get nieuw() { return tx("npmUi.npmManage.newStream"); } },
+  { key: "access_list", tab: "Access lists", one: "access list", get nieuw() { return tx("npmUi.npmManage.newAccessList"); } },
+  { key: "certificate", get tab() { return tx("npmUi.npmManage.certificates"); }, get one() { return tx("npmUi.npmManage.certificate"); }, get nieuw() { return tx("npmUi.npmManage.newCertificate"); } },
 ];
 const kindInfo = (k: Kind) => KINDS.find((x) => x.key === k)!;
 
 export const manageActionLabels: Record<string, string> = {
-  create: "Aanmaken",
-  update: "Bewerken",
-  delete: "Verwijderen",
-  enable: "Aanzetten",
-  disable: "Uitzetten",
-  renew: "Vernieuwen",
-  upload: "Nieuw bestand",
+  get create() { return tx("npmUi.npmManage.create"); },
+  get update() { return tx("npmUi.npmManage.edit"); },
+  get delete() { return tx("npmUi.npmManage.delete"); },
+  get enable() { return tx("npmUi.npmManage.turnOn"); },
+  get disable() { return tx("npmUi.npmManage.turnOff"); },
+  get renew() { return tx("npmUi.npmManage.renew"); },
+  get upload() { return tx("npmUi.npmManage.newFile"); },
 };
 
 const FIELD_LABELS: Record<string, string> = {
-  domain_names: "Domeinnamen",
-  forward_scheme: "Schema",
-  forward_host: "Doelhost",
-  forward_port: "Doelpoort",
-  certificate_id: "Certificaat",
+  get domain_names() { return tx("npmUi.npmManage.domainNames"); },
+  get forward_scheme() { return tx("npmUi.npmManage.scheme"); },
+  get forward_host() { return tx("npmUi.npmManage.targetHost"); },
+  get forward_port() { return tx("npmUi.npmManage.targetPort"); },
+  get certificate_id() { return tx("npmUi.npmManage.certificate2"); },
   ssl_forced: "Force SSL",
   hsts_enabled: "HSTS",
-  hsts_subdomains: "HSTS subdomeinen",
-  trust_forwarded_proto: "X-Forwarded-Proto vertrouwen",
+  get hsts_subdomains() { return tx("npmUi.npmManage.hstsSubdomains"); },
+  get trust_forwarded_proto() { return tx("npmUi.npmManage.trustProto"); },
   http2_support: "HTTP/2",
   block_exploits: "Block common exploits",
   caching_enabled: "Cache",
@@ -121,21 +121,21 @@ const FIELD_LABELS: Record<string, string> = {
   advanced_config: "Advanced",
   locations: "Custom locations",
   forward_http_code: "HTTP-code",
-  forward_domain_name: "Doeldomein",
-  preserve_path: "Pad behouden",
-  incoming_port: "Inkomende poort",
-  forwarding_host: "Doelhost",
-  forwarding_port: "Doelpoort",
+  get forward_domain_name() { return tx("npmUi.npmManage.targetDomain"); },
+  get preserve_path() { return tx("npmUi.npmManage.keepPath"); },
+  get incoming_port() { return tx("npmUi.npmManage.incomingPort"); },
+  get forwarding_host() { return tx("npmUi.npmManage.targetHost"); },
+  get forwarding_port() { return tx("npmUi.npmManage.targetPort"); },
   tcp_forwarding: "TCP",
   udp_forwarding: "UDP",
-  name: "Naam",
+  get name() { return tx("npmUi.npmManage.name"); },
   satisfy_any: "Satisfy Any",
-  pass_auth: "Auth doorgeven",
-  items: "Gebruikers",
-  clients: "Adressen",
-  provider: "Soort",
-  nice_name: "Naam",
-  meta: "Opties",
+  get pass_auth() { return tx("npmUi.npmManage.passAuth"); },
+  get items() { return tx("npmUi.npmManage.users"); },
+  get clients() { return tx("npmUi.npmManage.addresses"); },
+  get provider() { return tx("npmUi.npmManage.kind"); },
+  get nice_name() { return tx("npmUi.npmManage.name"); },
+  get meta() { return tx("npmUi.npmManage.options"); },
 };
 
 // ---------------------------------------------------------------- pagina
@@ -170,7 +170,7 @@ export function NpmManagePage() {
   if (!manage)
     return (
       <div className="content">
-        <ErrorBox error={new Error("Enkel beheerders van de organisatie kunnen NPM beheren.")} />
+        <ErrorBox error={new Error(tx("npmUi.npmManage.onlyAdministratorsOfTheOrganization"))} />
       </div>
     );
   if (conn.isLoading) return <Loading />;
@@ -183,7 +183,7 @@ export function NpmManagePage() {
   return (
     <>
       <PageHeader
-        title={`NPM beheren: ${c.name}`}
+        title={tx("npmUi.npmManage.manageNpmName", { name: c.name })}
         subtitle={
           <>
             <Link to="/npm">NPM</Link> · <Link to={`/npm/${orgId}/${connId}`}>{c.name}</Link> ·{" "}
@@ -192,22 +192,19 @@ export function NpmManagePage() {
         }
         actions={
           <button className="btn" onClick={refresh} disabled={overview.isFetching}>
-            {overview.isFetching ? "Bezig…" : "Vernieuwen"}
+            {overview.isFetching ? tx("npmUi.npmManage.working") : tx("npmUi.npmManage.refresh")}
           </button>
         }
       />
       {!write && (
         <div className="warn-box">
-          Alleen lezen: zet <strong>VaultX mag wijzigen</strong> aan op de <Link to={`/npm/${orgId}/${connId}`}>koppeling</Link>.
-          Het NPM-account heeft dan <em>Manage</em> nodig op hosts, streams, access lists en certificaten.
+          {tx("npmUi.npmManage.readOnlyTurnOn")} <strong>{tx("npmUi.npmManage.vaultxMayChange")}</strong> {tx("npmUi.npmManage.onThe")} <Link to={`/npm/${orgId}/${connId}`}>{tx("npmUi.npmManage.connection")}</Link>{tx("npmUi.npmManage.theNpmAccountThenNeeds")} <em>Manage</em> {tx("npmUi.npmManage.onHostsStreamsAccessLists")}
         </div>
       )}
       <div className="info-box small">
-        Elke wijziging toont eerst een voorbeeld met controles. VaultX schrijft via de NPM-API, kijkt na of nginx de
-        config aanvaardt en of de host nog antwoordt zoals verwacht, en zet anders terug. Blokken van VaultX en regels
-        met Authentik, <code>sub_filter</code> (CSS-thema) of <code>add_header</code> in Advanced blijven bewaard.
+        {tx("npmUi.npmManage.everyChangeFirstShowsA")} <code>sub_filter</code> ({tx("npmUi.npmManage.cssTheme")}) {tx("npmUi.npmManage.or")} <code>add_header</code> {tx("npmUi.npmManage.inAdvancedAreKept")}
       </div>
-      <nav className="page-tabs manage-tabs" aria-label="Onderdelen van NPM">
+      <nav className="page-tabs manage-tabs" aria-label={tx("npmUi.npmManage.partsOfNpm")}>
         {KINDS.map((k) => (
           <a
             key={k.key}
@@ -230,7 +227,7 @@ export function NpmManagePage() {
             setParams({ tab: "beveiliging" });
           }}
         >
-          Beveiliging
+          {tx("npmUi.npmManage.security")}
           {ov && <span className="muted small"> {candidates(ov.proxy_host).open.length}</span>}
         </a>
         <a
@@ -241,12 +238,12 @@ export function NpmManagePage() {
             setParams({ tab: "journal" });
           }}
         >
-          Journaal
+          {tx("npmUi.npmManage.journal")}
         </a>
       </nav>
       <ErrorBox error={overview.error} />
       {tab === "journal" ? (
-        <Card title="Wijzigingen via NPM beheren">
+        <Card title={tx("npmUi.npmManage.changesThroughManageNpm")}>
           <ManageJournal
             mbase={mbase}
             connId={connId}
@@ -257,7 +254,7 @@ export function NpmManagePage() {
                       kind: ch.object_type,
                       action: "create",
                       initial: restoreData(ch),
-                      title: `${kindInfo(ch.object_type).one} opnieuw aanmaken`,
+                      title: tx("npmUi.npmManage.createVAgain", { v: kindInfo(ch.object_type).one }),
                     })
                 : undefined
             }
@@ -328,19 +325,19 @@ function certName(ov: Overview, id: unknown): string | null {
 function StatusBadges({ r }: { r: Row }) {
   return (
     <>
-      {r.enabled === false && <Badge tone="bad">uit</Badge>}
+      {r.enabled === false && <Badge tone="bad">{tx("npmUi.npmManage.off")}</Badge>}
       {r.nginx_online === false && (
         <Badge tone="bad" title={r.nginx_err ?? ""}>
-          nginx-fout
+          {tx("npmUi.npmManage.nginxError")}
         </Badge>
       )}
-      {r.vaultx_published && <Badge tone="info">gepubliceerd door VaultX</Badge>}
-      {r.vaultx_protected && <Badge tone="info">Authentik door VaultX</Badge>}
+      {r.vaultx_published && <Badge tone="info">{tx("npmUi.npmManage.publishedByVaultx")}</Badge>}
+      {r.vaultx_protected && <Badge tone="info">{tx("npmUi.npmManage.authentikByVaultx")}</Badge>}
       {(r.managed_blocks ?? []).map((b) =>
         b === MAINTENANCE_BLOCK ? (
           <MaintenanceBadge key={b} />
         ) : (
-          <Badge key={b} tone="info" title="Beheerd blok in Advanced; VaultX laat het ongemoeid">
+          <Badge key={b} tone="info" title={tx("npmUi.npmManage.managedBlockInAdvancedVaultx")}>
             vaultx:{b}
           </Badge>
         ),
@@ -351,7 +348,7 @@ function StatusBadges({ r }: { r: Row }) {
 
 function SslCell({ r, ov }: { r: Row; ov: Overview }) {
   const name = certName(ov, r.certificate_id);
-  if (!name) return <Badge tone="warn">geen TLS</Badge>;
+  if (!name) return <Badge tone="warn">{tx("npmUi.npmManage.noTls")}</Badge>;
   return (
     <div className="stack">
       <span className="small">{name}</span>
@@ -384,7 +381,7 @@ function RowActions({
     <div className="row wrap">
       {kind !== "certificate" && (
         <button className="btn btn-ghost small" onClick={() => open({ kind, action: "update", row: r, initial: r })}>
-          Bewerken
+          {tx("npmUi.npmManage.edit")}
         </button>
       )}
       {kind === "proxy_host" && maintain && (
@@ -394,12 +391,12 @@ function RowActions({
       )}
       {kind === "certificate" && r.provider === "letsencrypt" && (
         <button className="btn btn-ghost small" onClick={() => open({ kind, action: "renew", row: r, initial: {} })}>
-          Vernieuwen
+          {tx("npmUi.npmManage.renew")}
         </button>
       )}
       {kind === "certificate" && r.provider === "other" && (
         <button className="btn btn-ghost small" onClick={() => open({ kind, action: "upload", row: r, initial: {} })}>
-          Nieuw bestand
+          {tx("npmUi.npmManage.newFile")}
         </button>
       )}
       {toggles && (
@@ -407,14 +404,14 @@ function RowActions({
           className="btn btn-ghost small"
           onClick={() => open({ kind, action: r.enabled === false ? "enable" : "disable", row: r, initial: {} })}
         >
-          {r.enabled === false ? "Aanzetten" : "Uitzetten"}
+          {r.enabled === false ? tx("npmUi.npmManage.turnOn") : tx("npmUi.npmManage.turnOff")}
         </button>
       )}
       <button
         className="btn btn-ghost small btn-danger-text"
         onClick={() => open({ kind, action: "delete", row: r, initial: {} })}
       >
-        Verwijderen
+        {tx("npmUi.npmManage.delete")}
       </button>
     </div>
   );
@@ -446,12 +443,12 @@ function KindTable({
   maintain?: (r: Row) => void;
 }) {
   const rows = ov[kind];
-  if (!rows.length) return <Empty>Nog niets in NPM.</Empty>;
+  if (!rows.length) return <Empty>{tx("npmUi.npmManage.nothingInNpmYet")}</Empty>;
   const actions = (r: Row) => <RowActions kind={kind} r={r} write={write} open={open} maintain={maintain} />;
   let head: ReactNode;
   let body: (r: Row) => ReactNode;
   if (kind === "proxy_host") {
-    head = ["Domeinen", "Doel", "TLS", "Toegang", "Opties", ""];
+    head = [tx("npmUi.npmManage.domains"), tx("npmUi.npmManage.target"), "TLS", tx("npmUi.npmManage.access"), tx("npmUi.npmManage.options"), ""];
     body = (r) => (
       <>
         <td>
@@ -474,7 +471,7 @@ function KindTable({
           {r.access_list_id ? (
             (ov.access_list.find((a) => a.id === r.access_list_id)?.label ?? `#${String(r.access_list_id)}`)
           ) : (
-            <span className="muted">openbaar</span>
+            <span className="muted">{tx("npmUi.npmManage.public")}</span>
           )}
         </td>
         <td>
@@ -489,7 +486,7 @@ function KindTable({
       </>
     );
   } else if (kind === "redirection_host") {
-    head = ["Domeinen", "Doel", "TLS", ""];
+    head = [tx("npmUi.npmManage.domains"), tx("npmUi.npmManage.target"), "TLS", ""];
     body = (r) => (
       <>
         <td>
@@ -503,7 +500,7 @@ function KindTable({
             {String(r.forward_http_code)} → {r.forward_scheme === "auto" ? "" : `${String(r.forward_scheme)}://`}
             {String(r.forward_domain_name)}
           </span>
-          {r.preserve_path ? <div className="muted">pad behouden</div> : null}
+          {r.preserve_path ? <div className="muted">{tx("npmUi.npmManage.keepPath2")}</div> : null}
         </td>
         <td>
           <SslCell r={r} ov={ov} />
@@ -512,7 +509,7 @@ function KindTable({
       </>
     );
   } else if (kind === "dead_host") {
-    head = ["Domeinen", "TLS", ""];
+    head = [tx("npmUi.npmManage.domains"), "TLS", ""];
     body = (r) => (
       <>
         <td>
@@ -528,7 +525,7 @@ function KindTable({
       </>
     );
   } else if (kind === "stream") {
-    head = ["Inkomend", "Doel", "Protocol", ""];
+    head = [tx("npmUi.npmManage.incoming"), tx("npmUi.npmManage.target"), "Protocol", ""];
     body = (r) => (
       <>
         <td className="mono">
@@ -548,14 +545,14 @@ function KindTable({
       </>
     );
   } else if (kind === "access_list") {
-    head = ["Naam", "Gebruikers", "Adressen", "In gebruik door", ""];
+    head = [tx("npmUi.npmManage.name"), tx("npmUi.npmManage.users"), tx("npmUi.npmManage.addresses"), tx("npmUi.npmManage.usedBy"), ""];
     body = (r) => (
       <>
         <td>
           <strong>{r.label}</strong>
           <div className="row wrap small">
             {r.satisfy_any ? <Badge tone="warn">Satisfy Any</Badge> : <Badge>Satisfy All</Badge>}
-            {r.pass_auth ? <Badge>auth doorgeven</Badge> : null}
+            {r.pass_auth ? <Badge>{tx("npmUi.npmManage.passAuth2")}</Badge> : null}
           </div>
         </td>
         <td className="small">{((r.items as Data[]) ?? []).map((i) => String(i.username)).join(", ") || "—"}</td>
@@ -563,12 +560,12 @@ function KindTable({
           {((r.clients as Data[]) ?? []).map((cl) => `${String(cl.directive)} ${String(cl.address)}`).join(", ") ||
             "—"}
         </td>
-        <td className="small">{(r.used_by ?? []).join(", ") || <span className="muted">niets</span>}</td>
+        <td className="small">{(r.used_by ?? []).join(", ") || <span className="muted">{tx("npmUi.npmManage.nothing")}</span>}</td>
         <td>{actions(r)}</td>
       </>
     );
   } else {
-    head = ["Naam", "Domeinen", "Soort", "Vervalt", "In gebruik door", ""];
+    head = [tx("npmUi.npmManage.name"), tx("npmUi.npmManage.domains"), tx("npmUi.npmManage.kind"), tx("npmUi.npmManage.expires"), tx("npmUi.npmManage.usedBy"), ""];
     body = (r) => (
       <>
         <td>
@@ -577,11 +574,11 @@ function KindTable({
         <td>
           <Domains r={r} />
         </td>
-        <td>{r.provider === "letsencrypt" ? "Let's Encrypt" : "eigen certificaat"}</td>
+        <td>{r.provider === "letsencrypt" ? "Let's Encrypt" : tx("npmUi.npmManage.ownCertificate")}</td>
         <td className="small">
           <Expiry value={r.expires_on as string | undefined} />
         </td>
-        <td className="small">{(r.used_by ?? []).join(", ") || <span className="muted">niets</span>}</td>
+        <td className="small">{(r.used_by ?? []).join(", ") || <span className="muted">{tx("npmUi.npmManage.nothing")}</span>}</td>
         <td>{actions(r)}</td>
       </>
     );
@@ -615,7 +612,7 @@ function Expiry({ value }: { value?: string }) {
   return (
     <>
       {value.slice(0, 10)}{" "}
-      <Badge tone={tone}>{days < 0 ? "vervallen" : `nog ${days} dagen`}</Badge>
+      <Badge tone={tone}>{days < 0 ? "vervallen" : tx("npmUi.npmManage.daysDaysLeft", { days })}</Badge>
     </>
   );
 }
@@ -677,7 +674,7 @@ function ManageDialog({
         <ManageResult change={apply.data} />
         <div className="form-actions">
           <button className="btn" onClick={onClose}>
-            Sluiten
+            {tx("npmUi.npmManage.close")}
           </button>
         </div>
       </>
@@ -694,10 +691,10 @@ function ManageDialog({
         <KindForm kind={kind} action={action} data={data} set={setData} ov={ov} row={row} mbase={mbase} />
         <div className="form-actions row">
           <button type="button" className="btn" onClick={onClose}>
-            Annuleren
+            {tx("npmUi.npmManage.cancel")}
           </button>
           <button type="submit" className="btn btn-primary">
-            Voorbeeld bekijken
+            {tx("npmUi.npmManage.preview")}
           </button>
         </div>
       </form>
@@ -711,11 +708,11 @@ function ManageDialog({
         <div className="form-actions row">
           {needsForm && (
             <button className="btn" onClick={() => setStep("form")}>
-              Terug naar formulier
+              {tx("npmUi.npmManage.backToTheForm")}
             </button>
           )}
           <button className="btn" onClick={onClose}>
-            Sluiten
+            {tx("npmUi.npmManage.close")}
           </button>
         </div>
       </>
@@ -738,12 +735,12 @@ function ManageDialog({
         {removals && (
           <label className="check warn-box">
             <input type="checkbox" checked={confirmRemovals} onChange={(e) => setConfirmRemovals(e.target.checked)} />
-            <span>Beschermde regels mogen weg: ik haal bewust Authentik, het CSS-thema of headers uit Advanced.</span>
+            <span>{tx("npmUi.npmManage.protectedRulesMayGoI")}</span>
           </label>
         )}
         {p.steps.length > 0 && (
           <div>
-            <strong>Wat VaultX in NPM doet</strong>
+            <strong>{tx("npmUi.npmManage.whatVaultxDoesInNpm")}</strong>
             <ol className="steps">
               {p.steps.map((s) => (
                 <li key={s}>{s}</li>
@@ -753,11 +750,11 @@ function ManageDialog({
         )}
         {p.certificate_check && (
           <dl className="kv">
-            <dt>Certificaat</dt>
+            <dt>{tx("npmUi.npmManage.certificate2")}</dt>
             <dd>{p.certificate_check.cn}</dd>
-            <dt>Uitgever</dt>
+            <dt>{tx("npmUi.npmManage.issuer")}</dt>
             <dd>{p.certificate_check.issuer}</dd>
-            <dt>Geldig tot</dt>
+            <dt>{tx("npmUi.npmManage.validUntil")}</dt>
             <dd>{p.certificate_check.valid_to}</dd>
           </dl>
         )}
@@ -771,11 +768,11 @@ function ManageDialog({
               onChange={(e) => setVerify(e.target.checked)}
             />
             <span>
-              Controleren (verwacht: {p.expect}) en bij een fout terugzetten{" "}
+              {tx("npmUi.npmManage.checkExpected")} {p.expect}{tx("npmUi.npmManage.andRollBackOnAn")}{" "}
               {canVerify ? (
                 <span className="muted small mono">{p.probe_url}</span>
               ) : (
-                <span className="muted small">(niet mogelijk voor deze host)</span>
+                <span className="muted small">{tx("npmUi.npmManage.notPossibleForThisHost")}</span>
               )}
             </span>
           </label>
@@ -784,18 +781,18 @@ function ManageDialog({
         <div className="form-actions row">
           {needsForm && (
             <button className="btn" onClick={() => setStep("form")} disabled={apply.isPending}>
-              Terug naar formulier
+              {tx("npmUi.npmManage.backToTheForm")}
             </button>
           )}
           <button className="btn" onClick={onClose}>
-            Annuleren
+            {tx("npmUi.npmManage.cancel")}
           </button>
           <button
             className={action === "delete" || action === "disable" ? "btn btn-danger" : "btn btn-primary"}
             disabled={!p.can_apply || apply.isPending}
             onClick={() => apply.mutate(p)}
           >
-            {apply.isPending ? "Bezig, even geduld…" : action === "update" ? "Opslaan" : manageActionLabels[action]}
+            {apply.isPending ? tx("npmUi.npmManage.workingPleaseWait") : action === "update" ? tx("npmUi.npmManage.save") : manageActionLabels[action]}
           </button>
         </div>
       </div>
@@ -810,7 +807,7 @@ function ManageDialog({
 
 function show(v: unknown): string {
   if (v === null || v === undefined || v === "") return "—";
-  if (typeof v === "boolean") return v ? "aan" : "uit";
+  if (typeof v === "boolean") return v ? tx("npmUi.npmManage.on") : tx("npmUi.npmManage.off");
   if (typeof v === "string") return v;
   return JSON.stringify(v, null, 2);
 }
@@ -821,9 +818,9 @@ function ChangesTable({ changes }: { changes: Plan["changes"] }) {
       <table className="changes-table">
         <thead>
           <tr>
-            <th>Veld</th>
-            <th>Nu in NPM</th>
-            <th>Na de wijziging</th>
+            <th>{tx("npmUi.npmManage.field")}</th>
+            <th>{tx("npmUi.npmManage.nowInNpm")}</th>
+            <th>{tx("npmUi.npmManage.afterTheChange")}</th>
           </tr>
         </thead>
         <tbody>
@@ -862,11 +859,11 @@ export function ManageResult({ change }: { change: ManageChange }) {
         <ChangeStatusBadge status={change.status} /> {change.message}
       </div>
       <dl className="kv">
-        {probe("Controle vooraf", change.probe_before)}
-        {probe("Controle achteraf", change.probe_after)}
+        {probe(tx("npmUi.npmManage.checkBefore"), change.probe_before)}
+        {probe(tx("npmUi.npmManage.checkAfter"), change.probe_after)}
         {change.nginx_error && (
           <>
-            <dt>nginx-fout</dt>
+            <dt>{tx("npmUi.npmManage.nginxError")}</dt>
             <dd className="mono small">{change.nginx_error}</dd>
           </>
         )}
@@ -1150,20 +1147,20 @@ function Select({
 }
 
 function SslFields({ data, set, ov }: { data: Data; set: Setter; ov: Overview }) {
-  const certs: [number, string][] = [[0, "Geen certificaat (enkel http)"]];
+  const certs: [number, string][] = [[0, tx("npmUi.npmManage.noCertificateHttpOnly")]];
   for (const c of ov.certificate) certs.push([c.id, `${c.label} (${(c.domain_names ?? []).join(", ")})`]);
   return (
     <fieldset className="fieldset">
       <legend>TLS</legend>
-      <Select label="Certificaat" name="certificate_id" data={data} set={set} options={certs} />
+      <Select label={tx("npmUi.npmManage.certificate2")} name="certificate_id" data={data} set={set} options={certs} />
       <small className="muted">
-        Nog geen certificaat? Vraag er een aan bij <em>Certificaten</em> en kies het daarna hier.
+        {tx("npmUi.npmManage.noCertificateYetRequestOne")} <em>{tx("npmUi.npmManage.certificates")}</em> {tx("npmUi.npmManage.andThenChooseItHere")}
       </small>
       <div className="row wrap">
         <Toggle label="Force SSL" name="ssl_forced" data={data} set={set} />
         <Toggle label="HTTP/2" name="http2_support" data={data} set={set} />
         <Toggle label="HSTS" name="hsts_enabled" data={data} set={set} />
-        <Toggle label="HSTS ook voor subdomeinen" name="hsts_subdomains" data={data} set={set} />
+        <Toggle label={tx("npmUi.npmManage.hstsForSubdomainsToo")} name="hsts_subdomains" data={data} set={set} />
       </div>
     </fieldset>
   );
@@ -1173,7 +1170,7 @@ function AdvancedField({ data, set, row }: { data: Data; set: Setter; row?: Row 
   const blocks = row?.managed_blocks ?? [];
   return (
     <Area
-      label="Advanced (eigen nginx-config)"
+      label={tx("npmUi.npmManage.advancedOwnNginxConfig")}
       name="advanced_config"
       data={data}
       set={set}
@@ -1182,12 +1179,11 @@ function AdvancedField({ data, set, row }: { data: Data; set: Setter; row?: Row 
         <>
           {blocks.length > 0 && (
             <>
-              Blokken tussen <code># &gt;&gt;&gt; vaultx:…</code> en <code># &lt;&lt;&lt; vaultx:…</code> (
-              {blocks.join(", ")}) beheert VaultX zelf; laat ze staan.{" "}
+              {tx("npmUi.npmManage.blocksBetween")} <code># &gt;&gt;&gt; vaultx:…</code> {tx("npmUi.npmManage.and")} <code># &lt;&lt;&lt; vaultx:…</code> (
+              {blocks.join(", ")}{tx("npmUi.npmManage.areManagedByVaultxItself")}{" "}
             </>
           )}
-          Regels met Authentik, <code>sub_filter</code> of <code>add_header</code> weghalen kan enkel met een extra
-          bevestiging.
+          {tx("npmUi.npmManage.rulesWithAuthentik")} <code>sub_filter</code> {tx("npmUi.npmManage.or")} <code>add_header</code> {tx("npmUi.npmManage.canOnlyBeRemovedWith")}
         </>
       }
     />
@@ -1228,14 +1224,14 @@ function Locations({ data, set }: { data: Data; set: Setter }) {
               className="btn btn-ghost small btn-danger-text"
               onClick={() => set((d) => ({ ...d, locations: (d.locations as Data[]).filter((_, j) => j !== i) }))}
             >
-              Weg
+              {tx("npmUi.npmManage.remove")}
             </button>
           </div>
           <textarea
             className="mono"
             rows={3}
             spellCheck={false}
-            placeholder="Eigen config voor deze location"
+            placeholder={tx("npmUi.npmManage.ownConfigForThisLocation")}
             value={String(l.advanced_config ?? "")}
             onChange={(e) => update(i, { advanced_config: e.target.value })}
           />
@@ -1254,7 +1250,7 @@ function Locations({ data, set }: { data: Data; set: Setter }) {
           }))
         }
       >
-        + Location toevoegen
+        {tx("npmUi.npmManage.addLocation")}
       </button>
     </fieldset>
   );
@@ -1301,11 +1297,11 @@ function KindForm({
       set={set}
       rows={2}
       placeholder="app.example.com"
-      hint="Eén per regel (of gescheiden door komma's)."
+      hint={tx("npmUi.npmManage.onePerLineOrSeparated")}
     />
   );
   if (kind === "proxy_host") {
-    const lists: [number, string][] = [[0, "Openbaar (geen access list)"]];
+    const lists: [number, string][] = [[0, tx("npmUi.npmManage.publicNoAccessList")]];
     for (const a of ov.access_list) lists.push([a.id, a.label]);
     return (
       <>
@@ -1322,7 +1318,7 @@ function KindForm({
             ]}
           />
           <Text label="Doelhost of IP" name="forward_host" data={data} set={set} placeholder="192.168.1.20" />
-          <Text label="Poort" name="forward_port" data={data} set={set} type="number" placeholder="8080" />
+          <Text label={tx("npmUi.npmManage.port")} name="forward_port" data={data} set={set} type="number" placeholder="8080" />
         </div>
         <div className="row wrap">
           <Toggle label="Websockets" name="allow_websocket_upgrade" data={data} set={set} />
@@ -1333,7 +1329,7 @@ function KindForm({
             name="trust_forwarded_proto"
             data={data}
             set={set}
-            hint="Voor een NPM achter een andere proxy"
+            hint={tx("npmUi.npmManage.forAnNpmBehindAnother")}
           />
         </div>
         <Select label="Access list" name="access_list_id" data={data} set={set} options={lists} />
@@ -1355,9 +1351,9 @@ function KindForm({
             set={set}
             options={[
               [301, "301 Permanent"],
-              [302, "302 Tijdelijk"],
-              [307, "307 Tijdelijk (methode behouden)"],
-              [308, "308 Permanent (methode behouden)"],
+              [302, tx("npmUi.npmManage.k302Temporary")],
+              [307, tx("npmUi.npmManage.k307TemporaryKeepMethod")],
+              [308, tx("npmUi.npmManage.k308PermanentKeepMethod")],
               [300, "300 Multiple choices"],
               [303, "303 See other"],
             ]}
@@ -1368,15 +1364,15 @@ function KindForm({
             data={data}
             set={set}
             options={[
-              ["auto", "zoals de bezoeker"],
+              ["auto", tx("npmUi.npmManage.asTheVisitor")],
               ["https", "https"],
               ["http", "http"],
             ]}
           />
         </div>
-        <Text label="Doeldomein" name="forward_domain_name" data={data} set={set} placeholder="nieuw.example.com" />
+        <Text label="Doeldomein" name="forward_domain_name" data={data} set={set} placeholder={tx("npmUi.npmManage.newExampleCom")} />
         <div className="row wrap">
-          <Toggle label="Pad behouden" name="preserve_path" data={data} set={set} />
+          <Toggle label={tx("npmUi.npmManage.keepPath")} name="preserve_path" data={data} set={set} />
           <Toggle label="Block common exploits" name="block_exploits" data={data} set={set} />
         </div>
         <SslFields data={data} set={set} ov={ov} />
@@ -1395,7 +1391,7 @@ function KindForm({
     return (
       <>
         <div className="grid-form">
-          <Text label="Inkomende poort" name="incoming_port" data={data} set={set} type="number" placeholder="2222" />
+          <Text label={tx("npmUi.npmManage.incomingPort")} name="incoming_port" data={data} set={set} type="number" placeholder="2222" />
           <Text label="Doelpoort" name="forwarding_port" data={data} set={set} type="number" placeholder="22" />
         </div>
         <Text label="Doelhost of IP" name="forwarding_host" data={data} set={set} placeholder="192.168.1.30" />
@@ -1403,7 +1399,7 @@ function KindForm({
           <Toggle label="TCP" name="tcp_forwarding" data={data} set={set} />
           <Toggle label="UDP" name="udp_forwarding" data={data} set={set} />
         </div>
-        <small className="muted">De inkomende poort moet ook open staan op de NPM-container (ports in compose).</small>
+        <small className="muted">{tx("npmUi.npmManage.theIncomingPortMustAlso")}</small>
       </>
     );
   if (kind === "access_list") return <AccessListForm data={data} set={set} editing={action === "update"} />;
@@ -1419,31 +1415,31 @@ function AccessListForm({ data, set, editing }: { data: Data; set: Setter; editi
     set((d) => ({ ...d, clients: (d.clients as Data[]).map((x, j) => (i === j ? { ...x, ...patch } : x)) }));
   return (
     <>
-      <Text label="Naam" name="name" data={data} set={set} placeholder="LAN" />
+      <Text label={tx("npmUi.npmManage.name")} name="name" data={data} set={set} placeholder="LAN" />
       <div className="row wrap">
         <Toggle
           label="Satisfy Any"
           name="satisfy_any"
           data={data}
           set={set}
-          hint="Binnen met een geldig adres óf een geldige login (anders: allebei nodig)"
+          hint={tx("npmUi.npmManage.inWithAValidAddress")}
         />
-        <Toggle label="Auth doorgeven aan de app" name="pass_auth" data={data} set={set} />
+        <Toggle label={tx("npmUi.npmManage.passAuthToTheApp")} name="pass_auth" data={data} set={set} />
       </div>
       <fieldset className="fieldset">
-        <legend>Gebruikers (basic auth)</legend>
+        <legend>{tx("npmUi.npmManage.usersBasicAuth")}</legend>
         {items.map((it, i) => (
           <div key={i} className="row">
             <input
               value={String(it.username ?? "")}
-              placeholder="gebruikersnaam"
+              placeholder={tx("npmUi.npmManage.username")}
               onChange={(e) => setItem(i, { username: e.target.value })}
             />
             <input
               type="password"
               autoComplete="new-password"
               value={String(it.password ?? "")}
-              placeholder={editing ? "leeg = ongewijzigd" : "wachtwoord"}
+              placeholder={editing ? tx("npmUi.npmManage.emptyUnchanged") : tx("npmUi.npmManage.password")}
               onChange={(e) => setItem(i, { password: e.target.value })}
             />
             <button
@@ -1451,7 +1447,7 @@ function AccessListForm({ data, set, editing }: { data: Data; set: Setter; editi
               className="btn btn-ghost small btn-danger-text"
               onClick={() => set((d) => ({ ...d, items: (d.items as Data[]).filter((_, j) => j !== i) }))}
             >
-              Weg
+              {tx("npmUi.npmManage.remove")}
             </button>
           </div>
         ))}
@@ -1460,20 +1456,20 @@ function AccessListForm({ data, set, editing }: { data: Data; set: Setter; editi
           className="btn btn-ghost small"
           onClick={() => set((d) => ({ ...d, items: [...((d.items as Data[]) ?? []), { username: "", password: "" }] }))}
         >
-          + Gebruiker
+          {tx("npmUi.npmManage.user")}
         </button>
       </fieldset>
       <fieldset className="fieldset">
-        <legend>Adressen</legend>
+        <legend>{tx("npmUi.npmManage.addresses")}</legend>
         {clients.map((cl, i) => (
           <div key={i} className="row">
             <select value={String(cl.directive ?? "allow")} onChange={(e) => setClient(i, { directive: e.target.value })}>
-              <option value="allow">toestaan</option>
-              <option value="deny">weigeren</option>
+              <option value="allow">{tx("npmUi.npmManage.allow")}</option>
+              <option value="deny">{tx("npmUi.npmManage.deny")}</option>
             </select>
             <input
               value={String(cl.address ?? "")}
-              placeholder="192.168.1.0/24 of all"
+              placeholder={tx("npmUi.npmManage.addressPlaceholder")}
               onChange={(e) => setClient(i, { address: e.target.value })}
             />
             <button
@@ -1481,7 +1477,7 @@ function AccessListForm({ data, set, editing }: { data: Data; set: Setter; editi
               className="btn btn-ghost small btn-danger-text"
               onClick={() => set((d) => ({ ...d, clients: (d.clients as Data[]).filter((_, j) => j !== i) }))}
             >
-              Weg
+              {tx("npmUi.npmManage.remove")}
             </button>
           </div>
         ))}
@@ -1492,7 +1488,7 @@ function AccessListForm({ data, set, editing }: { data: Data; set: Setter; editi
             set((d) => ({ ...d, clients: [...((d.clients as Data[]) ?? []), { address: "", directive: "allow" }] }))
           }
         >
-          + Adres
+          {tx("npmUi.npmManage.address")}
         </button>
       </fieldset>
     </>
@@ -1508,12 +1504,12 @@ function CertificateForm({ action, data, set, mbase }: { action: Action; data: D
   });
   const pem = (
     <>
-      <Area label="Certificaat (PEM)" name="certificate" data={data} set={set} rows={4} placeholder="-----BEGIN CERTIFICATE-----" />
-      <PemFile label="of kies een bestand" name="certificate" set={set} />
+      <Area label={tx("npmUi.npmManage.certificatePem")} name="certificate" data={data} set={set} rows={4} placeholder="-----BEGIN CERTIFICATE-----" />
+      <PemFile label={tx("npmUi.npmManage.orChooseAFile")} name="certificate" set={set} />
       <Area label="Private key (PEM)" name="certificate_key" data={data} set={set} rows={4} placeholder="-----BEGIN PRIVATE KEY-----" />
-      <PemFile label="of kies een bestand" name="certificate_key" set={set} />
-      <Area label="Tussencertificaten (optioneel)" name="intermediate_certificate" data={data} set={set} rows={3} />
-      <small className="muted">De private key gaat rechtstreeks naar NPM; VaultX bewaart hem niet en zet hem niet in het journaal.</small>
+      <PemFile label={tx("npmUi.npmManage.orChooseAFile")} name="certificate_key" set={set} />
+      <Area label={tx("npmUi.npmManage.intermediateCertificatesOptional")} name="intermediate_certificate" data={data} set={set} rows={3} />
+      <small className="muted">{tx("npmUi.npmManage.thePrivateKeyGoesStraight")}</small>
     </>
   );
   if (action === "upload") return pem;
@@ -1521,13 +1517,13 @@ function CertificateForm({ action, data, set, mbase }: { action: Action; data: D
   return (
     <>
       <Select
-        label="Soort"
+        label={tx("npmUi.npmManage.kind")}
         name="provider"
         data={data}
         set={set}
         options={[
-          ["letsencrypt", "Let's Encrypt aanvragen"],
-          ["other", "Eigen certificaat opladen"],
+          ["letsencrypt", tx("npmUi.npmManage.requestLetSEncrypt")],
+          ["other", tx("npmUi.npmManage.uploadOwnCertificate")],
         ]}
       />
       {data.provider === "letsencrypt" ? (
@@ -1539,11 +1535,11 @@ function CertificateForm({ action, data, set, mbase }: { action: Action; data: D
             set={set}
             rows={2}
             placeholder="app.example.com"
-            hint="Eén per regel. Een wildcard (*.example.com) kan enkel met een DNS-challenge."
+            hint={tx("npmUi.npmManage.onePerLineAWildcard")}
           />
-          <Text label="Naam (optioneel)" name="nice_name" data={data} set={set} />
+          <Text label={tx("npmUi.npmManage.nameOptional")} name="nice_name" data={data} set={set} />
           <Select
-            label="Sleuteltype"
+            label={tx("npmUi.npmManage.keyType")}
             name="key_type"
             data={data}
             set={set}
@@ -1552,7 +1548,7 @@ function CertificateForm({ action, data, set, mbase }: { action: Action; data: D
               ["ecdsa", "ECDSA"],
             ]}
           />
-          <Toggle label="DNS-challenge gebruiken" name="dns_challenge" data={data} set={set} />
+          <Toggle label={tx("npmUi.npmManage.useDnsChallenge")} name="dns_challenge" data={data} set={set} />
           {!!data.dns_challenge && (
             <>
               {dns.isLoading ? (
@@ -1568,7 +1564,7 @@ function CertificateForm({ action, data, set, mbase }: { action: Action; data: D
                       set((d) => ({ ...d, dns_provider: id, dns_provider_credentials: d.dns_provider_credentials || tpl }));
                     }}
                   >
-                    <option value="">Kies…</option>
+                    <option value="">{tx("npmUi.npmManage.choose")}</option>
                     {providers.map(([id, name]) => (
                       <option key={id} value={id}>
                         {name}
@@ -1578,20 +1574,20 @@ function CertificateForm({ action, data, set, mbase }: { action: Action; data: D
                 </label>
               )}
               <Area
-                label="Gegevens voor de DNS-provider"
+                label={tx("npmUi.npmManage.detailsForTheDnsProvider")}
                 name="dns_provider_credentials"
                 data={data}
                 set={set}
                 rows={4}
-                hint="Gaat rechtstreeks naar NPM; VaultX zet ze niet in het journaal."
+                hint={tx("npmUi.npmManage.goesStraightToNpmVaultx")}
               />
-              <Text label="Propagatietijd (seconden, optioneel)" name="propagation_seconds" data={data} set={set} type="number" />
+              <Text label={tx("npmUi.npmManage.propagationTimeSecondsOptional")} name="propagation_seconds" data={data} set={set} type="number" />
             </>
           )}
         </>
       ) : (
         <>
-          <Text label="Naam" name="nice_name" data={data} set={set} placeholder="example.com wildcard" />
+          <Text label={tx("npmUi.npmManage.name")} name="nice_name" data={data} set={set} placeholder="example.com wildcard" />
           {pem}
         </>
       )}
@@ -1617,17 +1613,17 @@ function ManageJournal({
   const [open, setOpen] = useState<ManageChange | null>(null);
   if (changes.isLoading) return <Loading />;
   if (changes.error) return <ErrorBox error={changes.error} />;
-  if (!changes.data?.length) return <Empty>VaultX heeft nog niets gewijzigd in deze NPM.</Empty>;
+  if (!changes.data?.length) return <Empty>{tx("npmUi.npmManage.vaultxHasnTChangedAnything")}</Empty>;
   return (
     <div className="table-wrap">
       <table>
         <thead>
           <tr>
-            <th>Wanneer</th>
+            <th>{tx("npmUi.npmManage.when")}</th>
             <th>Object</th>
-            <th>Wijziging</th>
-            <th>Resultaat</th>
-            <th>Door</th>
+            <th>{tx("npmUi.npmManage.change")}</th>
+            <th>{tx("npmUi.npmManage.result")}</th>
+            <th>{tx("npmUi.npmManage.by")}</th>
           </tr>
         </thead>
         <tbody>
@@ -1644,7 +1640,7 @@ function ManageJournal({
                 {manageActionLabels[c.action] ?? c.action}
                 {!c.verified && (
                   <div>
-                    <Badge tone="warn">zonder controle</Badge>
+                    <Badge tone="warn">{tx("npmUi.npmManage.withoutCheck")}</Badge>
                   </div>
                 )}
               </td>
@@ -1660,7 +1656,7 @@ function ManageJournal({
                     c.status === "applied" &&
                     c.object_type !== "certificate" && (
                       <button className="btn btn-ghost small" onClick={() => onRestore(c)}>
-                        Opnieuw aanmaken
+                        {tx("npmUi.npmManage.createAgain")}
                       </button>
                     )}
                 </div>
@@ -1682,13 +1678,13 @@ function ManageJournal({
             {open.after?.changes && open.after.changes.length > 0 && <ChangesTable changes={open.after.changes} />}
             {Object.keys(open.before).length > 0 && (
               <details open={open.status === "rollback_failed"}>
-                <summary>Volledige config ervoor</summary>
+                <summary>{tx("npmUi.npmManage.fullConfigBefore")}</summary>
                 <pre className="cell-pre">{JSON.stringify(open.before, null, 2)}</pre>
               </details>
             )}
             <div className="muted small">
-              {formatDate(open.created_at)} door {open.actor_label ?? "?"}
-              {open.finished_at && `, klaar ${formatDate(open.finished_at)}`}
+              {formatDate(open.created_at)} {tx("npmUi.npmManage.by2")} {open.actor_label ?? "?"}
+              {open.finished_at && tx("npmUi.npmManage.doneDate", { date: formatDate(open.finished_at) })}
             </div>
           </div>
         )}

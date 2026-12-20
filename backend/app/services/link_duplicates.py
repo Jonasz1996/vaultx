@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import plugins
 from app.core.errors import InvalidOperationError, NotFoundError
+from app.core.i18n import _
 from app.models import Link, LinkArchive, LinkHighlight, link_tag_map
 from app.repositories import LinkRepository
 from app.schemas.links import MAX_TAGS
@@ -175,7 +176,7 @@ async def find(db: AsyncSession, user_id: UUID, limit: int = MAX_GROUPS) -> Foun
         by_key.setdefault(duplicate_key(row.url), []).append(row)
     dupes = sorted(((k, v) for k, v in by_key.items() if len(v) > 1), key=lambda kv: (-len(kv[1]), kv[0]))
     shown = dupes[:limit]
-    ids = [row.id for _, group in shown for row in group]
+    ids = [row.id for _unused, group in shown for row in group]
     links = {link.id: link for link in await LinkRepository(db).owned_many(user_id, ids)}
     groups = []
     for key, group in shown:
@@ -183,7 +184,7 @@ async def find(db: AsyncSession, user_id: UUID, limit: int = MAX_GROUPS) -> Foun
         members = [links[row.id] for row in ordered if row.id in links]
         if len(members) > 1:
             groups.append(Group(key=key, links=members, keep=members[0].id))
-    return Found(groups=groups, total_groups=len(dupes), total_links=sum(len(v) for _, v in dupes))
+    return Found(groups=groups, total_groups=len(dupes), total_links=sum(len(v) for _unused, v in dupes))
 
 
 async def _merge(db: AsyncSession, user_id: UUID, pairs: list[tuple[Link, list[Link]]]) -> Merged:
@@ -228,8 +229,11 @@ async def _merge(db: AsyncSession, user_id: UUID, pairs: list[tuple[Link, list[L
                     new_tags.append(tag)
         if len(keep.tags) + len(new_tags) > MAX_TAGS:
             raise InvalidOperationError(
-                f"Samen hebben deze links meer dan {MAX_TAGS} tags ({keep.name or keep.url}); er is niets "
-                "veranderd"
+                _(
+                    "Together these links have more than {MAX_TAGS} tags ({value}); nothing was changed",
+                    MAX_TAGS=MAX_TAGS,
+                    value=keep.name or keep.url,
+                )
             )
         tag_rows += [{"link_id": keep.id, "tag_id": tag.id} for tag in new_tags]
 
@@ -324,17 +328,17 @@ async def merge(db: AsyncSession, p: Principal, keep_id: UUID, remove: list[UUID
     """Eén groep: ``remove`` gaat op in ``keep_id``. Enkel links die op hetzelfde adres uitkomen."""
     remove = [i for i in dict.fromkeys(remove) if i != keep_id]
     if not remove:
-        raise InvalidOperationError("Kies minstens één andere link om samen te voegen")
+        raise InvalidOperationError(_("Choose at least one other link to merge"))
     if len(remove) > MAX_MERGE:
-        raise InvalidOperationError(f"Hoogstens {MAX_MERGE} links tegelijk samenvoegen")
+        raise InvalidOperationError(_("Merge at most {MAX_MERGE} links at once", MAX_MERGE=MAX_MERGE))
     found = {link.id: link for link in await LinkRepository(db).owned_many(p.user.id, [keep_id, *remove])}
     if len(found) != len(remove) + 1:
-        raise NotFoundError("Niet alle links gevonden; er is niets veranderd")
+        raise NotFoundError(_("Not all links found; nothing was changed"))
     keep = found[keep_id]
     key = duplicate_key(keep.url)
     # Een bewaard bestand (geen adres, backlog 253) is nooit een dubbel van iets.
     if not key or any(duplicate_key(found[i].url) != key for i in remove):
-        raise InvalidOperationError("Deze links komen niet op hetzelfde adres uit; er is niets veranderd")
+        raise InvalidOperationError(_("These links don't end up at the same address; nothing was changed"))
     merged = await _merge(db, p.user.id, [(keep, [found[i] for i in remove])])
     await _audit(db, p, keep.id, merged, [_host(keep.url)])
     await db.commit()
@@ -349,7 +353,7 @@ async def merge_all(db: AsyncSession, p: Principal) -> tuple[Merged, int]:
         (next(link for link in g.links if link.id == g.keep), [link for link in g.links if link.id != g.keep])
         for g in found.groups
     ]
-    hosts = list(dict.fromkeys(_host(keep.url) for keep, _ in pairs))
+    hosts = list(dict.fromkeys(_host(keep.url) for keep, _unused in pairs))
     total = await _merge(db, p.user.id, pairs) if pairs else Merged()
     if total.groups:
         await _audit(db, p, None, total, hosts)

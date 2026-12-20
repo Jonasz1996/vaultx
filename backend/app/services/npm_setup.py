@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.errors import ConflictError, InvalidOperationError
+from app.core.i18n import _
 from app.models import Application, NpmConnection, Organization
 from app.schemas.catalog import NpmConnectionCreate
 from app.schemas.organizations import OrganizationCreate
@@ -26,7 +27,8 @@ from app.services.npm_client import NPMError, normalize_base_url
 from app.services.principal import Principal
 from app.services.tenancy import TenancyService
 
-# De eerste organisatie heet zoals in de taal van wie NPM koppelt (anders de standaardtaal van de installatie).
+# De eerste organisatie heet zoals in de taal van wie NPM koppelt (anders de standaardtaal van de
+# installatie).
 DEFAULT_ORGS = {"nl": OrganizationCreate(slug="thuis", name="Thuis")}
 DEFAULT_ORG = OrganizationCreate(slug="home", name="Home")
 
@@ -34,6 +36,8 @@ DEFAULT_ORG = OrganizationCreate(slug="home", name="Home")
 def default_org(settings: Settings, p: Principal) -> OrganizationCreate:
     language = ((p.user.locale if p.user else None) or settings.default_locale or "en").split("-")[0]
     return DEFAULT_ORGS.get(language, DEFAULT_ORG)
+
+
 DEFAULT_NAME = "NPM"
 
 
@@ -84,7 +88,9 @@ async def connect_npm(
             await client.login(identity, secret)
             await client.version()
     except NPMError as exc:
-        raise InvalidOperationError(f"NPM op {url} aanvaardt dit niet: {exc.message}") from exc
+        raise InvalidOperationError(
+            _("NPM on {url} doesn't accept this: {message}", url=url, message=exc.message)
+        ) from exc
 
     created = False
     org_name = ""
@@ -100,7 +106,10 @@ async def connect_npm(
     existing = await svc.connections.by_name(organization_id, DEFAULT_NAME)
     if existing is not None:
         raise ConflictError(
-            f"Er is al een koppeling '{DEFAULT_NAME}'. Pas die aan op de pagina Nginx Proxy Manager."
+            _(
+                "There is already a connection '{DEFAULT_NAME}'. Change it on the Nginx Proxy Manager page.",
+                DEFAULT_NAME=DEFAULT_NAME,
+            )
         )
     conn = await svc.create_connection(
         p,

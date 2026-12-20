@@ -6,6 +6,7 @@ import type { Member } from "../api/types";
 import { roleLabels, userLabel } from "../format";
 import { UserPicker } from "./UserPicker";
 import { Card, Empty, ErrorBox, Loading, Modal, SourceBadge } from "./ui";
+import { t } from "../i18n";
 
 /** Ledenbeheer voor een organisatie (teamId undefined) of een team. */
 export function Members({
@@ -13,7 +14,7 @@ export function Members({
   roles,
   canManage,
   canGrantOwner = false,
-  title = "Leden",
+  title = t("ui.members.members"),
 }: {
   basePath: string;
   roles: string[];
@@ -54,7 +55,7 @@ export function Members({
       actions={
         canManage && (
           <button className="btn btn-primary" onClick={() => setAdding(true)}>
-            Lid toevoegen
+            {t("ui.members.addMember")}
           </button>
         )
       }
@@ -63,16 +64,16 @@ export function Members({
       {isLoading ? (
         <Loading />
       ) : !data?.length ? (
-        <Empty>Nog geen leden.</Empty>
+        <Empty>{t("ui.members.noMembersYet")}</Empty>
       ) : (
         <div className="table-wrap">
           <table>
             <thead>
               <tr>
-                <th>Gebruiker</th>
-                <th>Rol</th>
-                <th>Bron</th>
-                {canManage && <th><span className="sr-only">Acties</span></th>}
+                <th>{t("ui.members.user")}</th>
+                <th>{t("ui.members.role")}</th>
+                <th>{t("ui.members.source")}</th>
+                {canManage && <th><span className="sr-only">{t("ui.members.actions")}</span></th>}
               </tr>
             </thead>
             <tbody>
@@ -89,7 +90,7 @@ export function Members({
                         <select
                           value={m.role}
                           onChange={(e) => update.mutate({ id: m.id, role: e.target.value })}
-                          aria-label="Rol"
+                          aria-label={t("ui.members.role")}
                         >
                           {grantable.map((r) => (
                             <option key={r} value={r}>
@@ -110,10 +111,10 @@ export function Members({
                           <button
                             className="btn btn-ghost btn-danger-text"
                             onClick={() => {
-                              if (confirm(`${userLabel(m.user)} verwijderen?`)) remove.mutate(m.id);
+                              if (confirm(t("ui.members.removeV", { v: userLabel(m.user) }))) remove.mutate(m.id);
                             }}
                           >
-                            Verwijderen
+                            {t("ui.members.remove")}
                           </button>
                         )}
                       </td>
@@ -125,9 +126,9 @@ export function Members({
           </table>
         </div>
       )}
-      <Modal title="Lid toevoegen" open={adding} onClose={() => setAdding(false)}>
+      <Modal title={t("ui.members.addMember")} open={adding} onClose={() => setAdding(false)}>
         <label className="field">
-          <span>Rol</span>
+          <span>{t("ui.members.role")}</span>
           <select value={role} onChange={(e) => setRole(e.target.value)}>
             {grantable.map((r) => (
               <option key={r} value={r}>

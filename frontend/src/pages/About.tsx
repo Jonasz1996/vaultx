@@ -5,12 +5,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import DOMPurify from "dompurify";
 import { marked } from "marked";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "../api/client";
 import { Badge, Card, ErrorBox, Loading, Modal, PageHeader } from "../components/ui";
 import { formatDate, relative } from "../format";
 import { useT } from "../i18n";
 import { useCopy } from "../vault/clipboard";
+import { CrashReportsCard } from "./CrashReports";
 import {
   type AboutOverview,
   type ReleasesOverview,
@@ -36,6 +37,8 @@ export function AboutPage() {
         <>
           <VersionCard o={o} />
           <ReleasesCard o={o} />
+          <SupportCard o={o} />
+          <CrashReportsCard repo={o.links.repo} version={o.version} commit={o.commit} />
           <HelpCard o={o} />
         </>
       )}
@@ -102,6 +105,9 @@ function ReleasesCard({ o }: { o: AboutOverview }) {
       }
     >
       <ErrorBox error={q.error ?? check.error} />
+      {r && "latest" in r && r.latest && (
+        <p className="release-summary">{t("about.releases.summary", { version: o.version, tag: r.latest.tag })}</p>
+      )}
       {r?.status === "niet-gecontroleerd" && <p className="muted">{t("about.releases.notChecked")}</p>}
       {r?.status === "onbekend" && (
         <p className="muted">{t("about.releases.unknown", { message: r.message ?? "" })}</p>
@@ -173,16 +179,31 @@ function UpdatePanel({
   const t = useT();
   const m = o.management;
   if (m.mode === "clusterforge") return <ClusterForgeSteps target={target} url={m.url} />;
+  const hint = (
+    <details className="cf-hint">
+      <summary>{t("about.cfHint.summary")}</summary>
+      <p className="small">{t("about.cfHint.text")}</p>
+      <ClusterForgeSteps target={target} url={m.url} />
+    </details>
+  );
   if (!m.selfupdate) {
     return (
-      <div className="notice">
-        <p>
-          <strong>{t(`about.mode.${m.mode}`)}</strong>: {t(`about.how.${m.mode}`)}
-        </p>
-      </div>
+      <>
+        <div className="notice">
+          <p>
+            <strong>{t(`about.mode.${m.mode}`)}</strong>: {t(`about.how.${m.mode}`)}
+          </p>
+        </div>
+        {hint}
+      </>
     );
   }
-  return <SelfUpdate o={o} tag={newer ? target?.tag ?? null : null} />;
+  return (
+    <>
+      <SelfUpdate o={o} tag={newer ? target?.tag ?? null : null} />
+      {hint}
+    </>
+  );
 }
 
 function ClusterForgeSteps({ target, url }: { target: ReturnType<typeof targetOf>; url: string | null }) {
@@ -252,7 +273,7 @@ function SelfUpdate({ o, tag }: { o: AboutOverview; tag: string | null }) {
     ),
     initialData: { selfupdate: o.selfupdate, pending: o.pending, version: o.version },
     // Tijdens een update herstart VaultX: blijf rustig vragen, ook als een vraag mislukt.
-    refetchInterval: (q) => (isBusy(q.state.data?.selfupdate, q.state.data?.pending) ? 3000 : false),
+    refetchInterval: (q) => (isBusy(q.state.data?.selfupdate, q.state.data?.pending) ? 2000 : false),
     retry: true,
   });
   const start = useMutation({
@@ -282,12 +303,15 @@ function SelfUpdate({ o, tag }: { o: AboutOverview; tag: string | null }) {
             {st.to && <code>{st.to}</code>} {st.step && <span className="muted">({st.step})</span>}
           </p>
           {st.message && <p className="small">{st.message}</p>}
-          {st.log && (
-            <details>
-              <summary>{t("about.self.log")}</summary>
-              <pre className="log">{st.log}</pre>
-            </details>
-          )}
+          {st.log &&
+            (busy ? (
+              <LiveLog log={st.log} />
+            ) : (
+              <details open={st.state === "mislukt" || st.state === "teruggezet"}>
+                <summary>{t("about.self.log")}</summary>
+                <pre className="log">{st.log}</pre>
+              </details>
+            ))}
         </div>
       )}
       <Modal title={t("about.self.confirmTitle", { tag: tag ?? "" })} open={confirm} onClose={() => setConfirm(false)}>
@@ -338,23 +362,55 @@ function HelpCard({ o }: { o: AboutOverview }) {
           </li>
         )}
       </ul>
-      {(o.links.sponsor || o.links.coffee) && (
-        <div className="coffee">
-          <p className="small muted">{t("about.coffee.text")}</p>
-          <div className="row wrap">
-            {o.links.sponsor && (
-              <a className="btn" href={o.links.sponsor} target="_blank" rel="noopener noreferrer">
-                {t("about.coffee.sponsor")}
-              </a>
-            )}
-            {o.links.coffee && (
-              <a className="btn" href={o.links.coffee} target="_blank" rel="noopener noreferrer">
-                {t("about.coffee.link")}
-              </a>
-            )}
-          </div>
+    </Card>
+  );
+}
+
+/** Tijdens een update: het logboek zoals selfupdate.sh het schrijft, met het einde in beeld. */
+function LiveLog({ log }: { log: string }) {
+  const t = useT();
+  const pre = useRef<HTMLPreElement>(null);
+  const [follow, setFollow] = useState(true);
+  useEffect(() => {
+    if (follow && pre.current) pre.current.scrollTop = pre.current.scrollHeight;
+  }, [log, follow]);
+  return (
+    <div className="live-log">
+      <div className="row wrap">
+        <strong className="small">{t("about.self.liveLog")}</strong>
+        <label className="small">
+          <input type="checkbox" checked={follow} onChange={(e) => setFollow(e.target.checked)} /> {t("about.self.follow")}
+        </label>
+      </div>
+      {/* Kan scrollen: met tabIndex ook met het toetsenbord. Geen aria-live: dat zou elke regel voorlezen. */}
+      <pre className="log" ref={pre} tabIndex={0} aria-label={t("about.self.liveLog")}>
+        {log}
+      </pre>
+    </div>
+  );
+}
+
+/** De knoppen Sponsor on GitHub en Buy me a coffee (instelbaar; leeg = geen knop). */
+function SupportCard({ o }: { o: AboutOverview }) {
+  const t = useT();
+  if (!o.links.sponsor && !o.links.coffee) return null;
+  return (
+    <Card title={t("about.support.title")}>
+      <div className="coffee">
+        <p className="small muted">{t("about.coffee.text")}</p>
+        <div className="row wrap">
+          {o.links.sponsor && (
+            <a className="btn" href={o.links.sponsor} target="_blank" rel="noopener noreferrer">
+              {t("about.coffee.sponsor")}
+            </a>
+          )}
+          {o.links.coffee && (
+            <a className="btn" href={o.links.coffee} target="_blank" rel="noopener noreferrer">
+              {t("about.coffee.link")}
+            </a>
+          )}
         </div>
-      )}
+      </div>
     </Card>
   );
 }

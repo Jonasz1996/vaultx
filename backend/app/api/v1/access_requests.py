@@ -42,7 +42,7 @@ def _out(r: AccessRequest) -> AccessRequestOut:
     )
 
 
-@router.get("/me/access-requests", response_model=list[AccessRequestOut], summary="Mijn toegangsaanvragen")
+@router.get("/me/access-requests", response_model=list[AccessRequestOut], summary="My access requests")
 async def mine(request: Request, p: CurrentPrincipal, db: DbSession, settings: SettingsDep):
     return [_out(r) for r in await _svc(request, db, settings).mine(p)]
 
@@ -51,7 +51,7 @@ async def mine(request: Request, p: CurrentPrincipal, db: DbSession, settings: S
     "/me/access-requests",
     response_model=AccessRequestOut,
     status_code=status.HTTP_201_CREATED,
-    summary="Toegang tot een app aanvragen",
+    summary="Request access to an app",
 )
 async def create(
     data: AccessRequestCreate, request: Request, p: CurrentPrincipal, db: DbSession, settings: SettingsDep
@@ -62,7 +62,7 @@ async def create(
 @router.get(
     "/organizations/{org_id}/access-requests",
     response_model=OrgAccessRequestsOut,
-    summary="Openstaande aanvragen en lopende toegang (beheerders)",
+    summary="Open requests and running access (administrators)",
 )
 async def for_org(org_id: UUID, request: Request, p: CurrentPrincipal, db: DbSession, settings: SettingsDep):
     out = await _svc(request, db, settings).for_org(p, org_id)
@@ -76,7 +76,7 @@ async def for_org(org_id: UUID, request: Request, p: CurrentPrincipal, db: DbSes
 @router.post(
     "/organizations/{org_id}/access-requests/{req_id}/decide",
     response_model=AccessRequestOut,
-    summary="Goedkeuren (in een Authentik-groep zetten) of weigeren",
+    summary="Approve (put in an Authentik group) or deny",
 )
 async def decide(
     org_id: UUID,
@@ -96,7 +96,7 @@ async def decide(
 @router.post(
     "/organizations/{org_id}/access-requests/{req_id}/revoke",
     response_model=AccessRequestOut,
-    summary="Toegang nu intrekken (uit de groep halen)",
+    summary="Revoke access now (remove from the group)",
 )
 async def revoke(
     org_id: UUID, req_id: UUID, request: Request, p: CurrentPrincipal, db: DbSession, settings: SettingsDep

@@ -8,6 +8,8 @@ from urllib.parse import urlsplit
 from pydantic import AliasChoices, Field, SecretStr, ValidationInfo, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
+from app.core.i18n import _
+
 
 def _origin(url: str) -> str | None:
     """scheme://host[:poort] in kleine letters, of None als het geen http(s)-adres is."""
@@ -329,7 +331,12 @@ class Settings(BaseSettings):
     @classmethod
     def _retention_floor(cls, v: int) -> int:
         if 0 < v < AUDIT_MIN_RETENTION_DAYS:
-            raise ValueError(f"0 (alles bewaren) of minstens {AUDIT_MIN_RETENTION_DAYS} dagen")
+            raise ValueError(
+                _(
+                    "0 (keep everything) or at least {AUDIT_MIN_RETENTION_DAYS} days",
+                    AUDIT_MIN_RETENTION_DAYS=AUDIT_MIN_RETENTION_DAYS,
+                )
+            )
         return v
 
     @field_validator("public_url")
@@ -358,7 +365,13 @@ class Settings(BaseSettings):
                 try:
                     ipaddress.ip_network(raw, strict=False)
                 except ValueError as exc:
-                    raise ValueError(f"VAULTX_{info.field_name.upper()}: geen netwerk: {raw!r}") from exc
+                    raise ValueError(
+                        _(
+                            "VAULTX_{value}: not a network: {raw}",
+                            value=info.field_name.upper(),
+                            raw=f"{raw!r}",
+                        )
+                    ) from exc
                 nets.append(raw)
             return nets
         return value
@@ -376,7 +389,13 @@ class Settings(BaseSettings):
                     continue
                 origin = _origin(raw)
                 if not origin:
-                    raise ValueError(f"VAULTX_{info.field_name.upper()}: geen geldig adres: {raw!r}")
+                    raise ValueError(
+                        _(
+                            "VAULTX_{value}: not a valid address: {raw}",
+                            value=info.field_name.upper(),
+                            raw=f"{raw!r}",
+                        )
+                    )
                 origins.append(origin)
             return origins
         return value
@@ -413,19 +432,15 @@ class Settings(BaseSettings):
         """Instellingen die enkel bij testen horen; bij het starten wordt hiervoor gewaarschuwd."""
         found = []
         if not self.cookie_secure:
-            found.append("VAULTX_COOKIE_SECURE=false: de sessiecookie gaat ook over http")
+            found.append(_("VAULTX_COOKIE_SECURE=false: the session cookie also goes over http"))
         if self.public_url.startswith("http://"):
             found.append(
-                "VAULTX_PUBLIC_URL begint met http://: VaultX hoort enkel via HTTPS bereikbaar te zijn"
+                _("VAULTX_PUBLIC_URL starts with http://: VaultX should only be reachable over HTTPS")
             )
         if not self.oidc_verify_tls:
-            found.append(
-                "VAULTX_OIDC_VERIFY_TLS=false: het TLS-certificaat van Authentik wordt niet gecontroleerd"
-            )
+            found.append(_("VAULTX_OIDC_VERIFY_TLS=false: the TLS certificate of Authentik is not verified"))
         if not self.authentik_verify_tls:
-            found.append(
-                "VAULTX_AUTHENTIK_VERIFY_TLS=false: TLS van de Authentik-API wordt niet gecontroleerd"
-            )
+            found.append(_("VAULTX_AUTHENTIK_VERIFY_TLS=false: TLS of the Authentik API is not verified"))
         return found
 
     @property

@@ -18,11 +18,11 @@ from app.services.link_highlights import LinkHighlights
 router = APIRouter(prefix="/links/markeringen", tags=["links"])
 
 
-@router.get("", response_model=HighlightPage, summary="Alle markeringen, de nieuwste eerst (zoeken)")
+@router.get("", response_model=HighlightPage, summary="All highlights, newest first (search)")
 async def search_highlights(
     p: CurrentPrincipal,
     db: DbSession,
-    q: str | None = Query(None, max_length=500, description="Elk woord: in de tekst, de notitie of de link"),
+    q: str | None = Query(None, max_length=500, description="Every word: in the text, the note or the link"),
     color: HighlightColor | None = None,
     limit: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0),
@@ -31,7 +31,7 @@ async def search_highlights(
     return HighlightPage(items=items, total=total, limit=limit, offset=offset)
 
 
-@router.get("/link/{link_id}", response_model=list[HighlightOut], summary="De markeringen van één link")
+@router.get("/link/{link_id}", response_model=list[HighlightOut], summary="The highlights of one link")
 async def link_highlights(link_id: UUID, p: CurrentPrincipal, db: DbSession) -> list[HighlightOut]:
     return await LinkHighlights(db).for_link(p, link_id)
 
@@ -40,7 +40,7 @@ async def link_highlights(link_id: UUID, p: CurrentPrincipal, db: DbSession) -> 
     "/link/{link_id}",
     response_model=HighlightOut,
     status_code=status.HTTP_201_CREATED,
-    summary="Een stuk tekst in de leesbare kopie markeren",
+    summary="Highlight a piece of text in the readable copy",
 )
 async def create_highlight(
     link_id: UUID, body: HighlightIn, p: CurrentPrincipal, db: DbSession
@@ -48,14 +48,14 @@ async def create_highlight(
     return await LinkHighlights(db).create(p, link_id, body)
 
 
-@router.patch("/{highlight_id}", response_model=HighlightOut, summary="Kleur of notitie van een markering")
+@router.patch("/{highlight_id}", response_model=HighlightOut, summary="Color or note of a highlight")
 async def update_highlight(
     highlight_id: UUID, body: HighlightPatch, p: CurrentPrincipal, db: DbSession
 ) -> HighlightOut:
     return await LinkHighlights(db).update(p, highlight_id, body)
 
 
-@router.delete("/{highlight_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Markering weghalen")
+@router.delete("/{highlight_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Remove a highlight")
 async def delete_highlight(highlight_id: UUID, p: CurrentPrincipal, db: DbSession) -> Response:
     await LinkHighlights(db).delete(p, highlight_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

@@ -50,6 +50,11 @@ login, it asks for the code from your authenticator app.
 - **Locks** after 1 hour without activity, and clears a copied password from the clipboard after
   30 seconds (both adjustable).
 - Your vault stays encrypted in the extension, so it also unlocks when VaultX is unreachable.
+- **Passkeys**: signs in with passkeys from your vault, and saves new ones when a site creates one.
+- **Fingerprint, Windows Hello or Touch ID** can unlock the extension (*Settings > Security*).
+- **Warns**: after filling in a weak, reused or leaked password (with a *Change password* button),
+  and when you type a vault password on a different site (phishing).
+- **Generates** passwords that follow the site's rules (`maxlength`, `pattern`, `passwordrules`).
 
 An administrator can switch the extension off with the plugin *VaultX Invuller* (*Settings >
 Plugins*). The in-depth guide (in Dutch) is `docs/invuller.md` in the repository.

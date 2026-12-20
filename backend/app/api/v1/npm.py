@@ -98,7 +98,7 @@ async def _out(svc: NpmService, conn) -> NpmConnectionOut:
     )
 
 
-@router.get("", response_model=list[NpmConnectionOut], summary="NPM-koppelingen van een organisatie")
+@router.get("", response_model=list[NpmConnectionOut], summary="NPM connections of an organization")
 async def list_connections(org_id: UUID, p: CurrentPrincipal, svc: NpmDep):
     conns, counts = await svc.list_connections(p, org_id)
     return [
@@ -133,8 +133,8 @@ async def delete_connection(org_id: UUID, conn_id: UUID, p: CurrentPrincipal, sv
 @router.post(
     "/{conn_id}/sync",
     response_model=SyncResultOut,
-    summary="Proxy hosts uit NPM inlezen en de catalogus bijwerken",
-    responses={502: {"description": "NPM onbereikbaar of weigert de aanmelding"}},
+    summary="Read proxy hosts from NPM and update the catalog",
+    responses={502: {"description": "NPM unreachable or refuses the sign-in"}},
 )
 async def sync_connection(org_id: UUID, conn_id: UUID, p: CurrentPrincipal, svc: NpmDep):
     result = await svc.sync_for_user(p, org_id, conn_id)
@@ -147,7 +147,7 @@ async def list_hosts(org_id: UUID, conn_id: UUID, p: CurrentPrincipal, svc: NpmD
 
 
 @router.patch(
-    "/{conn_id}/hosts/{host_id}", response_model=DiscoveredHostOut, summary="Host negeren of terugzetten"
+    "/{conn_id}/hosts/{host_id}", response_model=DiscoveredHostOut, summary="Ignore or restore a host"
 )
 async def update_host(
     org_id: UUID, conn_id: UUID, host_id: UUID, data: DiscoveredHostUpdate, p: CurrentPrincipal, svc: NpmDep
@@ -161,8 +161,8 @@ async def update_host(
 @router.get(
     "/{conn_id}/hosts/{host_id}/protection",
     response_model=ProtectionPlanOut,
-    summary="Voorbeeld: wat VaultX in NPM zou wijzigen, en of dat veilig kan",
-    responses={502: {"description": "NPM onbereikbaar of weigert de aanmelding"}},
+    summary="Preview: what VaultX would change in NPM, and whether that's safe",
+    responses={502: {"description": "NPM unreachable or refuses the sign-in"}},
 )
 async def preview_protection(
     org_id: UUID,
@@ -193,11 +193,11 @@ async def preview_protection(
 @router.post(
     "/{conn_id}/hosts/{host_id}/protection",
     response_model=NpmChangeOut,
-    summary="Authentik-bescherming zetten of weghalen, met controle en automatisch terugzetten",
+    summary="Set or remove Authentik protection, with a check and automatic rollback",
     description=(
-        "Geeft altijd het journaal van de wijziging terug. `status` zegt wat er gebeurde: `applied`, "
-        "`rolled_back` (controle faalde, oude config terug), `rollback_failed` (handwerk nodig) of "
-        "`refused` (niets gewijzigd)."
+        "Always returns the journal of the change. `status` says what happened: `applied`, "
+        "`rolled_back` (check failed, old config back), `rollback_failed` (manual work needed) or "
+        "`refused` (nothing changed)."
     ),
 )
 async def apply_protection(
@@ -236,7 +236,7 @@ def _access_out(view) -> ProtectionAccessOut:
 @router.get(
     "/{conn_id}/hosts/{host_id}/protection/access",
     response_model=ProtectionAccessOut,
-    summary="Voorbeeld: de toegang van een beschermde host wijzigen (welke groepen in Authentik)",
+    summary="Preview: change the access of a protected host (which groups in Authentik)",
 )
 async def preview_access(
     org_id: UUID,
@@ -245,7 +245,7 @@ async def preview_access(
     p: CurrentPrincipal,
     svc: NpmWriteDep,
     access: Annotated[
-        str | None, Query(pattern=ACCESS_PATTERN, description="Leeg = de huidige toegang nalezen")
+        str | None, Query(pattern=ACCESS_PATTERN, description="Empty = read back the current access")
     ] = None,
 ):
     return _access_out(await svc.preview_access(p, org_id, conn_id, host_id, access))
@@ -254,11 +254,11 @@ async def preview_access(
 @router.post(
     "/{conn_id}/hosts/{host_id}/protection/access",
     response_model=ProtectionAccessOut,
-    summary="De toegang van een beschermde host wijzigen, met nalezen en automatisch terugzetten",
+    summary="Change the access of a protected host, with read-back and automatic rollback",
     description=(
-        "Vervangt enkel de groepsbindingen die VaultX zelf op zijn Authentik-applicatie zette; nieuwe eerst, "
-        "oude daarna. `status`: `applied`, `unchanged`, `rolled_back` (alles terug), `rollback_failed` "
-        "(handwerk in Authentik) of `refused` (niets gewijzigd, zie `message`)."
+        "Only replaces the group bindings VaultX itself put on its Authentik application; new ones "
+        "first, old ones after. `status`: `applied`, `unchanged`, `rolled_back` (everything back), "
+        "`rollback_failed` (manual work in Authentik) or `refused` (nothing changed, see `message`)."
     ),
 )
 async def apply_access(
@@ -272,9 +272,7 @@ async def apply_access(
     return _access_out(await svc.apply_access(p, org_id, conn_id, host_id, data.access))
 
 
-@router.get(
-    "/{conn_id}/changes", response_model=list[NpmChangeOut], summary="Journaal van wijzigingen in NPM"
-)
+@router.get("/{conn_id}/changes", response_model=list[NpmChangeOut], summary="Journal of changes in NPM")
 async def list_changes(
     org_id: UUID,
     conn_id: UUID,
@@ -291,8 +289,8 @@ async def list_changes(
 @router.get(
     "/{conn_id}/certificates",
     response_model=list[CertificateOut],
-    summary="Certificaten in NPM (zonder sleutels), om er een te kiezen bij publiceren",
-    responses={502: {"description": "NPM onbereikbaar of weigert de aanmelding"}},
+    summary="Certificates in NPM (without keys), to choose one when publishing",
+    responses={502: {"description": "NPM unreachable or refuses the sign-in"}},
 )
 async def list_certificates(org_id: UUID, conn_id: UUID, p: CurrentPrincipal, svc: PublishDep):
     return await svc.certificates(p, org_id, conn_id)
@@ -301,8 +299,8 @@ async def list_certificates(org_id: UUID, conn_id: UUID, p: CurrentPrincipal, sv
 @router.post(
     "/{conn_id}/publish/preview",
     response_model=PublishPlanOut,
-    summary="Voorbeeld: welke host VaultX in NPM zou aanmaken, en wat er in Authentik gebeurt",
-    responses={502: {"description": "NPM onbereikbaar of weigert de aanmelding"}},
+    summary="Preview: which host VaultX would create in NPM, and what happens in Authentik",
+    responses={502: {"description": "NPM unreachable or refuses the sign-in"}},
 )
 async def preview_publish(
     org_id: UUID, conn_id: UUID, data: PublishRequest, p: CurrentPrincipal, svc: PublishDep
@@ -324,11 +322,11 @@ async def preview_publish(
 @router.post(
     "/{conn_id}/publish",
     response_model=NpmChangeOut,
-    summary="App publiceren: host in NPM aanmaken, met Authentik beschermen en in de catalogus zetten",
+    summary="Publish an app: create a host in NPM, protect it with Authentik and put it in the catalog",
     description=(
-        "Geeft altijd het journaal terug. `status`: `applied` (online), `rolled_back` (controle faalde, "
-        "host weer verwijderd en Authentik teruggedraaid), `rollback_failed` (handwerk nodig) of "
-        "`refused` (niets gewijzigd)."
+        "Always returns the journal. `status`: `applied` (online), `rolled_back` (check failed, host "
+        "removed again and Authentik rolled back), `rollback_failed` (manual work needed) or "
+        "`refused` (nothing changed)."
     ),
 )
 async def publish(org_id: UUID, conn_id: UUID, data: PublishApply, p: CurrentPrincipal, svc: PublishDep):
@@ -338,8 +336,8 @@ async def publish(org_id: UUID, conn_id: UUID, data: PublishApply, p: CurrentPri
 @router.get(
     "/{conn_id}/hosts/{host_id}/unpublish",
     response_model=UnpublishPlanOut,
-    summary="Voorbeeld: een door VaultX gepubliceerde app weer offline halen",
-    responses={502: {"description": "NPM onbereikbaar of weigert de aanmelding"}},
+    summary="Preview: take an app published by VaultX offline again",
+    responses={502: {"description": "NPM unreachable or refuses the sign-in"}},
 )
 async def preview_unpublish(org_id: UUID, conn_id: UUID, host_id: UUID, p: CurrentPrincipal, svc: PublishDep):
     view = await svc.preview_unpublish(p, org_id, conn_id, host_id)
@@ -357,7 +355,7 @@ async def preview_unpublish(org_id: UUID, conn_id: UUID, host_id: UUID, p: Curre
 @router.post(
     "/{conn_id}/hosts/{host_id}/unpublish",
     response_model=NpmChangeOut,
-    summary="Gepubliceerde app offline halen: host uit NPM, opruimen in Authentik en de catalogus",
+    summary="Take a published app offline: host out of NPM, clean up in Authentik and the catalog",
 )
 async def unpublish(org_id: UUID, conn_id: UUID, host_id: UUID, p: CurrentPrincipal, svc: PublishDep):
     return await svc.unpublish(p, org_id, conn_id, host_id)

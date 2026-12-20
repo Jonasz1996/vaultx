@@ -8,6 +8,7 @@ from collections.abc import Awaitable
 from typing import TypeVar
 
 from app.core.errors import UpstreamError
+from app.core.i18n import _
 
 TEST_TIMEOUT = 10.0
 T = TypeVar("T")
@@ -18,7 +19,7 @@ class TestTimeout(UpstreamError):
 
 
 def timeout_message(target: str, seconds: float = TEST_TIMEOUT) -> str:
-    return f"Geen verbinding met {target} (time-out na {seconds:g} s)"
+    return _("No connection with {target} (timeout after {seconds} s)", target=target, seconds=f"{seconds:g}")
 
 
 async def within(aw: Awaitable[T], target: str, seconds: float = TEST_TIMEOUT) -> T:

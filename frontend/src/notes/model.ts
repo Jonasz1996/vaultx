@@ -3,6 +3,7 @@
 // versleutelde JSON van NoteDoc.
 
 import { canvasText, renameInCanvas } from "./canvas";
+import { t as tx } from "../i18n";
 export { fuzzyScore } from "../fuzzy";
 
 export interface NoteDoc {
@@ -59,7 +60,7 @@ export function parseDoc(json: string): NoteDoc {
   const d = JSON.parse(json) as Partial<NoteDoc>;
   return {
     v: 1,
-    title: typeof d.title === "string" ? d.title : "Naamloos",
+    title: typeof d.title === "string" ? d.title : tx("notesUi.model.untitled"),
     folder: typeof d.folder === "string" ? cleanFolder(d.folder) : "",
     body: typeof d.body === "string" ? d.body : "",
     pinned: d.pinned === true,

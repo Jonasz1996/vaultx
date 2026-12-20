@@ -29,6 +29,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.errors import InvalidOperationError, NotFoundError, PermissionDeniedError
+from app.core.i18n import N_, _
 from app.models import UserSession, VaultAccount, VaultDeviceUnlock
 from app.services.audit import AuditService
 from app.services.principal import Principal
@@ -37,16 +38,18 @@ ENC_STRING_RE = re.compile(r"^2\.[A-Za-z0-9+/=]{16,64}\|[A-Za-z0-9+/=]{16,512}\|
 DEVICE_ID_RE = re.compile(r"^[A-Za-z0-9-]{8,64}$")
 
 REASONS = {
-    "server_disabled": "Ontgrendelen met Authentik staat uit op deze server (VAULTX_DEVICE_UNLOCK).",
-    "no_vault": "Je hebt nog geen kluis.",
-    "user_disabled": "Je zette ontgrendelen met Authentik uit voor je kluis.",
-    "not_browser_session": "Enkel met een VaultX-sessie in de browser, niet met een token.",
-    "not_authentik": "Je meldde je aan met een VaultX-wachtwoord, niet via Authentik.",
+    "server_disabled": N_("Unlocking with Authentik is off on this server (VAULTX_DEVICE_UNLOCK)."),
+    "no_vault": N_("You don't have a vault yet."),
+    "user_disabled": N_("You turned off unlocking with Authentik for your vault."),
+    "not_browser_session": N_("Only with a VaultX session in the browser, not with a token."),
+    "not_authentik": N_("You signed in with a VaultX password, not through Authentik."),
     "mfa_required": (
-        "Je aanmelding bij Authentik gebruikte geen tweede stap (MFA). Zet MFA aan in Authentik en "
-        "meld je opnieuw aan."
+        N_(
+            "Your sign-in at Authentik didn't use a second step (MFA). Turn on MFA in Authentik and "
+            "sign in again."
+        )
     ),
-    "too_old": "Je aanmelding bij Authentik is te oud. Meld je opnieuw aan.",
+    "too_old": N_("Your sign-in at Authentik is too old. Sign in again."),
 }
 
 
@@ -57,7 +60,8 @@ class Eligibility:
 
     @property
     def message(self) -> str | None:
-        return REASONS.get(self.reason or "")
+        reason = REASONS.get(self.reason or "")
+        return _(reason) if reason else None
 
 
 class DeviceUnlockService:
@@ -119,7 +123,7 @@ class DeviceUnlockService:
     async def _own(self, p: Principal, unlock_id: uuid.UUID) -> VaultDeviceUnlock:
         row = await self.db.get(VaultDeviceUnlock, unlock_id)
         if row is None or row.user_id != p.user.id:
-            raise NotFoundError("Apparaat niet gevonden")
+            raise NotFoundError(_("Device not found"))
         return row
 
     async def get(self, p: Principal, unlock_id: uuid.UUID) -> VaultDeviceUnlock:
@@ -129,9 +133,9 @@ class DeviceUnlockService:
 
     async def register(self, p: Principal, device_identifier: str, name: str, blob: str) -> VaultDeviceUnlock:
         if not DEVICE_ID_RE.match(device_identifier):
-            raise InvalidOperationError("Ongeldige apparaat-id")
+            raise InvalidOperationError(_("Invalid device id"))
         if not ENC_STRING_RE.match(blob):
-            raise InvalidOperationError("De sleutel moet een versleutelde EncString (type 2) zijn")
+            raise InvalidOperationError(_("The key must be an encrypted EncString (type 2)"))
         await self._require(p, "vault.device_unlock.register")
         now = datetime.now(UTC)
         # Opnieuw registreren op hetzelfde apparaat vervangt de oude blob.
@@ -147,7 +151,7 @@ class DeviceUnlockService:
         row = VaultDeviceUnlock(
             user_id=p.user.id,
             device_identifier=device_identifier,
-            name=name.strip()[:128] or "Apparaat",
+            name=name.strip()[:128] or _("Device"),
             blob=blob,
             created_at=now,
         )
@@ -175,7 +179,7 @@ class DeviceUnlockService:
                 details={"reason": "revoked", "device": row.name},
             )
             await self.db.commit()
-            raise PermissionDeniedError("Dit apparaat is ingetrokken. Ontgrendel met je master password.")
+            raise PermissionDeniedError(_("This device has been revoked. Unlock with your master password."))
         await self._require(p, "vault.device_unlock.open", row)
         row.last_used_at = datetime.now(UTC)
         row.last_used_ip = p.meta.ip_address
@@ -206,7 +210,7 @@ class DeviceUnlockService:
     async def set_enabled(self, p: Principal, enabled: bool) -> VaultAccount:
         account = await self._account(p.user.id)
         if account is None:
-            raise NotFoundError("Je hebt nog geen kluis")
+            raise NotFoundError(_("You don't have a vault yet"))
         if account.device_unlock_enabled != enabled:
             account.device_unlock_enabled = enabled
             revoked = 0 if enabled else await revoke_all(self.db, p.user.id, "disabled")

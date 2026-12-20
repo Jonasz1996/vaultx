@@ -41,7 +41,7 @@ def _link_out(link: Link) -> SharedLinkOut:
     )
 
 
-@router.get("/sharing", summary="Leden per eigen collectie en hoeveel collecties met jou gedeeld zijn")
+@router.get("/sharing", summary="Members per own collection and how many collections are shared with you")
 async def sharing(p: CurrentPrincipal, db: DbSession) -> dict[str, Any]:
     return await LinkMembersService(db).sharing(p)
 
@@ -49,7 +49,7 @@ async def sharing(p: CurrentPrincipal, db: DbSession) -> dict[str, Any]:
 @router.get(
     "/collections/{collection_id}/members",
     response_model=list[MemberOut],
-    summary="Met wie deze collectie gedeeld is (enkel de eigenaar)",
+    summary="Who this collection is shared with (owner only)",
 )
 async def list_members(collection_id: UUID, p: CurrentPrincipal, db: DbSession):
     return await LinkMembersService(db).members(p, collection_id)
@@ -58,7 +58,7 @@ async def list_members(collection_id: UUID, p: CurrentPrincipal, db: DbSession):
 @router.get(
     "/collections/{collection_id}/members/candidates",
     response_model=list[CandidateOut],
-    summary="Gebruikers en teams van je organisaties om mee te delen",
+    summary="Users and teams of your organizations to share with",
 )
 async def candidates(
     collection_id: UUID, p: CurrentPrincipal, db: DbSession, q: str = Query("", max_length=100)
@@ -70,7 +70,7 @@ async def candidates(
     "/collections/{collection_id}/members",
     response_model=MemberOut,
     status_code=status.HTTP_201_CREATED,
-    summary="Delen met een gebruiker of een team",
+    summary="Share with a user or a team",
 )
 async def add_member(collection_id: UUID, body: MemberIn, p: CurrentPrincipal, db: DbSession):
     return await LinkMembersService(db).add(p, collection_id, body)
@@ -79,7 +79,7 @@ async def add_member(collection_id: UUID, body: MemberIn, p: CurrentPrincipal, d
 @router.patch(
     "/collections/{collection_id}/members/{member_id}",
     response_model=MemberOut,
-    summary="Bekijken of Bewerken",
+    summary="View or Edit",
 )
 async def set_role(
     collection_id: UUID, member_id: UUID, body: MemberRoleIn, p: CurrentPrincipal, db: DbSession
@@ -90,16 +90,14 @@ async def set_role(
 @router.delete(
     "/collections/{collection_id}/members/{member_id}",
     status_code=status.HTTP_204_NO_CONTENT,
-    summary="Niet meer delen (de eigenaar), of jezelf weghalen",
+    summary="Stop sharing (the owner), or remove yourself",
 )
 async def remove_member(collection_id: UUID, member_id: UUID, p: CurrentPrincipal, db: DbSession) -> Response:
     await LinkMembersService(db).remove(p, collection_id, member_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-@router.get(
-    "/shared", response_model=list[SharedCollectionOut], summary="Collecties die met jou gedeeld zijn"
-)
+@router.get("/shared", response_model=list[SharedCollectionOut], summary="Collections shared with you")
 async def shared_collections(p: CurrentPrincipal, db: DbSession):
     return await LinkMembersService(db).shared_collections(p)
 
@@ -107,7 +105,7 @@ async def shared_collections(p: CurrentPrincipal, db: DbSession):
 @router.get(
     "/shared/{collection_id}/links",
     response_model=SharedLinkPage,
-    summary="De links van een collectie die met jou gedeeld is",
+    summary="The links of a collection shared with you",
 )
 async def shared_links(
     collection_id: UUID,
@@ -125,7 +123,7 @@ async def shared_links(
     "/shared/{collection_id}/links",
     response_model=SharedLinkOut,
     status_code=status.HTTP_201_CREATED,
-    summary="Een link toevoegen aan een gedeelde collectie (Bewerken)",
+    summary="Add a link to a shared collection (Edit)",
 )
 async def shared_create(collection_id: UUID, body: SharedLinkIn, p: CurrentPrincipal, db: DbSession):
     return _link_out(await LinkMembersService(db).create(p, collection_id, body))
@@ -134,7 +132,7 @@ async def shared_create(collection_id: UUID, body: SharedLinkIn, p: CurrentPrinc
 @router.patch(
     "/shared/links/{link_id}",
     response_model=SharedLinkOut,
-    summary="Een link in een gedeelde collectie wijzigen (Bewerken)",
+    summary="Change a link in a shared collection (Edit)",
 )
 async def shared_update(link_id: UUID, body: SharedLinkUpdate, p: CurrentPrincipal, db: DbSession):
     return _link_out(await LinkMembersService(db).update(p, link_id, body))
@@ -143,7 +141,7 @@ async def shared_update(link_id: UUID, body: SharedLinkUpdate, p: CurrentPrincip
 @router.delete(
     "/shared/links/{link_id}",
     status_code=status.HTTP_204_NO_CONTENT,
-    summary="Een link uit een gedeelde collectie verwijderen (Bewerken)",
+    summary="Delete a link from a shared collection (Edit)",
 )
 async def shared_delete(link_id: UUID, p: CurrentPrincipal, db: DbSession) -> Response:
     await LinkMembersService(db).delete(p, link_id)
@@ -152,7 +150,7 @@ async def shared_delete(link_id: UUID, p: CurrentPrincipal, db: DbSession) -> Re
 
 @router.get(
     "/shared/links/{link_id}/archives/{kind}",
-    summary="Een bewaarde kopie of bestand van een gedeelde link",
+    summary="A saved copy or file of a shared link",
     response_class=Response,
 )
 async def shared_archive(

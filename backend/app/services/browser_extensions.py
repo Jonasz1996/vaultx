@@ -25,6 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import undefer
 
 from app.core.errors import InvalidOperationError
+from app.core.i18n import _
 from app.models import BrowserExtensionPackage
 
 # Zelfde id als browser_specific_settings.gecko.id in extension/manifest.json (een test houdt
@@ -40,30 +41,36 @@ SIGNATURES = ("META-INF/mozilla.rsa", "META-INF/cose.sig")
 def inspect_xpi(data: bytes) -> dict[str, Any]:
     """Versie en id uit een XPI; gooit als het geen ondertekende VaultX Invuller is."""
     if len(data) > MAX_BYTES:
-        raise InvalidOperationError("Het bestand is te groot voor een XPI van VaultX Invuller")
+        raise InvalidOperationError(_("The file is too big for a VaultX Invuller XPI"))
     try:
         zf = zipfile.ZipFile(io.BytesIO(data))
         info = zf.getinfo("manifest.json")
         if info.file_size > 256 * 1024:
-            raise InvalidOperationError("manifest.json is te groot")
+            raise InvalidOperationError(_("manifest.json is too big"))
         manifest = json.loads(zf.read(info))
         names = set(zf.namelist())
     except (zipfile.BadZipFile, KeyError, ValueError) as exc:
-        raise InvalidOperationError("Geen geldig XPI-bestand (zip met manifest.json)") from exc
+        raise InvalidOperationError(_("Not a valid XPI file (zip with manifest.json)")) from exc
     gecko = (manifest.get("browser_specific_settings") or manifest.get("applications") or {}).get(
         "gecko"
     ) or {}
     if gecko.get("id") != FIREFOX_ID:
         raise InvalidOperationError(
-            f"Dit is niet VaultX Invuller (id {gecko.get('id')!r}, verwacht {FIREFOX_ID})"
+            _(
+                "This is not VaultX Invuller (id {value}, expected {FIREFOX_ID})",
+                value=f"{gecko.get('id')!r}",
+                FIREFOX_ID=FIREFOX_ID,
+            )
         )
     version = str(manifest.get("version") or "")
     if not VERSION.match(version):
-        raise InvalidOperationError("Onverwachte versie in manifest.json")
+        raise InvalidOperationError(_("Unexpected version in manifest.json"))
     if not any(n in names for n in SIGNATURES):
         raise InvalidOperationError(
-            "Dit XPI is niet ondertekend door Mozilla. Laat het eerst ondertekenen (web-ext sign, unlisted); "
-            "de niet-ondertekende versie staat al bij de downloads."
+            _(
+                "This XPI is not signed by Mozilla. Have it signed first (web-ext sign, unlisted); the "
+                "unsigned version is already in the downloads."
+            )
         )
     return {"version": version, "sha256": hashlib.sha256(data).hexdigest(), "size": len(data)}
 

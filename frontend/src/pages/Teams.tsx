@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { api } from "../api/client";
 import type { Organization, Page, Team } from "../api/types";
 import { Card, Empty, ErrorBox, Loading, PageHeader } from "../components/ui";
+import { t as tx } from "../i18n";
 
 /** Overzicht van alle teams in de organisaties die de gebruiker kan zien. */
 export function TeamsPage() {
@@ -20,20 +21,20 @@ export function TeamsPage() {
   const rows = (orgs.data?.items ?? []).flatMap((o, i) => (teamQueries[i]?.data ?? []).map((t) => ({ org: o, team: t })));
   return (
     <>
-      <PageHeader title="Teams" subtitle="Teams groeperen leden binnen een organisatie. Maak teams aan vanuit een organisatie." />
+      <PageHeader title="Teams" subtitle={tx("ui.teams.teamsGroupMembersWithinAn")} />
       <Card>
         <ErrorBox error={orgs.error} />
         {rows.length === 0 ? (
-          <Empty>Nog geen teams.</Empty>
+          <Empty>{tx("ui.teams.noTeamsYet")}</Empty>
         ) : (
           <div className="table-wrap">
             <table>
               <thead>
                 <tr>
                   <th>Team</th>
-                  <th>Organisatie</th>
+                  <th>{tx("ui.teams.organization")}</th>
                   <th>Slug</th>
-                  <th>Leden</th>
+                  <th>{tx("ui.teams.members")}</th>
                 </tr>
               </thead>
               <tbody>

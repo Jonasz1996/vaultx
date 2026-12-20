@@ -24,6 +24,7 @@ from urllib.parse import urlsplit
 from uuid import UUID
 
 from app.core.errors import InvalidOperationError, UpstreamError
+from app.core.i18n import _
 from app.models import NpmChangeStatus
 from app.services.audit import AuditService
 from app.services.authentik_client import AuthentikClient, AuthentikError
@@ -64,13 +65,13 @@ def parse_networks(old: str, new: str) -> tuple[ipaddress.IPv4Network, ipaddress
         a = ipaddress.IPv4Network(old.strip(), strict=False)
         b = ipaddress.IPv4Network(new.strip(), strict=False)
     except ValueError as exc:
-        raise InvalidOperationError(f"Geen geldig subnet: {exc}. Bv. 192.168.0.0/24.") from exc
+        raise InvalidOperationError(_("Not a valid subnet: {exc}. E.g. 192.168.0.0/24.", exc=exc)) from exc
     if a.prefixlen != b.prefixlen:
-        raise InvalidOperationError("Het oude en het nieuwe subnet moeten even groot zijn (bv. allebei /24).")
+        raise InvalidOperationError(_("The old and the new subnet must be the same size (e.g. both /24)."))
     if a == b:
-        raise InvalidOperationError("Het oude en het nieuwe subnet zijn hetzelfde.")
+        raise InvalidOperationError(_("The old and the new subnet are the same."))
     if a.prefixlen < 8:
-        raise InvalidOperationError("Een subnet groter dan /8 is vast een vergissing.")
+        raise InvalidOperationError(_("A subnet bigger than /8 is surely a mistake."))
     return a, b
 
 
@@ -136,8 +137,11 @@ def scan_inventory(
                 hints.append(
                     Hint(
                         label,
-                        f"Advanced-config van location {loc.get('path')} bevat {ip}: "
-                        "pas dat met de hand aan.",
+                        _(
+                            "Advanced config of location {value} contains {ip}: change that by hand.",
+                            value=loc.get("path"),
+                            ip=ip,
+                        ),
                     )
                 )
         if changed:
@@ -150,10 +154,15 @@ def scan_inventory(
             hints.append(
                 Hint(
                     label,
-                    f"De Authentik-outpost ({ip}) staat in het blok dat VaultX beheert: zet de "
-                    "outpost-URL op de NPM-koppeling goed en bescherm de host opnieuw."
+                    _(
+                        (
+                            "The Authentik outpost ({ip}) is in the block VaultX manages: correct the "
+                            "outpost URL on the NPM connection and protect the host again."
+                        ),
+                        ip=ip,
+                    )
                     if managed
-                    else f"De Advanced-config bevat {ip}: pas dat aan via NPM beheren.",
+                    else _("The Advanced config contains {ip}: change that through Manage NPM.", ip=ip),
                 )
             )
     for stream in objects.get("stream") or []:
@@ -210,17 +219,22 @@ class NetworkChangeService:
         published, protected = await self.manage._vaultx_sets(conn.id)
         conn_hints = []
         for where, url in (
-            ("NPM-koppeling (adres van de API)", conn.base_url),
-            ("NPM-koppeling (outpost-URL)", conn.authentik_outpost_url),
+            (_("NPM connection (address of the API)"), conn.base_url),
+            (_("NPM connection (outpost URL)"), conn.authentik_outpost_url),
         ):
             host = urlsplit(url or "").hostname
             if remap(host, old_net, new_net):
-                conn_hints.append(Hint(where, f"{host} ligt in het oude subnet: pas de koppeling aan."))
+                conn_hints.append(
+                    Hint(where, _("{host} is in the old subnet: change the connection.", host=host))
+                )
         if remap(conn.probe_host, old_net, new_net):
             conn_hints.append(
                 Hint(
-                    "NPM-koppeling (controleadres)",
-                    f"{conn.probe_host} ligt in het oude subnet: pas de koppeling aan.",
+                    _("NPM connection (check address)"),
+                    _(
+                        "{probe_host} is in the old subnet: change the connection.",
+                        probe_host=conn.probe_host,
+                    ),
                 )
             )
         await self.db.commit()
@@ -248,8 +262,14 @@ class NetworkChangeService:
                         out.append(
                             Hint(
                                 f"Authentik-outpost {o.get('name')}",
-                                f"authentik_host wijst naar {host}: zet het in Authentik op {target} "
-                                "(Applications > Outposts > bewerken).",
+                                _(
+                                    (
+                                        "authentik_host points to {host}: set it in Authentik to {target} "
+                                        "(Applications > Outposts > edit)."
+                                    ),
+                                    host=host,
+                                    target=target,
+                                ),
                             )
                         )
                 for prov in await client.proxy_providers():
@@ -259,11 +279,15 @@ class NetworkChangeService:
                         out.append(
                             Hint(
                                 f"Authentik-provider {prov.get('name')}",
-                                f"Interne host {host}: zet hem in Authentik op {target}.",
+                                _(
+                                    "Internal host {host}: set it in Authentik to {target}.",
+                                    host=host,
+                                    target=target,
+                                ),
                             )
                         )
         except AuthentikError as exc:
-            out.append(Hint("Authentik", f"Niet gecontroleerd: {exc.message}"))
+            out.append(Hint("Authentik", _("Not checked: {message}", message=exc.message)))
         return out
 
     async def apply(
@@ -279,7 +303,7 @@ class NetworkChangeService:
     ) -> list[dict[str, Any]]:
         """Voert de gekozen wijzigingen uit, één voor één; stopt bij de eerste die niet lukt."""
         if not items:
-            raise InvalidOperationError("Kies minstens één wijziging.")
+            raise InvalidOperationError(_("Choose at least one change."))
         scan = await self.scan(p, org_id, conn_id, old, new)
         by_key = {(m.kind, m.npm_id): m for m in scan.moves}
         results: list[dict[str, Any]] = []
@@ -293,11 +317,13 @@ class NetworkChangeService:
                 "label": move.label if move else str(key[1]),
             }
             if stopped:
-                row.update(status="skipped", message="Niet uitgevoerd: een eerdere wijziging lukte niet.")
+                row.update(status="skipped", message=_("Not run: an earlier change failed."))
             elif move is None:
-                row.update(status="skipped", message="Niets meer te wijzigen (al aangepast?).")
+                row.update(status="skipped", message=_("Nothing left to change (already changed?)."))
             elif item.get("modified_on") and move.modified_on != item["modified_on"]:
-                row.update(status="refused", message="Intussen gewijzigd in NPM: maak een nieuw voorbeeld.")
+                row.update(
+                    status="refused", message=_("Changed in NPM in the meantime: create a new preview.")
+                )
                 stopped = True
             else:
                 change = await self.manage.apply(

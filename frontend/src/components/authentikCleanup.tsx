@@ -6,6 +6,7 @@ import { api } from "../api/client";
 import type { AuthentikCleanup, CleanupItem, CleanupReason } from "../api/types";
 import { formatDate } from "../format";
 import { Card, Empty, ErrorBox, Loading } from "./ui";
+import { t } from "../i18n";
 
 export function AuthentikCleanupCard() {
   const q = useQuery({
@@ -16,10 +17,10 @@ export function AuthentikCleanupCard() {
   });
   return (
     <Card
-      title="Opruimen in Authentik"
+      title={t("authentikUi.authentikCleanup.cleanUpInAuthentik")}
       actions={
         <button className="btn small" onClick={() => void q.refetch()} disabled={q.isFetching}>
-          {q.isFetching ? "Bezig…" : "Opnieuw nakijken"}
+          {q.isFetching ? t("authentikUi.authentikCleanup.working") : t("authentikUi.authentikCleanup.checkAgain")}
         </button>
       }
     >
@@ -31,7 +32,7 @@ export function AuthentikCleanupCard() {
 }
 
 function CleanupBody({ d }: { d: AuthentikCleanup }) {
-  if (!d.authentik) return <p className="small muted">{d.error ?? "Authentik is niet bereikbaar."}</p>;
+  if (!d.authentik) return <p className="small muted">{d.error ?? t("authentikUi.authentikCleanup.authentikIsNotReachable")}</p>;
   return (
     <>
       {d.warnings.length > 0 && (
@@ -43,17 +44,16 @@ function CleanupBody({ d }: { d: AuthentikCleanup }) {
       )}
       {d.items.length === 0 ? (
         <Empty>
-          Niets op te ruimen: elke applicatie staat nog in NPM of had een aanmelding in de laatste {d.days} dagen, en
-          elke provider hangt aan een applicatie.
+          {t("authentikUi.authentikCleanup.nothingToCleanUpEvery")} {d.days} {t("authentikUi.authentikCleanup.daysAndEveryProviderBelongs")}
         </Empty>
       ) : (
         <div className="table-wrap">
           <table>
             <thead>
               <tr>
-                <th>Naam</th>
-                <th>Soort</th>
-                <th>Waarom</th>
+                <th>{t("authentikUi.authentikCleanup.name")}</th>
+                <th>{t("authentikUi.authentikCleanup.kind")}</th>
+                <th>{t("authentikUi.authentikCleanup.why")}</th>
                 <th>
                   <span className="sr-only">In Authentik</span>
                 </th>
@@ -68,10 +68,7 @@ function CleanupBody({ d }: { d: AuthentikCleanup }) {
         </div>
       )}
       <p className="small muted">
-        Alleen lezen: verwijderen doe je in Authentik zelf, en kijk eerst na of niemand de app nog gebruikt.
-        Nagekeken: {d.checked.applications} applicaties, waarvan {d.checked.with_events} met aanmeldingen (een
-        LDAP-app geeft geen aanmeldingen door). De applicatie waarmee je in VaultX aanmeldt en wat Authentik zelf
-        meebrengt, staan hier nooit.
+        {t("authentikUi.authentikCleanup.readOnlyYouDeleteIn")} {d.checked.applications} {t("authentikUi.authentikCleanup.applicationsOfWhich")} {d.checked.with_events} {t("authentikUi.authentikCleanup.withSignInsAnLdap")}
       </p>
     </>
   );
@@ -79,7 +76,7 @@ function CleanupBody({ d }: { d: AuthentikCleanup }) {
 
 function when(r: CleanupReason): string {
   if (!r.since) return "";
-  return r.code === "host_weg" ? `sinds ${formatDate(r.since)}` : `laatste aanmelding ${formatDate(r.since)}`;
+  return r.code === "host_weg" ? t("authentikUi.authentikCleanup.sinceDate", { date: formatDate(r.since) }) : t("authentikUi.authentikCleanup.lastSignInDate", { date: formatDate(r.since) });
 }
 
 function CleanupRow({ i }: { i: CleanupItem }) {
@@ -90,7 +87,7 @@ function CleanupRow({ i }: { i: CleanupItem }) {
         {i.slug && i.slug !== i.name && <div className="small muted mono">{i.slug}</div>}
       </td>
       <td className="small">
-        {i.type === "application" ? "Applicatie" : "Provider"} · {i.method_label}
+        {i.type === "application" ? t("authentikUi.authentikCleanup.application") : "Provider"} · {i.method_label}
       </td>
       <td className="small">
         {i.reasons.map((r) => (
@@ -103,7 +100,7 @@ function CleanupRow({ i }: { i: CleanupItem }) {
       <td>
         {i.link && (
           <a href={i.link} target="_blank" rel="noreferrer">
-            Openen in Authentik<span className="sr-only">: {i.name}</span>
+            {t("authentikUi.authentikCleanup.openInAuthentik")}<span className="sr-only">: {i.name}</span>
           </a>
         )}
       </td>

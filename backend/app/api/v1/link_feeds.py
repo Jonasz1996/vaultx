@@ -23,14 +23,14 @@ def _out(feed: LinkFeed) -> FeedOut:
     return FeedOut.model_validate(feed).model_copy(update={"next_check_at": next_check(feed)})
 
 
-@router.get("", response_model=list[FeedOut], summary="Mijn RSS-feeds")
+@router.get("", response_model=list[FeedOut], summary="My RSS feeds")
 async def list_feeds(request: Request, p: CurrentPrincipal, db: DbSession) -> list[FeedOut]:
     return [_out(f) for f in await _svc(request, db).list(p)]
 
 
 @router.get(
     "/opml",
-    summary="Al mijn feeds als OPML-bestand (per collectie een map)",
+    summary="All my feeds as an OPML file (a folder per collection)",
     response_class=Response,
     responses={200: {"content": {"text/x-opml": {}}}},
 )
@@ -46,7 +46,7 @@ async def export_opml(p: CurrentPrincipal, db: DbSession) -> Response:
 @router.post(
     "/opml",
     response_model=OpmlImportOut,
-    summary="Feeds uit een OPML-bestand volgen (mappen als subcollecties; ophalen binnen 5 minuten)",
+    summary="Follow feeds from an OPML file (folders as subcollections; fetched within 5 minutes)",
 )
 async def import_opml(body: OpmlImportIn, p: CurrentPrincipal, db: DbSession) -> OpmlImportOut:
     return OpmlImportOut(**await LinkOpml(db).import_(p, body.opml, body.collection_id, folders=body.folders))
@@ -56,14 +56,14 @@ async def import_opml(body: OpmlImportIn, p: CurrentPrincipal, db: DbSession) ->
     "",
     response_model=FeedCreated,
     status_code=status.HTTP_201_CREATED,
-    summary="Feed volgen in een collectie (meteen de 5 nieuwste items)",
+    summary="Follow a feed in a collection (the 5 newest items right away)",
 )
 async def create_feed(body: FeedIn, request: Request, p: CurrentPrincipal, db: DbSession) -> FeedCreated:
     feed, added = await _svc(request, db).subscribe(p, body)
     return FeedCreated(feed=_out(feed), added=added)
 
 
-@router.patch("/{feed_id}", response_model=FeedOut, summary="Naam of collectie van een feed wijzigen")
+@router.patch("/{feed_id}", response_model=FeedOut, summary="Change the name or collection of a feed")
 async def update_feed(
     feed_id: UUID, body: FeedUpdate, request: Request, p: CurrentPrincipal, db: DbSession
 ) -> FeedOut:
@@ -71,13 +71,13 @@ async def update_feed(
 
 
 @router.delete(
-    "/{feed_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Feed niet meer volgen (de links blijven)"
+    "/{feed_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Stop following a feed (the links stay)"
 )
 async def delete_feed(feed_id: UUID, request: Request, p: CurrentPrincipal, db: DbSession) -> Response:
     await _svc(request, db).delete(p, feed_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-@router.post("/{feed_id}/refresh", response_model=FeedOut, summary="Feed nu ophalen")
+@router.post("/{feed_id}/refresh", response_model=FeedOut, summary="Fetch the feed now")
 async def refresh_feed(feed_id: UUID, request: Request, p: CurrentPrincipal, db: DbSession) -> FeedOut:
     return _out(await _svc(request, db).refresh_now(p, feed_id))

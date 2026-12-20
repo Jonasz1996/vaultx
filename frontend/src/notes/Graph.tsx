@@ -3,6 +3,7 @@
 
 import { useEffect, useMemo, useRef, useState, type PointerEvent, type WheelEvent } from "react";
 import { isAppLink, looksLikeFile, type NoteIndex } from "./model";
+import { t as tx } from "../i18n";
 
 interface GNode {
   id: string;
@@ -227,12 +228,12 @@ export function GraphView({
         {!compact && (
           <label className="check">
             <input type="checkbox" checked={opts.local} disabled={!currentId} onChange={toggle("local")} />
-            Enkel rond huidige notitie
+            {tx("notesUi.graph.onlyAroundTheCurrentNote")}
           </label>
         )}
         {opts.local && (
           <label className="check">
-            Diepte
+            {tx("notesUi.graph.depth")}
             <select value={opts.depth} onChange={(e) => (setView(null), setOpts((o) => ({ ...o, depth: Number(e.target.value) })))}>
               <option value={1}>1</option>
               <option value={2}>2</option>
@@ -246,15 +247,15 @@ export function GraphView({
         </label>
         <label className="check">
           <input type="checkbox" checked={opts.ghosts} onChange={toggle("ghosts")} />
-          Niet-bestaande notities
+          {tx("notesUi.graph.nonExistentNotes")}
         </label>
         {view && (
           <button className="btn btn-ghost" onClick={() => setView(null)}>
-            Passend maken
+            {tx("notesUi.graph.fit")}
           </button>
         )}
         <span className="muted small">
-          {graph.nodes.length} knopen, {graph.edges.length} links
+          {tx("notesUi.graph.nodesLinks", { nodes: graph.nodes.length, links: graph.edges.length })}
         </span>
       </div>
       <svg
@@ -266,7 +267,7 @@ export function GraphView({
         onPointerMove={onMove}
         onPointerUp={() => setTimeout(() => (drag.current = null))}
         role="img"
-        aria-label="Grafiek van notities en hun links"
+        aria-label={tx("notesUi.graph.graphOfNotesAndTheir")}
       >
         <g className="graph-edges">
           {graph.edges.map(([a, b], i) => {

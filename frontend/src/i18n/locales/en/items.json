@@ -52,6 +52,8 @@
     "searchLabel": "Search the vault",
     "select": "Select",
     "weakHint": "Short, predictable or a common word. This is only an overview: VaultX never refuses a password.",
+    "changePassword": "Change the password on the site",
+    "changePasswordOf": "Change the password of {name} on the site",
     "reusedHint": "The same password on more than one item: if one leaks, they are all exposed.",
     "exposedHint": "Looked up at Have I Been Pwned. Only the first 5 characters of the SHA-1 hash go to VaultX and HIBP; your password and the full hash never leave this browser. This happens automatically once a day while your vault is open; VaultX only remembers which items were exposed and reports a new leak via ntfy.",
     "lastChecked": "Last checked: {date}.",
@@ -96,7 +98,9 @@
     "copyCodeOf": "Copy verification code of {name}",
     "listCopied": "{listCopied} copied (clipboard is cleared after 30 seconds)",
     "shortcutsLine": "Shortcuts: / search · Ctrl+O open · n new · j/k next/previous · u/p/t copy · Esc",
-    "pickItem": "Pick an item, or create a new one."
+    "pickItem": "Pick an item, or create a new one.",
+    "duplicates": "Duplicate items",
+    "duplicateHint": " · duplicate"
   },
   "kitDialog": {
     "nItems": {
@@ -438,5 +442,34 @@
     "sshExample": "ssh://user@host",
     "linkHintAfter": "on that login says where the key is used.",
     "unlink": "Remove link with {name}"
+  },
+  "duplicates": {
+    "hint": "The same login more than once: the same username for the same site, in the same vault. Merging keeps the most recently changed item and takes everything from the others (addresses, fields, notes, passkeys, verification code; every other password goes into the password history). The others go to the trash. An item with attachments always stays.",
+    "count": {
+      "one": "{count} item",
+      "other": "{count} items"
+    },
+    "stays": "stays",
+    "merge": "Merge",
+    "mergeAll": {
+      "one": "Merge {count} group",
+      "other": "Merge all {count} groups"
+    },
+    "confirmOne": {
+      "one": "Merge into {name}? {count} item goes to the trash.",
+      "other": "Merge into {name}? {count} items go to the trash."
+    },
+    "confirmAll": {
+      "one": "Merge {count} group? The duplicate items go to the trash.",
+      "other": "Merge {count} groups? The duplicate items go to the trash."
+    },
+    "done": {
+      "one": "Merged: {count} item is in the trash.",
+      "other": "Merged: {count} items are in the trash."
+    },
+    "doneKept": {
+      "one": "Merged: {count} item is in the trash; {kept} with attachments stayed.",
+      "other": "Merged: {count} items are in the trash; {kept} with attachments stayed."
+    }
   }
 }

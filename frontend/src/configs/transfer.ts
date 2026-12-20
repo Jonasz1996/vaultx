@@ -16,6 +16,7 @@ import {
   type ConfigDoc,
   type ConfigFile,
 } from "./model";
+import { t } from "../i18n";
 
 /** Een bestand dat binnenkomt: pad ten opzichte van de doelmap, inhoud enkel als het niet te groot is. */
 export interface Incoming {
@@ -55,7 +56,7 @@ export function planImport(incoming: Incoming[], existing: ConfigFile[], target:
     try {
       path = cleanPath(target ? `${target}/${item.path}` : item.path);
     } catch (e) {
-      plan.skipped.push({ path: item.path, reason: e instanceof PathError ? e.message : "ongeldig pad" });
+      plan.skipped.push({ path: item.path, reason: e instanceof PathError ? e.message : t("configsUi.transfer.invalidPath") });
       continue;
     }
     if (skipOnImport(path)) {
@@ -63,17 +64,17 @@ export function planImport(incoming: Incoming[], existing: ConfigFile[], target:
       continue;
     }
     if (seen.has(path)) {
-      plan.skipped.push({ path, reason: "staat twee keer in de import" });
+      plan.skipped.push({ path, reason: t("configsUi.transfer.appearsTwiceInTheImport") });
       continue;
     }
     seen.add(path);
     if (item.size > MAX_BODY_BYTES || !item.bytes) {
-      plan.skipped.push({ path, reason: "groter dan 512 KiB" });
+      plan.skipped.push({ path, reason: t("configsUi.transfer.biggerThan512Kib") });
       continue;
     }
     const body = textOf(item.bytes);
     if (body === null) {
-      plan.skipped.push({ path, reason: "geen tekstbestand" });
+      plan.skipped.push({ path, reason: t("configsUi.transfer.notATextFile") });
       continue;
     }
     const current = live.get(path);
@@ -113,13 +114,13 @@ export function readZip(data: Uint8Array): Incoming[] {
           return false;
         }
         total += f.originalSize;
-        if (total > MAX_ZIP_BYTES) throw new ZipError("Deze zip is uitgepakt groter dan 200 MiB");
+        if (total > MAX_ZIP_BYTES) throw new ZipError(t("configsUi.transfer.thisZipIsBiggerThan"));
         return true;
       },
     });
   } catch (e) {
     if (e instanceof ZipError) throw e;
-    throw new ZipError("Dit is geen geldige zip");
+    throw new ZipError(t("configsUi.transfer.thisIsNotAValid"));
   }
   for (const [name, bytes] of Object.entries(files)) out.push({ path: name, size: bytes.length, bytes });
   return out;

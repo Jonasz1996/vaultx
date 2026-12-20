@@ -13,6 +13,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.hazmat.primitives.serialization import load_der_public_key
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from app.core.i18n import _
 from app.schemas.common import ORMModel
 
 # EncString type 2: AES-256-CBC + HMAC-SHA256, "2.<iv>|<ciphertext>|<mac>" in base64.
@@ -32,15 +33,19 @@ def check_kdf(
     if kdf == 0:
         if not PBKDF2_MIN_ITERATIONS <= iterations <= PBKDF2_MAX_ITERATIONS:
             raise ValueError(
-                f"PBKDF2 vraagt {PBKDF2_MIN_ITERATIONS:,} tot {PBKDF2_MAX_ITERATIONS:,} iteraties"
+                _(
+                    "PBKDF2 needs {PBKDF2_MIN_ITERATIONS} to {PBKDF2_MAX_ITERATIONS} iterations",
+                    PBKDF2_MIN_ITERATIONS=f"{PBKDF2_MIN_ITERATIONS:,}",
+                    PBKDF2_MAX_ITERATIONS=f"{PBKDF2_MAX_ITERATIONS:,}",
+                )
             )
         return None, None
     if not 2 <= iterations <= 10:
-        raise ValueError("Argon2id vraagt 2 tot 10 iteraties")
+        raise ValueError(_("Argon2id needs 2 to 10 iterations"))
     if memory is None or not 16 <= memory <= 1024:
-        raise ValueError("Argon2id vraagt 16 tot 1024 MiB geheugen")
+        raise ValueError(_("Argon2id needs 16 to 1024 MiB of memory"))
     if parallelism is None or not 1 <= parallelism <= 16:
-        raise ValueError("Argon2id vraagt een parallelisme van 1 tot 16")
+        raise ValueError(_("Argon2id needs a parallelism of 1 to 16"))
     return memory, parallelism
 
 
@@ -48,9 +53,9 @@ def _check_hash(v: str) -> str:
     try:
         raw = base64.b64decode(v, validate=True)
     except ValueError as exc:
-        raise ValueError("master_password_hash is geen geldige base64") from exc
+        raise ValueError(_("master_password_hash is not valid base64")) from exc
     if len(raw) != 32:
-        raise ValueError("master_password_hash moet 32 bytes zijn")
+        raise ValueError(_("master_password_hash must be 32 bytes"))
     return v
 
 
@@ -60,16 +65,16 @@ class VaultEnroll(BaseModel):
     Het master password zelf verlaat de browser nooit.
     """
 
-    salt: str = Field(max_length=320, description="Gebruikte KDF-salt; moet het kluis-e-mailadres zijn")
+    salt: str = Field(max_length=320, description="KDF salt used; must be the vault email address")
     kdf: Literal[0, 1] = Field(0, description="0 = PBKDF2-SHA256, 1 = Argon2id")
     kdf_iterations: int
     kdf_memory: int | None = Field(None, description="Argon2id, in MiB")
     kdf_parallelism: int | None = None
-    master_password_hash: str = Field(max_length=128, description="base64(PBKDF2(master key, wachtwoord, 1))")
-    user_key: str = Field(max_length=1024, description="User key versleuteld met de master key (EncString)")
-    public_key: str = Field(max_length=4096, description="RSA-publieke sleutel, SPKI DER in base64")
+    master_password_hash: str = Field(max_length=128, description="base64(PBKDF2(master key, password, 1))")
+    user_key: str = Field(max_length=1024, description="User key encrypted with the master key (EncString)")
+    public_key: str = Field(max_length=4096, description="RSA public key, SPKI DER in base64")
     private_key: str = Field(
-        max_length=8192, description="Private key versleuteld met de user key (EncString)"
+        max_length=8192, description="Private key encrypted with the user key (EncString)"
     )
 
     @field_validator("master_password_hash")
@@ -81,7 +86,7 @@ class VaultEnroll(BaseModel):
     @classmethod
     def _enc_string(cls, v: str) -> str:
         if not ENC_STRING_TYPE2.match(v):
-            raise ValueError("verwacht een EncString van type 2 (AES-256-CBC-HMAC)")
+            raise ValueError(_("expected an EncString of type 2 (AES-256-CBC-HMAC)"))
         return v
 
     @field_validator("public_key")
@@ -90,9 +95,9 @@ class VaultEnroll(BaseModel):
         try:
             key = load_der_public_key(base64.b64decode(v, validate=True))
         except ValueError as exc:
-            raise ValueError("public_key is geen geldige SPKI-sleutel") from exc
+            raise ValueError(_("public_key is not a valid SPKI key")) from exc
         if not isinstance(key, rsa.RSAPublicKey) or key.key_size < 2048:
-            raise ValueError("public_key moet een RSA-sleutel van minstens 2048 bit zijn")
+            raise ValueError(_("public_key must be an RSA key of at least 2048 bits"))
         return v
 
     @model_validator(mode="after")
@@ -183,7 +188,7 @@ class VaultUserSummary(BaseModel):
 class VaultUnlock(BaseModel):
     """Ontgrendelen in de VaultX-webinterface, bv. om notities te lezen (fase 7)."""
 
-    master_password_hash: str = Field(max_length=128, description="base64(PBKDF2(master key, wachtwoord, 1))")
+    master_password_hash: str = Field(max_length=128, description="base64(PBKDF2(master key, password, 1))")
 
 
 class VaultUnlockOut(BaseModel):
@@ -207,9 +212,7 @@ class VaultPasswordChange(BaseModel):
     kdf_memory: int | None = None
     kdf_parallelism: int | None = None
     master_password_hash: str = Field(max_length=128)
-    user_key: str = Field(
-        max_length=1024, description="Dezelfde user key, versleuteld met de nieuwe master key"
-    )
+    user_key: str = Field(max_length=1024, description="The same user key, encrypted with the new master key")
 
     @field_validator("current_master_password_hash", "master_password_hash")
     @classmethod
@@ -220,7 +223,7 @@ class VaultPasswordChange(BaseModel):
     @classmethod
     def _enc_string(cls, v: str) -> str:
         if not ENC_STRING_TYPE2.match(v):
-            raise ValueError("verwacht een EncString van type 2 (AES-256-CBC-HMAC)")
+            raise ValueError(_("expected an EncString of type 2 (AES-256-CBC-HMAC)"))
         return v
 
     @model_validator(mode="after")
@@ -260,10 +263,10 @@ class TwoFactorDisable(BaseModel):
 
     master_password_hash: str = Field(max_length=128)
     code: str | None = Field(
-        default=None, min_length=6, max_length=64, description="Code uit de app of de herstelcode"
+        default=None, min_length=6, max_length=64, description="Code from the app or the recovery code"
     )
     security_key: dict[str, Any] | None = Field(
-        default=None, description="PublicKeyCredential (JSON) van navigator.credentials.get"
+        default=None, description="PublicKeyCredential (JSON) from navigator.credentials.get"
     )
 
 
@@ -290,7 +293,7 @@ class SecurityKeyOptions(BaseModel):
 class SecurityKeyAdd(BaseModel):
     name: str = Field(min_length=1, max_length=100)
     credential: dict[str, Any] = Field(
-        description="PublicKeyCredential (JSON) van navigator.credentials.create"
+        description="PublicKeyCredential (JSON) from navigator.credentials.create"
     )
 
 
@@ -306,7 +309,7 @@ class UnlockPasskeyStart(BaseModel):
     master_password_hash: str = Field(max_length=128)
     code: str | None = Field(default=None, min_length=6, max_length=64)
     security_key: dict[str, Any] | None = Field(
-        default=None, description="PublicKeyCredential (JSON) van navigator.credentials.get"
+        default=None, description="PublicKeyCredential (JSON) from navigator.credentials.get"
     )
 
 
@@ -323,10 +326,11 @@ class UnlockPasskeyOptions(BaseModel):
 class UnlockPasskeyAdd(BaseModel):
     name: str = Field(min_length=1, max_length=100)
     credential: dict[str, Any] = Field(
-        description="PublicKeyCredential (JSON) van navigator.credentials.create, zonder PRF-uitvoer"
+        description="PublicKeyCredential (JSON) from navigator.credentials.create, without PRF output"
     )
     wrapped_user_key: str = Field(
-        max_length=1024, description="De user key, versleuteld met HKDF van de PRF-uitvoer (EncString type 2)"
+        max_length=1024,
+        description=("The user key, encrypted with HKDF of the PRF output (EncString type 2)"),
     )
 
 
@@ -337,7 +341,7 @@ class UnlockPasskeyChallenge(BaseModel):
 
 class UnlockPasskeyOpen(BaseModel):
     credential: dict[str, Any] = Field(
-        description="PublicKeyCredential (JSON) van navigator.credentials.get, zonder PRF-uitvoer"
+        description="PublicKeyCredential (JSON) from navigator.credentials.get, without PRF output"
     )
 
 
@@ -359,3 +363,105 @@ class VaultReset(BaseModel):
 
 
 VaultStatusOut.model_rebuild()
+
+
+# --- Herstelsleutel (grote update 18/12, punt 7) -------------------------------------------------
+
+
+def _check_auth(v: str) -> str:
+    try:
+        raw = base64.b64decode(v, validate=True)
+    except ValueError as exc:
+        raise ValueError(_("the recovery proof is not valid base64")) from exc
+    if len(raw) != 32:
+        raise ValueError(_("the recovery proof must be 32 bytes"))
+    return v
+
+
+class RecoveryKeyCreate(BaseModel):
+    """Een herstelsleutel maken: je master password, de user key ingepakt met de sleutel uit de
+    herstelsleutel, en het bewijs (32 bytes, base64) waarvan VaultX enkel een SHA-256 bewaart."""
+
+    master_password_hash: str = Field(max_length=128)
+    enc_user_key: str = Field(max_length=1024)
+    auth: str = Field(max_length=64)
+
+    @field_validator("master_password_hash")
+    @classmethod
+    def _hash_is_32_bytes(cls, v: str) -> str:
+        return _check_hash(v)
+
+    @field_validator("auth")
+    @classmethod
+    def _auth(cls, v: str) -> str:
+        return _check_auth(v)
+
+    @field_validator("enc_user_key")
+    @classmethod
+    def _enc_string(cls, v: str) -> str:
+        if not ENC_STRING_TYPE2.match(v):
+            raise ValueError(_("expected an EncString of type 2 (AES-256-CBC-HMAC)"))
+        return v
+
+
+class RecoveryKeyStatus(BaseModel):
+    exists: bool
+    valid: bool = False
+    created_at: datetime | None = None
+    used_at: datetime | None = None
+
+
+class RecoveryKeyStart(BaseModel):
+    """Stap 1 van herstellen: het bewijs uit de herstelsleutel. VaultX geeft de ingepakte user key."""
+
+    auth: str = Field(max_length=64)
+
+    @field_validator("auth")
+    @classmethod
+    def _auth(cls, v: str) -> str:
+        return _check_auth(v)
+
+
+class RecoveryKeyStartOut(BaseModel):
+    enc_user_key: str
+    kdf: int
+    kdf_iterations: int
+    kdf_memory: int | None = None
+    kdf_parallelism: int | None = None
+
+
+class RecoveryKeyFinish(BaseModel):
+    """Stap 2: het bewijs nog eens, en het nieuwe master password (hash en dezelfde user key, ingepakt
+    met de nieuwe master key), zoals bij het wijzigen van je master password."""
+
+    auth: str = Field(max_length=64)
+    kdf: Literal[0, 1]
+    kdf_iterations: int
+    kdf_memory: int | None = None
+    kdf_parallelism: int | None = None
+    master_password_hash: str = Field(max_length=128)
+    user_key: str = Field(max_length=1024)
+
+    @field_validator("auth")
+    @classmethod
+    def _auth(cls, v: str) -> str:
+        return _check_auth(v)
+
+    @field_validator("master_password_hash")
+    @classmethod
+    def _hash_is_32_bytes(cls, v: str) -> str:
+        return _check_hash(v)
+
+    @field_validator("user_key")
+    @classmethod
+    def _enc_string(cls, v: str) -> str:
+        if not ENC_STRING_TYPE2.match(v):
+            raise ValueError(_("expected an EncString of type 2 (AES-256-CBC-HMAC)"))
+        return v
+
+    @model_validator(mode="after")
+    def _kdf_minimums(self) -> "RecoveryKeyFinish":
+        self.kdf_memory, self.kdf_parallelism = check_kdf(
+            self.kdf, self.kdf_iterations, self.kdf_memory, self.kdf_parallelism
+        )
+        return self

@@ -23,6 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.db import get_sessionmaker
+from app.core.i18n import N_, _
 from app.models import VaultAccount, VaultCipher, VaultCipherVersion, VaultOrg, VaultOrgKey
 from app.repositories import VaultAccountRepository, VaultCipherVersionRepository
 from app.services import job_runs
@@ -34,7 +35,7 @@ from app.services.vault_push import PushType, publish
 log = logging.getLogger(__name__)
 
 MAX_PER_ROUND = 5000
-LABEL = "prullenbak (automatisch)"
+LABEL = N_("trash (automatic)")
 
 
 @dataclass(slots=True)
@@ -58,7 +59,7 @@ class VaultTrash:
     @staticmethod
     def cutoff(days: int, now: datetime | None = None) -> datetime:
         if days < 1:
-            raise ValueError("Minstens 1 dag")
+            raise ValueError(_("At least 1 day"))
         return (now or datetime.now(UTC)) - timedelta(days=days)
 
     async def preview(self, days: int, now: datetime | None = None) -> dict[str, int]:
@@ -72,7 +73,7 @@ class VaultTrash:
             )
         ).all()
         return {
-            "personal": sum(1 for u, _ in rows if u is not None),
+            "personal": sum(1 for u, _unused in rows if u is not None),
             "organization": sum(1 for u, o in rows if u is None and o is not None),
         }
 
@@ -94,7 +95,7 @@ class VaultTrash:
                 archived_at=cipher.archived_at,
                 replaced_at=now,
                 reason="trash_purge",
-                replaced_by=LABEL,
+                replaced_by=_(LABEL),
             )
         )
         await self.db.flush()
@@ -209,7 +210,7 @@ class VaultTrash:
                 result.organization += n
                 result.owners.append(str(oid))
         if result.total:
-            log.info("Prullenbak: %d items definitief verwijderd", result.total)
+            log.info("Trash: %d items permanently deleted", result.total)
         return result
 
 
@@ -227,7 +228,7 @@ async def run_trash(settings: Settings) -> None:
             async with job_runs.track("prullenbak"):
                 await purge_round(settings)
         except Exception:
-            log.exception("Prullenbak legen: ronde mislukt")
+            log.exception("Emptying the trash: round failed")
         await asyncio.sleep(6 * 3600)
 
 

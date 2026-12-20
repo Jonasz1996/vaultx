@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 /**
  * Bitwarden-apps via Authentik (plugin bitwarden-sso, backlog 178).
  *
@@ -77,7 +78,7 @@ function show(root: HTMLElement, title: string, text: string, error = false): vo
   if (error) {
     const a = document.createElement("a");
     a.href = "/";
-    a.textContent = "Naar VaultX";
+    a.textContent = t("ui.bitwardenSso.toVaultx");
     card.append(a);
   }
   main.append(card);
@@ -90,14 +91,14 @@ export async function startBitwardenSso(
   root: HTMLElement,
   go: (url: string) => void = (url) => window.location.replace(url),
 ): Promise<void> {
-  document.title = "VaultX: aanmelden via Authentik";
-  const title = "Aanmelden via Authentik";
+  document.title = t("ui.bitwardenSso.vaultxSignInThroughAuthentik");
+  const title = t("ui.bitwardenSso.signInThroughAuthentik");
   const start = parseSsoHash(hash);
   if (!start) {
-    show(root, title, "Deze aanmeldvraag van de Bitwarden-app is onvolledig. Start de aanmelding opnieuw vanuit de app.", true);
+    show(root, title, t("ui.bitwardenSso.thisSignInRequestFrom"), true);
     return;
   }
-  show(root, title, "Je Bitwarden-app meldt aan via Authentik. Even geduld…");
+  show(root, title, t("ui.bitwardenSso.yourBitwardenAppSignsIn"));
   let res: Response;
   try {
     res = await fetch(`/identity/sso/prevalidate?domainHint=${encodeURIComponent(start.identifier)}`, {
@@ -105,12 +106,12 @@ export async function startBitwardenSso(
       credentials: "same-origin",
     });
   } catch {
-    show(root, title, "VaultX is niet bereikbaar. Probeer het zo meteen opnieuw.", true);
+    show(root, title, t("ui.bitwardenSso.vaultxIsNotReachableTry"), true);
     return;
   }
   const body = (await res.json().catch(() => ({}))) as { token?: unknown; message?: unknown };
   if (!res.ok || typeof body.token !== "string") {
-    const reason = typeof body.message === "string" ? body.message : "Inloggen via Authentik lukt hier niet.";
+    const reason = typeof body.message === "string" ? body.message : t("ui.bitwardenSso.signingInThroughAuthentikDoesn");
     show(root, title, reason, true);
     return;
   }

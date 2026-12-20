@@ -20,6 +20,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
+from app.core.i18n import N_, _
 from app.models import User, UserIdentity
 from app.services.audit import AuditService
 from app.services.authentik_client import AuthentikClient, AuthentikError, user_for_subject
@@ -30,8 +31,8 @@ from app.services.principal import Principal
 
 DAYS = 90
 MAX_LISTED = 500
-NOT_SET = "De Authentik-API is niet ingesteld (Integraties > Authentik-API)."
-NO_RIGHT = f"Het Authentik-token mag de gebruikers niet lezen ({USER_RIGHT})."
+NOT_SET = N_("The Authentik API is not set up (Integrations > Authentik API).")
+NO_RIGHT = N_("The Authentik token may not read the users ({right}).")
 
 
 def _label(u: User) -> str:
@@ -148,12 +149,16 @@ class AuthentikInactiveService:
             "truncated": False,
         }
         if not self.settings.authentik_api_enabled:
-            return out | {"error": NOT_SET}
+            return out | {"error": _(NOT_SET)}
         try:
             async with self.authentik_factory() as client:
                 people = await read_people(client)
         except AuthentikError as exc:
             if exc.status == 403:
-                return out | {"authentik": True, "missing_rights": [USER_RIGHT], "error": NO_RIGHT}
+                return out | {
+                    "authentik": True,
+                    "missing_rights": [USER_RIGHT],
+                    "error": _(NO_RIGHT, right=USER_RIGHT),
+                }
             return out | {"error": exc.message}
         return out | collect(people, accounts, self.settings.authentik_public_base, datetime.now(UTC))

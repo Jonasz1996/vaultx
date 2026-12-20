@@ -28,6 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.db import get_sessionmaker
+from app.core.i18n import _
 from app.core.security import open_secret
 from app.models import ConfigExport
 from app.repositories import NpmConnectionRepository
@@ -130,7 +131,7 @@ class ConfigExportService:
                     self.settings.secret_key.get_secret_value(), ciphertext, f"npm:{conn.id}"
                 )
             except Exception:  # noqa: BLE001 - InvalidTag, ValueError
-                errors.append(f"NPM {name}: het opgeslagen wachtwoord kan niet ontsleuteld worden")
+                errors.append(_("NPM {name}: the stored password can't be decrypted", name=name))
                 out.append(entry)
                 continue
             client: NPMClient = self.npm_factory(conn)
@@ -197,7 +198,7 @@ class ConfigExportService:
         authentik, ak_counts = await self._authentik(errors)
         row = await self.db.get(ConfigExport, export_id)
         if row is None:
-            raise RuntimeError("export verdwenen")
+            raise RuntimeError(_("export disappeared"))
         row.data = {
             "format": FORMAT,
             "created_at": row.created_at.isoformat(),
@@ -295,7 +296,7 @@ async def run_exporter(settings: Settings) -> None:
                 async with job_runs.track("config-export"):
                     await nightly_round(settings)
         except Exception:
-            log.exception("Config-export: ronde mislukt")
+            log.exception("Config export: round failed")
         await asyncio.sleep(15 * 60)
 
 

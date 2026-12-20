@@ -32,6 +32,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.db import get_sessionmaker
+from app.core.i18n import _
 from app.models import AuditChainCheck, AuditCheckpoint, AuditLog
 from app.repositories.audit import chain_key
 from app.services import job_runs, ntfy
@@ -132,27 +133,39 @@ async def run_check(
         await db.commit()
     for r in results:
         if not r.valid:
-            log.warning("Auditketen %s gebroken bij regel #%s: %s", r.chain, r.broken_at_id, r.reason)
+            log.warning("Audit chain %s broken at entry #%s: %s", r.chain, r.broken_at_id, r.reason)
     return results
 
 
 def _which(chain: str) -> str:
-    return "de keten van de instantie" if chain == "instance" else "de keten van een organisatie"
+    return _("the instance chain") if chain == "instance" else _("the chain of an organization")
 
 
 async def notify(settings: Settings, results: list[ChainCheck]) -> None:
     for r in results:
         key = f"audit-keten:{r.chain}"
         if r.valid:
-            await ntfy.resolved(settings, key, f"Auditlog: {_which(r.chain)} klopt weer.", click="/audit")
+            await ntfy.resolved(
+                settings,
+                key,
+                _("Audit log: {value} is correct again.", value=_which(r.chain)),
+                click="/audit",
+            )
             continue
         await ntfy.problem(
             settings,
             key,
-            "Auditlog: keten gebroken",
-            f"In {_which(r.chain)} klopt regel #{r.broken_at_id} niet ({r.reason}). Iemand wijzigde of "
-            "wiste regels buiten VaultX om, rechtstreeks in de database. Bewaar een dump en kijk de "
-            "auditlog na (Keten controleren).",
+            _("Audit log: chain broken"),
+            _(
+                (
+                    "In {value}, entry #{broken_at_id} is wrong ({reason}). Someone changed or deleted "
+                    "entries outside VaultX, directly in the database. Keep a dump and review the audit "
+                    "log (Verify chain)."
+                ),
+                value=_which(r.chain),
+                broken_at_id=r.broken_at_id,
+                reason=r.reason,
+            ),
             priority=ntfy.DEGRADED,
             click="/audit",
         )
@@ -167,7 +180,7 @@ async def run_scheduler(settings: Settings) -> None:
                 if results is not None:
                     await notify(settings, results)
         except Exception as exc:  # noqa: BLE001 - de volgende ronde probeert het opnieuw
-            log.warning("Controle van de auditketen mislukt: %s", exc)
+            log.warning("Audit chain check failed: %s", exc)
         await asyncio.sleep(TICK_SECONDS)
 
 

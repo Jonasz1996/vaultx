@@ -8,7 +8,7 @@ import { api } from "../api/client";
 import { Badge, Card, ErrorBox } from "../components/ui";
 import { formatDate } from "../format";
 import { KIND_LABEL, inlineMarkdown, releaseHeadline, type ReleaseItem, type ReleaseOverview } from "./releaseModel";
-import { useT } from "../i18n";
+import { t as tx, useT } from "../i18n";
 
 export const RELEASES = ["systeem", "releases"];
 
@@ -102,7 +102,7 @@ export function ReleaseCard({ overview }: { overview: ReleaseOverview }) {
           {releases.map((r) => (
             <section key={r.id} aria-label={t("systemStatus.releaseCard.updateOf", { date: formatDate(r.created_at) })}>
               <h3 className="small muted">
-                {t("systemStatus.releaseCard.commit", { date: formatDate(r.created_at) })}{" "}<code>{r.commit_short ?? "onbekend"}</code>{t("systemStatus.releaseCard.version", { version: r.version })}
+                {t("systemStatus.releaseCard.commit", { date: formatDate(r.created_at) })}{" "}<code>{r.commit_short ?? tx("ui.systemReleases.unknown")}</code>{t("systemStatus.releaseCard.version", { version: r.version })}
               </h3>
               <ul className="release-list">
                 {r.items.map((i) => (

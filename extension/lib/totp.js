@@ -2,13 +2,15 @@
 // los base32-geheim. Enkel WebCrypto, zodat het ook in Node getest kan worden.
 (function (root) {
   "use strict";
+  // Messages in the extension language (lib/i18n.js); without that library (tests) in Dutch.
+  const t = (s, v) => (root.VXI18n ? root.VXI18n.t(s, v) : s);
 
   const ALGOS = { SHA1: "SHA-1", SHA256: "SHA-256", SHA512: "SHA-512" };
 
   function base32Decode(input) {
     const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
     const clean = input.toUpperCase().replace(/[\s=-]/g, "");
-    if (!clean || /[^A-Z2-7]/.test(clean)) throw new Error("Ongeldig TOTP-geheim");
+    if (!clean || /[^A-Z2-7]/.test(clean)) throw new Error(t("Ongeldig TOTP-geheim"));
     let bits = 0;
     let value = 0;
     const out = [];

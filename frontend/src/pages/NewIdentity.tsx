@@ -8,6 +8,7 @@ import { api } from "../api/client";
 import type { Me } from "../api/types";
 import { ErrorBox } from "../components/ui";
 import { userLabel } from "../format";
+import { t } from "../i18n";
 
 interface Pending {
   username: string | null;
@@ -37,7 +38,7 @@ export function NewIdentityPage() {
   }, []);
 
   const here = `/login/nieuw${next !== "/" ? `?next=${encodeURIComponent(next)}` : ""}`;
-  const who = pending ? (pending.username ?? pending.email ?? "deze identiteit") : "";
+  const who = pending ? (pending.username ?? pending.email ?? t("ui.newIdentity.thisIdentity")) : "";
 
   const run = async (action: () => Promise<void>) => {
     setBusy(true);
@@ -73,65 +74,63 @@ export function NewIdentityPage() {
         <h1>VaultX</h1>
         {pending === undefined ? (
           <p className="muted" role="status">
-            Laden…
+            {t("ui.newIdentity.loading")}
           </p>
         ) : linked ? (
           <>
             <div className="info-box">
-              Gekoppeld. Voortaan kom je met Authentik-account <strong>{linked}</strong> in je VaultX-account
+              {t("ui.newIdentity.linkedFromNowOnWith")} <strong>{linked}</strong> {t("ui.newIdentity.youGetIntoYourVaultx")}
               {me ? ` ${userLabel(me)}` : ""}.
             </div>
             <a className="btn btn-primary btn-wide" href={next}>
-              Verder
+              {t("ui.newIdentity.continue")}
             </a>
           </>
         ) : !pending ? (
           <>
-            <p className="muted">Er wacht geen Authentik-account op een keuze (meer). Log opnieuw in.</p>
+            <p className="muted">{t("ui.newIdentity.noAuthentikAccountIsWaiting")}</p>
             <a className="btn btn-primary btn-wide" href="/login?lokaal=1">
-              Naar de loginpagina
+              {t("ui.newIdentity.toTheLoginPage")}
             </a>
           </>
         ) : (
           <>
             <p>
-              Je meldde aan bij Authentik als <strong>{who}</strong>
-              {pending.email && pending.email !== who ? ` (${pending.email})` : ""}. VaultX kent dat account nog niet.
+              {t("ui.newIdentity.youSignedInToAuthentik")} <strong>{who}</strong>
+              {pending.email && pending.email !== who ? ` (${pending.email})` : ""}{t("ui.newIdentity.vaultxDoesnTKnowThat")}
             </p>
             <ErrorBox error={error} />
             {me ? (
               <>
                 <p className="muted small">
-                  Je bent aangemeld als <strong>{userLabel(me)}</strong>. Na het koppelen kom je met {who} in dit
-                  account, met dezelfde kluis en notities.
+                  {t("ui.newIdentity.youReSignedInAs")} <strong>{userLabel(me)}</strong>{t("ui.newIdentity.afterLinkingWith")} {who} {t("ui.newIdentity.youGetIntoThisAccount")}
                 </p>
                 <button className="btn btn-primary btn-wide" onClick={link} disabled={busy}>
-                  Koppelen aan {userLabel(me)}
+                  {t("ui.newIdentity.linkTo")} {userLabel(me)}
                 </button>
               </>
             ) : (
               <>
                 <p className="muted small">
-                  Heb je al een VaultX-account? Log daar eerst mee in (bv. met e-mail en wachtwoord), daarna koppel je{" "}
-                  {who} eraan.
+                  {t("ui.newIdentity.doYouAlreadyHaveA")}{" "}
+                  {who} {t("ui.newIdentity.toIt")}
                 </p>
                 <a className="btn btn-primary btn-wide" href={`/login?lokaal=1&next=${encodeURIComponent(here)}`}>
-                  Koppelen aan mijn bestaande account
+                  {t("ui.newIdentity.linkToMyExistingAccount")}
                 </a>
               </>
             )}
             {pending.can_create ? (
               <button className="btn btn-wide" onClick={create} disabled={busy}>
-                Nieuw VaultX-account maken
+                {t("ui.newIdentity.createNewVaultxAccount")}
               </button>
             ) : (
               <p className="muted small">
-                Nieuwe accounts via Authentik staan uit. Heb je nog geen VaultX-account, vraag er dan een aan
-                de beheerder.
+                {t("ui.newIdentity.newAccountsThroughAuthentikAre")}
               </p>
             )}
             <button className="btn btn-ghost btn-wide" onClick={cancel} disabled={busy}>
-              Annuleren
+              {t("ui.newIdentity.cancel")}
             </button>
           </>
         )}

@@ -12,6 +12,7 @@ from fastapi.routing import APIRoute
 
 from app.api.deps import DbSession, MetaDep, SettingsDep
 from app.core.errors import NotFoundError, VaultXError
+from app.core.i18n import _
 from app.schemas.bitwarden import api_error_json, identity_error_json
 from app.services.vault import StaleCipherError
 from app.services.vault_auth import IdentityError, VaultAuthError, VaultAuthService, VaultCaller
@@ -21,8 +22,8 @@ def _validation_message(exc: RequestValidationError) -> tuple[str, dict[str, lis
     fields: dict[str, list[str]] = {}
     for err in exc.errors():
         loc = ".".join(str(x) for x in err.get("loc", ()) if x not in ("body", "query", "path"))
-        fields.setdefault(loc or "request", []).append(str(err.get("msg", "ongeldig")))
-    first = next(iter(fields.items()), ("request", ["ongeldig"]))
+        fields.setdefault(loc or "request", []).append(str(err.get("msg", _("invalid"))))
+    first = next(iter(fields.items()), ("request", [_("invalid")]))
     return f"{first[0]}: {first[1][0]}", fields
 
 
@@ -48,7 +49,7 @@ class BitwardenRoute(APIRoute):
             except StaleCipherError:
                 return JSONResponse(
                     api_error_json(
-                        "De kopie van dit item op je toestel is verouderd. Synchroniseer en probeer opnieuw."
+                        _("The copy of this item on your device is outdated. Sync and try again.")
                     ),
                     status_code=400,
                 )
@@ -71,13 +72,13 @@ class BitwardenRoute(APIRoute):
 
 def vault_enabled(settings: SettingsDep) -> None:
     if not settings.vault_enabled:
-        raise NotFoundError("De kluis is uitgeschakeld op deze server")
+        raise NotFoundError(_("The vault is switched off on this server"))
 
 
 async def vault_caller(request: Request, db: DbSession, settings: SettingsDep, meta: MetaDep) -> VaultCaller:
     authz = request.headers.get("authorization", "")
     if not authz.lower().startswith("bearer "):
-        raise VaultAuthError("Niet ingelogd")
+        raise VaultAuthError(_("Not logged in"))
     return await VaultAuthService(db, settings).authenticate(authz[7:].strip(), meta)
 
 

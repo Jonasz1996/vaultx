@@ -21,6 +21,7 @@ from app import plugins
 from app.api.auth import STATE_COOKIE, STATE_MAX_AGE, _authentik_origin, _cookie_secure, _serializer
 from app.api.bitwarden.deps import vault_enabled
 from app.api.deps import OIDCDep, SettingsDep
+from app.core.i18n import _
 from app.core.security import new_token, pkce_challenge
 from app.schemas.bitwarden import api_error_json
 from app.services import bitwarden_sso
@@ -37,21 +38,21 @@ def _to_login(code: str) -> RedirectResponse:
     return RedirectResponse(f"/login?{urlencode({'error': code})}", status_code=303)
 
 
-@router.get("/sso/prevalidate", summary="Bitwarden-apps via Authentik: kan eenmalige aanmelding hier?")
+@router.get("/sso/prevalidate", summary="Bitwarden apps via Authentik: is single sign-on possible here?")
 async def prevalidate(settings: SettingsDep, domainHint: Annotated[str, Query(max_length=256)] = "") -> Any:  # noqa: N803
     """De apps vragen dit vóór ze de browser openen. De SSO-identificatie (``domainHint``) maakt
     niet uit: VaultX kent één identity provider. Het token gaat als ``ssoToken`` mee naar
     authorize en wordt daar niet gebruikt (zoals bij Vaultwarden)."""
     if not plugins.is_enabled(bitwarden_sso.PLUGIN, settings):
-        return JSONResponse(api_error_json(bitwarden_sso.OFF), status_code=400)
+        return JSONResponse(api_error_json(_(bitwarden_sso.OFF)), status_code=400)
     return {"token": new_token(24)}
 
 
 @router.get(
     "/connect/authorize",
-    summary="Bitwarden-apps via Authentik: naar Authentik (OAuth2 authorization code + PKCE)",
+    summary="Bitwarden apps via Authentik: to Authentik (OAuth2 authorization code + PKCE)",
     response_class=RedirectResponse,
-    responses={303: {"description": "Naar Authentik, of naar de loginpagina met de reden"}},
+    responses={303: {"description": "To Authentik, or to the login page with the reason"}},
 )
 async def authorize(
     request: Request,
@@ -78,7 +79,7 @@ async def authorize(
         origins=settings.allowed_origins,
     )
     if pending is None:
-        log.info("Bitwarden-SSO: ongeldige vraag van client %r naar %r", client_id[:16], redirect_uri[:80])
+        log.info("Bitwarden SSO: invalid request from client %r to %r", client_id[:16], redirect_uri[:80])
         return _to_login("bitwarden_sso_request")
     if not settings.oidc_configured:
         return _to_login("authentik_not_configured")
@@ -125,7 +126,7 @@ class SsoEmailIn(BaseModel):
 
 @api_router.post(
     "/organizations/domain/sso/verified",
-    summary="Bitwarden-apps via Authentik: de SSO-identificatie bij een e-mailadres",
+    summary="Bitwarden apps via Authentik: the SSO identifier for an email address",
 )
 async def verified_domains(settings: SettingsDep, body: SsoEmailIn | None = None) -> Any:
     """Na *Eenmalige aanmelding gebruiken* vraagt de app (webkluis-pagina, Android, iPhone) hiermee
@@ -134,7 +135,7 @@ async def verified_domains(settings: SettingsDep, body: SsoEmailIn | None = None
     wie een account heeft. Plugin uit: 404, zoals vroeger; de app vraagt de identificatie dan zelf,
     zonder foutmelding."""
     if not plugins.is_enabled(bitwarden_sso.PLUGIN, settings):
-        return JSONResponse(api_error_json(bitwarden_sso.OFF), status_code=404)
+        return JSONResponse(api_error_json(_(bitwarden_sso.OFF)), status_code=404)
     email = body.email.strip().lower() if body else ""
     domain = email.rpartition("@")[2] if "@" in email else ""
     return {

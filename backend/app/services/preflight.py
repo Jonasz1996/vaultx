@@ -45,6 +45,8 @@ from alembic.script import ScriptDirectory
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.i18n import _
+
 ROOT = Path(__file__).resolve().parents[3]
 _VERSION = re.compile(r'^__version__\s*=\s*"([^"]+)"', re.M)
 _REQ_NAME = re.compile(r"^([A-Za-z0-9_.-]+)(\[[^\]]*\])?")
@@ -64,7 +66,10 @@ def _backend(root: Path) -> Path:
     backend = root / "backend"
     if not (backend / "alembic" / "versions").is_dir() or not (backend / "requirements.txt").is_file():
         raise PreflightError(
-            f"{root} is geen VaultX-checkout (backend/alembic en backend/requirements.txt ontbreken)"
+            _(
+                "{root} is not a VaultX checkout (backend/alembic and backend/requirements.txt are missing)",
+                root=root,
+            )
         )
     return backend
 
@@ -134,7 +139,9 @@ def static_migrations(root: Path) -> tuple[list[str], list[dict[str, str]]]:
         try:
             tree = ast.parse(path.read_text(encoding="utf-8"))
         except (SyntaxError, UnicodeDecodeError) as exc:
-            raise PreflightError(f"Migratie {path.name} is geen geldige Python: {exc}") from exc
+            raise PreflightError(
+                _("Migration {name} is not valid Python: {exc}", name=path.name, exc=exc)
+            ) from exc
         found: dict[str, Any] = {}
         for node in tree.body:
             if isinstance(node, ast.Assign) and len(node.targets) == 1:
@@ -153,7 +160,7 @@ def static_migrations(root: Path) -> tuple[list[str], list[dict[str, str]]]:
         doc = (ast.get_docstring(tree) or "").split("\n\n", 1)[0].strip()
         revs[rev] = {"id": rev, "description": doc, "down": downs, "scans": found.get("preflight_scans")}
     if not revs:
-        raise PreflightError("Geen migraties gevonden in backend/alembic/versions")
+        raise PreflightError(_("No migrations found in backend/alembic/versions"))
     parents = {d for r in revs.values() for d in r["down"]}
     heads = sorted(set(revs) - parents)
     # Van oud naar nieuw: een revisie komt pas na al haar voorgangers.
@@ -163,7 +170,7 @@ def static_migrations(root: Path) -> tuple[list[str], list[dict[str, str]]]:
     while todo:
         ready = [r for r in todo if all(d in done or d not in revs for d in revs[r]["down"])]
         if not ready:
-            raise PreflightError("Migraties vormen een kring (down_revision)")
+            raise PreflightError(_("Migrations form a cycle (down_revision)"))
         for r in ready:
             ordered.append(_revision(r, revs[r]["description"], revs[r]["scans"]))
             done.add(r)
@@ -182,11 +189,11 @@ def unpack_bundle(data: bytes) -> Iterator[Path]:
     een tijdelijke map: enkel requirements.txt, app/__init__.py, de migraties en CHANGELOG.md, gewone
     bestanden, geen absolute paden of ``..``. Wordt na afloop gewist."""
     if len(data) > MAX_BUNDLE:
-        raise PreflightError(f"Bundel groter dan {MAX_BUNDLE // (1024 * 1024)} MB")
+        raise PreflightError(_("Bundle bigger than {value} MB", value=MAX_BUNDLE // (1024 * 1024)))
     try:
         tar = tarfile.open(fileobj=io.BytesIO(data), mode="r:*")  # noqa: SIM115 - gesloten in de with hieronder
     except tarfile.TarError as exc:
-        raise PreflightError(f"Geen tar of tar.gz: {exc}") from exc
+        raise PreflightError(_("Not a tar or tar.gz: {exc}", exc=exc)) from exc
     with tar, tempfile.TemporaryDirectory(prefix="vaultx-preflight-") as tmp:
         out = Path(tmp)
         prefixes: set[str] = set()
@@ -198,10 +205,10 @@ def unpack_bundle(data: bytes) -> Iterator[Path]:
                 continue
             parts = Path(name).parts
             if name.startswith("/") or ".." in parts:
-                raise PreflightError(f"Ongeldig pad in de bundel: {member.name}")
+                raise PreflightError(_("Invalid path in the bundle: {name}", name=member.name))
             count += 1
             if count > 2000 or member.size > 5 * 1024 * 1024:
-                raise PreflightError("Bundel bevat te veel of te grote bestanden")
+                raise PreflightError(_("Bundle contains too many or too big files"))
             if m and m.group(2) == "requirements.txt":
                 prefixes.add(m.group(1) or "")
             src = tar.extractfile(member)
@@ -212,11 +219,11 @@ def unpack_bundle(data: bytes) -> Iterator[Path]:
             dest.write_bytes(src.read())
         if len(prefixes) != 1:
             raise PreflightError(
-                "Bundel moet precies één VaultX-checkout bevatten (backend/requirements.txt)"
+                _("Bundle must contain exactly one VaultX checkout (backend/requirements.txt)")
             )
         root = out.joinpath(*Path(prefixes.pop()).parts)
         if not (root / "backend" / "alembic" / "versions").is_dir():
-            raise PreflightError("Bundel bevat geen backend/alembic/versions")
+            raise PreflightError(_("Bundle contains no backend/alembic/versions"))
         _backend(root)
         yield root
 
@@ -319,7 +326,7 @@ def version(root: Path) -> str | None:
 
 
 def code_info(root: Path = ROOT) -> dict[str, Any]:
-    heads, _ = migrations(root)
+    heads, _unused = migrations(root)
     reqs = requirements(root)
     digest = hashlib.sha256("\n".join(sorted(reqs.values())).encode()).hexdigest()
     return {"version": version(root), "migrations": heads, "requirements_sha256": digest}
@@ -350,21 +357,28 @@ def compare(
     notes: list[str] = []
     if added:
         notes.append(
-            f"{len(added)} nieuwe migratie(s): de eerste node die start voert ze uit onder de lock; "
-            "oude nodes blijven werken (database 'ahead')."
+            _(
+                (
+                    "{value} new migration(s): the first node that starts runs them under the lock; old "
+                    "nodes keep working (database 'ahead')."
+                ),
+                value=len(added),
+            )
         )
     if removed:
         notes.append(
-            "Terug naar oudere code: de database blijft op de nieuwere migratie. VaultX leest dan wel, "
-            "maar weigert schrijven (schema guard) tot de nieuwere code terug staat. "
-            "Geen downgrade zonder back-up."
+            _(
+                "Back to older code: the database stays at the newer migration. VaultX then reads, but "
+                "refuses writes (schema guard) until the newer code is back. No downgrade without a "
+                "backup."
+            )
         )
     if req["added"] or req["removed"] or req["changed"]:
         notes.append(
-            "Andere Python-afhankelijkheden: pip install -r backend/requirements.txt hoort bij de update."
+            _("Different Python dependencies: pip install -r backend/requirements.txt is part of the update.")
         )
     if not notes:
-        notes.append("Geen migraties en geen nieuwe afhankelijkheden: enkel code.")
+        notes.append(_("No migrations and no new dependencies: only code."))
     # Backlog 133: de rijen van CHANGELOG.md die er in de nieuwe commit bij komen (enkel als beide
     # checkouts het bestand hebben; anders zou elke rij "nieuw" lijken).
     cur_log, new_log = changelog(current), changelog(target)
@@ -382,11 +396,21 @@ def compare(
         if todo:
             prs = ", ".join(f"#{r['pr']}" for r in todo)
             notes.append(
-                f"{len(todo)} PR('s) vragen iets bij de update ({prs}): zie Bij de update (changelog.added)."
+                _(
+                    "{value} PR(s) ask for something on update ({prs}): see On update (changelog.added).",
+                    value=len(todo),
+                    prs=prs,
+                )
             )
         if info:
             prs = ", ".join(f"#{r['pr']}" for r in info)
-            notes.append(f"{len(info)} PR('s) met uitleg, maar niets te doen ({prs}): zie Bij de update.")
+            notes.append(
+                _(
+                    "{value} PR(s) with explanation, but nothing to do ({prs}): see On update.",
+                    value=len(info),
+                    prs=prs,
+                )
+            )
     out: dict[str, Any] = {
         "current": {"version": version(current), "migrations": cur_heads},
         "target": {"version": version(target), "migrations": new_heads},
@@ -462,15 +486,15 @@ async def count_rows(
 def duration(seconds: float) -> str:
     """Een ruwe duur in woorden: een schatting, geen belofte."""
     if seconds < 1:
-        return "minder dan een seconde"
+        return _("less than a second")
     if seconds < LONG_SECONDS:
-        return "enkele seconden"
+        return _("a few seconds")
     if seconds < 55:
-        return f"ongeveer {max(10, round(seconds / 10) * 10)} seconden"
+        return _("about {value} seconds", value=max(10, round(seconds / 10) * 10))
     minutes = round(seconds / 60)
     if minutes < 60:
-        return "ongeveer 1 minuut" if minutes <= 1 else f"ongeveer {minutes} minuten"
-    return f"ongeveer {seconds / 3600:.1f} uur".replace(".", ",")
+        return _("about 1 minute") if minutes <= 1 else _("about {minutes} minutes", minutes=minutes)
+    return _("about {value} hours", value=f"{seconds / 3600:.1f}").replace(".", ",")
 
 
 def _thousands(n: int) -> str:
@@ -498,53 +522,72 @@ def apply_counts(report: dict[str, Any], counts: dict[tuple[str, str | None], tu
     if total >= LONG_SECONDS:
         report["notes"].insert(
             1,
-            f"De nieuwe migraties doorlopen grote tabellen: reken op {duration(total)} voor de eerste node "
-            "die start (de andere nodes wachten tot ze klaar is).",
+            _(
+                (
+                    "The new migrations go through large tables: count on {value} for the first node that "
+                    "starts (the other nodes wait until it's done)."
+                ),
+                value=duration(total),
+            ),
         )
 
 
 def scan_text(scan: dict[str, Any]) -> str:
     """Eén regel onder de migratie: wat ze doorloopt en hoe lang dat ongeveer duurt."""
-    what = scan.get("what") or "doorloopt {n} rijen van " + scan["table"]
+    what = scan.get("what") or _("goes through {n} rows of ") + scan["table"]
     if scan.get("rows") is None:
-        return what.replace("{n}", "alle") + " (niet geteld: geen database)"
+        return what.replace("{n}", _("all")) + _(" (not counted: no database)")
     n = _thousands(scan["rows"]) if scan.get("exact", True) else "ongeveer " + _thousands(scan["rows"])
-    return f"{what.replace('{n}', n)}: reken op {duration(scan['seconds'])}"
+    return _("{value}: count on {value2}", value=what.replace("{n}", n), value2=duration(scan["seconds"]))
 
 
 def render(r: dict[str, Any]) -> str:
     lines = [
-        f"Nu:     VaultX {r['current']['version']}, migratie {', '.join(r['current']['migrations'])}",
-        f"Straks: VaultX {r['target']['version']}, migratie {', '.join(r['target']['migrations'])}",
+        _(
+            "Now:    VaultX {version}, migration {value}",
+            version=r["current"]["version"],
+            value=", ".join(r["current"]["migrations"]),
+        ),
+        _(
+            "Later:  VaultX {version}, migration {value}",
+            version=r["target"]["version"],
+            value=", ".join(r["target"]["migrations"]),
+        ),
     ]
     if "database" in r:
-        lines.append(f"Database: migratie {', '.join(r['database']['migrations']) or '(geen)'}")
+        lines.append(
+            _("Database: migration {value}", value=", ".join(r["database"]["migrations"]) or _("(none)"))
+        )
     for m in r["migrations"]["added"]:
-        lines.append(f"  + migratie {m['id']}: {m['description']}")
+        lines.append(_("  + migration {id}: {description}", id=m["id"], description=m["description"]))
         lines += [f"      {scan_text(scan)}" for scan in m.get("scans", [])]
     for m in r["migrations"]["removed"]:
-        lines.append(f"  - migratie {m['id']}: {m['description']}")
+        lines.append(_("  - migration {id}: {description}", id=m["id"], description=m["description"]))
     for key, sign in (("added", "+"), ("removed", "-"), ("changed", "~")):
         for line in r["requirements"][key]:
             lines.append(f"  {sign} pip {line}")
     lines += [f"* {n}" for n in r["notes"]]
     added = (r.get("changelog") or {}).get("added") or []
     if added:
-        lines.append(f"Bij de update (CHANGELOG.md, {len(added)} nieuwe PR('s)):")
+        lines.append(_("On update (CHANGELOG.md, {value} new PR(s)):", value=len(added)))
 
         def kind(x: dict[str, Any]) -> str:
             # Een antwoord van een oudere VaultX (via de API) heeft nog geen kind.
             return x.get("kind") or ("doen" if x["action"] else "niets")
 
-        for heading, wanted in (("Te doen:", "doen"), ("Goed om te weten (niets te doen):", "weten")):
+        for heading, wanted in ((_("To do:"), "doen"), (_("Good to know (nothing to do):"), "weten")):
             rows = [x for x in added if kind(x) == wanted]
             if rows:
                 lines.append(f"  {heading}")
             for row in rows:
-                mig = f", migratie {row['migration']}" if row["migration"] not in ("", "geen") else ""
+                mig = (
+                    _(", migration {migration}", migration=row["migration"])
+                    if row["migration"] not in ("", "geen")
+                    else ""
+                )
                 lines.append(f"  #{row['pr']} {row['title']}{mig}")
                 lines.append(f"      -> {_plain(row['on_update'])}")
         rest = [f"#{x['pr']}" for x in added if kind(x) == "niets"]
         if rest:
-            lines.append(f"  Niets te doen voor {', '.join(rest)}.")
+            lines.append(_("  Nothing to do for {value}.", value=", ".join(rest)))
     return "\n".join(lines)

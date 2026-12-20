@@ -1,5 +1,5 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   buildTree,
   cleanPath,
@@ -25,6 +25,11 @@ import {
 } from "./model";
 import { batches } from "./store";
 import { exportable, exportZip, planImport, readZip } from "./transfer";
+import { setLocale } from "../i18n";
+
+// These tests check the Dutch texts.
+beforeAll(() => setLocale("nl"));
+afterAll(() => setLocale("en"));
 
 const file = (path: string, body = "", extra: Partial<ConfigFile> = {}): ConfigFile => ({
   v: 1,

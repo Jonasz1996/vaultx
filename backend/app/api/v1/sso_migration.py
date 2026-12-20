@@ -64,7 +64,7 @@ def _plan_out(plan: MigrationPlan) -> SsoPlanOut:
 @router.get(
     "/sso-migration/opruimen",
     response_model=AuthentikCleanupOut,
-    summary="Opruimlijst voor Authentik: host weg uit NPM, provider zonder app, 90 dagen geen aanmelding",
+    summary="Cleanup list for Authentik: host gone from NPM, provider without app, 90 days without sign-in",
 )
 async def cleanup(request: Request, p: CurrentPrincipal, db: DbSession, settings: SettingsDep):
     svc = AuthentikCleanupService(db, settings, getattr(request.app.state, "authentik_client_factory", None))
@@ -74,18 +74,18 @@ async def cleanup(request: Request, p: CurrentPrincipal, db: DbSession, settings
 @router.get(
     "/sso-migration",
     response_model=SsoOverviewOut,
-    summary="SSO-migratie: per app de huidige en aanbevolen loginmethode en de status",
+    summary="SSO migration: per app the current and recommended login method and the status",
 )
 async def overview(p: CurrentPrincipal, svc: SsoDep, organization_id: UUID | None = None):
     return await svc.list(p, organization_id)
 
 
-@router.get(base, response_model=SsoMigrationOut, summary="SSO-migratie van één app")
+@router.get(base, response_model=SsoMigrationOut, summary="SSO migration of one app")
 async def get_one(org_id: UUID, app_id: UUID, p: CurrentPrincipal, svc: SsoDep):
     return await svc.get(p, org_id, app_id)
 
 
-@router.put(base, response_model=SsoMigrationOut, summary="Doelmethode kiezen (leeg = aanbevolen)")
+@router.put(base, response_model=SsoMigrationOut, summary="Choose the target method (empty = recommended)")
 async def set_target(org_id: UUID, app_id: UUID, data: SsoTargetIn, p: CurrentPrincipal, svc: SsoDep):
     return await svc.set_target(p, org_id, app_id, data.target_method, data.notes)
 
@@ -93,7 +93,7 @@ async def set_target(org_id: UUID, app_id: UUID, data: SsoTargetIn, p: CurrentPr
 @router.post(
     base + "/breakglass",
     response_model=SsoMigrationOut,
-    summary="Break-glass account registreren (het wachtwoord staat enkel versleuteld in je kluis)",
+    summary="Register a break-glass account (the password is only stored encrypted in your vault)",
 )
 async def set_breakglass(org_id: UUID, app_id: UUID, data: BreakglassIn, p: CurrentPrincipal, svc: SsoDep):
     return await svc.set_breakglass(p, org_id, app_id, data.username, data.cipher_id)
@@ -102,19 +102,19 @@ async def set_breakglass(org_id: UUID, app_id: UUID, data: BreakglassIn, p: Curr
 @router.post(
     base + "/breakglass/tested",
     response_model=SsoMigrationOut,
-    summary="Bevestigen dat het break-glass account werkt in de app",
+    summary="Confirm that the break-glass account works in the app",
 )
 async def breakglass_tested(org_id: UUID, app_id: UUID, p: CurrentPrincipal, svc: SsoDep):
     return await svc.breakglass_tested(p, org_id, app_id)
 
 
-@router.post(base + "/status", response_model=SsoMigrationOut, summary="Status met de hand zetten")
+@router.post(base + "/status", response_model=SsoMigrationOut, summary="Set the status by hand")
 async def set_status(org_id: UUID, app_id: UUID, data: SsoStatusIn, p: CurrentPrincipal, svc: SsoDep):
     return await svc.set_status(p, org_id, app_id, data.status)
 
 
 @router.post(
-    base + "/preview", response_model=SsoPlanOut, summary="Dry-run: wat VaultX zou doen; wijzigt niets"
+    base + "/preview", response_model=SsoPlanOut, summary="Dry run: what VaultX would do; changes nothing"
 )
 async def preview(org_id: UUID, app_id: UUID, data: SsoRequestIn, p: CurrentPrincipal, svc: SsoDep):
     return _plan_out(await svc.preview(p, org_id, app_id, _req(data)))
@@ -123,7 +123,7 @@ async def preview(org_id: UUID, app_id: UUID, data: SsoRequestIn, p: CurrentPrin
 @router.post(
     base + "/apply",
     response_model=SsoApplyOut,
-    summary="Omzetten: provider en applicatie in Authentik (en bij forward-auth de NPM-host)",
+    summary="Convert: provider and application in Authentik (and with forward auth the NPM host)",
 )
 async def apply(org_id: UUID, app_id: UUID, data: SsoRequestIn, p: CurrentPrincipal, svc: SsoDep):
     return await svc.apply(p, org_id, app_id, _req(data))
@@ -132,7 +132,7 @@ async def apply(org_id: UUID, app_id: UUID, data: SsoRequestIn, p: CurrentPrinci
 @router.post(
     base + "/rollback/preview",
     response_model=SsoPlanOut,
-    summary="Dry-run van SSO terugdraaien: wat VaultX in Authentik of NPM weghaalt",
+    summary="Dry run of rolling back SSO: what VaultX removes in Authentik or NPM",
 )
 async def rollback_preview(org_id: UUID, app_id: UUID, p: CurrentPrincipal, svc: SsoDep):
     return _plan_out(await svc.rollback_preview(p, org_id, app_id))
@@ -141,7 +141,7 @@ async def rollback_preview(org_id: UUID, app_id: UUID, p: CurrentPrincipal, svc:
 @router.post(
     base + "/rollback",
     response_model=SsoApplyOut,
-    summary="SSO terugdraaien: provider/applicatie in Authentik of forward-auth in NPM weg, status lokaal",
+    summary="Roll back SSO: provider/application in Authentik or forward auth in NPM gone, status local",
 )
 async def rollback(org_id: UUID, app_id: UUID, p: CurrentPrincipal, svc: SsoDep):
     return await svc.rollback(p, org_id, app_id)

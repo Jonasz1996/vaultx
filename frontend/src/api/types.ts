@@ -901,6 +901,9 @@ export interface LinkCollection {
   created_at: string;
   updated_at: string;
   link_count: number;
+  /** Plugin links-bladwijzerbalk: de collectie van de bladwijzerbalk, en de plaats in haar map. */
+  browser_bar?: boolean;
+  position?: number | null;
 }
 
 /** RSS- of Atom-feed die nieuwe items als link in een collectie zet (backlog 193, plugin links-rss). */

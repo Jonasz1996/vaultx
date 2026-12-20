@@ -34,13 +34,14 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
+from app.core.i18n import N_, _
 from app.services.npm_protect import BLOCK_RE as AUTHENTIK_BLOCK_RE
 from app.services.npm_protect import HEADER_LOGIN_RE as BLOCK_RE
 from app.services.npm_protect import Check, sanitize_location
 
 LABEL = "header-login"
 HEADER_RE = re.compile(r"^[A-Za-z][A-Za-z0-9-]{0,62}$")
-FIELDS = {"username": "gebruikersnaam", "email": "e-mail", "name": "naam", "uid": "uid"}
+FIELDS = {"username": N_("username"), "email": N_("email"), "name": N_("name"), "uid": "uid"}
 # Headers die nginx of NPM zelf zetten, of die de app nooit als login mag zien.
 RESERVED = {
     "host",
@@ -106,19 +107,15 @@ def _append(cfg: str, block: str) -> str:
 
 def pass_block(header: str, fld: str) -> str:
     return (
-        f"# >>> vaultx:{LABEL} ({header} = {FIELDS[fld]} uit Authentik)\n"
-        f"proxy_set_header {header} $authentik_{fld};\n"
-        f"# <<< vaultx:{LABEL}\n"
+        f"# >>> vaultx:{LABEL} ({header} = {_(FIELDS[fld])} from Authentik)\nproxy_set_header {header} "
+        f"$authentik_{fld};\n# <<< vaultx:{LABEL}\n"
     )
 
 
 def guard_block(header: str) -> str:
     return (
-        f"# >>> vaultx:{LABEL} ({header} van buitenaf geweigerd)\n"
-        f"if (${_var(header)}) {{\n"
-        "    return 400;\n"
-        "}\n"
-        f"# <<< vaultx:{LABEL}\n"
+        f"# >>> vaultx:{LABEL} ({header} from outside refused)\nif (${_var(header)}) {{\n    return "
+        f"400;\n}}\n# <<< vaultx:{LABEL}\n"
     )
 
 
@@ -145,18 +142,23 @@ def plan_header_login(host: dict[str, Any], header: str, fld: str, enabled: bool
     plan = HeaderPlan()
     header = header.strip()
     if not HEADER_RE.fullmatch(header):
-        plan.block("header_invalid", "Een header bestaat uit letters, cijfers en streepjes, bv. Remote-User.")
+        plan.block("header_invalid", _("A header consists of letters, digits and dashes, e.g. Remote-User."))
     elif header.lower() in RESERVED or header.lower().startswith("x-authentik-"):
-        plan.block("header_reserved", f"{header} zet nginx, NPM of Authentik zelf. Kies een andere header.")
+        plan.block(
+            "header_reserved",
+            _(("{header} is set by nginx, NPM or Authentik itself. Choose another header."), header=header),
+        )
     if fld not in FIELDS:
-        plan.block("field_invalid", "Kies gebruikersnaam, e-mail, naam of uid.")
+        plan.block("field_invalid", _("Choose username, email, name or uid."))
     locs = host.get("locations") or []
     protected = [loc for loc in locs if _protected(loc)]
     if not protected:
         plan.block(
             "not_protected",
-            "Deze host heeft geen Authentik-bescherming van VaultX. Bescherm hem eerst met Authentik: "
-            "zonder Authentik ervoor kan iedereen de header zelf meesturen.",
+            _(
+                "This host has no VaultX Authentik protection. Protect it with Authentik first: "
+                "without Authentik in front anyone can send the header themselves."
+            ),
         )
     if plan.blocked:
         return plan
@@ -175,22 +177,36 @@ def plan_header_login(host: dict[str, Any], header: str, fld: str, enabled: bool
     paths = ", ".join(str(loc.get("path")) for loc in protected)
     if enabled:
         plan.steps.append(
-            f"NPM: in location {paths} de header {header} zetten op de {FIELDS[fld]} uit Authentik."
+            _(
+                "NPM: in location {paths} set the header {header} to the {value} from Authentik.",
+                paths=paths,
+                header=header,
+                value=_(FIELDS[fld]),
+            )
         )
     else:
-        plan.steps.append(f"NPM: de header {header} niet meer doorgeven in location {paths}.")
-    plan.steps.append(f"NPM: in Advanced een verzoek dat zelf {header} meestuurt weigeren (400).")
+        plan.steps.append(
+            _("NPM: stop passing on the header {header} in location {paths}.", header=header, paths=paths)
+        )
+    plan.steps.append(_("NPM: in Advanced refuse a request that sends {header} itself (400).", header=header))
     unprotected = [str(loc.get("path")) for loc in locs if not _protected(loc)]
     if unprotected:
         plan.warn(
             "locations_without_authentik",
-            f"Location {', '.join(unprotected)} heeft geen Authentik: daar krijgt de app de header niet, "
-            "en wie hem zelf meestuurt krijgt een 400.",
+            _(
+                (
+                    "Location {value} has no Authentik: there the app doesn't get the header, and whoever "
+                    "sends it themselves gets a 400."
+                ),
+                value=", ".join(unprotected),
+            ),
         )
     if enabled:
         plan.warn(
             "app_reachable_directly",
-            "De app vertrouwt de header enkel veilig als hij alleen via NPM bereikbaar is. Zet in de app NPM "
-            "als vertrouwde proxy, of laat hem enkel op een intern netwerk luisteren.",
+            _(
+                "The app only trusts the header safely if it is reachable only through NPM. Set NPM as "
+                "a trusted proxy in the app, or have it listen only on an internal network."
+            ),
         )
     return plan

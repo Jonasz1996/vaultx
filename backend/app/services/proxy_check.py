@@ -31,6 +31,7 @@ from urllib.parse import urlsplit
 import httpx
 
 from app import __version__
+from app.core.i18n import _
 
 TIMEOUT = 5.0
 # Tests zetten hier een httpx.MockTransport (tests/conftest.py); None = echt netwerk.
@@ -71,7 +72,7 @@ class Result:
 
     @property
     def ok(self) -> bool:
-        return bool(self.good) and not any(level == WARN for level, _ in self.problems)
+        return bool(self.good) and not any(level == WARN for level, _unused in self.problems)
 
     @property
     def summary(self) -> str:
@@ -118,79 +119,132 @@ def _where(page: Page) -> str:
 def _scheme(result: Result, want: str, health: Page) -> None:
     url = f"{result.base}/health"
     if health.status is not None and 300 <= health.status < 400:
-        result.add(INFO, f"{url} stuurt door ({health.status} naar {_where(health)}): schema niet nagekeken")
+        result.add(
+            INFO,
+            _(
+                "{url} redirects ({status} to {value}): scheme not checked",
+                url=url,
+                status=health.status,
+                value=_where(health),
+            ),
+        )
         return
     if health.status != 200:
-        result.add(INFO, f"{url} antwoordt {health.status}: schema niet nagekeken")
+        result.add(INFO, _("{url} answers {status}: scheme not checked", url=url, status=health.status))
         return
     try:
         data = json.loads(health.body)
     except ValueError:
         data = None
     if not isinstance(data, dict) or data.get("service") != "vaultx":
-        result.add(INFO, f"{url} geeft geen antwoord van VaultX: schema niet nagekeken")
+        result.add(INFO, _("{url} gives no answer from VaultX: scheme not checked", url=url))
         return
     seen = data.get("proto")
     if seen is None:
         result.add(
             INFO,
-            f"De node achter {result.base} draait nog code zonder 'proto' in /health (een update is "
-            "bezig?): schema niet nagekeken",
+            _(
+                (
+                    "The node behind {base} still runs code without 'proto' in /health (an update in "
+                    "progress?): schema not checked"
+                ),
+                base=result.base,
+            ),
         )
         return
     if seen == want:
-        result.good.append(f"VaultX ziet {want}")
+        result.good.append(_("VaultX sees {want}", want=want))
         return
     if want == "https":
         result.add(
             WARN,
-            f"VaultX ziet verzoeken via {result.base} als {seen}, niet https: de nginx op de nodes gelooft "
-            "X-Forwarded-Proto van NPM niet. Zet het IP van NPM in /etc/vaultx/nginx-realip.conf "
-            "(set_real_ip_from) of, met de nginx-template van ClusterForge, de map $vaultx_proto en "
-            f"'proxy_set_header X-Forwarded-Proto $vaultx_proto' uit {NODE_CONF} (#84). Inloggen werkt "
-            "nog (VaultX valt terug op VAULTX_PUBLIC_URL), maar adressen die VaultX zelf opbouwt "
-            "krijgen http.",
+            _(
+                (
+                    "VaultX sees requests through {base} as {seen}, not https: nginx on the nodes doesn't "
+                    "trust X-Forwarded-Proto from NPM. Put the IP of NPM in /etc/vaultx/nginx-realip.conf "
+                    "(set_real_ip_from) or, with the ClusterForge nginx template, the map $vaultx_proto "
+                    "and 'proxy_set_header X-Forwarded-Proto $vaultx_proto' from {NODE_CONF} (#84). "
+                    "Logging in still works (VaultX falls back to VAULTX_PUBLIC_URL), but addresses VaultX "
+                    "builds itself get http."
+                ),
+                base=result.base,
+                seen=seen,
+                NODE_CONF=NODE_CONF,
+            ),
         )
         return
     result.add(
         WARN,
-        f"VaultX ziet verzoeken via {result.base} als {seen}, maar VAULTX_PUBLIC_URL begint met {want}: "
-        "zet VAULTX_PUBLIC_URL op het adres zoals de browser het opent.",
+        _(
+            (
+                "VaultX sees requests through {base} as {seen}, but VAULTX_PUBLIC_URL starts with {want}: "
+                "set VAULTX_PUBLIC_URL to the address as the browser opens it."
+            ),
+            base=result.base,
+            seen=seen,
+            want=want,
+        ),
     )
 
 
 def _headers(result: Result, want: str, root: Page) -> None:
     url = f"{result.base}/"
     if root.status is None:
-        result.add(INFO, f"{url} niet bereikt ({root.detail}): headers van de webapp niet nagekeken")
+        result.add(
+            INFO,
+            _(
+                "{url} not reached ({detail}): headers of the web app not checked",
+                url=url,
+                detail=root.detail,
+            ),
+        )
         return
     if 300 <= root.status < 400:
         result.add(
             INFO,
-            f"{url} stuurt door ({root.status} naar {_where(root)}): headers van de webapp niet nagekeken",
+            _(
+                "{url} redirects ({status} to {value}): headers of the web app not checked",
+                url=url,
+                status=root.status,
+                value=_where(root),
+            ),
         )
         return
     if root.status != 200:
-        result.add(INFO, f"{url} antwoordt {root.status}: headers van de webapp niet nagekeken")
+        result.add(
+            INFO, _("{url} answers {status}: headers of the web app not checked", url=url, status=root.status)
+        )
         return
     policies = parse_csp(root.headers.get_list("content-security-policy"))
     if not policies:
         result.add(
             WARN,
-            f"De webapp via {url} krijgt geen Content-Security-Policy: de browser beschermt de webkluis "
-            f"dan niet tegen ingevoegde scripts. De nginx op de nodes zet ze in location / ({NODE_CONF}); "
-            "ontbreekt ze in de nginx-template van ClusterForge, of haalt NPM ze weg (proxy_hide_header)?",
+            _(
+                (
+                    "The web app through {url} gets no Content-Security-Policy: the browser then doesn't "
+                    "protect the web vault against injected scripts. nginx on the nodes sets it in "
+                    "location / ({NODE_CONF}); is it missing in the ClusterForge nginx template, or does "
+                    "NPM remove it (proxy_hide_header)?"
+                ),
+                url=url,
+                NODE_CONF=NODE_CONF,
+            ),
         )
     else:
         _csp(result, policies, root.headers.get_list("reporting-endpoints"))
     if want == "https":
         if "strict-transport-security" in root.headers:
-            result.good.append("HSTS aan")
+            result.good.append(_("HSTS on"))
         else:
             result.add(
                 INFO,
-                f"Geen HSTS via {result.base}: zet in NPM bij de host van VaultX (tab SSL) HSTS Enabled "
-                "aan; dan opent de browser het domein enkel nog over https.",
+                _(
+                    (
+                        "No HSTS through {base}: switch on HSTS Enabled for the VaultX host in NPM (SSL "
+                        "tab); then the browser only opens the domain over https."
+                    ),
+                    base=result.base,
+                ),
             )
 
 
@@ -199,38 +253,60 @@ def _csp(result: Result, policies: list[Policy], reporting: list[str]) -> None:
     clean = True
     if any(blocks_wasm(p) for p in policies):
         clean = False
-        extra = f" Er zijn {count} CSP's: wellicht zet NPM er zelf een bij." if count > 1 else ""
+        extra = _(" There are {count} CSPs: NPM probably adds one itself.", count=count) if count > 1 else ""
         result.add(
             WARN,
-            "Een Content-Security-Policy van de webapp staat geen WebAssembly toe (script-src zonder "
-            "'wasm-unsafe-eval'): de webkluis kan een account met Argon2id dan niet ontgrendelen." + extra,
+            _(
+                "A Content-Security-Policy of the web app doesn't allow WebAssembly (script-src "
+                "without 'wasm-unsafe-eval'): the web vault then can't unlock an account with Argon2id."
+            )
+            + extra,
         )
     if count > 1:
         clean = False
         result.add(
             INFO,
-            f"De webapp krijgt {count} CSP's (de nodes en een proxy ervoor, bv. add_header in Advanced "
-            "van NPM): de browser past ze allemaal toe en de strengste wint. Laat ze enkel op de nodes "
-            "staan, dan brengt elke update van VaultX zijn eigen CSP mee.",
+            _(
+                (
+                    "The web app gets {count} CSPs (the nodes and a proxy in front, e.g. add_header in "
+                    "Advanced of NPM): the browser applies all of them and the strictest wins. Keep them "
+                    "only on the nodes, then every VaultX update brings its own CSP."
+                ),
+                count=count,
+            ),
         )
     groups = report_groups(policies)
     if not groups and not any("report-uri" in p for p in policies):
         clean = False
         result.add(
             INFO,
-            f"De CSP meldt geblokkeerde inhoud niet aan VaultX (geen report-uri of report-to, #119): voeg "
-            f"'{REPORT}' toe aan de CSP en {ENDPOINTS} in location / (zie {NODE_CONF}).",
+            _(
+                (
+                    "The CSP doesn't report blocked content to VaultX (no report-uri or report-to, #119): "
+                    "add '{REPORT}' to the CSP and {ENDPOINTS} in location / (see {NODE_CONF})."
+                ),
+                REPORT=REPORT,
+                ENDPOINTS=ENDPOINTS,
+                NODE_CONF=NODE_CONF,
+            ),
         )
     elif missing := sorted(groups - set(endpoints(reporting))):
         clean = False
         result.add(
             INFO,
-            f"De CSP gebruikt report-to {', '.join(missing)}, maar de header Reporting-Endpoints noemt die "
-            f"groep niet: Chrome en Edge melden dan niets aan VaultX (#119). Voeg {ENDPOINTS} toe in "
-            f"location / (zie {NODE_CONF}).",
+            _(
+                (
+                    "The CSP uses report-to {value}, but the Reporting-Endpoints header doesn't name that "
+                    "group: Chrome and Edge then report nothing to VaultX (#119). Add {ENDPOINTS} in "
+                    "location / (see {NODE_CONF})."
+                ),
+                value=", ".join(missing),
+                ENDPOINTS=ENDPOINTS,
+                NODE_CONF=NODE_CONF,
+            ),
         )
     if clean:
-        result.good.append("één CSP met meldingen aan VaultX")
+        result.good.append(_("one CSP with reports to VaultX"))
 
 
 def check(public_url: str, health: Page, root: Page | None) -> Result:
@@ -239,8 +315,11 @@ def check(public_url: str, health: Page, root: Page | None) -> Result:
     if health.status is None:
         result.add(
             INFO,
-            f"Deze node bereikt {result.base} niet ({health.detail}); de proef via de publieke URL is "
-            "overgeslagen",
+            _(
+                "This node doesn't reach {base} ({detail}); the test through the public URL was skipped",
+                base=result.base,
+                detail=health.detail,
+            ),
         )
         return result
     want = (urlsplit(public_url).scheme or "https").lower()

@@ -34,6 +34,7 @@ from app import __version__
 from app.core.build import ROOT
 from app.core.config import Settings
 from app.core.errors import InvalidOperationError
+from app.core.i18n import _
 
 TIMEOUT = 5.0
 CACHE = timedelta(hours=1)
@@ -156,17 +157,20 @@ def management(settings: Settings, active_nodes: int) -> dict[str, Any]:
     if managed.lower() == "clusterforge" or (not managed and _exists(CLUSTERFORGE_MARKERS)):
         return {
             "mode": "clusterforge",
-            "label": "Beheerd door ClusterForge",
-            "how": "Bijwerken via ClusterForge > cluster > Wijzigen > Versie van VaultX > toepassen. "
-            "ClusterForge maakt de back-up, draait de migraties onder een lock en werkt node per node bij.",
+            "label": _("Managed by ClusterForge"),
+            "how": _(
+                "Update through ClusterForge > cluster > Change > VaultX version > apply. "
+                "ClusterForge makes the backup, runs the migrations under a lock and updates "
+                "node by node."
+            ),
             "url": url,
             "selfupdate": False,
         }
     if managed:
         return {
             "mode": "extern",
-            "label": f"Beheerd door {managed[:64]}",
-            "how": "Deze installatie wordt bijgewerkt door je eigen uitrol (VAULTX_MANAGED_BY).",
+            "label": _("Managed by {value}", value=managed[:64]),
+            "how": _("This installation is updated by your own deployment (VAULTX_MANAGED_BY)."),
             "url": url,
             "selfupdate": False,
         }
@@ -174,17 +178,21 @@ def management(settings: Settings, active_nodes: int) -> dict[str, Any]:
         return {
             "mode": "docker",
             "label": "Docker",
-            "how": "Bijwerken met een nieuwe image: zet de versie in docker-compose.yml en doe "
-            "docker compose pull && docker compose up -d (de migraties lopen bij het starten).",
+            "how": _(
+                "Update with a new image: set the version in docker-compose.yml and run docker "
+                "compose pull && docker compose up -d (the migrations run at startup)."
+            ),
             "url": url,
             "selfupdate": False,
         }
     if active_nodes > 1:
         return {
             "mode": "cluster",
-            "label": f"Cluster met {active_nodes} nodes",
-            "how": "Met meer dan één node werkt VaultX zichzelf niet bij: werk node per node bij met je "
-            "eigen uitrol, of gebruik ClusterForge.",
+            "label": _("Cluster with {active_nodes} nodes", active_nodes=active_nodes),
+            "how": _(
+                "With more than one node VaultX does not update itself: update node by node "
+                "with your own deployment, or use ClusterForge."
+            ),
             "url": url,
             "selfupdate": False,
         }
@@ -192,17 +200,21 @@ def management(settings: Settings, active_nodes: int) -> dict[str, Any]:
     if h is None:
         return {
             "mode": "niet-ingericht",
-            "label": "Zelfupdate nog niet ingericht",
-            "how": "Draai één keer als root: /opt/vaultx/deploy/debian/update.sh. Dat zet de "
-            "zelfupdate-helper klaar; daarna kan het met één klik vanaf deze pagina.",
+            "label": _("Self-update not set up yet"),
+            "how": _(
+                "Run once as root: /opt/vaultx/deploy/debian/update.sh. That prepares the "
+                "self-update helper; after that it works with one click from this page."
+            ),
             "url": url,
             "selfupdate": False,
         }
     return {
         "mode": "zelfupdate",
-        "label": "Zelfupdate",
-        "how": "Eén klik: eerst een back-up (database + config), dan de update, en automatisch terug "
-        "naar deze versie als VaultX niet gezond opkomt.",
+        "label": _("Self-update"),
+        "how": _(
+            "One click: first a backup (database + config), then the update, and automatically "
+            "back to this version if VaultX does not come up healthy."
+        ),
         "url": url,
         "selfupdate": True,
         "origin": h.get("origin") if isinstance(h.get("origin"), str) else None,
@@ -215,10 +227,12 @@ def management(settings: Settings, active_nodes: int) -> dict[str, Any]:
 
 def _why(r: httpx.Response) -> str:
     if r.status_code in (403, 429) and r.headers.get("x-ratelimit-remaining") == "0":
-        return "GitHub laat even geen vragen meer toe (60 per uur zonder token); probeer het later opnieuw."
+        return _(
+            "GitHub isn't accepting requests for a while (60 per hour without a token); try again later."
+        )
     if r.status_code == 404:
-        return "Die repo bestaat niet op GitHub, of is niet publiek."
-    return f"GitHub antwoordde {r.status_code}."
+        return _("That repo doesn't exist on GitHub, or isn't public.")
+    return _("GitHub answered {status_code}.", status_code=r.status_code)
 
 
 async def releases(
@@ -241,8 +255,7 @@ async def releases(
     if r is None:
         return {
             **out,
-            "message": "Geen geldige GitHub-repo ingesteld "
-            "(Integraties > Over & updates > Releases op GitHub).",
+            "message": _("No valid GitHub repo set (Integrations > About & updates > Releases on GitHub)."),
         }
     hit = _cache.get(r)
     if hit is not None and now - hit[0] < (MIN_REFRESH if refresh else CACHE):
@@ -275,7 +288,7 @@ async def _fetch(r: str, branch: str, now: datetime, out: dict[str, Any]) -> dic
                 return {**out, "message": _why(resp)}
             data = resp.json()
             if not isinstance(data, list):
-                return {**out, "message": "GitHub gaf geen lijst van releases terug."}
+                return {**out, "message": _("GitHub returned no list of releases.")}
             result = _summarise(r, data, out)
             latest = result.get("latest")
             ref = latest["tag"] if latest else branch
@@ -289,7 +302,12 @@ async def _fetch(r: str, branch: str, now: datetime, out: dict[str, Any]) -> dic
             }
             return result
     except (httpx.HTTPError, ValueError, AttributeError) as exc:
-        return {**out, "message": f"GitHub niet bereikbaar ({type(exc).__name__}); niets mis met VaultX."}
+        return {
+            **out,
+            "message": _(
+                "GitHub not reachable ({name__}); nothing wrong with VaultX.", name__=type(exc).__name__
+            ),
+        }
 
 
 def _summarise(r: str, data: list[Any], out: dict[str, Any]) -> dict[str, Any]:
@@ -322,7 +340,7 @@ def _summarise(r: str, data: list[Any], out: dict[str, Any]) -> dict[str, Any]:
             **out,
             "releases": rows,
             "status": "geen-releases",
-            "message": "Er staan (nog) geen releases met een versienummer op GitHub.",
+            "message": _("There are no releases with a version number on GitHub (yet)."),
         }
     return {
         **out,
@@ -342,9 +360,28 @@ def status(settings: Settings) -> dict[str, Any] | None:
         return None
     keep = ("state", "step", "from", "to", "started_at", "finished_at", "message", "backup", "log")
     out = {k: data.get(k) for k in keep if isinstance(data.get(k), (str, int, type(None)))}
+    # Live: het logboek zelf (selfupdate.sh schrijft het regel per regel via tee), status.json pas
+    # bij elke stap.
+    live = _read_log(Path(settings.selfupdate_state_dir) / "update.log")
+    if live is not None:
+        out["log"] = live
     if isinstance(out.get("log"), str):
         out["log"] = out["log"][-8000:]
     return out
+
+
+def _read_log(path: Path, limit: int = 8000) -> str | None:
+    """De laatste ``limit`` tekens van het updatelogboek, of None (geen bestand, of een link)."""
+    try:
+        if path.is_symlink() or not path.is_file():
+            return None
+        with path.open("rb") as f:
+            f.seek(0, os.SEEK_END)
+            size = f.tell()
+            f.seek(max(0, size - limit * 4))
+            return f.read().decode("utf-8", errors="replace")[-limit:]
+    except OSError:
+        return None
 
 
 def pending(settings: Settings) -> str | None:
@@ -362,12 +399,12 @@ def request(settings: Settings, tag: str) -> None:
     """Schrijf het verzoek voor de helper. Enkel de tag: wat ermee gebeurt beslist de helper (root),
     die enkel tags van zijn eigen git-origin aanvaardt die nieuwer zijn dan wat er draait."""
     if not TAG.match(tag) or parse_version(tag) is None:
-        raise InvalidOperationError("Enkel een release-tag met een versienummer, bv. v1.2.3.")
+        raise InvalidOperationError(_("Only a release tag with a version number, e.g. v1.2.3."))
     st = status(settings)
     if st and st.get("state") == "bezig":
-        raise InvalidOperationError("Er loopt al een update.")
+        raise InvalidOperationError(_("An update is already running."))
     if pending(settings):
-        raise InvalidOperationError("Er staat al een update klaar; de helper pikt ze zo op.")
+        raise InvalidOperationError(_("An update is already waiting; the helper will pick it up shortly."))
     folder = Path(settings.selfupdate_request_dir)
     try:
         folder.mkdir(parents=True, exist_ok=True)
@@ -376,6 +413,12 @@ def request(settings: Settings, tag: str) -> None:
         os.replace(tmp, folder / "request")
     except OSError as exc:
         raise InvalidOperationError(
-            f"Kan het verzoek niet schrijven in {folder} ({type(exc).__name__}). Draai één keer "
-            "/opt/vaultx/deploy/debian/update.sh als root: die richt de zelfupdate in."
+            _(
+                (
+                    "Cannot write the request in {folder} ({name__}). Run "
+                    "/opt/vaultx/deploy/debian/update.sh once as root: it sets up the self-update."
+                ),
+                folder=folder,
+                name__=type(exc).__name__,
+            )
         ) from exc

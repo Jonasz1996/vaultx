@@ -42,6 +42,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app import plugins
 from app.core.background import Background
 from app.core.config import Settings, get_settings
+from app.core.i18n import _
 from app.models import VaultDevice
 from app.services.vault_push import AUTH_TYPES, CIPHER_TYPES, FOLDER_TYPES, SEND_TYPES, PushType
 
@@ -101,7 +102,7 @@ def make_config(
     if not iid or not key or not _UUID.match(iid):
         return None
     reg = region if region in REGIONS else (settings.push_region if settings.push_region in REGIONS else 1)
-    relay, identity, _ = REGIONS[reg]
+    relay, identity, _unused = REGIONS[reg]
     return RelayConfig(
         installation_id=iid,
         installation_key=key,
@@ -166,20 +167,38 @@ async def fetch_token(client: httpx.AsyncClient, cfg: RelayConfig, *, cached: bo
             headers={"Accept": "application/json"},
         )
     except httpx.HTTPError as exc:
-        raise RelayError(f"{cfg.identity_uri} niet bereikbaar ({type(exc).__name__})") from exc
+        raise RelayError(
+            _(
+                "{identity_uri} not reachable ({name__})",
+                identity_uri=cfg.identity_uri,
+                name__=type(exc).__name__,
+            )
+        ) from exc
     if r.status_code in (400, 401):
         raise RelayError(
-            f"Bitwarden ({cfg.region_label}) weigert de installatie-id of -sleutel (HTTP {r.status_code}). "
-            "Kijk ze na, en of de regio klopt."
+            _(
+                (
+                    "Bitwarden ({region_label}) refuses the installation id or key (HTTP {status_code}). "
+                    "Check them, and whether the region is right."
+                ),
+                region_label=cfg.region_label,
+                status_code=r.status_code,
+            )
         )
     if r.status_code != 200:
-        raise RelayError(f"{cfg.identity_uri} antwoordt HTTP {r.status_code}")
+        raise RelayError(
+            _(
+                "{identity_uri} answers HTTP {status_code}",
+                identity_uri=cfg.identity_uri,
+                status_code=r.status_code,
+            )
+        )
     try:
         data = r.json()
         token = str(data["access_token"])
         expires = int(data.get("expires_in") or 3600)
     except (ValueError, KeyError, TypeError) as exc:
-        raise RelayError(f"{cfg.identity_uri} gaf geen bruikbaar token") from exc
+        raise RelayError(_("{identity_uri} returned no usable token", identity_uri=cfg.identity_uri)) from exc
     _tokens[key] = (token, time.monotonic() + max(30, expires // 2))
     return token
 
@@ -194,13 +213,22 @@ async def _post(client: httpx.AsyncClient, cfg: RelayConfig, path: str, body: di
                 headers={"Authorization": f"Bearer {token}", "Accept": "application/json"},
             )
         except httpx.HTTPError as exc:
-            raise RelayError(f"{cfg.relay_uri} niet bereikbaar ({type(exc).__name__})") from exc
+            raise RelayError(
+                _("{relay_uri} not reachable ({name__})", relay_uri=cfg.relay_uri, name__=type(exc).__name__)
+            ) from exc
         if r.status_code == 401 and attempt == 1:
             # Token intussen ongeldig: één keer een nieuw.
             _tokens.clear()
             continue
         if r.status_code >= 400:
-            raise RelayError(f"{path}: HTTP {r.status_code} van de relay ({cfg.region_label})")
+            raise RelayError(
+                _(
+                    "{path}: HTTP {status_code} from the relay ({region_label})",
+                    path=path,
+                    status_code=r.status_code,
+                    region_label=cfg.region_label,
+                )
+            )
         return
 
 
@@ -341,7 +369,7 @@ async def sync_registrations(
                 await register(client, cfg, device)
             active.append(device)
         except RelayError as exc:
-            log.warning("Pushrelay: apparaat aanmelden of afmelden mislukt: %s", exc.message)
+            log.warning("Push relay: registering or unregistering device failed: %s", exc.message)
             _note(False, exc.message)
     return active
 
@@ -382,7 +410,7 @@ async def _deliver_user(
             try:
                 await _post(client, cfg, "/push/delete", {"id": push_uuid})
             except RelayError as exc:
-                log.warning("Pushrelay: apparaat afmelden mislukt: %s", exc.message)
+                log.warning("Push relay: unregistering device failed: %s", exc.message)
                 _note(False, exc.message)
     rest = [m for m in broadcast if m["t"] != PushType.LOG_OUT]
     if active and rest:
@@ -413,17 +441,28 @@ async def deliver(pending: list[dict[str, Any]]) -> None:
                 try:
                     active, sent = await _deliver_user(db, client, cfg, UUID(user), msgs)
                 except RelayError as exc:
-                    log.warning("Pushrelay: %s", exc.message)
+                    log.warning("Push relay: %s", exc.message)
                     _note(False, exc.message)
                     continue
                 finally:
                     # Wat al aan- of afgemeld is, blijft bewaard, ook als een latere stap faalde.
                     await db.commit()
                 if sent:
-                    _note(True, f"{sent} melding(en) naar {active} gsm('s) via de relay ({cfg.region_label})")
+                    _note(
+                        True,
+                        _(
+                            (
+                                "{sent} notification(s) to {active} phone(s) through the relay "
+                                "({region_label})"
+                            ),
+                            sent=sent,
+                            active=active,
+                            region_label=cfg.region_label,
+                        ),
+                    )
     except Exception as exc:  # noqa: BLE001 - een melding mag nooit iets anders breken
-        log.warning("Pushrelay: melding niet verstuurd (%s)", type(exc).__name__)
-        _note(False, f"melding niet verstuurd ({type(exc).__name__})")
+        log.warning("Push relay: notification not sent (%s)", type(exc).__name__)
+        _note(False, _("notification not sent ({name__})", name__=type(exc).__name__))
 
 
 async def refresh_device(user_id: UUID) -> None:
@@ -438,9 +477,16 @@ async def refresh_device(user_id: UUID) -> None:
             active = await sync_registrations(db, client, cfg, user_id)
             await db.commit()
         if active:
-            _note(True, f"{len(active)} gsm('s) aangemeld bij de relay ({cfg.region_label})")
+            _note(
+                True,
+                _(
+                    "{value} phone(s) registered with the relay ({region_label})",
+                    value=len(active),
+                    region_label=cfg.region_label,
+                ),
+            )
     except Exception as exc:  # noqa: BLE001
-        log.warning("Pushrelay: aanmelden mislukt (%s)", type(exc).__name__)
+        log.warning("Push relay: registration failed (%s)", type(exc).__name__)
 
 
 # --- taken na de commit ------------------------------------------------------------------------

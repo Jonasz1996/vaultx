@@ -27,7 +27,7 @@ import { loadRecent, switcherItems } from "./recent";
 import type { NoteVersion } from "./store";
 import { ordered, otherEntry, sameContent, titleChange, versionEntries, versionText, type VersionEntry } from "./versions";
 import { baseName, formatSize, isImage, type NoteFile } from "./files";
-import { useT } from "../i18n";
+import { locale, t as tx, useT } from "../i18n";
 
 // Opruimen… (ongebruikte bijlagen) laadt pas als je het opent.
 const CleanupBody = lazy(() => import("./CleanupDialog"));
@@ -145,7 +145,7 @@ export function FileTree({
 
 export function TagList({ index, onTag }: { index: NoteIndex; onTag: (t: string) => void }) {
   const tags = [...index.tags.entries()].sort((a, b) => a[0].localeCompare(b[0], "nl"));
-  if (!tags.length) return <p className="muted small pad">Nog geen tags. Typ #tag in een notitie.</p>;
+  if (!tags.length) return <p className="muted small pad">{tx("notesUi.panels.noTagsYetTypeTag")}</p>;
   return (
     <ul className="tag-list">
       {tags.map(([tag, notes]) => (
@@ -283,11 +283,11 @@ export function SearchResults({
   onOpen: (id: string) => void;
 }) {
   const hits = useMemo(() => search(index, query), [index, query]);
-  if (!hits.length) return <p className="muted small pad">Niets gevonden.</p>;
+  if (!hits.length) return <p className="muted small pad">{tx("notesUi.panels.nothingFound")}</p>;
   return (
     <ul className="results">
       <li className="muted small pad">
-        {hits.length} {hits.length === 1 ? "notitie" : "notities"}
+        {hits.length} {hits.length === 1 ? tx("notesUi.panels.note") : tx("notesUi.panels.notes")}
       </li>
       {hits.map((h) => (
         <li key={h.note.id}>
@@ -381,28 +381,28 @@ export function MetaPanel({
 
   return (
     <aside className="notes-meta">
-      <Section title="Lokale grafiek">
+      <Section title={tx("notesUi.panels.localGraph")}>
         <GraphView index={index} currentId={note.id} onOpen={onOpen} onTag={onTag} compact />
       </Section>
       <Section title="Backlinks" count={backlinks.length}>
-        {backlinks.length ? <LinkList items={backlinks} onOpen={onOpen} /> : <p className="muted small">Geen notities linken hierheen.</p>}
+        {backlinks.length ? <LinkList items={backlinks} onOpen={onOpen} /> : <p className="muted small">{tx("notesUi.panels.noNotesLinkHere")}</p>}
       </Section>
-      <Section title="Niet-gelinkte vermeldingen" count={mentions.length} initiallyOpen={mentions.length > 0}>
+      <Section title={tx("notesUi.panels.unlinkedMentions")} count={mentions.length} initiallyOpen={mentions.length > 0}>
         {mentions.length ? (
           <LinkList
             items={mentions}
             onOpen={onOpen}
             action={(b) => (
               <button className="btn btn-ghost small" onClick={() => onLinkMention(b)}>
-                Link maken
+                {tx("notesUi.panels.createLink")}
               </button>
             )}
           />
         ) : (
-          <p className="muted small">Geen.</p>
+          <p className="muted small">{tx("notesUi.panels.none")}</p>
         )}
       </Section>
-      <Section title="Uitgaande links" count={uniqueOut.length}>
+      <Section title={tx("notesUi.panels.outgoingLinks")} count={uniqueOut.length}>
         {uniqueOut.length ? (
           <ul className="plain-links">
             {uniqueOut.map((l) => {
@@ -414,7 +414,7 @@ export function MetaPanel({
                       {t.title}
                     </button>
                   ) : (
-                    <span className="muted" title="Bestaat nog niet">
+                    <span className="muted" title={tx("notesUi.panels.doesnTExistYet")}>
                       {l.target}
                     </span>
                   )}
@@ -423,11 +423,11 @@ export function MetaPanel({
             })}
           </ul>
         ) : (
-          <p className="muted small">Geen.</p>
+          <p className="muted small">{tx("notesUi.panels.none")}</p>
         )}
       </Section>
       {headings.length > 0 && (
-        <Section title="Inhoud">
+        <Section title={tx("notesUi.panels.contents")}>
           <ul className="outline">
             {headings.map((h, i) => (
               <li key={i} style={{ paddingLeft: (h.level - 1) * 12 }}>
@@ -441,8 +441,8 @@ export function MetaPanel({
       )}
       <Section title="Info">
         <dl className="kv kv-small">
-          <dt>Woorden</dt>
-          <dd>{wordCount(textOf(draft)).toLocaleString("nl-BE")}</dd>
+          <dt>{tx("notesUi.panels.words")}</dt>
+          <dd>{wordCount(textOf(draft)).toLocaleString((locale() === "nl" ? "nl-BE" : locale()))}</dd>
           <dt>Tags</dt>
           <dd>
             {tags.length
@@ -453,11 +453,11 @@ export function MetaPanel({
                 ))
               : "—"}
           </dd>
-          <dt>Aangemaakt</dt>
+          <dt>{tx("notesUi.panels.created")}</dt>
           <dd>{formatDate(note.created_at)}</dd>
-          <dt>Gewijzigd</dt>
+          <dt>{tx("notesUi.panels.modified")}</dt>
           <dd>{relative(note.updated_at)}</dd>
-          <dt>Versie</dt>
+          <dt>{tx("notesUi.panels.version")}</dt>
           <dd>{note.revision}</dd>
         </dl>
       </Section>
@@ -496,7 +496,7 @@ export function QuickSwitcher({
       const out: PickerOption[] = list.map(({ note: n, recent: r }) => ({
         key: n.id,
         label: n.title,
-        hint: [n.folder, r ? "recent geopend" : ""].filter(Boolean).join(" · ") || undefined,
+        hint: [n.folder, r ? tx("notesUi.panels.recentlyOpened") : ""].filter(Boolean).join(" · ") || undefined,
       }));
       const title = q.trim();
       if (title && !list.some(({ note }) => note.title.toLowerCase() === title.toLowerCase())) {
@@ -504,7 +504,7 @@ export function QuickSwitcher({
           key: NEW_NOTE,
           label: (
             <>
-              Nieuwe notitie <b>{title}</b>
+              {tx("notesUi.panels.newNote")} <b>{title}</b>
             </>
           ),
         });
@@ -515,14 +515,14 @@ export function QuickSwitcher({
   );
   return (
     <QuickPicker
-      title="Notitie openen"
+      title={tx("notesUi.panels.openNote")}
       open={open}
-      inputLabel="Notitie zoeken of een nieuwe maken"
-      listLabel="Notities"
-      placeholder="Typ een titel… (Enter opent, of maakt aan)"
+      inputLabel={tx("notesUi.panels.searchANoteOrCreate")}
+      listLabel={tx("notesUi.panels.notes2")}
+      placeholder={tx("notesUi.panels.typeATitleEnterOpens")}
       options={options}
-      empty={() => "Nog geen notities."}
-      footer="Sneltoets: Ctrl+O of Ctrl+K (⌘ op Mac). Recent geopende notities (op dit toestel) staan bovenaan."
+      empty={() => tx("notesUi.panels.noNotesYet")}
+      footer={tx("notesUi.panels.shortcutCtrlOOrCtrl")}
       onPick={(o, q) => (o.key === NEW_NOTE ? onCreate(q.trim()) : onOpen(o.key))}
       onClose={onClose}
     />
@@ -572,25 +572,25 @@ export function HistoryModal({
   const cur = entries[selected];
   const prev = entries[selected + 1];
   const html = useMemo(() => (cur && compare === "text" ? renderNote(versionText(cur), ctx).html : ""), [cur, compare, ctx]);
-  const name = (e: VersionEntry) => (e === entries[0] ? "de huidige versie" : `versie ${e.revision}`);
+  const name = (e: VersionEntry) => (e === entries[0] ? tx("notesUi.panels.theCurrentVersion") : tx("notesUi.panels.versionN", { n: e.revision }));
   const pick = otherEntry(entries, selected, other);
   const [older, newer] = cur && pick ? ordered(cur, pick) : [undefined, undefined];
   return (
-    <Modal title={`Versiegeschiedenis: ${note.title}`} open={open} onClose={onClose} wide>
+    <Modal title={tx("notesUi.panels.versionHistory", { title: note.title })} open={open} onClose={onClose} wide>
       <ErrorBox error={error} />
       {!versions ? (
         <Loading />
       ) : !versions.length ? (
-        <Empty>Nog geen eerdere versies. VaultX bewaart een versie wanneer je een notitie na minstens 10 minuten opnieuw wijzigt.</Empty>
+        <Empty>{tx("notesUi.panels.noEarlierVersionsYetVaultx")}</Empty>
       ) : (
         <div className="history">
-          <ul className="history-list" aria-label="Versies">
+          <ul className="history-list" aria-label={tx("notesUi.panels.versions")}>
             {entries.map((x, i) => (
               <li key={x.revision}>
                 <button className={i === selected ? "active" : undefined} onClick={() => setSelected(i)} aria-current={i === selected ? "true" : undefined}>
-                  <span>{i === 0 ? "Huidige versie" : formatDate(x.saved_at)}</span>
+                  <span>{i === 0 ? tx("notesUi.panels.currentVersion") : formatDate(x.saved_at)}</span>
                   <span className="muted small">
-                    versie {x.revision} · {wordCount(versionText(x))} woorden
+                    {tx("notesUi.panels.versionN", { n: x.revision })} · {wordCount(versionText(x))} {tx("notesUi.panels.words2")}
                     {i === 0 ? ` · ${relative(x.saved_at)}` : x.doc.title !== note.title ? ` · "${x.doc.title}"` : ""}
                   </span>
                 </button>
@@ -599,80 +599,80 @@ export function HistoryModal({
           </ul>
           {cur && (
             <div className="history-preview">
-              <div className="seg" role="group" aria-label="Weergave">
+              <div className="seg" role="group" aria-label={tx("notesUi.panels.view")}>
                 <button className={compare === "changes" ? "active" : undefined} aria-pressed={compare === "changes"} onClick={() => setCompare("changes")}>
-                  Wijzigingen in deze versie
+                  {tx("notesUi.panels.changesInThisVersion")}
                 </button>
                 {selected > 0 && (
                   <button className={compare === "now" ? "active" : undefined} aria-pressed={compare === "now"} onClick={() => setCompare("now")}>
-                    Verschil met nu
+                    {tx("notesUi.panels.differenceWithNow")}
                   </button>
                 )}
                 {entries.length > 2 && (
                   <button className={compare === "other" ? "active" : undefined} aria-pressed={compare === "other"} onClick={() => setCompare("other")}>
-                    Vergelijk met…
+                    {tx("notesUi.panels.compareWith")}
                   </button>
                 )}
                 <button className={compare === "text" ? "active" : undefined} aria-pressed={compare === "text"} onClick={() => setCompare("text")}>
-                  Volledige tekst
+                  {tx("notesUi.panels.fullText")}
                 </button>
               </div>
               {compare === "text" ? (
                 versionText(cur).trim() ? (
                   <div className="md" dangerouslySetInnerHTML={{ __html: html }} />
                 ) : (
-                  <p className="muted small">{cur === entries[0] ? "De notitie is leeg." : "Deze versie was leeg."}</p>
+                  <p className="muted small">{cur === entries[0] ? tx("notesUi.panels.theNoteIsEmpty") : tx("notesUi.panels.thisVersionWasEmpty")}</p>
                 )
               ) : compare === "other" && entries.length > 2 && older && newer && pick ? (
                 <>
                   <label className="configs-lang">
-                    <span className="muted small">Vergelijk versie {cur.revision} met</span>
+                    <span className="muted small">{tx("notesUi.panels.compareVersion")} {cur.revision} {tx("notesUi.panels.with")}</span>
                     <select value={pick.revision} onChange={(e) => setOther(Number(e.target.value))}>
                       {entries.map((x, i) =>
                         x === cur ? null : (
                           <option key={x.revision} value={x.revision}>
-                            {i === 0 ? `de huidige versie (versie ${x.revision})` : `versie ${x.revision} · ${formatDate(x.saved_at)}`}
+                            {i === 0 ? tx("notesUi.panels.theCurrentVersionVersionRevision", { revision: x.revision }) : `${tx("notesUi.panels.versionN", { n: x.revision })} · ${formatDate(x.saved_at)}`}
                           </option>
                         ),
                       )}
                     </select>
                   </label>
                   <p className="muted small">
-                    Rood staat enkel in versie {older.revision}, groen enkel in {name(newer)}.{titleChange(older, newer)}
+                    {tx("notesUi.panels.redIsOnlyInVersion")} {older.revision}{tx("notesUi.panels.greenOnlyIn")} {name(newer)}.{titleChange(older, newer)}
                   </p>
                   <DiffView
                     wrap
                     before={versionText(older)}
                     after={versionText(newer)}
-                    label={`Verschil tussen versie ${older.revision} en ${newer === entries[0] ? "nu" : `versie ${newer.revision}`}`}
+                    label={tx("notesUi.panels.differenceBetweenVersionRevisionAnd", { revision: older.revision, v: newer === entries[0] ? tx("notesUi.panels.now") : tx("notesUi.panels.versionN", { n: newer.revision }) })}
                   />
                 </>
               ) : compare === "now" && selected > 0 ? (
                 <>
                   <p className="muted small">
-                    Rood staat enkel in versie {cur.revision}, groen enkel in de huidige versie.{titleChange(cur, entries[0])}
+                    {tx("notesUi.panels.redIsOnlyInVersion")} {cur.revision}{tx("notesUi.panels.greenOnlyInTheCurrent")}{titleChange(cur, entries[0])}
                   </p>
-                  <DiffView wrap before={versionText(cur)} after={versionText(entries[0])} label={`Verschil tussen versie ${cur.revision} en nu`} />
+                  <DiffView wrap before={versionText(cur)} after={versionText(entries[0])} label={tx("notesUi.panels.differenceBetweenVersionRevisionAnd2", { revision: cur.revision })} />
                 </>
               ) : prev ? (
                 <>
                   <p className="muted small">
-                    Wat er veranderde ten opzichte van versie {prev.revision}.{titleChange(prev, cur)}
+                    {tx("notesUi.panels.whatChangedComparedToVersion")} {prev.revision}.{titleChange(prev, cur)}
                   </p>
-                  <DiffView wrap before={versionText(prev)} after={versionText(cur)} label={`Wijzigingen in versie ${cur.revision}`} />
+                  <DiffView wrap before={versionText(prev)} after={versionText(cur)} label={tx("notesUi.panels.changesInVersionRevision", { revision: cur.revision })} />
                 </>
               ) : (
-                <p className="muted small">Dit is de oudste bewaarde versie; kies Volledige tekst om ze te zien.</p>
+                <p className="muted small">{tx("notesUi.panels.thisIsTheOldestSaved")}</p>
               )}
               {cur.version && (
                 <div className="form-actions">
                   <button
                     className="btn btn-primary"
                     disabled={sameContent(cur, entries[0])}
-                    title={sameContent(cur, entries[0]) ? "Deze versie is gelijk aan de huidige." : undefined}
+                    title={sameContent(cur, entries[0]) ? tx("notesUi.panels.thisVersionIsTheSame") : undefined}
                     onClick={() => cur.version && onRestore(cur.version)}
                   >
-                    Deze versie terugzetten
+                    {tx("notesUi.panels.restoreThisVersion")}
                   </button>
                 </div>
               )}
@@ -699,28 +699,28 @@ export function TrashView({
   return (
     <div className="trash">
       <div className="row" style={{ justifyContent: "space-between" }}>
-        <h2>Prullenbak</h2>
+        <h2>{tx("notesUi.panels.trash")}</h2>
         {trashed.length > 0 && (
           <button
             className="btn btn-danger"
             onClick={() => {
-              if (confirm(`${trashed.length} notities definitief verwijderen? Dit kan niet ongedaan worden.`))
+              if (confirm(tx("notesUi.panels.permanentlyDeleteTrashedcountNotesThis", { trashedCount: trashed.length })))
                 onDelete(trashed.map((n) => n.id));
             }}
           >
-            Prullenbak leegmaken
+            {tx("notesUi.panels.emptyTrash")}
           </button>
         )}
       </div>
       {!trashed.length ? (
-        <Empty>De prullenbak is leeg.</Empty>
+        <Empty>{tx("notesUi.panels.theTrashIsEmpty")}</Empty>
       ) : (
         <table>
           <thead>
             <tr>
-              <th>Notitie</th>
-              <th>Verwijderd</th>
-              <th><span className="sr-only">Acties</span></th>
+              <th>{tx("notesUi.panels.note2")}</th>
+              <th>{tx("notesUi.panels.deleted")}</th>
+              <th><span className="sr-only">{tx("notesUi.panels.actions")}</span></th>
             </tr>
           </thead>
           <tbody>
@@ -737,9 +737,9 @@ export function TrashView({
                   </button>
                   <button
                     className="btn btn-ghost btn-danger-text"
-                    onClick={() => confirm(`"${n.title}" definitief verwijderen?`) && onDelete([n.id])}
+                    onClick={() => confirm(tx("notesUi.panels.permanentlyDeleteTitle", { title: n.title })) && onDelete([n.id])}
                   >
-                    Definitief verwijderen
+                    {tx("notesUi.panels.deletePermanently")}
                   </button>
                 </td>
               </tr>

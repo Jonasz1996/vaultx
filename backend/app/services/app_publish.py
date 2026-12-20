@@ -35,6 +35,7 @@ from uuid import UUID
 from sqlalchemy.exc import IntegrityError
 
 from app.core.errors import ConflictError, InvalidOperationError, NotFoundError, UpstreamError
+from app.core.i18n import _
 from app.models import (
     AppSource,
     AuthentikProtection,
@@ -74,11 +75,11 @@ UpstreamChecker = Callable[[str, int], Awaitable[str | None]]
 async def check_upstream(host: str, port: int) -> str | None:
     """TCP-verbinding vanaf de VaultX-server; None als ze lukt, anders de fout."""
     try:
-        _, writer = await asyncio.wait_for(asyncio.open_connection(host, port), UPSTREAM_TIMEOUT)
+        _unused, writer = await asyncio.wait_for(asyncio.open_connection(host, port), UPSTREAM_TIMEOUT)
     except TimeoutError:
         return "time-out"
     except socket.gaierror:
-        return "naam onbekend"
+        return _("name unknown")
     except OSError as exc:
         return exc.strerror or exc.__class__.__name__
     writer.close()
@@ -165,8 +166,10 @@ class PublishService(NpmWriteService):
         if not conn.write_enabled:
             plan.block(
                 "write_disabled",
-                "Schrijven naar deze NPM staat uit. Zet 'VaultX mag wijzigen' aan op de koppeling; het "
-                "NPM-account heeft dan 'Proxy Hosts: Manage' en 'Certificates: View' nodig.",
+                _(
+                    "Writing to this NPM is off. Turn on 'VaultX may change' on the connection; the "
+                    "NPM account then needs 'Proxy Hosts: Manage' and 'Certificates: View'."
+                ),
             )
         return plan
 
@@ -200,12 +203,26 @@ class PublishService(NpmWriteService):
         if error:
             plan.warn(
                 "upstream_unreachable",
-                f"VaultX bereikt {data.forward_host}:{data.forward_port} niet ({error}). Staat NPM in een "
-                "ander netwerk, dan kan NPM de app misschien wel bereiken; anders geeft de app na de "
-                "aanmelding een 502.",
+                _(
+                    (
+                        "VaultX doesn't reach {forward_host}:{forward_port} ({error}). If NPM is in "
+                        "another network, NPM may still reach the app; otherwise the app returns a 502 "
+                        "after signing in."
+                    ),
+                    forward_host=data.forward_host,
+                    forward_port=data.forward_port,
+                    error=error,
+                ),
             )
         else:
-            plan.info("upstream_ok", f"VaultX bereikt {data.forward_host}:{data.forward_port}.")
+            plan.info(
+                "upstream_ok",
+                _(
+                    "VaultX reaches {forward_host}:{forward_port}.",
+                    forward_host=data.forward_host,
+                    forward_port=data.forward_port,
+                ),
+            )
 
         if data.protect:
             await self._preview_authentik_publish(view, conn, raw, access, ctx)
@@ -218,15 +235,20 @@ class PublishService(NpmWriteService):
         if not conn.authentik_outpost_pk:
             plan.info(
                 "authentik_manual",
-                "VaultX maakt in Authentik niets aan: er moet al een proxy provider voor dit domein zijn "
-                "(bv. een domain-level provider), of kies op de koppeling een outpost.",
+                _(
+                    "VaultX creates nothing in Authentik: there must already be a proxy provider for "
+                    "this domain (e.g. a domain-level provider), or choose an outpost on the "
+                    "connection."
+                ),
             )
             return
         if not self.settings.authentik_api_enabled:
             plan.block(
                 "authentik_api_missing",
-                "Op de koppeling staat een Authentik-outpost, maar de Authentik-API is niet ingesteld op de "
-                "VaultX-server (Integraties > Authentik-API).",
+                _(
+                    "The connection has an Authentik outpost, but the Authentik API is not set up on "
+                    "the VaultX server (Integrations > Authentik API)."
+                ),
             )
             return
         try:
@@ -253,10 +275,10 @@ class PublishService(NpmWriteService):
     ) -> NpmChange:
         conn = await self._conn_for_write(p, org_id, conn_id, "publish")
         if not conn.write_enabled:
-            raise InvalidOperationError("Schrijven naar deze NPM staat uit op de koppeling")
+            raise InvalidOperationError(_("Writing to this NPM is switched off on the connection"))
         use_authentik = data.protect and bool(conn.authentik_outpost_pk)
         if use_authentik and not self.settings.authentik_api_enabled:
-            raise InvalidOperationError("De Authentik-API is niet ingesteld op de VaultX-server")
+            raise InvalidOperationError(_("The Authentik API is not set up on the VaultX server"))
         ctx = await self._publish_context(org_id, data.name.strip())
         ctx["use_authentik"] = use_authentik
         ctx["access"] = access
@@ -277,9 +299,9 @@ class PublishService(NpmWriteService):
             result.setdefault("status", NpmChangeStatus.refused.value)
             result["message"] = f"NPM: {exc.message}"
         except Exception:
-            log.exception("Publicatie %s liep onverwacht mis", change_id)
+            log.exception("Publication %s went unexpectedly wrong", change_id)
             result["status"] = NpmChangeStatus.interrupted.value
-            result["message"] = "Onverwachte fout tijdens het publiceren. Controleer NPM en Authentik."
+            result["message"] = _("Unexpected error while publishing. Check NPM and Authentik.")
             raise
         finally:
             await self._finish_publish(change_id, conn.id, data, result, npm_raw, p)
@@ -300,7 +322,7 @@ class PublishService(NpmWriteService):
         for stale in await self.changes.stale_running(conn.id, npm_id, now - STALE_AFTER):
             stale.status = NpmChangeStatus.interrupted.value
             stale.finished_at = now
-            stale.message = "Onderbroken (herstartte VaultX tijdens de wijziging?). Controleer NPM."
+            stale.message = _("Interrupted (did VaultX restart during the change?). Check NPM.")
         change = self.changes.add(
             NpmChange(
                 organization_id=org_id,
@@ -321,8 +343,10 @@ class PublishService(NpmWriteService):
             await self.db.commit()
         except IntegrityError as exc:
             await self.db.rollback()
-            what = "publicatie op deze NPM-koppeling" if action == "publish" else "wijziging op deze host"
-            raise ConflictError(f"Er loopt al een {what}") from exc
+            what = (
+                _("publication on this NPM connection") if action == "publish" else _("change on this host")
+            )
+            raise ConflictError(_("A {what} is already running", what=what)) from exc
         return change.id
 
     async def _run_publish(
@@ -343,7 +367,7 @@ class PublishService(NpmWriteService):
         raw = self._raw(plan)
         target = probe_target(conn, raw)
         if verify and target is None:
-            raise _Abort("VaultX kan deze host niet controleren. Publiceer zonder controle.")
+            raise _Abort(_("VaultX can't check this host. Publish without a check."))
 
         if plan.certificate_request:
             # Eerst het certificaat: het traagste en het vaakst mislukte deel. Mislukt het, dan staat er
@@ -354,8 +378,14 @@ class PublishService(NpmWriteService):
                 )
             except NPMError as exc:
                 raise _Abort(
-                    f"Let's Encrypt gaf geen certificaat voor {plan.domain}: {exc.message} Er is niets "
-                    "gepubliceerd. Komt het domein van op het internet op poort 80 bij NPM uit?"
+                    _(
+                        (
+                            "Let's Encrypt gave no certificate for {domain}: {message} Nothing was "
+                            "published. Does the domain reach NPM from the internet on port 80?"
+                        ),
+                        domain=plan.domain,
+                        message=exc.message,
+                    )
                 ) from exc
             result["certificate_created"] = int(cert["id"])
             plan.body["certificate_id"] = int(cert["id"])
@@ -381,19 +411,19 @@ class PublishService(NpmWriteService):
             try:
                 created = await client.create_proxy_host(plan.body)
             except NPMError as exc:
-                await undo(f"NPM weigerde de nieuwe host: {exc.message}", None)
+                await undo(_("NPM refused the new host: {message}", message=exc.message), None)
                 return None
             npm_id = int(created["id"])
             result["npm_id"] = npm_id
             try:
                 current = await client.proxy_host(npm_id)
             except NPMError as exc:
-                await undo(f"Nieuwe host niet terug te lezen: {exc.message}", npm_id)
+                await undo(_("New host could not be read back: {message}", message=exc.message), npm_id)
                 return None
             meta = current.get("meta") or {}
             if meta.get("nginx_online") is False:
                 result["nginx_error"] = str(meta.get("nginx_err") or "")[:MAX_NGINX_ERROR]
-                await undo("nginx in NPM weigerde de config van de nieuwe host.", npm_id)
+                await undo(_("nginx in NPM refused the config of the new host."), npm_id)
                 return None
 
             if verify and target is not None:
@@ -410,19 +440,20 @@ class PublishService(NpmWriteService):
 
             result["status"] = NpmChangeStatus.applied.value
             result["message"] = (
-                "De app staat online, beschermd met Authentik."
+                _("The app is online, protected with Authentik.")
                 if data.protect
-                else "De app staat online, zonder Authentik."
+                else _("The app is online, without Authentik.")
             )
             if not verify:
-                result["message"] += " Niet gecontroleerd: VaultX sprak de host achteraf niet aan."
+                result["message"] += _(" Not checked: VaultX didn't reach the host afterwards.")
             elif (
                 not data.protect
                 and (after := result.get("probe_after"))
                 and (after.get("status") or 0) >= 500
             ):
-                result["message"] += (
-                    f" Let op: de host antwoordt {after['status']}; NPM bereikt de app waarschijnlijk niet."
+                result["message"] += _(
+                    " Note: the host answers {status}; NPM probably doesn't reach the app.",
+                    status=after["status"],
                 )
             return current
         finally:
@@ -435,7 +466,7 @@ class PublishService(NpmWriteService):
         attempts = npm_write.PROBE_ATTEMPTS_AFTER_AUTHENTIK if slow else npm_write.PROBE_ATTEMPTS
         delay = npm_write.PROBE_DELAY_AFTER_AUTHENTIK if slow else npm_write.PROBE_DELAY_SECONDS
         result = await self.prober(target)
-        for _ in range(attempts - 1):
+        for _unused in range(attempts - 1):
             if self._judge_publish(protect, result, slow) is None:
                 break
             await asyncio.sleep(delay)
@@ -447,7 +478,7 @@ class PublishService(NpmWriteService):
         if protect:
             return judge("protect", None, after, provider_by_vaultx=slow)
         if after.error:
-            return f"De nieuwe host is niet bereikbaar via NPM: {after.error}."
+            return _("The new host is not reachable through NPM: {error}.", error=after.error)
         return None
 
     async def _undo_publish(
@@ -456,7 +487,7 @@ class PublishService(NpmWriteService):
         """Nieuwe host weer weghalen (als hij er al was) en de uitkomst in result zetten."""
         result["status"] = NpmChangeStatus.rolled_back.value
         if npm_id is None:
-            result["message"] = f"{reason} Er is niets in NPM aangemaakt."
+            result["message"] = _("{reason} Nothing was created in NPM.", reason=reason)
             return
         last_error = ""
         for attempt in range(DELETE_ATTEMPTS):
@@ -466,13 +497,15 @@ class PublishService(NpmWriteService):
                 last_error = exc.message
                 await asyncio.sleep(0.5 * (attempt + 1))
                 continue
-            result["message"] = f"{reason} De nieuwe host is weer verwijderd uit NPM."
+            result["message"] = _("{reason} The new host was removed from NPM again.", reason=reason)
             result["removed"] = True
             return
         result["status"] = NpmChangeStatus.rollback_failed.value
-        result["message"] = (
-            f"{reason} Verwijderen lukte NIET ({last_error}). Verwijder proxy host #{npm_id} met de "
-            "hand in NPM."
+        result["message"] = _(
+            ("{reason} Deleting did NOT succeed ({last_error}). Delete proxy host #{npm_id} by hand in NPM."),
+            reason=reason,
+            last_error=last_error,
+            npm_id=npm_id,
         )
 
     async def _undo_certificate(self, client: NPMClient, result: dict[str, Any]) -> str:
@@ -489,10 +522,14 @@ class PublishService(NpmWriteService):
                 await asyncio.sleep(0.5 * (attempt + 1))
                 continue
             result["certificate_removed"] = True
-            return " Het nieuwe certificaat is ook verwijderd."
-        return (
-            f" Het nieuwe certificaat #{cert_id} kon niet verwijderd worden ({last_error}); het staat nog in "
-            "NPM en je kan het later gebruiken of met de hand verwijderen."
+            return _(" The new certificate was deleted too.")
+        return _(
+            (
+                " The new certificate #{cert_id} could not be deleted ({last_error}); it is still in "
+                "NPM and you can use it later or delete it by hand."
+            ),
+            cert_id=cert_id,
+            last_error=last_error,
         )
 
     async def _finish_publish(
@@ -582,25 +619,25 @@ class PublishService(NpmWriteService):
         conn = await self._conn_for_write(p, org_id, conn_id, "unpublish")
         host = await self.hosts.in_connection(conn_id, host_id)
         if host is None:
-            raise NotFoundError("Host niet gevonden")
+            raise NotFoundError(_("Host not found"))
         return conn, host
 
     async def _unpublish_checks(self, conn: NpmConnection, host: DiscoveredHost) -> list[Check]:
         checks: list[Check] = []
         if not conn.write_enabled:
             checks.append(
-                Check("write_disabled", "block", "Schrijven naar deze NPM staat uit op de koppeling.")
+                Check("write_disabled", "block", _("Writing to this NPM is off on the connection."))
             )
         if not host.vaultx_published:
             checks.append(
                 Check(
                     "not_published",
                     "block",
-                    "VaultX publiceerde deze host niet en verwijdert hem dus ook niet. Doe dat in NPM.",
+                    _("VaultX didn't publish this host, so it doesn't delete it either. Do that in NPM."),
                 )
             )
         if host.removed_at is not None:
-            checks.append(Check("host_removed", "block", "Deze host staat niet meer in NPM."))
+            checks.append(Check("host_removed", "block", _("This host is no longer in NPM.")))
         await self.db.refresh(host, ["application"])
         app = host.application
         if app is not None:
@@ -610,8 +647,10 @@ class PublishService(NpmWriteService):
                     Check(
                         "app_login",
                         "block",
-                        f"'{app.name}' heeft een automatische login. Haal die eerst weg op de pagina "
-                        "van de app.",
+                        _(
+                            "'{name}' has an automatic login. Remove it first on the app's page.",
+                            name=app.name,
+                        ),
                     )
                 )
         return checks
@@ -633,7 +672,13 @@ class PublishService(NpmWriteService):
         except NPMError as exc:
             raise UpstreamError(exc.message) from exc
         view.before = host_snapshot(raw)
-        view.steps.append(f"NPM: proxy host {host.primary_domain} (#{host.npm_id}) verwijderen.")
+        view.steps.append(
+            _(
+                "NPM: delete proxy host {primary_domain} (#{npm_id}).",
+                primary_domain=host.primary_domain,
+                npm_id=host.npm_id,
+            )
+        )
         if state is not None:
             view.steps += state.removal_steps()
             view.authentik = {"remove": state.as_dict()}
@@ -642,17 +687,22 @@ class PublishService(NpmWriteService):
                     Check(
                         "authentik_api_missing",
                         "warn",
-                        "De Authentik-API is niet ingesteld (Integraties > Authentik-API); VaultX kan "
-                        f"{state.leftovers()} niet opruimen.",
+                        _(
+                            (
+                                "The Authentik API is not set up (Integrations > Authentik API); VaultX "
+                                "can't clean up {value}."
+                            ),
+                            value=state.leftovers(),
+                        ),
                     )
                 )
         if host.application is not None:
-            view.steps.append(f"VaultX: '{host.application.name}' uit de catalogus halen.")
+            view.steps.append(_("VaultX: remove '{name}' from the catalog.", name=host.application.name))
         view.checks.append(
             Check(
                 "unpublish_final",
                 "warn",
-                "De app is daarna niet meer via NPM bereikbaar. De volledige host staat in het journaal.",
+                _("After that the app is no longer reachable through NPM. The full host is in the journal."),
             )
         )
         return view
@@ -675,15 +725,17 @@ class PublishService(NpmWriteService):
                 result["before"] = host_snapshot(raw)
                 await client.delete_proxy_host(host.npm_id)
             result["status"] = NpmChangeStatus.applied.value
-            result["message"] = f"Proxy host {host.primary_domain} is verwijderd uit NPM."
+            result["message"] = _(
+                "Proxy host {primary_domain} was removed from NPM.", primary_domain=host.primary_domain
+            )
             await self._cleanup_authentik(ctx, result)
         except NPMError as exc:
             result["status"] = NpmChangeStatus.refused.value
-            result["message"] = f"NPM: {exc.message} Er is niets verwijderd."
+            result["message"] = _("NPM: {message} Nothing was deleted.", message=exc.message)
         except Exception:
-            log.exception("Depubliceren %s liep onverwacht mis", change_id)
+            log.exception("Unpublishing %s went unexpectedly wrong", change_id)
             result["status"] = NpmChangeStatus.interrupted.value
-            result["message"] = "Onverwachte fout tijdens het depubliceren. Controleer NPM en Authentik."
+            result["message"] = _("Unexpected error while unpublishing. Check NPM and Authentik.")
             raise
         finally:
             await self._finish_unpublish(change_id, conn.id, host.id, result, p)

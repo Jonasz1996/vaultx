@@ -91,7 +91,7 @@ async def test_shutdown_gives_notifications_a_bounded_time(monkeypatch, caplog) 
     try:
         async with asyncio.timeout(2):
             await main._drain_background()
-        assert "niet alle meldingen" in caplog.text
+        assert "not all notifications" in caplog.text
         assert not task.done()
     finally:
         task.cancel()

@@ -322,6 +322,8 @@ class LinkRepository(Repository[Link]):
             "oldest": (when.asc(), Link.id),
             "name": (func.lower(Link.name).asc(), Link.id),
             "name_desc": (func.lower(Link.name).desc(), Link.id),
+            # Plugin links-bladwijzerbalk: de volgorde op de balk (wat geen plaats heeft, daarna op datum).
+            "bar": (Link.position.asc().nulls_last(), Link.created_at.asc(), Link.id),
         }[sort]
         return stmt.order_by(*order)
 

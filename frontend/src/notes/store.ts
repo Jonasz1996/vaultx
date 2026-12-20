@@ -6,6 +6,7 @@ import { ApiError, api, mutationHeaders } from "../api/client";
 import type { EncryptedNote, EncryptedNoteVersion } from "../api/types";
 import { decryptText, encryptText, type UserKey } from "../vault/crypto";
 import { docOf, parseDoc, type Note, type NoteDoc } from "./model";
+import { t } from "../i18n";
 
 const BASE = "/api/v1/me/notes";
 
@@ -24,7 +25,7 @@ export interface NoteVersion extends NoteDoc {
 async function openDoc(content: string, id: string, key: UserKey): Promise<NoteDoc> {
   const json = await decryptText(content, key);
   const bound = (JSON.parse(json) as { id?: unknown }).id;
-  if (bound !== undefined && bound !== id) throw new Error("Deze inhoud hoort bij een andere notitie");
+  if (bound !== undefined && bound !== id) throw new Error(t("notesUi.store.thisContentBelongsToAnother"));
   return parseDoc(json);
 }
 
@@ -123,7 +124,7 @@ export function useNotesStore(key: UserKey) {
     (id: string, doc: NoteDoc, baseRevision?: number): Promise<SaveResult> =>
       serial(id, async () => {
         const current = ref.current.get(id);
-        if (!current) throw new Error("Notitie niet gevonden");
+        if (!current) throw new Error(t("notesUi.store.noteNotFound"));
         try {
           const res = await fetchPut(`${BASE}/${id}`, {
             content: await seal(doc, id, key),
@@ -165,7 +166,7 @@ export function useNotesStore(key: UserKey) {
             put([await open(e.current, key)]);
           }
         }
-        throw new Error("Notitie werd telkens tegelijk elders gewijzigd");
+        throw new Error(t("notesUi.store.noteWasChangedElsewhereAt"));
       }),
     [key, put, serial],
   );
@@ -233,7 +234,7 @@ export type NotesStore = ReturnType<typeof useNotesStore>;
 
 class ConflictError extends Error {
   constructor(public current: EncryptedNote) {
-    super("Intussen elders gewijzigd");
+    super(t("notesUi.store.changedElsewhereInTheMeantime"));
   }
 }
 

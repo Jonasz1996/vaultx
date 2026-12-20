@@ -31,6 +31,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import __version__
 from app.core.build import commit
+from app.core.i18n import _
 from app.models import VaultxNode
 
 log = logging.getLogger(__name__)
@@ -50,11 +51,11 @@ _INT_MAX = 2**31 - 1
 
 
 def node_name() -> str:
-    return socket.gethostname()[:128] or "onbekend"
+    return socket.gethostname()[:128] or _("unknown")
 
 
 def short(sha: str | None) -> str:
-    return sha[:7] if sha else "onbekend"
+    return sha[:7] if sha else _("unknown")
 
 
 async def measure_offset(db: AsyncSession) -> int:
@@ -67,7 +68,7 @@ async def measure_offset(db: AsyncSession) -> int:
     db_now = await db.scalar(select(func.clock_timestamp()))
     after = time.time()
     if db_now is None:  # pragma: no cover - PostgreSQL geeft altijd een tijd
-        raise RuntimeError("clock_timestamp() gaf niets")
+        raise RuntimeError(_("clock_timestamp() returned nothing"))
     offset = round(((before + after) / 2 - db_now.timestamp()) * 1000)
     return max(-_INT_MAX, min(_INT_MAX, offset))
 
@@ -177,7 +178,7 @@ async def run_heartbeat() -> None:
         except Exception as exc:  # noqa: BLE001
             # Eén keer loggen tot het weer lukt (bv. tijdens een update, vóór migratie 0057).
             if not failed:
-                log.warning("Node melden mislukt: %s", type(exc).__name__)
+                log.warning("Reporting node failed: %s", type(exc).__name__)
             failed = True
         try:
             await observe_release()
@@ -185,7 +186,7 @@ async def run_heartbeat() -> None:
         except Exception as exc:  # noqa: BLE001
             # Zoals hierboven, bv. vóór migratie 0061.
             if not release_failed:
-                log.warning("Nieuw in deze versie bijhouden mislukt: %s", type(exc).__name__)
+                log.warning("Keeping track of what's new in this version failed: %s", type(exc).__name__)
             release_failed = True
         await asyncio.sleep(HEARTBEAT)
 

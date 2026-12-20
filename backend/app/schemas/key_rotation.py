@@ -6,6 +6,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.core.i18n import _
 from app.schemas.vault import ENC_STRING_TYPE2, VaultPasswordChange, _check_hash
 
 # Soorten rijen die de user key versleutelt; note_file komt apart binnen (de inhoud is binair).
@@ -97,13 +98,13 @@ class KeyRotationCommit(VaultPasswordChange):
     met de nieuwe user key ingepakt met de master key en de private key versleuteld met de nieuwe
     user key (hetzelfde sleutelpaar)."""
 
-    private_key: str = Field(max_length=16384, description="Private key, versleuteld met de nieuwe user key")
+    private_key: str = Field(max_length=16384, description="Private key, encrypted with the new user key")
 
     @field_validator("private_key")
     @classmethod
     def _private_key(cls, v: str) -> str:
         if not ENC_STRING_TYPE2.match(v):
-            raise ValueError("verwacht een EncString van type 2 (AES-256-CBC-HMAC)")
+            raise ValueError(_("expected an EncString of type 2 (AES-256-CBC-HMAC)"))
         return v
 
 

@@ -1,7 +1,12 @@
 // @vitest-environment jsdom
 // jsdom: DOMParser om na te gaan dat de SVG geldige XML is.
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { decompressFromBase64, MAX_ELEMENTS, renderDrawing, sceneSource } from "./excalidraw";
+import { setLocale } from "../i18n";
+
+// These tests check the Dutch texts.
+beforeAll(() => setLocale("nl"));
+afterAll(() => setLocale("en"));
 
 // Drawings/Compressed.excalidraw.md uit de tests van obsidian-excalidraw-plugin (tests/vault, CC0-1.0):
 // dezelfde scène als Uncompressed.excalidraw.md daar, twee rechthoeken met een link in Unicode.

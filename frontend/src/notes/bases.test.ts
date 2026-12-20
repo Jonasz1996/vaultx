@@ -1,6 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { BDate, formatDate, parseDate, parseExpr, runBase, Unsupported, type BaseResult } from "./bases";
 import { buildIndex, type Note } from "./model";
+import { setLocale } from "../i18n";
+
+// These tests check the Dutch texts.
+beforeAll(() => setLocale("nl"));
+afterAll(() => setLocale("en"));
 
 const note = (title: string, folder: string, body: string, kind?: "canvas"): Note => ({
   v: 1,

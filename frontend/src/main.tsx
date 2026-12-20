@@ -5,6 +5,7 @@ import { RouterProvider } from "react-router/dom";
 import { ApiError, rememberLocal } from "./api/client";
 import { router } from "./App";
 import { isSsoHash, startBitwardenSso } from "./bitwardenSso";
+import { installCrashReporter, reportCrash } from "./crashReporter";
 import { installFocusKeeper } from "./focus";
 import { ready } from "./i18n";
 import "./styles.css";
@@ -33,13 +34,18 @@ if (isSsoHash(window.location.hash)) {
   rememberLocal();
   // Een knop die tijdens zijn verzoek uitgeschakeld is, krijgt daarna de focus terug (backlog 230).
   installFocusKeeper();
+  // Fouten die niemand opving naar Crashrapporten (enkel als die plugin aan staat, zie Layout).
+  installCrashReporter();
   // Engels zit in de eerste download; een andere gekozen taal laadt eerst, zodat de pagina niet
   // eerst in het Engels verschijnt.
   void ready().then(render);
 }
 
 function render() {
-  createRoot(document.getElementById("root")!).render(
+  createRoot(document.getElementById("root")!, {
+    // Een fout bij het tekenen die geen enkele foutgrens opving (de pagina wordt dan leeg).
+    onUncaughtError: (error) => reportCrash(error, "react"),
+  }).render(
     <StrictMode>
       <QueryClientProvider client={queryClient}>
         <RouterProvider router={router} />

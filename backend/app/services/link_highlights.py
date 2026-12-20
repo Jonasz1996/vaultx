@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import plugins
 from app.core.errors import InvalidOperationError, NotFoundError
+from app.core.i18n import _
 from app.models import Link, LinkArchive, LinkHighlight
 from app.repositories.links import _like
 from app.schemas.link_highlights import HighlightFound, HighlightIn, HighlightOut, HighlightPatch
@@ -129,7 +130,7 @@ async def matches(
     out: dict[UUID, LinkHighlightMatch] = {}
     for h in rows:
         parts = match_parts(h.text, words)
-        in_note = bool(h.note) and not any(hit for _, hit in parts)
+        in_note = bool(h.note) and not any(hit for _unused, hit in parts)
         if in_note:
             parts = match_parts(h.note, words)
         out[h.link_id] = LinkHighlightMatch(
@@ -163,7 +164,7 @@ class LinkHighlights:
     async def _link(self, p: Principal, link_id: UUID) -> Link:
         link = await self.db.scalar(select(Link).where(Link.id == link_id, Link.user_id == p.user.id))
         if link is None:
-            raise NotFoundError("Link niet gevonden")
+            raise NotFoundError(_("Link not found"))
         return link
 
     async def _own(self, p: Principal, highlight_id: UUID) -> LinkHighlight:
@@ -171,7 +172,7 @@ class LinkHighlights:
             select(LinkHighlight).where(LinkHighlight.id == highlight_id, LinkHighlight.user_id == p.user.id)
         )
         if h is None:
-            raise NotFoundError("Markering niet gevonden")
+            raise NotFoundError(_("Highlight not found"))
         return h
 
     async def for_link(self, p: Principal, link_id: UUID) -> list[HighlightOut]:
@@ -190,7 +191,9 @@ class LinkHighlights:
             select(func.count()).where(LinkHighlight.link_id == link_id, LinkHighlight.user_id == p.user.id)
         )
         if (count or 0) >= MAX_PER_LINK:
-            raise InvalidOperationError(f"Een link heeft hoogstens {MAX_PER_LINK} markeringen")
+            raise InvalidOperationError(
+                _("A link has at most {MAX_PER_LINK} highlights", MAX_PER_LINK=MAX_PER_LINK)
+            )
         h = LinkHighlight(
             user_id=p.user.id,
             link_id=link_id,

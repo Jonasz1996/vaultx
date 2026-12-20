@@ -31,6 +31,7 @@ from app.core.errors import (
     PermissionDeniedError,
     TooManyAttemptsError,
 )
+from app.core.i18n import N_, _
 from app.core.network import from_outside, is_external, lan_host
 from app.core.security import new_token, pkce_challenge
 from app.models import AuditLog, User
@@ -146,7 +147,7 @@ def _authentik_origin(request: Request, settings: Settings) -> str | None:
     return origin
 
 
-@router.get("/login", summary="Start login bij Authentik")
+@router.get("/login", summary="Start login at Authentik")
 async def login(
     request: Request,
     settings: SettingsDep,
@@ -168,7 +169,7 @@ async def login(
     if origin is None:
         # Authentik stuurt enkel terug naar een geregistreerde redirect-URI. Niet stilletjes naar
         # het publieke adres springen (dat is misschien onbereikbaar): op dit adres kan het niet.
-        log.info("Authentik-login op %s, dat niet in VAULTX_EXTRA_ORIGINS staat", _request_origin(request))
+        log.info("Authentik login on %s, which is not in VAULTX_EXTRA_ORIGINS", _request_origin(request))
         return _error_redirect("authentik_not_here", next)
     redirect_uri = f"{origin}/auth/callback"
     state, nonce, verifier = new_token(), new_token(), new_token(48)
@@ -243,14 +244,14 @@ async def callback(
     if not saved:
         # Geen (geldige) state-cookie: deze browser startte geen login. Niet in de auditlog, anders
         # kan iedereen zonder login die (gehashte, append-only) log volschrijven.
-        log.info("OIDC-callback zonder geldige state-cookie (error=%r)", (error or "")[:40])
+        log.info("OIDC callback without a valid state cookie (error=%r)", (error or "")[:40])
         return _error_redirect("idp_error" if error else "invalid_state")
     if error and saved.get("q"):
         # Stille poging: niet aangemeld bij Authentik. Geen fout en niet in de auditlog. Meteen
         # het echte aanmelden, of (met de gewone login aan) de loginpagina zonder nieuwe poging.
         # Ook bij een ander antwoord: het echte aanmelden toont dan zelf wat er mis is.
         if error not in SILENT_LOGIN_ERRORS:
-            log.info("Stille Authentik-login: onverwacht antwoord %r", error[:40])
+            log.info("Silent Authentik login: unexpected answer %r", error[:40])
         if settings.oidc_auto_redirect_enabled and saved["q"] != "only":
             resp = RedirectResponse(f"/auth/login?{urlencode({'next': saved['next']})}", status_code=303)
         else:
@@ -277,7 +278,7 @@ async def callback(
             if info.get("sub") == claims["sub"] and "groups" in info:
                 claims["groups"] = info["groups"]
     except OIDCError as exc:
-        log.warning("Login mislukt: %s", exc.message)
+        log.warning("Login failed: %s", exc.message)
         return await fail("token_invalid", exc.message)
 
     if saved.get("bw"):
@@ -298,7 +299,7 @@ async def callback(
     for attempt in range(2):
         try:
             result = await IdentityService(db, settings).login_from_claims(claims, meta)
-            token, _ = await SessionService(db, settings).create(
+            token, _unused = await SessionService(db, settings).create(
                 result.user,
                 meta=meta,
                 oidc_sid=claims.get("sid"),
@@ -357,7 +358,7 @@ def _pending_claims(request: Request, settings: Settings) -> dict[str, Any]:
     except BadSignature:
         claims = None
     if not claims or "iss" not in claims or "sub" not in claims:
-        raise NotFoundError("Geen Authentik-aanmelding die op een keuze wacht (of ze is verlopen).")
+        raise NotFoundError(_("No Authentik sign-in waiting for a choice (or it expired)."))
     return claims
 
 
@@ -394,10 +395,10 @@ async def _link_current(
 
 def _require_csrf(request: Request) -> None:
     if request.headers.get(CSRF_HEADER) != "1":
-        raise PermissionDeniedError("CSRF-header ontbreekt")
+        raise PermissionDeniedError(_("CSRF header missing"))
 
 
-@router.get("/pending", summary="De Authentik-identiteit die op een keuze wacht (koppelen of nieuw account)")
+@router.get("/pending", summary="The Authentik identity waiting for a choice (link or new account)")
 async def pending(request: Request, settings: SettingsDep) -> dict:
     claims = _pending_claims(request, settings)
     return {
@@ -409,7 +410,7 @@ async def pending(request: Request, settings: SettingsDep) -> dict:
     }
 
 
-@router.post("/pending/create", summary="Bewust een nieuw VaultX-account maken voor die identiteit")
+@router.post("/pending/create", summary="Deliberately create a new VaultX account for that identity")
 async def pending_create(
     request: Request, db: DbSession, settings: SettingsDep, meta: MetaDep, next: str | None = None
 ) -> Response:
@@ -417,11 +418,13 @@ async def pending_create(
     claims = _pending_claims(request, settings)
     if not settings.oidc_new_accounts:
         raise PermissionDeniedError(
-            "Nieuwe accounts via Authentik staan uit. Log in met je bestaande VaultX-account en koppel je "
-            "Authentik-account, of vraag een beheerder om een account."
+            _(
+                "New accounts through Authentik are off. Log in with your existing VaultX account and "
+                "link your Authentik account, or ask an administrator for an account."
+            )
         )
     result = await IdentityService(db, settings).login_from_claims(claims, meta, allow_create=True)
-    token, _ = await SessionService(db, settings).create(
+    token, _unused = await SessionService(db, settings).create(
         result.user, meta=meta, oidc_sid=claims.get("sid"), mfa=used_mfa(claims)
     )
     await db.commit()
@@ -433,14 +436,14 @@ async def pending_create(
 
 @router.post(
     "/pending/link",
-    summary="De wachtende identiteit koppelen aan het account waarmee je net aanmeldde",
+    summary="Link the waiting identity to the account you just signed in with",
 )
 async def pending_link(request: Request, db: DbSession, settings: SettingsDep, meta: MetaDep) -> Response:
     _require_csrf(request)
     claims = _pending_claims(request, settings)
     user = await _session_user(request, db, settings)
     if user is None:
-        raise PermissionDeniedError("Log eerst in met je bestaande VaultX-account.")
+        raise PermissionDeniedError(_("Log in with your existing VaultX account first."))
     await IdentityService(db, settings).link(user, claims, meta)
     await db.commit()
     resp = JSONResponse({"linked": claims.get("preferred_username") or claims.get("email")})
@@ -448,7 +451,7 @@ async def pending_link(request: Request, db: DbSession, settings: SettingsDep, m
     return resp
 
 
-@router.post("/pending/cancel", status_code=204, summary="De wachtende identiteit vergeten")
+@router.post("/pending/cancel", status_code=204, summary="Forget the waiting identity")
 async def pending_cancel(request: Request) -> Response:
     _require_csrf(request)
     resp = Response(status_code=204)
@@ -487,10 +490,12 @@ def _session_cookie(resp: Response, request: Request, settings: Settings, token:
     )
 
 
-OUTSIDE = "Van buitenaf log je in via Authentik. Met een wachtwoord inloggen kan enkel op je thuisnetwerk."
-LDAP_OUTSIDE = (
-    "Inloggen via LDAP kan enkel op je thuisnetwerk. Van buitenaf: Authentik, of je VaultX-wachtwoord "
-    "met een tweede stap (Inloggen zonder Authentik)."
+OUTSIDE = N_(
+    "From outside you log in through Authentik. Logging in with a password only works on your home network."
+)
+LDAP_OUTSIDE = N_(
+    "Logging in through LDAP only works on your home network. From outside: Authentik, or your "
+    "VaultX password with a second step (Log in without Authentik)."
 )
 
 
@@ -526,22 +531,28 @@ async def _external_guard(
                 "auth.login",
                 Actor.anonymous(meta),
                 outcome="denied",
-                details={"method": how, "reason": "van buitenaf: te veel mislukte pogingen vanaf dit IP"},
+                details={"method": how, "reason": _("from outside: too many failed attempts from this IP")},
             )
             await db.commit()
             ntfy.later(
                 settings,
                 f"login-ip-limiet:{ntfy.hashed(meta.ip_address)}",
-                "Aanmeldpogingen van buitenaf geblokkeerd",
-                f"{failed} mislukte logins in {settings.external_login_window_minutes} minuten vanaf "
-                "één adres van buitenaf: VaultX weigert dat adres even. Welke accounts geprobeerd werden, "
-                "staat in de auditlog.",
+                _("Sign-in attempts from outside blocked"),
+                _(
+                    (
+                        "{failed} failed logins in {external_login_window_minutes} minutes from one "
+                        "outside address: VaultX refuses that address for a while. Which accounts were "
+                        "tried is in the audit log."
+                    ),
+                    failed=failed,
+                    external_login_window_minutes=settings.external_login_window_minutes,
+                ),
                 priority=ntfy.WAARSCHUWING,
                 tags=("no_entry",),
                 click="/audit?action=auth.login&outcome=failure",
             )
             raise TooManyAttemptsError(
-                "Te veel mislukte pogingen vanaf dit adres. Probeer het over een kwartier opnieuw."
+                _("Too many failed attempts from this address. Try again in a quarter of an hour.")
             )
     return True
 
@@ -556,10 +567,15 @@ def _alert(settings: Settings, user: User, meta: RequestMeta, how: str) -> Backg
         ntfy.event,
         settings,
         f"login-buitenaf:{user.id}:{ntfy.hashed(meta.ip_address, meta.user_agent)}",
-        "Login zonder Authentik van buitenaf",
-        f"Iemand logde van buitenaf in met een VaultX-wachtwoord en een tweede stap ({how}), zonder "
-        "Authentik. Was jij dit niet? Meld alle sessies af en wijzig je wachtwoord. Wie, vanwaar en met "
-        "welke browser staat in de auditlog.",
+        _("Login without Authentik from outside"),
+        _(
+            (
+                "Someone logged in from outside with a VaultX password and a second step ({how}), without "
+                "Authentik. Wasn't that you? Sign out all sessions and change your password. Who, from "
+                "where and with which browser is in the audit log."
+            ),
+            how=how,
+        ),
         priority=ntfy.WAARSCHUWING,
         tags=("warning", "key"),
         click="/audit?action=auth.login",
@@ -576,13 +592,13 @@ async def _lan_only(
         "auth.login",
         Actor.anonymous(meta),
         outcome="denied",
-        details={"method": how, "reason": "van buitenaf: enkel Authentik", "host": request.url.hostname},
+        details={"method": how, "reason": _("from outside: only Authentik"), "host": request.url.hostname},
     )
     await db.commit()
-    raise PermissionDeniedError(OUTSIDE)
+    raise PermissionDeniedError(_(OUTSIDE))
 
 
-@router.get("/methods", summary="Welke loginmethodes de loginpagina toont")
+@router.get("/methods", summary="Which login methods the login page shows")
 async def methods(request: Request, db: DbSession, settings: SettingsDep) -> dict:
     # Geen verbinding met Authentik nodig: de loginpagina laadt ook als Authentik of NPM plat ligt.
     authentik = settings.oidc_configured and _authentik_origin(request, settings) is not None
@@ -631,24 +647,24 @@ def _authentik_elsewhere(settings: Settings) -> str | None:
 
 
 class PasswordLogin(BaseModel):
-    login: str = Field(min_length=1, max_length=320, description="Gebruikersnaam of e-mailadres")
+    login: str = Field(min_length=1, max_length=320, description="Username or email address")
     password: str = Field(min_length=1, max_length=MAX_PASSWORD_LENGTH)
     next: str | None = None
 
 
 @router.post(
     "/password",
-    summary="Inloggen met gebruikersnaam en VaultX-wachtwoord",
-    responses={401: {"description": "Onjuiste gegevens"}, 429: {"description": "Tijdelijk vergrendeld"}},
+    summary="Log in with username and VaultX password",
+    responses={401: {"description": "Incorrect details"}, 429: {"description": "Temporarily locked"}},
 )
 async def password_login(
     data: PasswordLogin, request: Request, db: DbSession, settings: SettingsDep, meta: MetaDep
 ) -> Response:
     if not settings.local_login_enabled:
-        raise NotFoundError("Inloggen met een wachtwoord staat uit")
+        raise NotFoundError(_("Logging in with a password is off"))
     if request.headers.get(CSRF_HEADER) != "1":
         # Ook hier: geen login vanuit een formulier op een andere site (login-CSRF).
-        raise PermissionDeniedError("CSRF-header ontbreekt")
+        raise PermissionDeniedError(_("CSRF header missing"))
     await _lan_only(request, db, settings, meta, "password")
     external = await _external_guard(request, db, settings, meta, "password")
     result = await PasswordLoginService(db, settings).login(
@@ -674,7 +690,7 @@ async def password_login(
             }
         )
     return await _password_session(
-        request, db, settings, meta, result, data.next, external=external, how="wachtwoord"
+        request, db, settings, meta, result, data.next, external=external, how=_("password")
     )
 
 
@@ -688,9 +704,11 @@ async def _password_session(
     *,
     mfa: bool = False,
     external: bool = False,
-    how: str = "wachtwoord",
+    how: str = N_("password"),
 ) -> Response:
-    token, _ = await SessionService(db, settings).create(user, meta=meta, auth_method="password", mfa=mfa)
+    token, _unused = await SessionService(db, settings).create(
+        user, meta=meta, auth_method="password", mfa=mfa
+    )
     await db.commit()
     # Relatief: wie VaultX op een ander adres opende, blijft daar (de cookie staat ook daar).
     resp = JSONResponse(
@@ -702,23 +720,23 @@ async def _password_session(
 
 
 class ResetRequest(BaseModel):
-    login: str = Field(min_length=1, max_length=320, description="Gebruikersnaam of e-mailadres")
+    login: str = Field(min_length=1, max_length=320, description="Username or email address")
 
 
 @router.post(
     "/password/reset-request",
-    summary="Kan niet inloggen: herstelcode voor de beheerder (zelfde antwoord voor elke login)",
+    summary="Can't log in: recovery code for the administrator (same answer for every login)",
 )
 async def password_reset_request(
     data: ResetRequest, request: Request, db: DbSession, settings: SettingsDep, meta: MetaDep
 ) -> Response:
     if not settings.local_login_enabled:
-        raise NotFoundError("Inloggen met een wachtwoord staat uit")
+        raise NotFoundError(_("Logging in with a password is off"))
     if request.headers.get(CSRF_HEADER) != "1":
-        raise PermissionDeniedError("CSRF-header ontbreekt")
+        raise PermissionDeniedError(_("CSRF header missing"))
     await _lan_only(request, db, settings, meta, "password_reset")
     if not data.login.strip():
-        raise InvalidOperationError("Vul je gebruikersnaam of e-mailadres in")
+        raise InvalidOperationError(_("Fill in your username or email address"))
     # Het account wordt hier niet opgezocht: voor elke login hetzelfde antwoord, even snel.
     res = await account_reset.create_request(db, data.login, meta)
     return JSONResponse(
@@ -733,16 +751,16 @@ class TemporaryPasswordChange(BaseModel):
 
 @router.post(
     "/password/change-temporary",
-    summary="Eigen wachtwoord kiezen na een tijdelijk wachtwoord (accountherstel)",
-    responses={401: {"description": "Verlopen"}, 422: {"description": "Zelfde als het tijdelijke"}},
+    summary="Choose your own password after a temporary password (account recovery)",
+    responses={401: {"description": "Expired"}, 422: {"description": "Same as the temporary one"}},
 )
 async def password_change_temporary(
     data: TemporaryPasswordChange, request: Request, db: DbSession, settings: SettingsDep, meta: MetaDep
 ) -> Response:
     if not settings.local_login_enabled:
-        raise NotFoundError("Inloggen met een wachtwoord staat uit")
+        raise NotFoundError(_("Logging in with a password is off"))
     if request.headers.get(CSRF_HEADER) != "1":
-        raise PermissionDeniedError("CSRF-header ontbreekt")
+        raise PermissionDeniedError(_("CSRF header missing"))
     await _lan_only(request, db, settings, meta, "password")
     if is_external(request, settings):
         # Na een accountherstel is er nog geen tweede stap: dat kan enkel thuis.
@@ -750,8 +768,8 @@ async def password_change_temporary(
             db,
             meta,
             "password",
-            "van buitenaf: tijdelijk wachtwoord",
-            "Een tijdelijk wachtwoord gebruik je op je thuisnetwerk (bv. https://<LAN-IP>/login?lokaal=1).",
+            _("from outside: temporary password"),
+            _("You use a temporary password on your home network (e.g. https://<LAN-IP>/login?lokaal=1)."),
         )
     user = await PasswordLoginService(db, settings).change_temporary(data.ticket, data.new_password, meta)
     # Altijd eerst naar de eigen pagina: daar stel je je beveiligingssleutel opnieuw in.
@@ -762,22 +780,22 @@ class PasswordSecondStep(BaseModel):
     ticket: str = Field(min_length=1, max_length=512)
     security_key: dict[str, Any] | None = None
     recovery_code: str | None = Field(default=None, max_length=64)
-    code: str | None = Field(default=None, max_length=16, description="Code uit de authenticator-app")
+    code: str | None = Field(default=None, max_length=16, description="Code from the authenticator app")
     next: str | None = None
 
 
 @router.post(
     "/password/second-step",
-    summary="Tweede stap na het wachtwoord: beveiligingssleutel of herstelcode",
-    responses={401: {"description": "Onjuist of verlopen"}, 429: {"description": "Tijdelijk vergrendeld"}},
+    summary="Second step after the password: security key or recovery code",
+    responses={401: {"description": "Incorrect or expired"}, 429: {"description": "Temporarily locked"}},
 )
 async def password_second_step(
     data: PasswordSecondStep, request: Request, db: DbSession, settings: SettingsDep, meta: MetaDep
 ) -> Response:
     if not settings.local_login_enabled:
-        raise NotFoundError("Inloggen met een wachtwoord staat uit")
+        raise NotFoundError(_("Logging in with a password is off"))
     if request.headers.get(CSRF_HEADER) != "1":
-        raise PermissionDeniedError("CSRF-header ontbreekt")
+        raise PermissionDeniedError(_("CSRF header missing"))
     await _lan_only(request, db, settings, meta, "password")
     external = await _external_guard(request, db, settings, meta, "password")
     user = await PasswordLoginService(db, settings).second_step(
@@ -789,11 +807,11 @@ async def password_second_step(
         external=external,
     )
     how = (
-        "wachtwoord + sleutel"
+        _("password + key")
         if data.security_key
-        else "wachtwoord + code"
+        else _("password + code")
         if data.code
-        else "wachtwoord + herstelcode"
+        else _("password + recovery code")
     )
     return await _password_session(
         request, db, settings, meta, user, data.next, mfa=True, external=external, how=how
@@ -804,32 +822,32 @@ class LdapLogin(BaseModel):
     login: str = Field(min_length=1, max_length=320, description="Gebruikersnaam (of e-mail) in Authentik")
     password: str = Field(min_length=1, max_length=MAX_PASSWORD_LENGTH)
     code: str | None = Field(
-        default=None, max_length=16, description="MFA-code uit Authentik, als je die gebruikt"
+        default=None, max_length=16, description="MFA code from Authentik, if you use one"
     )
     next: str | None = None
 
 
 @router.post(
     "/ldap",
-    summary="Inloggen met je Authentik-account via een LDAP-bind op de LDAP-outpost (FR-606)",
+    summary="Log in with your Authentik account through an LDAP bind on the LDAP outpost (FR-606)",
     dependencies=[Depends(plugins.require("ldap"))],
     responses={
-        401: {"description": "Onjuiste gegevens"},
-        429: {"description": "Tijdelijk vergrendeld"},
-        502: {"description": "LDAP-outpost niet bereikbaar"},
+        401: {"description": "Incorrect details"},
+        429: {"description": "Temporarily locked"},
+        502: {"description": "LDAP outpost not reachable"},
     },
 )
 async def ldap_login(
     data: LdapLogin, request: Request, db: DbSession, settings: SettingsDep, meta: MetaDep
 ) -> Response:
     if request.headers.get(CSRF_HEADER) != "1":
-        raise PermissionDeniedError("CSRF-header ontbreekt")
+        raise PermissionDeniedError(_("CSRF header missing"))
     await _lan_only(request, db, settings, meta, "ldap")
     if is_external(request, settings):
-        await _deny_outside(db, meta, "ldap", "van buitenaf: LDAP enkel thuis", LDAP_OUTSIDE)
+        await _deny_outside(db, meta, "ldap", _("from outside: LDAP only at home"), _(LDAP_OUTSIDE))
     factory = getattr(request.app.state, "ldap_connection_factory", None) or default_connection
     user = await LdapLoginService(db, settings, factory).login(data.login, data.password, data.code, meta)
-    token, _ = await SessionService(db, settings).create(user, meta=meta, auth_method="ldap")
+    token, _unused = await SessionService(db, settings).create(user, meta=meta, auth_method="ldap")
     await db.commit()
     resp = JSONResponse({"redirect_url": safe_next(data.next)})
     _session_cookie(resp, request, settings, token)
@@ -854,12 +872,12 @@ async def _end_session_redirect(
     return "/login?logged_out=1"
 
 
-@router.post("/logout", summary="Uitloggen (VaultX en Authentik)")
+@router.post("/logout", summary="Log out (VaultX and Authentik)")
 async def logout(
     request: Request, db: DbSession, settings: SettingsDep, oidc: OIDCDep, meta: MetaDep
 ) -> Response:
     if request.headers.get(CSRF_HEADER) != "1":
-        raise PermissionDeniedError("CSRF-header ontbreekt")
+        raise PermissionDeniedError(_("CSRF header missing"))
     sessions = SessionService(db, settings)
     token = request.cookies.get(settings.session_cookie_name)
     id_token = None
@@ -880,7 +898,7 @@ async def logout(
 
 
 @router.post(
-    "/logout-everywhere", summary="Overal afmelden: alle sessies, Bitwarden-apparaten en ontgrendelapparaten"
+    "/logout-everywhere", summary="Sign out everywhere: all sessions, Bitwarden devices and unlock devices"
 )
 async def logout_everywhere(
     request: Request, db: DbSession, settings: SettingsDep, oidc: OIDCDep, meta: MetaDep
@@ -889,12 +907,12 @@ async def logout_everywhere(
     vraagt daarna opnieuw je master password, en 2FA onthouden vervalt) en elk apparaat dat met
     Authentik ontgrendelt. Daarna ook naar Authentik om daar af te melden. API-sleutels blijven."""
     if request.headers.get(CSRF_HEADER) != "1":
-        raise PermissionDeniedError("CSRF-header ontbreekt")
+        raise PermissionDeniedError(_("CSRF header missing"))
     sessions = SessionService(db, settings)
     token = request.cookies.get(settings.session_cookie_name)
     resolved = await sessions.resolve(token) if token else None
     if resolved is None:
-        return JSONResponse({"detail": "Niet ingelogd"}, status_code=401)
+        return JSONResponse({"detail": _("Not logged in")}, status_code=401)
     id_token = resolved.session.id_token
     password_session = resolved.session.auth_method in ("password", "ldap")
     counts = await sessions.logout_everywhere(resolved.user.id, "logout_everywhere")
@@ -914,8 +932,8 @@ async def logout_everywhere(
 
 @router.post(
     "/backchannel-logout",
-    summary="OIDC back-channel logout (aangeroepen door Authentik)",
-    responses={400: {"description": "Ongeldig logout-token"}},
+    summary="OIDC back-channel logout (called by Authentik)",
+    responses={400: {"description": "Invalid logout token"}},
 )
 async def backchannel_logout(
     db: DbSession, settings: SettingsDep, oidc: OIDCDep, meta: MetaDep, logout_token: str = Form(...)
@@ -937,7 +955,7 @@ async def backchannel_logout(
     if not await sessions.first_use_of_logout_token(str(claims["jti"]), keep_until):
         await db.rollback()
         return JSONResponse(
-            {"error": "invalid_request", "detail": "Logout-token werd al gebruikt"},
+            {"error": "invalid_request", "detail": _("Logout token was already used")},
             status_code=400,
             headers=headers,
         )

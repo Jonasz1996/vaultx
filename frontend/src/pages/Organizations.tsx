@@ -7,6 +7,7 @@ import type { Organization, Page } from "../api/types";
 import { EntityForm, type EntityValues } from "../components/EntityForm";
 import { Card, Empty, ErrorBox, Loading, Modal, PageHeader } from "../components/ui";
 import { roleLabels } from "../format";
+import { t } from "../i18n";
 
 export function OrganizationsPage() {
   const { data: me } = useMe();
@@ -29,12 +30,12 @@ export function OrganizationsPage() {
   return (
     <>
       <PageHeader
-        title="Organisaties"
-        subtitle="Tenants binnen VaultX. Teams, en later kluizen en applicaties, hangen onder een organisatie."
+        title={t("ui.organizations.organizations")}
+        subtitle={t("ui.organizations.tenantsWithinVaultxTeamsAnd")}
         actions={
           me?.is_admin && (
             <button className="btn btn-primary" onClick={() => setCreating(true)}>
-              Nieuwe organisatie
+              {t("ui.organizations.newOrganization")}
             </button>
           )
         }
@@ -44,17 +45,17 @@ export function OrganizationsPage() {
         {isLoading ? (
           <Loading />
         ) : !data?.items.length ? (
-          <Empty>{me?.is_admin ? "Nog geen organisaties. Maak er een aan." : "Je bent nog geen lid van een organisatie."}</Empty>
+          <Empty>{me?.is_admin ? t("ui.organizations.noOrganizationsYetCreateOne") : t("ui.organizations.youArenTAMember")}</Empty>
         ) : (
           <div className="table-wrap">
             <table>
               <thead>
                 <tr>
-                  <th>Naam</th>
+                  <th>{t("ui.organizations.name")}</th>
                   <th>Slug</th>
-                  <th>Leden</th>
+                  <th>{t("ui.organizations.members")}</th>
                   <th>Teams</th>
-                  <th>Mijn rol</th>
+                  <th>{t("ui.organizations.myRole")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -74,12 +75,12 @@ export function OrganizationsPage() {
           </div>
         )}
       </Card>
-      <Modal title="Nieuwe organisatie" open={creating} onClose={() => setCreating(false)}>
+      <Modal title={t("ui.organizations.newOrganization")} open={creating} onClose={() => setCreating(false)}>
         <EntityForm
           onSubmit={(v) => create.mutate(v)}
           error={create.error}
           pending={create.isPending}
-          slugHelp="Vast na aanmaken. Authentik-groep 'vaultx:<slug>' maakt gebruikers automatisch lid."
+          slugHelp={t("ui.organizations.fixedAfterCreatingAuthentikGroup")}
         />
       </Modal>
     </>

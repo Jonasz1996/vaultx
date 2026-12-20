@@ -413,6 +413,6 @@ export function WebVaultProvider({ children }: { children: ReactNode }) {
 
 export function useWebVault(): WebVaultState {
   const ctx = useContext(WebVaultContext);
-  if (!ctx) throw new Error("WebVaultProvider ontbreekt");
+  if (!ctx) throw new Error("WebVaultProvider is missing");
   return ctx;
 }

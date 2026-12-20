@@ -8,6 +8,7 @@ import { QuickNpmSetup } from "../components/quickNpm";
 import { ApplicationForm, type ApplicationValues, AuthLabel, HostLink, StatusBadge } from "../components/catalog";
 import { Badge, Card, Empty, ErrorBox, Loading, Modal, PageHeader, Stat } from "../components/ui";
 import { statusInfo } from "../format";
+import { t as tx } from "../i18n";
 
 const STATUS_ORDER = ["protected", "restricted", "unknown", "unprotected", "offline", "removed"];
 
@@ -55,8 +56,8 @@ export function CatalogPage() {
   return (
     <>
       <PageHeader
-        title="Applicatiecatalogus"
-        subtitle="Alles wat achter Nginx Proxy Manager draait, met hoe je er binnenkomt. NPM-koppelingen vullen dit automatisch."
+        title={tx("ui.catalog.title")}
+        subtitle={tx("ui.catalog.everythingThatRunsBehindNginx")}
         actions={
           <>
             <Link className="btn" to="/npm">
@@ -70,7 +71,7 @@ export function CatalogPage() {
                   setCreating(true);
                 }}
               >
-                Applicatie toevoegen
+                {tx("ui.catalog.addApplication")}
               </button>
             )}
           </>
@@ -78,7 +79,7 @@ export function CatalogPage() {
       />
       {!catalog.isLoading && !orgFilter && !q && !(catalog.data ?? []).length && <QuickNpmSetup />}
       <div className="stats">
-        <Stat label="Applicaties" value={all.length} />
+        <Stat label={tx("ui.catalog.applications")} value={all.length} />
         {STATUS_ORDER.filter((s) => counts[s] > 0 || s === "protected" || s === "unknown").map((s) => (
           <button
             key={s}
@@ -96,12 +97,12 @@ export function CatalogPage() {
           <div className="row wrap">
             <input
               className="search"
-              placeholder="Zoeken op naam, URL of type"
+              placeholder={tx("ui.catalog.searchByNameUrlOr")}
               value={q}
               onChange={(e) => setQ(e.target.value)}
             />
-            <select aria-label="Organisatie" value={orgFilter} onChange={(e) => setFilter("organization_id", e.target.value)}>
-              <option value="">Alle organisaties</option>
+            <select aria-label={tx("ui.catalog.organization")} value={orgFilter} onChange={(e) => setFilter("organization_id", e.target.value)}>
+              <option value="">{tx("ui.catalog.allOrganizations")}</option>
               {orgs.data?.items.map((o) => (
                 <option key={o.id} value={o.id}>
                   {o.name}
@@ -110,7 +111,7 @@ export function CatalogPage() {
             </select>
             {statusFilter && (
               <button className="btn btn-ghost" onClick={() => setFilter("status", "")}>
-                Filter wissen ({statusInfo[statusFilter]?.label})
+                {tx("ui.catalog.clearFilter")}{statusInfo[statusFilter]?.label})
               </button>
             )}
           </div>
@@ -121,19 +122,19 @@ export function CatalogPage() {
           <Loading />
         ) : !shown.length ? (
           <Empty>
-            {all.length ? "Geen applicaties met deze filter." : "De catalogus is nog leeg. Koppel een Nginx Proxy Manager om hem te vullen."}
+            {all.length ? tx("ui.catalog.noApplicationsWithThisFilter") : tx("ui.catalog.theCatalogIsStillEmpty")}
           </Empty>
         ) : (
           <div className="table-wrap">
             <table>
               <thead>
                 <tr>
-                  <th>Applicatie</th>
+                  <th>{tx("ui.catalog.application")}</th>
                   <th>Host</th>
-                  <th>Aanmelding</th>
+                  <th>{tx("ui.catalog.signIn")}</th>
                   <th>Status</th>
-                  <th>Organisatie</th>
-                  <th>Bron</th>
+                  <th>{tx("ui.catalog.organization")}</th>
+                  <th>{tx("ui.catalog.source")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -174,7 +175,7 @@ export function CatalogPage() {
                       <td>
                         <AuthLabel method={a.auth_method} />
                         {a.auto_login && (
-                          <Badge tone="good" title="Automatische login via Authentik ingericht">
+                          <Badge tone="good" title={tx("ui.catalog.automaticLoginThroughAuthentikSet")}>
                             auto-login
                           </Badge>
                         )}
@@ -182,7 +183,7 @@ export function CatalogPage() {
                       <td className="nowrap">
                         <StatusBadge status={a.status} />
                         {a.warning_count > 0 && (
-                          <Badge tone="warn" title="Waarschuwingen bij de host">
+                          <Badge tone="warn" title={tx("ui.catalog.warningsOnTheHost")}>
                             {a.warning_count} ⚠
                           </Badge>
                         )}
@@ -192,11 +193,11 @@ export function CatalogPage() {
                       </td>
                       <td>
                         {a.source === "npm" ? (
-                          <Badge tone="info" title={a.auto_update ? "Sync houdt dit item bij" : "Handmatig aangepast"}>
-                            NPM{a.auto_update ? "" : " · aangepast"}
+                          <Badge tone="info" title={a.auto_update ? tx("ui.catalog.syncKeepsThisItemUp") : tx("ui.catalog.changedByHand")}>
+                            NPM{a.auto_update ? "" : tx("ui.catalog.changed")}
                           </Badge>
                         ) : (
-                          <Badge>Manueel</Badge>
+                          <Badge>{tx("ui.catalog.manual")}</Badge>
                         )}
                       </td>
                     </tr>
@@ -207,10 +208,10 @@ export function CatalogPage() {
           </div>
         )}
       </Card>
-      <Modal title="Applicatie toevoegen" open={creating} onClose={() => setCreating(false)}>
+      <Modal title={tx("ui.catalog.addApplication")} open={creating} onClose={() => setCreating(false)}>
         {manageable.length > 1 && (
           <label className="field" style={{ marginBottom: 12 }}>
-            <span>Organisatie</span>
+            <span>{tx("ui.catalog.organization")}</span>
             <select value={createOrg} onChange={(e) => setCreateOrg(e.target.value)}>
               {manageable.map((o) => (
                 <option key={o.id} value={o.id}>
@@ -221,7 +222,7 @@ export function CatalogPage() {
           </label>
         )}
         <ApplicationForm
-          submitLabel="Toevoegen"
+          submitLabel={tx("ui.catalog.add")}
           onSubmit={(v) => create.mutate(v)}
           error={create.error}
           pending={create.isPending}

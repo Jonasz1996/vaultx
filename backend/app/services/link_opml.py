@@ -25,6 +25,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import InvalidOperationError, NotFoundError
+from app.core.i18n import _
 from app.models import LinkCollection, LinkFeed
 from app.schemas.links import MAX_URL
 from app.services.audit import AuditService
@@ -60,20 +61,18 @@ def _local(tag: str) -> str:
 def parse_opml(text: str) -> list[OpmlFeed]:
     """De feeds uit een OPML-bestand, met de mappen erboven (hoogstens 5 diep, 2000 regels)."""
     if len(text.encode()) > MAX_OPML_BYTES:
-        raise InvalidOperationError("Het OPML-bestand is groter dan 1 MB")
+        raise InvalidOperationError(_("The OPML file is bigger than 1 MB"))
     if _ENTITY.search(text):
-        raise InvalidOperationError(
-            "Dit OPML-bestand gebruikt eigen XML-entiteiten; dat aanvaardt VaultX niet"
-        )
+        raise InvalidOperationError(_("This OPML file uses its own XML entities; VaultX doesn't accept that"))
     try:
         root = ET.fromstring(text.lstrip("\ufeff").encode())  # noqa: S314 - entiteiten hierboven geweigerd
     except ET.ParseError as exc:
-        raise InvalidOperationError(f"Dit is geen geldig OPML-bestand: {exc}") from None
+        raise InvalidOperationError(_("This is not a valid OPML file: {exc}", exc=exc)) from None
     if _local(root.tag) != "opml":
-        raise InvalidOperationError("Dit is geen OPML-bestand (geen <opml> bovenaan)")
+        raise InvalidOperationError(_("This is not an OPML file (no <opml> at the top)"))
     body = next((c for c in root if _local(c.tag) == "body"), None)
     if body is None:
-        raise InvalidOperationError("Dit OPML-bestand heeft geen <body>")
+        raise InvalidOperationError(_("This OPML file has no <body>"))
     feeds: list[OpmlFeed] = []
     count = 0
 
@@ -84,7 +83,9 @@ def parse_opml(text: str) -> list[OpmlFeed]:
                 continue
             count += 1
             if count > MAX_OUTLINES:
-                raise InvalidOperationError(f"Dit OPML-bestand heeft meer dan {MAX_OUTLINES} regels")
+                raise InvalidOperationError(
+                    _("This OPML file has more than {MAX_OUTLINES} lines", MAX_OUTLINES=MAX_OUTLINES)
+                )
             name = _attr(child, "title") or _attr(child, "text")
             url = _attr(child, "xmlUrl")
             if url:
@@ -101,9 +102,9 @@ def parse_opml(text: str) -> list[OpmlFeed]:
 def _check_url(url: str) -> str | None:
     """Waarom een adres niet kan, of None."""
     if len(url) > MAX_URL:
-        return "adres te lang"
+        return _("address too long")
     if url.split(":", 1)[0].lower() not in {"http", "https"} or "://" not in url:
-        return "geen http(s)-adres"
+        return _("no http(s) address")
     return None
 
 
@@ -125,7 +126,7 @@ def build_opml(collections: list[LinkCollection], feeds: list[LinkFeed], now: da
 
     root = ET.Element("opml", {"version": "2.0"})
     head = ET.SubElement(root, "head")
-    ET.SubElement(head, "title").text = "Feeds uit VaultX"
+    ET.SubElement(head, "title").text = _("Feeds from VaultX")
     ET.SubElement(head, "dateCreated").text = format_datetime(now)
     body = ET.SubElement(root, "body")
     groups: dict[str, list[LinkFeed]] = {}
@@ -162,10 +163,10 @@ class LinkOpml:
             )
         )
         if parent is None:
-            raise NotFoundError("Collectie niet gevonden")
+            raise NotFoundError(_("Collection not found"))
         found = parse_opml(text)
         if not found:
-            raise InvalidOperationError("Dit OPML-bestand bevat geen feeds (geen regels met xmlUrl)")
+            raise InvalidOperationError(_("This OPML file contains no feeds (no lines with xmlUrl)"))
         cols = list(await self.db.scalars(select(LinkCollection).where(LinkCollection.user_id == p.user.id)))
         by_name = {(c.parent_id, c.name.strip().lower()): c for c in cols}
         followed = {
@@ -217,10 +218,19 @@ class LinkOpml:
                 continue
             known = await target(item.folders, create=False)
             if known is not None and (known.id, item.url) in followed:
-                skipped.append({"name": label, "reason": f"volg je al in {known.name}"})
+                skipped.append(
+                    {"name": label, "reason": _("you already follow it in {name}", name=known.name)}
+                )
                 continue
             if added >= room:
-                skipped.append({"name": label, "reason": f"meer dan {MAX_FEEDS_PER_USER} feeds"})
+                skipped.append(
+                    {
+                        "name": label,
+                        "reason": _(
+                            "more than {MAX_FEEDS_PER_USER} feeds", MAX_FEEDS_PER_USER=MAX_FEEDS_PER_USER
+                        ),
+                    }
+                )
                 continue
             col = known or await target(item.folders, create=True)
             assert col is not None

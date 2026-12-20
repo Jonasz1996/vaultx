@@ -20,21 +20,22 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
+from app.core.i18n import N_, _
 from app.services.audit import AuditService
 from app.services.authentik_client import PAGE_SIZE, AuthentikClient, AuthentikError
 from app.services.npm_client import parse_npm_time
 from app.services.principal import Principal
 
 TOKEN_RIGHT = "authentik_core.view_token"
-INTENTS = {"api": "API-token", "app_password": "app-wachtwoord"}
+INTENTS = {"api": N_("API token"), "app_password": N_("app password")}
 # Verloopt een token pas na zoveel dagen, dan telt het als "ver weg".
 FAR_DAYS = 365
 MAX_TOKENS = 20 * PAGE_SIZE
-NOT_SET = "De Authentik-API is niet ingesteld (Integraties > Authentik-API)."
-ONLY_OWN = (
-    "Authentik toont enkel tokens van het token van VaultX zelf. Zonder het recht "
-    f"{TOKEN_RIGHT} toont Authentik enkel de eigen tokens van het token, zonder foutmelding. Geef het "
-    "VaultX-serviceaccount dat recht (via zijn rol), of gebruik een token van een beheerder."
+NOT_SET = N_("The Authentik API is not set up (Integrations > Authentik API).")
+ONLY_OWN = N_(
+    "Authentik only shows tokens of VaultX's own token. Without the right {right} Authentik "
+    "only shows the token's own tokens, without an error. Give the VaultX service account that right "
+    "(through its role), or use an administrator's token."
 )
 
 
@@ -76,7 +77,7 @@ def classify(
                 "identifier": str(t.get("identifier") or ""),
                 "description": str(t.get("description") or "")[:200],
                 "intent": t["intent"],
-                "kind": INTENTS[t["intent"]],
+                "kind": _(INTENTS[t["intent"]]),
                 "owner": owner,
                 "own": owner["pk"] is not None and owner["pk"] == me.get("pk"),
                 "never": never,
@@ -115,7 +116,7 @@ async def collect(client: AuthentikClient, public_base: str, now: datetime | Non
         return {
             "authentik": True,
             "missing_rights": [TOKEN_RIGHT],
-            "error": "Het Authentik-token mag de tokens niet lezen.",
+            "error": _("The Authentik token may not read the tokens."),
         }
     out = classify(tokens, me, public_base, now or datetime.now(UTC))
     only_own = out.pop("only_own")
@@ -124,7 +125,7 @@ async def collect(client: AuthentikClient, public_base: str, now: datetime | Non
         **out,
         "far_days": FAR_DAYS,
         "truncated": len(tokens) >= MAX_TOKENS,
-        "hint": ONLY_OWN if only_own and not me.get("is_superuser") else None,
+        "hint": _(ONLY_OWN, right=TOKEN_RIGHT) if only_own and not me.get("is_superuser") else None,
     }
 
 
@@ -166,7 +167,7 @@ class AuthentikTokensService:
             "truncated": False,
         }
         if not self.settings.authentik_api_enabled:
-            return out | {"error": NOT_SET}
+            return out | {"error": _(NOT_SET)}
         try:
             async with self.authentik_factory() as client:
                 return out | await collect(client, self.settings.authentik_public_base)

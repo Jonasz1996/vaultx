@@ -31,6 +31,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.errors import InvalidOperationError, NotFoundError, PermissionDeniedError
+from app.core.i18n import _, _n
 from app.models import User, VaultAccount, VaultCipher, VaultEmergencyAccess
 from app.services.audit import AuditService
 from app.services.principal import Principal
@@ -79,13 +80,13 @@ class EmergencyService:
     def _need_session(p: Principal) -> None:
         if p.auth_method != "session":
             raise PermissionDeniedError(
-                "Noodtoegang beheer je enkel ingelogd in VaultX, niet met een API-sleutel."
+                _("You only manage emergency access logged in to VaultX, not with an API key.")
             )
 
     async def _account(self, user_id: UUID) -> VaultAccount:
         account = await self.db.get(VaultAccount, user_id)
         if account is None:
-            raise InvalidOperationError("Activeer eerst je kluis")
+            raise InvalidOperationError(_("Activate your vault first"))
         return account
 
     @staticmethod
@@ -125,12 +126,14 @@ class EmergencyService:
             select(VaultAccount).where(VaultAccount.email == email.strip().lower())
         )
         if account is None:
-            raise NotFoundError("Geen kluis met dat e-mailadres. Die persoon moet eerst een kluis activeren.")
+            raise NotFoundError(
+                _("No vault with that email address. That person must activate a vault first.")
+            )
         if account.user_id == p.user.id:
-            raise InvalidOperationError("Jezelf kies je niet als vertrouwd persoon")
+            raise InvalidOperationError(_("You can't choose yourself as a trusted person"))
         user = await self.db.get(User, account.user_id)
         if user is None or not user.is_active:
-            raise NotFoundError("Geen actieve gebruiker met dat e-mailadres")
+            raise NotFoundError(_("No active user with that email address"))
         return user, account
 
     async def grant(
@@ -146,21 +149,27 @@ class EmergencyService:
         self._need_session(p)
         await self._account(p.user.id)
         if grantee_id == p.user.id:
-            raise InvalidOperationError("Jezelf kies je niet als vertrouwd persoon")
+            raise InvalidOperationError(_("You can't choose yourself as a trusted person"))
         if not MIN_WAIT_DAYS <= wait_days <= MAX_WAIT_DAYS:
-            raise InvalidOperationError(f"Kies een wachttijd van {MIN_WAIT_DAYS} tot {MAX_WAIT_DAYS} dagen")
+            raise InvalidOperationError(
+                _(
+                    "Choose a waiting time of {MIN_WAIT_DAYS} to {MAX_WAIT_DAYS} days",
+                    MIN_WAIT_DAYS=MIN_WAIT_DAYS,
+                    MAX_WAIT_DAYS=MAX_WAIT_DAYS,
+                )
+            )
         grantee = await self.db.get(VaultAccount, grantee_id)
         user = await self.db.get(User, grantee_id)
         if grantee is None or user is None or not user.is_active:
-            raise NotFoundError("Die persoon heeft geen (actieve) kluis")
+            raise NotFoundError(_("That person has no (active) vault"))
         if key_fingerprint(grantee.public_key) != fingerprint:
             raise InvalidOperationError(
-                "De sleutel van die persoon is intussen gewijzigd. Herlaad de pagina en probeer opnieuw."
+                _("That person's key changed in the meantime. Reload the page and try again.")
             )
         if access_type is not None and access_type not in ACCESS_TYPES:
-            raise InvalidOperationError("Kies bekijken of overnemen")
+            raise InvalidOperationError(_("Choose view or takeover"))
         if not key_encrypted.startswith("4."):
-            raise InvalidOperationError("Onverwacht sleutelformaat (RSA-OAEP verwacht)")
+            raise InvalidOperationError(_("Unexpected key format (RSA-OAEP expected)"))
         now = datetime.now(UTC)
         row = await self.db.scalar(
             select(VaultEmergencyAccess)
@@ -197,7 +206,7 @@ class EmergencyService:
             stmt = stmt.with_for_update()
         row = await self.db.scalar(stmt)
         if row is None:
-            raise NotFoundError("Noodtoegang niet gevonden")
+            raise NotFoundError(_("Emergency access not found"))
         return row
 
     async def _record(self, p: Principal, action: str, row: VaultEmergencyAccess, **details: Any) -> None:
@@ -214,7 +223,7 @@ class EmergencyService:
         self._need_session(p)
         row = await self._row(row_id)
         if p.user.id not in (row.grantor_id, row.grantee_id):
-            raise NotFoundError("Noodtoegang niet gevonden")
+            raise NotFoundError(_("Emergency access not found"))
         by = "grantor" if p.user.id == row.grantor_id else "grantee"
         await self._record(p, "vault.emergency.revoke", row, by=by)
         await self.db.delete(row)
@@ -224,9 +233,9 @@ class EmergencyService:
         self._need_session(p)
         row = await self._row(row_id)
         if row.grantee_id != p.user.id:
-            raise NotFoundError("Noodtoegang niet gevonden")
+            raise NotFoundError(_("Emergency access not found"))
         if row.status != CONFIRMED:
-            raise InvalidOperationError("Er loopt al een aanvraag")
+            raise InvalidOperationError(_("A request is already running"))
         row.status = REQUESTED
         row.requested_at = datetime.now(UTC)
         row.updated_at = row.requested_at
@@ -239,9 +248,14 @@ class EmergencyService:
         ntfy.later(
             get_settings(),
             f"noodtoegang:{row.id}:{int(row.requested_at.timestamp())}",
-            "Noodtoegang aangevraagd",
-            "Iemand vroeg noodtoegang tot een kluis. Zonder weigeren krijgt die na "
-            f"{days} dag{'en' if days != 1 else ''} toegang. Weigeren kan in de webkluis (Noodtoegang).",
+            _("Emergency access requested"),
+            _n(
+                "Someone requested emergency access to a vault. Without a denial they get access after "
+                "{count} day. You can deny in the web vault (Emergency access).",
+                "Someone requested emergency access to a vault. Without a denial they get access after "
+                "{count} days. You can deny in the web vault (Emergency access).",
+                days,
+            ),
             priority=ntfy.WAARSCHUWING,
             tags=("sos",),
             click="/vault",
@@ -253,17 +267,17 @@ class EmergencyService:
         self._need_session(p)
         row = await self._row(row_id)
         if row.grantor_id != p.user.id:
-            raise NotFoundError("Noodtoegang niet gevonden")
+            raise NotFoundError(_("Emergency access not found"))
         now = datetime.now(UTC)
-        status, _ = self.effective_status(row, now)
+        status, _unused = self.effective_status(row, now)
         if approve:
             if status not in (REQUESTED, APPROVED):
-                raise InvalidOperationError("Er is geen aanvraag om goed te keuren")
+                raise InvalidOperationError(_("There's no request to approve"))
             row.status = APPROVED
             row.approved_at = row.approved_at or now
         else:
             if row.status == CONFIRMED:
-                raise InvalidOperationError("Er is geen aanvraag om te weigeren")
+                raise InvalidOperationError(_("There's no request to deny"))
             # Ook na de wachttijd kan de eigenaar de toegang weer dichtzetten.
             row.status = CONFIRMED
             row.requested_at = None
@@ -278,19 +292,21 @@ class EmergencyService:
         self._need_session(p)
         row = await self._row(row_id)
         if row.grantee_id != p.user.id:
-            raise NotFoundError("Noodtoegang niet gevonden")
+            raise NotFoundError(_("Emergency access not found"))
         status, auto = self.effective_status(row, datetime.now(UTC))
         if status != APPROVED:
             if status == REQUESTED and auto is not None:
                 raise PermissionDeniedError(
-                    f"Nog niet goedgekeurd. Zonder weigering kan je erbij vanaf {auto:%d/%m/%Y %H:%M} (UTC)."
+                    _(
+                        "Not approved yet. Without a denial you get access from {auto} (UTC).",
+                        auto=f"{auto:%d/%m/%Y %H:%M}",
+                    )
                 )
-            raise PermissionDeniedError("Vraag eerst toegang aan")
+            raise PermissionDeniedError(_("Request access first"))
         grantee = await self._account(p.user.id)
         if key_fingerprint(grantee.public_key) != row.grantee_key_fingerprint:
             raise InvalidOperationError(
-                "Je sleutelpaar is veranderd sinds de eigenaar je toegang gaf. Vraag de eigenaar opnieuw te"
-                " bevestigen."
+                _("Your key pair changed since the owner gave you access. Ask the owner to confirm again.")
             )
         return row
 
@@ -313,7 +329,7 @@ class EmergencyService:
         row = await self._approved(p, row_id)
         if row.access_type != TAKEOVER:
             raise PermissionDeniedError(
-                "Deze noodtoegang is enkel om te bekijken. De eigenaar moet overnemen toestaan."
+                _("This emergency access is view-only. The owner must allow takeover.")
             )
         return row
 
@@ -330,7 +346,7 @@ class EmergencyService:
         vault = VaultService(self.db)
         grantor = await vault.accounts.lock(row.grantor_id)
         if grantor is None:
-            raise InvalidOperationError("De eigenaar heeft geen kluis meer")
+            raise InvalidOperationError(_("The owner no longer has a vault"))
         now = datetime.now(UTC)
         had_2fa = grantor.two_factor_enabled
         revoked, unlocks = await vault.set_master_password(

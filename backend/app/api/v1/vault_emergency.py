@@ -10,6 +10,7 @@ from fastapi import APIRouter, Response, status
 from pydantic import BaseModel, Field, field_validator
 
 from app.api.deps import CurrentPrincipal, DbSession, SettingsDep
+from app.core.i18n import _
 from app.schemas.bitwarden import cipher_json
 from app.schemas.vault import ENC_STRING_TYPE2, _check_hash
 from app.services.vault_emergency import (
@@ -77,7 +78,7 @@ class TakeoverIn(BaseModel):
     @classmethod
     def _enc(cls, v: str) -> str:
         if not ENC_STRING_TYPE2.match(v):
-            raise ValueError("verwacht een EncString van type 2 (AES-256-CBC-HMAC)")
+            raise ValueError(_("expected an EncString of type 2 (AES-256-CBC-HMAC)"))
         return v
 
 
@@ -105,13 +106,13 @@ def _out(v: EmergencyView) -> EmergencyOut:
     )
 
 
-@router.get("", response_model=EmergencyOverview, summary="Wie bij mijn kluis mag, en bij wie ik mag")
+@router.get("", response_model=EmergencyOverview, summary="Who may access my vault, and whose I may access")
 async def overview(p: CurrentPrincipal, db: DbSession) -> EmergencyOverview:
     granted, trusted = await EmergencyService(db).overview(p)
     return EmergencyOverview(granted=[_out(v) for v in granted], trusted=[_out(v) for v in trusted])
 
 
-@router.get("/lookup", response_model=CandidateOut, summary="Vertrouwd persoon zoeken op e-mailadres")
+@router.get("/lookup", response_model=CandidateOut, summary="Search a trusted person by email address")
 async def lookup(email: str, p: CurrentPrincipal, db: DbSession) -> CandidateOut:
     user, account = await EmergencyService(db).lookup(p, email[:320])
     fp = key_fingerprint(account.public_key)
@@ -124,7 +125,7 @@ async def lookup(email: str, p: CurrentPrincipal, db: DbSession) -> CandidateOut
     )
 
 
-@router.post("", status_code=status.HTTP_201_CREATED, summary="Vertrouwd persoon toevoegen of bijwerken")
+@router.post("", status_code=status.HTTP_201_CREATED, summary="Add or update a trusted person")
 async def grant(body: GrantIn, p: CurrentPrincipal, db: DbSession) -> dict[str, Any]:
     svc = EmergencyService(db)
     row = await svc.grant(
@@ -133,31 +134,31 @@ async def grant(body: GrantIn, p: CurrentPrincipal, db: DbSession) -> dict[str, 
     return {"id": str(row.id)}
 
 
-@router.delete("/{row_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Noodtoegang intrekken")
+@router.delete("/{row_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Revoke emergency access")
 async def revoke(row_id: UUID, p: CurrentPrincipal, db: DbSession) -> Response:
     await EmergencyService(db).revoke(p, row_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-@router.post("/{row_id}/request", summary="Toegang aanvragen (vertrouwd persoon)")
+@router.post("/{row_id}/request", summary="Request access (trusted person)")
 async def request_access(row_id: UUID, p: CurrentPrincipal, db: DbSession) -> dict[str, Any]:
     row = await EmergencyService(db).request(p, row_id)
     return {"status": row.status}
 
 
-@router.post("/{row_id}/decision", summary="Aanvraag goedkeuren of weigeren (eigenaar)")
+@router.post("/{row_id}/decision", summary="Approve or deny a request (owner)")
 async def decide(row_id: UUID, body: DecisionIn, p: CurrentPrincipal, db: DbSession) -> dict[str, Any]:
     row = await EmergencyService(db).decide(p, row_id, body.approve)
     return {"status": row.status}
 
 
-@router.get("/{row_id}/vault", summary="Kluis van de eigenaar bekijken (na goedkeuring)")
+@router.get("/{row_id}/vault", summary="View the owner's vault (after approval)")
 async def view(row_id: UUID, p: CurrentPrincipal, db: DbSession) -> dict[str, Any]:
     row, ciphers = await EmergencyService(db).view(p, row_id)
     return {"key_encrypted": row.key_encrypted, "ciphers": [cipher_json(c) for c in ciphers]}
 
 
-@router.get("/{row_id}/takeover", summary="Gegevens om de kluis van de eigenaar over te nemen")
+@router.get("/{row_id}/takeover", summary="Data to take over the owner's vault")
 async def takeover_params(row_id: UUID, p: CurrentPrincipal, db: DbSession) -> dict[str, Any]:
     row, grantor = await EmergencyService(db).takeover_params(p, row_id)
     return {
@@ -171,7 +172,7 @@ async def takeover_params(row_id: UUID, p: CurrentPrincipal, db: DbSession) -> d
     }
 
 
-@router.post("/{row_id}/takeover", summary="Nieuw master password zetten op de kluis van de eigenaar")
+@router.post("/{row_id}/takeover", summary="Set a new master password on the owner's vault")
 async def takeover(
     row_id: UUID, body: TakeoverIn, p: CurrentPrincipal, db: DbSession, settings: SettingsDep
 ) -> dict[str, Any]:

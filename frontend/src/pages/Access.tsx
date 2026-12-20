@@ -16,49 +16,50 @@ import { AuthentikSessionsCard } from "../components/authentikSessions";
 import { AuthentikTokensCard } from "../components/authentikTokens";
 import { PageToc, useHashScroll, type TocItem } from "../components/pageToc";
 import { Badge, Card, Empty, ErrorBox, Loading, PageHeader } from "../components/ui";
+import { t } from "../i18n";
 
 const DOOR_LABEL: Record<string, string> = {
-  forward_auth: "Authentik voor NPM",
-  oidc: "Aanmelden via Authentik (OIDC)",
+  get forward_auth() { return t("authentikUi.access.authentikForNpm"); },
+  get oidc() { return t("authentikUi.access.signInThroughAuthentikOidc"); },
   ldap: "LDAP via Authentik",
   access_list: "NPM access list",
-  open: "Geen Authentik",
+  get open() { return t("authentikUi.access.noAuthentik"); },
 };
 
 const ACCESS_BADGE: Record<string, { label: string; tone: "good" | "warn" | "bad" | "neutral" }> = {
   authentik: { label: "via Authentik", tone: "good" },
-  mixed: { label: "deels zonder Authentik", tone: "warn" },
-  open: { label: "zonder Authentik", tone: "bad" },
-  none: { label: "geen host", tone: "neutral" },
+  mixed: { get label() { return t("authentikUi.access.partlyWithoutAuthentik"); }, tone: "warn" },
+  open: { get label() { return t("authentikUi.access.withoutAuthentik"); }, tone: "bad" },
+  none: { get label() { return t("authentikUi.access.noHost"); }, tone: "neutral" },
 };
 
 function who(d: AccessDoor): string {
-  if (d.kind === "open") return "iedereen die het adres kent (de app beslist)";
+  if (d.kind === "open") return t("authentikUi.access.everyoneWhoKnowsTheAddress");
   if (d.kind === "access_list") return d.note ?? "";
-  if (d.everyone) return "iedereen met een Authentik-account (geen bindings)";
+  if (d.everyone) return t("authentikUi.access.everyoneWithAnAuthentikAccount");
   const parts = [
-    ...d.groups.map((g) => `groep ${g}`),
-    ...d.users.map((u) => `gebruiker ${u}`),
+    ...d.groups.map((g) => t("authentikUi.access.groupG", { g })),
+    ...d.users.map((u) => t("authentikUi.access.userU", { u })),
     ...d.policies.map((p) => `policy ${p}`),
   ];
-  const joined = parts.join(d.mode === "all" ? " én " : ", ");
-  return joined || d.note || "niemand";
+  const joined = parts.join(d.mode === "all" ? ` ${t("authentikUi.access.andAlso")} ` : ", ");
+  return joined || d.note || t("authentikUi.access.nobody");
 }
 
 function Cell({ app, user }: { app: AppAccess; user: string }) {
   if (app.members.includes(user)) {
-    return <td title={`${user} kan in ${app.name}`}>✓</td>;
+    return <td title={t("authentikUi.access.userCanGetIntoName", { user, name: app.name })}>✓</td>;
   }
   if (app.access === "open" || app.access === "mixed") {
     return (
-      <td className="muted" title="Bereikbaar zonder Authentik: enkel de login van de app beslist">
+      <td className="muted" title={t("authentikUi.access.reachableWithoutAuthentikOnlyThe")}>
         open
       </td>
     );
   }
   if (app.uncertain) {
     return (
-      <td className="muted" title="Hangt af van een policy of een applicatie die VaultX niet vond">
+      <td className="muted" title={t("authentikUi.access.dependsOnAPolicyOr")}>
         ?
       </td>
     );
@@ -90,24 +91,24 @@ export function AccessPage() {
   const toc: TocItem[] = [
     ...(me?.is_admin
       ? [
-          { id: "tweede-factor", label: "Tweede factor in Authentik" },
-          { id: "tweede-factor-per-app", label: "Tweede factor per app" },
-          { id: "lang-niet-aangemeld", label: "Lang niet aangemeld" },
-          { id: "herstellink", label: "Herstellink" },
-          { id: "sessies", label: "Sessies in Authentik" },
-          { id: "tokens", label: "Tokens die nooit verlopen" },
-          { id: "reputatie", label: "Mislukte aanmeldingen" },
+          { id: "tweede-factor", label: t("authentikUi.access.secondFactorInAuthentik") },
+          { id: "tweede-factor-per-app", label: t("authentikUi.access.secondFactorPerApp") },
+          { id: "lang-niet-aangemeld", label: t("authentikUi.access.notSignedInForA") },
+          { id: "herstellink", label: t("authentikUi.access.recoveryLink") },
+          { id: "sessies", label: t("authentikUi.access.sessionsInAuthentik") },
+          { id: "tokens", label: t("authentikUi.access.tokensThatNeverExpire") },
+          { id: "reputatie", label: t("authentikUi.access.failedSignIns") },
         ]
       : []),
-    ...(orgId ? [{ id: "aanvragen", label: "Toegangsaanvragen" }] : []),
-    ...(matrix ? [{ id: "gebruikers-en-apps", label: "Gebruikers en apps" }] : []),
+    ...(orgId ? [{ id: "aanvragen", label: t("authentikUi.access.accessRequests") }] : []),
+    ...(matrix ? [{ id: "gebruikers-en-apps", label: t("authentikUi.access.usersAndApps") }] : []),
     ...(ov ? [{ id: "per-app", label: "Per app" }] : []),
   ];
   return (
     <>
       <PageHeader
-        title="Toegang"
-        subtitle="Wie kan in welke app, volgens de bindings in Authentik en de proxy hosts in NPM. Er verandert niets."
+        title={t("authentikUi.access.access")}
+        subtitle={t("authentikUi.access.whoCanGetIntoWhich")}
         actions={
           manageable.length > 1 && (
             <select
@@ -135,24 +136,24 @@ export function AccessPage() {
       {me?.is_admin && <AuthentikSessionsCard />}
       {me?.is_admin && <AuthentikTokensCard />}
       {me?.is_admin && <AuthentikReputationCard />}
-      {!orgId && <Empty>Je beheert geen organisatie.</Empty>}
+      {!orgId && <Empty>{t("authentikUi.access.youDonTManageAny")}</Empty>}
       {orgId && <AccessRequestsCard orgId={orgId} />}
       {data.isLoading && <Loading />}
       <ErrorBox error={data.error} />
       {ov && !ov.authentik && (
         <div className="warn-box">
           {ov.error
-            ? `Authentik is niet bereikbaar (${ov.error}). Je ziet enkel wat NPM weet.`
-            : "De Authentik-API is niet ingesteld (Integraties > Authentik-API). Je ziet enkel wat NPM weet."}
+            ? t("authentikUi.access.authentikIsNotReachableError", { error: ov.error })
+            : t("authentikUi.access.theAuthentikApiIsNot")}
         </div>
       )}
       {ov && matrix && (
-        <Card id="gebruikers-en-apps" title={`Gebruikers en apps (${ov.users.length} × ${apps.length})`}>
+        <Card id="gebruikers-en-apps" title={t("authentikUi.access.usersAndAppsUserscountAppscount", { usersCount: ov.users.length, appsCount: apps.length })}>
           <div className="table-wrap">
             <table>
               <thead>
                 <tr>
-                  <th>Gebruiker</th>
+                  <th>{t("authentikUi.access.user")}</th>
                   {apps.map((a) => (
                     <th key={a.application_id} title={a.doors.map((d) => d.label).join(", ")}>
                       {a.name}
@@ -173,22 +174,21 @@ export function AccessPage() {
             </table>
           </div>
           <p className="small muted">
-            ✓ = mag binnen via Authentik · open = bereikbaar zonder Authentik · ? = hangt af van een policy · · = geen
-            toegang
+            {t("authentikUi.access.mayGetInThroughAuthentik")}
           </p>
         </Card>
       )}
       {ov && (
         <Card id="per-app" title="Per app">
           {apps.length === 0 ? (
-            <Empty>Geen apps met een proxy host of Authentik-login in deze organisatie.</Empty>
+            <Empty>{t("authentikUi.access.noAppsWithAProxy")}</Empty>
           ) : (
             <table>
               <thead>
                 <tr>
                   <th>App</th>
-                  <th>Deur</th>
-                  <th>Wie</th>
+                  <th>{t("authentikUi.access.door")}</th>
+                  <th>{t("authentikUi.access.who")}</th>
                 </tr>
               </thead>
               <tbody>

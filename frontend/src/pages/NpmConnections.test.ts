@@ -1,6 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { SyncResult } from "../api/types";
-import { syncSummary, ZERO_HOSTS_HINT } from "./NpmConnections";
+import { syncSummary, zeroHostsHint } from "./NpmConnections";
+import { setLocale } from "../i18n";
+
+// These tests check the Dutch texts.
+beforeAll(() => setLocale("nl"));
+afterAll(() => setLocale("en"));
 
 const base = {
   connection_id: "c",
@@ -16,7 +21,7 @@ describe("syncSummary", () => {
   it("vat het uitlezen samen", () => {
     const text = syncSummary({ ...base, hosts_total: 3, hosts_new: 1 });
     expect(text).toContain("3 hosts gelezen (1 nieuw");
-    expect(text).not.toContain(ZERO_HOSTS_HINT);
+    expect(text).not.toContain(zeroHostsHint());
   });
   it("wijst bij 0 hosts op de rechten van het NPM-account", () => {
     expect(syncSummary({ ...base, hosts_total: 0 })).toContain("Proxy Hosts: Alle items, Bekijken");

@@ -29,6 +29,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
+from app.core.i18n import N_, _
 from app.services.npm_detect import DEFAULT_LOCATION_RE, exploits_block_login
 from app.services.npm_protect import Check, balanced, sanitize_location
 
@@ -107,22 +108,22 @@ CERTIFICATE_FIELDS = ("provider", "nice_name", "domain_names", "meta")
 
 KINDS: dict[str, KindInfo] = {
     "proxy_host": KindInfo(
-        "proxy_host", "proxy-hosts", "proxy host", PROXY_FIELDS, toggle=True, domains=True
+        "proxy_host", "proxy-hosts", N_("proxy host"), PROXY_FIELDS, toggle=True, domains=True
     ),
     "redirection_host": KindInfo(
         "redirection_host",
         "redirection-hosts",
-        "redirection host",
+        N_("redirection host"),
         REDIRECTION_FIELDS,
         toggle=True,
         domains=True,
     ),
-    "dead_host": KindInfo("dead_host", "dead-hosts", "404-host", DEAD_FIELDS, toggle=True, domains=True),
-    "stream": KindInfo("stream", "streams", "stream", STREAM_FIELDS, toggle=True),
+    "dead_host": KindInfo("dead_host", "dead-hosts", N_("404 host"), DEAD_FIELDS, toggle=True, domains=True),
+    "stream": KindInfo("stream", "streams", N_("stream"), STREAM_FIELDS, toggle=True),
     "access_list": KindInfo(
-        "access_list", "access-lists", "access list", ACCESS_LIST_FIELDS, expand="items,clients"
+        "access_list", "access-lists", N_("access list"), ACCESS_LIST_FIELDS, expand="items,clients"
     ),
-    "certificate": KindInfo("certificate", "certificates", "certificaat", CERTIFICATE_FIELDS),
+    "certificate": KindInfo("certificate", "certificates", N_("certificate"), CERTIFICATE_FIELDS),
 }
 HOST_KINDS = ("proxy_host", "redirection_host", "dead_host")
 ACTIONS_BY_KIND: dict[str, set[str]] = {
@@ -137,8 +138,12 @@ ACTIONS_BY_KIND: dict[str, set[str]] = {
 # Regels in de Advanced-config die niet zomaar mogen verdwijnen.
 PROTECTED_DIRECTIVES: tuple[tuple[str, str, re.Pattern[str]], ...] = (
     ("auth_request", "Authentik forward auth (auth_request)", re.compile(r"^\s*auth_request\s", re.M)),
-    ("outpost", "de Authentik-outpost (outpost.goauthentik.io)", re.compile(r"outpost\.goauthentik\.io")),
-    ("sub_filter", "het CSS-thema (sub_filter)", re.compile(r"^\s*sub_filter\s", re.M)),
+    (
+        "outpost",
+        N_("the Authentik outpost (outpost.goauthentik.io)"),
+        re.compile(r"outpost\.goauthentik\.io"),
+    ),
+    ("sub_filter", N_("the CSS theme (sub_filter)"), re.compile(r"^\s*sub_filter\s", re.M)),
     ("add_header", "security headers (add_header)", re.compile(r"^\s*(add_header|more_set_headers)\s", re.M)),
 )
 # VaultX-blokken die je ook via NPM beheren mag aanpassen of weghalen (geen bescherming). Het blok
@@ -175,7 +180,7 @@ class Inventory:
         for kind in (*HOST_KINDS, "stream"):
             for o in self.of(kind):
                 if o.get("certificate_id") == cert_id:
-                    users.append(f"{KINDS[kind].label} {label_of(kind, o)}")
+                    users.append(f"{_(KINDS[kind].label)} {label_of(kind, o)}")
         return users
 
     def access_list_users(self, list_id: int) -> list[dict[str, Any]]:
@@ -332,13 +337,13 @@ def make_plan(
         kind=kind,
         action=action,
         npm_id=npm_id if action != "create" else None,
-        label=label_of(kind, current) if current else label_of(kind, data) if data else info.label,
+        label=label_of(kind, current) if current else label_of(kind, data) if data else _(info.label),
     )
     if action not in ACTIONS_BY_KIND[kind]:
-        plan.block("action_unsupported", f"Deze actie kan niet op een {info.label}.")
+        plan.block("action_unsupported", _("This action isn't possible on a {label}.", label=_(info.label)))
         return plan
     if action != "create" and current is None:
-        plan.block("not_found", f"Deze {info.label} staat niet (meer) in NPM.")
+        plan.block("not_found", _("This {label} is not (or no longer) in NPM.", label=_(info.label)))
         return plan
     if current is not None:
         plan.modified_on = current.get("modified_on")
@@ -358,17 +363,19 @@ def make_plan(
     elif action == "renew":
         assert current is not None
         if current.get("provider") != "letsencrypt":
-            plan.block("not_letsencrypt", "Enkel Let's Encrypt-certificaten kan VaultX laten vernieuwen.")
-        plan.steps.append(f"Certificaat {plan.label} laten vernieuwen bij Let's Encrypt via NPM")
+            plan.block("not_letsencrypt", _("VaultX can only have Let's Encrypt certificates renewed."))
+        plan.steps.append(
+            _("Have certificate {label} renewed at Let's Encrypt through NPM", label=plan.label)
+        )
     elif action == "upload":
         assert current is not None
         if current.get("provider") != "other":
-            plan.block("not_custom", "Een nieuw bestand opladen kan enkel bij een eigen certificaat.")
+            plan.block("not_custom", _("Uploading a new file is only possible for your own certificate."))
         _check_pem(plan, data)
-        plan.steps.append(f"Nieuw certificaatbestand opladen voor {plan.label}")
+        plan.steps.append(_("Upload new certificate file for {label}", label=plan.label))
         users = inv.certificate_users(int(current["id"]))
         if users:
-            plan.info("cert_in_use", f"NPM herlaadt nginx voor: {', '.join(users)}.")
+            plan.info("cert_in_use", _("NPM reloads nginx for: {value}.", value=", ".join(users)))
     return plan
 
 
@@ -426,20 +433,20 @@ FIELD_LABELS = {
     "forward_host": "doelhost",
     "forward_port": "doelpoort",
     "forward_domain_name": "doeldomein",
-    "incoming_port": "inkomende poort",
+    "incoming_port": N_("incoming port"),
     "forwarding_host": "doelhost",
     "forwarding_port": "doelpoort",
     "name": "naam",
-    "provider": "soort certificaat",
+    "provider": N_("kind of certificate"),
 }
 
 
 def _plan_create(plan: ManagePlan, inv: Inventory, data: dict[str, Any], confirm: bool) -> None:
     kind = plan.kind
     info = KINDS[kind]
-    missing = [FIELD_LABELS.get(f, f) for f in REQUIRED[kind] if data.get(f) in (None, "", [])]
+    missing = [_(FIELD_LABELS.get(f, f)) for f in REQUIRED[kind] if data.get(f) in (None, "", [])]
     if missing:
-        plan.block("missing", f"Vul nog in: {', '.join(missing)}.")
+        plan.block("missing", _("Still to fill in: {value}.", value=", ".join(missing)))
     if kind == "certificate":
         _plan_certificate_create(plan, inv, data)
         return
@@ -449,11 +456,9 @@ def _plan_create(plan: ManagePlan, inv: Inventory, data: dict[str, Any], confirm
     plan.changes = _diff(kind, {}, after)
     plan.label = label_of(kind, after)
     _check_object(plan, inv, None, after, confirm)
-    plan.steps.append(f"{info.label.capitalize()} {plan.label} aanmaken in NPM")
+    plan.steps.append(_("Create {value} {label} in NPM", value=_(info.label).capitalize(), label=plan.label))
     if kind in HOST_KINDS or kind == "stream":
-        plan.steps.append(
-            "Nagaan dat nginx in NPM de nieuwe config aanvaardt; anders meteen weer verwijderen"
-        )
+        plan.steps.append(_("Check that nginx in NPM accepts the new config; otherwise remove it right away"))
     _set_expect(plan, after)
 
 
@@ -473,7 +478,7 @@ def _plan_update(
         plan.body["items"] = after["items"]
     plan.changes = _diff(kind, before, after)
     if not plan.body:
-        plan.block("no_changes", "Er is niets gewijzigd.")
+        plan.block("no_changes", _("Nothing was changed."))
         return
     if kind == "access_list" and "items" in plan.body:
         # NPM vervangt de hele lijst: altijd alle gebruikers meesturen, lege wachtwoorden = ongewijzigd.
@@ -485,18 +490,32 @@ def _plan_update(
     if kind == "proxy_host" and "domain_names" in plan.body and int(current["id"]) in inv.protected:
         plan.warn(
             "protected_domain_change",
-            "VaultX zette Authentik-bescherming op deze host met de oude domeinnaam. Haal de bescherming weg "
-            "en zet ze opnieuw, zodat de Authentik-provider de nieuwe domeinnaam kent.",
+            _(
+                "VaultX put Authentik protection on this host with the old domain name. Remove the "
+                "protection and set it again, so the Authentik provider knows the new domain name."
+            ),
         )
     names = ", ".join(c["field"] for c in plan.changes)
-    plan.steps.append(f"{info.label.capitalize()} {plan.label} bijwerken in NPM ({names})")
+    plan.steps.append(
+        _(
+            "Update {value} {label} in NPM ({names})",
+            value=_(info.label).capitalize(),
+            label=plan.label,
+            names=names,
+        )
+    )
     if kind in HOST_KINDS or kind == "stream":
-        plan.steps.append("Nagaan dat nginx in NPM de config aanvaardt; anders de vorige config terugzetten")
+        plan.steps.append(
+            _("Check that nginx in NPM accepts the config; otherwise restore the previous config")
+        )
     if kind == "access_list":
         users = inv.access_list_users(int(current["id"]))
         if users:
             plan.steps.append(
-                f"Nagaan dat de {len(users)} host(s) met deze access list online blijven; anders terugzetten"
+                _(
+                    "Check that the {value} host(s) with this access list stay online; otherwise restore",
+                    value=len(users),
+                )
             )
     _set_expect(plan, after)
 
@@ -508,22 +527,31 @@ def _plan_delete(plan: ManagePlan, inv: Inventory, current: dict[str, Any]) -> N
         if npm_id in inv.published:
             plan.block(
                 "published_by_vaultx",
-                "VaultX publiceerde deze host als app. Gebruik 'Depubliceren' bij de app, zodat VaultX ook "
-                "Authentik en de catalogus opruimt.",
+                _(
+                    "VaultX published this host as an app. Use 'Unpublish' on the app, so VaultX also "
+                    "cleans up Authentik and the catalog."
+                ),
             )
         elif npm_id in inv.protected:
             plan.block(
                 "protected_by_vaultx",
-                "VaultX zette Authentik-bescherming op deze host. Haal die eerst weg op de host, zodat "
-                "VaultX ook de provider en applicatie in Authentik opruimt.",
+                _(
+                    "VaultX put Authentik protection on this host. Remove that first on the host, so "
+                    "VaultX also cleans up the provider and application in Authentik."
+                ),
             )
     if kind == "certificate":
         users = inv.certificate_users(npm_id)
         if users:
             plan.block(
                 "certificate_in_use",
-                f"Dit certificaat is nog in gebruik door {', '.join(users)}. NPM zou het toch verwijderen "
-                "en die hosts naar een onbestaand bestand laten wijzen. Kies eerst een ander certificaat.",
+                _(
+                    (
+                        "This certificate is still used by {value}. NPM would delete it anyway and leave "
+                        "those hosts pointing to a non-existent file. Choose another certificate first."
+                    ),
+                    value=", ".join(users),
+                ),
             )
     if kind == "access_list":
         users = inv.access_list_users(npm_id)
@@ -531,31 +559,43 @@ def _plan_delete(plan: ManagePlan, inv: Inventory, current: dict[str, Any]) -> N
             names = ", ".join(label_of("proxy_host", h) for h in users)
             plan.block(
                 "access_list_in_use",
-                f"Deze access list beschermt nog {names}. NPM zou die hosts bij het verwijderen stil "
-                "openzetten voor iedereen. Kies eerst een andere access list op die hosts.",
+                _(
+                    (
+                        "This access list still protects {names}. On deletion NPM would silently open "
+                        "those hosts to everyone. Choose another access list on those hosts first."
+                    ),
+                    names=names,
+                ),
             )
-    plan.steps.append(f"{KINDS[kind].label.capitalize()} {plan.label} verwijderen uit NPM")
+    plan.steps.append(
+        _("Remove {value} {label} from NPM", value=_(KINDS[kind].label).capitalize(), label=plan.label)
+    )
     if kind != "certificate":
         plan.info(
             "restore_possible",
-            "Het journaal bewaart de volledige config, zodat je het object later opnieuw kunt aanmaken"
-            + (" (wachtwoorden van gebruikers niet)." if kind == "access_list" else "."),
+            _("The journal keeps the full config, so you can create the object again later")
+            + (_(" (users' passwords not).") if kind == "access_list" else "."),
         )
 
 
 def _plan_toggle(plan: ManagePlan, inv: Inventory, current: dict[str, Any]) -> None:
     enable = plan.action == "enable"
     if bool(current.get("enabled", True)) == enable:
-        plan.block("no_changes", "Staat al aan." if enable else "Staat al uit.")
+        plan.block("no_changes", _("Already on.") if enable else _("Already off."))
         return
-    word = "aanzetten" if enable else "uitzetten"
-    plan.steps.append(f"{KINDS[plan.kind].label.capitalize()} {plan.label} {word} in NPM")
+    kind = _(KINDS[plan.kind].label).capitalize()
+    plan.steps.append(
+        _("Turn on {kind} {label} in NPM", kind=kind, label=plan.label)
+        if enable
+        else _("Turn off {kind} {label} in NPM", kind=kind, label=plan.label)
+    )
     if enable:
-        plan.steps.append("Nagaan dat nginx in NPM de config aanvaardt; anders weer uitzetten")
+        plan.steps.append(_("Check that nginx in NPM accepts the config; otherwise turn it off again"))
         _set_expect(plan, plan.before)
     elif plan.kind == "proxy_host" and int(current["id"]) in inv.protected:
         plan.info(
-            "protected_disabled", "Uitgezet blijft de Authentik-config staan; aanzetten herstelt alles."
+            "protected_disabled",
+            _("When turned off the Authentik config stays; turning it on restores everything."),
         )
 
 
@@ -564,16 +604,22 @@ def expect_maintenance(plan: ManagePlan, maintenance: MaintenanceExpect) -> None
     if plan.kind != "proxy_host" or plan.blocked:
         return
     plan.maintenance = maintenance
-    plan.expect = f"de onderhoudspagina (503 met Retry-After {maintenance.retry_after})"
+    plan.expect = _(
+        "the maintenance page (503 with Retry-After {retry_after})", retry_after=maintenance.retry_after
+    )
     if not maintenance.strict:
-        plan.expect += ", of de app zelf als VaultX op je LAN staat"
+        plan.expect += _(", or the app itself if VaultX is on your LAN")
 
 
 def _set_expect(plan: ManagePlan, after: dict[str, Any]) -> None:
     if plan.kind == "proxy_host":
-        plan.expect = "geen nginx-fout (geen 5xx en bereikbaar)"
+        plan.expect = _("no nginx error (no 5xx and reachable)")
     elif plan.kind == "redirection_host":
-        plan.expect = f"{after.get('forward_http_code', 301)} naar {after.get('forward_domain_name')}"
+        plan.expect = _(
+            "{value} to {value2}",
+            value=after.get("forward_http_code", 301),
+            value2=after.get("forward_domain_name"),
+        )
     elif plan.kind == "dead_host":
         plan.expect = "404"
 
@@ -598,16 +644,18 @@ def _check_object(
             ):
                 plan.warn(
                     "own_location_root",
-                    "Een eigen 'location /' in Advanced vervangt de location die NPM maakt: de access list, "
-                    "websockets en cache-instelling van NPM werken dan niet meer voor '/'.",
+                    _(
+                        "A custom 'location /' in Advanced replaces the location NPM creates: NPM's "
+                        "access list, websockets and cache setting then no longer work for '/'."
+                    ),
                 )
         if kind == "redirection_host":
             target = str(after.get("forward_domain_name") or "")
             if target and target in (after.get("domain_names") or []):
-                plan.block("redirect_loop", "De redirect wijst naar zichzelf.")
+                plan.block("redirect_loop", _("The redirect points to itself."))
             code = after.get("forward_http_code")
             if code is not None and not 300 <= int(code) <= 308:
-                plan.block("bad_code", "De HTTP-code moet tussen 300 en 308 liggen.")
+                plan.block("bad_code", _("The HTTP code must be between 300 and 308."))
     elif kind == "stream":
         _check_stream(plan, inv, own_id, after)
     elif kind == "access_list":
@@ -621,9 +669,9 @@ def _check_domains(plan: ManagePlan, inv: Inventory, own_id: int | None, domains
         plan.block("too_many_domains", f"Maximaal {MAX_DOMAINS} domeinnamen per host.")
     bad = [d for d in domains if not isinstance(d, str) or not DOMAIN_RE.fullmatch(d)]
     if bad:
-        plan.block("bad_domain", f"Ongeldige domeinnaam: {', '.join(map(str, bad))}.")
+        plan.block("bad_domain", _("Invalid domain name: {value}.", value=", ".join(map(str, bad))))
     if len({d.lower() for d in domains if isinstance(d, str)}) != len(domains):
-        plan.block("duplicate_domain", "Een domeinnaam staat er twee keer in.")
+        plan.block("duplicate_domain", _("A domain name appears twice."))
     wanted = {d.lower() for d in domains if isinstance(d, str)}
     for kind in HOST_KINDS:
         for o in inv.of(kind):
@@ -633,8 +681,12 @@ def _check_domains(plan: ManagePlan, inv: Inventory, own_id: int | None, domains
             if taken:
                 plan.block(
                     "domain_in_use",
-                    f"{', '.join(sorted(taken))} is al in gebruik door "
-                    f"{KINDS[kind].label} {label_of(kind, o)}.",
+                    _(
+                        "{value} is already used by {label} {value2}.",
+                        value=", ".join(sorted(taken)),
+                        label=_(KINDS[kind].label),
+                        value2=label_of(kind, o),
+                    ),
                 )
 
 
@@ -644,23 +696,26 @@ def _check_certificate_ref(plan: ManagePlan, inv: Inventory, after: dict[str, An
         if after.get("ssl_forced") or after.get("hsts_enabled") or after.get("http2_support"):
             plan.warn(
                 "ssl_without_certificate",
-                "Force SSL, HSTS en HTTP/2 doen niets zonder certificaat; NPM negeert ze dan.",
+                _("Force SSL, HSTS and HTTP/2 do nothing without a certificate; NPM then ignores them."),
             )
         return
     cert = inv.find("certificate", int(cert_id))
     if cert is None:
-        plan.block("certificate_missing", f"Certificaat #{cert_id} bestaat niet in NPM.")
+        plan.block("certificate_missing", _("Certificate #{cert_id} doesn't exist in NPM.", cert_id=cert_id))
         return
     names = [str(n).lower() for n in cert.get("domain_names") or []]
     uncovered = [d for d in after.get("domain_names") or [] if not _covered(str(d).lower(), names)]
     if uncovered and names:
         plan.warn(
             "certificate_mismatch",
-            f"Het certificaat {label_of('certificate', cert)} dekt {', '.join(uncovered)} niet; browsers "
-            "geven daar een certificaatfout.",
+            _(
+                "The certificate {value} doesn't cover {value2}; browsers show a certificate error there.",
+                value=label_of("certificate", cert),
+                value2=", ".join(uncovered),
+            ),
         )
     if after.get("hsts_enabled") and not after.get("ssl_forced"):
-        plan.warn("hsts_without_force", "HSTS zonder Force SSL: bezoekers op http krijgen geen HSTS.")
+        plan.warn("hsts_without_force", _("HSTS without Force SSL: visitors on http get no HSTS."))
 
 
 def _covered(domain: str, names: list[str]) -> bool:
@@ -675,36 +730,46 @@ def _covered(domain: str, names: list[str]) -> bool:
 def _check_proxy(plan: ManagePlan, inv: Inventory, after: dict[str, Any], confirm: bool) -> None:
     port = after.get("forward_port")
     if port is not None and not 1 <= int(port) <= 65535:
-        plan.block("bad_port", "De doelpoort moet tussen 1 en 65535 liggen.")
+        plan.block("bad_port", _("The target port must be between 1 and 65535."))
     list_id = after.get("access_list_id") or 0
     if list_id and inv.find("access_list", int(list_id)) is None:
-        plan.block("access_list_missing", f"Access list #{list_id} bestaat niet in NPM.")
+        plan.block("access_list_missing", _("Access list #{list_id} doesn't exist in NPM.", list_id=list_id))
     if list_id and DEFAULT_LOCATION_RE.search(after.get("advanced_config") or ""):
         plan.warn(
             "access_list_ignored",
-            "De Advanced-config heeft een eigen 'location /': nginx gebruikt die in plaats van de "
-            "location van NPM, dus de access list geldt niet voor '/'. Zet de regels in een custom "
-            "location '/' als de access list moet werken.",
+            _(
+                "The Advanced config has its own 'location /': nginx uses that instead of NPM's "
+                "location, so the access list doesn't apply to '/'. Put the rules in a custom location "
+                "'/' if the access list must work."
+            ),
         )
     if exploits_block_login(after) and not exploits_block_login(plan.before or {}):
         # Zoals npm_protect (block_exploits_http): NPM weigert dan de aanmeldredirect van Authentik.
         plan.warn(
             "block_exploits_http",
-            "'Block Common Exploits' met Authentik forward auth op een host die over http bereikbaar is: "
-            "NPM weigert dan de aanmeldredirect van Authentik (?rd=http://…) met 403 en niemand kan nog "
-            "aanmelden. Dwing eerst TLS af (certificaat en TLS afdwingen), of laat die optie uit.",
+            _(
+                "'Block Common Exploits' with Authentik forward auth on a host reachable over http: "
+                "NPM then refuses Authentik's sign-in redirect (?rd=http://…) with 403 and nobody can "
+                "sign in any more. First enforce TLS (certificate and enforce TLS), or leave that "
+                "option off."
+            ),
         )
     before_locs = {loc.get("path"): loc for loc in plan.before.get("locations") or []}
     paths: set[str] = set()
     for loc in after.get("locations") or []:
         path = loc.get("path")
         if path in paths:
-            plan.block("duplicate_location", f"Custom location '{path}' staat er twee keer in.")
+            plan.block("duplicate_location", _("Custom location '{path}' appears twice.", path=path))
         paths.add(path)
         loc_list = loc.get("access_list_id") or 0
         if loc_list and inv.find("access_list", int(loc_list)) is None:
             plan.block(
-                "access_list_missing", f"Access list #{loc_list} (location {path}) bestaat niet in NPM."
+                "access_list_missing",
+                _(
+                    "Access list #{loc_list} (location {path}) doesn't exist in NPM.",
+                    loc_list=loc_list,
+                    path=path,
+                ),
             )
         old = before_locs.get(path) or {}
         guard_config(
@@ -716,7 +781,9 @@ def _check_proxy(plan: ManagePlan, inv: Inventory, after: dict[str, Any], confir
         )
     for path, old in before_locs.items():
         if path not in paths:
-            guard_config(plan, old.get("advanced_config") or "", "", f"location {path} (verwijderd)", confirm)
+            guard_config(
+                plan, old.get("advanced_config") or "", "", _("location {path} (deleted)", path=path), confirm
+            )
 
 
 def _check_stream(plan: ManagePlan, inv: Inventory, own_id: int | None, after: dict[str, Any]) -> None:
@@ -725,9 +792,11 @@ def _check_stream(plan: ManagePlan, inv: Inventory, own_id: int | None, after: d
         return
     port = int(port)
     if port in RESERVED_PORTS:
-        plan.block("reserved_port", f"Poort {port} gebruikt NPM zelf; kies een andere inkomende poort.")
+        plan.block(
+            "reserved_port", _("Port {port} is used by NPM itself; choose another incoming port.", port=port)
+        )
     if not after.get("tcp_forwarding") and not after.get("udp_forwarding"):
-        plan.block("no_protocol", "Zet TCP of UDP (of beide) aan.")
+        plan.block("no_protocol", _("Turn on TCP or UDP (or both)."))
     for o in inv.of("stream"):
         if o.get("id") == own_id or int(o.get("incoming_port") or 0) != port:
             continue
@@ -737,7 +806,11 @@ def _check_stream(plan: ManagePlan, inv: Inventory, own_id: int | None, after: d
         if overlap:
             plan.block(
                 "port_in_use",
-                f"Poort {port} is al in gebruik door stream {label_of('stream', o)}; nginx zou weigeren.",
+                _(
+                    "Port {port} is already used by stream {value}; nginx would refuse.",
+                    port=port,
+                    value=label_of("stream", o),
+                ),
             )
 
 
@@ -748,18 +821,20 @@ def _check_access_list(
     clients = after.get("clients") or []
     names = [i.get("username") for i in items]
     if len(set(names)) != len(names):
-        plan.block("duplicate_user", "Een gebruikersnaam staat er twee keer in.")
+        plan.block("duplicate_user", _("A username appears twice."))
     if current is None and any(not i.get("password") for i in items):
-        plan.block("missing_password", "Geef elke nieuwe gebruiker een wachtwoord.")
+        plan.block("missing_password", _("Give every new user a password."))
     if current is not None:
         known = {i.get("username") for i in snapshot("access_list", current).get("items") or []}
         new_without = [
             i.get("username") for i in items if i.get("username") not in known and not i.get("password")
         ]
         if new_without:
-            plan.block("missing_password", f"Geef een wachtwoord aan: {', '.join(map(str, new_without))}.")
+            plan.block(
+                "missing_password", _("Give a password to: {value}.", value=", ".join(map(str, new_without)))
+            )
     if not items and not clients:
-        plan.warn("empty_list", "Zonder gebruikers of adressen laat deze access list iedereen binnen.")
+        plan.warn("empty_list", _("Without users or addresses this access list lets everyone in."))
     if current is not None and after.get("satisfy_any") and not plan.before.get("satisfy_any"):
         forward_auth = [
             h
@@ -769,14 +844,19 @@ def _check_access_list(
         if forward_auth:
             plan.block(
                 "satisfy_any_forward_auth",
-                "'Satisfy Any' zou Authentik forward auth omzeilen op "
-                f"{', '.join(label_of('proxy_host', h) for h in forward_auth)}.",
+                _(
+                    "'Satisfy Any' would bypass Authentik forward auth on {value}.",
+                    value=", ".join(label_of("proxy_host", h) for h in forward_auth),
+                ),
             )
     if current is not None and "items" in plan.body:
         old_names = {i["username"] for i in snapshot("access_list", current).get("items") or []}
         removed = old_names - set(names)
         if removed:
-            plan.info("users_removed", f"Gebruikers die verdwijnen: {', '.join(sorted(map(str, removed)))}.")
+            plan.info(
+                "users_removed",
+                _("Users that disappear: {value}.", value=", ".join(sorted(map(str, removed)))),
+            )
 
 
 def _all_config(host: dict[str, Any]) -> str:
@@ -793,12 +873,12 @@ def _check_pem(plan: ManagePlan, data: dict[str, Any]) -> None:
     cert = str(data.get("certificate") or "")
     key = str(data.get("certificate_key") or "")
     if "-----BEGIN CERTIFICATE-----" not in cert:
-        plan.block("bad_certificate", "Plak het certificaat in PEM-vorm (-----BEGIN CERTIFICATE-----).")
+        plan.block("bad_certificate", _("Paste the certificate in PEM form (-----BEGIN CERTIFICATE-----)."))
     if "PRIVATE KEY-----" not in key:
-        plan.block("bad_key", "Plak de private key in PEM-vorm (-----BEGIN PRIVATE KEY-----).")
+        plan.block("bad_key", _("Paste the private key in PEM form (-----BEGIN PRIVATE KEY-----)."))
     chain = str(data.get("intermediate_certificate") or "")
     if chain and "-----BEGIN CERTIFICATE-----" not in chain:
-        plan.block("bad_chain", "De tussencertificaten moeten in PEM-vorm staan.")
+        plan.block("bad_chain", _("The intermediate certificates must be in PEM form."))
 
 
 def _plan_certificate_create(plan: ManagePlan, inv: Inventory, data: dict[str, Any]) -> None:
@@ -807,15 +887,17 @@ def _plan_certificate_create(plan: ManagePlan, inv: Inventory, data: dict[str, A
     nice = (data.get("nice_name") or "").strip()
     if provider == "letsencrypt":
         if not domains:
-            plan.block("missing", "Vul de domeinnamen in.")
+            plan.block("missing", _("Fill in the domain names."))
         _check_domain_syntax(plan, domains)
         dns = bool(data.get("dns_challenge"))
         if any(d.startswith("*.") for d in domains) and not dns:
-            plan.block("wildcard_needs_dns", "Een wildcard-certificaat kan enkel met een DNS-challenge.")
+            plan.block(
+                "wildcard_needs_dns", _("A wildcard certificate is only possible with a DNS challenge.")
+            )
         if dns and not data.get("dns_provider"):
-            plan.block("missing_dns_provider", "Kies de DNS-provider voor de DNS-challenge.")
+            plan.block("missing_dns_provider", _("Choose the DNS provider for the DNS challenge."))
         if dns and not data.get("dns_provider_credentials"):
-            plan.block("missing_dns_credentials", "Vul de gegevens voor de DNS-provider in.")
+            plan.block("missing_dns_credentials", _("Fill in the details for the DNS provider."))
         meta: dict[str, Any] = {"dns_challenge": dns, "key_type": data.get("key_type") or "rsa"}
         if dns:
             meta["dns_provider"] = data.get("dns_provider")
@@ -826,12 +908,16 @@ def _plan_certificate_create(plan: ManagePlan, inv: Inventory, data: dict[str, A
         if nice:
             plan.body["nice_name"] = nice
         plan.label = nice or ", ".join(domains)
-        plan.steps.append(f"Let's Encrypt-certificaat aanvragen via NPM voor {', '.join(domains)}")
+        plan.steps.append(
+            _("Request a Let's Encrypt certificate through NPM for {value}", value=", ".join(domains))
+        )
         if not dns:
             plan.info(
                 "http_challenge",
-                "Let's Encrypt controleert via http://<domein>/.well-known/acme-challenge/: de domeinen "
-                "moeten van op het internet op poort 80 bij deze NPM uitkomen.",
+                _(
+                    "Let's Encrypt checks through http://<domain>/.well-known/acme-challenge/: the "
+                    "domains must reach this NPM from the internet on port 80."
+                ),
             )
         existing = [
             label_of("certificate", c)
@@ -840,20 +926,21 @@ def _plan_certificate_create(plan: ManagePlan, inv: Inventory, data: dict[str, A
         ]
         if existing:
             plan.warn(
-                "duplicate_certificate", f"Er bestaat al een certificaat voor deze domeinen: {existing[0]}."
+                "duplicate_certificate",
+                _("A certificate for these domains already exists: {value}.", value=existing[0]),
             )
     elif provider == "other":
         if not nice:
-            plan.block("missing_name", "Geef het certificaat een naam.")
+            plan.block("missing_name", _("Give the certificate a name."))
         _check_pem(plan, data)
         plan.body = {"provider": "other", "nice_name": nice}
-        plan.label = nice or "eigen certificaat"
+        plan.label = nice or _("own certificate")
         plan.steps += [
-            f"Eigen certificaat '{nice}' aanmaken in NPM",
-            "Certificaat en sleutel opladen; lukt dat niet, dan verwijdert VaultX het lege certificaat weer",
+            _("Create own certificate '{nice}' in NPM", nice=nice),
+            _("Upload certificate and key; if that fails, VaultX removes the empty certificate again"),
         ]
     else:
-        plan.block("bad_provider", "Kies Let's Encrypt of een eigen certificaat.")
+        plan.block("bad_provider", _("Choose Let's Encrypt or your own certificate."))
     plan.after = {k: v for k, v in plan.body.items() if k != "meta"} | (
         {"meta": plan.body["meta"]} if "meta" in plan.body else {}
     )
@@ -863,7 +950,7 @@ def _plan_certificate_create(plan: ManagePlan, inv: Inventory, data: dict[str, A
 def _check_domain_syntax(plan: ManagePlan, domains: list[str]) -> None:
     bad = [d for d in domains if not DOMAIN_RE.fullmatch(d)]
     if bad:
-        plan.block("bad_domain", f"Ongeldige domeinnaam: {', '.join(bad)}.")
+        plan.block("bad_domain", _("Invalid domain name: {value}.", value=", ".join(bad)))
 
 
 # ---------------------------------------------------------------- Advanced-config bewaken
@@ -898,21 +985,33 @@ def guard_config(plan: ManagePlan, before: str, after: str, where: str, confirm:
             continue
         plan.block(
             "managed_block_changed",
-            f"Het VaultX-blok 'vaultx:{label}' in {where} werd gewijzigd of weggehaald. Dat blok beheert "
-            "VaultX zelf (Authentik-bescherming of app publiceren); wijzig het daar.",
+            _(
+                (
+                    "The VaultX block 'vaultx:{label}' in {where} was changed or removed. VaultX manages "
+                    "that block itself (Authentik protection or publishing an app); change it there."
+                ),
+                label=label,
+                where=where,
+            ),
         )
     if not balanced(after):
-        plan.block("unbalanced", f"De accolades in {where} zijn niet in evenwicht.")
+        plan.block("unbalanced", _("The braces in {where} are not balanced.", where=where))
     active_before, active_after = _active(_without_editable(before)), _active(_without_editable(after))
     for code, label, pattern in PROTECTED_DIRECTIVES:
         n_before = len(pattern.findall(active_before))
         n_after = len(pattern.findall(active_after))
         if n_after < n_before:
-            message = f"In {where} verdwijnt {label} ({n_before} → {n_after} regels)."
+            message = _(
+                "In {where}, {label} disappears ({n_before} → {n_after} lines).",
+                where=where,
+                label=label,
+                n_before=n_before,
+                n_after=n_after,
+            )
             if confirm:
-                plan.warn(f"removes_{code}", message + " Je bevestigde dat dit de bedoeling is.")
+                plan.warn(f"removes_{code}", message + _(" You confirmed this is intended."))
             else:
                 plan.block(
                     f"removes_{code}",
-                    message + " Bevestig 'beschermde regels mogen weg' als dat echt de bedoeling is.",
+                    message + _(" Confirm 'protected rules may go' if that's really intended."),
                 )

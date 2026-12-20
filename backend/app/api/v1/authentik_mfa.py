@@ -10,7 +10,7 @@ from app.services.authentik_mfa import AuthentikMfaService
 router = APIRouter(prefix="/authentik-mfa", tags=["authentik"])
 
 
-@router.get("", response_model=AuthentikMfaOut, summary="Actieve Authentik-gebruikers zonder tweede factor")
+@router.get("", response_model=AuthentikMfaOut, summary="Active Authentik users without a second factor")
 async def authentik_mfa(
     request: Request, p: CurrentPrincipal, db: DbSession, settings: SettingsDep
 ) -> AuthentikMfaOut:
@@ -21,7 +21,7 @@ async def authentik_mfa(
 @router.get(
     "/apps",
     response_model=AuthentikAppMfaOut,
-    summary="Vraagt de aanmeldflow per app in Authentik een tweede factor?",
+    summary="Does the authentication flow per app in Authentik ask for a second factor?",
 )
 async def authentik_app_mfa(
     request: Request, p: CurrentPrincipal, db: DbSession, settings: SettingsDep

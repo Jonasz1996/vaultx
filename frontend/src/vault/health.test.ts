@@ -4,6 +4,7 @@ import { setLocale } from "../i18n";
 import type { ItemView } from "./items";
 import {
   analyze,
+  changePasswordUrl,
   checkPwned,
   fetchRange,
   leakcheckDown,
@@ -168,5 +169,14 @@ describe("lekcheck niet bereikbaar (webcheck 13/12)", () => {
     expect(leakcheckDown(new ApiError(422, "invalid", "5 tekens"))).toBe(false);
     expect(leakcheckDown(new Error("kapot"))).toBe(false);
     expect(leakcheckDown(null)).toBe(false);
+  });
+});
+
+describe("changePasswordUrl", () => {
+  it("geeft de well-known wijzigpagina van de site", () => {
+    expect(changePasswordUrl("https://github.com/login")).toBe("https://github.com/.well-known/change-password");
+    expect(changePasswordUrl("nas.lan:5001")).toBe("https://nas.lan:5001/.well-known/change-password");
+    expect(changePasswordUrl("androidapp://com.example")).toBeNull();
+    expect(changePasswordUrl("")).toBeNull();
   });
 });
