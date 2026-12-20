@@ -468,8 +468,8 @@
       "other": "Samengevoegd: {count} items staan in de prullenbak."
     },
     "doneKept": {
-      "one": "Samengevoegd: {count} item staat in de prullenbak; {kept} met bijlagen bleef staan.",
-      "other": "Samengevoegd: {count} items staan in de prullenbak; {kept} met bijlagen bleven staan."
+      "one": "Samengevoegd: {count} item staat in de prullenbak; {kept} bleef staan (bijlagen, of een passkey die VaultX niet kan lezen).",
+      "other": "Samengevoegd: {count} items staan in de prullenbak; {kept} bleven staan (bijlagen, of een passkey die VaultX niet kan lezen)."
     }
   }
 }

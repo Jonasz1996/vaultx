@@ -468,8 +468,8 @@
       "other": "Merged: {count} items are in the trash."
     },
     "doneKept": {
-      "one": "Merged: {count} item is in the trash; {kept} with attachments stayed.",
-      "other": "Merged: {count} items are in the trash; {kept} with attachments stayed."
+      "one": "Merged: {count} item is in the trash; {kept} stayed (attachments, or a passkey VaultX can't read).",
+      "other": "Merged: {count} items are in the trash; {kept} stayed (attachments, or a passkey VaultX can't read)."
     }
   }
 }

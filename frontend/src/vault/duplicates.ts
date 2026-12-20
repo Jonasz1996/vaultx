@@ -7,8 +7,9 @@
 // gebruikersnaam en wachtwoord. Samenvoegen houdt het item dat het laatst gewijzigd werd en neemt
 // van de andere alles mee wat het nog niet heeft: adressen, eigen velden, notities, passkeys, de
 // verificatiecode en elk ander wachtwoord (in de wachtwoordgeschiedenis). Niets gaat dus verloren;
-// de andere items gaan naar de prullenbak (30 dagen terug te zetten). Een item met bijlagen gaat
-// nooit naar de prullenbak: het wordt dan zelf het item dat blijft, of het blijft gewoon staan.
+// de andere items gaan naar de prullenbak (30 dagen terug te zetten). Een item met bijlagen of met een
+// passkey die niet te ontsleutelen is, gaat nooit naar de prullenbak: het wordt dan zelf het item dat
+// blijft (bijlagen), of het blijft gewoon staan.
 
 import type { FieldView, HistoryView, ItemView, PasskeyView, UriView } from "./items";
 
@@ -107,7 +108,9 @@ function pickKeeper(items: ItemView[]): ItemView {
 export function planMerge(items: ItemView[]): MergePlan {
   const keeper = pickKeeper(items);
   const others = items.filter((i) => i.id !== keeper.id);
-  const kept = others.filter((i) => i.attachments.length > 0).map((i) => i.id);
+  // Een passkey die niet te ontsleutelen is, kan niet mee naar het item dat blijft: dat item gaat
+  // dan niet naar de prullenbak (na 30 dagen zou de passkey weg zijn), het blijft gewoon staan.
+  const kept = others.filter((i) => i.attachments.length > 0 || i.login.passkeys.some((p) => p.raw)).map((i) => i.id);
   const absorbed = others.filter((i) => !kept.includes(i.id));
   const newestFirst = [...absorbed].sort((a, b) => time(b.revisionDate) - time(a.revisionDate));
 
@@ -140,7 +143,7 @@ export function planMerge(items: ItemView[]): MergePlan {
       }
     }
     for (const p of o.login.passkeys) {
-      if (p.raw || seenPasskey.has(p.credentialId)) continue; // niet te ontsleutelen: niet overzetten
+      if (seenPasskey.has(p.credentialId)) continue;
       seenPasskey.add(p.credentialId);
       passkeys.push(p);
     }
